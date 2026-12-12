@@ -96,9 +96,9 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   let greeting: string;
   if (mobile) {
-    greeting = name
-      ? t({ en: `Welcome, ${name}`, zh: `${name}，欢迎！` })
-      : t({ en: 'Welcome!', zh: '欢迎！' });
+    const hour = new Date().getHours();
+    const salutation = hour < 6 || hour >= 18 ? '晚上好' : hour < 12 ? '早上好' : '下午好';
+    greeting = t({ en: name ? `Welcome, ${name}` : 'Welcome!', zh: salutation });
   } else {
     greeting = name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
@@ -106,7 +106,7 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   }
   return <div className={styles.homeGreeting}>
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
-    {mobile && <p>{t({ en: 'What’s on your mind?', zh: '有什么想聊的吗？' })}</p>}
+    {mobile && <p>{t({ en: 'What’s on your mind?', zh: '今天想学些什么？' })}</p>}
   </div>;
 }
 

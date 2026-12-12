@@ -1,9 +1,12 @@
 import { PendingFigure } from './PendingFigure';
-import { memo, useEffect, useRef, useState } from 'react';
-import { useComputedColorScheme } from '@mantine/core';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Modal, useComputedColorScheme } from '@mantine/core';
 import DOMPurify from 'dompurify';
 import katexStyles from 'katex/dist/katex.min.css?inline';
 import { useLanguage } from '../../lib/language';
+import { IconButton } from '../../ui/IconButton';
+import { ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
+import { RichText } from './Markdown';
 import { typesetDrawing } from './viz/typesetMath';
 import styles from './chat.module.css';
 
@@ -32,7 +35,10 @@ function artwork(source: string) {
   return svg;
 }
 
-function Drawing({ source, title, streaming }: Readonly<{ source: string; title: string; streaming: boolean }>) {
+function Drawing({ source, title, streaming, zoom, onExpand }: Readonly<{
+  source: string; title: string; streaming: boolean; zoom?: number; onExpand?: () => void;
+}>) {
+  const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -46,7 +52,13 @@ function Drawing({ source, title, streaming }: Readonly<{ source: string; title:
       : '--viz-ink:#212121;--viz-muted:#666;--viz-line:#aaa;--viz-accent:#246ac5;--viz-accent-soft:#dbeafe';
     root.style.colorScheme = dark ? 'dark' : 'light';
     const frame = host.ownerDocument.defaultView?.frameElement;
-    root.style.backgroundColor = frame ? getComputedStyle(frame).backgroundColor : 'transparent';
+    if (frame) {
+      const theme = getComputedStyle(frame);
+      root.style.setProperty('--viz-ink', theme.color);
+      root.style.setProperty('--viz-muted', theme.getPropertyValue('--sc-dimmed'));
+      root.style.setProperty('--viz-accent', theme.getPropertyValue('--sc-chart-primary'));
+    }
+    root.style.backgroundColor = 'transparent';
     previous.current = '';
   }, [host, dark]);
   useEffect(() => {
@@ -57,7 +69,10 @@ function Drawing({ source, title, streaming }: Readonly<{ source: string; title:
       if (!complete || (streaming && complete === previous.current && host.firstChild)) return;
       const svg = artwork(complete);
       if (!svg) { setFailed(!streaming); return; }
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', title);
       setFailed(false);
+      host.ownerDocument.defaultView?.frameElement?.setAttribute('data-painted', '');
       previous.current = complete;
       const box = svg.viewBox.baseVal;
       if (box.width > 0 && box.height > 0) setRatio(box.width / box.height);
@@ -78,27 +93,84 @@ function Drawing({ source, title, streaming }: Readonly<{ source: string; title:
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [host, source, streaming, dark]);
+  }, [host, source, streaming, dark, title]);
   if (failed) return <pre className={styles.vizFallback}>{source}</pre>;
-  return <iframe className={styles.drawing} style={{ aspectRatio: ratio }} title={title}
-    sandbox="allow-same-origin" srcDoc={shell} onLoad={(event) => {
-      const doc = event.currentTarget.contentDocument;
-      const main = doc?.querySelector('main');
-      if (!doc || !main) return;
-      const style = doc.createElement('style');
-      style.textContent = katexStyles + css;
-      doc.head.append(style);
-      setHost(main);
-    }} />;
+  return <>
+    <iframe className={styles.drawing} style={{
+      aspectRatio: ratio,
+      width: zoom ? `calc(min(100cqw, ${ratio * 100}cqh) * ${zoom})` : undefined,
+    }} title={title} tabIndex={-1}
+      sandbox="allow-same-origin" srcDoc={shell} onLoad={(event) => {
+        const doc = event.currentTarget.contentDocument;
+        const main = doc?.querySelector('main');
+        if (!doc || !main) return;
+        const style = doc.createElement('style');
+        style.textContent = katexStyles + css;
+        doc.head.append(style);
+        setHost(main);
+      }} />
+    {onExpand && <button className={styles.drawingExpand} type="button" aria-haspopup="dialog"
+      aria-label={t({ en: 'Expand figure', zh: '放大图形' })} onClick={onExpand} />}
+  </>;
 }
 
-export default memo(function LiveFigure({ source, title, streaming = false }: Readonly<{
-  source: string; title?: string; streaming?: boolean;
+function DrawingViewer({ source, title }: Readonly<{ source: string; title: string }>) {
+  const t = useLanguage();
+  const viewport = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const center = useRef([0.5, 0.5]);
+
+  // Anchor the part the reader is studying, including after a manual pan.
+  const resize = (next: number) => {
+    const el = viewport.current;
+    if (!el) return;
+    center.current = [
+      (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
+      (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
+    ];
+    setZoom(next);
+  };
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    el.scrollLeft = el.scrollWidth * center.current[0] - el.clientWidth / 2;
+    el.scrollTop = el.scrollHeight * center.current[1] - el.clientHeight / 2;
+  }, [zoom]);
+
+  return <>
+    <div ref={viewport} className={styles.drawingViewport} role="region" aria-label={title} tabIndex={0}>
+      <Drawing source={source} title={title} streaming={false} zoom={zoom} />
+    </div>
+    <div className={styles.drawingControls}>
+      <IconButton aria-label={t({ en: 'Zoom out', zh: '缩小' })} disabled={zoom <= 1}
+        onClick={() => resize(zoom - 0.5)}><ZoomOutIcon /></IconButton>
+      <Button variant="subtle" title={t({ en: 'Fit to screen', zh: '适应屏幕' })}
+        aria-label={t({ en: 'Fit to screen', zh: '适应屏幕' })}
+        onClick={() => resize(1)}>{zoom * 100}%</Button>
+      <IconButton aria-label={t({ en: 'Zoom in', zh: '放大' })} disabled={zoom >= 4}
+        onClick={() => resize(zoom + 0.5)}><ZoomInIcon /></IconButton>
+    </div>
+  </>;
+}
+
+export default memo(function LiveFigure({ source, title, description, caption, streaming = false }: Readonly<{
+  source: string; title?: string; description?: string; caption?: ReactNode; streaming?: boolean;
 }>) {
   const t = useLanguage();
+  const [expanded, setExpanded] = useState(false);
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;
-  return <div className={styles.inlineFigure}>
-    <Drawing source={source} title={name} streaming={streaming} />
-  </div>;
+  return <section className={styles.liveFigure} aria-label={name}>
+    <div className={styles.drawingFrame}>
+      <Drawing source={source} title={description || name} streaming={streaming}
+        onExpand={streaming ? undefined : () => setExpanded(true)} />
+    </div>
+    {caption && caption !== name && <div className={styles.drawingCaption}>
+      {typeof caption === 'string' ? <RichText text={caption} /> : caption}
+    </div>}
+    <Modal opened={expanded} onClose={() => setExpanded(false)} size="min(76rem, 96vw)" title={<RichText inline text={name} />}
+      xOffset="0.5rem" yOffset="0.5rem" padding="sm" closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
+      <DrawingViewer source={source} title={description || name} />
+    </Modal>
+  </section>;
 });

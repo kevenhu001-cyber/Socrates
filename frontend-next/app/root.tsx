@@ -63,7 +63,7 @@ import {
 import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvider';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
 import favicon from '../../frontend/public/favicon.png?url';
 import { ApiError } from './lib/api';
@@ -126,8 +126,15 @@ const dataBootstrap = `(() => {
   } catch (error) { /* storage blocked — the defaults apply */ }
 })();`;
 
+// The static shell and its loading label are prerendered in English. Match
+// that snapshot for hydration, then let React apply the browser preference
+// to both, including the document language used by assistive technology.
+function useDocumentLanguage() {
+  return useSyncExternalStore(usePreferences.subscribe, () => usePreferences.getState().language, () => 'en' as const);
+}
+
 export function Layout({ children }: { children: ReactNode }) {
-  const language = usePreferences((state) => state.language);
+  const language = useDocumentLanguage();
   const [queryClient] = useState(
     () => new QueryClient({
       defaultOptions: {
@@ -232,7 +239,7 @@ function CookieConsent() {
 }
 
 export function HydrateFallback() {
-  const t = useLanguage();
+  const language = useDocumentLanguage();
   /* Centering is inline on purpose: this markup is the prerendered boot
      document, and the external stylesheet has not necessarily loaded when it
      first paints. Class-based centering flashed the mark at the top-left. */
@@ -240,7 +247,7 @@ export function HydrateFallback() {
     {/* No `delayed` here: unlike in-app loaders, the boot document always
         stays up for hundreds of milliseconds while the bundles load, so the
         anti-flash delay only ever produced a blank first paint. */}
-    <BrandLoading size={32} label={t({ en: 'Loading Socrates', zh: '正在加载 Socrates' })} />
+    <BrandLoading size={32} label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'} />
   </div>;
 }
 

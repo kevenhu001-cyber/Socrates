@@ -22,6 +22,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
+import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
@@ -88,9 +89,7 @@ function Reasoning({ text }: Readonly<{ text: string }>) {
   return <>
     <details className={styles.activity} data-running={thinking || undefined}>
       <summary className={styles.activityToggle}>
-        <span>
-          {label}
-        </span>
+        <span className={styles.toolLabel}>{label}</span>
         <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
       <div className={styles.activityBody}><p className={styles.reasoningBody}>{text}</p></div>
@@ -279,10 +278,10 @@ function publicSteps(messages?: StoredMessage[]) {
   return steps;
 }
 
-function StepNotes({ step }: Readonly<{ step: string }>) {
+function StepNotes({ step, running }: Readonly<{ step: string; running?: boolean }>) {
   const notes = useContext(StepContext).get(step);
   if (!notes) return null;
-  return <div className={styles.stepNotes}>{notes.map((note) => <p key={note}>{note}</p>)}</div>;
+  return <div className={styles.stepNotes} data-running={running}>{notes.map((note) => <p key={note}>{note}</p>)}</div>;
 }
 
 function Tool(props: ToolCallMessagePartProps) {
@@ -383,18 +382,17 @@ function StreamingToolPreview({ nodes, toolRecords }: Readonly<{ nodes: unknown[
   </div>;
 }
 
-function StreamingDrawing({ input }: Readonly<{ input: Record<string, JsonValue> | undefined }>) {
-  const waiting = <PendingFigure exercise={input?.exercise === true} />;
-  const drawing = typeof input?.drawing === 'string' ? input.drawing : '';
-  return <Suspense fallback={waiting}>
-    {drawing ? <LiveFigure source={drawing} streaming /> : waiting}
-  </Suspense>;
-}
-
-function StaticSvgFigure({ visualization }: Readonly<{ visualization: NonNullable<ReturnType<typeof visualizationOf>> }>) {
-  return <Suspense fallback={<PendingFigure />}>
-    <LiveFigure source={String(visualization.payload.source)} title={visualization.title || visualization.accessibilitySummary} />
-    {visualization.caption && <Text size="sm" c="dimmed">{visualization.caption}</Text>}
+function ToolDrawing({ input, visualization, running }: Readonly<{
+  input: Record<string, JsonValue> | undefined;
+  visualization: VisualizationData | null;
+  running: boolean;
+}>) {
+  const pending = <PendingFigure exercise={input?.exercise === true} />;
+  const drawing = visualization?.payload.source ?? input?.drawing;
+  if (typeof drawing !== 'string' || !drawing) return pending;
+  return <Suspense fallback={pending}>
+    <LiveFigure source={drawing} streaming={running} title={visualization?.title}
+      description={visualization?.accessibilitySummary} caption={visualization?.caption} />
   </Suspense>;
 }
 
@@ -462,15 +460,10 @@ function nodesHaveChart(nodes: unknown[]) {
   });
 }
 
-function ToolVisualDetails({ nodes, toolRecords, visualization, knowledgeMapUpdate, isError, stopped, running, sources, t }: Readonly<{
+function ToolVisualDetails({ nodes, toolRecords, visualization, t }: Readonly<{
   nodes: unknown[] | undefined;
   toolRecords: unknown[];
   visualization: NonNullable<ReturnType<typeof visualizationOf>> | null;
-  knowledgeMapUpdate: boolean;
-  isError: boolean | undefined;
-  stopped: boolean;
-  running: boolean;
-  sources: LinkedSource[];
   t: Translate;
 }>) {
   return <>
@@ -482,8 +475,6 @@ function ToolVisualDetails({ nodes, toolRecords, visualization, knowledgeMapUpda
       label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />}>
       <Visualization {...visualization} showTitle />
     </Suspense>}
-    {knowledgeMapUpdate && <KnowledgeMapNote isError={isError} stopped={stopped} running={running} />}
-    {sources.length > 0 && <SourceList sources={sources} />}
   </>;
 }
 
@@ -552,8 +543,9 @@ function ToolDetails({ open, nodes, toolRecords, visualization, knowledgeMapUpda
   t: Translate;
 }>) {
   return <div className={styles.toolBody} inert={!open}>
-    <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} knowledgeMapUpdate={knowledgeMapUpdate}
-      isError={isError} stopped={stopped} running={running} sources={sources} t={t} />
+    <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
+    {knowledgeMapUpdate && <KnowledgeMapNote isError={isError} stopped={stopped} running={running} />}
+    {sources.length > 0 && <SourceList sources={sources} />}
     <ToolTextDetails showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution}
       showOutput={showOutput} output={output} open={open} t={t} />
     <ToolEmptyDetail showArgs={showArgs} showOutput={showOutput} sources={sources} nodes={nodes} visualization={visualization}
@@ -565,9 +557,7 @@ type VisualizationData = NonNullable<ReturnType<typeof visualizationOf>>;
 
 function staticSvgVisualization(visualization: VisualizationData | null, stopped: boolean): VisualizationData | null {
   if (stopped || visualization?.template !== 'svg_illustration') return null;
-  const drawing = visualization.payload.source;
-  const staticSvg = typeof drawing === 'string' && /<svg\b/i.test(drawing) && !/<(?:foreignObject|animate\w*|set|a)\b/i.test(drawing);
-  return staticSvg ? visualization : null;
+  return isStaticDrawing(visualization.payload.source) ? visualization : null;
 }
 
 function toolTarget({ knowledgeMapUpdate, visualTool, toolName, input, previewTarget }: Readonly<{
@@ -641,14 +631,6 @@ function detailsAreShown(open: boolean, openedOnce: boolean) {
   return open || openedOnce;
 }
 
-function streamingSurfaceTool(running: boolean, visualTool: boolean, nodes: unknown[] | undefined): nodes is unknown[] {
-  return running && visualTool && Boolean(nodes?.length);
-}
-
-function streamingVisualTool(running: boolean, visualTool: boolean) {
-  return running && visualTool;
-}
-
 function searchSourcesForTool(searching: boolean, result: unknown) {
   if (!searching) return [];
   return searchSources(result);
@@ -693,28 +675,36 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const phase = useAuiState((state) => state.message.status?.type);
   const running = toolIsRunning(result, isError, phase);
   const stopped = toolStopped(result, isError, phase);
+  const searching = isSearchTool(toolName);
+  const sources = searchSourcesForTool(searching, result);
   // Late tool output opens by default, but never overrides the reader's choice.
   const [openOverride, setOpenOverride] = useState<boolean>();
-  const open = effectiveToolOpen(openOverride, defaultToolOpen(nodes, visualization, execution));
+  const previewSources = phase === 'running' && sources.length > 0;
+  const open = effectiveToolOpen(openOverride, previewSources || defaultToolOpen(nodes, visualization, execution));
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = detailsAreShown(open, openedOnce);
   /* A visualization still streaming shows its drawing as it grows instead of
      a skeleton; the committed card takes over as soon as its surface commits. */
-  if (streamingSurface && streamingSurfaceTool(running, visualTool, nodes)) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  if (streamingVisualTool(running, visualTool) && (typeof input?.drawing === 'string' || input?.exercise === true)) {
-    return <StreamingDrawing input={input} />;
-  }
+  if (streamingSurface && running && visualTool && nodes?.length) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
   // Keep static SVG in the same responsive, scriptless frame after streaming.
   // Rich embeds retain the dedicated visualization renderer.
   const staticSvg = staticSvgVisualization(visualization, stopped);
-  if (staticSvg) return <StaticSvgFigure visualization={staticSvg} />;
+  if (staticSvg || (running && visualTool)) {
+    return <ToolDrawing input={input} visualization={staticSvg} running={running} />;
+  }
+
+  // A single visual is part of the answer at its text offset. Keep the
+  // disclosure for mixed tool output and for stopped or failed calls.
+  if (visualTool && !isError && !stopped && (visualization || (nodes?.length === 1 && nodesHaveChart(nodes)))) {
+    return <div className={styles.inlineResult}>
+      <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
+    </div>;
+  }
 
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
   const title = toolTitle({ knowledgeMapUpdate, isError, running, descriptiveName, toolName, t });
-  const searching = isSearchTool(toolName);
   const web = searching || toolName === 'web_fetch';
-  const sources = searchSourcesForTool(searching, result);
   const sites = uniqueHosts(sources);
   /* The shared target rules cover search/fetch/file tools; the rest fall back
      to the same one-line input preview the legacy card shows, so a code row
@@ -742,7 +732,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const codeText = codeTextForTool(toolName, input);
   const showArgs = shouldShowToolArgs({ codeText, argsJson, nodes, visualization, knowledgeMapUpdate, visualTool, running, searching, target, sources });
   const showOutput = shouldShowToolOutput({ execution, output, searching, isError, nodes, visualization, knowledgeMapUpdate });
-  return <>
+  return (
     <details className={styles.activity} open={open} data-running={booleanData(running)} data-visual-tool={booleanData(visualTool)}
       onToggle={(event) => updateToolOpen(event, open, setOpenOverride, setOpenedOnce)}>
       <ToolSummary isError={isError} running={running} mark={mark} sites={sites} markUrl={markUrl} Glyph={Glyph}
@@ -752,8 +742,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
         showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution} showOutput={showOutput}
         output={output} searching={searching} t={t} />}
     </details>
-    {phase === 'running' && sites.length > 0 && !open && <SourceList sources={sites} />}
-  </>;
+  );
 }
 
 const parts = { Text: MarkdownPart, Reasoning, tools: { Fallback: Tool } };
@@ -1088,7 +1077,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
           label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
           <VizCard language="html" source={html} />
         </Suspense>}
-        {role === 'assistant' && running && <StepNotes step={id} />}
+        {role === 'assistant' && running && <StepNotes step={id} running />}
         {role === 'user' && text && <LinkPreviews text={text} />}
         {pending && running && !html && <div className={styles.waiting}>
           <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />

@@ -11,19 +11,22 @@ const LABEL_DELIMITERS = /\$[^$]+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/;
 const BARE_LABEL_TEX = new RegExp(
   `(?:${LATEX_COMMANDS_RE.source}|\\\\(?:sin|cos|tan|log|ln|Delta|Gamma|Omega|mp|quad|qquad))\\b`,
 );
-/* The typesetting fallback in typesetMath's labelMathHtml also formats
- * markdown emphasis (`**bold**`, `` `code` ``), so the trigger must admit it:
- * a label the formatter supports but the trigger rejects is never typeset at
- * all (e.g. `**Voltage**` in a sandboxed circuit diagram). Keep the two in
- * sync — this is the trigger half of that contract. */
-const MARKDOWN_EMPHASIS = /\*\*[^*]+\*\*|`[^`]+`/;
+// Single-letter textbook notation only. Identifiers like request_id and
+// filenames must not be reinterpreted as equations.
+const SYMBOL = /(?<![a-zA-Z0-9_\\])([a-zA-Z])([_^])(\{[a-zA-Z0-9+-]{1,12}\}|[A-Z]{1,3}|\d{1,4}|[a-z])(?![a-zA-Z0-9_])/;
+const EMPHASIS = /\*[^*\n]+\*|__[^_\n]+__|~~[^~\n]+~~|\x60[^\x60]+\x60|(?:^|\s)_[^_\n]+_(?:\s|$)/;
 export const MATH_LABEL_TRIGGER = new RegExp(
-  `${LABEL_DELIMITERS.source}|${BARE_LABEL_TEX.source}|${MARKDOWN_EMPHASIS.source}`,
+  [LABEL_DELIMITERS, BARE_LABEL_TEX, SYMBOL, EMPHASIS].map(pattern => pattern.source).join('|'),
 );
 
-/** Recover bare TeX in display labels while leaving currency and code literal. */
+/** Prepare a reader-facing label only. Never rewrite expressions or raw data. */
 export function mathLabelSource(text: string): string | null {
   if (LABEL_DELIMITERS.test(text)) return text;
-  if (!BARE_LABEL_TEX.test(text) || /[$`\p{Script=Han}]/u.test(text)) return null;
-  return '\\(' + text.trim() + '\\)';
+  if (/[$\x60]/.test(text)) return null;
+  if (BARE_LABEL_TEX.test(text) && !/[\p{Script=Han}]/u.test(text) && !EMPHASIS.test(text)) {
+    return '\\(' + text.trim() + '\\)';
+  }
+  if (!SYMBOL.test(text)) return null;
+  return text.replace(new RegExp(SYMBOL.source, 'g'), (_, symbol: string, op: string, index: string) =>
+    '$' + symbol + op + (index.startsWith('{') ? index : '{' + index + '}') + '$');
 }

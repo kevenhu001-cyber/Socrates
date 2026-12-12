@@ -1,4 +1,9 @@
-import { mathOptions } from '../mathText';
+import type { Nodes } from 'mdast';
+import { unified } from 'unified';
+import remarkParse from 'remark-parse';
+import remarkMath from 'remark-math';
+import remarkGfm from 'remark-gfm';
+import { mathOptions, mathText } from '../mathText';
 /**
  * Typeset math inside renderer-owned SVG labels.
  *
@@ -29,41 +34,50 @@ const SKIP_HTML = 'svg, .katex, [data-viz-math], script, style, textarea, pre, c
    text-only exclusions instead. */
 const SKIP_FOREIGN = '.katex, [data-viz-math], script, style, textarea, pre, code, option';
 
-const MATH_SPAN = /\$\$([\s\S]+?)\$\$|\$([^$]+?)\$|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+const labelParser = unified().use(remarkParse).use(remarkMath).use(remarkGfm);
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
 }
 
-/** Typeset the `$…$` / `\(…\)` spans of one label, escaping the prose between
- *  them. Returns null when nothing typesets, so a plain label keeps the
- *  renderer's own glyphs. */
-export function labelMathHtml(value: string): string | null {
-  const source = mathLabelSource(value) ?? (/\*\*[^*]+\*\*|\x60[^\x60]+\x60/.test(value) ? value : null);
-  if (!source) return null;
-  const prose = (text: string) => escapeHtml(text)
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>');
-  const parts: string[] = [];
-  let last = 0;
-  let rendered = 0;
-  let match: RegExpExecArray | null;
-  MATH_SPAN.lastIndex = 0;
-  while ((match = MATH_SPAN.exec(source)) !== null) {
-    if (match.index > last) parts.push(prose(source.slice(last, match.index)));
-    const tex = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
-    try {
-      parts.push(katex.renderToString(tex.trim(), { strict: 'ignore', ...mathOptions(), throwOnError: false }));
-      rendered += 1;
-    } catch {
-      parts.push(escapeHtml(match[0]));
+// Renderer labels are inline. Allow only text formatting from the Markdown
+// tree, never model-supplied markup, links, styles or image requests. Opaque
+// frames use native MathML because they cannot load the host CSS or fonts.
+export function labelMathHtml(value: string, output: 'htmlAndMathml' | 'mathml' = 'htmlAndMathml'): string | null {
+  if (!MATH_LABEL_TRIGGER.test(value) || value.length > 8_000) return null;
+  const source = mathText(mathLabelSource(value) ?? value);
+  let formatted = false;
+  const render = (node: Nodes): string => {
+    switch (node.type) {
+      case 'inlineMath':
+      case 'math':
+        try {
+          const math = katex.renderToString(node.value, { ...mathOptions(), strict: 'ignore', output });
+          formatted = true;
+          return math;
+        } catch {
+          return escapeHtml(node.value);
+        }
+      case 'strong':
+      case 'emphasis':
+      case 'delete': {
+        formatted = true;
+        const tag = { strong: 'strong', emphasis: 'em', delete: 'del' }[node.type];
+        return '<' + tag + '>' + node.children.map(render).join('') + '</' + tag + '>';
+      }
+      case 'inlineCode':
+        formatted = true;
+        return '<code>' + escapeHtml(node.value) + '</code>';
+      case 'break': return ' ';
+      case 'image': return escapeHtml(node.alt ?? '');
+      default:
+        if ('children' in node) return node.children.map(render).join(node.type === 'root' ? ' ' : '');
+        return 'value' in node ? escapeHtml(node.value) : '';
     }
-    last = match.index + match[0].length;
-  }
-  if (!rendered) return prose(source);
-  if (last < source.length) parts.push(prose(source.slice(last)));
-  return parts.join('');
+  };
+  const result = render(labelParser.parse(source));
+  return formatted ? result : null;
 }
 
 function skipsText(element: Element | null): boolean {
@@ -115,7 +129,9 @@ function typesetSvgText(
   if (text.hasAttribute('transform')) overlay.setAttribute('transform', text.getAttribute('transform')!);
   overlay.style.pointerEvents = 'none';
   overlay.style.overflow = 'visible';
+  overlay.setAttribute('data-viz-math', '');
   overlay.setAttribute('aria-hidden', 'true');
+  overlay.setAttribute('data-viz-source-opacity', text.style.opacity);
   const content = text.ownerDocument.createElementNS(HTML, 'div');
   content.style.cssText = 'display:flex;align-items:center;height:100%;white-space:nowrap;';
   content.style.justifyContent = alignment === 1 ? 'flex-end' : alignment ? 'center' : 'flex-start';
@@ -126,8 +142,10 @@ function typesetSvgText(
   content.style.fontSize = '16px';
   content.style.transformOrigin = alignment === 1 ? 'right center' : alignment ? 'center' : 'left center';
   content.style.transform = `scale(${fontSize / 16})`;
-  // dom-html: vendor — KaTeX returns an HTML string; there is no React tree to build
-  content.innerHTML = html;
+  const line = text.ownerDocument.createElementNS(HTML, 'span');
+  // dom-html: vendor — escaped inline Markdown and KaTeX output only.
+  line.innerHTML = html;
+  content.append(line);
   overlay.append(content);
   text.after(overlay);
   text.style.opacity = '0';
@@ -171,12 +189,17 @@ function collectSvgTexts(roots: Node[], texts: Set<SVGTextElement>) {
 // Typeset the already sanitized, attached nodes in the parent's paint.
 export function typesetDrawing(svg: SVGSVGElement) {
   const labels = new Map<SVGTextElement, SVGForeignObjectElement>();
-  for (const text of svg.querySelectorAll('text')) typesetSvgText(text, labels, labelMathHtml);
+  for (const text of svg.querySelectorAll('text')) {
+    const next = text.nextElementSibling;
+    const alreadyTypeset = next?.namespaceURI === SVG && next.localName === 'foreignObject'
+      && next.hasAttribute('data-viz-math');
+    if (!alreadyTypeset) typesetSvgText(text, labels, labelMathHtml);
+  }
 }
 
 /** Typeset renderer-owned labels under `host` without rebuilding the plot or
  *  its state. Returns the cleanup that removes every overlay it added. */
-export function installVisualizationMath(host: HTMLElement): () => void {
+export function installVisualizationMath(host: HTMLElement | SVGSVGElement): () => void {
   if (typeof requestAnimationFrame !== 'function') return () => undefined;
   const Observer = host.ownerDocument.defaultView!.MutationObserver;
   const labels = new Map<SVGTextElement, SVGForeignObjectElement>();

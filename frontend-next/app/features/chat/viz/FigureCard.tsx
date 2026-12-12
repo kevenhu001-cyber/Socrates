@@ -1,5 +1,6 @@
-import { Text } from '@mantine/core';
-import type { ReactNode } from 'react';
+import { Menu, Text } from '@mantine/core';
+import type { ReactNode, Ref } from 'react';
+import { RichText } from '../Markdown';
 import styles from '../chat.module.css';
 
 /* One pending treatment for every figure stage: document, native, diagram
@@ -16,21 +17,37 @@ export function FigureStatus({ children, pending = true, className }: Readonly<{
   </output>;
 }
 
-export function FigureCard({ title, label = title, caption, actions, language, children }: Readonly<{
+export function FigureCard({ title, label = title, caption, actions, language, stageRef, children }: Readonly<{
   title?: string;
   label?: string;
   caption?: ReactNode;
   actions?: ReactNode;
   language?: string;
+  stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
+  const stage = <div ref={stageRef} className={styles.figureStage} tabIndex={actions ? 0 : undefined}
+    role={actions ? 'group' : undefined} aria-haspopup={actions ? 'menu' : undefined} aria-label={actions ? label : undefined}
+    aria-keyshortcuts={actions ? 'Shift+F10' : undefined}
+    onKeyDown={actions ? (event) => {
+      if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const target = event.currentTarget;
+      const rect = target.getBoundingClientRect();
+      target.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true, cancelable: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
+      }));
+    } : undefined}>{children}</div>;
   return <section className={styles.figureCard} aria-label={label || undefined}
     data-figure-kind={language ? 'document' : 'native'} data-viz-language={language}>
-    {(title || actions) && <div className={styles.figureHead}>
-      {title && <Text className={styles.figureTitle} fw={600}>{title}</Text>}
-      {actions}
-    </div>}
-    <div className={styles.figureStage}>{children}</div>
-    {caption && <Text className={styles.figureCaption} c="dimmed">{caption}</Text>}
+    {title && <Text className={styles.figureTitle} fw={600}><RichText inline text={title} /></Text>}
+    {/* The virtual anchor is outside the key event path. Let Menu handle
+        Escape without treating the opening shortcut as an outside click. */}
+    {actions ? <Menu withinPortal position="bottom-start" clickOutsideEvents={['mousedown', 'touchstart']}>
+      <Menu.ContextMenu>{stage}</Menu.ContextMenu>
+      <Menu.Dropdown>{actions}</Menu.Dropdown>
+    </Menu> : stage}
+    {caption && <Text component="div" className={styles.figureCaption} c="dimmed">{caption}</Text>}
   </section>;
 }

@@ -1,3 +1,10 @@
+// Only inert illustrations can use the full image as a zoom target.
+// Sanitization and resource checks still belong to the renderer.
+export function isStaticDrawing(source: unknown): source is string {
+  return typeof source === 'string' && /<svg\b/i.test(source)
+    && !/<(?:foreignObject|animate\w*|set|a|script)\b/i.test(source);
+}
+
 // The server emits cumulative argument snapshots, often in the middle of a
 // JSON escape. Only extract a string, never interpret a partial program.
 export function drawingPreview(args: string) {

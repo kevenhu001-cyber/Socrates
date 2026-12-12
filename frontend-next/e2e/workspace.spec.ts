@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
@@ -1370,7 +1371,7 @@ test('the phone plugin directory searches, filters and opens connection details'
   expect(errors).toEqual([]);
 });
 
-test('figure cards share chrome across document and Mermaid figures', async ({ page }, testInfo) => {
+test('document and Mermaid figures keep utilities off the reading surface', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
@@ -1414,25 +1415,11 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(frame).not.toHaveAttribute('tabIndex', /.*/);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
-  /* The view switch is the SDK capsule: a pill track with a sliding thumb. */
-  const vectorTabs = vector.getByRole('radiogroup', { name: 'Figure view' });
-  const vectorTabsMetrics = await vectorTabs.evaluate((element) => {
-    const style = getComputedStyle(element);
-    const box = element.getBoundingClientRect();
-    return {
-      radius: parseFloat(style.borderTopLeftRadius),
-      background: style.backgroundColor,
-      height: box.height,
-    };
-  });
-  expect(vectorTabsMetrics.radius).toBeGreaterThanOrEqual(vectorTabsMetrics.height / 2);
-  expect(vectorTabsMetrics.background).not.toBe('rgba(0, 0, 0, 0)');
-  expect(vectorTabsMetrics.height).toBeGreaterThan(20);
-  expect(vectorTabsMetrics.height).toBeLessThan(40);
-  await expect(vector.getByRole('radio', { name: 'Preview', exact: true }))
-    .toHaveAttribute('data-state', 'on');
-  await expect(vector.getByRole('radio', { name: 'Source', exact: true }))
-    .toHaveAttribute('data-state', 'off');
+  await expect(vector.getByRole('button')).toHaveCount(0);
+  await expect(vector.getByRole('radiogroup')).toHaveCount(0);
+  await vector.frameLocator('iframe').locator('circle').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Copy source' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: testInfo.outputPath('figures-desktop.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 700 });
@@ -1441,29 +1428,17 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
   await expect(diagram.locator('[data-mermaid] svg')).toBeVisible();
-  for (const [role, name] of [['button', 'Copy source'], ['button', 'Reload'], ['button', 'Expand'],
-    ['radio', 'Preview'], ['radio', 'Source']] as const) {
-    const control = diagram.getByRole(role, { name, exact: true });
-    await expect(control).toBeVisible();
-    const bounds = await control.boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(32);
-    expect(bounds?.height).toBeGreaterThanOrEqual(32);
-    expect(bounds?.height).toBeLessThanOrEqual(36);
-  }
-  const expand = diagram.getByRole('button', { name: 'Expand' });
-  const expandBounds = await expand.boundingBox();
-  expect(expandBounds!.x + expandBounds!.width).toBeLessThanOrEqual(320);
-  const previewControl = diagram.getByRole('radio', { name: 'Preview', exact: true });
-  const sourceControl = diagram.getByRole('radio', { name: 'Source', exact: true });
-  await sourceControl.click();
-  await expect(sourceControl).toHaveAttribute('aria-checked', 'true');
-  await expect(sourceControl).toHaveAttribute('data-state', 'on');
-  await expect(previewControl).toHaveAttribute('aria-checked', 'false');
-  await expect(previewControl).toHaveAttribute('data-state', 'off');
+  await expect(diagram.getByRole('button')).toHaveCount(0);
+  const stage = diagram.locator('[aria-keyshortcuts="Shift+F10"]');
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
   const source = diagram.locator('pre');
   await expect(source).toContainText('flowchart LR');
   await expect(source).toHaveCSS('animation-name', 'none');
-  await diagram.getByRole('radio', { name: 'Preview', exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(stage).toBeFocused();
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Preview', exact: true }).click();
   const previewSvg = diagram.locator('[data-mermaid] svg');
   await expect(previewSvg).toBeVisible();
   await expect(previewSvg.getByText('Input', { exact: true })).toBeVisible();
@@ -1479,12 +1454,12 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   expect(fits).toBe(true);
   await diagram.scrollIntoViewIfNeeded();
   await diagram.screenshot({ path: testInfo.outputPath('figures-phone.png'), animations: 'disabled' });
-  await expand.click();
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Expand', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Mermaid diagram' });
   await expect(dialog.locator('[data-mermaid] svg')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(expand).toBeFocused();
-  /* Phone dark zh: the compact capsule keeps its text labels. */
+  await expect(stage).toBeFocused();
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -1497,18 +1472,10 @@ test('figure cards share chrome across document and Mermaid figures', async ({ p
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   const diagramZh = page.getByRole('region', { name: 'Mermaid 图表' });
   await expect(diagramZh.locator('[data-mermaid] svg')).toBeVisible();
-  const diagramZhTabs = diagramZh.getByRole('radiogroup', { name: '图形视图' });
-  const diagramZhTabsBox = await diagramZhTabs.boundingBox();
-  expect(diagramZhTabsBox?.height).toBeLessThan(44);
-  const headingBox = await diagramZh.getByText('Mermaid 图表', { exact: true }).boundingBox();
-  expect(diagramZhTabsBox!.y - (headingBox!.y + headingBox!.height)).toBeLessThanOrEqual(16);
-  for (const name of ['预览', '源码']) {
-    const control = diagramZh.getByRole('radio', { name, exact: true });
-    await expect(control).toBeVisible();
-    await expect(control).toContainText(name);
-    const bounds = await control.boundingBox();
-    expect(bounds?.height).toBe(32);
-  }
+  await expect(diagramZh.getByRole('button')).toHaveCount(0);
+  await diagramZh.locator('[aria-keyshortcuts="Shift+F10"]').press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: '源码', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await diagramZh.screenshot({ path: testInfo.outputPath('figures-phone-dark.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
@@ -1676,8 +1643,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
   expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
-  const expandFigure = figure.getByRole('button', { name: 'Expand figure' });
-  expect((await expandFigure.boundingBox())?.height).toBe(36);
+  await expect(figure.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Frequency' });
   const oldSvg = await chartSvg.elementHandle();
@@ -1828,12 +1794,16 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   const ranking = block.getByRole('table', { name: 'Ranking' });
   await ranking.getByRole('button', { name: 'Score' }).click();
   await expect(ranking.getByRole('cell').first()).toHaveText('1');
-  await charts.nth(0).getByRole('button', { name: 'Data', exact: true }).click();
+  const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
+  await chartStage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await chartStage.press('Shift+F10');
   const csv = page.waitForEvent('download');
-  await charts.nth(0).getByRole('button', { name: 'Download CSV' }).click();
+  await page.getByRole('menuitem', { name: 'Download CSV' }).click();
   expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
-  await charts.nth(0).getByRole('button', { name: 'Data', exact: true }).click();
+  await chartStage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Show chart' }).click();
 
   const slider = page.getByRole('slider', { name: 'OpenUI scale' });
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
@@ -2465,20 +2435,29 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     { id: 'main', type: 'panel', state: { a: 1 } },
     { id: 'prose', parent: 'main', type: 'text', text: '**Resistance** is measured in $\\Omega$.' },
     { id: 'chart', type: 'visualization', parent: 'main', template: 'function', title: 'Current',
-      accessibilitySummary: 'Current versus voltage', payload: { functions: [{ expression: 'x/{a}', domain: [0, 10] }] } },
+      accessibilitySummary: 'Current versus voltage', payload: { functions: [{ expression: 'x/{a}', domain: [0, 10] }], xLabel: '$U$', yLabel: '$I$' } },
     { id: 'physics', type: 'physics', scene: 'pendulum' },
     { id: 'lang', type: 'openui', source: 'root = Col([Text("**Conclusion**")])' },
     { id: 'control', type: 'slider', label: 'Resistance', bind: 'a', min: 1, max: 10, parent: 'main' },
   ];
-  const text = '### Ohm’s law\n\nWith \\(R_1\\) fixed, **current** grows with voltage.\n\n$$I=\\frac{V}{R_1}$$\n\nCosts $5 and $10.';
+  const text = '### Ohm’s law\n\nWith \\(R_1\\) fixed, **current** grows with voltage.\n\n$$I=\\frac{V}{R_1}$$\n\nCosts $5 and $10.\n\n| Symbol | Meaning |\n| --- | --- |\n| $R_1$ | **Resistance** |';
+  const before = '## Circuit connections\n\n';
+  const illustration = { id: 'parallel', type: 'visualization', template: 'svg_illustration',
+    title: 'Parallel circuit', accessibilitySummary: 'Two branches share a voltage source',
+    payload: { source: '<svg viewBox="0 0 300 150"><path d="M50 120V30H250V120ZM150 30V120" stroke="currentColor" fill="none"/>' +
+      '<text x="100" y="62" text-anchor="middle">U_AB</text><text x="200" y="62" text-anchor="middle">**$R_1$**</text>' +
+      '<text x="100" y="90" text-anchor="middle">*Series*</text><text x="200" y="90" text-anchor="middle">\x60$code$\x60</text></svg>' } };
   await page.route('**/api/v2/sessions/' + richId + '?*', route => route.fulfill({
     json: { id: richId, title: 'Circuits', messages: [
       { id: 'question', role: 'user', rawText: 'Show the relationship between voltage and current.' },
-      { id: 'answer', role: 'assistant', rawText: text, toolCalls: [
-        { id: 'diagram', name: 'render_visualization', textOffset: text.length,
+      { id: 'answer', role: 'assistant', rawText: before + text, toolCalls: [
+        { id: 'inline', name: 'render_intelligent_ui', textOffset: before.length },
+        { id: 'diagram', name: 'render_visualization', textOffset: before.length + text.length,
           input: { template: 'svg_illustration', title: 'Series circuit', payload: { source: svg } } },
-        { id: 'controls', name: 'render_intelligent_ui', textOffset: text.length },
-      ], turnRuntime: { uiSurfaces: [{ id: 's1', toolCallId: 'controls', phase: 'committed', nodes }] } },
+        { id: 'controls', name: 'render_intelligent_ui', textOffset: before.length + text.length },
+      ], turnRuntime: { uiSurfaces: [
+        { id: 's0', toolCallId: 'inline', phase: 'committed', nodes: [illustration] },
+        { id: 's1', toolCallId: 'controls', phase: 'committed', nodes }] } },
     ] },
   }));
   await page.addInitScript(() => {
@@ -2503,10 +2482,39 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   for (const scheme of ['light', 'dark']) {
     await page.setViewportSize({ width: 1280, height: 940 });
     await page.goto('/chat/' + richId + '?preview=' + scheme + '#' + scheme);
+    const inline = page.getByRole('region', { name: 'Parallel circuit', exact: true });
+    await expect(inline.frameLocator('iframe').getByRole('img', { name: illustration.accessibilitySummary })).toBeVisible({ timeout: 25000 });
+    await expect(inline.getByText(illustration.title)).toHaveCount(0);
+    await expect(inline.locator('xpath=ancestor::details')).toHaveCount(0);
+    const inlineFrame = inline.locator('iframe');
+    const labels = inline.frameLocator('iframe');
+    await expect(labels.locator('foreignObject msub')).toHaveCount(2);
+    await expect(labels.locator('foreignObject strong .katex')).toHaveCount(1);
+    await expect(labels.locator('foreignObject em')).toHaveText('Series');
+    await expect(labels.locator('foreignObject code')).toHaveText('$code$');
+    await expect(page.getByRole('button', { name: /Copy LaTeX|Expand formula|Copy table/ })).toHaveCount(0);
+    await expect(page.getByRole('table').filter({ hasText: 'Symbol' }).locator('.katex')).toHaveCount(1);
+    await expect(inlineFrame).toHaveAttribute('sandbox', 'allow-same-origin');
+    await expect.poll(() => inlineFrame.evaluate(el => el.clientWidth / el.clientHeight)).toBeCloseTo(2, 1);
     const figure = page.frameLocator('iframe[title="Series circuit"]');
     await expect(figure.locator('svg use')).toHaveCount(1, { timeout: 25000 });
     await expect(figure.locator('foreignObject .katex')).toHaveCount(2);
     await expect(figure.locator('foreignObject strong')).toHaveText('Voltage');
+    const expand = page.getByRole('region', { name: 'Series circuit' }).getByRole('button', { name: 'Expand figure' });
+    await expand.click();
+    const viewer = page.getByRole('dialog', { name: 'Series circuit' });
+    const drawing = viewer.locator('iframe');
+    await expect(drawing).toHaveAttribute('sandbox', 'allow-same-origin');
+    await expect(viewer.frameLocator('iframe').locator('svg use')).toHaveCount(1);
+    // Measure layout pixels independently of the dialog's opening transform.
+    const drawingWidth = () => drawing.evaluate((frame) => frame.clientWidth);
+    const fitted = await drawingWidth();
+    await viewer.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(drawingWidth).toBeGreaterThan(fitted * 1.4);
+    await viewer.getByRole('button', { name: 'Fit to screen' }).click();
+    await expect.poll(drawingWidth).toBe(fitted);
+    await page.keyboard.press('Escape');
+    await expect(expand).toBeFocused();
     await expect(page.locator('.katex-display')).toHaveCount(1);
     await expect(page.getByText('Costs $5 and $10.', { exact: true })).toBeVisible();
     await expect(page.locator('[data-surface] strong').first()).toHaveText('Resistance');
@@ -2515,6 +2523,27 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(page.locator('[data-surface]').getByRole('img', { name: /Motion scene|运动场景/ })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Conclusion', { exact: true })).toBeVisible();
     const instance = await chart.getAttribute('_echarts_instance_');
+    const current = page.getByRole('region', { name: 'Current', exact: true });
+    await expect(current.getByRole('button')).toHaveCount(0);
+    await expect(chart.locator('foreignObject[data-viz-math]')).toHaveCount(2);
+    await chart.click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Reset figure' })).toBeVisible();
+    const figureDownload = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Download figure' }).click();
+    const exportedFigure = readFileSync(await (await figureDownload).path(), 'utf8');
+    expect(exportedFigure).not.toContain('data-viz-math');
+    expect(exportedFigure).not.toContain('<foreignObject');
+    const exportedCurrentLabel = /<text\b[^>]*>\$I\$<\/text>/.exec(exportedFigure)?.[0];
+    expect(exportedCurrentLabel).toBeTruthy();
+    expect(exportedCurrentLabel).not.toMatch(/opacity\s*:\s*0|opacity=["']0/);
+    await chart.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+    await expect(page.getByRole('table', { name: 'Figure data' })).toBeVisible();
+    await expect(chart).toBeHidden();
+    await current.locator('[aria-keyshortcuts="Shift+F10"]').press('Shift+F10');
+    await expect(page.getByRole('menuitem', { name: 'Download CSV' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Show chart' }).click();
+    await expect(chart).toHaveAttribute('_echarts_instance_', instance!);
     const control = page.getByRole('slider', { name: 'Resistance' });
     await control.press('ArrowRight');
     await expect(control).toHaveAttribute('aria-valuenow', '2');
@@ -2522,6 +2551,17 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 940 });
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      const heading = page.getByRole('heading', { name: 'Circuit connections' });
+      const after = page.getByRole('heading', { name: 'Ohm’s law' });
+      // The desktop sidebar animates out during a resize to phone width.
+      await expect(async () => {
+        const bounds = (await inline.boundingBox())!;
+        const preceding = (await heading.boundingBox())!;
+        if (width === 390) expect(bounds.width).toBeCloseTo(width - 32, 0);
+        expect(bounds.width).toBeCloseTo(preceding.width, 0);
+        expect(bounds.y).toBeGreaterThan(preceding.y + preceding.height);
+        expect(bounds.y + bounds.height).toBeLessThan((await after.boundingBox())!.y);
+      }).toPass({ timeout: 5000 });
       await page.locator('.katex-display').first().evaluate(el => el.scrollIntoView({ block: 'center' }));
       await expect.poll(() => chart.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: testInfo.outputPath('science-' + scheme + '-' + width + '.png'), animations: 'disabled' });
@@ -2548,8 +2588,14 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   await expect(live.locator('use')).toHaveCount(1);
   await expect(live.locator('foreignObject .katex')).toHaveCount(2);
   const plot = (expr: string) => '\x60\x60\x60plot\n' + expr + ' from -3 to 3\n\x60\x60\x60';
-  await push('data: ' + JSON.stringify({ delta: ['Complete.', plot('-x^2'), plot('2x'), plot('sin(x)')].join('\n\n') }));
+  const htmlFence = '\x60\x60\x60html\n<p>**Voltage** $U_{AN}$</p><code>$x$</code><p>Costs $5 and $10.</p>\n\x60\x60\x60';
+  await push('data: ' + JSON.stringify({ delta: ['Complete.', htmlFence, plot('-x^2'), plot('2x'), plot('sin(x)')].join('\n\n') }));
   await push('data: [DONE]');
+  const html = page.frameLocator('[data-viz-language="html"] iframe');
+  await expect(html.locator('strong')).toHaveText('Voltage');
+  await expect(html.locator('math msub')).toHaveCount(1);
+  await expect(html.locator('code')).toHaveText('$x$');
+  await expect(html.locator('p').last()).toHaveText('Costs $5 and $10.');
   const plots = page.locator('[data-viz-language="plot"] iframe');
   await expect(plots).toHaveCount(3);
   for (const [index, fn] of [ (x: number) => -(x ** 2), (x: number) => 2 * x, Math.sin ].entries()) {

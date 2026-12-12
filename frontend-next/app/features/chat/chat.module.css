@@ -158,14 +158,17 @@
   padding: var(--sc-view-gutter);
 }
 
-/* The greeting is a plain sans line, as the reference draws it. */
+/* The second line follows the greeting without shifting the editor. */
 .homeGreeting {
   --greeting-size: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .homeTitle, .homeGreeting p { animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both; }
+  .homeGreeting p { animation-delay: 65ms; }
 }
 
 @keyframes greeting-in {
@@ -639,7 +642,8 @@
 
 .findActions { display: flex; align-items: center; gap: 2px; }
 .findPrevious { transform: rotate(180deg); }
-.message { min-width: 0; }
+/* Slider thumbs and chart tooltips stay under the sticky composer. */
+.message { min-width: 0; isolation: isolate; }
 
 .message[data-author='user'] {
   align-self: flex-end;
@@ -776,9 +780,7 @@
   background: var(--sc-panel);
 }
 
-/* A disclosure is part of the turn, not a card. The row is a flat line of
-   icon + copy; only an open or hovered row shows its chevron, the way the
-   reference hides affordances until they are relevant. */
+/* Keep activity disclosures on the same reading edge as the answer. */
 .activity {
   min-width: 0;
   margin-block: .125rem;
@@ -807,12 +809,9 @@
 
 .activityToggle > svg { flex-shrink: 0; }
 .activityToggle::-webkit-details-marker { display: none; }
-.activity[data-visual-tool] > .activityToggle {
-  padding-inline: .625rem;
-  margin-inline-start: 0;
-  background: var(--sc-soft);
-}
-.activity[data-visual-tool] > .activityToggle:hover { background: var(--sc-hover); }
+.markdown + .activity { margin-block-start: .625rem; }
+.activity[data-visual-tool] > .toolBody { margin-block-start: .25rem; }
+.activity + .markdown > :is(h1, h2, h3):first-child { margin-block-start: 0; }
 @media (hover: hover) {
   .activityToggle:hover { color: var(--mantine-color-text); }
 }
@@ -880,16 +879,35 @@
 .toolTarget { margin-inline-start: .35em; color: inherit; white-space: normal; }
 .toolMark { flex: none; border-radius: 4px; background: white; }
 .siteStack { display: inline-flex; flex: none; }
-.siteStack > .siteMark + .siteMark { margin-inline-start: -5px; }
+.siteStack .siteMark {
+  inline-size: 20px;
+  block-size: 20px;
+  background: var(--sc-soft);
+  box-shadow: 0 0 0 2px var(--sc-canvas);
+}
+.siteStack > .siteMark + .siteMark { margin-inline-start: -3px; }
 .stepNotes { color: var(--sc-dimmed); line-height: 1.5; overflow-wrap: anywhere; }
 .stepNotes p { margin-block: .625rem; }
 .surfacePreview { pointer-events: none; }
-.activity[data-running] .activityToggle { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .activity[data-running] .activityToggle > span, .stepNotes p:last-child {
-    animation: breathe 1.65s ease-in-out infinite;
+  .activity[open] > :is(.toolBody, .activityBody), .stepNotes p {
+    animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out);
   }
+  /* Only the current step moves. A completed note stays at reading contrast. */
+  @supports (background-clip: text) {
+    .activity[data-running] .toolLabel, .stepNotes[data-running] p:last-child {
+      background: linear-gradient(105deg, var(--sc-dimmed) 35%, var(--sc-text) 50%, var(--sc-dimmed) 65%)
+        100% 0 / 240% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: activity-sheen 2s ease-in-out infinite;
+    }
+  }
+  .sourceList > li { animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out) backwards; }
+  .sourceList > li:nth-child(2) { animation-delay: 35ms; }
+  .sourceList > li:nth-child(n+3) { animation-delay: 70ms; }
 }
+@keyframes activity-sheen { to { background-position-x: 0%; } }
 .toolStatus { flex: none; font-size: .75rem; }
 .siteMark {
   display: inline-grid;
@@ -935,7 +953,7 @@
   padding: 0 .65rem 0 .45rem;
   border: 0 solid transparent;
   border-radius: 999px;
-  background: var(--sc-soft);
+  background-color: var(--sc-soft);
   background-clip: padding-box;
   color: var(--sc-dimmed);
   text-decoration: none;
@@ -976,7 +994,8 @@
   .sourceLink:hover { background-color: var(--sc-active); color: var(--sc-text); }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .sourceLink { height: var(--sc-control-touch); border-block-width: 6px; }
+  .sourceLink { height: var(--sc-control-touch); border-block-width: 8px; }
+  .toolBody:has(> .sourceList) { margin-block: -.25rem .25rem; }
   .sourceList { row-gap: 0; }
 }
 
@@ -1194,7 +1213,7 @@
     background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
     color: var(--sc-text);
   }
-  .thread .figureCard {
+  .thread :is(.figureCard, .drawingFrame, .surfacePanelWidget) {
     background: var(--sc-phone-card);
     border-radius: 16px;
     border-color: var(--sc-phone-edge);
@@ -1205,11 +1224,11 @@
     gap: 0;
     padding: 0;
   }
-  .home { flex: 1 0 auto; padding-block: 0 10px; }
+  .home { flex: 1 0 auto; padding-block: 2rem 0; }
   .homeGreeting {
     --greeting-size: 1.25rem;
     flex-direction: column;
-    gap: 6px;
+    gap: .625rem;
     max-width: 100%;
     overflow-wrap: anywhere;
   }
@@ -1230,6 +1249,7 @@
   }
   .guestHome { padding-block: 1rem; }
   .transcript {
+    padding-block-start: .875rem;
     gap: .875rem;
     width: min(calc(100% - 32px), var(--sc-content-width));
   }
@@ -1239,8 +1259,14 @@
   .assistantMessage .activityToggle { gap: 10px; font-size: 1rem; line-height: 1.5; }
   .assistantMessage .activityToggle > svg:first-child { width: 20px; height: 20px; }
   .assistantMessage .sourceLink { background-color: var(--sc-phone-control); }
-  .assistantMessage .sourceHost { font-size: .8125rem; color: var(--sc-text); }
-  .assistantMessage .markdown h2 { margin-block: 1.3em .75em; }
+  .assistantMessage .sourceHost { font-size: .8125rem; color: var(--sc-dimmed); }
+  .assistantMessage .markdown h2:not(:first-child) { margin-block: 1.1em .55em; }
+  .assistantMessage .markdown :where(h1, h2, h3) { line-height: 1.4; }
+  .assistantMessage .markdown .tableScroll { font-size: .875em; line-height: 1.5; }
+  .assistantMessage .markdown .tableScroll :where(th, td) { padding-block: .65em; }
+  .assistantMessage .markdown .tableScroll :is(th, td):last-child { padding-inline-end: 0; }
+  .assistantMessage .activityToggle > .chevron { margin-inline-start: -.25rem; }
+  .message[data-author='user'] .bottom { padding-block: 0; }
   .assistantMessage .markdown :global(.katex-display) { padding-block: .25em; }
   .message[data-author='user'] { max-width: 78%; }
   .activity { margin-block: 0; }
@@ -1409,7 +1435,7 @@
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .activityBody, .queueBanner { animation: none; }
-  .bottom, .composer, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab, .vizIconButton,
+  .bottom, .composer, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab,
   .sourceLink, :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after { transition: none; }
   /* No delayed collapse: the model pill keeps visibility so the popover can
      return focus to it; the zero-width opacity fallback still hides it. */
@@ -1506,7 +1532,8 @@
 
 /* One quiet frame with room for the picture, its labels and its controls. */
 .figureCard {
-  --figure-gutter: clamp(.625rem, 2.4vw, 1.125rem);
+  --figure-gutter: clamp(.75rem, 2.4vw, 1.125rem);
+  container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
   border: 1px solid var(--sc-line);
@@ -1514,31 +1541,21 @@
   background: var(--sc-panel);
 }
 .figureCard[data-figure-kind='document'] { margin-block: 1em; }
-.figureHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .375rem .75rem;
-  padding: .5rem var(--figure-gutter);
-  border-block-end: 1px solid var(--sc-line-soft);
-  border-start-start-radius: inherit;
-  border-start-end-radius: inherit;
-}
 .figureTitle {
-  flex: 1 1 9rem;
+  padding: var(--figure-gutter) var(--figure-gutter) 0;
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1.125rem;
+  font-size: 1rem;
   line-height: 1.4;
 }
-.figureStage { min-width: 0; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.figureStage { min-width: 0; border-radius: inherit; }
 .figureCard[data-figure-kind='native'] .figureStage {
-  padding: .875rem var(--figure-gutter);
+  padding: var(--figure-gutter);
 }
 .figureCaption {
   margin: 0 var(--figure-gutter);
+  font-size: .875rem;
   padding-block: .625rem .875rem;
   border-block-start: 1px solid var(--sc-line-soft);
   line-height: 1.45;
@@ -1546,18 +1563,11 @@
 .figureExpanded { --figure-stage-height: clamp(22rem, 68dvh, 48rem); }
 /* A widget panel already supplies the frame around its grouped figures. */
 .surfacePanelWidget .figureCard[data-figure-kind='native'] { border: 0; border-radius: 0; background: transparent; }
-.surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureHead, .figureStage) { padding: 0; border: 0; background: transparent; }
+.surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureTitle, .figureStage) { padding: 0; border: 0; background: transparent; }
 .surfacePanelWidget .figureCaption { margin-inline: 0; }
-.vizActions, .vizUtilities { display: flex; align-items: center; gap: 2px; }
-/* The labeled capsule is wider than the icon buttons; on narrow cards the
-   utilities drop to a second row instead of overflowing the figure head. */
-.vizActions { flex: none; flex-wrap: wrap; gap: .375rem; }
-.vizUtilities { margin-inline-start: auto; }
-.vizTabs { flex: none; }
-/* The SDK option wraps its content in a plain inline span, which stacks the
-   icon above the label; lay the pair out as a row inside the capsule. */
-.vizTabs [class*='SegmentedControlOption'] { display: inline-flex; align-items: center; justify-content: center; }
-.vizTabs [class*='SegmentedControlOption'] > span { display: inline-flex; align-items: center; gap: .375rem; }
+.figureStage:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: -2px; }
+.figureStage :is(pre, table, input, textarea) { user-select: text; }
+.figureCard[data-figure-kind='document'] .figureStage { overflow: hidden; }
 .vizTab {
   display: inline-flex;
   align-items: center;
@@ -1577,11 +1587,7 @@
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover { color: var(--sc-text); }
-.figureHead .vizIconButton[data-compact] { --sc-icon-target: var(--sc-control-small); color: var(--sc-dimmed); }
-.figureHead .vizIconButton svg { width: 14px; height: 14px; }
-.figureHead .vizIconButton:not(:disabled):hover { color: var(--sc-text); }
-.figureHead .vizIconButton:disabled { opacity: .5; }
-.vizBody { position: relative; overflow: hidden; border-end-start-radius: inherit; border-end-end-radius: inherit; }
+.vizBody { position: relative; overflow: hidden; border-radius: inherit; }
 .vizFrame { display: block; width: 100%; border: 0; }
 .vizBody:not([data-state='ready']) .vizFrame, .chartViewport > [data-render-pending] { visibility: hidden; }
 .vizExpandedFrame { height: min(72dvh, 48rem); }
@@ -1631,27 +1637,18 @@
   max-height: var(--figure-stage-height, min(70dvh, 34rem));
 }
 @media (max-width: 47.999em) {
-  .figureCard[data-figure-kind='document'] .figureHead { flex-direction: column; align-items: stretch; padding-inline: .625rem; }
-  .figureCard[data-figure-kind='document'] .figureTitle { flex: none; }
-  .figureCard[data-figure-kind='document'] .vizActions { justify-content: space-between; }
   .vizDiagram .mermaidHost { padding-inline: .625rem; }
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .vizTab { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
-  /* Options are inset by the track gutter. Keep a full compact target. */
-  .figureHead .vizIconButton[data-compact] { --sc-icon-target: var(--sc-control); }
-  .vizTabs.vizTabs { --segmented-control-size: calc(var(--sc-control-small) + 2 * var(--segmented-control-gutter)); }
-  .vizTabs [class*='SegmentedControlOption'] { min-inline-size: var(--sc-control-small); }
-}
-@media (max-width: 24em) {
-  .vizTabs [class*='SegmentedControlOption'] > span > span { display: none; }
+  .figureTitle { font-size: .9375rem; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .vizSource, .vizDiagram [data-mermaid] { animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out); }
+  .vizSource, .vizDiagram [data-mermaid], .vizBody[data-state='ready'] .vizFrame,
+  .surfaceChartStage:not([data-render-pending]), .figureData {
+    animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+  }
   .vizPendingDot { animation: breathe 1.6s ease-in-out 3; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .vizTab, .figureHead .vizIconButton { transition: none; }
+  .vizTab { transition: none; }
 }
 @keyframes rich-content-in { from { opacity: .45; transform: translateY(2px); } }
 
@@ -2849,82 +2846,115 @@
   justify-content: space-between;
 }
 
-.inlineFigure, .equation, .simulation {
+.simulation {
   position: relative;
   display: block;
   min-width: 0;
   max-width: 100%;
   margin-block: .75em;
 }
+/* The diagram occupies the same column as its surrounding paragraphs.
+   Keep the label in the accessibility tree and reveal zoom on intent. */
+.inlineResult, .liveFigure { min-width: 0; margin-block: 1em; }
+.inlineResult > .surface, .surface .liveFigure { margin-block: 0; }
+.drawingFrame {
+  position: relative;
+  padding: clamp(.375rem, 1.6vw, .875rem);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  overflow: hidden;
+}
+.surfacePanelWidget .liveFigure .drawingFrame {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.drawingCaption {
+  margin-block-start: .625rem;
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--sc-dimmed);
+  overflow-wrap: anywhere;
+}
+.drawingExpand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--sc-text);
+  cursor: zoom-in;
+  touch-action: manipulation;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.drawingExpand:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: -3px; }
+.drawingExpand:active { background: color-mix(in srgb, currentColor 5%, transparent); }
 .drawing {
   display: block;
   width: 100%;
   max-height: 78dvh;
-  background: var(--sc-phone-card);
-  border-radius: 16px;
-  border: 1px solid var(--sc-phone-edge);
+  border: 0;
+  background: transparent;
+  color: inherit;
 }
-/* Desktop columns are wide enough that a full-width drawing becomes a wall
-   of chart; cap figures at a comfortable reading size. Phones never reach
-   the cap, so the mobile size is untouched. */
-@media (min-width: 48em) {
-  .drawing { max-width: 36rem; }
+.liveFigure .drawing {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
 }
+.liveFigure .drawing[data-painted] { opacity: 1; }
+.drawingViewport {
+  container-type: size;
+  display: flex;
+  height: min(70dvh, 110vw, max(10rem, 100dvh - 11rem));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
+}
+.drawingViewport .drawing {
+  margin: auto;
+  flex: none;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+}
+.drawingControls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-block-start: .625rem;
+  font-variant-numeric: tabular-nums;
+}
+.drawingControls button:nth-child(2) { min-width: 5rem; min-height: var(--sc-control-touch); }
 .simulation figure { margin: .5rem 0; }
 .simulation svg { display: block; width: 100%; }
 .simulation :global(.katex) svg { display: initial; width: inherit; }
 .simulation :global(.demo-axis-label) { font-size: 13px; }
 .expandedChart .surfaceChartStage { height: 68dvh; }
-.inlineFigure .tableScroll { overflow-x: auto; max-width: 100%; }
-.inlineFigure table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.inlineFigure td { border-bottom: 1px solid var(--sc-line-soft); padding: .6em .8em .6em 0; }
-.figureActions {
-  display: flex;
-  gap: .25rem;
-  justify-content: flex-end;
-  align-items: center;
-  color: var(--sc-dimmed);
-  font: 400 .75rem/1.25 var(--mantine-font-family);
-  transition: opacity 150ms ease;
-}
-.figureActions button {
-  appearance: none;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  cursor: pointer;
-  min-height: 30px;
-  padding: .35rem .55rem;
-  border: 0;
-  border-radius: .5rem;
-}
-.figureActions button:is(:hover, :focus-visible) { background: var(--sc-soft); color: var(--sc-text); }
-.equation :global(.katex-display), .largeEquation :global(.katex-display) {
-  margin: 0;
+.markdown .tableScroll { font-variant-numeric: tabular-nums; }
+.markdown :global(.katex-display) {
+  margin-block: .85em;
   padding: .5rem .125rem;
-  overflow: auto;
-  scrollbar-width: thin;
 }
-.equation :global(.katex-display > .katex), .largeEquation :global(.katex-display > .katex) {
+.markdown :global(.katex-display > .katex) {
   width: max-content;
   margin-inline: auto;
+  font-size: 1.22em;
 }
-.largeEquation { font-size: clamp(1.1rem, 2.6vw, 2rem); }
 .markdown :global(.katex) { font-size: 1.09em; }
 .markdown :global(.katex-error) { color: var(--sc-dimmed); white-space: pre-wrap; }
 .markdown[data-rich-text] { font-size: inherit; line-height: inherit; color: inherit; }
 .markdown[data-rich-text] > :first-child { margin-block-start: 0; }
 .markdown[data-rich-text] > :last-child { margin-block-end: 0; }
-@media (hover: hover) and (pointer: fine) {
-  .figureActions { opacity: 0; }
-  :is(.inlineFigure, .equation):is(:hover, :focus-within) > .figureActions { opacity: 1; }
-}
 @media (max-width: 40em) {
-  .figureActions button { min-height: 36px; }
-  /* No mobile height override for .surfaceChartStage: the base
-     clamp(21rem, 65vw, 29rem) floor is the chart-height contract the
-     workspace spec asserts (>320px at 390px). The 260px override shrank
-     phone charts below that floor. */
   .markdown :global(.katex) { font-size: 1.02em; }
 }
 .pendingFigure {
@@ -2955,17 +2985,6 @@
 }
 @keyframes sweepFigure { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-@media (hover: hover) and (pointer: fine) {
-  .equation > .figureActions, .inlineFigure:has(> .drawing) > .figureActions {
-    position: absolute;
-    bottom: 0;
-    right: 0;
-    background: var(--sc-canvas);
-    border-radius: .5rem;
-  }
-  .equation { margin-block: .85em; }
-  .equation:focus-within > .figureActions { position: static; }
-}
 .simulationField {
   display: grid;
   gap: 6px;
@@ -2993,20 +3012,6 @@
   cursor: grabbing;
 }
 
-.figureUtilities {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  margin-inline-start: auto;
-}
-.figureDataButton { min-block-size: var(--sc-control-small); color: var(--sc-dimmed); }
-.figureDataButton[aria-pressed='true'] { background: var(--sc-active); color: var(--sc-text); }
-@media (max-width: 47.999em), (pointer: coarse) {
-  .figureDataButton { min-block-size: var(--sc-control); }
-}
-
 .figureStatus {
   display: block;
   margin-block-start: 6px;
@@ -3020,11 +3025,28 @@
   margin-block-start: 6px;
 }
 
+/* The table replaces its plot in place while preserving the measured stage. */
+.figureViews { position: relative; min-width: 0; }
+.figureViews > [inert] { visibility: hidden; min-height: 14rem; }
 .figureData {
+  position: absolute;
+  inset: 0;
   display: grid;
-  gap: 6px;
-  margin-block-start: 8px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .375rem;
 }
+.figureData .surfaceTableWrap { scroll-padding-top: 2.75rem; }
+.figureData .surfaceTable { font-size: .875rem; font-variant-numeric: tabular-nums; }
+.figureData .surfaceTable th {
+  position: sticky;
+  top: 0;
+  background: var(--sc-panel);
+  box-shadow: inset 0 -1px var(--sc-line);
+}
+.figureData .surfaceTable :is(th, td):not(:first-child) { text-align: end; }
+.figureData .surfaceTable :is(th, td):last-child { padding-inline-end: .25rem; }
+.figureData > :last-child { border-block-start: 1px solid var(--sc-line-soft); padding-block-start: .375rem; }
 
 .geoPointHandle {
   cursor: grab;
@@ -3271,7 +3293,7 @@
 }
 
 @keyframes fresh-user-in {
-  from { opacity: .75; }
+  from { opacity: .65; translate: 0 5px; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

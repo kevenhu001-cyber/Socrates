@@ -2,6 +2,7 @@ import { useComputedColorScheme } from '@mantine/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
+import { installVisualizationMath } from './typesetMath';
 import { VIZ_FONT_FAMILY } from './options';
 import { FigureStatus } from './FigureCard';
 import styles from '../chat.module.css';
@@ -45,6 +46,10 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
   const t = useLanguage();
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const dark = useComputedColorScheme('light') === 'dark';
+
+  useEffect(() => {
+    if (phase === 'ready' && host.current) return installVisualizationMath(host.current);
+  }, [phase]);
 
   useLayoutEffect(() => {
     const element = host.current;
@@ -106,7 +111,6 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         xaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true, tickangle },
         yaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true },
         legend: { orientation: 'h', y: 1.08 },
-        modebar: { bgcolor: 'rgba(0,0,0,0)', color: muted, activecolor: text },
       };
       await plotly.newPlot(element, traces, {
         ...themed,
@@ -117,7 +121,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         responsive: true,
         displaylogo: false,
         scrollZoom: true,
-        modeBarButtonsToRemove: ['sendDataToCloud', 'lasso2d', 'select2d'],
+        displayModeBar: false,
       });
       if (!cancelled) setPhase('ready');
     })().catch(() => {
