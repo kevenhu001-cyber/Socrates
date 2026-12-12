@@ -1527,6 +1527,9 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(figure.getByText('Live sine curve')).toBeVisible();
   const chartSvg = figure.locator('[role="img"] svg');
   await expect(chartSvg).toBeVisible();
+  expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
+  const expandFigure = figure.getByRole('button', { name: 'Expand figure' });
+  expect((await expandFigure.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
   const slider = page.getByRole('slider', { name: 'Frequency' });
   const oldSvg = await chartSvg.elementHandle();
@@ -1942,6 +1945,8 @@ test('committed cards open on arrival without overriding a manual collapse', asy
               { id: 'legacy-chart', type: 'chart', kind: 'line', title: 'Temperature over time', points: [
                 { label: 'Morning', value: -2 }, { label: 'Evening', value: 6 },
               ] },
+              { id: 'wiring', type: 'visualization', template: 'svg_illustration', title: 'Delta and star wiring',
+                payload: { source: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="180" height="90"><path d="M20 120H140L80 30Z M200 120L260 85L310 120 M260 85V30" stroke="currentColor" stroke-width="4" fill="none"/></svg>' } },
             ] }));
             controller.enqueue(runtimeEvent(3, { type: 'ui.begin', surfaceId: 'second-surface', toolCallId: 'second-surface-call', textOffset: 0 }));
             controller.enqueue(runtimeEvent(4, { type: 'ui.commit', surfaceId: 'second-surface', nodes: [
@@ -1980,6 +1985,18 @@ test('committed cards open on arrival without overriding a manual collapse', asy
   await expect(chart.locator('svg')).toBeVisible();
   await expect(chart.getByText('Morning', { exact: true })).toBeVisible();
   await expect(chart.getByText('Evening', { exact: true })).toBeVisible();
+  const wiring = firstDetails.getByRole('region', { name: 'Delta and star wiring' });
+  const inlineWiring = wiring.frameLocator('iframe').getByRole('img', { name: 'Delta and star wiring' });
+  await expect(inlineWiring).toBeVisible();
+  const inlineWidth = (await inlineWiring.boundingBox())!.width;
+  expect(inlineWidth).toBeGreaterThan(180);
+  await wiring.getByRole('button', { name: 'Expand figure' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delta and star wiring' });
+  const expandedWiring = dialog.frameLocator('iframe').getByRole('img', { name: 'Delta and star wiring' });
+  await expect(expandedWiring).toBeVisible();
+  expect((await expandedWiring.boundingBox())!.width).toBeGreaterThan(inlineWidth);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
   const flip = firstDetails.getByRole('button', { name: 'Turn the card' });
   await flip.click();
   await expect(firstDetails.getByText('Answer on the back')).toBeVisible();

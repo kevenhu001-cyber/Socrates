@@ -196,9 +196,9 @@ test('turn context preserves multimodal content and complete assistant/tool grou
   assert.equal(out[2], input[2]);
 });
 
-test('tool iteration counters do not invalidate the system prefix', () => {
+test('tool iteration counters do not invalidate the system prefix', async () => {
   const base = appendFinalOutputConstraints([{ role: 'system', content: 'frozen session prefix' }]);
-  const stable = appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
+  const stable = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
   const first = appendNativeToolContract(stable, ['render_intelligent_ui', 'web_search'], {
     limits: { maxIterations: 8, iterationsUsed: 1 },
   });
@@ -209,6 +209,8 @@ test('tool iteration counters do not invalidate the system prefix', () => {
   const prefix = (m) => m[0].content.split(marker)[0];
   assert.equal(prefix(first), prefix(second));
   assert.match(prefix(first), /Unified visual tool/);
+  assert.match(prefix(first), /at or below \d+ points/);
+  assert.doesNotMatch(prefix(await appendToolRoutingHints(base, ['web_search'])), /Unified visual tool/);
   assert.notEqual(first[0].content, second[0].content);
   assert.match(first[0].content, /Tool rounds remaining including this round: 8/);
   assert.match(second[0].content, /Tool rounds remaining including this round: 7/);

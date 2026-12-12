@@ -227,7 +227,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       continuingAnswer = false;
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
-      let requestMessages = appendToolRoutingHints(
+      let requestMessages = await appendToolRoutingHints(
         workingMessages,
         activeToolNames,
         req.body?.clientTimeZone,

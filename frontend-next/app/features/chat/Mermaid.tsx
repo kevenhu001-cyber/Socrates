@@ -29,7 +29,7 @@ function fitDiagramBounds(diagram: SVGSVGElement) {
 
 /** Renders a ```mermaid fence. Loaded through a lazy chunk, so the mermaid
  * bundle is only fetched when a conversation actually contains a diagram. */
-export default function MermaidDiagram({ code }: { code: string }) {
+export default function MermaidDiagram({ code, fill = false }: { code: string; fill?: boolean }) {
   const t = useLanguage();
   const scheme = useComputedColorScheme('light');
   const [svg, setSvg] = useState('');
@@ -62,7 +62,8 @@ export default function MermaidDiagram({ code }: { code: string }) {
     const diagram = host.current?.querySelector('svg');
     if (!diagram) return;
     fitDiagramBounds(diagram);
-  }, [failed, svg]);
+    if (fill && diagram.viewBox.baseVal.width > 0) diagram.style.removeProperty('max-width');
+  }, [failed, fill, svg]);
 
   /* A syntax error keeps the source visible and offers the same repair
      action as the legacy error card. */

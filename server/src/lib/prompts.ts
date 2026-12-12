@@ -33,6 +33,7 @@ const TEACHER_MODE_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/teacher-mode.m
  * hot-reloaded; the loader reads mtime on every call and re-caches
  * when it changes. */
 const CODE_INTERPRETER_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/code-interpreter.md');
+const VISUALIZATION_PROMPT_PATH = path.resolve(REPO_ROOT, 'prompts/visualization.md');
 /* RN-6 — per-turn learning-mode behavior for Tutor mode. One markdown file,
  * one `## mode: <id>` section per mode plus a `## shared` section that every
  * mode gets (the next-questions contract). Hot-reloaded like the others. */
@@ -159,6 +160,10 @@ export async function getTeacherModePrompt() {
  */
 export async function getCodeInterpreterPrompt() {
   return loadPrompt(CODE_INTERPRETER_PROMPT_PATH);
+}
+
+export function getVisualizationPrompt() {
+  return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }
 
 /**

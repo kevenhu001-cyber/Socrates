@@ -5,6 +5,7 @@ import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { useAppearance, type ThemeStyle } from '../../../lib/display';
+import { IconButton } from '../../../ui/IconButton';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
@@ -225,7 +226,7 @@ function Diagram({ spec }: { spec: VizSpec }) {
   }, [code]);
   return <div ref={host} className={styles.surfaceDiagram}>
     <Suspense fallback={<FigureStatus>{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</FigureStatus>}>
-      <MermaidDiagram code={code} />
+      <MermaidDiagram code={code} fill />
     </Suspense>
   </div>;
 }
@@ -290,7 +291,8 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}' +
     'body{padding:12px;box-sizing:border-box}' +
     (template === 'svg_illustration'
-      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}'
+      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}'
+        + 'body>svg{max-width:100%;max-height:100%}body>svg[viewBox]{width:100%;height:100%}'
       : 'body{overflow:auto}') +
     '</style>';
   /* A simulation whose script throws would otherwise stay silent and look
@@ -546,7 +548,7 @@ export default function Visualization({ template, title, payload, caption, acces
   const canShowData = hasChartData(spec) || Boolean(spec.payload.items?.length);
   const canExport = kind === 'echarts' || kind === 'mermaid' || kind === 'three' || kind === 'geogebra' || spec.template === 'geometry';
   const useActions = kind !== 'extension' && kind !== 'tldraw';
-  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? 440 : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
+  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
@@ -595,20 +597,23 @@ export default function Visualization({ template, title, payload, caption, acces
   }));
   return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
     label={spec.title} caption={spec.caption}
-    actions={useActions && <Group gap={4} className={styles.figureUtilities}>
+    actions={(useActions || spec.template === 'svg_illustration') && <div className={styles.figureUtilities}>
       {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
-        leftSection={<DataIcon size={13} />} onClick={() => setShowData((value) => !value)}>
+        className={styles.figureDataButton} leftSection={<DataIcon size={15} aria-hidden />}
+        onClick={() => setShowData((value) => !value)}>
         {t({ en: 'Data', zh: '数据' })}
       </Button>}
-      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
-        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={14} /></Button>
-      {canExport && <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Download figure', zh: '下载图形' })}
-        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={14} /></Button>}
-      <Button size="compact-xs" variant="subtle" aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
-        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={14} /></Button>
-    </Group>}>
+      {useActions && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
+        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={16} aria-hidden /></IconButton>}
+      {canExport && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Download figure', zh: '下载图形' })}
+        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={16} aria-hidden /></IconButton>}
+      <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
+        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
+    </div>}>
     <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
-    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>{body(true)}</Modal>}
+    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>
+      <div className={styles.figureExpanded}>{body(true)}</div>
+    </Modal>}
     {exportFailed && <Text role="status" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>}
     {chartFailed && <Group gap={6} role="status">
       <Text size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>

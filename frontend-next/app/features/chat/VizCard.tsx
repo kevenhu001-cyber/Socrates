@@ -339,7 +339,7 @@ export default function VizCard({ language, source }: { language: string; source
     : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
       : t({ en: 'Copy source', zh: '复制源码' });
   const CopyGlyph = status === 'copied' ? CheckIcon : status === 'failed' ? AlertIcon : CopyIcon;
-  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} /></Suspense>;
+  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} fill /></Suspense>;
   const repair = () => dispatchPrompt(t({
     en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
     zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
@@ -368,7 +368,7 @@ export default function VizCard({ language, source }: { language: string; source
   </div>}>
     <VisuallyHidden role="status">{status !== 'idle' ? copyLabel : ''}</VisuallyHidden>
     <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0} title={title}>
-      {diagram ? renderDiagram() : <iframe className={styles.vizExpandedFrame} title={title}
+      {diagram ? <div className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div> : <iframe className={styles.vizExpandedFrame} title={title}
         sandbox="allow-scripts" srcDoc={doc} />}
     </Modal>
     {showSource ? <pre className={styles.vizSource} tabIndex={0}><code>{source}</code></pre>

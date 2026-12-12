@@ -10,7 +10,7 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
   WrenchIcon, XmarkIcon,
 } from '../../ui/icons';
@@ -248,7 +248,8 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? [];
   const execution = toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
-  const visualization = !nodes?.length && !isError && (toolName === 'render_visualization' || toolName === 'render_intelligent_ui')
+  const visualTool = toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  const visualization = !nodes?.length && !isError && visualTool
     ? visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)))
       ?? (toolName === 'render_visualization' ? visualizationOf(input) : null)
     : null;
@@ -278,8 +279,8 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      says what it ran instead of only "Run code". A name with no preview rule
      serialises its arguments instead, and that is a document, not a header. */
   const preview = toolInputPreview(toolName, input);
-  const target = knowledgeMapUpdate ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
-  const Glyph = web ? GlobeIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
+  const target = knowledgeMapUpdate || visualTool ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
+  const Glyph = web ? GlobeIcon : visualTool ? DiagramIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
   const argsJson = prettyArgs(input, argsText);
@@ -303,9 +304,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      detail: the node document in `args` would repeat the rendered panel
      verbatim. A visualization's payload is likewise the chart. */
   const codeText = toolName === 'code_interpreter' && typeof input?.code === 'string' ? input.code : '';
-  const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate && (!searching || (!target && !sources.length));
+  const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate
+    && (!visualTool || !running) && (!searching || (!target && !sources.length));
   const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !nodes && !visualization && !knowledgeMapUpdate;
-  return <details className={styles.activity} open={open} data-running={running || undefined}
+  return <details className={styles.activity} open={open} data-running={running || undefined} data-visual-tool={visualTool || undefined}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
       if (expanded !== open) setOpenOverride(expanded);
@@ -324,6 +326,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
     </summary>
     {showDetails && <div className={styles.toolBody} inert={!open}>
       {nodes && <Suspense fallback={<ToolCardSkeleton
+        chart={nodes.some((node) => {
+          const type = inputOf(node)?.type;
+          return type === 'visualization' || type === 'chart' || type === 'demonstration';
+        })}
         label={t({ en: 'Rendering component…', zh: '正在渲染组件…' })} />}>
         <Surface source={JSON.stringify({ version: 1, nodes })} tools={toolRecords} />
       </Suspense>}

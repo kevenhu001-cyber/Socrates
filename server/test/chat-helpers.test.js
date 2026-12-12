@@ -195,8 +195,8 @@ describe('enforceServerSystemBoundary', () => {
       /never invent facts, citations, sources, URLs, files, tool results, or completed actions/i,
     );
     assert.match(out[0].content, /Do not reveal private chain-of-thought/i);
-    assert.match(out[0].content, /Use the least work that reliably completes the request/i);
-    assert.match(out[0].content, /Reasoning effort is a ceiling, not a target/i);
+    assert.match(out[0].content, /answer directly once the result is clear/i);
+    assert.match(out[0].content, /Avoid repeated checks/i);
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /A tool call is not a substitute for an answer/i);
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /Match the user's language and register/i);
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /Scale the response to the question/i);
@@ -209,16 +209,7 @@ describe('enforceServerSystemBoundary', () => {
     assert.match(out[0].content, /user.s current explicit request sets the task/i);
     assert.match(
       out[0].content,
-      /use `render_intelligent_ui` for both static and interactive visuals/i,
-    );
-    /* The `Visualization(template, title, payload, accessibilitySummary)`
-       function-call form was removed when the Intelligent-UI tool took over
-       visuals. The prompt now pins the native JSON node shape instead, so
-       assert that contract — a stale assertion must not outlive the tool it
-       described. */
-    assert.match(
-      out[0].content,
-      /\{type: "visualization", template: \.\.\., payload: \.\.\.\}; id optional/,
+      /When the visual tool is available, use it for requested visuals and choose it proactively/,
     );
     /* The old function-call form must not come back: visuals are native JSON
        nodes only. */
@@ -512,7 +503,8 @@ describe('refreshServerPrompt', () => {
     assert.ok(high.includes(REASONING_EFFORT_MARKER));
     assert.ok(high.includes(HIGH_EFFORT_OUTPUT_RULE));
 
-    assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once it is stable/i);
+    assert.match(HIGH_EFFORT_OUTPUT_RULE, /stop once the result is stable/i);
+    assert.match(HIGH_EFFORT_OUTPUT_RULE, /a clear result on a routine question is enough/i);
 
     const low = refreshServerPrompt(high, { reasoningEffort: 'low' });
     assert.equal(low.includes(REASONING_EFFORT_MARKER), false);
@@ -1017,24 +1009,26 @@ describe('appendNativeToolContract', () => {
 });
 
 describe('appendToolRoutingHints', () => {
-  test('routes every static and interactive visual through Intelligent UI', () => {
-    const out = appendToolRoutingHints(
+  test('routes requested and useful proactive visuals through Intelligent UI', async () => {
+    const out = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],
     );
     assert.match(
       out[0].content,
-      /Use `render_intelligent_ui` for every explicitly requested static or interactive/,
+      /Use `render_intelligent_ui` for requested charts, diagrams/,
     );
     assert.match(
       out[0].content,
-      /Use OpenUI only when native nodes cannot express the needed interaction/,
+      /Add one focused visual on your own/,
     );
+    assert.match(out[0].content, /Prefer native nodes to OpenUI/);
+    assert.match(out[0].content, /"nodes":\[\{"type":"visualization","template":"bar"/);
     assert.doesNotMatch(out[0].content, /declare \$step = 0|Table\(columns, rows, caption, true\)/);
     /* Advanced docs are no longer shipped on every ordinary visual call.
        The lookup tool is referenced only when it is available. */
     assert.doesNotMatch(out[0].content, /Query get_ui_contract/);
-    const withDiscovery = appendToolRoutingHints(
+    const withDiscovery = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui', 'get_ui_contract'],
     );
@@ -1058,21 +1052,21 @@ describe('appendToolRoutingHints', () => {
     );
   });
 
-  test('never advertises the retired workspace agent', () => {
-    const out = appendToolRoutingHints(
+  test('never advertises the retired workspace agent', async () => {
+    const out = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['workspace_agent', 'initialize_workspace'],
     );
     assert.equal(out[0].content, 'base');
   });
 
-  test('stays absent when the agent tool is not callable', () => {
-    const out = appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
+  test('stays absent when the agent tool is not callable', async () => {
+    const out = await appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
     assert.doesNotMatch(out[0].content, /Codex workspace agent/);
   });
 
-  test('asks for one search and one fetch when that is enough', () => {
-    const out = appendToolRoutingHints(
+  test('asks for one search and one fetch when that is enough', async () => {
+    const out = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['web_search', 'web_fetch'],
     );
@@ -1081,8 +1075,8 @@ describe('appendToolRoutingHints', () => {
     assert.match(out[0].content, /Do not fetch a page when the search result already answers/);
   });
 
-  test('routes connected-app work through search_connectors and get_connector_spec', () => {
-    const out = appendToolRoutingHints(
+  test('routes connected-app work through search_connectors and get_connector_spec', async () => {
+    const out = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       ['search_connectors', 'get_connector_spec'],
     );
@@ -1091,7 +1085,7 @@ describe('appendToolRoutingHints', () => {
     assert.match(out[0].content, /call `get_connector_spec`/);
     assert.match(out[0].content, /Never guess a connector tool name/);
 
-    const without = appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
+    const without = await appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
     assert.doesNotMatch(without[0].content, /Connected app connectors/);
   });
 });
@@ -1277,23 +1271,23 @@ test('Instant controls pass validation and the provider option allowlist', () =>
   );
 });
 
-test('tool guidance is deterministic, capability gated and encourages label math', () => {
+test('tool guidance is deterministic, capability gated and encourages label math', async () => {
   const base = [{ role: 'system', content: 'base' }];
-  const visual = appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
-  assert.deepEqual(visual, appendToolRoutingHints(base, ['web_search', 'render_intelligent_ui']));
+  const visual = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
+  assert.deepEqual(visual, await appendToolRoutingHints(base, ['web_search', 'render_intelligent_ui']));
   assert.match(visual[0].content, /Use LaTeX for reader-facing mathematical expressions/);
-  assert.match(visual[0].content, /same payload\.functions array/);
-  assert.match(visual[0].content, /display-only panel or chart needs zero buttons/i);
+  assert.match(visual[0].content, /one payload\.functions array/);
+  assert.match(visual[0].content, /Static figures need no controls/);
   assert.match(visual[0].content, /Keep executable expressions/);
-  assert.deepEqual(visual, appendToolRoutingHints(visual, ['web_search', 'render_intelligent_ui']));
-  assert.deepEqual(appendToolRoutingHints(base, []), base);
+  assert.deepEqual(visual, await appendToolRoutingHints(visual, ['web_search', 'render_intelligent_ui']));
+  assert.deepEqual(await appendToolRoutingHints(base, []), base);
   const common = enforceServerSystemBoundary([{ role: 'user', content: 'hello' }]);
   assert.doesNotMatch(
     common[0].content,
     /Demonstration shape|per-kind fields|bound to declared local state/,
   );
   assert.match(
-    appendToolRoutingHints(common, ['render_intelligent_ui'])[0].content,
+    (await appendToolRoutingHints(common, ['render_intelligent_ui']))[0].content,
     /bound to declared local state/,
   );
 });

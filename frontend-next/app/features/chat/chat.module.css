@@ -806,6 +806,12 @@
 
 .activityToggle > svg { flex-shrink: 0; }
 .activityToggle::-webkit-details-marker { display: none; }
+.activity[data-visual-tool] > .activityToggle {
+  padding-inline: .625rem;
+  margin-inline-start: 0;
+  background: var(--sc-soft);
+}
+.activity[data-visual-tool] > .activityToggle:hover { background: var(--sc-hover); }
 @media (hover: hover) {
   .activityToggle:hover { color: var(--mantine-color-text); }
 }
@@ -1003,7 +1009,7 @@
 .toolSkeletonLine[data-width='86'] { width: 86%; }
 .toolSkeletonLine[data-width='64'] { width: 64%; }
 .toolSkeletonStage {
-  height: 132px;
+  height: clamp(21rem, 65vw, 29rem);
   border-radius: 12px;
 }
 /* Use the same baseline as the first line of answer prose. */
@@ -1450,8 +1456,9 @@
 
 .mermaidFallback { white-space: pre-wrap; }
 
-/* The header is the only chrome; the figure gets an uninterrupted stage. */
+/* One quiet frame with room for the picture, its labels and its controls. */
 .figureCard {
+  --figure-gutter: clamp(.625rem, 2.4vw, 1.125rem);
   min-width: 0;
   margin-block: 0;
   border: 1px solid var(--sc-line);
@@ -1461,24 +1468,33 @@
 .figureCard[data-figure-kind='document'] { margin-block: 1em; }
 .figureHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: .375rem .75rem;
-  padding: .5rem .75rem .5rem 1rem;
+  padding: .5rem var(--figure-gutter);
   border-block-end: 1px solid var(--sc-line-soft);
   border-start-start-radius: inherit;
   border-start-end-radius: inherit;
-  background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
 }
-.figureTitle { min-width: 0; overflow-wrap: anywhere; }
+.figureTitle {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.4;
+}
 .figureStage { min-width: 0; border-end-start-radius: inherit; border-end-end-radius: inherit; }
-.figureCard[data-figure-kind='native'] .figureStage { padding: .875rem 1.125rem; }
+.figureCard[data-figure-kind='native'] .figureStage {
+  padding: .875rem var(--figure-gutter);
+}
 .figureCaption {
-  margin: 0 1.125rem .875rem;
-  padding-block-start: .5rem;
+  margin: 0 var(--figure-gutter);
+  padding-block: .625rem .875rem;
   border-block-start: 1px solid var(--sc-line-soft);
   line-height: 1.45;
 }
+.figureExpanded { --figure-stage-height: clamp(22rem, 68dvh, 48rem); }
 /* A widget panel already supplies the frame around its grouped figures. */
 .surfacePanelWidget .figureCard[data-figure-kind='native'] { border: 0; border-radius: 0; background: transparent; }
 .surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureHead, .figureStage) { padding: 0; border: 0; background: transparent; }
@@ -1560,10 +1576,15 @@
 }
 .vizFallback { white-space: pre-wrap; }
 .vizDiagram .mermaidHost { margin: 0; padding: 1rem; }
+:is(.surfaceDiagram, .vizDiagram) .mermaidHost svg[viewBox] {
+  display: block;
+  width: 100%;
+  max-height: var(--figure-stage-height, min(70dvh, 34rem));
+}
 @media (max-width: 47.999em) {
   .figureCard[data-figure-kind='document'] .figureHead { flex-direction: column; align-items: stretch; padding-inline: .625rem; }
   .figureCard[data-figure-kind='document'] .vizActions { justify-content: space-between; }
-  .figureCard[data-figure-kind='native'] .figureStage { padding-inline: .875rem; }
+  .vizDiagram .mermaidHost { padding-inline: .625rem; }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .vizTab { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
@@ -1670,7 +1691,7 @@
 /* A panel carrying a chart is one widget card: title and readout chip in
    the head row, chart, controls and metrics stacked inside one shell. */
 .surfacePanelWidget {
-  padding: 1.125rem 1.25rem 1.25rem;
+  padding: clamp(.75rem, 2.6vw, 1.25rem);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
@@ -1678,6 +1699,7 @@
 
 .surfacePanelHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: .75rem;
@@ -1686,7 +1708,8 @@
 
 .surfacePanelHeadText {
   display: grid;
-  gap: 2px;
+  flex: 1 1 10rem;
+  gap: .25rem;
   min-width: 0;
 }
 
@@ -1701,8 +1724,8 @@
 }
 
 .surfacePanelTitle {
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: 1.0625rem;
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -2472,7 +2495,7 @@
 
 .surfaceChartStage {
   width: 100%;
-  height: 320px;
+  height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
   min-width: 0;
 }
 
@@ -2495,12 +2518,12 @@
   background: transparent;
 }
 
-.surfaceFrame { height: 320px; }
+.surfaceFrame { height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem)); }
 .surfaceFrameTall { height: 420px; }
 
 .surfaceGeometry {
   width: 100%;
-  height: 280px;
+  height: var(--figure-stage-height, clamp(19rem, 60vw, 27rem));
   padding: .25rem 0;
 }
 
@@ -2543,21 +2566,18 @@
 
 .surfaceVizPlotly {
   width: 100%;
-  min-height: 320px;
+  min-height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
 }
 
 .surfaceVizThree {
   width: 100%;
-  height: 320px;
+  height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
   border-radius: 8px;
   overflow: hidden;
   touch-action: none;
 }
 
 @media (max-width: 47.999em) {
-  .surfacePanelWidget { padding-inline: .875rem; }
-  .surfacePanelHead { flex-wrap: wrap; }
-
   .surfaceTab { min-height: 40px; }
 
   .surfaceEntity,
@@ -2779,7 +2799,20 @@
 }
 
 .figureUtilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
   margin-inline-start: auto;
+}
+.figureDataButton {
+  min-block-size: var(--sc-control-small);
+  color: var(--sc-dimmed);
+}
+.figureDataButton[aria-pressed='true'] { background: var(--sc-active); color: var(--sc-text); }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .figureDataButton { min-block-size: var(--sc-control-touch); }
 }
 
 .figureData {

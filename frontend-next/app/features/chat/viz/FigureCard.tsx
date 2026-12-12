@@ -27,10 +27,10 @@ export function FigureCard({ title, label = title, caption, actions, language, c
   return <section className={styles.figureCard} aria-label={label || undefined}
     data-figure-kind={language ? 'document' : 'native'} data-viz-language={language}>
     {(title || actions) && <div className={styles.figureHead}>
-      {title && <Text className={styles.figureTitle} size="sm" fw={500}>{title}</Text>}
+      {title && <Text className={styles.figureTitle} fw={600}>{title}</Text>}
       {actions}
     </div>}
     <div className={styles.figureStage}>{children}</div>
-    {caption && <Text className={styles.figureCaption} size="xs" c="dimmed">{caption}</Text>}
+    {caption && <Text className={styles.figureCaption} size="sm" c="dimmed">{caption}</Text>}
   </section>;
 }
