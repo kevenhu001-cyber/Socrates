@@ -135,7 +135,7 @@ export function applyDisplayPrefs(fontScale: FontScale, contentWidth: ContentWid
    means a returning visitor's first render already uses their font scale,
    column width and math preference; the later rehydration is a no-op
    rewrite of identical values. */
-function readPersistedDisplayPrefs() {
+function readPersistedDisplayPrefs(): { fontScale: FontScale; contentWidth: ContentWidth; showMath: boolean } {
   const fallback = { fontScale: 'm' as FontScale, contentWidth: 'normal' as ContentWidth, showMath: true };
   try {
     const raw = localStorage.getItem('socrates-web-display');
@@ -144,9 +144,11 @@ function readPersistedDisplayPrefs() {
       state?: { fontScale?: unknown; contentWidth?: unknown; showMath?: unknown };
     })?.state;
     if (!state || typeof state !== 'object') return fallback;
+    const fontScale: FontScale = state.fontScale === 's' || state.fontScale === 'l' ? state.fontScale : 'm';
+    const contentWidth: ContentWidth = state.contentWidth === 'narrow' || state.contentWidth === 'wide' ? state.contentWidth : 'normal';
     return {
-      fontScale: state.fontScale === 's' || state.fontScale === 'l' ? state.fontScale : 'm',
-      contentWidth: state.contentWidth === 'narrow' || state.contentWidth === 'wide' ? state.contentWidth : 'normal',
+      fontScale,
+      contentWidth,
       showMath: typeof state.showMath === 'boolean' ? state.showMath : true,
     };
   } catch {
