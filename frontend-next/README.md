@@ -96,7 +96,9 @@ and 44px on mobile or coarse pointers, independent of the glyph. Keep provider a
 brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
 scale on both axes and scope SVG references such as arrow markers to the figure.
 
-Search fields in Library, Projects, Plugins and Scheduled tasks share `DirectorySearch`.
+Search fields in Library, Projects, Plugins, Learning and Scheduled tasks share `DirectorySearch`.
+`DirectorySegments` uses the SDK's keyboard and selection behavior with 44px touch targets
+and reduced padding on narrow screens.
 Mobile settings use grouped rows with a visible disclosure indicator; the desktop rail
 retains its compact navigation. Preserve the route and return keyboard focus to the row
 when coming back from a settings detail page.

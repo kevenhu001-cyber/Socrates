@@ -2,17 +2,16 @@ import {
   Alert, Badge, Button, Checkbox, Group, Modal, NumberInput, Paper,
   Stack, Text, Textarea, TextInput, Title,
 } from '@mantine/core';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, CheckCircleIcon, HelpIcon, LearningIcon, SearchIcon, StarFilledIcon, StarIcon, TrashIcon, UndoIcon } from '../../ui/icons';
+import { AlertIcon, CheckCircleIcon, HelpIcon, LearningIcon, StarFilledIcon, StarIcon, TrashIcon, UndoIcon } from '../../ui/icons';
 import { Link, useNavigate, useParams } from 'react-router';
 import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { useChatOptions } from '../chat/models';
-import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
 
@@ -510,18 +509,18 @@ export default function LearningPage() {
           : t({ en: 'Track confidence and the evidence behind what you understand from tutor sessions.', zh: '跟踪知识点掌握程度，以及导师对话中的理解依据。' })}
       </Text>
       <Group justify="space-between" align="center" wrap="wrap">
-        <SegmentedControl pill size="md" className={directory.segmented}
+        <DirectorySegments
           value={activeSection} onChange={(value) => {
             setQuery('');
             void navigate(`/learning/${value}`);
           }} aria-label={t({ en: 'Learning section', zh: '学习分区' })}>
-          <SegmentedControl.Option value="mistakes">
+          <DirectorySegments.Option value="mistakes">
             {t({ en: `Exercises (${mistakes.data?.total ?? 0})`, zh: `习题中心（${mistakes.data?.total ?? 0}）` })}
-          </SegmentedControl.Option>
-          <SegmentedControl.Option value="knowledge">
+          </DirectorySegments.Option>
+          <DirectorySegments.Option value="knowledge">
             {t({ en: `Knowledge (${knowledge.data?.summary.total ?? 0})`, zh: `知识边界（${knowledge.data?.summary.total ?? 0}）` })}
-          </SegmentedControl.Option>
-        </SegmentedControl>
+          </DirectorySegments.Option>
+        </DirectorySegments>
         {activeSection === 'knowledge' && knowledge.data && knowledge.data.summary.total > 0 && <Group gap="xs">
           <Badge color="teal" variant="light">{t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}</Badge>
           <Badge color="yellow" variant="light">{t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}</Badge>
@@ -558,19 +557,15 @@ export default function LearningPage() {
 
       {!loading && !loadError && activeSection === 'mistakes' && <>
         {(mistakes.data?.total ?? 0) > 0 && <Group className={directory.toolbar}>
-          <TextInput aria-label={t({ en: 'Search exercises', zh: '搜索习题' })}
-            placeholder={t({ en: 'Search exercises', zh: '搜索习题' })}
-            leftSection={<SearchIcon size={16} />} value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            className={directory.search} type="search" radius="xl" />
-          <SegmentedControl pill size="md" className={directory.segmented}
+          <DirectorySearch label={t({ en: 'Search exercises', zh: '搜索习题' })} value={query} onChange={setQuery} />
+          <DirectorySegments
             value={scope} onChange={(value) => setScope(value)}
             aria-label={t({ en: 'Exercise filter', zh: '习题筛选' })}>
-            <SegmentedControl.Option value="open">{t({ en: 'To practice', zh: '待练习' })}</SegmentedControl.Option>
-            <SegmentedControl.Option value="favorite">{t({ en: 'Favorites', zh: '收藏' })}</SegmentedControl.Option>
-            <SegmentedControl.Option value="resolved">{t({ en: 'Reviewed', zh: '已复习' })}</SegmentedControl.Option>
-            <SegmentedControl.Option value="all">{t({ en: 'All', zh: '全部' })}</SegmentedControl.Option>
-          </SegmentedControl>
+            <DirectorySegments.Option value="open">{t({ en: 'To practice', zh: '待练习' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="favorite">{t({ en: 'Favorites', zh: '收藏' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="resolved">{t({ en: 'Reviewed', zh: '已复习' })}</DirectorySegments.Option>
+            <DirectorySegments.Option value="all">{t({ en: 'All', zh: '全部' })}</DirectorySegments.Option>
+          </DirectorySegments>
         </Group>}
         {visibleMistakes.length > 0 && <Stack gap="sm">
           <Checkbox checked={allVisibleSelected}
@@ -671,12 +666,8 @@ export default function LearningPage() {
       </>}
 
       {!loading && !loadError && activeSection === 'knowledge' && <>
-        {(knowledge.data?.summary.total ?? 0) > 0 && <TextInput
-          aria-label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-          placeholder={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-          leftSection={<SearchIcon size={16} />} value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          className={directory.search} type="search" radius="xl" />}
+        {(knowledge.data?.summary.total ?? 0) > 0 &&
+          <DirectorySearch label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })} value={query} onChange={setQuery} />}
         {visibleKnowledge.length > 0 && <KnowledgeNetwork items={visibleKnowledge} onPractice={practiceKnowledgeNode} />}
         {visibleKnowledge.length ? <Stack gap={0}>
           {visibleKnowledge.map((item) => <KnowledgeCard key={`${item.sessionId}:${item.nodeIndex}`}

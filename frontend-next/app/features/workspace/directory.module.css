@@ -126,7 +126,7 @@
 }
 .resultIcon { flex: 0 0 auto; }
 .filterCount { color: var(--sc-dimmed); font-size: .75rem; font-variant-numeric: tabular-nums; }
-.segmented { max-inline-size: 100%; }
+.segmented { inline-size: fit-content; min-inline-size: 0; max-inline-size: 100%; }
 .itemTable { table-layout: fixed; }
 .itemTable th { font-size: .75rem; color: var(--sc-dimmed); font-weight: var(--sc-weight-medium); }
 .itemTable th:first-child, .itemTable td:first-child { padding-inline-start: 0; }
@@ -180,6 +180,9 @@
   /* Options stretch to control height minus the track gutter, so size the
      capsule past the 44px target to leave each option at 44px. */
   .segmented.segmented { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
+}
+@media (max-width: 30em) {
+  .segmented.segmented { --segmented-control-option-gutter: var(--control-gutter-2xs); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .row, .starter {

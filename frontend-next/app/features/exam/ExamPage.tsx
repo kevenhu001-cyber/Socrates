@@ -1,4 +1,5 @@
-import { DirectoryHeader } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader } from '../workspace/DirectoryFrame';
+import { Button as SdkButton, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import directory from '../workspace/directory.module.css';
 import {
   detectExamLanguage, EXAM_DIFFICULTIES, EXAM_QUESTION_TYPES, examGenerationPrompt,
@@ -12,12 +13,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { api, apiResponse } from '../../lib/api';
+import { ApiError, api, apiResponse } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { ModelSelector, useModels } from '../chat/models';
 import { createChatStream, type ChatStreamController } from '../chat/transport';
 import { ExamSheet } from './ExamSheet';
+import { AlertIcon, ExamsIcon } from '../../ui/icons';
 import { BrandLoading } from '../../ui/BrandMark';
 import styles from './exam.module.css';
 
@@ -37,6 +39,7 @@ export default function ExamPage() {
   const { examId } = useParams();
   const t = useLanguage();
   const account = useAccount();
+  if (account.isPending) return <Center p="xl"><BrandLoading size={28} label={t({ en: 'Loading account', zh: '正在加载账户' })} /></Center>;
   if (!account.data) return <Center p="xl">
     <Button component={Link} to={`/sign-in?next=${encodeURIComponent(examId ? `/exam/${examId}` : '/exam')}`}>
       {t({ en: 'Sign in to open exams', zh: '登录后访问考试' })}
@@ -72,7 +75,28 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
     },
   });
   if (query.isPending) return <Center p="xl"><BrandLoading size={28} label={t({ en: 'Loading exam', zh: '正在加载考试' })} /></Center>;
-  if (!query.data?.examData) return <Center p="xl"><Alert color="red">{query.error?.message ?? t({ en: 'Exam does not exist', zh: '考试不存在' })}</Alert></Center>;
+  if (!query.data?.examData) {
+    const failed = query.isError && !(query.error instanceof ApiError && query.error.status === 404);
+    return <div className={directory.page}>
+      <DirectoryHeader title={t({ en: 'Exam', zh: '考试' })} />
+      {failed ? <Alert color="red" role="alert" icon={<AlertIcon size={18} />}
+        title={t({ en: 'Could not load the exam', zh: '无法加载考试' })}>
+        <Stack gap="xs" align="flex-start">
+          <Text size="sm">{t({ en: 'Please try loading the exam again.', zh: '请重新加载考试。' })}</Text>
+          <SdkButton size="sm" color="secondary" variant="soft" loading={query.isFetching} onClick={() => void query.refetch()}>
+            {t({ en: 'Retry', zh: '重试' })}
+          </SdkButton>
+        </Stack>
+      </Alert> : <DirectoryEmpty
+        icon={<ExamsIcon size={24} />}
+        title={t({ en: 'Exam not found', zh: '未找到考试' })}
+        description={t({ en: 'This exam may have been deleted, or the link may no longer work.', zh: '考试可能已删除，或链接已失效。' })}
+        action={<ButtonLink as={Link} to="/exam" color="secondary" variant="outline" size="lg">
+          {t({ en: 'Back to exams', zh: '返回考试' })}
+        </ButtonLink>}
+      />}
+    </div>;
+  }
   return <ExamSheet exam={query.data.examData} onSave={save.mutate} saving={save.isPending} error={save.error?.message} />;
 }
 

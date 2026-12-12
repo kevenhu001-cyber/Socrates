@@ -1,7 +1,6 @@
-import { DirectoryEmpty, DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
@@ -27,7 +26,7 @@ import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon,
 } from '../../ui/icons';
-import { LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
+import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
 import type { ArtifactItem, FileItem, LibraryEntry, Translate } from './types';
@@ -184,8 +183,8 @@ export default function LibraryPage() {
 
   const libraryQuery = useInfiniteQuery({
     queryKey: LIBRARY_QUERY_KEY,
-    initialPageParam: { filesCursor: null as string | null, artifactsCursor: null as string | null },
-    queryFn: ({ pageParam }) => fetchLibraryPage(pageParam),
+    initialPageParam: FIRST_LIBRARY_PAGE,
+    queryFn: ({ pageParam, signal }) => fetchLibraryPage(pageParam, signal),
     getNextPageParam: (lastPage) => (lastPage.filesCursor || lastPage.artifactsCursor)
       ? { filesCursor: lastPage.filesCursor, artifactsCursor: lastPage.artifactsCursor }
       : undefined,
@@ -291,32 +290,32 @@ export default function LibraryPage() {
           <>
             <div className={directory.toolbar}>
               <DirectorySearch label={t({ en: 'Search library', zh: '搜索资料库' })} value={query} onChange={setQuery} />
-              <SegmentedControl pill size="2xl" value={view} onChange={setView}
+              <DirectorySegments value={view} onChange={setView}
                 aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
-                <SegmentedControl.Option value="list">{t({ en: 'List', zh: '列表' })}</SegmentedControl.Option>
-                <SegmentedControl.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</SegmentedControl.Option>
-              </SegmentedControl>
+                <DirectorySegments.Option value="list">{t({ en: 'List', zh: '列表' })}</DirectorySegments.Option>
+                <DirectorySegments.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</DirectorySegments.Option>
+              </DirectorySegments>
             </div>
-            <SegmentedControl pill size="md" className={styles.filterTabs}
+            <DirectorySegments
               value={tab} onChange={(value) => setTab(value)}
               aria-label={t({ en: 'Library filter', zh: '资料库筛选' })}>
-              <SegmentedControl.Option value="all">
+              <DirectorySegments.Option value="all">
                 {t({ en: 'All', zh: '全部' })}
                 {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.all}</span>}
-              </SegmentedControl.Option>
-              <SegmentedControl.Option value="files">
+              </DirectorySegments.Option>
+              <DirectorySegments.Option value="files">
                 {t({ en: 'Files', zh: '文件' })}
                 {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.files}</span>}
-              </SegmentedControl.Option>
-              <SegmentedControl.Option value="artifacts">
+              </DirectorySegments.Option>
+              <DirectorySegments.Option value="artifacts">
                 {t({ en: 'Artifacts', zh: '产物' })}
                 {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.artifacts}</span>}
-              </SegmentedControl.Option>
-              <SegmentedControl.Option value="images">
+              </DirectorySegments.Option>
+              <DirectorySegments.Option value="images">
                 {t({ en: 'Images', zh: '图片' })}
                 {!libraryQuery.hasNextPage && <span className={directory.filterCount}> {counts.images}</span>}
-              </SegmentedControl.Option>
-            </SegmentedControl>
+              </DirectorySegments.Option>
+            </DirectorySegments>
           </>
         )}
 
@@ -329,6 +328,16 @@ export default function LibraryPage() {
             {readableError(uploadMutation.error, t)}
           </Alert>
         ) : null}
+
+        {libraryQuery.isRefetchError && (
+          <Alert color="red" icon={<AlertIcon size={18} />} role="alert"
+            title={t({ en: 'Could not refresh the library', zh: '无法刷新资料库' })}>
+            <Button size="sm" color="secondary" variant="soft" pill loading={libraryQuery.isFetching}
+              onClick={() => void libraryQuery.refetch()}>
+              {t({ en: 'Retry refresh', zh: '重试刷新' })}
+            </Button>
+          </Alert>
+        )}
 
         {libraryQuery.isPending ? (
           view === 'list' ? (
@@ -346,7 +355,7 @@ export default function LibraryPage() {
               <Skeleton height={170} radius="md" />
             </SimpleGrid>
           )
-        ) : libraryQuery.isError ? (
+        ) : libraryQuery.isLoadingError ? (
           <Alert
             color="red"
             icon={<AlertIcon size={18} />}
@@ -372,7 +381,10 @@ export default function LibraryPage() {
           <DirectoryEmpty
             icon={<SearchIcon size={24} />}
             title={t({ en: 'No matching items', zh: '没有匹配的内容' })}
-            description={t({
+            description={libraryQuery.hasNextPage ? t({
+              en: 'Search only covers loaded items. Load more to continue, or change your filters.',
+              zh: '搜索仅包含已加载的内容。请加载更多或更改筛选条件。',
+            }) : t({
               en: 'Try a different search or switch back to all items.',
               zh: '请尝试其他关键词，或切换回全部内容。',
             })}
@@ -505,11 +517,17 @@ export default function LibraryPage() {
             })}
           </SimpleGrid>
         )}
+        {libraryQuery.isFetchNextPageError && (
+          <Alert color="red" icon={<AlertIcon size={18} />} role="alert">
+            {t({ en: 'Could not load more items.', zh: '无法加载更多内容。' })}
+          </Alert>
+        )}
         {libraryQuery.hasNextPage && (
           <Group justify="center" mt="md">
             <Button color="secondary" variant="soft" pill loading={libraryQuery.isFetchingNextPage}
+              disabled={libraryQuery.isFetching && !libraryQuery.isFetchingNextPage}
               onClick={() => void libraryQuery.fetchNextPage()}>
-              {t({ en: 'Load more', zh: '加载更多' })}
+              {libraryQuery.isFetchNextPageError ? t({ en: 'Retry loading more', zh: '重试加载更多' }) : t({ en: 'Load more', zh: '加载更多' })}
             </Button>
           </Group>
         )}

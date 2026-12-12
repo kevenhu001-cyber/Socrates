@@ -32,12 +32,6 @@
   font-weight: var(--sc-weight-medium);
 }
 
-.tabStrip { max-inline-size: 100%; }
-@media (max-width: 47.999em), (pointer: coarse) {
-  /* Options stretch to control height minus the track gutter, so size the
-     capsule past the 44px target to leave each option at 44px. */
-  .tabStrip.tabStrip { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
-}
 .results { margin-block-start: .875rem; }
 
 .list {

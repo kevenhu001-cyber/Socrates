@@ -2008,3 +2008,75 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(displayLink).toBeFocused();
   expect(errors).toEqual([]);
 });
+
+test('library pagination keeps loaded rows and skips an exhausted source', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const { errors } = await fixture(page);
+  let artifactRequests = 0;
+  let failNext = true;
+  await page.route('**/api/v2/artifacts?*', (route) => {
+    artifactRequests += 1;
+    return route.fulfill({ json: { artifacts: [{ id: 'card', title: 'Loaded artifact', type: 'markdown' }], nextCursor: null } });
+  });
+  await page.route('**/api/v2/files?*', (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get('cursor');
+    if (cursor && failNext) return route.fulfill({ status: 429, json: { message: 'Try again later' } });
+    return route.fulfill({ json: {
+      files: [{ id: cursor ? 'older' : 'first', name: cursor ? 'Older.txt' : 'First.txt', mimeType: 'text/plain', size: 12 }],
+      nextCursor: cursor ? null : 'second',
+    } });
+  });
+  await page.goto('/library');
+  await expect(page.getByText('First.txt', { exact: true })).toBeVisible();
+  const initialArtifactRequests = artifactRequests;
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Could not load more items.');
+  await expect(page.getByText('First.txt', { exact: true })).toBeVisible();
+  failNext = false;
+  await page.getByRole('button', { name: 'Retry loading more' }).click();
+  await expect(page.getByText('Older.txt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Loaded artifact', { exact: true })).toHaveCount(1);
+  expect(artifactRequests).toBe(initialArtifactRequests);
+  const filters = page.getByRole('radiogroup', { name: 'Library filter' });
+  await expect(filters.getByRole('radio', { name: /Images/ })).toHaveCSS('height', '44px');
+  expect(await filters.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  expect(errors).toEqual([]);
+});
+
+test('scheduled task filter follows navigation history', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/scheduled-tasks', (route) => route.fulfill({ json: { tasks: [
+    { id: 'running', title: 'Running fixture', status: 'active', prompt: '', frequency: 'daily', runCount: 0 },
+    { id: 'paused', title: 'Paused fixture', status: 'paused', prompt: '', frequency: 'daily', runCount: 0 },
+  ] } }));
+  await page.goto('/scheduled/active');
+  const filter = page.getByRole('radiogroup', { name: 'Task filter' });
+  await expect(filter.getByRole('radio', { name: 'Active' })).toBeChecked();
+  const paused = page.getByText('Paused fixture', { exact: true });
+  await expect(paused).toBeHidden();
+  await filter.getByRole('radio', { name: 'All' }).click();
+  await expect(page).toHaveURL('/scheduled');
+  await expect(paused).toBeVisible();
+  await page.goBack();
+  await expect(filter.getByRole('radio', { name: 'Active' })).toBeChecked();
+  await expect(paused).toBeHidden();
+  await page.goForward();
+  await expect(filter.getByRole('radio', { name: 'All' })).toBeChecked();
+  await expect(paused).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('saved exams distinguish load failures from broken links', async ({ page }) => {
+  const { errors } = await fixture(page);
+  let status = 429;
+  await page.route('**/api/v2/sessions/missing-exam?*', (route) => route.fulfill({ status, json: { message: 'Unavailable' } }));
+  await page.goto('/exam/missing-exam');
+  await expect(page.getByText('Could not load the exam')).toBeVisible();
+  status = 404;
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Exam not found' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to exams' }).click();
+  await expect(page).toHaveURL('/exam');
+  await expect(page.getByRole('heading', { name: 'Create an exam' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

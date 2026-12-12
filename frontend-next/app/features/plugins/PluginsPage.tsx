@@ -1,6 +1,5 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { DirectoryEmpty, DirectorySearch } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -406,19 +405,19 @@ export default function PluginsPage() {
           </Alert>
         ) : null}
 
-        <DirectorySearch compact={mobile} label={t({ en: 'Search plugins', zh: '搜索插件' })}
+        <DirectorySearch label={t({ en: 'Search plugins', zh: '搜索插件' })}
           value={query} onChange={setQuery} />
 
-        <SegmentedControl pill size="xl" className={styles.tabStrip}
+        <DirectorySegments
           value={tab} onChange={(value) => setTab(value)}
           aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
-          <SegmentedControl.Option value="all">
+          <DirectorySegments.Option value="all">
             {t({ en: 'All apps', zh: '目录' })}
-          </SegmentedControl.Option>
-          <SegmentedControl.Option value="connected">
+          </DirectorySegments.Option>
+          <DirectorySegments.Option value="connected">
             {connectionsLabel}
-          </SegmentedControl.Option>
-        </SegmentedControl>
+          </DirectorySegments.Option>
+        </DirectorySegments>
 
         <div className={styles.results}>
           {connectorsQuery.isPending ? (

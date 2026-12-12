@@ -1,6 +1,5 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch } from '../workspace/DirectoryFrame';
+import { DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -60,7 +59,7 @@ export default function TasksPage() {
   const runTask = useRunTaskMutation();
   const setStatus = useSetTaskStatusMutation();
   const deleteTask = useDeleteTaskMutation();
-  const [scope, setScope] = useState<Scope>(() => (section === 'active' ? 'active' : 'all'));
+  const scope: Scope = section === 'active' ? 'active' : 'all';
   const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ScheduledTask | null>(null);
@@ -81,9 +80,12 @@ export default function TasksPage() {
   }, [navigate, t]);
 
   useEffect(() => {
-    if (section === 'active') setScope('active');
     if (section === 'new') openCreate(null, true);
   }, [section, openCreate]);
+
+  const changeScope = (next: Scope) => {
+    if (next !== scope) void navigate(next === 'active' ? '/scheduled/active' : '/scheduled', { preventScrollReset: true });
+  };
 
   const visibleTasks = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -197,11 +199,11 @@ export default function TasksPage() {
         {hasTasks ? (
           <Group className={directory.toolbar}>
             <DirectorySearch label={t({ en: 'Search tasks', zh: '搜索任务' })} value={query} onChange={setQuery} />
-            <SegmentedControl value={scope} onChange={setScope} pill size="2xl"
+            <DirectorySegments value={scope} onChange={changeScope}
               aria-label={t({ en: 'Task filter', zh: '任务筛选' })}>
-              <SegmentedControl.Option value="all">{t({ en: 'All', zh: '全部' })}</SegmentedControl.Option>
-              <SegmentedControl.Option value="active">{t({ en: 'Active', zh: '运行中' })}</SegmentedControl.Option>
-            </SegmentedControl>
+              <DirectorySegments.Option value="all">{t({ en: 'All', zh: '全部' })}</DirectorySegments.Option>
+              <DirectorySegments.Option value="active">{t({ en: 'Active', zh: '运行中' })}</DirectorySegments.Option>
+            </DirectorySegments>
           </Group>
         ) : null}
 
@@ -263,7 +265,7 @@ export default function TasksPage() {
                 size="xs"
                 onClick={() => {
                   setQuery('');
-                  setScope('all');
+                  changeScope('all');
                 }}
               >
                 {t({ en: 'Clear filters', zh: '清除筛选' })}
