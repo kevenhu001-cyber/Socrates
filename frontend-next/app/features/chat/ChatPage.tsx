@@ -30,7 +30,7 @@ import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext } from './sessionContext';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon, NewChatIcon,
+  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon,
   PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
@@ -94,15 +94,20 @@ export default function ChatPage() {
 function HomeTitle({ name, showMode }: { name?: string; showMode?: boolean }) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const tutor = useChatOptions((state) => state.mode === 'tutor');
   const greeting = mobile
     ? name
-      ? t({ en: `Welcome, ${name}`, zh: `欢迎，${name}` })
-      : t({ en: 'What’s on your mind?', zh: '今天想聊点什么？' })
-    : name
-      ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
-      : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
+      ? t({ en: `Welcome, ${name}! What’s on your mind?`, zh: `${name}，欢迎！有什么想聊的吗？` })
+      : t({ en: 'What’s on your mind?', zh: '有什么想聊的吗？' })
+    : tutor
+      ? name
+        ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
+        : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' })
+      : name
+        ? t({ en: `What’s on your mind, ${name}?`, zh: `${name}，有什么想聊的吗？` })
+        : t({ en: 'What’s on your mind?', zh: '有什么想聊的吗？' });
   return <div className={styles.homeGreeting}>
-    {mobile && <BrandMark size={42} className={styles.homeMark} />}
+    {mobile && <BrandMark size={30} className={styles.homeMark} />}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
     {mobile && showMode && <ChatModeSwitch className={styles.homeMode} />}
   </div>;
@@ -122,7 +127,6 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
   const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
-  const newChatLabel = t({ en: 'New chat', zh: '新对话' });
   const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
   const findButton = <IconButton ref={setFindButton}
     aria-label={findLabel} title={findLabel}
@@ -140,8 +144,6 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
     return createPortal(<div className={styles.mobileThreadHeader}>
       <div className={styles.threadHeading}><Title order={1} className={styles.threadTitle}>{title}</Title>{original}</div>
       <div className={styles.mobileThreadActions}>
-        <ActionIcon component={Link} to="/" variant="subtle" color="gray"
-          aria-label={newChatLabel} title={newChatLabel}><NewChatIcon size={20} /></ActionIcon>
         {findButton}
         {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
           <ShareIcon size={20} />
@@ -370,6 +372,12 @@ function TurnNotices({ conversation }: { conversation: ReturnType<typeof useConv
         zh: '有一个工具正在等待批准后才能运行。',
       })}
     </Alert>}
+    {conversation.speedFallback && <Alert color="gray" variant="light" role="status" mb="sm">
+      {t({
+        en: 'This model does not support Fast mode, so this reply is using Standard speed.',
+        zh: '当前模型不支持快速模式，本次回复已按标准速度生成。',
+      })}
+    </Alert>}
   </>;
 }
 
@@ -531,7 +539,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
-  const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续跟进' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续提问' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   return <div className={styles.composeArea}>
     {slash.menu}
@@ -546,7 +554,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       }}>
       <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito}
+        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito} showIncognito={!followUp}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
@@ -722,18 +730,18 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
+function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: {
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   incognito: boolean;
+  showIncognito: boolean;
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onOpenCanvas: () => void;
 }) {
-  const speed = useChatOptions((state) => state.speed);
-  const setSpeed = useChatOptions((state) => state.setSpeed);
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
+  const setIncognito = useIncognito((state) => state.setIncognito);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const [search, setSearch] = useState('');
@@ -767,7 +775,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
     <Menu position={mobile ? 'top-start' : 'bottom-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
-      opened={toolsOpen} onChange={setToolsOpen}
+      alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
       offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
       transitionProps={{
         transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
@@ -833,6 +841,14 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
             <span className={styles.menuRowSub}>{t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}</span>
           </span>
         </Menu.Item>}
+        {mobile && showIncognito && <Menu.CheckboxItem checked={incognito} closeMenuOnClick
+          onChange={(checked) => setIncognito(checked)}>
+          <span className={styles.menuRow}>
+            <IncognitoIcon size={20} />
+            <span className={styles.menuRowTitle}>{t({ en: 'Incognito chat', zh: '隐秘聊天' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Not saved on this device or account', zh: '不保存到本机或账户' })}</span>
+          </span>
+        </Menu.CheckboxItem>}
         <Menu.Divider />
         <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
           {t({ en: 'Connected apps', zh: '已连接的应用' })}
@@ -852,14 +868,6 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
             rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
             onClick={() => setDirective(active ? null : instruction)}>{t(preset.label)}</Menu.Item>;
         })}
-        {mobile && <>
-          <Menu.Divider />
-          <Menu.Label>{t({ en: 'Response speed', zh: '响应速度' })}</Menu.Label>
-          <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
-            <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
-            <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
-          </Menu.RadioGroup>
-        </>}
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>

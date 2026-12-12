@@ -150,10 +150,11 @@
   --sc-weight-bold: 600;
 }
 
-/* The default dark phone stage is pinned to the measured reference values —
+/* The default dark stage is pinned to the measured reference values —
    deeper than the shared surface ladder so the sheet, wells and drawer read
    as distinct planes. */
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
+  --sc-canvas: #0d0d0d;
   --sc-phone-backdrop: #0b0b0b;
   --sc-phone-sheet: #191919;
   --sc-phone-control: #303030;
