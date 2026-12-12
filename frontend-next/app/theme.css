@@ -116,6 +116,9 @@
   /* Phone chrome roles (47.999em and under): the dark stage behind the
      floating sheet, the sheet itself, inset control wells, raised cards and
      the navigation drawer. */
+  --sc-phone-chat: var(--sc-canvas);
+  --sc-phone-edge: color-mix(in srgb, var(--sc-text) 14%, transparent);
+  --sc-phone-new: #007bc4;
   --sc-phone-backdrop: var(--sc-sidebar);
   --sc-phone-sheet: var(--sc-panel);
   --sc-phone-control: var(--sc-group);
@@ -154,6 +157,8 @@
    deeper than the shared surface ladder so the sheet, wells and drawer read
    as distinct planes. */
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
+  --sc-phone-chat: #000;
+  --sc-phone-new: #0aa5ed;
   --sc-phone-backdrop: #0b0b0b;
   --sc-phone-sheet: #191919;
   --sc-phone-control: #303030;

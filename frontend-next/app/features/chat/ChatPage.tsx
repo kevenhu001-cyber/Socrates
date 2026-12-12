@@ -14,7 +14,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
-import { BrandLoading, BrandMark } from '../../ui/BrandMark';
+import { BrandLoading } from '../../ui/BrandMark';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
@@ -24,13 +24,13 @@ import { ChatModeSwitch, MobileModelControls, ModelSelector, useChatOptions, use
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
-import { ComposerConnectors } from './ComposerConnectors';
+import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext } from './sessionContext';
 import {
-  CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon, NewChatIcon,
+  MoreActionsIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon, NewChatIcon,
   PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
 } from '../../ui/icons';
@@ -91,20 +91,19 @@ export default function ChatPage() {
     initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
 }
 
-function HomeTitle({ name, showMode }: { name?: string; showMode?: boolean }) {
+function HomeTitle({ name }: { name?: string }) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const greeting = mobile
     ? name
-      ? t({ en: `Welcome, ${name}`, zh: `欢迎，${name}` })
-      : t({ en: 'What’s on your mind?', zh: '今天想聊点什么？' })
+      ? t({ en: `Welcome, ${name}`, zh: `${name}，欢迎！` })
+      : t({ en: 'Welcome!', zh: '欢迎！' })
     : name
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return <div className={styles.homeGreeting}>
-    {mobile && <BrandMark size={42} className={styles.homeMark} />}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
-    {mobile && showMode && <ChatModeSwitch className={styles.homeMode} />}
+    {mobile && <p>{t({ en: 'What’s on your mind?', zh: '有什么想聊的吗？' })}</p>}
   </div>;
 }
 
@@ -129,41 +128,50 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
     aria-expanded={findOpen} onClick={onFind}>
     <SearchIcon size={20} />
   </IconButton>;
-  const original = session?.branchedFrom?.sessionId && (
-    <Anchor component={Link} to={`/chat/${encodeURIComponent(session.branchedFrom.sessionId)}`} size="xs">
-      {t({ en: 'Original conversation', zh: '原始对话' })}
-    </Anchor>
-  );
+  const parentId = session?.branchedFrom?.sessionId;
+  const parentPath = parentId && `/chat/${encodeURIComponent(parentId)}`;
+  const parentLabel = t({ en: 'Original conversation', zh: '原始对话' });
   if (mobile) {
     if (!mobileHeaderSlot) return null;
-    if (!session) return null;
-    return createPortal(<div className={styles.mobileThreadHeader}>
-      <div className={styles.threadHeading}><Title order={1} className={styles.threadTitle}>{title}</Title>{original}</div>
-      <div className={styles.mobileThreadActions}>
-        <ActionIcon component={Link} to="/" variant="subtle" color="gray"
-          aria-label={newChatLabel} title={newChatLabel}><NewChatIcon size={20} /></ActionIcon>
-        {findButton}
-        {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
-          <ShareIcon size={20} />
-        </IconButton>}
-      </div>
-    </div>, mobileHeaderSlot);
+    if (!session && modeLocked) return null;
+    if (!session) return createPortal(
+      <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })} aria-pressed={incognito}
+        onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+        <IncognitoIcon size={20} />
+      </IconButton>, mobileHeaderSlot);
+    return createPortal(<>
+      <Title order={1} className={styles.mobileThreadTitle}>{title}</Title>
+      <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
+        <Menu.Target>
+          <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
+            <MoreActionsIcon size={24} />
+          </IconButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Label>{title}</Menu.Label>
+          {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
+          <Menu.Item leftSection={<NewChatIcon />} component={Link} to="/">{newChatLabel}</Menu.Item>
+          <Menu.Item leftSection={<SearchIcon />} onClick={onFind}>{findLabel}</Menu.Item>
+          {showShare && <Menu.Item leftSection={<ShareIcon />} onClick={showShare}>{shareLabel}</Menu.Item>}
+        </Menu.Dropdown>
+      </Menu>
+    </>, mobileHeaderSlot);
   }
   return <header className={styles.threadHeader} data-chat-header>
     <div className={styles.headerLead}>
-      {!session && <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
+      <ModelSelector chatHeader />
+    </div>
+    {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
+      {!session && <ActionIcon className={styles.threadActions} variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
         aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
         aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
       </ActionIcon>}
-      <ModelSelector chatHeader />
-    </div>
-    {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
     {session && <>
       <Title order={1} className={styles.threadTitle}>{title}</Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
-        {original}
+        {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}
         {findButton}
         {showShare && <Button onClick={showShare} size="compact-sm" variant="subtle" color="gray"
           className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
@@ -279,7 +287,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
         <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
           setFindButton={(node) => { findButtonRef.current = node; }} />
         <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={isEmpty || undefined}>
-          {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} showMode={!sessionId} />}</div>
+          {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
             : <Transcript viewport={viewport} sessionId={sessionId}
               storedMessages={conversation.messages} freshIds={conversation.freshIds}
               variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
@@ -463,7 +471,14 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const draft = useAuiState((state) => state.composer.text);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const headerSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (mobile && conversation.running) {
+      root.current?.querySelector('textarea')?.blur();
+      setEditing(false);
+    }
+  }, [mobile, conversation.running]);
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
@@ -556,7 +571,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={openCanvas} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={incognito || !followUp ? placeholder : inputLabel} aria-label={inputLabel}
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={incognito ? placeholder : mobile && conversation.running
+            ? t({ en: 'Follow up', zh: '继续跟进' }) : mobile || !followUp ? placeholder : inputLabel} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu} unstable_focusOnScrollToBottom={false}
           onFocus={() => setEditing(true)}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
@@ -581,7 +597,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </Button>
         )}
         {selectedConnectors.map((connector) => <Button size="compact-sm" variant="subtle" key={connector.id}
-          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<PluginsIcon size={14} />}
+          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<ConnectorIcon id={connector.id} />}
           rightSection={<XmarkIcon size={12} />}
           aria-label={t({ en: `Remove ${connector.name} from next message`, zh: `不在下一条消息中使用 ${connector.name}` })}
           onClick={() => toggleConnector(connector)}>{connector.name}</Button>)}
@@ -596,7 +612,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
             onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
         </>}
         {mobile && <MobileModelControls />}
-        <DictationButton />
+        <DictationButton header={mobile ? headerSlot : null} composer={root} />
       </div>
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>
@@ -747,6 +763,7 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useMotionSuppressed();
   const aui = useAui();
+  const newChat = !useMatch('/chat/:chatId');
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileMenuOffset, setMobileMenuOffset] = useState(4);
@@ -797,6 +814,10 @@ function AttachmentMenu({ addLibraryFile, incognito, onOpenResearch, onOpenTempl
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
       <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
+        {mobile && newChat && <>
+          <ChatModeSwitch className={styles.homeMode} />
+          <Menu.Divider />
+        </>}
         {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
         {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}

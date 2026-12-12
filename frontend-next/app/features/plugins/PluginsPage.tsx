@@ -27,13 +27,7 @@ import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, EllipsisIcon, GearIcon, InfoIcon, LinkIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, UnlinkIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
-import gmailMark from '../../../../frontend/src/assets/connector-icons/gmail.svg?url';
-import driveMark from '../../../../frontend/src/assets/connector-icons/googledrive.svg?url';
-import calendarMark from '../../../../frontend/src/assets/connector-icons/googlecalendar.svg?url';
-import slackMark from '../../../../frontend/src/assets/connector-icons/slack.svg?url';
-import outlookMark from '../../../../frontend/src/assets/connector-icons/outlook.svg?url';
-import linearMark from '../../../../frontend/src/assets/connector-icons/linear.svg?url';
-import todoistMark from '../../../../frontend/src/assets/connector-icons/todoist.svg?url';
+import { connectorMark } from './connectorMarks';
 import {
   CONNECTORS_QUERY_KEY,
   connectConnector,
@@ -58,16 +52,6 @@ import {
 import styles from './plugins.module.css';
 
 type PluginsTab = 'all' | 'connected';
-
-const connectorMarks = new Map([
-  ['gmail', gmailMark],
-  ['googledrive', driveMark],
-  ['googlecalendar', calendarMark],
-  ['slack', slackMark],
-  ['outlook', outlookMark],
-  ['linear', linearMark],
-  ['todoist', todoistMark],
-]);
 
 function readableError(error: unknown, t: Translate): string {
   return error instanceof Error && error.message
@@ -100,7 +84,7 @@ function ConnectorRow({
   onRefresh: () => void;
 }) {
   const status = connectionBadge(connector, t)?.label;
-  const mark = connectorMarks.get((connector.service || connector.id).toLowerCase().replace(/^oc_?/, '').replace(/[^a-z0-9]/g, ''));
+  const mark = connectorMark(connector.service || connector.id);
   const name = connector.name;
   const connected = isConnected(connector);
   let action = {

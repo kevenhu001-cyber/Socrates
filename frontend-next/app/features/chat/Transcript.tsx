@@ -12,7 +12,7 @@ import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
-  WrenchIcon, XmarkIcon,
+  WrenchIcon, XmarkIcon, SearchIcon, ProjectsIcon, LibraryIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
@@ -21,6 +21,7 @@ import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
+import { toolMark } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
@@ -82,7 +83,7 @@ function Reasoning({ text }: { text: string }) {
     else if (wasThinking.current && finished) setCompleted(true);
   }, [finished, thinking]);
   return <>
-    <details className={styles.activity}>
+    <details className={styles.activity} data-running={thinking || undefined}>
       <summary className={styles.activityToggle}>
         <span>
           {thinking
@@ -102,6 +103,11 @@ function Reasoning({ text }: { text: string }) {
 }
 
 const toolNames = {
+  github_list_repos: { en: 'Search GitHub repositories', zh: '搜索 GitHub 仓库' },
+  notion_search_pages: { en: 'Search Notion pages', zh: '搜索 Notion 页面' },
+  zotero_search: { en: 'Search Zotero library', zh: '检索 Zotero 文献库' },
+  search_connectors: { en: 'Find connected apps', zh: '查找已连接的应用' },
+  get_connector_spec: { en: 'Read app capabilities', zh: '读取应用功能' },
   web_search: { en: 'Web search', zh: '搜索网页' }, web_fetch: { en: 'Read page', zh: '阅读网页' },
   read_attachment: { en: 'Read file', zh: '读取文件' }, code_interpreter: { en: 'Run code', zh: '运行代码' },
   create_document: { en: 'Draft document', zh: '创建文档' }, arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
@@ -243,7 +249,41 @@ function ToolCardSkeleton({ label, chart = false, compact = false }: {
   </div>;
 }
 
-function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
+// Only model-provided public summaries belong in the timeline.
+const StepContext = createContext(new Map<string, string[]>());
+
+function publicSteps(messages?: StoredMessage[]) {
+  const steps = new Map<string, string[]>();
+  for (const message of messages ?? []) {
+    if (message.role !== 'assistant') continue;
+    let pending: string[] = [];
+    for (const entry of message.turnRuntime?.activities ?? []) {
+      if (entry.kind === 'reasoning_summary' && entry.text?.trim()) pending.push(entry.text.trim());
+      if (entry.kind === 'tool' && entry.toolCallId && pending.length) {
+        steps.set(JSON.stringify([messageId(message), entry.toolCallId]), pending);
+        pending = [];
+      }
+    }
+    if (pending.length && message.state === 'working') steps.set(messageId(message), pending);
+  }
+  return steps;
+}
+
+function StepNotes({ step }: { step: string }) {
+  const notes = useContext(StepContext).get(step);
+  if (!notes) return null;
+  return <div className={styles.stepNotes}>{notes.map((note, index) => <p key={index}>{note}</p>)}</div>;
+}
+
+function Tool(props: ToolCallMessagePartProps) {
+  const id = useAuiState((state) => state.message.id);
+  return <>
+    <StepNotes step={JSON.stringify([id, props.toolCallId])} />
+    <ToolRow {...props} />
+  </>;
+}
+
+function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
   const currentMessageId = useAuiState((state) => state.message.id);
@@ -265,11 +305,30 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const stopped = !isError && result === undefined && phase === 'incomplete';
   /* A visualization still streaming shows its drawing as it grows instead of
      a skeleton; the committed card takes over once the turn settles. */
+  if (running && visualTool && nodes?.length) {
+    return <div inert aria-busy="true" className={styles.surfacePreview}>
+      <TranscriptReadOnlyContext.Provider value>
+        <Suspense fallback={<PendingFigure />}>
+          <Surface source={JSON.stringify({ version: 1, nodes })} tools={toolRecords} />
+        </Suspense>
+      </TranscriptReadOnlyContext.Provider>
+    </div>;
+  }
   if (running && visualTool) {
     const waiting = <PendingFigure exercise={input?.exercise === true} />;
     return <Suspense fallback={waiting}>
       {typeof input?.drawing === 'string' && input.drawing
         ? <LiveFigure source={input.drawing} streaming /> : waiting}
+    </Suspense>;
+  }
+  // Keep static SVG in the same responsive, scriptless frame after streaming.
+  // Rich embeds retain the dedicated visualization renderer.
+  const drawing = visualization?.payload.source;
+  if (!stopped && visualization?.template === 'svg_illustration' && typeof drawing === 'string'
+    && /<svg\b/i.test(drawing) && !/<(?:foreignObject|animate\w*|set|a)\b/i.test(drawing)) {
+    return <Suspense fallback={<PendingFigure />}>
+      <LiveFigure source={drawing} title={visualization.title || visualization.accessibilitySummary} />
+      {visualization.caption && <Text size="sm" c="dimmed">{visualization.caption}</Text>}
     </Suspense>;
   }
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
@@ -291,11 +350,16 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
      serialises its arguments instead, and that is a document, not a header. */
   const preview = toolInputPreview(toolName, input);
   const target = knowledgeMapUpdate || visualTool ? '' : toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
-  const Glyph = web ? GlobeIcon : visualTool ? DiagramIcon : toolName === 'code_interpreter' ? TerminalIcon : WrenchIcon;
+  const markUrl = toolMark(toolName);
+  const Glyph = web ? GlobeIcon : visualTool ? DiagramIcon
+    : /code_interpreter|bash|terminal|shell|execute/.test(toolName) ? TerminalIcon
+    : /search|find/.test(toolName) ? SearchIcon
+    : /file|directory|attachment/.test(toolName) ? ProjectsIcon
+    : /read|library/.test(toolName) ? LibraryIcon : WrenchIcon;
   const caption = isError ? t({ en: 'Failed', zh: '失败' })
     : stopped ? t({ en: 'Stopped', zh: '已停止' }) : '';
-  const argsJson = prettyArgs(input, argsText);
-  const output = !execution && showDetails && result !== undefined && (!searching || (isError && typeof result === 'string'))
+  const argsJson = showDetails && !nodes && !visualization ? prettyArgs(input, argsText) : '';
+  const output = !nodes && !visualization && !execution && showDetails && result !== undefined && (!searching || (isError && typeof result === 'string'))
     ? typeof result === 'string' ? result : JSON.stringify(result, null, 2)
     : '';
   /* A web row reports the sites it leaned on, not the verb again; the count
@@ -318,7 +382,8 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const showArgs = Boolean(codeText || argsJson) && !nodes && !visualization && !knowledgeMapUpdate
     && (!visualTool || !running) && (!searching || (!target && !sources.length));
   const showOutput = Boolean(execution?.text || output) && (!searching || isError) && !nodes && !visualization && !knowledgeMapUpdate;
-  return <details className={styles.activity} open={open} data-running={running || undefined} data-visual-tool={visualTool || undefined}
+  return <>
+  <details className={styles.activity} open={open} data-running={running || undefined} data-visual-tool={visualTool || undefined}
     onToggle={(event) => {
       const expanded = event.currentTarget.open;
       if (expanded !== open) setOpenOverride(expanded);
@@ -326,9 +391,10 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
     }}>
     <summary className={styles.activityToggle}>
       {isError ? <AlertIcon size={18} aria-hidden /> : !running && mark
-        ? <SiteMark source={mark} />
+        ? <span className={styles.siteStack}>{sites.slice(0, 3).map(site => <SiteMark key={site.host} source={site} />)}</span>
+        : markUrl ? <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />
         : <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />}
-      <span className={styles.toolLabel}>
+      <span className={styles.toolLabel} aria-live={running ? 'polite' : undefined}>
         {searching ? searchLabel : title}
         {!searching && target ? <span className={styles.toolTarget}>{target}</span> : ''}
       </span>
@@ -372,7 +438,9 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
               : t({ en: 'No further details.', zh: '没有更多详情。' })}
           </Text>)}
     </div>}
-  </details>;
+  </details>
+  {phase === 'running' && sites.length > 0 && !open && <SourceList sources={sites} />}
+  </>;
 }
 
 const parts = { Text: MarkdownPart, Reasoning, tools: { Fallback: Tool } };
@@ -693,6 +761,7 @@ function MessageBody({ readOnly }: { readOnly?: boolean }) {
           label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
           <VizCard language="html" source={html} />
         </Suspense>}
+        {role === 'assistant' && running && <StepNotes step={id} />}
         {role === 'user' && text && <LinkPreviews text={text} />}
         {pending && running && !html && <div className={styles.waiting}>
           <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
@@ -749,6 +818,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
+  const steps = useMemo(() => publicSteps(storedMessages), [storedMessages]);
   const surfaces = useMemo(() => toolSurfaceIndex(storedMessages), [storedMessages]);
   const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
@@ -760,6 +830,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     <VariantContext.Provider value={{ info: variantInfo ?? new Map(), onSwitch: onSwitchVariant ?? (() => {}) }}>
     <TouchActions.Provider value={Boolean(touch)}>
     <FreshMessagesContext.Provider value={freshIds ?? new Set()}>
+    <StepContext.Provider value={steps}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <MessageToolRecordsContext.Provider value={toolRecords}>
     <div className={styles.transcript} ref={rootRef}>
@@ -786,6 +857,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     </div>
     </MessageToolRecordsContext.Provider>
     </SurfaceIndexContext.Provider>
+    </StepContext.Provider>
     </FreshMessagesContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>

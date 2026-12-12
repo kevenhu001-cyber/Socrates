@@ -48,8 +48,10 @@ entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
 desktop header groups model, reasoning and speed under one trigger, with Chat/Tutor in the center
-for new chats. Phone mode selection stays in the header; the model and attachment menus open
-beside the bottom-docked composer. The palette, wordmark and visual controls belong to Socrates.
+for new chats. On phones the attachment menu includes the mode switch for new chats.
+Incognito is available in the upper-right corner. The model picker appears when editing. The three-section
+dock opens chat, learning and a menu of directories. Search lives in the navigation drawer.
+The palette, wordmark and visual controls belong to Socrates.
 The favicon and logo use the existing repository assets.
 
 ## UI conventions
@@ -69,8 +71,8 @@ Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
 baselines. Desktop has a 260px sidebar and 52px collapsed rail, a centered greeting and a compact
 composer that opens a second row for explicit line breaks and active context. The same editor
 docks under the transcript after the first message without remounting during generation. Mobile
-starts as a collapsed 56px single row that expands over the section dock while editing, 16px view
-gutters at 320 and 390px, and 44px targets for attachment, dictation and send. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
+starts as a collapsed 48px single row that expands over the section dock while editing, 5% composer gutters,
+16px transcript gutters, and 44px targets for attachment, dictation and send. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
 not for replaying history or animating each streaming token. Newly streamed prose blocks fade in
 without replaying for appended text; the tail indicator fades away after the reveal. Frosted
 chrome is limited to surfaces overlapping the transcript, with opaque fallbacks. Reduce motion

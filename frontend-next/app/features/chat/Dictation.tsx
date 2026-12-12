@@ -1,7 +1,9 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { toast } from '../../ui/toast';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { MicIcon, StopIcon } from '../../ui/icons';
+import { MicIcon, StopIcon, VoiceIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
 import styles from './chat.module.css';
 
@@ -47,7 +49,10 @@ export function setComposerText(root: ParentNode | null, value: string) {
   textarea.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-export function DictationButton() {
+export function DictationButton({ header, composer }: {
+  header?: HTMLDivElement | null;
+  composer: RefObject<HTMLFormElement | null>;
+}) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
   /* The saved voice-language preference wins; "auto" follows the UI language. */
@@ -64,15 +69,18 @@ export function DictationButton() {
 
   useEffect(() => () => recognitionRef.current?.abort(), []);
 
-  if (!Ctor) return <span className={styles.dictationSlot} aria-hidden />;
+  if (!Ctor && !header) return <span className={styles.dictationSlot} aria-hidden />;
 
   function stop() {
     recognitionRef.current?.stop();
   }
 
-  function start(event: React.MouseEvent<HTMLButtonElement>) {
-    if (!Ctor) return;
-    const root = event.currentTarget.closest('[data-composer-root]');
+  function start() {
+    if (!Ctor || denied) {
+      toast({ message: denied ? label : t({ en: 'This browser does not support dictation.', zh: '当前浏览器不支持听写，请使用键盘语音输入。' }) });
+      return;
+    }
+    const root = composer.current;
     const textarea = root?.querySelector('textarea');
     baseRef.current = textarea instanceof HTMLTextAreaElement ? textarea.value.trim() : '';
     if (baseRef.current) baseRef.current += ' ';
@@ -115,10 +123,18 @@ export function DictationButton() {
     : recording
       ? t({ en: 'Stop dictation', zh: '停止听写' })
       : t({ en: 'Dictate', zh: '语音输入' });
-  return <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill disabled={denied} selected={recording}
-    className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
-    aria-pressed={recording} aria-label={label} title={label}
-    onClick={(event) => (recording ? stop() : start(event))}>
-    {recording ? <StopIcon /> : <MicIcon />}
-  </Button>;
+  const toggle = recording ? stop : start;
+  return <>
+    {header && createPortal(
+      <Button data-voice variant="ghost" color="secondary" size="lg" uniform pill aria-pressed={recording}
+        aria-label={recording ? label : t({ en: 'Voice input', zh: '语音听写' })} onClick={toggle}>
+        {recording ? <StopIcon /> : <VoiceIcon size={24} data-no-autosize />}
+      </Button>, header)}
+    <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill disabled={denied && !header} selected={recording}
+      className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
+      aria-pressed={recording} aria-label={label} title={label}
+      onClick={toggle}>
+      {recording ? <StopIcon /> : <MicIcon />}
+    </Button>
+  </>;
 }

@@ -648,11 +648,11 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     mobileDetailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Open navigation' }).click();
-    /* The dock also links to Library; the row metrics belong to the drawer. */
+    /* Check the primary navigation row in the drawer. */
     const drawerContent = page.locator('.mantine-Drawer-content');
-    const libraryLink = drawerContent.getByRole('link', { name: 'Library' });
-    await expect(libraryLink).toBeVisible();
-    const row = await libraryLink.evaluate((element) => {
+    const homeLink = drawerContent.getByRole('link', { name: 'Chat', exact: true });
+    await expect(homeLink).toBeVisible();
+    const row = await homeLink.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
         height: element.getBoundingClientRect().height,
@@ -661,7 +661,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
       };
     });
     expect(row.height).toBeGreaterThanOrEqual(44);
-    expect(row.painted).toBe(36);
+    expect(row.painted).toBe(60);
     expect(row.radius).toBe('999px');
     await page.screenshot({ path: testInfo.outputPath('loaders-mobile-drawer.png'), animations: 'disabled' });
   } finally {
@@ -805,8 +805,11 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await expect.poll(() => chrome.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur');
   await expect(viewport).toBeVisible();
   await expect.poll(() => viewport.evaluate((element) => getComputedStyle(element).marginBlockStart)).not.toBe('0px');
-  const topShare = page.getByRole('button', { name: 'Share this conversation' });
-  const topBox = await topShare.boundingBox();
+  const options = page.getByRole('button', { name: 'Conversation options' });
+  await options.click();
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const topBox = await options.boundingBox();
   const chromeBox = await chrome.boundingBox();
   expect(topBox!.y).toBeGreaterThanOrEqual(chromeBox!.y - 1);
   expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(chromeBox!.y + chromeBox!.height + 1);
@@ -978,9 +981,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  expect(composer?.height).toBe(56);
+  expect(composer?.height).toBe(48);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  for (const control of [tools, page.getByRole('button', { name: 'Send message' })]) {
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeHidden();
+  for (const control of [tools, page.getByRole('button', { name: 'Dictate' })]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -991,6 +995,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const dock = page.getByRole('navigation', { name: 'Main sections' });
   await input.click();
   await expect(input).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(90);
   await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
@@ -999,14 +1004,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.screenshot({ path: testInfo.outputPath('mobile-home-editing.png'), animations: 'disabled' });
   await input.blur();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(56);
+    .toBe(48);
   await expect(dock).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
-  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '56px');
+  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '48px');
   await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
   expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/\/ 0\.88\)|rgba\([^)]*, 0\.88\)/);
   await expect.poll(async () => {
@@ -1047,7 +1052,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Scheduled tasks' }).click();
   await expect(page).toHaveURL('/scheduled');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -1058,7 +1063,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   expect(narrowComposer?.x).toBe(16);
-  expect(narrowComposer?.height).toBe(56);
+  expect(narrowComposer?.height).toBe(48);
+  await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Send message']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -1123,7 +1129,8 @@ test('mobile sections dock reaches the project and library directories', async (
   const dock = page.getByRole('navigation', { name: 'Main sections' });
   await page.goto('/');
   await expect(dock).toBeVisible();
-  await dock.getByRole('link', { name: 'Projects' }).click();
+  await dock.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Projects' }).click();
   await expect(page).toHaveURL('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects yet')).toBeVisible();
@@ -1134,7 +1141,8 @@ test('mobile sections dock reaches the project and library directories', async (
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await dock.getByRole('link', { name: 'Library' }).click();
+  await dock.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Library' }).click();
   await expect(page).toHaveURL('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
@@ -1148,16 +1156,8 @@ test('mobile sections dock reaches the project and library directories', async (
   await dock.getByRole('link', { name: 'Chat' }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
-  /* The palette returns focus to the opener — the header control and the
-     drawer pill — and the drawer stays usable after it closes. */
-  const headerSearch = page.getByRole('button', { name: 'Search chats' });
-  await headerSearch.click();
+  /* The palette returns focus to the drawer search button. */
   const palette = page.getByRole('dialog', { name: 'Search' });
-  await expect(palette).toBeVisible();
-  await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(palette).toBeHidden();
-  await expect(headerSearch).toBeFocused();
   await page.getByRole('button', { name: 'Open navigation' }).click();
   const drawerContent = page.locator('.mantine-Drawer-content');
   const drawerSearch = drawerContent.getByRole('button', { name: 'Search chats' });
@@ -1169,7 +1169,8 @@ test('mobile sections dock reaches the project and library directories', async (
   await expect(drawerContent).toBeVisible();
   await expect(drawerSearch).toBeFocused();
   await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute('aria-expanded', 'true');
-  await drawerContent.getByRole('link', { name: 'Library' }).click();
+  await drawerContent.getByRole('button', { name: 'More', exact: true }).click();
+  await drawerContent.getByRole('menuitem', { name: 'Library' }).click();
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -1196,7 +1197,7 @@ test('the phone plugin directory searches, filters and opens connection details'
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Open navigation' }).click();
-  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Navigation' }).getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL('/plugins');
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
@@ -2397,6 +2398,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       await page.setViewportSize({ width, height: 940 });
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
       await page.locator('.katex-display').first().evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await expect.poll(() => chart.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: testInfo.outputPath('science-' + scheme + '-' + width + '.png'), animations: 'disabled' });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }

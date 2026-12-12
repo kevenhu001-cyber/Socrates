@@ -66,7 +66,8 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
     for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
       if (!surface?.toolCallId) continue;
       runtime.add(surface.toolCallId);
-      if (surface.phase === 'committed' && Array.isArray(surface.nodes) && surface.nodes.length) {
+      const preview = message.state === 'working' && surface.phase === 'streaming';
+      if ((preview || surface.phase === 'committed') && Array.isArray(surface.nodes) && surface.nodes.length) {
         index.set(surface.toolCallId, surface.nodes);
       }
     }

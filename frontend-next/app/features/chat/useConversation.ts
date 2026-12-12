@@ -1,3 +1,4 @@
+import { openingSubject, refineTitle } from './sessionTitle';
 import { drawingPreview } from './drawingPreview';
 import { MessageNotSentError, useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -239,14 +240,14 @@ export function useConversation({
     }
     function tool(fresh: boolean) {
       return (value: unknown) => {
-        if (Array.isArray(value)) {
-          value.forEach((item) => tool(fresh)(item));
-          return;
+        paint.flush();
+        for (const item of Array.isArray(value) ? value : [value]) {
+          if (!item || typeof item !== 'object') continue;
+          const record = item as Record<string, unknown>;
+          const key = keyFor(record, fresh);
+          const previous = tools.get(key);
+          tools.set(key, { textOffset: offset, ...previous, ...record, draft: false, id: previous?.id ?? key });
         }
-        if (!value || typeof value !== 'object') return;
-        const record = value as Record<string, unknown>;
-        const key = keyFor(record, fresh);
-        tools.set(key, { ...tools.get(key), ...record, draft: false, id: tools.get(key)?.id ?? key });
         publish(id, { toolCalls: [...tools.values()] });
       };
     }
@@ -267,10 +268,14 @@ export function useConversation({
           (name !== 'render_intelligent_ui' && name !== 'render_visualization')) return;
         const last = tools.get(key);
         if (last && !last.draft) return;
-        const drawing = drawingPreview(args);
+        const source = drawingPreview(args);
+        // Incomplete tags cannot paint yet. Reuse the last frame until a
+        // complete element is available, even across split JSON escapes.
+        const drawing = source.slice(0, source.lastIndexOf('>') + 1) || last?.drawing || '';
         const exercise = /"type"\s*:\s*"learning"/.test(args);
         if (last && last.drawing === drawing && last.exercise === exercise) return;
-        tools.set(key, { id: key, name, textOffset: offset, draft: true, drawing, exercise });
+        paint.flush();
+        tools.set(key, { id: key, name, textOffset: last?.textOffset ?? offset, draft: true, drawing, exercise });
         publish(id, { toolCalls: [...tools.values()] });
       },
       onToolUse: tool(true),
@@ -432,7 +437,7 @@ export function useConversation({
         } else {
           // The server's session fork is durable and uses the same contract as
           // the existing app. Only persist rows explicitly included in the fork.
-          const title = session?.title || textOf(lastUser!).trim().slice(0, 100) ||
+          const title = session?.title || openingSubject(textOf(lastUser!)) ||
             lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
           openingTitle = title;
           const now = new Date().toISOString();
@@ -529,6 +534,9 @@ export function useConversation({
         void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
         void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
         if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
+      }
+      if (opening && !incognito && !options.fork && result.status === 'completed' && openingTitle && lastUser) {
+        void refineTitle(queryClient, userId, currentId, model.id, textOf(lastUser), openingTitle);
       }
       if (adoptsRoute) {
         void navigate(`/chat/${encodeURIComponent(currentId)}`, { state: { adoptedFrom: conversationKey } });
@@ -714,7 +722,7 @@ export function useConversation({
   }
 
   return {
-    runtime, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
+    runtime, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
   };

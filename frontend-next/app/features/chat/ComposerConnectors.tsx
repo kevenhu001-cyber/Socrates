@@ -6,6 +6,15 @@ import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
 import type { Connector } from '../plugins/types';
 import { dedupeConnectors, isConnected } from '../plugins/utils';
 
+import { PluginsIcon } from '../../ui/icons';
+import { connectorMark } from '../plugins/connectorMarks';
+
+export function ConnectorIcon({ id }: { id: string }) {
+  const mark = connectorMark(id);
+  return mark ? <img src={mark} alt="" width={18} height={18} style={{ background: 'white', borderRadius: 4 }} />
+    : <PluginsIcon size={16} />;
+}
+
 export type ComposeConnector = Pick<Connector, 'id' | 'name'>;
 
 export function ComposerConnectors({ opened, onClose, selected, onToggle }: {
@@ -29,7 +38,7 @@ export function ComposerConnectors({ opened, onClose, selected, onToggle }: {
         <Button variant="subtle" onClick={() => void query.refetch()}>{t({ en: 'Try again', zh: '重试' })}</Button>
       </Alert>}
       {query.isSuccess && !connected.length && <Text size="sm">{t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}</Text>}
-      {connected.map(({ id, name }) => <Checkbox key={id} label={name}
+      {connected.map(({ id, name }) => <Checkbox key={id} label={<Group gap="xs"><ConnectorIcon id={id} />{name}</Group>}
         checked={selected.some((item) => item.id === id)} onChange={() => onToggle({ id, name })} />)}
       <Group justify="space-between">
         <Anchor component={Link} to="/plugins" size="sm">{t({ en: 'Manage apps', zh: '管理应用' })}</Anchor>

@@ -31,6 +31,7 @@ export interface UiSurface {
 }
 
 export interface TurnActivityView {
+  toolCallId?: string;
   kind?: string;
   phase?: string;
   startedAt?: number;
@@ -193,7 +194,7 @@ function toolPlacement(text: string, calls: unknown[]) {
     return typeof textOffset === 'number' && Number.isInteger(textOffset)
       && textOffset > 0 && textOffset <= text.length ? textOffset : 0;
   });
-  if (!offsets.some(Boolean)) return offsets;
+  if (offsets.every(offset => offset === 0 || offset === text.length)) return offsets;
 
   const blocks = markdownBlocks.parse(text).children;
   // Separate Markdown parts can't share link or footnote definitions.
@@ -234,6 +235,14 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const tool = record(item);
     return (tool.name ?? tool.tool ?? tool.toolName) !== 'cite_sources';
   });
+  // Resuming a stream can deliver validated UI nodes before the first tool_use.
+  if (message.state === 'working') {
+    const known = new Set(calls.map(toolId));
+    for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
+      if (surface.phase !== 'streaming' || !surface.nodes?.length || known.has(surface.toolCallId)) continue;
+      calls.push({ id: surface.toolCallId, name: 'render_intelligent_ui', textOffset: surface.textOffset, draft: true });
+    }
+  }
   const placements = toolPlacement(text, calls);
   const order = placements.map((offset, index) => ({ offset, index }))
     .sort((a, b) => a.offset - b.offset);
@@ -250,7 +259,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       try { input = JSON.parse(input); } catch { input = { input }; }
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
-    if (message.state === 'working' && name === 'render_intelligent_ui' && tool.drawing) {
+    if (message.state === 'working' && (name === 'render_intelligent_ui' || name === 'render_visualization') && tool.drawing && !tool.ok && tool.status !== 'completed') {
       input = { drawing: tool.drawing };
     }
     const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
@@ -263,6 +272,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       else if (isError) result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
       else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
     }
+    if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
     content.push({
       type: 'tool-call',
       toolCallId: toolId(item) || `${id}-tool-${index}`,

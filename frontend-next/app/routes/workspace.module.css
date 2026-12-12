@@ -59,14 +59,6 @@
   color: var(--mantine-color-text);
 }
 
-/* Header controls hang on the right in one joined group: 2px gutters, full
-   22px outer corners and 8px inner seams so the pair reads as one pill. */
-.headerActions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
 .headerSlot {
   display: flex;
   align-items: center;
@@ -106,13 +98,17 @@
 
 /* Doubled to outrank Mantine's own drawer surface (#212121 in dark). */
 .drawer.drawer {
-  background: var(--sc-phone-drawer, var(--sc-float));
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
-  border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
-  border-start-end-radius: 24px;
-  border-end-end-radius: 24px;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 10%), transparent 62%),
+    color-mix(in srgb, var(--sc-phone-drawer) 90%, transparent);
+  backdrop-filter: blur(24px);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .drawer.drawer { background: var(--sc-phone-drawer); backdrop-filter: none; }
 }
 
 .drawerBody {
@@ -451,56 +447,60 @@
   border-radius: 50%;
 }
 
-/* Phone drawer footer: settings circle, a wide search pill and a contrasting
-   new-chat disc — all rendered only under the mobile layout. */
-.drawerSearch {
+.drawerTools, .drawerNewChat, .drawerSearch {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  min-height: var(--sc-control-touch);
-  border: 0;
+  height: 48px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-control, var(--sc-group));
   color: var(--sc-text);
-  font: inherit;
-  font-size: 0.9375rem;
+}
+.drawerTools {
+  background: var(--sc-phone-control);
+  box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+  gap: 12px;
+  padding-inline: 2px;
+}
+.drawerSearch, .moreTab {
   cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-width: 44px;
 }
-.drawerSearch > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .drawerNewChat {
-  flex: none;
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  min-width: var(--sc-control-touch);
-  min-height: var(--sc-control-touch);
-  border-radius: 50%;
+  background: var(--sc-phone-new);
+  color: white;
+  padding-inline: 20px;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: 500;
 }
-/* Mantine paints its subtle variant inline via --ai-bg, so reach past it. */
-.drawerNewChat.drawerNewChat {
-  background: var(--sc-brand-fill);
-  color: var(--sc-on-action);
+.drawerNewChat:active, .drawerSearch:active { opacity: .75; }
+.phoneDirectory { margin-bottom: 10px; }
+.nav .phoneDirectory .navLink {
+  height: auto;
+  min-height: max(60px, 2.2em);
+  line-height: 1.45;
+  gap: 18px;
+  padding-inline: 8px;
+  font-size: 1.4375rem;
+  font-weight: 500;
+  color: var(--sc-text);
 }
-@media (hover: hover) {
-  .drawerNewChat.drawerNewChat:hover { background: var(--sc-brand-hover, var(--sc-brand-fill)); }
+.nav .phoneDirectory .navLink > span {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
+.phoneDirectory .navLink > svg { width: 28px; height: 28px; }
 
-/* Bottom section dock on the phone: four icon tabs on the sheet tail, the
-   current page carries a sliding control well behind its glyph. */
 .phoneTabs {
   display: grid;
   position: relative;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   align-items: start;
-  padding-inline: 10%;
+  padding-inline: 9.5%;
   flex: none;
   height: var(--sc-tab-space, 72px);
   background: var(--sc-phone-sheet);
@@ -511,41 +511,40 @@
 }
 .tabIndicator {
   position: absolute;
-  left: 10%;
-  width: 20%;
-  top: 8px;
-  height: 44px;
+  left: 9.5%;
+  width: 27%;
+  top: 0;
+  height: 46px;
   transition: transform var(--sc-motion-standard) var(--sc-ease-out);
 }
 .tabIndicator::before {
   content: '';
   display: block;
   margin: auto;
-  width: min(86%, 68px);
+  width: min(86%, 70px);
   height: 100%;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-control);
+  background: var(--sc-phone-card);
 }
-.phoneTabs > a {
+.phoneTabs > :is(a, button) {
   position: relative;
   display: grid;
   place-items: center;
-  height: 44px;
-  margin-block-start: 8px;
+  height: 46px;
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: color-mix(in srgb, var(--sc-text) 80%, var(--sc-phone-sheet));
   text-decoration: none;
 }
-.phoneTabs > a > svg {
+.phoneTabs > :is(a, button) > svg {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
-.phoneTabs > a[aria-current='page'] {
+.phoneTabs > :is(a, button)[aria-current='page'] {
   color: var(--sc-text);
 }
-.phoneTabs > a:active {
+.phoneTabs > :is(a, button):active {
   color: var(--sc-text);
 }
-.phoneTabs > a:active > svg {
+.phoneTabs > :is(a, button):active > svg {
   transform: scale(.88);
 }
 .shell:has([data-composer-root][data-editing]) .phoneTabs {
@@ -721,7 +720,7 @@
    highlight. The collapsed rail keeps its 36px circles. */
 @media (max-width: 47.999em), (pointer: coarse) {
   .nav { --sc-nav-outline-offset: -5px; }
-  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink) {
+  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):not(.phoneDirectory > *) {
     min-height: var(--sc-control-touch);
     border-block-width: 4px;
   }
@@ -767,7 +766,7 @@
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .navHeader { height: 56px; }
+  .navHeader { height: 50px; justify-content: flex-end; }
   .navHeaderActions > * { min-width: 44px; min-height: 44px; }
   .brand {
     font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
@@ -777,13 +776,15 @@
   .brand > svg { width: 24px; height: 24px; }
   .navLink,
   .newChat { font-size: 0.9375rem; }
-  .navScroll { padding: 12px 16px 8px; }
-  .nav .navScroll .recentLink { min-height: 48px; }
-  .recentLink { font-size: 0.9375rem; }
+  .navScroll { padding: 10px 20px 24px; }
+  .nav .navScroll .recentLink { min-height: 48px; height: auto; line-height: 1.5; }
+  .navScroll .recentTitle { white-space: normal; overflow-wrap: anywhere; }
+  .recentLink, .recents .sectionLabel { font-size: 1rem; color: var(--sc-text); }
   .navFooter {
     gap: 10px;
     min-height: 0;
-    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+    justify-content: space-between;
+    padding: 8px 16px max(34px, env(safe-area-inset-bottom));
     border-block-start: 0;
   }
   .accountTrigger { min-height: 44px; font-size: 0.9375rem; }
@@ -805,7 +806,7 @@
      scrolls inside its rounded sheet. */
   .shell[data-tabbed] {
     --sc-topbar-height: 64px;
-    --sc-tab-space: calc(72px + env(safe-area-inset-bottom));
+    --sc-tab-space: calc(46px + max(13px, env(safe-area-inset-bottom)));
     display: flex;
     flex-direction: column;
     background: var(--sc-phone-backdrop);
@@ -829,12 +830,6 @@
     padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
       max(var(--sc-view-gutter), env(safe-area-inset-right));
   }
-  .shell[data-tabbed] .header .headerActions > .chromeButton:first-child {
-    border-radius: 22px 8px 8px 22px;
-  }
-  .shell[data-tabbed] .header .headerActions > .chromeButton:last-child {
-    border-radius: 8px 22px 22px 8px;
-  }
   .shell[data-tabbed] .header .chromeButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
@@ -842,6 +837,39 @@
     min-height: var(--sc-control-touch);
     background: var(--sc-phone-control);
   }
+  .shell[data-phone-chat] {
+    --sc-topbar-height: 68px;
+    --sc-phone-sheet: var(--sc-phone-chat);
+  }
+  .shell[data-phone-chat], .shell[data-phone-chat] .main { background: var(--sc-phone-chat); border-radius: 0; }
+  .shell[data-phone-chat] .header:not([data-thread]) { backdrop-filter: none; }
+  .shell[data-phone-chat] .header {
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+    background: linear-gradient(var(--sc-phone-chat), transparent);
+    pointer-events: none;
+  }
+  .shell[data-phone-chat] .header :is(.chromeButton, .headerSlot) {
+    pointer-events: auto;
+    color: var(--sc-text);
+    background: var(--sc-phone-control);
+    box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+    border-radius: var(--sc-radius-pill);
+  }
+  .shell[data-phone-chat] .headerSlot {
+    flex: none;
+    height: 44px;
+    gap: 2px;
+  }
+  .shell[data-phone-chat] .headerSlot:empty { display: none; }
+  .shell[data-phone-chat] .headerSlot button {
+    width: 44px;
+    height: 44px;
+    color: inherit;
+    border-radius: 50%;
+  }
+  .shell[data-phone-chat] .headerSlot button svg { width: 24px; height: 24px; }
+  .shell[data-phone-chat] .headerSlot button[data-voice] { order: -1; }
+  .shell[data-phone-chat] .headerSlot button[aria-pressed='true'] { color: var(--sc-accent); }
   .shell[data-tabbed] .header .chromeButton:active {
     background: color-mix(in srgb, var(--sc-phone-control), var(--sc-text) 16%);
   }
@@ -853,14 +881,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rail, .navLink, .newChat, .recentLink, .recentAction, .accountTrigger, .accountChevron,
-  .phoneTabs, .tabIndicator, .phoneTabs > a > svg {
+  .phoneTabs, .tabIndicator, .phoneTabs > :is(a, button) > svg {
     transition: none;
   }
 }
 
 @media (forced-colors: active) {
   .tabIndicator::before { border: 1px solid ButtonText; }
-  .phoneTabs > a[aria-current='page'] { color: Highlight; }
+  .phoneTabs > :is(a, button)[aria-current='page'] { color: Highlight; }
 }
 
 .srOnly {

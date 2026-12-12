@@ -331,3 +331,24 @@ test('explicit temperature rejection can recover without stripping tools or reas
   assert.equal(variants[next].body.reasoning_effort, variants[0].body.reasoning_effort);
   assert.equal(nextCompatibilityVariant(variants, 0, 'invalid messages'), -1);
 });
+
+test('tool argument append protocol preserves legacy snapshots and resets on corrections', () => {
+  for (const enabled of [false, true]) {
+    const frames = [];
+    const emitter = new SseEmitter(
+      { write: (frame) => frames.push(JSON.parse(frame.split('data: ')[1])) },
+      () => false,
+      'en',
+      enabled,
+    );
+    for (const args of ['abc', 'abcd', 'xy', 'xyz']) {
+      emitter.toolCallDelta({ index: 0, id: 'a', arguments: args, final: args === 'xyz' });
+    }
+    assert.equal(frames[0].arguments, 'abc');
+    assert.equal(frames[1].arguments, enabled ? undefined : 'abcd');
+    assert.equal(frames[1].offset, enabled ? 3 : undefined);
+    assert.equal(frames[1].argumentsDelta, enabled ? 'd' : undefined);
+    assert.equal(frames[2].arguments, 'xy');
+    assert.equal(frames[3].arguments, 'xyz');
+  }
+});

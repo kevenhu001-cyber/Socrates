@@ -186,6 +186,64 @@ function lastUserText(body) {
   return '';
 }
 
+// Opt-in example for inspecting the real SSE reader and SVG renderer locally.
+const isDrawingDemo = (text) => /^svg\s*(演示|demo)$/i.test(text.trim());
+const demoTitle = '用切线理解导数';
+const demoIntro = '这个本地示例用 **曲线和切线** 说明导数的含义。搜索和插件记录是演示数据。\n\n';
+const demoBody = '在 $x=2$ 处，曲线 $y=x^2$ 的斜率是 **4**。蓝线是函数图像，橙线是经过 $(2,4)$ 的切线。\n\n';
+
+async function streamDrawingDemo(emit, closed, append) {
+  emit('', { delta: demoIntro });
+  const { init } = await import('echarts');
+  const chart = init(null, null, { renderer: 'svg', ssr: true, width: 520, height: 320 });
+  let source;
+  try {
+    const axis = { type: 'value', axisLabel: { color: '#919191', fontSize: 15 }, splitLine: { lineStyle: { color: '#80808045' } } };
+    chart.setOption({
+      animation: false, grid: { left: 42, right: 22, bottom: 36, top: 22 },
+      xAxis: { ...axis, min: 0, max: 4 }, yAxis: { ...axis, min: -4, max: 16 },
+      series: [
+        { type: 'line', showSymbol: false, lineStyle: { color: '#269cff', width: 4 },
+          data: Array.from({ length: 81 }, (_, i) => [i / 20, (i / 20) ** 2]) },
+        { type: 'line', showSymbol: false, lineStyle: { color: '#f59642', width: 3 }, data: [[0,-4],[4,12]] },
+        { type: 'scatter', symbolSize: 12, itemStyle: { color: '#f59642' }, data: [[2,4]] },
+      ],
+    });
+    source = chart.renderToSVGString();
+  } finally { chart.dispose(); }
+  const search = { id: 'demo-search', name: 'web_search', input: { query: '导数与切线' }, textOffset: demoIntro.length };
+  const plugin = { id: 'demo-github', name: 'github_list_repos', input: { query: 'echarts' }, textOffset: demoIntro.length };
+  const figure = { id: 'demo-figure', name: 'render_visualization', textOffset: demoIntro.length + demoBody.length,
+    input: { template: 'svg_illustration', title: demoTitle, payload: { source } } };
+  const calls = [];
+  for (const call of [search, plugin, figure]) {
+    if (closed()) break;
+    if (call === figure) {
+      emit('', { delta: demoBody });
+      const args = JSON.stringify(call.input);
+      for (let i = 0; i < args.length && !closed(); i += 360) {
+        const final = i + 360 >= args.length;
+        emit('tool_call_delta', { id: call.id, name: call.name, index: 0, final,
+          ...(i && append && !final ? { offset: i, argumentsDelta: args.slice(i, i + 360) }
+            : { arguments: args.slice(0, i + 360) }) });
+        await sleep(100);
+      }
+    }
+    if (closed()) break;
+    emit('tool_use', [call]);
+    await sleep(550);
+    if (closed()) break;
+    const result = { id: call.id, name: call.name, status: 'completed', ok: true,
+      ...(call === search ? { results: [
+        { title: 'Derivative', url: 'https://en.wikipedia.org/wiki/Derivative' },
+        { title: 'Calculus', url: 'https://openstax.org/details/books/calculus-volume-1' },
+      ] } : { output: call === plugin ? 'apache/echarts' : demoTitle }) };
+    emit('tool_result', result);
+    calls.push({ ...call, ...result });
+  }
+  return calls;
+}
+
 /* Echo which wire markers reached the request so composer tools (web
    search, tutor mode, attachments) visibly change the canned reply. */
 function stubReplyFor(body) {
@@ -246,7 +304,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
      recorded as durable events so the chat-turns recovery endpoints agree. */
   async function sendChatStreamStub(req, res) {
     const body = await readJson(req);
-    const reply = stubReplyFor(body);
+    const demo = isDrawingDemo(lastUserText(body));
+    const reply = demo ? '切线方程为 $y=4x-4$。改变切点，切线的斜率也会随之变化。' : stubReplyFor(body);
     const turnId = typeof body.turnId === 'string' && body.turnId
       ? body.turnId
       : `local-turn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -283,6 +342,10 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     res.on('close', () => { closed = true; });
 
     res.write(`event: turn_bound\ndata: ${JSON.stringify({ turnId })}\n\n`);
+    const toolCalls = demo ? await streamDrawingDemo((event, data) => {
+      if (!event) turn.fullText += data.delta;
+      res.write((event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(data) + '\n\n');
+    }, () => closed, req.headers['x-socrates-tool-arguments'] === 'append-v1') : undefined;
     for (const chunk of chunks) {
       if (closed) break;
       turn.fullText += chunk;
@@ -303,7 +366,7 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       session.messages.push({
         id: `local-msg-${Date.now()}-a`,
         role: 'assistant',
-        rawText: reply,
+        rawText: turn.fullText, toolCalls,
         summary: 'Local stub reply — served by frontend-next/dev-stub.',
         createdAt: new Date().toISOString(),
       });
@@ -369,6 +432,12 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       return void readJson(req).then((body) => send(res, 200, { ok: true, id: seg[3], ...body }));
     }
 
+    if (pathOnly === '/api/v2/chat' && method === 'POST') {
+      return void readJson(req).then(body => {
+        const text = lastUserText(body);
+        send(res, 200, { content: isDrawingDemo(text) ? demoTitle : Array.from(text.split(/[，。！？!?\n]/)[0]).slice(0, 18).join('') });
+      });
+    }
     if (pathOnly === '/api/v2/chat/stream' && method === 'POST') {
       return void sendChatStreamStub(req, res);
     }
@@ -458,6 +527,7 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         return send(res, 200, { ok: true });
       }
       return void readJson(req).then((body) => {
+        if (body.expectedTitle !== undefined && body.expectedTitle !== session.title) return send(res, 200, sessionRow(session));
         if (typeof body.title === 'string') session.title = body.title;
         if (typeof body.pinned === 'boolean') session.pinned = body.pinned;
         if ('projectId' in body) session.projectId = body.projectId;

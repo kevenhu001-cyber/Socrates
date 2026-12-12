@@ -773,7 +773,15 @@
         "summary": "Streaming chat completion",
         "description": "Stream a Socratic tutor reply as `text/event-stream`. A session's system instructions, selected assistant, user context and saved memories are initialized once and stored server-side. Later turns reuse the same frozen prompt bytes; changed persona/custom instructions/memories apply to new sessions. Dynamic lesson state, recall and live tool budgets do not regenerate that base prefix. Existing sessions initialize lazily on their next chat; sessionless completions remain stateless. No new client field is required. The tutor asks before it answers. Reuse the same `Idempotency-Key` to make network retries safe — replays return the same stream.",
         "security": [{ "sessionCookie": [], "oauthBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/IdempotencyKey" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          {
+            "name": "X-Socrates-Tool-Arguments",
+            "in": "header",
+            "schema": { "type": "string", "enum": ["append-v1"] },
+            "description": "Opt into tool_call_delta suffixes with argumentsDelta and per-call UTF-16 offset. First, corrected and final frames carry full arguments. Without this header every frame is a snapshot."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

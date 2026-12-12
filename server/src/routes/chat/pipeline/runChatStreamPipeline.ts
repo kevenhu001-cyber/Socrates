@@ -267,6 +267,7 @@ async function executeChatStreamPipeline(
     res,
     () => abortController.signal.aborted || sseDetached,
     errorLocale,
+    req.headers['x-socrates-tool-arguments'] === 'append-v1',
   );
   /* M1 async — mirror lifecycle frames into the bound turn. Content and
    * reasoning deltas are persisted per-chunk (they are the resume

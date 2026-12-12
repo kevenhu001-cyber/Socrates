@@ -3198,6 +3198,9 @@ paths:
     patch:
       tags: [archive]
       summary: Update session metadata
+      description: >-
+        An optional string expectedTitle alongside title makes the patch conditional
+        on the stored title still matching. A mismatch returns the unchanged row.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     delete:
@@ -3384,6 +3387,15 @@ paths:
     post:
       tags: [users]
       summary: EXISTING — SSE chat
+      parameters:
+        - name: X-Socrates-Tool-Arguments
+          in: header
+          schema: { type: string, enum: [append-v1] }
+          description: >-
+            Opt into incremental tool_call_delta frames. The first, corrected and
+            final arguments are full snapshots. Intermediate frames may instead
+            carry argumentsDelta and offset in UTF-16 units per call id. Ignore
+            mismatched offsets until the next snapshot. Omit for full snapshots.
       description: >-
         The server injects the native tool contract from the exact tool
         registry for the current turn. Tool arguments are one JSON object that

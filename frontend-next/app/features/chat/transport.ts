@@ -268,6 +268,7 @@ interface StreamState {
   replayReasoningLength: number;
   /** False when resuming mid-log: incoming deltas are all new. */
   replayFromStart: boolean;
+  argumentBases: Map<string, string>;
   seenToolUseIds: Set<string>;
   seenToolResultIds: Set<string>;
   handlers: ChatStreamHandlers;
@@ -1208,6 +1209,7 @@ function createStreamState(
     replayContentLength: 0,
     replayReasoningLength: 0,
     replayFromStart: true,
+    argumentBases: new Map(),
     seenToolUseIds: new Set<string>(),
     seenToolResultIds: new Set<string>(),
     handlers,
@@ -1323,8 +1325,24 @@ function processCallbackEvent(
 
   if (eventName !== 'turn_activity') state.semanticActivity = true;
 
-  if (eventName === 'tool_use') applyLiveToolUse(state, payload);
-  else if (eventName === 'tool_result') applyToolResult(state, payload);
+  // These handlers already dispatch the anchored call / deduplicated result.
+  if (eventName === 'tool_use') return applyLiveToolUse(state, payload);
+  if (eventName === 'tool_result') return applyToolResult(state, payload);
+  if (eventName === 'tool_call_delta' && isRecord(payload) && typeof payload.id === 'string') {
+    const id = payload.id;
+    if (typeof payload.argumentsDelta === 'string') {
+      const base = state.argumentBases.get(id);
+      // A missed frame must never produce a corrupt drawing. Wait for the next snapshot.
+      if (base === undefined || payload.offset !== base.length) return;
+      payload.arguments = base + payload.argumentsDelta;
+    }
+    if (payload.final || typeof payload.arguments !== 'string' || payload.arguments.length > 256_000) {
+      state.argumentBases.delete(id);
+    } else {
+      if (!state.argumentBases.has(id) && state.argumentBases.size >= 16) state.argumentBases.clear();
+      state.argumentBases.set(id, payload.arguments);
+    }
+  }
 
   const callback = state.handlers[callbackName];
   if (typeof callback === 'function') safeCall(callback as (value: unknown) => void, payload);
@@ -1631,6 +1649,9 @@ async function request(
   }
 
   const headers = await resolveHeaders(config.headers, Boolean(options.json));
+  if (url.endsWith('/chat/stream') && !hasHeader(headers, 'x-socrates-tool-arguments')) {
+    headers['X-Socrates-Tool-Arguments'] = 'append-v1';
+  }
   return fetchImpl(url, {
     method: options.method,
     headers,

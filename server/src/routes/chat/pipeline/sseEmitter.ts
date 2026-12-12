@@ -25,7 +25,14 @@ export class SseEmitter {
   /** The locale the error frame is rendered in. */
   private readonly locale: ErrorLocale;
 
-  constructor(response: Response, isAborted: () => boolean, locale: ErrorLocale = 'en') {
+  private readonly argumentBases = new Map<string, string>();
+
+  constructor(
+    response: Response,
+    isAborted: () => boolean,
+    locale: ErrorLocale = 'en',
+    private readonly appendArguments = false,
+  ) {
     this.response = response;
     this.aborted = isAborted;
     this.locale = locale;
@@ -67,15 +74,29 @@ export class SseEmitter {
     this.data({ choices: [{ delta: { reasoning_content: chunk } }] });
   }
 
-  /** Partial tool_call delta (). */
+  /** Only opted-in live clients receive suffixes. A correction, a new call
+   * or the final frame always carries a self-contained snapshot. */
   toolCallDelta(delta: ToolCallDelta): void {
-    this.event('tool_call_delta', {
-      index: delta.index,
-      id: delta.id || null,
-      name: delta.name || null,
-      arguments: delta.arguments || '',
-      final: !!delta.final,
-    });
+    const { index, id, name, final } = delta;
+    const args = delta.arguments || '';
+    const frame = { index, id: id || null, name: name || null, final: !!final };
+    if (this.appendArguments && id) {
+      const base = this.argumentBases.get(id);
+      if (final || args.length > 256_000) this.argumentBases.delete(id);
+      else {
+        if (!base && this.argumentBases.size >= 16) this.argumentBases.clear();
+        this.argumentBases.set(id, args);
+        if (base && args.startsWith(base)) {
+          this.event('tool_call_delta', {
+            ...frame,
+            offset: base.length,
+            argumentsDelta: args.slice(base.length),
+          });
+          return;
+        }
+      }
+    }
+    this.event('tool_call_delta', { ...frame, arguments: args });
   }
 
   /** Terminal `data: [DONE]` + socket end (unguarded: best effort). */

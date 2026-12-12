@@ -176,12 +176,16 @@ router.patch('/:id', async (req, res, next) => {
     }
     patch.updatedAt = new Date();
 
-    await db.update(sessions).set(patch).where(eq(sessions.id, req.params.id));
-    const [updated] = await db
-      .select()
-      .from(sessions)
-      .where(eq(sessions.id, req.params.id))
-      .limit(1);
+    // A background title must not overwrite a rename, even from another client.
+    const expected = req.body.expectedTitle;
+    if (expected !== undefined && (typeof expected !== 'string' || typeof patch.title !== 'string'))
+      throw new BadRequest('expectedTitle requires a title update');
+    const owned = and(eq(sessions.id, req.params.id), eq(sessions.userId, req.userId!));
+    await db.update(sessions).set(patch).where(
+      expected === undefined ? owned : and(owned, eq(sessions.title, expected)),
+    );
+    const [updated] = await db.select().from(sessions).where(owned).limit(1);
+    if (!updated) throw new NotFound('Session not found');
     return res.json(updated);
   } catch (err) {
     next(err);

@@ -8,8 +8,7 @@
   background: var(--sc-canvas);
 }
 
-.threadHeader,
-.mobileThreadHeader {
+.threadHeader {
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -86,41 +85,12 @@
 }
 
 .threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-.mobileThreadHeader { width: 100%; }
-
-/* One aligned action group on the phone thread header: 44px wells with 2px
-   seams, 22px outer corners and 8px inner joins. */
-.mobileThreadActions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  margin-inline-start: auto;
-  border-radius: 22px;
-}
-
-.mobileThreadActions.mobileThreadActions :global(:is(button, a)) {
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  min-width: var(--sc-control-touch);
-  min-height: var(--sc-control-touch);
-  border-radius: 8px;
-  color: var(--sc-text);
-  background: var(--sc-phone-control, var(--sc-group));
-}
-.mobileThreadActions :global(:is(button, a):is([aria-expanded='true'], [aria-pressed='true'])) {
-  background: color-mix(in srgb, var(--sc-phone-control, var(--sc-group)), var(--sc-text) 16%);
-}
-.mobileThreadActions.mobileThreadActions > :global(:first-child:not(:only-child)) {
-  border-start-start-radius: 22px;
-  border-end-start-radius: 22px;
-}
-.mobileThreadActions.mobileThreadActions > :global(:last-child:not(:only-child)) {
-  border-start-end-radius: 22px;
-  border-end-end-radius: 22px;
-}
-.mobileThreadActions :global(:is(button, a)):active {
-  background: color-mix(in srgb, var(--sc-phone-control, var(--sc-group)), var(--sc-text) 16%);
+.mobileThreadTitle {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 .threadHeading {
@@ -818,12 +788,11 @@
 }
 
 .toolLabel {
-  display: inline-block;
+  display: block;
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
 }
 
 .chevron {
@@ -878,7 +847,19 @@
 @keyframes breathe { 50% { opacity: .65; } }
 .activityBody pre { margin: 0; max-width: 100%; overflow: auto; }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: .9375rem; line-height: 1.6; overflow-wrap: anywhere; }
-.toolTarget { margin-inline-start: .35em; color: var(--sc-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toolTarget { margin-inline-start: .35em; color: inherit; white-space: normal; }
+.toolMark { flex: none; border-radius: 4px; background: white; }
+.siteStack { display: inline-flex; flex: none; }
+.siteStack > .siteMark + .siteMark { margin-inline-start: -5px; }
+.stepNotes { color: var(--sc-dimmed); line-height: 1.5; overflow-wrap: anywhere; }
+.stepNotes p { margin-block: .625rem; }
+.surfacePreview { pointer-events: none; }
+.activity[data-running] .activityToggle { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .activity[data-running] .activityToggle > span, .stepNotes p:last-child {
+    animation: breathe 1.65s ease-in-out infinite;
+  }
+}
 .toolStatus { flex: none; font-size: .75rem; }
 .siteMark {
   display: inline-grid;
@@ -898,6 +879,7 @@
 /* Count sites in the summary; distinguish individual pages on repeated hosts. */
 .toolBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .625rem;
   min-width: 0;
   margin: .5rem 0 .875rem;
@@ -1153,53 +1135,74 @@
   .thread { --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top)); }
   .threadHeader { display: none; }
   :global([data-tabbed]) .thread { --sc-canvas: var(--sc-phone-sheet); }
-  :global([data-tabbed]) .composer { --sc-composer-bg: var(--sc-phone-card); }
+  :global([data-tabbed]) .composer { --sc-composer-bg: var(--sc-phone-control); }
+  :global([data-mantine-color-scheme='light'] [data-tabbed]) .composer { --sc-composer-bg: var(--sc-float); }
+  .footer { width: min(90%, var(--sc-content-width)); }
+  .footer .scrollToBottom {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
+    color: var(--sc-text);
+  }
+  .thread .figureCard {
+    background: var(--sc-phone-card);
+    border-radius: 16px;
+    border-color: var(--sc-phone-edge);
+  }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .userMessage {
-    background: #1c2e40;
+    background: #022837;
   }
   :global([data-mantine-color-scheme='light']:not([data-theme-style='philosophy'])) .userMessage {
     background: #dbe9f8;
   }
-  .viewport { scrollbar-gutter: auto; }
+  .viewport { scrollbar-gutter: auto; scrollbar-width: none; }
   .viewport[data-empty] {
     justify-content: flex-end;
     gap: 0;
     padding: 0;
   }
-  .home { flex: 1 0 auto; padding-block: .75rem 0; }
+  .home { flex: 1 0 auto; padding-block: 0 10px; }
   .homeGreeting {
-    --greeting-size: clamp(1.4375rem, 6vw, 1.5625rem);
+    --greeting-size: 1.25rem;
     flex-direction: column;
-    gap: 14px;
+    gap: 6px;
     max-width: 100%;
     overflow-wrap: anywhere;
+  }
+  .homeGreeting p {
+    margin: 0;
+    font-size: var(--greeting-size);
+    line-height: 1.2;
+    color: color-mix(in srgb, var(--sc-text) 68%, var(--sc-canvas));
   }
   .homeTitle {
     max-width: 100%;
     overflow-wrap: anywhere;
-    font-family: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;
+    font-family: inherit;
   }
-  .homeMark { color: var(--sc-accent); }
   .homeMode {
-    inline-size: min(64vw, 11rem);
-    margin-block-start: 12px;
+    margin: 4px auto;
     --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter));
   }
   .guestHome { padding-block: 1rem; }
   .transcript {
     gap: .875rem;
-    width: min(calc(100% - 40px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
   }
-  .userMessage { line-height: 1.55; }
-  .assistantMessage .markdown { line-height: 1.6; }
-  .message[data-author='user'] { max-width: 88%; }
+  .userMessage { line-height: 1.5; padding: .75rem 1rem; border-radius: 22px; }
+  .assistantMessage .markdown:not([data-rich-text]) { font-size: 1.0625rem; line-height: 1.53; }
+  .assistantMessage .markdown :not(pre) > code { padding: 0; background: transparent; color: var(--sc-dimmed); }
+  .assistantMessage .activityToggle { gap: 10px; font-size: 1rem; line-height: 1.5; }
+  .assistantMessage .activityToggle > svg:first-child { width: 20px; height: 20px; }
+  .assistantMessage .sourceLink { background-color: var(--sc-phone-control); }
+  .assistantMessage .sourceHost { font-size: .8125rem; color: var(--sc-text); }
+  .assistantMessage .markdown h2 { margin-block: 1.3em .75em; }
+  .assistantMessage .markdown :global(.katex-display) { padding-block: .25em; }
+  .message[data-author='user'] { max-width: 78%; }
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
-  /* Collapsed: the field's 0-height track overlays the control band through a
-     -44px end margin and inline margins sized to the wells beside it (add 46;
-     options+send 92). Expanded states drop the overlap so the same grid reads
-     as a field over the control row — one set of grid lines, so the margins
-     animate the transition. */
+  /* Keep the same editor mounted as the one-line pill expands above the tools. */
   .composer, .composer[data-stacked] {
     grid-template-areas:
       "files files files files"
@@ -1207,8 +1210,8 @@
       "add context options send";
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0 2px;
-    min-height: 56px;
-    padding: 5px 6px;
+    min-height: 48px;
+    padding: 1px 2px;
     border-radius: var(--sc-radius-composer);
   }
   .composer[data-many-contexts] {
@@ -1227,7 +1230,7 @@
         "add options options send";
     }
   }
-  :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-line-soft); }
+  :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-phone-edge); }
   .composer:has(> .attachmentList:not(:empty)) { row-gap: 3px; }
   .input {
     display: grid;
@@ -1235,17 +1238,27 @@
     align-self: start;
     min-height: var(--sc-control-touch);
     margin-block-end: -44px;
-    margin-inline: 46px 92px;
+    margin-inline: 46px;
     transition: margin-block-end var(--sc-motion-standard) var(--sc-ease-out),
       margin-inline-start var(--sc-motion-standard) var(--sc-ease-out),
       margin-inline-end var(--sc-motion-standard) var(--sc-ease-out);
   }
+  .input textarea:placeholder-shown { text-align: center; }
   .input textarea {
     padding: 0 6px;
     max-height: 1.625rem;
     overflow: hidden;
     white-space: pre;
     transition: max-height var(--sc-motion-standard) var(--sc-ease-out);
+  }
+  .composer .sendControl { display: none; }
+  .composer:has(.sendButton[data-generating]):not([data-editing], [data-draft], [data-stacked], :has(> .attachmentList:not(:empty))) {
+    .sendControl { display: flex; }
+    .input { margin-inline-end: 92px; }
+    .sendButton[data-generating] {
+      --color-background-primary-solid: var(--sc-phone-new);
+      --color-text-primary-solid: white;
+    }
   }
   /* Every surface that lifts the field over the control row shares one
      predicate: typing, a filled draft, stacked rows, attached files, or an
@@ -1254,11 +1267,14 @@
       [data-editing], [data-draft], [data-stacked],
       :has(> .attachmentList:not(:empty)),
       :has(.mobileSettingsTrigger:is([aria-expanded='true'], :focus))) {
+    padding: 5px 6px;
+    .sendControl { display: flex; }
     .input {
       margin-block-end: 0;
       margin-inline: 0;
     }
     .input textarea {
+      text-align: start;
       max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
       overflow-y: auto;
       white-space: pre-wrap;
@@ -1298,7 +1314,6 @@
     justify-content: space-between;
   }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
-  .composerIconButton { --button-icon-size: 22px; }
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
      Inset them inside the 44px hit area instead of shrinking the button. */
   :is(.composerIconButton, .dictationButton, .sendButton)::before,
@@ -1306,15 +1321,11 @@
     inset: 4px;
     pointer-events: none;
   }
-  /* The SDK's ghost-variant surface is painted at opacity:0 — the phone
-     wells need it restored at the inset size. */
-  .composer .composerIconButton:not([aria-expanded='true'])::before,
-  .composer .dictationButton:not([aria-pressed='true'])::before {
-    background: var(--sc-phone-control);
-    opacity: 1;
-    transform: scale(1);
+  .composer .composerIconButton, .composer .dictationButton {
+    --button-icon-size: 24px;
+    color: var(--sc-text);
   }
-  .dictationButton:not([aria-pressed='true']) { --button-icon-size: 20px; }
+  .composer :is(.composerIconButton, .dictationButton) svg { width: 24px; height: 24px; }
   /* Dictation leaves a fixed slot on desktop so options never reflow; on the
      phone a missing control must not reserve space at all. */
   .composer .dictationSlot { display: none; }
@@ -1357,12 +1368,6 @@
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
   :global([data-tabbed]) .footer,
   :global([data-tabbed]) .footer[data-empty] { padding-block-end: 10px; }
-}
-
-@media (max-width: 47.999em) and (max-height: 36em) {
-  .homeGreeting { gap: 8px; }
-  .homeMark { width: 34px; height: 34px; }
-  .homeMode { margin-block-start: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -1666,6 +1671,7 @@
    card around a card, and fills are reserved for the one sheet (code, a
    selected state) that needs to read as a thing rather than as prose. */
 .surface {
+  min-width: 0;
   margin-block: .25rem;
 }
 
@@ -2778,7 +2784,9 @@
   width: 100%;
   max-height: 78dvh;
   border: none;
-  background: var(--sc-canvas);
+  background: var(--sc-phone-card);
+  border-radius: 16px;
+  border: 1px solid var(--sc-phone-edge);
 }
 .simulation figure { margin: .5rem 0; }
 .simulation svg { display: block; width: 100%; }

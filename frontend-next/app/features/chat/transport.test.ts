@@ -61,6 +61,25 @@ function readBody(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 describe('chat transport', () => {
+  it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
+    const snapshots: string[] = [];
+    const frame = (data: object) => sseEvent('tool_call_delta', data);
+    await streamChat(BASE_REQUEST, {
+      fetch: async (_, init) => {
+        expect(init?.headers).toMatchObject({ 'X-Socrates-Tool-Arguments': 'append-v1' });
+        return sseResponse([
+          frame({ id: 'a', arguments: '图' }), frame({ id: 'b', arguments: 'xy' }),
+          frame({ id: 'a', offset: 1, argumentsDelta: '形' }),
+          frame({ id: 'b', offset: 3, argumentsDelta: 'lost' }),
+          frame({ id: 'b', arguments: 'xyz', final: true }),
+          'data: {"delta":"done"}\n\n', 'data: [DONE]\n\n',
+        ]);
+      },
+      onToolCallDelta: (value) => snapshots.push((value as { arguments: string }).arguments),
+    });
+    expect(snapshots).toEqual(['图', 'xy', '图形', 'xyz']);
+  });
+
   it('preserves the server wire body and routes split SSE frames', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const onToolUse = vi.fn();
@@ -129,8 +148,10 @@ describe('chat transport', () => {
       clientTurn: { id: 'client-turn-1' },
     });
 
+    expect(onToolUse).toHaveBeenCalledTimes(1);
+    expect(onToolResult).toHaveBeenCalledTimes(1);
     expect(onToolUse).toHaveBeenCalledWith([
-      { id: 'call-1', name: 'web_search', input: { query: 'x' } },
+      { id: 'call-1', name: 'web_search', input: { query: 'x' }, textOffset: 0 },
     ]);
     expect(onToolResult).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'call-1', ok: true, output: 'ok' }),
