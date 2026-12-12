@@ -340,6 +340,7 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     () => sandboxDocument(source, spec.template, spec.title || '', dark),
     [source, spec.template, spec.title, dark],
   );
+  useLayoutEffect(() => { setHeight(null); }, [doc]);
   useLayoutEffect(() => {
     setLoaded(false);
     setError('');
