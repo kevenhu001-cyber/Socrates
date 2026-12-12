@@ -186,7 +186,7 @@ function functionChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: normalized.series.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'axis',
       valueFormatter: (value: number) => Number(value).toPrecision(5),
@@ -196,7 +196,7 @@ function functionChartOption(
     grid: {
       left: 48,
       right: 14,
-      top: normalized.series.length > 1 || spec.payload.yLabel ? 38 : 14,
+      top: normalized.series.length > 1 ? 42 : 32,
       bottom: 42,
       containLabel: true,
     },
@@ -236,6 +236,7 @@ function functionChartOption(
     series: normalized.series.map((item, index) => {
       const series: ChartOption = {
         type: 'line',
+        id: 'curve-' + index,
         name: item.name,
         data: item.data,
         showSymbol: false,
@@ -290,7 +291,7 @@ function shareChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: [colors.primary, colors.secondary, colors.comparison, colors.highlight, colors.baseline],
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: { trigger: 'item', ...tooltipBase },
     legend: {
       type: categories.length > 6 ? 'scroll' : 'plain',
@@ -359,7 +360,7 @@ function heatmapChartOption(
   return {
     backgroundColor: 'transparent',
     textStyle,
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'item',
       formatter: (params: { value: number[] }) =>
@@ -457,7 +458,7 @@ function radarChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: radarSeries.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: { trigger: 'item', ...tooltipBase },
     legend: legendOptions(radarSeries, colors, fontFamily, 'bottom'),
     radar: {
@@ -498,7 +499,7 @@ function scatterChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: scatterSeries.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: {
       trigger: 'item',
       formatter: (params: { seriesName?: string; value: number[] }) =>
@@ -596,7 +597,7 @@ function cartesianChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
-    aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
+    aria: { enabled: true, label: { description: spec.accessibilitySummary } },
     tooltip: { trigger: 'axis', ...tooltipBase },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
@@ -746,7 +747,7 @@ function chartAnimationOptions(): ChartOption {
   return {
     animation: true,
     animationDuration: 450,
-    animationDurationUpdate: 350,
+    animationDurationUpdate: 75,
     animationEasing: 'cubicOut',
     animationEasingUpdate: 'cubicOut',
     animationThreshold: 2000,

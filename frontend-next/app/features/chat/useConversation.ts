@@ -1,3 +1,4 @@
+import { drawingPreview } from './drawingPreview';
 import { MessageNotSentError, useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -53,7 +54,7 @@ function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>
     /* An HTML-only answer must survive the round trip: the transport counts
        it as an answer, so dropping it here rendered a blank bubble. */
     ...(result.html ? { html: result.html } : {}),
-    ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}),
+    toolCalls: result.toolCalls,
     ...(result.turnRuntime ? { turnRuntime: result.turnRuntime } : {}),
     state: result.status === 'completed' ? undefined : result.status,
     failure: result.status === 'failed' && result.error ? humanError(result.error, t) : undefined,
@@ -149,6 +150,7 @@ export function useConversation({
   }, []);
 
   const streamHandlers = useCallback((id: string): ChatStreamHandlers => {
+    let offset = 0;
     const tools = new Map<string, Record<string, unknown>>();
     /* Calls without any stable id used to merge by tool name, collapsing
        two same-name calls into one row. Mint one ordinal per unnamed
@@ -179,15 +181,28 @@ export function useConversation({
         if (!value || typeof value !== 'object') return;
         const record = value as Record<string, unknown>;
         const key = keyFor(record, fresh);
-        tools.set(key, { ...tools.get(key), ...record, id: tools.get(key)?.id ?? key });
+        tools.set(key, { ...tools.get(key), ...record, draft: false, id: tools.get(key)?.id ?? key });
         publish(id, { toolCalls: [...tools.values()] });
       };
     }
     return {
-      onDelta: (_delta, rawText) => { setRetryNotice(null); publish(id, { rawText }); },
+      onDelta: (_delta, rawText) => { offset = rawText.length; setRetryNotice(null); publish(id, { rawText }); },
       onReasoning: (_delta, reasoningContent) => publish(id, { reasoningContent }),
       onTurnSummary: ({ summary }) => publish(id, { summary }),
       onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
+      onToolCallDelta: (value) => {
+        if (!value || typeof value !== 'object') return;
+        const { id: key, name, arguments: args } = value as Record<string, unknown>;
+        if (typeof key !== 'string' || !key || typeof args !== 'string' ||
+          (name !== 'render_intelligent_ui' && name !== 'render_visualization')) return;
+        const last = tools.get(key);
+        if (last && !last.draft) return;
+        const drawing = drawingPreview(args);
+        const exercise = /"type"\s*:\s*"learning"/.test(args);
+        if (last && last.drawing === drawing && last.exercise === exercise) return;
+        tools.set(key, { id: key, name, textOffset: offset, draft: true, drawing, exercise });
+        publish(id, { toolCalls: [...tools.values()] });
+      },
       onToolUse: tool(true),
       onToolProgress: tool(false),
       onToolResult: tool(false),

@@ -34,7 +34,7 @@ function Frame({ kind, label, title, children }: {
   return <Box className={styles.surfaceLearn} data-learn-kind={kind}>
     <Group gap={8} wrap="nowrap" className={styles.surfaceLearnHead}>
       <span className={styles.surfaceLearnKind}>{label}</span>
-      {title && <Text className={styles.surfaceLearnTitle}>{title}</Text>}
+      {title && <Text className={styles.surfaceLearnTitle}><RichText inline text={title} /></Text>}
     </Group>
     {children}
   </Box>;

@@ -1180,10 +1180,8 @@
    come forward on hover or keyboard focus, the way a chart's toolbar does. */
 .vizCard {
   margin-block: 1em;
-  border: 1px solid var(--sc-line);
-  border-radius: 20px;
   overflow: hidden;
-  background: var(--sc-panel);
+  padding-block: .5rem;
 }
 
 .vizHead {
@@ -1191,7 +1189,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 4px 16px;
+  padding: 4px 0;
 }
 
 .vizTitle { min-width: 0; }
@@ -1358,13 +1356,9 @@
   background: transparent;
 }
 
-/* A panel carrying a chart is one widget card: title and readout chip in
-   the head row, chart, controls and metrics stacked inside one shell. */
+/* The chart shares the surrounding paragraph canvas. */
 .surfacePanelWidget {
-  padding: 1.125rem 1.25rem 1.25rem;
-  border: 1px solid var(--sc-line);
-  border-radius: 20px;
-  background: var(--sc-panel);
+  padding-block: .5rem;
 }
 
 .surfacePanelHead {
@@ -1735,10 +1729,7 @@
   display: grid;
   gap: .5rem;
   min-width: 0;
-  border: 1px solid var(--sc-line);
-  border-radius: 16px;
-  padding: 1rem;
-  background: transparent;
+  padding-block: .5rem;
 }
 
 .surfaceLearnHead { align-items: baseline; }
@@ -1902,10 +1893,7 @@
   display: grid;
   gap: 8px;
   min-width: 0;
-  padding: 1rem 1.125rem 1.125rem;
-  border: 1px solid var(--sc-line);
-  border-radius: 20px;
-  background: var(--sc-panel);
+  padding-block: .5rem;
 }
 
 .surfacePanelWidget .surfaceViz {
@@ -2229,4 +2217,112 @@
 
 .linkCardHead {
   justify-content: space-between;
+}
+
+.inlineFigure, .equation, .simulation {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: .75em;
+}
+.drawing {
+  display: block;
+  width: 100%;
+  max-height: 78dvh;
+  border: none;
+  background: var(--sc-canvas);
+}
+.simulation figure { margin: .5rem 0; }
+.simulation svg { display: block; width: 100%; }
+.simulation :global(.katex) svg { display: initial; width: inherit; }
+.simulation :global(.demo-axis-label) { font-size: 13px; }
+.expandedChart .surfaceChartStage { height: 68dvh; }
+.inlineFigure .tableScroll { overflow-x: auto; max-width: 100%; }
+.inlineFigure table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.inlineFigure td { border-bottom: 1px solid var(--sc-line-soft); padding: .6em .8em .6em 0; }
+.figureActions {
+  display: flex;
+  gap: .25rem;
+  justify-content: flex-end;
+  align-items: center;
+  color: var(--sc-dimmed);
+  font: 400 .75rem/1.25 var(--mantine-font-family);
+  transition: opacity 150ms ease;
+}
+.figureActions button {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  min-height: 30px;
+  padding: .35rem .55rem;
+  border: 0;
+  border-radius: .5rem;
+}
+.figureActions button:is(:hover, :focus-visible) { background: var(--sc-soft); color: var(--sc-text); }
+.equation :global(.katex-display), .largeEquation :global(.katex-display) {
+  margin: 0;
+  padding: .5rem .125rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.equation :global(.katex-display > .katex), .largeEquation :global(.katex-display > .katex) {
+  width: max-content;
+  margin-inline: auto;
+}
+.largeEquation { font-size: clamp(1.1rem, 2.6vw, 2rem); }
+.markdown :global(.katex) { font-size: 1.09em; }
+.markdown :global(.katex-error) { color: var(--sc-dimmed); white-space: pre-wrap; }
+.markdown[data-rich-text] { font-size: inherit; line-height: inherit; color: inherit; }
+.markdown[data-rich-text] > :first-child { margin-block-start: 0; }
+.markdown[data-rich-text] > :last-child { margin-block-end: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .figureActions { opacity: 0; }
+  :is(.inlineFigure, .equation):is(:hover, :focus-within) > .figureActions { opacity: 1; }
+}
+@media (max-width: 40em) {
+  .figureActions button { min-height: 36px; }
+  .surfaceChartStage { height: 260px; }
+  .markdown :global(.katex) { font-size: 1.02em; }
+}
+.pendingFigure {
+  display: grid;
+  gap: .85rem;
+  padding-block: 1rem;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pendingFigure i {
+  display: block;
+  height: .8rem;
+  width: 65%;
+  border-radius: .4rem;
+  background: var(--sc-soft);
+}
+.pendingFigure i:first-child { width: 34%; height: 1rem; }
+.pendingFigure i:nth-child(2) { width: 82%; }
+.pendingFigure i:nth-child(4) { width: 50%; }
+.pendingFigure i[data-figure] { width: 100%; height: clamp(9rem, 28vw, 17rem); border-radius: .85rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .pendingFigure i {
+    background: linear-gradient(105deg, var(--sc-soft) 34%, var(--sc-active) 49%, var(--sc-soft) 64%);
+    background-size: 260% 100%;
+    animation: sweepFigure 1.65s ease-in-out infinite;
+  }
+}
+@keyframes sweepFigure { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+@media (hover: hover) and (pointer: fine) {
+  .equation > .figureActions, .inlineFigure:has(> .drawing) > .figureActions {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    background: var(--sc-canvas);
+    border-radius: .5rem;
+  }
+  .equation { margin-block: .85em; }
+  .equation:focus-within > .figureActions { position: static; }
 }

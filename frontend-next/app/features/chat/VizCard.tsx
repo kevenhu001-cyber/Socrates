@@ -1,5 +1,7 @@
+import { sampleFunction } from '@socrates/core/visualizationMath';
+import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
 import { Group, Modal, Text, useComputedColorScheme } from '@mantine/core';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, CopyIcon, ExpandIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import styles from './chat.module.css';
@@ -46,7 +48,7 @@ export function parsePlotSpec(spec: string): PlotSpec {
   let xMin = -10;
   let xMax = 10;
   if (!source) return { expr: '', xMin, xMax, color, width, error: 'empty plot spec' };
-  const colorMatch = /\scolor\s*=\s*([a-zA-Z#][a-zA-Z0-9#(),.%\- ]*)/i.exec(source);
+  const colorMatch = /\scolor\s*=\s*([a-zA-Z#][a-zA-Z0-9#(),.%\-]*)/i.exec(source);
   if (colorMatch) {
     color = colorMatch[1].trim();
     source = source.replace(colorMatch[0], '');
@@ -114,58 +116,16 @@ const PLOT_RUNTIME = `<script>(function(){
   function fit(){var w=cv.clientWidth||600;var h=cv.clientHeight||340;cv.width=Math.max(1,Math.floor(w*dpr));cv.height=Math.max(1,Math.floor(h*dpr));}
   fit();
   window.addEventListener('resize',function(){fit();draw();});
-  function compile(src){
-    var s=src.replace(/\\s+/g,'');var i=0;
-    function peek(){return s[i]}
-    function eat(c){if(s[i]===c){i++;return true}return false}
-    function err(m){throw new Error(m)}
-    function bin(a,b,op){
-      if(op==='+')return function(x){return a(x)+b(x)};
-      if(op==='-')return function(x){return a(x)-b(x)};
-      if(op==='*')return function(x){return a(x)*b(x)};
-      if(op==='/')return function(x){return a(x)/b(x)};
-      return function(x){return Math.pow(a(x),b(x))};
-    }
-    function expr(){var v=term();while(peek()==='+'||peek()==='-'){var op=s[i++];v=bin(v,term(),op)}return v}
-    function term(){var v=power();while(peek()==='*'||peek()==='/'){var op=s[i++];v=bin(v,power(),op)}return v}
-    function power(){var v=atom();if(eat('^')){v=bin(v,power(),'^')}return v}
-    function atom(){
-      var c=peek();
-      if(c==='('){i++;var v=expr();if(!eat(')'))err('missing )');return v}
-      if(c==='-'){i++;var n=atom();return function(x){return -n(x)}}
-      if(c==='+'){i++;return atom()}
-      var n=s.slice(i).match(/^\\d*\\.?\\d+(?:[eE][-+]?\\d+)?/);
-      if(n){i+=n[0].length;var q=Number.parseFloat(n[0]);return function(){return q}}
-      var id=s.slice(i).match(/^[A-Za-z][A-Za-z0-9]*/);
-      if(id){
-        var nm=id[0];i+=nm.length;
-        if(nm==='x')return function(x){return x};
-        if(nm==='pi')return function(){return Math.PI};
-        if(nm==='e')return function(){return Math.E};
-        var F={sin:Math.sin,cos:Math.cos,tan:Math.tan,asin:Math.asin,acos:Math.acos,atan:Math.atan,exp:Math.exp,log:Math.log,ln:Math.log,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh};
-        if(F[nm]){if(!eat('('))err('expected (');var a=expr();if(!eat(')'))err('missing )');return function(x){return F[nm](a(x))}}
-        err('unknown: '+nm);
-      }
-      err('unexpected '+c);
-    }
-    return expr();
-  }
-  var tree=null;
   function fail(message){
     var c0=cv.getContext('2d');
     c0.fillStyle='#a04040';c0.font=Math.floor(13*dpr)+'px sans-serif';
     c0.fillText(message,16*dpr,24*dpr);
   }
-  try{tree=compile(p.expr||'')}catch(err2){fail('Parse error: '+err2.message);return}
   function draw(){
     var ctx=cv.getContext('2d');var w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
-    if(p.error){fail('Plot error: '+p.error);return}
-    var N=400;var xs=new Array(N);var ys=new Array(N);
-    for(var k=0;k<N;k++){var xv=p.xMin+(p.xMax-p.xMin)*k/(N-1);xs[k]=xv;var yv=tree(xv);ys[k]=Number.isFinite(yv)?yv:NaN}
-    var yMin=Infinity,yMax=-Infinity;
-    for(var k2=0;k2<N;k2++){if(Number.isFinite(ys[k2])){if(ys[k2]<yMin)yMin=ys[k2];if(ys[k2]>yMax)yMax=ys[k2]}}
-    if(!Number.isFinite(yMin)){yMin=-1;yMax=1}
-    var pad=(yMax-yMin)*0.1||1;yMin-=pad;yMax+=pad;
+    if(p.error){fail('Plot error: '+p.error);parent.postMessage({type:'viz-ready'},'*');return}
+    var N=p.points.length,xs=p.points.map(function(pt){return pt[0]}),ys=p.points.map(function(pt){return pt[1]});
+    var yMin=p.extent[0],yMax=p.extent[1];
     var left=Math.floor(40*dpr),right=Math.floor(w-30*dpr),top=Math.floor(20*dpr),bottom=Math.floor(h-30*dpr);
     var W=right-left,H=bottom-top;
     function X(xv){return left+(xv-p.xMin)/(p.xMax-p.xMin)*W}
@@ -193,6 +153,7 @@ const PLOT_RUNTIME = `<script>(function(){
       var yv2=yMin+(yMax-yMin)*t2/4;
       ctx.fillText(String(Math.round(yv2*100)/100),left-6*dpr,Y(yv2)+3*dpr);
     }
+    ctx.save();ctx.beginPath();ctx.rect(left,top,W,H);ctx.clip();
     ctx.strokeStyle=lineColor;ctx.lineWidth=(p.width||1.6)*dpr;ctx.beginPath();
     var started=false;
     for(var k3=0;k3<N;k3++){
@@ -200,7 +161,7 @@ const PLOT_RUNTIME = `<script>(function(){
       var px=X(xs[k3]),py=Y(ys[k3]);
       if(!started){ctx.moveTo(px,py);started=true}else{ctx.lineTo(px,py)}
     }
-    ctx.stroke();
+    ctx.stroke();ctx.restore();
     try{parent.postMessage({type:'viz-ready'},'*')}catch(e){}
   }
   draw();
@@ -208,8 +169,15 @@ const PLOT_RUNTIME = `<script>(function(){
 
 function plotDocument(spec: string, dark: boolean): string {
   const parsed = parsePlotSpec(spec);
+  let samples;
+  try {
+    samples = sampleFunction(normalizeFunctionExpression(parsed.expr), [parsed.xMin, parsed.xMax], 760);
+    if (!samples.points.some(([, y]) => y != null)) parsed.error = 'No finite values';
+  } catch {
+    parsed.error = 'Invalid expression or domain';
+  }
   const payload = jsonForScript({
-    expr: parsed.expr,
+    points: samples?.points, extent: samples?.extent,
     xMin: parsed.xMin,
     xMax: parsed.xMax,
     color: parsed.color,
@@ -217,6 +185,7 @@ function plotDocument(spec: string, dark: boolean): string {
     error: parsed.error,
   });
   return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
+    + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<script>window.__plot=${payload};</script></head><body>`
     + '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>'
@@ -230,6 +199,7 @@ function markupDocument(source: string, language: string, dark: boolean): string
     ? '<div style="display:flex;align-items:center;justify-content:center;min-height:120px;padding:8px">' + source + '</div>'
     : source;
   return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
+    + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>`
     + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}</body></html>`;
@@ -259,7 +229,7 @@ export default function VizCard({ language, source }: { language: string; source
   const [showSource, setShowSource] = useState(false);
   const [copied, setCopied] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const doc = vizDocument(language, source, dark);
+  const doc = useMemo(() => vizDocument(language, source, dark), [language, source, dark]);
 
   useEffect(() => {
     setReady(false);
@@ -277,6 +247,7 @@ export default function VizCard({ language, source }: { language: string; source
       const data = event.data as { type?: string; height?: number } | null;
       if (!data || typeof data.type !== 'string') return;
       if (data.type === 'viz-ready') {
+        clearTimeout(timer);
         setReady(true);
         setFailed(false);
       } else if (data.type === 'viz-size' && typeof data.height === 'number' && language !== 'plot') {
@@ -285,7 +256,7 @@ export default function VizCard({ language, source }: { language: string; source
       }
     };
     window.addEventListener('message', onMessage);
-    const timer = setTimeout(() => setReady(true), 2500);
+    const timer = setTimeout(() => setFailed(true), 10000);
     return () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);

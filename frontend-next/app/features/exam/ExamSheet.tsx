@@ -7,10 +7,8 @@ import {
 import type { ExamData } from '@socrates/contracts';
 import { Alert, Badge, Button, Group, Paper, Progress, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
 import { useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
-import remarkMath from 'remark-math';
-import 'katex/dist/katex.min.css';
+import { RichText } from '../chat/Markdown';
+
 import { useLanguage } from '../../lib/language';
 
 export function ExamSheet({ exam, onSave, saving, error }: {
@@ -104,10 +102,6 @@ export function ExamSheet({ exam, onSave, saving, error }: {
   </div>;
 }
 
-const remarkPlugins = [remarkMath];
-const rehypePlugins = [rehypeKatex];
-
 function ExamText({ text }: { text: string }) {
-  return <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins}
-    components={{ p: ({ children }) => <Text component="span">{children}</Text> }}>{text}</ReactMarkdown>;
+  return <RichText text={text} inline />;
 }

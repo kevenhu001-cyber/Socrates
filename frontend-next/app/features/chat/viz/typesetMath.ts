@@ -1,3 +1,4 @@
+import { mathOptions } from '../mathText';
 /**
  * Typeset math inside renderer-owned SVG labels.
  *
@@ -34,26 +35,29 @@ function escapeHtml(value: string) {
  *  them. Returns null when nothing typesets, so a plain label keeps the
  *  renderer's own glyphs. */
 export function labelMathHtml(value: string): string | null {
-  const source = mathLabelSource(value);
+  const source = mathLabelSource(value) ?? (/\*\*[^*]+\*\*|\x60[^\x60]+\x60/.test(value) ? value : null);
   if (!source) return null;
+  const prose = (text: string) => escapeHtml(text)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>');
   const parts: string[] = [];
   let last = 0;
   let rendered = 0;
   let match: RegExpExecArray | null;
   MATH_SPAN.lastIndex = 0;
   while ((match = MATH_SPAN.exec(source)) !== null) {
-    if (match.index > last) parts.push(escapeHtml(source.slice(last, match.index)));
-    const tex = match[1] ?? match[2] ?? match[3] ?? '';
+    if (match.index > last) parts.push(prose(source.slice(last, match.index)));
+    const tex = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
     try {
-      parts.push(katex.renderToString(tex.trim(), { throwOnError: false }));
+      parts.push(katex.renderToString(tex.trim(), { ...mathOptions(), throwOnError: false }));
       rendered += 1;
     } catch {
       parts.push(escapeHtml(match[0]));
     }
     last = match.index + match[0].length;
   }
-  if (!rendered) return null;
-  if (last < source.length) parts.push(escapeHtml(source.slice(last)));
+  if (!rendered) return prose(source);
+  if (last < source.length) parts.push(prose(source.slice(last)));
   return parts.join('');
 }
 
@@ -88,8 +92,8 @@ function typesetSvgText(
     /* empty-catch: intentional — getBBox throws in headless or detached SVG contexts */
   }
   if (!box || !box.width || !box.height) return;
-  const style = getComputedStyle(text);
-  const overlay = document.createElementNS(SVG, 'foreignObject');
+  const style = text.ownerDocument.defaultView!.getComputedStyle(text);
+  const overlay = text.ownerDocument.createElementNS(SVG, 'foreignObject');
   /* The box only anchors the overlay: content is nowrap and may overflow it.
      Sizing it from the label's own font (not a fixed 80 user units) keeps the
      overlay correct in drawings whose viewBox is far from pixel-sized, such as
@@ -107,7 +111,7 @@ function typesetSvgText(
   overlay.style.pointerEvents = 'none';
   overlay.style.overflow = 'visible';
   overlay.setAttribute('aria-hidden', 'true');
-  const content = document.createElementNS(HTML, 'div');
+  const content = text.ownerDocument.createElementNS(HTML, 'div');
   content.style.cssText = 'display:flex;align-items:center;height:100%;white-space:nowrap;';
   content.style.justifyContent = alignment === 1 ? 'flex-end' : alignment ? 'center' : 'flex-start';
   content.style.color = style.fill;
@@ -156,6 +160,13 @@ function collectSvgTexts(roots: Node[], texts: Set<SVGTextElement>) {
         if (text.namespaceURI === SVG) texts.add(text);
     }
   }
+}
+
+// A scriptless drawing frame has no running event loop of its own.
+// Typeset the already sanitized, attached nodes in the parent's paint.
+export function typesetDrawing(svg: SVGSVGElement) {
+  const labels = new Map<SVGTextElement, SVGForeignObjectElement>();
+  for (const text of svg.querySelectorAll('text')) typesetSvgText(text, labels, labelMathHtml);
 }
 
 /** Typeset renderer-owned labels under `host` without rebuilding the plot or

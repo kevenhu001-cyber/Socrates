@@ -20,6 +20,7 @@ import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { isSearchTool, type StoredMessage, type UiSurface } from './messages';
 import { FindInConversation } from './FindInConversation';
@@ -28,6 +29,7 @@ import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
 
+const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
@@ -206,6 +208,18 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
   const phase = useAuiState((state) => state.message.status?.type);
   const running = result === undefined && !isError && phase === 'running';
   const stopped = !isError && result === undefined && phase === 'incomplete';
+  const owner = useAuiState((state) => state.message.id);
+  if (!isError && !stopped && (surface?.nodes.length || visualization ||
+    (running && (toolName === 'render_intelligent_ui' || toolName === 'render_visualization')))) {
+    const waiting = <PendingFigure exercise={input?.exercise === true} />;
+    return <Suspense fallback={waiting}>
+      {surface?.nodes.length
+        ? <Surface storageKey={owner + '/' + toolCallId} source={JSON.stringify({ version: 1, nodes: surface.nodes })} />
+        : visualization ? <Visualization {...visualization} />
+          : typeof input?.drawing === 'string' && input.drawing
+            ? <LiveFigure source={input.drawing} streaming /> : waiting}
+    </Suspense>;
+  }
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
   const title = knowledgeMapUpdate
@@ -276,16 +290,6 @@ function Tool({ toolName, toolCallId, args, argsText, result, isError }: ToolCal
       <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
     </summary>
     {openedOnce && <div className={styles.toolBody} inert={!open}>
-      {surface && surface.nodes.length > 0 && <Suspense fallback={<Text size="sm" c="dimmed">
-        {t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
-      </Text>}>
-        <Surface source={JSON.stringify({ version: 1, nodes: surface.nodes })} />
-      </Suspense>}
-      {visualization && <Suspense fallback={<Text size="sm" c="dimmed">
-        {t({ en: 'Rendering chart…', zh: '正在渲染图表…' })}
-      </Text>}>
-        <Visualization {...visualization} />
-      </Suspense>}
       {knowledgeMapUpdate && <Text size="sm" c="dimmed">
         {isError || stopped
           ? t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' })

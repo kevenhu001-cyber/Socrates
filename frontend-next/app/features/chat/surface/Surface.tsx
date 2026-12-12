@@ -1,7 +1,7 @@
 import {
-  Box, Button, Divider, Group, Progress, SimpleGrid, Slider, Stack, Switch, Table, Text,
+  Box, Button, Divider, Group, Progress, SimpleGrid, Slider, Stack, Switch, Table, Tabs, Text,
 } from '@mantine/core';
-import { useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   initialStateForNodes, parseIntelligentUiRecords,
   type IntelligentUiNode, type IntelligentUiState,
@@ -15,24 +15,11 @@ import {
   type RenderContext, type UiAction,
 } from './runtime';
 
-/**
- * Renders an intelligent UI surface (`render_intelligent_ui` nodes).
- *
- * The node vocabulary is shared with the legacy client through
- * `@socrates/core/intelligentUi`: parsing, validation and value resolution are
- * the same code, so the two clients cannot disagree about a document. The
- * component set is a deliberate subset — control panels, metrics, tables,
- * steps, prose, learning cards and the native `visualization` card — because
- * the remaining node types (`demonstration`, `openui`, `physics`) need their
- * own engines. Those render an explicit placeholder: a surface never silently
- * disappears.
- */
+import { RichText } from '../Markdown';
+import { PendingFigure } from '../PendingFigure';
 
-const SUPPORTED = new Set([
-  'panel', 'stack', 'grid', 'text', 'metric', 'progress', 'divider', 'callout', 'badge',
-  'slider', 'choice', 'toggle', 'button', 'table', 'steps', 'accordion', 'image', 'chart',
-  'visualization', 'learning',
-]);
+const Simulation = lazy(() => import('./Simulation'));
+const OpenProgram = lazy(() => import('./OpenProgram'));
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
@@ -51,9 +38,7 @@ function Unsupported({ node }: { node: IntelligentUiNode }) {
 }
 
 function SurfaceText({ text }: { text: string }) {
-  /* Surface prose is plain text with optional $$…$$ display math; the markdown
-     renderer owns the formatting, so a paragraph node stays a paragraph. */
-  return <Text component="p" className={styles.surfaceText}>{text}</Text>;
+  return <div className={styles.surfaceText}><RichText text={text} /></div>;
 }
 
 function Metric({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
@@ -64,9 +49,9 @@ function Metric({ node, context }: { node: IntelligentUiNode; context: RenderCon
   const delta = asText(resolve(node.delta, context));
   const trend = typeof node.trend === 'string' ? node.trend : delta.startsWith('-') ? 'down' : 'up';
   return <Box className={styles.surfaceMetric}>
-    {label && <Text className={styles.surfaceMetricLabel}>{label}</Text>}
+    {label && <Text className={styles.surfaceMetricLabel}><RichText inline text={label} /></Text>}
     <Text className={styles.surfaceMetricValue}
-      data-highlight={node.highlight === true || undefined}>{prefix}{value}{suffix}</Text>
+      data-highlight={node.highlight === true || undefined}><RichText inline text={prefix + value + suffix} /></Text>
     {delta && <Text size="xs" c={trend === 'down' ? 'red' : trend === 'flat' ? 'dimmed' : 'teal'}>
       {trend === 'down' ? '↓' : trend === 'flat' ? '→' : '↑'} {delta}
     </Text>}
@@ -94,7 +79,7 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
   return <div className={styles.surfaceTableWrap}>
     <Table className={styles.surfaceTable}>
       <Table.Thead><Table.Tr>
-        {normalized.map((column) => <Table.Th key={column.key}>{column.label}</Table.Th>)}
+        {normalized.map((column) => <Table.Th key={column.key}><RichText inline text={column.label} /></Table.Th>)}
       </Table.Tr></Table.Thead>
       <Table.Tbody>
         {rows.map((row, rowIndex) => {
@@ -104,7 +89,7 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
               const value = asText(resolve(record[column.key], context));
               return <Table.Td key={column.key}
                 data-numeric={columnIndex > 0 && numericCell(value) || undefined}>
-                {value}
+                <RichText inline text={value} />
               </Table.Td>;
             })}
           </Table.Tr>;
@@ -184,16 +169,8 @@ function VisualizationNode({ node, context }: { node: IntelligentUiNode; context
   const rawPayload = isRecord(node.payload) ? node.payload : null;
   /* Memoised by value: an unrelated control ticking must not re-spec (and
      re-animate) a static chart in the same panel. */
-  const payloadKey = useMemo(
-    () => JSON.stringify([rawPayload, context.state]),
-    [rawPayload, context.state],
-  );
-  const payload = useMemo(() => {
-    if (!rawPayload) return null;
-    const resolved = resolvePayloadValue(rawPayload, context);
-    return isRecord(resolved) ? resolved : null;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- payloadKey captures payload+state by value
-  }, [payloadKey]);
+  const payloadKey = JSON.stringify(rawPayload ? resolvePayloadValue(rawPayload, context) : null);
+  const payload = useMemo(() => JSON.parse(payloadKey) as Record<string, unknown> | null, [payloadKey]);
   if (!template || !payload) return null;
   const summary = typeof node.accessibilitySummary === 'string' ? node.accessibilitySummary
     : typeof node.summary === 'string' ? node.summary : undefined;
@@ -218,8 +195,8 @@ function Steps({ node, context }: { node: IntelligentUiNode; context: RenderCont
         <button type="button" disabled={!bind} onClick={() => bind && setBoundValue(context, bind, index)}>
           <span className={styles.surfaceStepIndex}>{status === 'completed' ? '✓' : index + 1}</span>
           <span>
-            <span className={styles.surfaceStepTitle}>{title}</span>
-            {description && <span className={styles.surfaceStepDetail}>{description}</span>}
+            <span className={styles.surfaceStepTitle}><RichText inline text={title} /></span>
+            {description && <span className={styles.surfaceStepDetail}><RichText inline text={description} /></span>}
           </span>
         </button>
       </li>;
@@ -245,9 +222,9 @@ function Accordion({ node, context }: { node: IntelligentUiNode; context: Render
           if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
           return next;
         })}>
-          {item.title}
+          <RichText inline text={item.title} />
         </button>
-        {open && item.content && <div className={styles.surfaceAccordionBody}>{item.content}</div>}
+        {open && item.content && <div className={styles.surfaceAccordionBody}><RichText text={item.content} /></div>}
       </div>;
     })}
   </div>;
@@ -263,15 +240,55 @@ function ImageNode({ node, context }: { node: IntelligentUiNode; context: Render
   if (!safe) return null;
   return <figure className={styles.surfaceImage}>
     <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
-    {caption && <figcaption>{caption}</figcaption>}
+    {caption && <figcaption><RichText inline text={caption} /></figcaption>}
   </figure>;
 }
 
 function Node({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
   const t = useLanguage();
-  if (!SUPPORTED.has(String(node.type))) return <Unsupported node={node} />;
   const kids = context.children.get(node.id) || [];
   switch (node.type) {
+    case 'demonstration':
+    case 'physics':
+      return <Suspense fallback={<PendingFigure />}><Simulation node={node} /></Suspense>;
+    case 'openui':
+      return <Suspense fallback={<PendingFigure />}><OpenProgram key={String(node.source)} source={String(node.source ?? '')} /></Suspense>;
+    case 'tabs': {
+      const tabs = Array.isArray(node.tabs) ? node.tabs.filter(isRecord) : [];
+      const bind = typeof node.bind === 'string' ? node.bind : '';
+      const active = tabs.find(tab => tab.id === context.state[bind]) ?? tabs[0];
+      if (!active) return null;
+      return <Tabs defaultValue={String(active.id)} value={bind ? String(active.id) : undefined}
+        onChange={value => { if (value && bind) setBoundValue(context, bind, value); }}>
+        <Tabs.List>{tabs.map(tab => <Tabs.Tab key={String(tab.id)} value={String(tab.id)}>
+          <RichText inline text={asText(resolve(tab.label ?? tab.id, context))} />
+        </Tabs.Tab>)}</Tabs.List>
+        {tabs.map(tab => <Tabs.Panel key={String(tab.id)} value={String(tab.id)} pt="xs">
+          {kids.filter(child => child.tab === tab.id).map(child => <Node key={child.id} node={child} context={context} />)}
+        </Tabs.Panel>)}
+      </Tabs>;
+    }
+    case 'image-gallery': {
+      const images = Array.isArray(node.images) ? node.images : [];
+      return <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="xs">{images.map((item, i) =>
+        <ImageNode key={i} context={context} node={{ ...(isRecord(item) ? item : { src: item }), id: String(i), type: 'image' }} />)}
+      </SimpleGrid>;
+    }
+    case 'entity': {
+      const fields = Array.isArray(node.fields) ? node.fields.filter(isRecord) : [];
+      return <Stack gap="xs">
+        <ImageNode node={{ ...node, src: node.image }} context={context} />
+        <strong><RichText inline text={asText(resolve(node.title, context))} /></strong>
+        <RichText text={asText(resolve(node.subtitle, context))} />
+        <RichText text={asText(resolve(node.description, context))} />
+        {fields.map((item, i) => <Group key={i} justify="space-between">
+          <RichText inline text={asText(resolve(item.label, context))} />
+          <RichText inline text={asText(resolve(item.value, context))} />
+        </Group>)}
+        {kids.map(child => <Node key={child.id} node={child} context={context} />)}
+        {!!node.action && <Node node={{ ...node, type: 'button', label: node.actionLabel }} context={context} />}
+      </Stack>;
+    }
     case 'panel': {
       const title = asText(resolve(node.title, context));
       const description = asText(resolve(node.description, context));
@@ -289,15 +306,10 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
           {run.map((child) => <Node key={child.id} node={child} context={context} />)}
         </div>);
       };
-      /* A badge child is the panel's live readout chip: it belongs in the
-         head row opposite the title (the "Q = 5.0" slot), not as a body row.
-         A panel carrying a chart is a widget card — its title belongs inside
-         the card even at the surface root, where a plain panel's title would
-         only repeat the tool row's label. */
+      /* Bound readouts sit beside the heading, above the figure. */
       const badges = kids.filter((child) => child.type === 'badge');
       const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
-      const showHeadTitles = Boolean(title || description)
-        && (node.id !== context.surfaceRootId || hasViz);
+      const showHeadTitles = Boolean(title || description);
       for (const child of kids) {
         if (primary.includes(child) || child.type === 'badge') continue;
         if (child.type === 'metric') { metricRun.push(child); continue; }
@@ -308,8 +320,8 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       return <Box className={`${styles.surfacePanel}${hasViz ? ` ${styles.surfacePanelWidget}` : ''}`}>
         {(showHeadTitles || badges.length > 0) && <div className={styles.surfacePanelHead}>
           <div className={styles.surfacePanelHeadText}>
-            {showHeadTitles && title && <Text className={styles.surfacePanelTitle}>{title}</Text>}
-            {showHeadTitles && description && <Text size="sm" c="dimmed">{description}</Text>}
+            {showHeadTitles && title && <Text className={styles.surfacePanelTitle}><RichText inline text={title} /></Text>}
+            {showHeadTitles && description && <Text size="sm" c="dimmed"><RichText inline text={description} /></Text>}
           </div>
           {badges.length > 0 && <div className={styles.surfacePanelChips}>
             {badges.map((child) => <Node key={child.id} node={child} context={context} />)}
@@ -338,7 +350,7 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const value = Math.max(0, Math.min(max, asNumber(resolve(node.value, context), 0)));
       const label = asText(resolve(node.label, context));
       return <Box className={styles.surfaceProgress}>
-        {label && <Group justify="space-between"><Text size="xs" c="dimmed">{label}</Text>
+        {label && <Group justify="space-between"><Text size="xs" c="dimmed"><RichText inline text={label} /></Text>
           <Text size="xs" c="dimmed">{asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`}</Text>
         </Group>}
         <Progress value={(value / max) * 100} size="sm" radius="xl" />
@@ -349,15 +361,15 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const text = asText(resolve(node.text, context));
       const tone = typeof node.tone === 'string' ? node.tone : 'neutral';
       return <Box className={styles.surfaceCallout} data-tone={tone} role="note">
-        {title && <div className={styles.surfaceCalloutTitle}>{title}</div>}
-        {text && <div className={styles.surfaceCalloutText}>{text}</div>}
+        {title && <div className={styles.surfaceCalloutTitle}><RichText inline text={title} /></div>}
+        {text && <div className={styles.surfaceCalloutText}><RichText text={text} /></div>}
         {kids.map((child) => <Node key={child.id} node={child} context={context} />)}
       </Box>;
     }
     case 'badge': {
       const tone = typeof node.tone === 'string' ? node.tone : undefined;
       return <span className={styles.surfaceBadge} data-tone={tone}>
-        {asText(resolve(node.label ?? node.text, context))}
+        <RichText inline text={asText(resolve(node.label ?? node.text, context))} />
       </span>;
     }
     case 'slider': {
@@ -372,12 +384,12 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const mid = min + (max - min) / 2;
       return <Box className={styles.surfaceControl}>
         <Group justify="space-between" gap={8} align="baseline">
-          <Text className={styles.surfaceControlLabel}>{label}</Text>
-          <Text className={styles.surfaceControlValue}>{display}</Text>
+          <Text className={styles.surfaceControlLabel}><RichText inline text={label} /></Text>
+          <Text className={styles.surfaceControlValue}><RichText inline text={display} /></Text>
         </Group>
         <Slider min={min} max={max} step={step} value={value} radius="xl" label={null}
           marks={[{ value: min, label: tick(min) }, { value: mid, label: tick(mid) }, { value: max, label: tick(max) }]}
-          aria-label={label || t({ en: 'Value', zh: '数值' })}
+          thumbLabel={label || t({ en: 'Value', zh: '数值' })}
           onChange={(next) => bind && setBoundValue(context, bind, next)} />
       </Box>;
     }
@@ -386,7 +398,7 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const label = asText(resolve(node.label, context));
       const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
       return <Box className={styles.surfaceControl}>
-        {label && <Text size="xs" c="dimmed">{label}</Text>}
+        {label && <Text size="xs" c="dimmed"><RichText inline text={label} /></Text>}
         <Group gap={6} mt={6}>
           {options.map((option, index) => {
             const optionValue = resolve(option.value, context);
@@ -394,7 +406,7 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
             return <Button key={`${node.id}-${index}`} size="compact-sm" radius="xl"
               variant={selected ? 'filled' : 'default'} aria-pressed={selected}
               onClick={() => bind && setBoundValue(context, bind, optionValue)}>
-              {asText(resolve(option.label ?? option.value, context))}
+              <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
             </Button>;
           })}
         </Group>
@@ -408,8 +420,8 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       const checked = typeof bound === 'boolean' ? bound : node.checked === true;
       return <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
         <div>
-          {label && <Text size="sm">{label}</Text>}
-          {description && <Text size="xs" c="dimmed">{description}</Text>}
+          {label && <Text size="sm"><RichText inline text={label} /></Text>}
+          {description && <Text size="xs" c="dimmed"><RichText inline text={description} /></Text>}
         </div>
         <Switch checked={checked} aria-label={label || t({ en: 'Toggle', zh: '开关' })}
           onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)} />
@@ -421,7 +433,7 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
       if (!label || !action) return null;
       return <Button size="compact-sm" radius="xl"
         variant={node.primary === true ? 'filled' : 'default'}
-        onClick={() => executeAction(action, context)}>{label}</Button>;
+        onClick={() => executeAction(action, context)}><RichText inline text={label} /></Button>;
     }
     case 'table': return <MarkdownSafeTable node={node} context={context} />;
     case 'steps': return <Steps node={node} context={context} />;
@@ -437,13 +449,23 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
   }
 }
 
-export default function Surface({ source, title }: { source: string; title?: string }) {
+// Retain local controls across virtual row remounts, without writing chat
+// content to disk or sharing values between different messages.
+const controls = new Map<string, IntelligentUiState>();
+
+export default function Surface({ source, title, storageKey }: { source: string; title?: string; storageKey?: string }) {
   const t = useLanguage();
-  const [raw] = useState(source);
-  const nodes = useMemo(() => surfaceNodes(raw), [raw]);
+  const nodes = useMemo(() => surfaceNodes(source), [source]);
   const defaults = useMemo(() => initialStateForNodes(nodes), [nodes]);
   const children = useMemo(() => childMap(nodes), [nodes]);
-  const [state, setState] = useState<IntelligentUiState>(defaults);
+  const [state, setState] = useState<IntelligentUiState>(() =>
+    storageKey ? { ...defaults, ...controls.get(storageKey) } : defaults);
+  useEffect(() => {
+    if (!storageKey) return;
+    controls.delete(storageKey);
+    controls.set(storageKey, state);
+    if (controls.size > 80) controls.delete(controls.keys().next().value!);
+  }, [state, storageKey]);
   const [seenDefaults, setSeenDefaults] = useState(defaults);
   if (seenDefaults !== defaults) {
     setSeenDefaults(defaults);

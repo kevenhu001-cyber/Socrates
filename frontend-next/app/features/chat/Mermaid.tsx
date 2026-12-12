@@ -1,13 +1,14 @@
 import { useComputedColorScheme } from '@mantine/core';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import mermaid from 'mermaid';
-import { useLanguage } from '../../lib/language';
+import { installVisualizationMath } from './viz/typesetMath';
+import { PendingFigure } from './PendingFigure';
 import styles from './chat.module.css';
 
 /** Renders a ```mermaid fence. Loaded through a lazy chunk, so the mermaid
  * bundle is only fetched when a conversation actually contains a diagram. */
 export default function MermaidDiagram({ code }: { code: string }) {
-  const t = useLanguage();
+  const host = useRef<HTMLDivElement>(null);
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: true });
   const [svg, setSvg] = useState('');
   const [failed, setFailed] = useState(false);
@@ -24,10 +25,11 @@ export default function MermaidDiagram({ code }: { code: string }) {
     return () => { cancelled = true; };
   }, [code, renderId, scheme]);
 
+  useEffect(() => host.current ? installVisualizationMath(host.current) : undefined, [svg, failed]);
   if (failed) return <pre className={styles.mermaidFallback}><code>{code}</code></pre>;
-  if (!svg) return <div className={`${styles.mermaidHost} ${styles.mermaidPending}`} role="status" aria-label={t({ en: 'Rendering diagram', zh: '正在渲染图表' })} />;
+  if (!svg) return <PendingFigure />;
   /* Vendor SVG from the mermaid renderer; securityLevel 'strict' escapes labels. */
-  return <div className={styles.mermaidHost} data-mermaid
+  return <div ref={host} className={styles.mermaidHost} data-mermaid
     // dom-html: vendor — mermaid's renderer emits a document string, React cannot own it
     dangerouslySetInnerHTML={{ __html: svg }} />;
 }

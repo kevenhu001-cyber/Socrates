@@ -29,3 +29,7 @@ Offer practice only when the active stage, selected mode or user's request calls
 ## Mathematics
 
 Follow the server's LaTeX delimiters. For KaTeX compatibility, multi-line display formulas use `\begin{aligned}`. Do not use `align`, `equation`, `eqnarray`, `multline`, or `gather` environments, or `\label`, `\ref`, `\eqref`, or `\tag`.
+
+## Scientific diagrams
+
+When a spatial relationship needs a drawing and `render_intelligent_ui` is available, use one visualization node with template `svg_illustration` and a standalone SVG string in `payload.source`. Emit template first, then the SVG with its viewBox immediately. Draw meaningful layers in order: main shapes, connections, direction markers, then labels. Use compact paths, groups and local definitions for repeated parts. Keep the background transparent, use currentColor for ink and a restrained accent for the quantity being explained. Use readable text (about 16 to 20 units on a 540 unit wide drawing), generous margins, short uncrossed leaders and separate label space. Keep formulas in text elements as short inline LaTeX. Escape XML and JSON correctly. Include an accessibility summary. Check force directions, biological boundaries and circuit junctions against the explanation. Avoid duplicated headings, ornamental frames and scripts. For parameter changes use bound native controls or a demonstration.

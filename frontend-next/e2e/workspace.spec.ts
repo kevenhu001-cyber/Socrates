@@ -23,7 +23,9 @@ function history(start: number, size: number) {
 async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId = newId) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  await page.addInitScript(() => {
+    if (window === window.top) localStorage.setItem('socrates-cookie-consent', 'essential');
+  });
   let nextPage = 0;
   let userText = '';
   let sent = false;
@@ -644,5 +646,111 @@ test('shared appearance and chat controls follow the reference across desktop an
   await displayLink.click();
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await expect(displayLink).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('science answer renders formulas, isolated SVG and linked controls inline', async ({ page }, testInfo) => {
+  test.setTimeout(90000);
+  const { errors } = await fixture(page);
+  const svg = '<svg viewBox="0 0 500 170"><defs><path id="coil" d="M0 0h20l5-10 10 20 10-20 10 20 5-10h20" /></defs>' +
+    '<g stroke="currentColor" stroke-width="2" fill="none"><path d="M80 86V38H210M290 38H420V138H80V100M61 86H99M70 100H90"/>' +
+    '<use href="#coil" x="210" y="38"/></g><text x="250" y="20" text-anchor="middle">$R_1$</text>' +
+    '<text x="110" y="98">**Voltage**</text><text x="258" y="98">$V=IR_1$</text></svg>';
+  const nodes = [
+    { id: 'main', type: 'panel', state: { a: 1 } },
+    { id: 'prose', parent: 'main', type: 'text', text: '**Resistance** is measured in $\\Omega$.' },
+    { id: 'chart', type: 'visualization', parent: 'main', template: 'function', title: 'Current',
+      accessibilitySummary: 'Current versus voltage', payload: { functions: [{ expression: 'x/{a}', domain: [0, 10] }] } },
+    { id: 'physics', type: 'physics', scene: 'pendulum' },
+    { id: 'lang', type: 'openui', source: 'root = Col([Text("**Conclusion**")])' },
+    { id: 'control', type: 'slider', label: 'Resistance', bind: 'a', min: 1, max: 10, parent: 'main' },
+  ];
+  const text = '### Ohm’s law\n\nWith \\(R_1\\) fixed, **current** grows with voltage.\n\n$$I=\\frac{V}{R_1}$$\n\nCosts $5 and $10.';
+  await page.route('**/api/v2/sessions/' + richId + '?*', route => route.fulfill({
+    json: { id: richId, title: 'Circuits', messages: [
+      { id: 'question', role: 'user', rawText: 'Show the relationship between voltage and current.' },
+      { id: 'answer', role: 'assistant', rawText: text, toolCalls: [
+        { id: 'diagram', name: 'render_visualization', textOffset: text.length,
+          input: { template: 'svg_illustration', title: 'Series circuit', payload: { source: svg } } },
+        { id: 'controls', name: 'render_intelligent_ui', textOffset: text.length },
+      ], turnRuntime: { uiSurfaces: [{ id: 's1', toolCallId: 'controls', phase: 'committed', nodes }] } },
+    ] },
+  }));
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    localStorage.setItem('mantine-color-scheme-value', location.hash.slice(1));
+    const fetchOriginal = window.fetch;
+    window.fetch = (input, init) => {
+      if (!String(input instanceof Request ? input.url : input).includes('/api/v2/chat/stream')) return fetchOriginal(input, init);
+      const stream = new ReadableStream({
+        start(controller) {
+          window.addEventListener('science-frame', event => {
+            const data = (event as CustomEvent<string>).detail;
+            controller.enqueue(new TextEncoder().encode(data + '\n\n'));
+            if (data === 'data: [DONE]') controller.close();
+          });
+          document.body.dataset.scienceReady = 'yes';
+        },
+      });
+      return Promise.resolve(new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+  for (const scheme of ['light', 'dark']) {
+    await page.setViewportSize({ width: 1280, height: 940 });
+    await page.goto('/chat/' + richId + '?preview=' + scheme + '#' + scheme);
+    const figure = page.frameLocator('iframe[title="Series circuit"]');
+    await expect(figure.locator('svg use')).toHaveCount(1, { timeout: 25000 });
+    await expect(figure.locator('foreignObject .katex')).toHaveCount(2);
+    await expect(figure.locator('foreignObject strong')).toHaveText('Voltage');
+    await expect(page.locator('.katex-display')).toHaveCount(1);
+    await expect(page.getByText('Costs $5 and $10.', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-surface] strong').first()).toHaveText('Resistance');
+    const chart = page.getByRole('img', { name: 'Current versus voltage' });
+    await expect(chart.locator('svg')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('[data-scene-object]').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Conclusion', { exact: true })).toBeVisible();
+    const instance = await chart.getAttribute('_echarts_instance_');
+    const control = page.getByRole('slider', { name: 'Resistance' });
+    await control.press('ArrowRight');
+    await expect(control).toHaveAttribute('aria-valuenow', '2');
+    await expect(chart).toHaveAttribute('_echarts_instance_', instance!);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 940 });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      await page.locator('.katex-display').first().evaluate(el => el.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: testInfo.outputPath('science-' + scheme + '-' + width + '.png'), animations: 'disabled' });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  }
+  const composer = page.locator('[data-composer-root] textarea').first();
+  await composer.fill('Draw a diagram');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-science-ready', 'yes');
+  const push = (data: string) => page.evaluate(frame =>
+    window.dispatchEvent(new CustomEvent('science-frame', { detail: frame })), data);
+  const send = (args: string) => push('event: tool_call_delta\ndata: ' + JSON.stringify({
+    id: 'live', name: 'render_intelligent_ui', arguments: args,
+  }));
+  const source = JSON.stringify({ nodes: [{ type: 'visualization', template: 'svg_illustration', payload: { source: svg } }] });
+  await send('{"nodes":[{"type":"learning"');
+  await expect(page.locator('[role="status"][aria-busy=true]').first()).toBeVisible();
+  await send(source.slice(0, source.indexOf('<use')));
+  const live = page.frameLocator('iframe[title="Diagram"],iframe[title="示意图"]');
+  await expect(live.locator('g path')).toHaveCount(1);
+  await expect(live.locator('use')).toHaveCount(0);
+  await send(source.slice(0, source.indexOf('</svg>')));
+  await expect(live.locator('use')).toHaveCount(1);
+  await expect(live.locator('foreignObject .katex')).toHaveCount(2);
+  const plot = (expr: string) => '\x60\x60\x60plot\n' + expr + ' from -3 to 3\n\x60\x60\x60';
+  await push('data: ' + JSON.stringify({ delta: ['Complete.', plot('-x^2'), plot('2x'), plot('sin(x)')].join('\n\n') }));
+  await push('data: [DONE]');
+  const plots = page.locator('[data-viz-language="plot"] iframe');
+  await expect(plots).toHaveCount(3);
+  for (const [index, fn] of [ (x: number) => -(x ** 2), (x: number) => 2 * x, Math.sin ].entries()) {
+    const doc = await plots.nth(index).getAttribute('srcdoc');
+    const sample = JSON.parse(doc!.split('window.__plot=')[1].split(';</script>')[0]);
+    const [x, y] = sample.points[600];
+    expect(y).toBeCloseTo(fn(x), 8);
+  }
   expect(errors).toEqual([]);
 });

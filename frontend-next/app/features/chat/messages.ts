@@ -240,11 +240,16 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     cursor = offset;
     const item = calls[index];
     const tool = record(item);
-    let input = tool.input ?? tool.args;
+    let input = tool.draft
+      ? { drawing: tool.drawing, exercise: tool.exercise }
+      : tool.input ?? tool.args;
     if (typeof input === 'string') {
       try { input = JSON.parse(input); } catch { input = { input }; }
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
+    if (message.state === 'working' && name === 'render_intelligent_ui' && tool.drawing) {
+      input = { drawing: tool.drawing };
+    }
     const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
     let result = tool.output ?? tool.result;
     // Both the server's SSE and saved sessions put public page data in

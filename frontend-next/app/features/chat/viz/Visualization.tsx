@@ -1,14 +1,17 @@
-import { Box, Text, useComputedColorScheme } from '@mantine/core';
+import LiveFigure from '../LiveFigure';
+import { PendingFigure } from '../PendingFigure';
+import { RichText } from '../Markdown';
+import { Box, Modal, Text, useComputedColorScheme } from '@mantine/core';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { EChartsType } from 'echarts';
-import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
+import { visualizationTableRows, normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
 import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
-import { visualizationRendererKind } from './rendererKind';
+import { chartPrefersCanvas, visualizationRendererKind } from './rendererKind';
 import { installVisualizationMath } from './typesetMath';
 
 const MermaidDiagram = lazy(() => import('../Mermaid'));
@@ -78,28 +81,31 @@ function hasChartData(spec: VizSpec) {
 
 type ChartHandle = EChartsType;
 
-function Chart({ spec }: { spec: VizSpec }) {
+function Chart({ spec, large }: { spec: VizSpec; large?: boolean }) {
   const t = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const [chart, setChart] = useState<ChartHandle | null>(null);
   const [failed, setFailed] = useState(false);
+  const [table, setTable] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const empty = !hasChartData(spec);
+  const renderer = chartPrefersCanvas(spec.template, spec.payload) ? 'canvas' : 'svg';
 
   useEffect(() => {
     const element = host.current;
     if (!element || empty) return;
     let cancelled = false;
-    let chart: ChartHandle | null = null;
-    let observer: ResizeObserver | null = null;
-    let stopMath: (() => void) | null = null;
+    let instance: ChartHandle | undefined;
+    let observer: ResizeObserver | undefined;
+    let stopMath: (() => void) | undefined;
     import('echarts').then((echarts) => {
       if (cancelled) return;
-      chart = echarts.init(element, null, { renderer: 'svg' });
-      chart.setOption(optionForChart(spec, chartPalette(dark)), { notMerge: true });
-      stopMath = installVisualizationMath(element);
-      observer = new ResizeObserver(() => chart?.resize());
+      instance = echarts.init(element, null, { renderer });
+      if (renderer === 'svg') stopMath = installVisualizationMath(element);
+      observer = new ResizeObserver(() => instance?.resize());
       observer.observe(element);
-      setFailed(false);
+      setChart(instance);
     }).catch(() => {
       if (!cancelled) setFailed(true);
     });
@@ -107,32 +113,66 @@ function Chart({ spec }: { spec: VizSpec }) {
       cancelled = true;
       stopMath?.();
       observer?.disconnect();
-      chart?.dispose();
-      chart = null;
+      instance?.dispose();
     };
-  }, [spec, dark, empty]);
+  }, [renderer, empty]);
 
-  if (empty) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
-  }
-  if (failed) {
-    return <Text size="sm" c="dimmed">{t({ en: 'The chart renderer could not be loaded.', zh: '图表渲染器未能加载。' })}</Text>;
-  }
-  return <div ref={host} className={styles.surfaceChartStage} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined} />;
+  useEffect(() => {
+    if (!chart || chart.isDisposed()) return;
+    const frame = requestAnimationFrame(() => {
+      try {
+        chart.setOption(optionForChart(spec, chartPalette(dark)), {
+          replaceMerge: ['series'], lazyUpdate: true,
+        });
+        setFailed(false);
+      } catch {
+        chart.clear();
+        setFailed(true);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [chart, dark, spec]);
+
+  if (empty) return <Text size="sm" c="dimmed">{t({ en: 'No data to plot.', zh: '暂无可绘制的数据。' })}</Text>;
+  const rows = table ? visualizationTableRows(spec) : [];
+  const download = () => {
+    if (!chart || chart.isDisposed()) return;
+    const link = document.createElement('a');
+    const type = renderer === 'svg' ? 'svg' : 'png';
+    link.download = (spec.title || 'chart') + '.' + type;
+    link.href = chart.getDataURL({ type, pixelRatio: 2 });
+    link.click();
+  };
+  return <div className={styles.inlineFigure}>
+    <div hidden={table || failed}>
+      {!chart && <PendingFigure />}
+      <div ref={host} className={styles.surfaceChartStage} role="img"
+        aria-label={spec.accessibilitySummary || spec.title || undefined} />
+    </div>
+    {failed && !table && <Text size="sm" c="dimmed">{t({ en: 'Check the expression and data range.', zh: '无法绘制，请检查表达式和数据范围。' })}</Text>}
+    {table && <div className={styles.tableScroll} tabIndex={0}>
+      {rows.length ? <table><tbody>{rows.map((row, index) => <tr key={index}>
+        {row.map((cell, col) => <td key={col}><RichText inline text={String(cell ?? '—')} /></td>)}
+      </tr>)}</tbody></table> : t({ en: 'No tabular data.', zh: '此图没有表格数据。' })}
+    </div>}
+    <div className={styles.figureActions}>
+      <button onClick={() => setTable(!table)}>{table ? t({ en: 'Chart', zh: '图表' }) : t({ en: 'Data', zh: '数据' })}</button>
+      {chart && !failed && !table && <>
+        <button onClick={() => chart.dispatchAction({ type: 'restore' })}>{t({ en: 'Reset', zh: '重置' })}</button>
+        <button onClick={download}>{t({ en: 'Download', zh: '下载' })}</button>
+        {!large && <button onClick={() => setExpanded(true)}>{t({ en: 'Expand', zh: '展开' })}</button>}
+      </>}
+    </div>
+    {expanded && <Modal opened onClose={() => setExpanded(false)} size="95vw" title={spec.title} centered>
+      <div className={styles.expandedChart}><Chart spec={spec} large /></div>
+    </Modal>}
+  </div>;
 }
 
 function Diagram({ spec }: { spec: VizSpec }) {
-  const t = useLanguage();
-  const host = useRef<HTMLDivElement>(null);
   const code = useMemo(() => mermaidText(spec), [spec]);
-  useEffect(() => {
-    const element = host.current;
-    if (!element) return;
-    return installVisualizationMath(element);
-  }, [code]);
-  return <div ref={host} className={styles.surfaceDiagram}>
-    <Suspense fallback={<Text size="sm" c="dimmed">{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</Text>}>
+  return <div className={styles.surfaceDiagram}>
+    <Suspense fallback={<PendingFigure />}>
       <MermaidDiagram code={code} />
     </Suspense>
   </div>;
@@ -171,25 +211,13 @@ function extensionIsSafe(source: string, allowScripts: boolean) {
   return !hasUnsafeResourceReference(source, attrRe) && !hasUnsafeResourceReference(source, cssUrlRe);
 }
 
-function standaloneSvgSource(source: string) {
-  const normalized = source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '').trim();
-  if (!/^<svg\b/i.test(normalized)) return '';
-  if (!/<\/svg>\s*$/i.test(normalized) && !/^<svg\b[^>]*\/>\s*$/i.test(normalized)) return '';
-  return normalized;
-}
-
 /* The frame is its own document, so host theme colours cannot reach it by
    inheritance. Bake the transcript's ink/muted/line/accent as --viz-* custom
    properties: a free-form widget that paints with them sits on the card in
    either scheme instead of bringing its own white page. */
-function sandboxDocument(source: string, template: string, title: string, dark: boolean) {
-  const allowScripts = template === 'interactive_simulation';
-  if (!extensionIsSafe(source, allowScripts)) return '';
-  const svg = template === 'svg_illustration' ? standaloneSvgSource(source) : '';
-  if (template === 'svg_illustration' && !svg) return '';
-  const body = template === 'svg_illustration'
-    ? svg.replace(/^<svg\b/i, `<svg role="img" aria-label="${escapeHtml(title)}"`)
-    : source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
+function sandboxDocument(source: string, dark: boolean) {
+  if (!extensionIsSafe(source, true)) return '';
+  const body = source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
   const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
   const vars = dark
     ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#4baffb;--viz-accent-soft:rgb(75 175 251/.16)'
@@ -197,27 +225,13 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
   const base = `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}' +
     'body{padding:12px;box-sizing:border-box}' +
-    (template === 'svg_illustration'
-      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}'
-      : 'body{overflow:auto}') +
+    'body{overflow:auto}' +
     '</style>';
   /* A simulation whose script throws would otherwise stay silent and look
      permanently empty. Report the error to the parent so the card can say why. */
-  const bridge = allowScripts
-    ? '<script>addEventListener("error",function(e){parent.postMessage({type:"socrates-viz-error",message:String(e.message||"runtime error").slice(0,300)},"*")});addEventListener("unhandledrejection",function(e){parent.postMessage({type:"socrates-viz-error",message:String((e.reason&&(e.reason.message||e.reason))||"unhandled rejection").slice(0,300)},"*")})</script>'
-    : '';
-  /* Content-sized frame: report the document height so the parent can size
-     the iframe to the widget instead of a fixed tall stage. The SVG case
-     centers in a fixed stage and does not report. */
-  const sizer = template === 'svg_illustration'
-    ? ''
-    : '<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);try{parent.postMessage({type:"socrates-viz-size",height:h},"*")}catch(e){}}window.addEventListener("load",function(){setTimeout(report,0)});if(window.ResizeObserver){try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}}})()</script>';
+  const bridge = '<script>addEventListener("error",function(e){parent.postMessage({type:"socrates-viz-error",message:String(e.message||"runtime error").slice(0,300)},"*")});addEventListener("unhandledrejection",function(e){parent.postMessage({type:"socrates-viz-error",message:String((e.reason&&(e.reason.message||e.reason))||"unhandled rejection").slice(0,300)},"*")})</script>';
+  const sizer = '<script>(function(){function report(){var h=Math.max(document.documentElement?document.documentElement.scrollHeight:0,document.body?document.body.scrollHeight:0);try{parent.postMessage({type:"socrates-viz-size",height:h},"*")}catch(e){}}window.addEventListener("load",function(){setTimeout(report,0)});if(window.ResizeObserver){try{new ResizeObserver(report).observe(document.documentElement)}catch(e){}}})()</script>';
   return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}">${base}${bridge}${sizer}${body}`;
-}
-
-function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(/[&<>"']/g, (char) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
 }
 
 function SandboxedArt({ spec }: { spec: VizSpec }) {
@@ -227,11 +241,7 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
   const [error, setError] = useState('');
   const [height, setHeight] = useState<number | null>(null);
   const source = String(spec.payload.source || '');
-  const isSvg = spec.template === 'svg_illustration';
-  const doc = useMemo(
-    () => sandboxDocument(source, spec.template, spec.title || '', dark),
-    [source, spec.template, spec.title, dark],
-  );
+  const doc = useMemo(() => sandboxDocument(source, dark), [source, dark]);
   useEffect(() => {
     setError('');
     setHeight(null);
@@ -251,9 +261,9 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     return <Text size="sm" c="dimmed">{t({ en: 'This embedded figure could not be displayed safely.', zh: '该嵌入图形无法安全显示。' })}</Text>;
   }
   return <>
-    <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
+    <iframe ref={frame} className={styles.surfaceFrameTall}
       sandbox="allow-scripts" title={spec.title || spec.template} srcDoc={doc}
-      style={height && !isSvg ? { height } : undefined} />
+      style={height ? { height } : undefined} />
     {error && <Text size="xs" c="dimmed">
       {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
     </Text>}
@@ -375,8 +385,10 @@ export default function Visualization({ template, title, payload, caption, acces
     return <Text size="sm" c="dimmed">{t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}</Text>;
   }
   const kind = visualizationRendererKind(spec.template);
-  const engineFallback = <Text size="sm" c="dimmed">{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</Text>;
-  const body = kind === 'echarts' ? <Chart spec={spec} />
+  const engineFallback = <PendingFigure />;
+  const body = spec.template === 'svg_illustration'
+    ? <LiveFigure source={String(spec.payload.source || '')} title={accessibilitySummary || title} />
+    : kind === 'echarts' ? <Chart spec={spec} />
     : kind === 'mermaid' ? <Diagram spec={spec} />
       : kind === 'extension' ? <SandboxedArt spec={spec} />
         : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
@@ -392,8 +404,8 @@ export default function Visualization({ template, title, payload, caption, acces
     </Text>;
   }
   return <Box className={styles.surfaceViz}>
-    {spec.title && spec.title !== title && <Text className={styles.surfaceVizTitle}>{spec.title}</Text>}
+    {spec.title && <Text component="div" className={styles.surfaceVizTitle}><RichText inline text={spec.title} /></Text>}
     {body}
-    {spec.caption && <Text size="xs" c="dimmed" className={styles.surfaceVizCaption}>{spec.caption}</Text>}
+    {spec.caption && <Text size="xs" c="dimmed" component="div" className={styles.surfaceVizCaption}><RichText text={spec.caption} /></Text>}
   </Box>;
 }

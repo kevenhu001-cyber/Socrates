@@ -1,3 +1,5 @@
+import { sampleFunction } from '@socrates/core/visualizationMath';
+import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
 import { Box, Text } from '@mantine/core';
 import { useId } from 'react';
 import { useLanguage } from '../../../lib/language';
@@ -28,68 +30,6 @@ function textOf(value: unknown): string {
 
 type GeoPoint = { x: number; y: number };
 
-function evalArithmetic(source: string, xValue: number): number | null {
-  const tokens: Array<number | string> = [];
-  const pattern = /\s*(\d+(?:\.\d+)?|\.\d+|[xX+\-*/^()])/g;
-  let match: RegExpExecArray | null;
-  let consumed = 0;
-  while ((match = pattern.exec(source))) {
-    consumed = pattern.lastIndex;
-    const raw = match[1]!;
-    tokens.push(raw === 'x' || raw === 'X' ? xValue : /^[0-9.]/.test(raw) ? Number(raw) : raw);
-  }
-  if (source.slice(consumed).trim()) return null;
-  let position = 0;
-  const peek = () => tokens[position];
-  function parseExpression(): number {
-    let value = parseTerm();
-    while (peek() === '+' || peek() === '-') {
-      const op = tokens[position++];
-      const rhs = parseTerm();
-      value = op === '+' ? value + rhs : value - rhs;
-    }
-    return value;
-  }
-  function parseTerm(): number {
-    let value = parseUnary();
-    while (peek() === '*' || peek() === '/') {
-      const op = tokens[position++];
-      const rhs = parseUnary();
-      value = op === '*' ? value * rhs : value / rhs;
-    }
-    return value;
-  }
-  function parseUnary(): number {
-    if (peek() === '-') { position++; return -parseUnary(); }
-    if (peek() === '+') { position++; return parseUnary(); }
-    return parsePower();
-  }
-  function parsePower(): number {
-    const base = parseAtom();
-    if (peek() === '^') {
-      position++;
-      return Math.pow(base, parseUnary());
-    }
-    return base;
-  }
-  function parseAtom(): number {
-    const token = tokens[position++];
-    if (token === '(') {
-      const value = parseExpression();
-      if (tokens[position++] !== ')') throw new Error('unbalanced');
-      return value;
-    }
-    if (typeof token === 'number') return token;
-    throw new Error('bad token');
-  }
-  try {
-    const value = parseExpression();
-    return position === tokens.length && Number.isFinite(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
 interface GeoScene {
   points: Map<string, GeoPoint & { label: string }>;
   segments: Array<[GeoPoint, GeoPoint]>;
@@ -113,7 +53,7 @@ function parseGeoCommands(commands: unknown): GeoScene {
   for (const raw of arrayOf(commands)) {
     if (typeof raw !== 'string') continue;
     const command = raw.trim();
-    if (!command) continue;
+    if (!command || /^[A-Za-z][\w']*\s*\(\s*x\s*\)\s*=/.test(command)) continue;
     const assignment = /^([A-Za-z][\w']*)\s*=\s*([\s\S]+)$/.exec(command);
     const lhs = assignment?.[1];
     const rhs = assignment?.[2].trim() ?? command;
@@ -179,14 +119,21 @@ function parseGeoCommands(commands: unknown): GeoScene {
     if (typeof raw !== 'string') continue;
     const fn = /^(?:[A-Za-z][\w']*)\s*\(\s*x\s*\)\s*=\s*([\s\S]+)$/i.exec(raw.trim());
     if (!fn) continue;
-    const expression = fn[1]!;
-    const samples: GeoPoint[] = [];
-    for (let step = 0; step <= 80; step++) {
-      const x = -10 + step * 0.25;
-      const y = evalArithmetic(expression, x);
-      if (y != null && Math.abs(y) <= 40) samples.push({ x, y });
+    try {
+      const samples = sampleFunction(normalizeFunctionExpression(fn[1]), [-10, 10], 401);
+      let segment: GeoPoint[] = [];
+      const flush = () => {
+        if (segment.length > 1) scene.curves.push(segment);
+        segment = [];
+      };
+      for (const [x, y] of samples.points) {
+        if (y == null || Math.abs(y) > 40) flush();
+        else segment.push({ x, y });
+      }
+      flush();
+    } catch {
+      scene.unsupported.push(raw);
     }
-    if (samples.length > 1) scene.curves.push(samples);
   }
   return scene;
 }
