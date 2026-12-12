@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -69,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -85,11 +88,36 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private tailrec fun dialogWindowFor(view: android.view.View, parent: android.view.ViewParent? = view.parent): android.view.Window? {
+    if (view is DialogWindowProvider) return view.window
+    if (parent == null) return null
+    if (parent is DialogWindowProvider) return parent.window
+    return dialogWindowFor(view, parent.parent)
+}
+
+@Composable
+private fun SyncDialogSystemBars() {
+    val dark = isSystemInDarkTheme()
+    val view = LocalView.current
+    SideEffect {
+        val window = dialogWindowFor(view) ?: return@SideEffect
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocratesApp(vm: ChatViewModel = viewModel()) {
     val ui by vm.state.collectAsStateWithLifecycle()
-    var composerDraft by rememberSaveable(ui.composerDraft.key) { mutableStateOf(ui.composerDraft.initialText) }
+    val composerDraft = ui.composerDraft.currentText
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawer = rememberSocratesDrawerState()
@@ -244,8 +272,13 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     LaunchedEffect(ui.loggedIn, ui.baseUrl) { if (!ui.loggedIn) { globalSearch = false; pendingSearchHit = null; searchOpenError = null; jumpId = null; projectPicker = false; uploadedFiles = false; reasoningMenu = false; resource = null; account = false; shareSession = null; learningId = null; learningKind = null } }
     LaunchedEffect(ui.error) { ui.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
-    BackHandler(drawer.isOpen || voice.active || work) {
-        when { drawer.isOpen -> scope.launch { drawer.close() }; voice.active -> voice.cancel(); else -> work = false }
+    BackHandler(drawer.isOpen || voice.active || work || resource == "教学与测验") {
+        when {
+            drawer.isOpen -> scope.launch { drawer.close() }
+            voice.active -> voice.cancel()
+            resource == "教学与测验" -> { resource = null; learningId = null; learningKind = null }
+            else -> work = false
+        }
     }
     SocratesNavigationDrawer(
         drawerState = drawer,
@@ -308,7 +341,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                     WorkSpace(onOpenChat = { work = false }, onAttach = { work = false; attach() }, onSettings = { settings = true }, onFeature = { title -> openResource(title, "", "") })
                 }
                 else {
-                    Transcript(ui, Modifier.weight(1f), jumpId, speech, followRequest, onSurfacePrompt = { text -> vm.cancelOrdinaryOpen(); composerDraft = text; composerFocusRequest++ }) { action, message ->
+                    Transcript(ui, Modifier.weight(1f), jumpId, speech, followRequest, onSurfacePrompt = { text -> vm.cancelOrdinaryOpen(); vm.updateComposerDraft(text); composerFocusRequest++ }) { action, message ->
                         when (action) {
                             "edit" -> { editMessage = message; editText = message.content }
                             "regenerate" -> vm.regenerate(message)
@@ -317,7 +350,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                             "up", "down", "none" -> vm.feedback(message, action)
                         }
                     }
-                    Composer(ui, voice, composerDraft, onDraftChange = { vm.cancelOrdinaryOpen(); composerDraft = it }, onSend = { text -> vm.send(text).also { accepted -> if (accepted) followRequest++ } }, onStop = vm::stop, onAttach = ::attach, onRecord = ::record, onRemoveAttachment = vm::removeAttachment,
+                    Composer(ui, voice, composerDraft, onDraftChange = { vm.cancelOrdinaryOpen(); vm.updateComposerDraft(it) }, onSend = { text -> vm.send(text).also { accepted -> if (accepted) followRequest++ } }, onStop = vm::stop, onAttach = ::attach, onRecord = ::record, onRemoveAttachment = vm::removeAttachment,
                         onMoveAttachment = { key, step -> vm.moveAttachment(ui.composerDraft.key, key, step) },
                         onEditAttachment = { key, original, text -> vm.editAttachmentText(ui.composerDraft.key, key, original, text) },
                         focusRequest = composerFocusRequest,
@@ -395,6 +428,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         onDismissRequest = { resource = null; learningId = null; learningKind = null },
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
+        /* A dialog owns its own window, so the Activity-level transparent
+           edge-to-edge bars do not reach it without this synchronization. */
+        SyncDialogSystemBars()
         Box(Modifier.fillMaxSize().background(SocratesDesign.Page)) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
                 CompositionLocalProvider(LocalContentColor provides SocratesDesign.Ink) { when {
@@ -639,7 +675,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
                     Text("有什么想聊的吗？", color = SocratesDesign.Muted, fontSize = 20.sp, lineHeight = 24.sp)
                 }
             }
-        } else LazyColumn(state = list, modifier = Modifier.fillMaxSize().nestedScroll(gesture).testTag("chat-transcript"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        } else LazyColumn(state = list, modifier = Modifier.fillMaxSize().nestedScroll(gesture).testTag("chat-transcript"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 64.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(ui.messages, key = { it.id }, contentType = { it.role }) { message ->
                 MessageBubble(message, ui.streaming && message.id == ui.messages.lastOrNull()?.id, !ui.streaming && !ui.busy, speech, ui.feedbackRatings["${ui.current?.id}:${message.id}"] ?: message.wire?.optString("feedback")?.takeIf { it in setOf("up", "down") } ?: "none", onMessageAction, onSurfacePrompt)
                 if (ui.streaming && message.role == "assistant" && message.id == ui.messages.lastOrNull()?.id && message.content.isBlank()) {
@@ -711,7 +747,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                     NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 5.dp, duration = 350) {
                         when (segment) {
                             is AssistantTurnSegment.Text -> if (segment.value.isNotBlank()) NativeMarkdown(
-                                segment.value, Modifier.fillMaxWidth(), streaming = AssistantTurnLayout.isLiveTextTail(turnSegments, index, streaming)
+                                segment.value, Modifier.fillMaxWidth(), streaming = AssistantTurnLayout.isLiveTextTail(turnSegments, index, streaming), onPrompt = onSurfacePrompt
                             )
                             is AssistantTurnSegment.Tool -> ToolActivityCard(segment.call, surfaceNodes[segment.call.optString("id")].orEmpty(), onSurfacePrompt)
                         }
@@ -828,6 +864,8 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                         ComposerFormatButton("I", "斜体所选文本", null, FontFamily.Serif) { wrapSelection("*") }
                         ComposerFormatButton("</>", "将所选文本标记为代码", null, FontFamily.Monospace) { wrapSelection("`") }
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     ComposerActions(draft, ui, onRecord, onStop) { if (onSend(draft)) onDraftChange("") }
                 }
             },
@@ -836,7 +874,8 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             val loose = constraints.copy(minWidth = 0, minHeight = 0)
             val attach = measurables[1].measure(loose)
             val reasoning = measurables[2].measure(loose)
-            val actions = measurables[3].measure(loose)
+            val formatting = measurables[3].measure(loose)
+            val actions = measurables[4].measure(loose)
             if (!expanded) {
                 val inputWidth = (width - attach.width - actions.width).coerceAtLeast(0)
                 val input = measurables[0].measure(loose.copy(minWidth = inputWidth, maxWidth = inputWidth))
@@ -849,10 +888,12 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             } else {
                 val input = measurables[0].measure(loose.copy(minWidth = width, maxWidth = width))
                 val rowHeight = maxOf(attach.height, reasoning.height, actions.height)
-                val height = input.height + rowHeight
+                val formattingHeight = if (formatting.width == 0) 0 else formatting.height
+                val height = input.height + formattingHeight + rowHeight
                 layout(width, height) {
                     input.placeRelative(0, 0)
-                    val rowY = input.height
+                    if (formatting.width != 0) formatting.placeRelative(0, input.height)
+                    val rowY = input.height + formattingHeight
                     attach.placeRelative(0, rowY + (rowHeight - attach.height) / 2)
                     actions.placeRelative(width - actions.width, rowY + (rowHeight - actions.height) / 2)
                     reasoning.placeRelative(width - actions.width - reasoning.width, rowY + (rowHeight - reasoning.height) / 2)
@@ -901,7 +942,8 @@ private fun DraftField(value: TextFieldValue, onValue: (TextFieldValue) -> Unit,
 
 @Composable
 private fun ComposerFormatButton(label: String, description: String, weight: FontWeight?, family: FontFamily? = null, onClick: () -> Unit) {
-    SocratesTextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+    SocratesTextButton(onClick = onClick, modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)) {
         Text(label, fontSize = 13.sp, fontWeight = weight, fontFamily = family, color = SocratesDesign.Muted,
             modifier = Modifier.semantics { contentDescription = description })
     }

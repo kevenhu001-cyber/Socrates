@@ -59,7 +59,7 @@ private data class PreparedMarkdown(
 
 /** Native TextView spans, not a WebView. No HTML or JavaScript execution; bounded public HTTPS/data images only. */
 @Composable
-fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false) {
+fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false, onPrompt: (String) -> Unit = {}) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
@@ -147,7 +147,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
                     language in surfaceLanguages -> {
                         if (streaming && !part.closed) PendingFigurePanel(language)
                         else if (language == "openui") UnsupportedSurfacePanel(part.source)
-                        else IntelligentUiSurface(part.source)
+                        else IntelligentUiSurface(part.source, onPrompt)
                     }
                     else -> CodePanel(part.source, part.language)
                 }

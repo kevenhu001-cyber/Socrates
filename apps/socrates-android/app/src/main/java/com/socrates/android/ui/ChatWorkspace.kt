@@ -5,7 +5,16 @@ import org.json.JSONObject
 import java.util.UUID
 
 /** UI-only seed. Never serialize a conversation starter as a message or session field. */
-data class ComposerDraft(val initialText: String = "", val key: String = UUID.randomUUID().toString())
+data class ComposerDraft(
+    val initialText: String = "",
+    val key: String = UUID.randomUUID().toString(),
+    /* The in-progress editor value is UI state, but keeping it in the ViewModel
+       makes it survive configuration recreation without serializing it into
+       any session wire field. */
+    val text: String? = null,
+) {
+    val currentText: String get() = text ?: initialText
+}
 
 object ChatWorkspace {
     /** A fresh scope also resets consecutive unbound chats (both have a null session id). */

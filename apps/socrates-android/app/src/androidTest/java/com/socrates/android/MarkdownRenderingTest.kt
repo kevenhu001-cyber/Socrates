@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.Role
@@ -19,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.NativeMarkdown
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,10 +60,10 @@ $$
 $$
 """.trimIndent()
 
-    private fun show(markdown: String = fixture, streaming: Boolean = false) {
+    private fun show(markdown: String = fixture, streaming: Boolean = false, onPrompt: (String) -> Unit = {}) {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             composeRule.activity.setContent {
-                MaterialTheme { NativeMarkdown(text = markdown, streaming = streaming) }
+                MaterialTheme { NativeMarkdown(text = markdown, streaming = streaming, onPrompt = onPrompt) }
             }
         }
         composeRule.waitForIdle()
@@ -608,6 +611,21 @@ $$
     @Test fun softBreakPluginDoesNotTurnInlineCodeNewlinesIntoVisualBreaks() {
         show("`first\nsecond`\nthird")
         awaitMarkdown { views -> views.any { it.text.toString() == "first second\nthird" } }
+    }
+
+    @Test fun fencedIntelligentUiPromptReachesComposerCallback() {
+        var prompted = ""
+        val markdown = """```sui
+{"id":"root","type":"panel","title":"测试面板"}
+{"id":"prompt","type":"button","parent":"root","label":"填写提示词","action":{"type":"prompt","prompt":"面板生成的提示词"}}
+```""".trimIndent()
+        show(markdown, onPrompt = { prompted = it })
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("填写提示词").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("填写提示词").performClick()
+        composeRule.waitForIdle()
+        assertEquals("面板生成的提示词", prompted)
     }
 
     private fun isLatexDrawableSpan(span: Any): Boolean {

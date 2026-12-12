@@ -46,10 +46,13 @@ class FeatureScreensContractTest {
         assertTrue(source("FeatureScreens.kt").contains("item.raw.optString(\"_collection\") != \"artifacts\""))
     }
 
-    @Test fun fullScreenLearningDialogAlsoClearsCutoutsAndTheGestureZone() {
+    @Test fun fullScreenLearningDialogClearsCutoutsAndSyncsSystemBars() {
         val app = source("SocratesApp.kt")
         val learning = app.substringAfter("if (resource == \"教学与测验\")").substringBefore("resource?.takeUnless")
+        assertTrue(learning.contains("androidx.compose.ui.window.Dialog"))
         assertTrue(learning.contains("decorFitsSystemWindows = false"))
+        assertTrue(learning.contains("SyncDialogSystemBars()"))
+        assertTrue(app.contains("resource == \"教学与测验\" ->"))
         assertTrue(learning.contains("windowInsetsPadding(AppSafeInsets)"))
         assertTrue(learning.contains("Modifier.fillMaxSize().background(SocratesDesign.Page)"))
     }

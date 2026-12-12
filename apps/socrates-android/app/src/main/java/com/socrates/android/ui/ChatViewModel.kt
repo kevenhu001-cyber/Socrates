@@ -298,6 +298,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(busy = false, openingSession = null) }
     }
 
+    fun updateComposerDraft(text: String) {
+        _state.update { ui ->
+            if (ui.composerDraft.currentText == text) ui
+            else ui.copy(composerDraft = ui.composerDraft.copy(text = text))
+        }
+    }
+
     fun updateProjectAssignment(moved: ChatSession) {
         val project = moved.wire?.opt("projectId") ?: return
         _state.update { ui ->

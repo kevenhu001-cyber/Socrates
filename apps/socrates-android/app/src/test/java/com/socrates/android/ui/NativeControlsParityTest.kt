@@ -94,6 +94,10 @@ class NativeControlsParityTest {
         assertTrue(app.contains("centered = !expanded"))
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
+        assertTrue(app.contains("widthIn(min = 48.dp).heightIn(min = 48.dp)"))
+        assertTrue(app.contains("bottom = 64.dp"))
+        assertTrue(app.contains("ui.composerDraft.currentText"))
+        assertTrue(app.contains("vm.updateComposerDraft"))
         assertFalse(app.contains("val Blue ="))
         assertFalse(app.contains("0xFFF0F1FB"))
     }
@@ -113,5 +117,13 @@ class NativeControlsParityTest {
 
     @Test fun markdownLinksUseTheFrontendLinkRole() {
         assertTrue(uiSource("NativeMarkdown.kt").contains("linkColor(SocratesDesign.Link.toArgb())"))
+    }
+
+    @Test fun fencedIntelligentUiPromptsPropagateToTheComposer() {
+        val markdown = uiSource("NativeMarkdown.kt")
+        val app = uiSource("SocratesApp.kt")
+        assertTrue(markdown.contains("onPrompt: (String) -> Unit"))
+        assertTrue(markdown.contains("IntelligentUiSurface(part.source, onPrompt)"))
+        assertTrue(app.contains("onPrompt = onSurfacePrompt"))
     }
 }
