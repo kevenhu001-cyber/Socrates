@@ -155,7 +155,8 @@
 }
 
 :root[data-mantine-color-scheme='light'] {
-  --sc-bubble: var(--color-surface-tertiary);
+  --sc-bubble: #e5f4fc;
+  --sc-chart-primary: #1874cc;
   --sc-code: #f3f3f3;
   --sc-avatar: #0f7f6b;
   --sc-avatar-text: #ffffff;
@@ -168,7 +169,8 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
-  --sc-bubble: var(--color-surface-elevated);
+  --sc-bubble: #002b3b;
+  --sc-chart-primary: #60b5ff;
   --sc-code: #0a0a0a;
   --sc-group: #212121;
   --sc-avatar: #1fc7a8;
@@ -199,6 +201,7 @@
 
 :root[data-theme-style='philosophy'] {
   --sc-action: var(--sc-brand-fill);
+  --sc-chart-primary: var(--sc-brand-fill);
   --sc-action-hover: var(--sc-brand-hover);
   --sc-action-text: var(--sc-on-action);
   --sc-font-display: Newsreader, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', serif;

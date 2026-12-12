@@ -2,6 +2,7 @@ import { Text } from '@mantine/core';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
+import { installVisualizationMath } from './typesetMath';
 import { truncateLabel } from './labels';
 import { VIZ_FONT_FAMILY } from './options';
 import styles from '../chat.module.css';
@@ -321,6 +322,9 @@ function NumberLine({ items, layoutWidth, label }: {
 export function SemanticFigure({ spec }: { spec: VizSpec }) {
   const t = useLanguage();
   const [host, width] = useStageWidth();
+  useEffect(() => {
+    if (host.current) return installVisualizationMath(host.current);
+  }, [host]);
   const items = semanticItems(spec.payload);
   const layoutWidth = layoutWidthFor(width);
   const label = spec.accessibilitySummary || spec.title || '';

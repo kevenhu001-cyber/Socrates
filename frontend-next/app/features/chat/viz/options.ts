@@ -157,7 +157,7 @@ function legendOptions(
 ): ChartOption | undefined {
   if (!Array.isArray(series) || series.length <= 1) return undefined;
   return {
-    type: series.length > 5 ? 'scroll' : 'plain',
+    type: 'scroll',
     top: placement === 'bottom' ? undefined : 4,
     bottom: placement === 'bottom' ? 0 : undefined,
     left: 'center',
@@ -187,7 +187,8 @@ function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
     confine: true,
     showDelay: 0,
     hideDelay: 80,
-    textStyle: { color: colors.text, fontFamily: fontFamily },
+    transitionDuration: 0,
+    textStyle: { color: colors.text, fontFamily, fontSize: 13 },
     extraCssText: 'border-radius:8px!important;box-shadow:0 4px 16px rgba(0,0,0,.12)!important',
   };
 }
@@ -215,9 +216,9 @@ function functionChartOption(
     },
     legend: legendOptions(normalized.series, colors, fontFamily) ?? [],
     grid: {
-      left: 48,
+      left: 12,
       right: 14,
-      top: normalized.series.length > 1 || spec.payload.yLabel ? 38 : 14,
+      top: normalized.series.length > 1 ? 58 : 32,
       bottom: 42,
       containLabel: true,
     },
@@ -248,7 +249,7 @@ function functionChartOption(
       nameGap: 12,
       min: niceBound(normalized.yExtent[0], -1),
       max: niceBound(normalized.yExtent[1], 1),
-      nameTextStyle: { color: colors.muted, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
       axisLine: { lineStyle: { color: colors.line } },
       axisLabel: { color: colors.muted, fontFamily, formatter: formatNumericTick },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
@@ -321,7 +322,7 @@ function shareChartOption(
     color: [colors.primary, colors.secondary, colors.comparison, colors.highlight, colors.baseline],
     tooltip: { trigger: 'item', valueFormatter, ...tooltipBase },
     legend: {
-      type: categories.length > 6 ? 'scroll' : 'plain',
+      type: 'scroll',
       bottom: 0,
       width: '88%',
       icon: 'rect',
@@ -541,9 +542,9 @@ function scatterChartOption(
     },
     legend: legendOptions(scatterSeries, colors, fontFamily),
     grid: {
-      left: 48,
+      left: 12,
       right: 14,
-      top: scatterSeries.length > 1 || payload.yLabel ? 38 : 14,
+      top: (scatterSeries.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: 42,
       containLabel: true,
     },
@@ -565,7 +566,7 @@ function scatterChartOption(
       name: payload.yLabel || '',
       nameLocation: 'end',
       nameGap: 12,
-      nameTextStyle: { color: colors.muted, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
       axisLabel: {
         color: colors.muted,
         fontFamily,
@@ -632,7 +633,7 @@ function cartesianChartOption(
     grid: {
       left: 10,
       right: 12,
-      top: seriesInput.length > 1 || payload.yLabel ? 36 : 12,
+      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: payload.xLabel ? 30 : 10,
       containLabel: true,
     },
@@ -640,6 +641,7 @@ function cartesianChartOption(
       type: 'category',
       data: categories,
       name: payload.xLabel || '',
+      nameLocation: 'middle',
       nameGap: axisLayout.rotate ? 58 : 34,
       nameTextStyle: { color: colors.muted, fontFamily },
       axisLabel: {
@@ -647,7 +649,7 @@ function cartesianChartOption(
         fontFamily,
         interval: 0,
         rotate: axisLayout.rotate,
-        hideOverlap: categories.length > 20,
+        hideOverlap: true,
         margin: 12,
         formatter: (value: unknown) =>
           formatCategoryLabel(value, {
@@ -664,7 +666,7 @@ function cartesianChartOption(
       name: payload.yLabel || '',
       nameLocation: 'end',
       nameGap: 12,
-      nameTextStyle: { color: colors.muted, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
       axisLabel: {
         color: colors.muted,
         fontFamily,

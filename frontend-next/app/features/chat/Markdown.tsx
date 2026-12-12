@@ -8,7 +8,7 @@ import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -16,6 +16,7 @@ import { useCopyFeedback } from '../../lib/clipboard';
 import { useDisplayPrefs } from '../../lib/display';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
+import { mathLabelSource } from './viz/latex';
 import { mathText } from './mathText';
 import { MATH_HINT, preloadKatexPlugins } from './mathHint';
 import { MessageToolRecordsContext } from './sessionContext';
@@ -129,47 +130,11 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
-  const t = useLanguage();
-  const ref = useRef<HTMLTableElement>(null);
-  const { copy, status } = useCopyFeedback();
-  return <div className={styles.inlineFigure}>
-    <div className={styles.tableScroll}><table ref={ref}>{children}</table></div>
-    <div className={styles.figureActions}><button type="button" onClick={() => {
-      const table = ref.current?.cloneNode(true) as HTMLTableElement | undefined;
-      if (!table) return;
-      table.querySelectorAll('.katex').forEach((el) => el.replaceWith(el.querySelector('annotation')?.textContent || ''));
-      void copy(Array.from(table.rows, row => Array.from(row.cells, cell => cell.textContent?.trim()).join('\t')).join('\n'));
-    }}>{status === 'copied' ? '✓' : t({ en: 'Copy table', zh: '复制表格' })}</button></div>
-  </div>;
+  return <div className={styles.tableScroll}><table>{children}</table></div>;
 }
 
-const MathSpan: NonNullable<Components['span']> = ({ node, children, ...props }) => {
-  if (!node || props.className !== 'katex-display') return <span {...props}>{children}</span>;
-  return <DisplayMath {...props}>{children}</DisplayMath>;
-};
-
-function DisplayMath({ children, ...props }: Readonly<ComponentPropsWithoutRef<'span'>>) {
-  const t = useLanguage();
-  const { copy, status } = useCopyFeedback();
-  const ref = useRef<HTMLSpanElement>(null);
-  const [opened, modal] = useDisclosure(false);
-  const label = t({ en: 'Expand formula', zh: '展开公式' });
-  return <span className={styles.equation}>
-    <span {...props} ref={ref}>{children}</span>
-    <span className={styles.figureActions}>
-      <button type="button" onClick={() => void copy(ref.current?.querySelector('annotation')?.textContent || '')}>
-        {status === 'copied' ? '✓' : t({ en: 'Copy LaTeX', zh: '复制 LaTeX' })}
-      </button>
-      <button type="button" onClick={modal.open}>{label}</button>
-    </span>
-    {opened && <Modal title={label} opened onClose={modal.close} centered size="90vw">
-      <div className={styles.largeEquation}><span {...props}>{children}</span></div>
-    </Modal>}
-  </span>;
-};
-
-const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, span: MathSpan };
-const plainMarkdownComponents = { table: MarkdownTable, span: MathSpan };
+const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable };
+const plainMarkdownComponents = { table: MarkdownTable };
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: RehypePlugins = [];
 
@@ -194,11 +159,7 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
   visit(tree);
 };
 
-/* Charts and diagrams own their card chrome. The source stays selectable
-   while the lazy card module loads. A half-written `svg` fence keeps the
-   incremental streaming renderer — a drawing is still worth watching grow —
-   but the moment the fence closes it joins every other figure language on
-   the shared VizCard chrome (preview/source, copy, reload, expand). */
+/* Show a growing SVG until the complete document can run in its sandbox. */
 function vizSyntax(language: string) {
   return function FigureFence({ code }: { code: string }) {
     const pending = useAuiState(state => language === 'svg' && state.part.status.type === 'running'
@@ -278,15 +239,16 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
  */
 export const RichText = memo(function RichText({ text, inline = false }: Readonly<{ text: string; inline?: boolean }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
-  const wantsMath = showMath && MATH_HINT.test(text);
+  const source = inline && showMath ? mathLabelSource(text) ?? text : text;
+  const wantsMath = showMath && MATH_HINT.test(source);
   const katex = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
-  if (inline && !/[$*~_[<\\\x60]/.test(text)) return <>{text}</>;
+  if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
   const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
     rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
     components={inline ? inlineComponents : plainMarkdownComponents}
-    allowedElements={inline ? inlineTags : undefined} unwrapDisallowed>{mathReady ? mathText(text) : text}</ReactMarkdown>;
+    allowedElements={inline ? inlineTags : undefined} unwrapDisallowed>{mathReady ? mathText(source) : text}</ReactMarkdown>;
   /* `inline` sits inside a control's label, which is a span: a div there
      would be invalid nesting and some browsers reparent it. */
   return inline

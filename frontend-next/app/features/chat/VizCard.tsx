@@ -1,12 +1,10 @@
 import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
-import { Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Menu, Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
-import { IconButton } from '../../ui/IconButton';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
 import { installVisualizationMath, labelMathHtml } from './viz/typesetMath';
 import { sandboxMathScript } from './viz/sandboxMath';
@@ -100,6 +98,14 @@ a{color:${dark ? '#7cb7ff' : '#2563eb'}}
 }
 
 /** Reports readiness and content height so the parent can size the frame. */
+// Opaque document events do not bubble to the figure's context menu.
+const FRAME_MENU = `<script>addEventListener('contextmenu',function(e){
+  var selection=window.getSelection&&window.getSelection();
+  if(e.defaultPrevented || (selection&&selection.toString()))return;
+  e.preventDefault();
+  parent.postMessage({type:'viz-context',x:e.clientX,y:e.clientY},'*');
+});</script>`;
+
 const FRAME_RUNTIME = `<script>(function(){
   function send(type,height){try{parent.postMessage({type:type,height:height},'*')}catch(e){}}
   function report(type){
@@ -202,26 +208,19 @@ function plotDocument(spec: string, dark: boolean): string {
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<script>window.__plot=${payload};</script></head><body>`
     + '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>'
-    + `${PLOT_RUNTIME}</body></html>`;
+    + `${PLOT_RUNTIME}${FRAME_MENU}</body></html>`;
 }
 
-/** `html`, `viz` and `svg` fences render their own document; `svg` gets a
- *  flex shell so a bare root element fills the frame. The svg document also
- *  carries the math bridge: the opaque sandbox cannot load KaTeX itself, so
- *  labels post to the parent and the typeset HTML is painted back — the same
- *  handshake the visualization surface uses. Without it, moving completed
- *  svg fences onto this card would drop the label typesetting the streaming
- *  LiveFigure renderer used to apply in the parent document. */
+/** All document labels share the math bridge, including embedded SVG. */
 function markupDocument(source: string, language: string, dark: boolean): string {
   const shell = language === 'svg'
     ? '<div style="display:flex;align-items:center;justify-content:center;min-height:120px;padding:8px">' + source + '</div>'
     : source;
-  const math = language === 'svg' ? sandboxMathScript() : '';
   return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>`
-    + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}${math}</body></html>`;
+    + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`;
 }
 
 export function vizDocument(language: string, source: string, dark: boolean): string {
@@ -259,12 +258,21 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
     if (parked) return;
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== 'null' || !frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { type?: string; height?: number; id?: unknown; source?: unknown } | null;
+      const data = event.data as { type?: string; height?: number; x?: number; y?: number; id?: unknown; source?: unknown } | null;
+      if (data?.type === 'viz-context' && !expanded && frame.current) {
+        const rect = frame.current.getBoundingClientRect();
+        if (typeof data.x !== 'number' || typeof data.y !== 'number'
+          || !(data.x >= 0 && data.x <= rect.width && data.y >= 0 && data.y <= rect.height)) return;
+        frame.current.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true, cancelable: true, clientX: rect.left + data.x, clientY: rect.top + data.y,
+        }));
+        return;
+      }
       /* The svg math bridge: the frame posts a label, the parent typesets it
          and posts the HTML back. Same contract as the visualization surface. */
       if (data?.type === 'socrates-viz-math') {
         if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
-        const html = labelMathHtml(data.source);
+        const html = labelMathHtml(data.source, 'mathml');
         frame.current?.contentWindow?.postMessage(
           { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
           '*', // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
@@ -306,21 +314,21 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
   </div>;
 }
 
+// Each preview, including a newly opened dialog, owns its label observer.
+function typesetDiagram(element: HTMLDivElement | null) {
+  if (element) return installVisualizationMath(element);
+}
+
 export default function VizCard({ language, source }: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const diagramHost = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
   const doc = useMemo(() => diagram ? '' : vizDocument(language, source, dark), [dark, diagram, language, source]);
-  useEffect(() => {
-    const element = diagramHost.current;
-    if (!element || !diagram || showSource) return;
-    return installVisualizationMath(element);
-  }, [diagram, showSource, source, tick]);
   const title = t(LABELS[language] ?? LABELS.viz);
   const previewLabel = t({ en: 'Preview', zh: '预览' });
   const sourceLabel = t({ en: 'Source', zh: '源码' });
@@ -344,36 +352,24 @@ export default function VizCard({ language, source }: Readonly<{ language: strin
     cardContent = <pre className={styles.vizSource} tabIndex={0} role="textbox" aria-readonly="true"
       aria-label={sourceLabel}><code>{source}</code></pre>;
   } else if (diagram) {
-    cardContent = <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>;
+    cardContent = <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>;
   } else {
     cardContent = <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
       title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />;
   }
 
-  return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
-    <SegmentedControl pill size="sm" className={styles.vizTabs}
-      value={showSource ? 'source' : 'preview'}
-      onChange={(value) => setShowSource(value === 'source')}
-      aria-label={t({ en: 'Figure view', zh: '图形视图' })}>
-      <SegmentedControl.Option value="preview" aria-label={previewLabel}>
-        <PreviewIcon size={15} aria-hidden /><span>{previewLabel}</span>
-      </SegmentedControl.Option>
-      <SegmentedControl.Option value="source" aria-label={sourceLabel}>
-        <CodeIcon size={15} aria-hidden /><span>{sourceLabel}</span>
-      </SegmentedControl.Option>
-    </SegmentedControl>
-    <div className={styles.vizUtilities}>
-      <IconButton compact className={styles.vizIconButton} aria-label={copyLabel} title={copyLabel}
-        onClick={() => void copy(source)}><CopyGlyph size={16} aria-hidden /></IconButton>
-      <IconButton compact className={styles.vizIconButton} aria-label={reload} title={reload} disabled={showSource}
-        onClick={() => setTick((value) => value + 1)}><ReloadIcon size={16} aria-hidden /></IconButton>
-      <IconButton compact className={styles.vizIconButton} aria-label={expand} title={expand}
-        onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
-    </div>
-  </div>}>
+  return <FigureCard stageRef={stageRef} label={title} language={language} actions={<>
+    <Menu.Item leftSection={showSource ? <PreviewIcon size={16} /> : <CodeIcon size={16} />}
+      onClick={() => setShowSource(!showSource)}>{showSource ? previewLabel : sourceLabel}</Menu.Item>
+    <Menu.Item leftSection={<CopyGlyph size={16} />} onClick={() => void copy(source)}>{copyLabel}</Menu.Item>
+    <Menu.Item leftSection={<ReloadIcon size={16} />} disabled={showSource}
+      onClick={() => setTick((value) => value + 1)}>{reload}</Menu.Item>
+    <Menu.Item leftSection={<ExpandIcon size={16} />} onClick={() => setExpanded(true)}>{expand}</Menu.Item>
+  </>}>
     <VisuallyHidden><output>{status !== 'idle' ? copyLabel : ''}</output></VisuallyHidden>
-    <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0} title={title}>
-      {diagram ? <div className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
+    <Modal opened={expanded} onClose={() => setExpanded(false)} returnFocus={false}
+      onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })} size="xl" padding={0} title={title}>
+      {diagram ? <div ref={typesetDiagram} className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
         : <SandboxedPreview key={doc} expanded doc={doc} language={language} title={title}
           onShowSource={showPreviewSource} onRepair={repair} />}
     </Modal>

@@ -1,6 +1,7 @@
 import { Box, Group, NumberInput, Text } from '@mantine/core';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { sampleFunction } from '@socrates/core/visualizationMath';
+import { installVisualizationMath } from './typesetMath';
 import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import styles from '../chat.module.css';
@@ -231,6 +232,9 @@ function Construction({ spec }: { spec: VizSpec }) {
   const base = useMemo(() => parseGeoCommands(spec.payload.commands, new Map(), curveCache), [spec.payload.commands, curveCache]);
   const scene = overrides.size ? parseGeoCommands(spec.payload.commands, overrides, curveCache) : base;
   const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (svgRef.current) return installVisualizationMath(svgRef.current);
+  }, [spec]);
   const drag = useRef<{ point: string; pointer: number } | null>(null);
   const allPoints: GeoPoint[] = [
     ...base.points.values(),

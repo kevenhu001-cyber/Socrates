@@ -1276,6 +1276,8 @@ test('tool guidance is deterministic, capability gated and encourages label math
   const visual = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
   assert.deepEqual(visual, await appendToolRoutingHints(base, ['web_search', 'render_intelligent_ui']));
   assert.match(visual[0].content, /Use LaTeX for reader-facing mathematical expressions/);
+  assert.ok(visual[0].content.includes('**Voltage** $U_{AN}$'));
+  assert.ok(visual[0].content.includes('\\\\frac{U_{AB}}{\\\\sqrt{3}}'));
   assert.match(visual[0].content, /one payload\.functions array/);
   assert.match(visual[0].content, /Static figures need no controls/);
   assert.match(visual[0].content, /Keep executable expressions/);

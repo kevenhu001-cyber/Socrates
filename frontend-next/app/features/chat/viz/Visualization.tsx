@@ -1,11 +1,10 @@
-import { Button, Group, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import { Button, Group, Menu, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { useAppearance, type ThemeStyle } from '../../../lib/display';
-import { IconButton } from '../../../ui/IconButton';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
@@ -18,9 +17,11 @@ import { figureData, type FigureData } from './figureData';
 import { sandboxMathScript } from './sandboxMath';
 import { useFrameParking } from './parking';
 import { dispatchPrompt } from '../surface/runtime';
+import { isStaticDrawing } from '../drawingPreview';
 import { RichText } from '../Markdown';
 import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
 
+const LiveFigure = lazy(() => import('../LiveFigure'));
 const MermaidDiagram = lazy(() => import('../Mermaid'));
 const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
 const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
@@ -91,7 +92,7 @@ function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
     line: dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
     grid: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
     surface: readToken('--sc-panel', panelFallback(dark, themeStyle)),
-    primary: readToken('--sc-brand-fill', dark ? '#4baffb' : '#2c67c5'),
+    primary: readToken('--sc-chart-primary', dark ? '#4baffb' : '#2c67c5'),
     secondary: dark ? '#2dd4bf' : '#0d9488',
     comparison: dark ? '#a78bfa' : '#7c3aed',
     highlight: dark ? '#fbbf24' : '#f59e0b',
@@ -426,7 +427,7 @@ function handleSandboxMessage(event: MessageEvent, frame: RefObject<HTMLIFrameEl
   const data = event.data as SandboxFrameMessage;
   if (data?.type === 'socrates-viz-math') {
     if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
-    const html = labelMathHtml(data.source);
+    const html = labelMathHtml(data.source, 'mathml');
     frame.current?.contentWindow?.postMessage(
       { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
       '*', // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
@@ -671,6 +672,15 @@ function exportSvgFigure(content: HTMLElement, kind: VisualizationRendererKind, 
   const svg = content.querySelector('svg');
   if (!svg) return false;
   const copy = svg.cloneNode(true) as SVGSVGElement;
+  /* Formula overlays are a screen rendering aid. Restore the vector text they
+     hid so the downloaded SVG stays portable instead of embedding HTML. */
+  for (const overlay of copy.querySelectorAll('foreignObject[data-viz-math]')) {
+    const source = overlay.previousElementSibling;
+    if (source?.localName === 'text') {
+      (source as SVGTextElement).style.opacity = overlay.getAttribute('data-viz-source-opacity') ?? '';
+    }
+    overlay.remove();
+  }
   copy.setAttribute('color', getComputedStyle(svg).color);
   if (kind !== 'echarts' && kind !== 'mermaid') inlineSvgExportStyles(svg, copy);
   downloadFigure(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }), name, 'svg');
@@ -715,32 +725,6 @@ function visualizationBody({
   return null;
 }
 
-function FigureActions({ canShowData, canExport, useActions, showData, onToggleData, onReset, onExport, onExpand }: Readonly<{
-  canShowData: boolean;
-  canExport: boolean;
-  useActions: boolean;
-  showData: boolean;
-  onToggleData: () => void;
-  onReset: () => void;
-  onExport: () => void;
-  onExpand: () => void;
-}>) {
-  const t = useLanguage();
-  return <div className={styles.figureUtilities}>
-    {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
-      className={styles.figureDataButton} leftSection={<DataIcon size={15} aria-hidden />}
-      onClick={onToggleData}>
-      {t({ en: 'Data', zh: '数据' })}
-    </Button>}
-    {useActions && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
-      title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={onReset}><ReloadIcon size={16} aria-hidden /></IconButton>}
-    {canExport && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Download figure', zh: '下载图形' })}
-      title={t({ en: 'Download figure', zh: '下载图形' })} onClick={onExport}><DownloadIcon size={16} aria-hidden /></IconButton>}
-    <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
-      title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={onExpand}><ExpandIcon size={16} aria-hidden /></IconButton>
-  </div>;
-}
-
 function FigureFailure({ exportFailed, chartFailed, onReset, onRepair }: Readonly<{
   exportFailed: boolean;
   chartFailed: boolean;
@@ -767,31 +751,28 @@ function FigureFailure({ exportFailed, chartFailed, onReset, onRepair }: Readonl
   return null;
 }
 
-function FigureDataSection({ data, name }: Readonly<{ data: FigureData; name: string }>) {
+function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
   const t = useLanguage();
   const headingKeys = stableContentKeys(data.headings, 'heading');
   const rows = data.rows.slice(0, 100);
   const rowKeys = stableContentKeys(rows, 'row');
-  const downloadCsv = () => {
-    const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
-    downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
-  };
+  const label = t({ en: 'Figure data', zh: '图形数据' });
   return <div className={styles.figureData}>
-    <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}
-      aria-label={t({ en: 'Figure data', zh: '图形数据' })}>
-      <Table.Thead><Table.Tr>{data.headings.map((label, index) =>
-        <Table.Th key={headingKeys[index]} scope="col">{label}</Table.Th>)}</Table.Tr></Table.Thead>
-      <Table.Tbody>{rows.map((row, index) => {
-        const cellKeys = stableContentKeys(row, 'cell');
-        return <Table.Tr key={rowKeys[index]}>
-          {row.map((cell, column) => <Table.Td key={cellKeys[column]}>{cell || '–'}</Table.Td>)}
-        </Table.Tr>;
-      })}</Table.Tbody>
-    </Table></div>
-    <Group justify="space-between" gap={6}>
-      {data.rows.length > 100 && <Text size="xs" c="dimmed">{t({ en: 'Showing the first 100 rows.', zh: '显示前 100 行。' })}</Text>}
-      <Button size="compact-xs" variant="subtle" onClick={downloadCsv}>{t({ en: 'Download CSV', zh: '下载 CSV' })}</Button>
-    </Group>
+    <div className={styles.surfaceTableWrap} role="region" tabIndex={0} aria-label={label}>
+      <Table className={styles.surfaceTable} aria-label={label}>
+        <Table.Thead><Table.Tr>{data.headings.map((label, index) =>
+          <Table.Th key={headingKeys[index]} scope="col"><RichText inline text={label} /></Table.Th>)}</Table.Tr></Table.Thead>
+        <Table.Tbody>{rows.map((row, index) => {
+          const cellKeys = stableContentKeys(row, 'cell');
+          return <Table.Tr key={rowKeys[index]}>
+            {row.map((cell, column) => <Table.Td key={cellKeys[column]}><RichText inline text={cell || '–'} /></Table.Td>)}
+          </Table.Tr>;
+        })}</Table.Tbody>
+      </Table>
+    </div>
+    <Text size="sm" c="dimmed">{data.rows.length > rows.length
+        ? t({ en: `First ${rows.length} of ${data.rows.length} rows`, zh: `前 ${rows.length} 行，共 ${data.rows.length} 行` })
+        : t({ en: `${rows.length} row${rows.length === 1 ? '' : 's'}`, zh: `共 ${rows.length} 行` })}</Text>
   </div>;
 }
 
@@ -799,6 +780,7 @@ export default function Visualization({ template, title, payload, caption, acces
   const t = useLanguage();
   const stage = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [showData, setShowData] = useState(false);
   const [revision, setRevision] = useState(0);
   const [exportFailed, setExportFailed] = useState(false);
@@ -840,26 +822,55 @@ export default function Visualization({ template, title, payload, caption, acces
     if (exportSvgFigure(content, kind, name)) return;
     exportCanvasFigure(content, name, () => setExportFailed(true));
   };
-  const reset = () => { setRevision((value) => value + 1); setExportFailed(false); setChartFailed(false); };
+  const reset = () => { setShowData(false); setRevision((value) => value + 1); setExportFailed(false); setChartFailed(false); };
   const repair = () => dispatchPrompt(t({
     en: `The Visualization card "${spec.title || spec.template}" (${spec.template}) failed to render. Regenerate it with valid, complete data for that template.`,
     zh: `可视化卡片「${spec.title || spec.template}」（${spec.template}）渲染失败。请用该模板所需的完整有效数据重新生成。`,
   }));
   const cardTitle = showTitle || spec.title !== title ? spec.title : undefined;
-  const captionContent = spec.caption ? <RichText text={spec.caption} /> : undefined;
+  const captionContent = spec.caption && spec.caption !== name ? <RichText text={spec.caption} /> : undefined;
+  const source = spec.payload.source;
+  if (spec.template === 'svg_illustration' && isStaticDrawing(source)
+    && standaloneSvgSource(source) && extensionIsSafe(source, false)) {
+    return <Suspense fallback={engineFallback}>
+      <LiveFigure source={source} title={name} description={spec.accessibilitySummary} caption={captionContent} />
+    </Suspense>;
+  }
+  const table = showData && data ? <FigureDataSection data={data} /> : null;
   const showActions = useActions || spec.template === 'svg_illustration';
-  const toggleData = () => setShowData((value) => !value);
-  const expand = () => setExpanded(true);
-  return <FigureCard title={cardTitle}
-    label={spec.title} caption={captionContent}
-    actions={showActions && <FigureActions canShowData={canShowData} canExport={canExport}
-      useActions={useActions} showData={showData} onToggleData={toggleData} onReset={reset}
-      onExport={exportImage} onExpand={expand} />}>
-    <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
-    {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>
+  const downloadCsv = () => {
+    if (!data) return;
+    const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
+  };
+  return <FigureCard stageRef={stageRef} title={cardTitle} label={name} caption={captionContent}
+    actions={showActions && <>
+      {canShowData && <Menu.Item leftSection={<DataIcon size={16} aria-hidden />} onClick={() => setShowData(!showData)}>
+        {table ? t({ en: 'Show chart', zh: '查看图表' }) : t({ en: 'Data', zh: '查看数据' })}
+      </Menu.Item>}
+      {table && <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={downloadCsv}>
+        {t({ en: 'Download CSV', zh: '下载 CSV' })}
+      </Menu.Item>}
+      {useActions && <Menu.Item leftSection={<ReloadIcon size={16} aria-hidden />} onClick={reset}>
+        {t({ en: 'Reset figure', zh: '重置图形' })}
+      </Menu.Item>}
+      {canExport && <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={exportImage}>
+        {t({ en: 'Download figure', zh: '下载图形' })}
+      </Menu.Item>}
+      <Menu.Item leftSection={<ExpandIcon size={16} aria-hidden />} onClick={() => setExpanded(true)}>
+        {t({ en: 'Expand figure', zh: '放大图形' })}
+      </Menu.Item>
+    </>}>
+    {/* Keep the plot mounted at its measured size so data inspection preserves zoom and selection. */}
+    <div className={styles.figureViews}>
+      <div ref={stage} inert={Boolean(table)}><Fragment key={revision}>{body()}</Fragment></div>
+      {table}
+    </div>
+    <Modal opened={expanded} onClose={() => setExpanded(false)} returnFocus={false}
+      onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })} size="min(88rem, 96vw)" title={<RichText inline text={name} />}
+      xOffset="0.5rem" padding="sm" closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <div className={styles.figureExpanded}>{body(true)}</div>
-    </Modal>}
+    </Modal>
     <FigureFailure exportFailed={exportFailed} chartFailed={chartFailed} onReset={reset} onRepair={repair} />
-    {showData && data && <FigureDataSection data={data} name={name} />}
   </FigureCard>;
 }
