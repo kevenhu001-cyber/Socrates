@@ -1,6 +1,6 @@
 import { Button, Group, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
@@ -11,10 +11,10 @@ import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
 import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
-import { chartPrefersCanvas, visualizationRendererKind } from './rendererKind';
+import { chartPrefersCanvas, visualizationRendererKind, type VisualizationRendererKind } from './rendererKind';
 import { installVisualizationMath, labelMathHtml } from './typesetMath';
 import { FigureCard, FigureStatus } from './FigureCard';
-import { figureData } from './figureData';
+import { figureData, type FigureData } from './figureData';
 import { sandboxMathScript } from './sandboxMath';
 import { useFrameParking } from './parking';
 import { dispatchPrompt } from '../surface/runtime';
@@ -53,10 +53,35 @@ type Props = {
   chartHeight?: number;
 };
 
+function serializedKey(value: unknown, prefix: string) {
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized) return `${prefix}:${serialized}`;
+  } catch {
+    // Fall through to the type-tagged representation below.
+  }
+  return `${prefix}:${typeof value}`;
+}
+
+function stableContentKeys(values: readonly unknown[], prefix: string) {
+  const seen = new Map<string, number>();
+  return values.map((value) => {
+    const base = serializedKey(value, prefix);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence ? `${base}#${occurrence}` : base;
+  });
+}
+
 function readToken(name: string, fallback: string) {
   if (typeof document === 'undefined') return fallback;
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return value || fallback;
+}
+
+function panelFallback(dark: boolean, themeStyle: ThemeStyle) {
+  if (themeStyle === 'philosophy') return dark ? '#201e1b' : '#fcfbf9';
+  return dark ? '#212121' : '#ffffff';
 }
 
 function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
@@ -65,9 +90,7 @@ function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
     muted: readToken('--mantine-color-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
     line: dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
     grid: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
-    surface: readToken('--sc-panel', themeStyle === 'philosophy'
-      ? (dark ? '#201e1b' : '#fcfbf9')
-      : (dark ? '#212121' : '#ffffff')),
+    surface: readToken('--sc-panel', panelFallback(dark, themeStyle)),
     primary: readToken('--sc-brand-fill', dark ? '#4baffb' : '#2c67c5'),
     secondary: dark ? '#2dd4bf' : '#0d9488',
     comparison: dark ? '#a78bfa' : '#7c3aed',
@@ -87,7 +110,7 @@ function hasChartData(spec: VizSpec) {
   return Array.isArray(payload.series) && payload.series.length > 0;
 }
 
-function Chart({ spec, height, onFailure }: { spec: VizSpec; height?: number; onFailure?: () => void }) {
+function Chart({ spec, height, onFailure }: Readonly<{ spec: VizSpec; height?: number; onFailure?: () => void }>) {
   const t = useLanguage();
   if (!hasChartData(spec)) {
     return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
@@ -95,14 +118,62 @@ function Chart({ spec, height, onFailure }: { spec: VizSpec; height?: number; on
   return <ChartStage key={spec.template} spec={spec} height={height} onFailure={onFailure} keyboard />;
 }
 
+type ChartSelection = { series: number; point: number };
+
+const EXPLORATION_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape']);
+
+function clampIndex(value: number, length: number) {
+  return Math.max(0, Math.min(length - 1, value));
+}
+
+function nextSeriesIndex(key: string, prior: ChartSelection | null, count: number) {
+  let series = prior?.series ?? 0;
+  if (prior && key === 'ArrowDown') series += 1;
+  if (prior && key === 'ArrowUp') series -= 1;
+  return clampIndex(series, count);
+}
+
+function nextPointIndex(key: string, prior: ChartSelection | null, count: number) {
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  let point = prior?.point ?? 0;
+  if (prior && key === 'ArrowRight') point += 1;
+  if (prior && key === 'ArrowLeft') point -= 1;
+  return clampIndex(point, count);
+}
+
+function printableValue(result: unknown) {
+  if (typeof result === 'string') return result;
+  if (typeof result === 'number' && Number.isFinite(result)) return String(Number(result.toPrecision(6)));
+  if (typeof result === 'boolean' || typeof result === 'bigint') return String(result);
+  return '';
+}
+
+function chartPointAnnouncement(entry: { name?: string; data?: unknown[] },
+  selection: ChartSelection, spec: VizSpec, length: number) {
+  const raw = entry.data?.[selection.point];
+  const item = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? raw as { name?: unknown; value?: unknown }
+    : undefined;
+  const category = item?.name ?? spec.payload.categories?.[selection.point] ?? spec.payload.indicators?.[selection.point]?.name;
+  const value = item?.value ?? raw;
+  const seriesName = printableValue(entry.name);
+  const categoryLabel = printableValue(category) || `${selection.point + 1} / ${length}`;
+  const valueLabel = Array.isArray(value)
+    ? value.map(printableValue).filter(Boolean).join(', ')
+    : printableValue(value);
+  return [seriesName, categoryLabel, valueLabel || '–'].filter(Boolean).join(' · ');
+}
+
 /* The host div stays mounted for the life of a template: the ECharts
    instance is created once, published through state, and every later spec,
    scheme or motion change lands as a setOption on the same svg root, so a
    bound slider updates the curve in place instead of flashing a reload. */
-export function ChartStage({ spec, height, onFailure, keyboard = false }: {
+export function ChartStage({ spec, height, onFailure, keyboard = false }: Readonly<{
   spec: VizSpec; height?: number; onFailure?: () => void; keyboard?: boolean;
-}) {
+}>) {
   const t = useLanguage();
+  const instructionsId = useId();
   const host = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<EChartsType | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -167,7 +238,7 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
     if (!chart || chart.isDisposed() || !series.current.some((entry) => entry.data?.length)) return;
     const prior = selected.current;
     const key = event.key;
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape'].includes(key)) return;
+    if (!EXPLORATION_KEYS.has(key)) return;
     if (key === 'Escape' && !prior) return;
     event.preventDefault();
     event.stopPropagation();
@@ -178,36 +249,30 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
       chart.dispatchAction({ type: 'hideTip' });
       return;
     }
-    const index = Math.max(0, Math.min(series.current.length - 1,
-      (prior?.series ?? 0) + (prior && key === 'ArrowDown' ? 1 : prior && key === 'ArrowUp' ? -1 : 0)));
+    const index = nextSeriesIndex(key, prior, series.current.length);
     const entry = series.current[index];
-    const length = entry.data?.length ?? 0;
-    if (!length) return;
-    const point = key === 'Home' ? 0 : key === 'End' ? length - 1 : Math.max(0, Math.min(length - 1,
-      (prior?.point ?? 0) + (prior && key === 'ArrowRight' ? 1 : prior && key === 'ArrowLeft' ? -1 : 0)));
-    selected.current = { series: index, point };
-    chart.dispatchAction({ type: 'highlight', seriesIndex: index, dataIndex: point });
-    chart.dispatchAction({ type: 'showTip', seriesIndex: index, dataIndex: point });
-    const raw = entry.data?.[point];
-    const item = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as { name?: unknown; value?: unknown } : undefined;
-    const category = item?.name ?? spec.payload.categories?.[point] ?? spec.payload.indicators?.[point]?.name;
-    const value = item?.value ?? raw;
-    const read = (result: unknown) => typeof result === 'string' ? result
-      : typeof result === 'number' && Number.isFinite(result) ? String(Number(result.toPrecision(6))) : '–';
-    setAnnouncement([entry.name, category ?? `${point + 1} / ${length}`,
-      Array.isArray(value) ? value.map(read).join(', ') : read(value)].filter(Boolean).join(' · '));
+    const length = entry?.data?.length ?? 0;
+    if (!entry || !length) return;
+    const selection = { series: index, point: nextPointIndex(key, prior, length) };
+    selected.current = selection;
+    chart.dispatchAction({ type: 'highlight', seriesIndex: index, dataIndex: selection.point });
+    chart.dispatchAction({ type: 'showTip', seriesIndex: index, dataIndex: selection.point });
+    setAnnouncement(chartPointAnnouncement(entry, selection, spec, length));
   };
 
   return <div className={styles.chartViewport}>
-    <div ref={host} className={styles.surfaceChartStage} role="img"
+    <div ref={host} className={styles.surfaceChartStage} role={keyboard ? 'application' : undefined}
       data-render-pending={phase !== 'ready' || undefined}
       style={height == null ? undefined : { height }}
       aria-label={spec.accessibilitySummary || spec.title || undefined}
       tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
-      aria-description={keyboard ? t({ en: 'Use the arrow keys to read data points. Escape clears selection.',
-        zh: '用方向键读取数据点，按 Escape 取消选择。' }) : undefined}
+      aria-describedby={keyboard ? instructionsId : undefined}
       onKeyDown={keyboard ? explore : undefined}
       aria-hidden={phase !== 'ready' || undefined} />
+    {keyboard && <VisuallyHidden id={instructionsId}>
+      {t({ en: 'Use the arrow keys to read data points. Escape clears selection.',
+        zh: '用方向键读取数据点，按 Escape 取消选择。' })}
+    </VisuallyHidden>}
     {keyboard && <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>}
     {phase === 'loading' && <FigureStatus className={styles.chartStageStatus}>
       {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
@@ -218,7 +283,7 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: {
   </div>;
 }
 
-function Diagram({ spec }: { spec: VizSpec }) {
+function Diagram({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
   const host = useRef<HTMLDivElement>(null);
   const code = useMemo(() => mermaidText(spec), [spec]);
@@ -324,11 +389,58 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
 }
 
 function escapeHtml(value: unknown) {
-  return String(value ?? '').replace(/[&<>"']/g, (char) =>
+  return printableValue(value).replace(/[&<>"']/g, (char) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
 }
 
-function SandboxedArt({ spec }: { spec: VizSpec }) {
+type SandboxFrameMessage = {
+  type?: unknown;
+  message?: unknown;
+  height?: unknown;
+  id?: unknown;
+  source?: unknown;
+} | null;
+
+function sandboxMessageText(value: unknown) {
+  return printableValue(value) || 'runtime error';
+}
+
+function updateMeasuredHeight(data: SandboxFrameMessage,
+  setHeight: (updater: (current: number | null) => number | null) => void,
+  setLoaded: (loaded: boolean) => void) {
+  if (data?.type !== 'socrates-viz-size' && data?.type !== 'socrates-viz-ready') return;
+  if (typeof data.height !== 'number' || !Number.isFinite(data.height)) return;
+  const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
+  setHeight((current) => (current == null || Math.abs(current - next) > 2 ? next : current));
+  if (data.type === 'socrates-viz-ready') setLoaded(true);
+}
+
+function handleSandboxMessage(event: MessageEvent, frame: RefObject<HTMLIFrameElement | null>,
+  setError: (error: string) => void,
+  setHeight: (updater: (current: number | null) => number | null) => void,
+  setLoaded: (loaded: boolean) => void) {
+  /* Sandboxed frames run on an opaque origin, which postMessage serializes
+     as the string "null". The exact-window source check is still required:
+     origin alone cannot distinguish two sandboxed figures. */
+  if (event.origin !== 'null' || event.source !== frame.current?.contentWindow) return;
+  const data = event.data as SandboxFrameMessage;
+  if (data?.type === 'socrates-viz-math') {
+    if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
+    const html = labelMathHtml(data.source);
+    frame.current?.contentWindow?.postMessage(
+      { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
+      '*', // NOSONAR: an opaque sandbox origin has no serialized target origin; this exact contentWindow is the only recipient.
+    );
+    return;
+  }
+  if (data?.type === 'socrates-viz-error') {
+    setError(sandboxMessageText(data.message).slice(0, 300));
+    return;
+  }
+  updateMeasuredHeight(data, setHeight, setLoaded);
+}
+
+function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
   const [loaded, setLoaded] = useState(false);
@@ -346,28 +458,7 @@ function SandboxedArt({ spec }: { spec: VizSpec }) {
     setLoaded(false);
     setError('');
     if (parked) return;
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== frame.current?.contentWindow) return;
-      const data = event.data as {
-        type?: unknown; message?: unknown; height?: unknown; id?: unknown; source?: unknown;
-      } | null;
-      if (data?.type === 'socrates-viz-math') {
-        if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
-        const html = labelMathHtml(data.source);
-        frame.current?.contentWindow?.postMessage(
-          { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
-          '*',
-        );
-        return;
-      }
-      if (data?.type === 'socrates-viz-error') setError(String(data.message || '').slice(0, 300));
-      else if ((data?.type === 'socrates-viz-size' || data?.type === 'socrates-viz-ready') &&
-        typeof data.height === 'number' && Number.isFinite(data.height)) {
-        const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
-        setHeight((current) => (current == null || Math.abs(current - next) > 2 ? next : current));
-        if (data.type === 'socrates-viz-ready') setLoaded(true);
-      }
-    };
+    const onMessage = (event: MessageEvent) => handleSandboxMessage(event, frame, setError, setHeight, setLoaded);
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [doc, frame, parked]);
@@ -416,34 +507,32 @@ function pointOf(value: unknown): [number, number] | null {
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 }
 
-function Geometry({ spec }: { spec: VizSpec }) {
-  const t = useLanguage();
-  const host = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = host.current;
-    if (!element) return;
-    return installVisualizationMath(element);
-  }, [spec]);
-  const shapes = (Array.isArray(spec.payload.shapes) ? spec.payload.shapes : []) as VizShape[];
-  const points: Array<[number, number]> = [];
-  for (const shape of shapes) {
-    for (const candidate of [shape.at, shape.from, shape.to]) {
-      const point = pointOf(candidate);
-      if (point) points.push(point);
-    }
-    for (const candidate of Array.isArray(shape.points) ? shape.points : []) {
-      const point = pointOf(candidate);
-      if (point) points.push(point);
-    }
-    const center = pointOf(shape.center);
-    const radius = Number(shape.radius);
-    if (center && Number.isFinite(radius) && radius > 0) {
-      points.push([center[0] - radius, center[1] - radius], [center[0] + radius, center[1] + radius]);
-    }
+type GeometryPoint = [number, number];
+type GeometryLabel = { key: string; x: number; y: number; text: string; anchor: 'start' | 'middle' };
+
+function shapeExtentPoints(shape: VizShape): GeometryPoint[] {
+  const points: GeometryPoint[] = [];
+  for (const candidate of [shape.at, shape.from, shape.to]) {
+    const point = pointOf(candidate);
+    if (point) points.push(point);
   }
-  if (!points.length) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This figure has no shapes to draw.', zh: '该图形没有可绘制的元素。' })}</Text>;
+  for (const candidate of Array.isArray(shape.points) ? shape.points : []) {
+    const point = pointOf(candidate);
+    if (point) points.push(point);
   }
+  const center = pointOf(shape.center);
+  const radius = Number(shape.radius);
+  if (center && Number.isFinite(radius) && radius > 0) {
+    points.push([center[0] - radius, center[1] - radius], [center[0] + radius, center[1] + radius]);
+  }
+  return points;
+}
+
+function geometryPoints(shapes: readonly VizShape[]) {
+  return shapes.flatMap(shapeExtentPoints);
+}
+
+function geometryBounds(points: readonly GeometryPoint[]) {
   const xs = points.map((point) => point[0]);
   const ys = points.map((point) => point[1]);
   const minX = Math.min(...xs);
@@ -453,66 +542,92 @@ function Geometry({ spec }: { spec: VizSpec }) {
   const pad = Math.max(0.4, Math.max(maxX - minX, maxY - minY) * 0.08);
   const width = Math.max(1, maxX - minX) + pad * 2;
   const height = Math.max(1, maxY - minY) + pad * 2;
-  /* Data space has y up; SVG has y down. The viewBox flips it once. */
-  const viewBox = `${minX - pad} ${-(maxY + pad)} ${width} ${height}`;
-  /* SVG text sizes are user units, so scale them to the drawing instead of
-     pinning a px value that would dwarf a small plot. */
-  const fontSize = Math.min(width, height) * 0.05;
-  const dotRadius = fontSize * 0.22;
-  const labelOffset = fontSize * 0.5;
-  const labels: Array<{ key: string; x: number; y: number; text: string; anchor: 'start' | 'middle' }> = [];
-  const label = (x: number, y: number, text: unknown, anchor: 'start' | 'middle' = 'start') => {
-    const clean = truncateLabel(text, 20);
-    if (clean) labels.push({ key: `${x}-${y}-${clean}`, x, y, text: clean, anchor });
-  };
-  const shapesRendered = shapes.map((shape, index) => {
-    if (shape.type === 'circle') {
-      const center = pointOf(shape.center);
-      const radius = Number(shape.radius);
-      if (!center || !Number.isFinite(radius) || radius <= 0) return null;
-      return <circle key={index} cx={center[0]} cy={center[1]} r={radius}
-        className={styles.surfaceGeometryStroke} />;
-    }
-    if (shape.type === 'segment') {
-      const from = pointOf(shape.from);
-      const to = pointOf(shape.to);
-      if (!from || !to) return null;
-      label((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, shape.label, 'middle');
-      return <line key={index} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
-        className={styles.surfaceGeometryStroke} />;
-    }
-    if (shape.type === 'polygon') {
-      const list = (Array.isArray(shape.points) ? shape.points : [])
-        .map(pointOf).filter((point): point is [number, number] => Boolean(point));
-      if (list.length < 3) return null;
-      return <polygon key={index} points={list.map((point) => point.join(',')).join(' ')}
-        className={styles.surfaceGeometryShape} />;
-    }
-    if (shape.type === 'point') {
-      const at = pointOf(shape.at);
-      if (!at) return null;
-      label(at[0] + labelOffset, at[1] + labelOffset * 0.4, shape.label);
-      return <circle key={index} cx={at[0]} cy={at[1]} r={dotRadius}
-        className={styles.surfaceGeometryDot} />;
-    }
-    return null;
-  });
-  /* The legacy renderer drew the coordinate axes through the origin when it
-     fell inside the plot; the frame keeps the shape labels readable as
-     coordinates instead of an abstract scatter. */
-  const left = minX - pad;
-  const right = maxX + pad;
-  const bottom = minY - pad;
-  const top = maxY + pad;
-  const axes = <>
+  return { minX, maxX, minY, maxY, pad, width, height };
+}
+
+type GeometryLabeler = (x: number, y: number, text: unknown, anchor?: 'start' | 'middle') => void;
+
+function renderGeometryShape(shape: VizShape, key: string, label: GeometryLabeler,
+  dotRadius: number, labelOffset: number) {
+  if (shape.type === 'circle') {
+    const center = pointOf(shape.center);
+    const radius = Number(shape.radius);
+    if (!center || !Number.isFinite(radius) || radius <= 0) return null;
+    return <circle key={key} cx={center[0]} cy={center[1]} r={radius}
+      className={styles.surfaceGeometryStroke} />;
+  }
+  if (shape.type === 'segment') {
+    const from = pointOf(shape.from);
+    const to = pointOf(shape.to);
+    if (!from || !to) return null;
+    label((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, shape.label, 'middle');
+    return <line key={key} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
+      className={styles.surfaceGeometryStroke} />;
+  }
+  if (shape.type === 'polygon') {
+    const list = (Array.isArray(shape.points) ? shape.points : [])
+      .map(pointOf).filter((point): point is GeometryPoint => Boolean(point));
+    if (list.length < 3) return null;
+    return <polygon key={key} points={list.map((point) => point.join(',')).join(' ')}
+      className={styles.surfaceGeometryShape} />;
+  }
+  if (shape.type === 'point') {
+    const at = pointOf(shape.at);
+    if (!at) return null;
+    label(at[0] + labelOffset, at[1] + labelOffset * 0.4, shape.label);
+    return <circle key={key} cx={at[0]} cy={at[1]} r={dotRadius}
+      className={styles.surfaceGeometryDot} />;
+  }
+  return null;
+}
+
+function geometryAxes(left: number, right: number, bottom: number, top: number) {
+  return <>
     {bottom <= 0 && top >= 0 && <line x1={left} y1={0} x2={right} y2={0} className={styles.surfaceGeometryAxis} />}
     {left <= 0 && right >= 0 && <line x1={0} y1={bottom} x2={0} y2={top} className={styles.surfaceGeometryAxis} />}
   </>;
-  return <div ref={host} className={styles.surfaceGeometry} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined}>
-    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet">
+}
+
+function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
+  const t = useLanguage();
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    return installVisualizationMath(element);
+  }, [spec]);
+  const shapes = (Array.isArray(spec.payload.shapes) ? spec.payload.shapes : []) as VizShape[];
+  const points = geometryPoints(shapes);
+  if (!points.length) {
+    return <Text size="sm" c="dimmed">{t({ en: 'This figure has no shapes to draw.', zh: '该图形没有可绘制的元素。' })}</Text>;
+  }
+  const { minX, maxX, minY, maxY, pad, width, height } = geometryBounds(points);
+  /* Data space has y up; SVG has y down. The viewBox flips it once. */
+  const viewBox = `${minX - pad} ${-(maxY + pad)} ${width} ${height}`;
+  /* SVG text sizes are user units, so scale them to the drawing instead of
+    pinning a px value that would dwarf a small plot. */
+  const fontSize = Math.min(width, height) * 0.05;
+  const dotRadius = fontSize * 0.22;
+  const labelOffset = fontSize * 0.5;
+  const labels: GeometryLabel[] = [];
+  const label: GeometryLabeler = (x, y, text, anchor = 'start') => {
+    const clean = truncateLabel(text, 20);
+    if (clean) labels.push({ key: `${x}-${y}-${clean}`, x, y, text: clean, anchor });
+  };
+  const shapeKeys = stableContentKeys(shapes, 'geometry-shape');
+  const shapesRendered = shapes.map((shape, index) =>
+    renderGeometryShape(shape, shapeKeys[index], label, dotRadius, labelOffset));
+  /* The legacy renderer drew the coordinate axes through the origin when it
+    fell inside the plot; the frame keeps the shape labels readable as
+    coordinates instead of an abstract scatter. */
+  const axes = geometryAxes(minX - pad, maxX + pad, minY - pad, maxY + pad);
+  const accessibleName = spec.accessibilitySummary || spec.title || t({ en: 'Geometry figure', zh: '几何图形' });
+  const labelKeys = stableContentKeys(labels, 'geometry-label');
+  return <div ref={host} className={styles.surfaceGeometry}>
+    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={accessibleName}>
+      <title>{accessibleName}</title>
       <g transform="scale(1,-1)">{axes}{shapesRendered}</g>
-      {labels.map((item) => <text key={item.key} x={item.x} y={-item.y} textAnchor={item.anchor}
+      {labels.map((item, index) => <text key={labelKeys[index]} x={item.x} y={-item.y} textAnchor={item.anchor}
         fontSize={fontSize} className={styles.surfaceGeometryLabel}>{item.text}</text>)}
     </svg>
   </div>;
@@ -536,7 +651,151 @@ function csvCell(value: string) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Props) {
+const INLINE_EXPORT_PROPS = [
+  'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'fill-opacity', 'font-size', 'font-weight',
+] as const;
+
+function inlineSvgExportStyles(svg: SVGSVGElement, copy: SVGSVGElement) {
+  const selector = 'path, line, circle, polygon, polyline, text, rect';
+  const rendered = svg.querySelectorAll(selector);
+  copy.querySelectorAll(selector).forEach((element, index) => {
+    const style = getComputedStyle(rendered[index]);
+    for (const key of INLINE_EXPORT_PROPS) {
+      const value = style.getPropertyValue(key);
+      if (value && !value.includes('url(')) element.setAttribute(key, value);
+    }
+  });
+}
+
+function exportSvgFigure(content: HTMLElement, kind: VisualizationRendererKind, name: string) {
+  const svg = content.querySelector('svg');
+  if (!svg) return false;
+  const copy = svg.cloneNode(true) as SVGSVGElement;
+  copy.setAttribute('color', getComputedStyle(svg).color);
+  if (kind !== 'echarts' && kind !== 'mermaid') inlineSvgExportStyles(svg, copy);
+  downloadFigure(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }), name, 'svg');
+  return true;
+}
+
+function exportCanvasFigure(content: HTMLElement, name: string, onFailure: () => void) {
+  const canvas = content.querySelector('canvas');
+  if (!canvas) { onFailure(); return; }
+  try {
+    canvas.dispatchEvent(new Event('socrates-capture-figure'));
+    canvas.toBlob((blob) => {
+      if (blob) downloadFigure(blob, name, 'png');
+      else onFailure();
+    });
+  } catch { onFailure(); }
+}
+
+type VisualizationBodyOptions = Readonly<{
+  kind: VisualizationRendererKind;
+  spec: VizSpec;
+  inDialog: boolean;
+  chartHeight?: number;
+  onFailure?: () => void;
+  engineFallback: ReactNode;
+}>;
+
+function visualizationBody({
+  kind, spec, inDialog, chartHeight, onFailure, engineFallback,
+}: VisualizationBodyOptions): ReactNode {
+  if (kind === 'echarts') {
+    return <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={onFailure} />;
+  }
+  if (kind === 'mermaid') return <Diagram spec={spec} />;
+  if (kind === 'extension') return <SandboxedArt spec={spec} />;
+  if (spec.template === 'geometry') return <Geometry spec={spec} />;
+  if (kind === 'plotly') return <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>;
+  if (kind === 'three') return <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>;
+  if (kind === 'geogebra') return <Suspense fallback={engineFallback}><GeoConstruction spec={spec} /></Suspense>;
+  if (kind === 'tldraw') return <Suspense fallback={engineFallback}><Whiteboard spec={spec} /></Suspense>;
+  if (kind === 'semantic') return <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>;
+  return null;
+}
+
+function FigureActions({ canShowData, canExport, useActions, showData, onToggleData, onReset, onExport, onExpand }: Readonly<{
+  canShowData: boolean;
+  canExport: boolean;
+  useActions: boolean;
+  showData: boolean;
+  onToggleData: () => void;
+  onReset: () => void;
+  onExport: () => void;
+  onExpand: () => void;
+}>) {
+  const t = useLanguage();
+  return <div className={styles.figureUtilities}>
+    {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
+      className={styles.figureDataButton} leftSection={<DataIcon size={15} aria-hidden />}
+      onClick={onToggleData}>
+      {t({ en: 'Data', zh: '数据' })}
+    </Button>}
+    {useActions && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
+      title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={onReset}><ReloadIcon size={16} aria-hidden /></IconButton>}
+    {canExport && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Download figure', zh: '下载图形' })}
+      title={t({ en: 'Download figure', zh: '下载图形' })} onClick={onExport}><DownloadIcon size={16} aria-hidden /></IconButton>}
+    <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
+      title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={onExpand}><ExpandIcon size={16} aria-hidden /></IconButton>
+  </div>;
+}
+
+function FigureFailure({ exportFailed, chartFailed, onReset, onRepair }: Readonly<{
+  exportFailed: boolean;
+  chartFailed: boolean;
+  onReset: () => void;
+  onRepair: () => void;
+}>) {
+  const t = useLanguage();
+  if (chartFailed) {
+    return <output className={styles.figureStatusRow}>
+      <Text component="span" size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>
+      <Button size="compact-xs" variant="subtle" onClick={onReset}>
+        {t({ en: 'Retry', zh: '重试' })}
+      </Button>
+      <Button size="compact-xs" variant="subtle" onClick={onRepair}>
+        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+      </Button>
+    </output>;
+  }
+  if (exportFailed) {
+    return <output className={styles.figureStatus}>
+      <Text component="span" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>
+    </output>;
+  }
+  return null;
+}
+
+function FigureDataSection({ data, name }: Readonly<{ data: FigureData; name: string }>) {
+  const t = useLanguage();
+  const headingKeys = stableContentKeys(data.headings, 'heading');
+  const rows = data.rows.slice(0, 100);
+  const rowKeys = stableContentKeys(rows, 'row');
+  const downloadCsv = () => {
+    const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
+  };
+  return <div className={styles.figureData}>
+    <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}
+      aria-label={t({ en: 'Figure data', zh: '图形数据' })}>
+      <Table.Thead><Table.Tr>{data.headings.map((label, index) =>
+        <Table.Th key={headingKeys[index]} scope="col">{label}</Table.Th>)}</Table.Tr></Table.Thead>
+      <Table.Tbody>{rows.map((row, index) => {
+        const cellKeys = stableContentKeys(row, 'cell');
+        return <Table.Tr key={rowKeys[index]}>
+          {row.map((cell, column) => <Table.Td key={cellKeys[column]}>{cell || '–'}</Table.Td>)}
+        </Table.Tr>;
+      })}</Table.Tbody>
+    </Table></div>
+    <Group justify="space-between" gap={6}>
+      {data.rows.length > 100 && <Text size="xs" c="dimmed">{t({ en: 'Showing the first 100 rows.', zh: '显示前 100 行。' })}</Text>}
+      <Button size="compact-xs" variant="subtle" onClick={downloadCsv}>{t({ en: 'Download CSV', zh: '下载 CSV' })}</Button>
+    </Group>
+  </div>;
+}
+
+export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Readonly<Props>) {
   const t = useLanguage();
   const stage = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -568,97 +827,39 @@ export default function Visualization({ template, title, payload, caption, acces
   const canShowData = hasChartData(spec) || Boolean(spec.payload.items?.length);
   const canExport = kind === 'echarts' || kind === 'mermaid' || kind === 'three' || kind === 'geogebra' || spec.template === 'geometry';
   const useActions = kind !== 'extension' && kind !== 'tldraw';
-  const body = (inDialog = false) => kind === 'echarts' ? <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={inDialog ? undefined : handleFailure} />
-    : kind === 'mermaid' ? <Diagram spec={spec} />
-      : kind === 'extension' ? <SandboxedArt spec={spec} />
-        : kind === 'plotly' ? <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>
-          : kind === 'three' ? <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>
-            : kind === 'geogebra' ? <Suspense fallback={engineFallback}><GeoConstruction spec={spec} /></Suspense>
-              : kind === 'tldraw' ? <Suspense fallback={engineFallback}><Whiteboard spec={spec} /></Suspense>
-                : spec.template === 'geometry' ? <Geometry spec={spec} />
-                  : kind === 'semantic' ? <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>
-                    : null;
+  const body = (inDialog = false) => visualizationBody({
+    kind, spec, inDialog, chartHeight,
+    onFailure: inDialog ? undefined : handleFailure,
+    engineFallback,
+  });
   const name = spec.title || t({ en: 'Figure', zh: '图形' });
   const exportImage = () => {
     const content = stage.current;
     if (!content) return;
     setExportFailed(false);
-    const svg = content.querySelector('svg');
-    if (svg) {
-      const copy = svg.cloneNode(true) as SVGSVGElement;
-      copy.setAttribute('color', getComputedStyle(svg).color);
-      if (kind !== 'echarts' && kind !== 'mermaid') {
-        const rendered = svg.querySelectorAll('path, line, circle, polygon, polyline, text, rect');
-        copy.querySelectorAll('path, line, circle, polygon, polyline, text, rect').forEach((element, index) => {
-          const style = getComputedStyle(rendered[index]);
-          for (const key of ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'fill-opacity', 'font-size', 'font-weight']) {
-            const value = style.getPropertyValue(key);
-            if (value && !value.includes('url(')) element.setAttribute(key, value);
-          }
-        });
-      }
-      downloadFigure(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }), name, 'svg');
-      return;
-    }
-    const canvas = content.querySelector('canvas');
-    if (!canvas) { setExportFailed(true); return; }
-    try {
-      canvas.dispatchEvent(new Event('socrates-capture-figure'));
-      canvas.toBlob((blob) => {
-        if (blob) downloadFigure(blob, name, 'png');
-        else setExportFailed(true);
-      });
-    } catch { setExportFailed(true); }
+    if (exportSvgFigure(content, kind, name)) return;
+    exportCanvasFigure(content, name, () => setExportFailed(true));
   };
   const reset = () => { setRevision((value) => value + 1); setExportFailed(false); setChartFailed(false); };
   const repair = () => dispatchPrompt(t({
     en: `The Visualization card "${spec.title || spec.template}" (${spec.template}) failed to render. Regenerate it with valid, complete data for that template.`,
     zh: `可视化卡片「${spec.title || spec.template}」（${spec.template}）渲染失败。请用该模板所需的完整有效数据重新生成。`,
   }));
-  return <FigureCard title={showTitle || spec.title !== title ? spec.title : undefined}
-    label={spec.title} caption={spec.caption ? <RichText text={spec.caption} /> : undefined}
-    actions={(useActions || spec.template === 'svg_illustration') && <div className={styles.figureUtilities}>
-      {canShowData && <Button size="compact-xs" variant="subtle" aria-pressed={showData}
-        className={styles.figureDataButton} leftSection={<DataIcon size={15} aria-hidden />}
-        onClick={() => setShowData((value) => !value)}>
-        {t({ en: 'Data', zh: '数据' })}
-      </Button>}
-      {useActions && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Reset figure', zh: '重置图形' })}
-        title={t({ en: 'Reset figure', zh: '重置图形' })} onClick={reset}><ReloadIcon size={16} aria-hidden /></IconButton>}
-      {canExport && <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Download figure', zh: '下载图形' })}
-        title={t({ en: 'Download figure', zh: '下载图形' })} onClick={exportImage}><DownloadIcon size={16} aria-hidden /></IconButton>}
-      <IconButton compact className={styles.vizIconButton} aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
-        title={t({ en: 'Expand figure', zh: '放大图形' })} onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
-    </div>}>
+  const cardTitle = showTitle || spec.title !== title ? spec.title : undefined;
+  const captionContent = spec.caption ? <RichText text={spec.caption} /> : undefined;
+  const showActions = useActions || spec.template === 'svg_illustration';
+  const toggleData = () => setShowData((value) => !value);
+  const expand = () => setExpanded(true);
+  return <FigureCard title={cardTitle}
+    label={spec.title} caption={captionContent}
+    actions={showActions && <FigureActions canShowData={canShowData} canExport={canExport}
+      useActions={useActions} showData={showData} onToggleData={toggleData} onReset={reset}
+      onExport={exportImage} onExpand={expand} />}>
     <div ref={stage}><Fragment key={revision}>{body()}</Fragment></div>
     {expanded && <Modal opened onClose={() => setExpanded(false)} size="min(88rem, 96vw)" title={name}>
       <div className={styles.figureExpanded}>{body(true)}</div>
     </Modal>}
-    {exportFailed && <Text role="status" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>}
-    {chartFailed && <Group gap={6} role="status">
-      <Text size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>
-      <Button size="compact-xs" variant="subtle" onClick={reset}>
-        {t({ en: 'Retry', zh: '重试' })}
-      </Button>
-      <Button size="compact-xs" variant="subtle" onClick={repair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </Button>
-    </Group>}
-    {showData && data && <div className={styles.figureData}>
-      <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}
-        aria-label={t({ en: 'Figure data', zh: '图形数据' })}>
-        <Table.Thead><Table.Tr>{data.headings.map((label, index) => <Table.Th key={index} scope="col">{label}</Table.Th>)}</Table.Tr></Table.Thead>
-        <Table.Tbody>{data.rows.slice(0, 100).map((row, index) => <Table.Tr key={index}>
-          {row.map((cell, column) => <Table.Td key={column}>{cell || '–'}</Table.Td>)}
-        </Table.Tr>)}</Table.Tbody>
-      </Table></div>
-      <Group justify="space-between" gap={6}>
-        {data.rows.length > 100 && <Text size="xs" c="dimmed">{t({ en: 'Showing the first 100 rows.', zh: '显示前 100 行。' })}</Text>}
-        <Button size="compact-xs" variant="subtle" onClick={() => {
-          const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
-          downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
-        }}>{t({ en: 'Download CSV', zh: '下载 CSV' })}</Button>
-      </Group>
-    </div>}
+    <FigureFailure exportFailed={exportFailed} chartFailed={chartFailed} onReset={reset} onRepair={repair} />
+    {showData && data && <FigureDataSection data={data} name={name} />}
   </FigureCard>;
 }

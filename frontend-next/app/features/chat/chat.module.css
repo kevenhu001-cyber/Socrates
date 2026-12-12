@@ -1314,7 +1314,6 @@
     opacity: 1;
     transform: scale(1);
   }
-  .mobileSettingsTrigger > span { background: var(--sc-phone-control); }
   .dictationButton:not([aria-pressed='true']) { --button-icon-size: 20px; }
   /* Dictation leaves a fixed slot on desktop so options never reflow; on the
      phone a missing control must not reserve space at all. */
@@ -1342,6 +1341,7 @@
   }
   .mobileSettingsTrigger > span {
     min-height: 36px;
+    background: var(--sc-phone-control);
     padding-inline: .7rem;
     overflow: hidden;
     font-size: .875rem;
@@ -1419,10 +1419,6 @@
 }
 .expandedCode { max-height: 70dvh; overflow: auto; white-space: pre; }
 
-:global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
-  --sc-code: var(--sc-float);
-}
-
 :global([data-mantine-color-scheme='light']) :is(.markdown, .expandedCode) {
   --sc-code-keyword: #8839b3;
   --sc-code-string: #176638;
@@ -1430,6 +1426,7 @@
   --sc-code-title: #005e9a;
 }
 :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
+  --sc-code: var(--sc-float);
   --sc-code-keyword: #cf78df;
   --sc-code-string: #8bc78e;
   --sc-code-number: #d99a5c;
@@ -1680,6 +1677,7 @@
 .markdown .surface :where(p:not([data-rich-text] p)) { margin-block: 0; }
 
 .inlineSurfacePending {
+  display: block;
   margin-block: 1em;
   color: var(--sc-dimmed);
   font-size: .8125rem;
@@ -2310,8 +2308,6 @@
   border-radius: 12px;
 }
 
-.surfaceUnsupported { font-size: .8125rem; }
-
 /* Learning cards: one hairline card per node — the single framed thing in a
    surface, because a quiz or flashcard is a bounded exercise rather than
    prose. The kind reads as a small dimmed label, not a pill. Bodies reuse
@@ -2916,6 +2912,19 @@
 .figureDataButton[aria-pressed='true'] { background: var(--sc-active); color: var(--sc-text); }
 @media (max-width: 47.999em), (pointer: coarse) {
   .figureDataButton { min-block-size: var(--sc-control); }
+}
+
+.figureStatus {
+  display: block;
+  margin-block-start: 6px;
+}
+
+.figureStatusRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 6px;
 }
 
 .figureData {

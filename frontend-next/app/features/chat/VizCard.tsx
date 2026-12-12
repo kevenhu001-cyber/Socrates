@@ -44,7 +44,7 @@ function plotRange(raw: string): number {
   const multiple = /^(-?[0-9.]+)\s*\*\s*pi$/.exec(text);
   if (multiple) return Number.parseFloat(multiple[1]) * Math.PI;
   const value = Number.parseFloat(text);
-  return Number.isFinite(value) ? value : 0;
+  return Number.isFinite(value) ? value : Number.NaN;
 }
 
 /** `sin(x) from -2*pi to 2*pi color = #2563eb width = 2` */
@@ -55,7 +55,7 @@ export function parsePlotSpec(spec: string): PlotSpec {
   let xMin = -10;
   let xMax = 10;
   if (!source) return { expr: '', xMin, xMax, color, width, error: 'empty plot spec' };
-  const colorMatch = /\scolor\s*=\s*([a-zA-Z#][a-zA-Z0-9#(),.%-]*)/i.exec(source);
+  const colorMatch = /\scolor\s*=\s*([a-z#][a-z0-9#(),.%]*)/i.exec(source);
   if (colorMatch) {
     color = colorMatch[1].trim();
     source = source.replace(colorMatch[0], '');
@@ -65,17 +65,21 @@ export function parsePlotSpec(spec: string): PlotSpec {
     width = Number.parseFloat(widthMatch[1]) || width;
     source = source.replace(widthMatch[0], '');
   }
-  const rangeMatch = /\sfrom\s+(-?[0-9.]+(?:\s*\*\s*pi)?|pi|-pi|e|-e)\s+to\s+(-?[0-9.]+(?:\s*\*\s*pi)?|pi|-pi|e|-e)/i.exec(source);
+  const rangeMatch = /\sfrom\s+(.+?)\s+to\s+(.+)$/i.exec(source);
   if (rangeMatch) {
-    xMin = plotRange(rangeMatch[1]);
-    xMax = plotRange(rangeMatch[2]);
-    source = source.replace(rangeMatch[0], '');
+    const minimum = plotRange(rangeMatch[1]);
+    const maximum = plotRange(rangeMatch[2]);
+    if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
+      xMin = minimum;
+      xMax = maximum;
+      source = source.replace(rangeMatch[0], '');
+    }
   }
   return { expr: source.trim(), xMin, xMax, color, width, error: null };
 }
 
 function jsonForScript(value: unknown): string {
-  return JSON.stringify(value).replace(/</g, '\\u003c');
+  return JSON.stringify(value).replaceAll('<', String.raw`\u003c`);
 }
 
 /* The frame is its own document: `background: transparent` still paints the
@@ -227,7 +231,7 @@ const LABELS: Record<string, { en: string; zh: string }> = {
   mermaid: { en: 'Mermaid diagram', zh: 'Mermaid 图表' },
 };
 
-function VizPending({ inline = false }: { inline?: boolean }) {
+function VizPending({ inline = false }: Readonly<{ inline?: boolean }>) {
   const t = useLanguage();
   return <FigureStatus className={inline ? undefined : styles.vizPending}>
     {t({ en: 'Rendering…', zh: '正在渲染…' })}
@@ -236,9 +240,9 @@ function VizPending({ inline = false }: { inline?: boolean }) {
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
 
-function SandboxedPreview({ doc, language, title, expanded = false, onShowSource, onRepair }: {
+function SandboxedPreview({ doc, language, title, expanded = false, onShowSource, onRepair }: Readonly<{
   doc: string; language: string; title: string; expanded?: boolean; onShowSource: () => void; onRepair: () => void;
-}) {
+}>) {
   const t = useLanguage();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [height, setHeight] = useState(language === 'plot' ? 380 : MIN_HEIGHT);
@@ -247,7 +251,7 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
     setState('loading');
     if (parked) return;
     const onMessage = (event: MessageEvent) => {
-      if (!frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
+      if (event.origin !== 'null' || !frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
       const data = event.data as { type?: string; height?: number } | null;
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
       if (!expanded && language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
@@ -284,7 +288,7 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
   </div>;
 }
 
-export default function VizCard({ language, source }: { language: string; source: string }) {
+export default function VizCard({ language, source }: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
   const [tick, setTick] = useState(0);
@@ -304,16 +308,29 @@ export default function VizCard({ language, source }: { language: string; source
   const sourceLabel = t({ en: 'Source', zh: '源码' });
   const reload = t({ en: 'Reload', zh: '重新加载' });
   const expand = t({ en: 'Expand', zh: '展开' });
-  const copyLabel = status === 'copied' ? t({ en: 'Source copied', zh: '已复制源码' })
-    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
-      : t({ en: 'Copy source', zh: '复制源码' });
-  const CopyGlyph = status === 'copied' ? CheckIcon : status === 'failed' ? AlertIcon : CopyIcon;
+  let copyLabel = t({ en: 'Copy source', zh: '复制源码' });
+  if (status === 'copied') copyLabel = t({ en: 'Source copied', zh: '已复制源码' });
+  if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
+  let CopyGlyph = CopyIcon;
+  if (status === 'copied') CopyGlyph = CheckIcon;
+  if (status === 'failed') CopyGlyph = AlertIcon;
   const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} fill /></Suspense>;
   const repair = () => dispatchPrompt(t({
     en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
     zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
   }));
   const showPreviewSource = () => { setExpanded(false); setShowSource(true); };
+
+  let cardContent;
+  if (showSource) {
+    cardContent = <pre className={styles.vizSource} tabIndex={0} role="textbox" aria-readonly="true"
+      aria-label={sourceLabel}><code>{source}</code></pre>;
+  } else if (diagram) {
+    cardContent = <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>;
+  } else {
+    cardContent = <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
+      title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />;
+  }
 
   return <FigureCard title={title} language={language} actions={<div className={styles.vizActions}>
     <SegmentedControl pill size="sm" className={styles.vizTabs}
@@ -336,15 +353,12 @@ export default function VizCard({ language, source }: { language: string; source
         onClick={() => setExpanded(true)}><ExpandIcon size={16} aria-hidden /></IconButton>
     </div>
   </div>}>
-    <VisuallyHidden role="status">{status !== 'idle' ? copyLabel : ''}</VisuallyHidden>
+    <VisuallyHidden><output>{status !== 'idle' ? copyLabel : ''}</output></VisuallyHidden>
     <Modal opened={expanded} onClose={() => setExpanded(false)} size="xl" padding={0} title={title}>
       {diagram ? <div className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
         : <SandboxedPreview key={doc} expanded doc={doc} language={language} title={title}
           onShowSource={showPreviewSource} onRepair={repair} />}
     </Modal>
-    {showSource ? <pre className={styles.vizSource} tabIndex={0}><code>{source}</code></pre>
-      : diagram ? <div ref={diagramHost} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>
-        : <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
-          title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />}
+    {cardContent}
   </FigureCard>;
 }

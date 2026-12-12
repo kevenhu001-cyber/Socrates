@@ -49,7 +49,50 @@ function surfaceNodes(source: string): IntelligentUiNode[] {
   return parseIntelligentUiRecords(text);
 }
 
-function Unsupported({ node }: { node: IntelligentUiNode }) {
+function serializedKey(value: unknown, prefix: string) {
+  try {
+    const serialized = JSON.stringify(value);
+    if (serialized) return `${prefix}:${serialized}`;
+  } catch {
+    // Fall through to the type-tagged representation below.
+  }
+  return `${prefix}:${typeof value}`;
+}
+
+/** Content-derived keys move with the row they describe; an occurrence suffix
+ *  only disambiguates rows that are indistinguishable to the renderer. */
+function stableContentKeys(values: readonly unknown[], prefix: string) {
+  const seen = new Map<string, number>();
+  return values.map((value) => {
+    const base = serializedKey(value, prefix);
+    const occurrence = seen.get(base) ?? 0;
+    seen.set(base, occurrence + 1);
+    return occurrence ? `${base}#${occurrence}` : base;
+  });
+}
+
+function explicitKey(value: unknown, fallback: string) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
+}
+
+function metricTrend(nodeTrend: unknown, delta: string) {
+  if (typeof nodeTrend === 'string') return nodeTrend;
+  return delta.startsWith('-') ? 'down' : 'up';
+}
+
+function metricTrendColor(trend: string) {
+  if (trend === 'down') return 'red';
+  if (trend === 'flat') return 'dimmed';
+  return 'teal';
+}
+
+function metricTrendGlyph(trend: string) {
+  if (trend === 'down') return '↓';
+  if (trend === 'flat') return '→';
+  return '↑';
+}
+
+function Unsupported({ node }: Readonly<{ node: IntelligentUiNode }>) {
   const t = useLanguage();
   return <Box className={styles.surfaceUnsupported} role="note">
     {t({
@@ -59,30 +102,30 @@ function Unsupported({ node }: { node: IntelligentUiNode }) {
   </Box>;
 }
 
-function SurfaceText({ text }: { text: string }) {
+function SurfaceText({ text }: Readonly<{ text: string }>) {
   /* Surface prose is plain text with optional $$…$$ display math; the markdown
      renderer owns the formatting, so a paragraph node stays a paragraph. */
   return <div className={styles.surfaceText}><RichText text={text} /></div>;
 }
 
-function Metric({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function Metric({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const label = asText(resolve(node.label, context));
   const value = asText(resolve(node.value, context));
   const prefix = asText(resolve(node.prefix, context));
   const suffix = asText(resolve(node.suffix, context));
   const delta = asText(resolve(node.delta, context));
-  const trend = typeof node.trend === 'string' ? node.trend : delta.startsWith('-') ? 'down' : 'up';
+  const trend = metricTrend(node.trend, delta);
   return <Box className={styles.surfaceMetric}>
     {label && <Text className={styles.surfaceMetricLabel}><RichText inline text={label} /></Text>}
     <Text className={styles.surfaceMetricValue}
       data-highlight={node.highlight === true || undefined}><RichText inline text={prefix + value + suffix} /></Text>
-    {delta && <Text size="xs" c={trend === 'down' ? 'red' : trend === 'flat' ? 'dimmed' : 'teal'}>
-      {trend === 'down' ? '↓' : trend === 'flat' ? '→' : '↑'} {delta}
+    {delta && <Text size="xs" c={metricTrendColor(trend)}>
+      {metricTrendGlyph(trend)} {delta}
     </Text>}
   </Box>;
 }
 
-function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function MarkdownSafeTable({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const columns = Array.isArray(node.columns) ? node.columns.slice(0, 8) : [];
   const rows = Array.isArray(node.rows) ? node.rows.slice(0, 24) : [];
@@ -99,7 +142,8 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
   /* Hairline row rules only: no outer box, no zebra stripes. A purely
      numeric cell past the first column reads as a number, so it aligns to
      the end edge in tabular figures instead of starting ragged. */
-  const numericCell = (value: string) => /^-?[\d][\d.,]*%?$/.test(value.trim());
+  const numericCell = (value: string) => /^-?\d[\d.,]*%?$/.test(value.trim());
+  const rowKeys = stableContentKeys(rows, `${node.id}-row`);
   return <div className={styles.surfaceTableWrap}>
     <Table className={styles.surfaceTable}>
       <Table.Thead><Table.Tr>
@@ -108,7 +152,7 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
       <Table.Tbody>
         {rows.map((row, rowIndex) => {
           const record = isRecord(row) ? row : {};
-          return <Table.Tr key={`row-${rowIndex}`}>
+          return <Table.Tr key={rowKeys[rowIndex]}>
             {normalized.map((column, columnIndex) => {
               const value = asText(resolve(record[column.key], context));
               return <Table.Td key={column.key}
@@ -129,6 +173,17 @@ function MarkdownSafeTable({ node, context }: { node: IntelligentUiNode; context
    state so the chart, its annotations and the readouts move together — the
    composition a model emits is the widget, not a picture of one. Strings
    without a matching state key pass through untouched. */
+function expressionReplacement(bound: unknown, whole: string) {
+  if (bound == null) return whole;
+  if (typeof bound === 'string') return bound;
+  if (typeof bound === 'number' || typeof bound === 'boolean' || typeof bound === 'bigint') return String(bound);
+  try {
+    return JSON.stringify(bound) ?? whole;
+  } catch {
+    return whole;
+  }
+}
+
 function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
   if (Array.isArray(value)) return value.map((item) => resolvePayloadValue(item, context));
   if (isRecord(value)) {
@@ -143,22 +198,56 @@ function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
   if (typeof value === 'string' && value.includes('{')) {
     return value.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key: string) => {
       const bound = context.state[key];
-      return bound == null ? whole : String(bound);
+      return expressionReplacement(bound, whole);
     });
   }
   return value;
 }
 
+function visualizationTemplate(node: IntelligentUiNode, shorthand: boolean) {
+  if (shorthand) return node.kind === 'line' ? 'line' : 'bar';
+  if (typeof node.template === 'string') return node.template;
+  return typeof node.kind === 'string' ? node.kind : '';
+}
+
+function pointEntries(points: readonly unknown[], context: RenderContext) {
+  return points.slice(0, 50).flatMap((point, index) => {
+    if (!isRecord(point)) return [];
+    const value = asNumber(resolve(point.value, context), Number.NaN);
+    if (!Number.isFinite(value)) return [];
+    return [{ label: asText(resolve(point.label, context)) || String(index + 1), value }];
+  });
+}
+
+function visualizationPayload(rawPayload: Record<string, unknown> | null,
+  points: readonly unknown[] | null, context: RenderContext) {
+  if (points) {
+    const entries = pointEntries(points, context);
+    return {
+      categories: entries.map(({ label }) => label),
+      series: entries.length ? [{ data: entries.map(({ value }) => value) }] : [],
+    };
+  }
+  if (!rawPayload) return null;
+  const resolved = resolvePayloadValue(rawPayload, context);
+  return isRecord(resolved) ? resolved : null;
+}
+
+function visualizationSummary(node: IntelligentUiNode, shorthand: boolean, title: string, caption: string) {
+  if (typeof node.accessibilitySummary === 'string') return node.accessibilitySummary;
+  if (typeof node.summary === 'string') return node.summary;
+  if (!shorthand) return undefined;
+  return title || caption || undefined;
+}
+
 /** `visualization` and `chart` both resolve into the shared native engine
  *  contract; legacy points are translated rather than drawn by a second
  *  renderer. */
-function VisualizationNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function VisualizationNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const title = asText(resolve(node.title, context));
   const caption = asText(resolve(node.caption, context));
   const shorthand = node.type === 'chart' && !(typeof node.template === 'string' && isRecord(node.payload));
-  const template = shorthand ? (node.kind === 'line' ? 'line' : 'bar')
-    : typeof node.template === 'string' ? node.template
-      : typeof node.kind === 'string' ? node.kind : '';
+  const template = visualizationTemplate(node, shorthand);
   const rawPayload = !shorthand && isRecord(node.payload) ? node.payload : null;
   const points = shorthand && Array.isArray(node.points) ? node.points : null;
   /* Resolve both old points and structured data into the same engine contract. */
@@ -166,48 +255,39 @@ function VisualizationNode({ node, context }: { node: IntelligentUiNode; context
     () => JSON.stringify([rawPayload, points, context.state]),
     [rawPayload, points, context.state],
   );
-  const payload = useMemo(() => {
-    if (points) {
-      const entries = points.slice(0, 50).flatMap((point, index) => {
-        if (!isRecord(point)) return [];
-        const value = asNumber(resolve(point.value, context), Number.NaN);
-        return Number.isFinite(value)
-          ? [{ label: asText(resolve(point.label, context)) || String(index + 1), value }]
-          : [];
-      });
-      return { categories: entries.map(({ label }) => label),
-        series: entries.length ? [{ data: entries.map(({ value }) => value) }] : [] };
-    }
-    if (!rawPayload) return null;
-    const resolved = resolvePayloadValue(rawPayload, context);
-    return isRecord(resolved) ? resolved : null;
+  const payload = useMemo(
+    () => visualizationPayload(rawPayload, points, context),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- payloadKey captures payload+state by value
-  }, [payloadKey]);
+    [payloadKey],
+  );
   if (!template || !payload) return null;
-  const summary = typeof node.accessibilitySummary === 'string' ? node.accessibilitySummary
-    : typeof node.summary === 'string' ? node.summary : undefined;
   /* A figure nested in a panel that already carries the same title would
-     print it twice; identical titles collapse to the panel's, anything else
-     keeps its own heading. The region stays labelled either way. */
+    print it twice; identical titles collapse to the panel's, anything else
+    keeps its own heading. The region stays labelled either way. */
   const parent = node.parent ? context.nodesById.get(node.parent) : undefined;
   const showTitle = parent?.type !== 'panel' || title !== asText(resolve(parent.title, context));
   return <Visualization template={template} title={title} payload={payload} showTitle={showTitle}
-    caption={caption || undefined} accessibilitySummary={summary || (shorthand ? title || caption || undefined : undefined)} />;
+    caption={caption || undefined} accessibilitySummary={visualizationSummary(node, shorthand, title, caption)} />;
 }
 
-function Steps({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function stepStatus(value: unknown, index: number, current: number) {
+  if (typeof value === 'string') return value.toLowerCase();
+  if (index < current) return 'completed';
+  return index === current ? 'current' : 'upcoming';
+}
+
+function Steps({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const bind = typeof node.bind === 'string' ? node.bind : '';
   const current = Math.max(0, Math.round(asNumber(resolve(node.current, context), 0)));
   const items = Array.isArray(node.items) ? node.items.filter(isRecord) : [];
   if (!items.length) return null;
+  const fallbackKeys = stableContentKeys(items, `${node.id}-step`);
   return <ol className={styles.surfaceSteps}>
     {items.map((item, index) => {
       const title = asText(resolve(item.title ?? item.label, context)) || `Step ${index + 1}`;
       const description = asText(resolve(item.description ?? item.detail, context));
-      const status = typeof item.status === 'string'
-        ? item.status.toLowerCase()
-        : index < current ? 'completed' : index === current ? 'current' : 'upcoming';
-      return <li key={String(item.id ?? index)} data-status={status}>
+      const status = stepStatus(item.status, index, current);
+      return <li key={explicitKey(item.id, fallbackKeys[index])} data-status={status}>
         <button type="button" disabled={!bind} onClick={() => bind && setBoundValue(context, bind, index)}>
           <span className={styles.surfaceStepIndex}>{status === 'completed' ? '✓' : index + 1}</span>
           <span>
@@ -220,16 +300,18 @@ function Steps({ node, context }: { node: IntelligentUiNode; context: RenderCont
   </ol>;
 }
 
-function Accordion({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
-  const items = (Array.isArray(node.items) ? node.items.filter(isRecord) : []).map((item, index) => ({
-    id: String(item.id ?? index),
+function Accordion({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+  const rawItems = Array.isArray(node.items) ? node.items.filter(isRecord) : [];
+  const fallbackKeys = stableContentKeys(rawItems, `${node.id}-section`);
+  const items = rawItems.map((item, index) => ({
+    id: explicitKey(item.id, fallbackKeys[index]),
     title: asText(resolve(item.title ?? item.label, context)) || `Section ${index + 1}`,
     content: asText(resolve(item.content ?? item.text ?? item.description, context)),
     open: Boolean(item.defaultOpen ?? item.open ?? index === 0),
   }));
   if (!items.length) return null;
   /* Native details keep their open state across surface state changes, so a
-     slider drag never snaps a disclosure the reader opened shut. */
+    slider drag never snaps a disclosure the reader opened shut. */
   return <div className={styles.surfaceAccordion}>
     {items.map((item) => <details key={item.id} className={styles.surfaceAccordionItem} open={item.open}>
       <summary><RichText inline text={item.title} /></summary>
@@ -238,7 +320,7 @@ function Accordion({ node, context }: { node: IntelligentUiNode; context: Render
   </div>;
 }
 
-function ImageNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function ImageNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const src = asText(resolve(node.src ?? node.url, context));
   const alt = asText(resolve(node.alt ?? node.imageAlt, context));
   const caption = asText(resolve(node.caption, context));
@@ -268,7 +350,7 @@ function normalizedTabs(node: IntelligentUiNode, context: RenderContext): TabIte
   return tabs;
 }
 
-function TabsNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function TabsNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const tabs = normalizedTabs(node, context);
   const [localTab, setLocalTab] = useState(() => tabs[0]?.id || '');
@@ -330,7 +412,13 @@ function safeExternalUrl(value: unknown): string | undefined {
   }
 }
 
-function EntityNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function previewImageLabel(imageAlt: string, t: ReturnType<typeof useLanguage>) {
+  const en = imageAlt ? `Preview image: ${imageAlt}` : 'Preview image';
+  const zh = imageAlt ? `预览图片：${imageAlt}` : '预览图片';
+  return t({ en, zh });
+}
+
+function EntityNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const [imageOpen, setImageOpen] = useState(false);
   const title = asText(resolve(node.title, context));
@@ -346,7 +434,7 @@ function EntityNode({ node, context }: { node: IntelligentUiNode; context: Rende
   return <article className={styles.surfaceEntity}>
     {imageUrl && <>
       <button type="button" className={styles.surfaceEntityImageButton}
-        aria-label={t({ en: `Preview image${imageAlt ? `: ${imageAlt}` : ''}`, zh: `预览图片${imageAlt ? `：${imageAlt}` : ''}` })}
+        aria-label={previewImageLabel(imageAlt, t)}
         onClick={() => setImageOpen(true)}>
         <img src={imageUrl} alt={imageAlt} loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
       </button>
@@ -399,13 +487,13 @@ function galleryImages(node: IntelligentUiNode, context: RenderContext): Gallery
   return images;
 }
 
-function GalleryTile({ image, index, onOpen }: { image: GalleryImage; index: number; onOpen(): void }) {
+function GalleryTile({ image, index, onOpen }: Readonly<{ image: GalleryImage; index: number; onOpen(): void }>) {
   const t = useLanguage();
   const [failed, setFailed] = useState(false);
   return <figure className={styles.surfaceGalleryItem}>
-    {failed ? <div className={styles.surfaceGalleryFailed} role="status">
+    {failed ? <output className={styles.surfaceGalleryFailed}>
       {t({ en: 'Image unavailable', zh: '图片不可用' })}
-    </div> : <button type="button" className={styles.surfaceGalleryButton}
+    </output> : <button type="button" className={styles.surfaceGalleryButton}
       aria-label={image.alt || t({ en: `Preview image ${index + 1}`, zh: `预览第 ${index + 1} 张图片` })}
       onClick={onOpen}>
       <img src={image.src} alt={image.alt} loading="lazy" decoding="async"
@@ -420,7 +508,7 @@ function GalleryTile({ image, index, onOpen }: { image: GalleryImage; index: num
   </figure>;
 }
 
-function ImageGalleryNode({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+function ImageGalleryNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const [selected, setSelected] = useState<number | null>(null);
   const images = galleryImages(node, context);
@@ -444,154 +532,219 @@ function ImageGalleryNode({ node, context }: { node: IntelligentUiNode; context:
   </section>;
 }
 
-function Node({ node, context }: { node: IntelligentUiNode; context: RenderContext }) {
+type NodeProps = Readonly<{ node: IntelligentUiNode; context: RenderContext }>;
+
+function renderChildren(nodes: readonly IntelligentUiNode[], context: RenderContext) {
+  return nodes.map((child) => <Node key={child.id} node={child} context={context} />);
+}
+
+/* A run of metrics is one stat strip across the column; stacking them
+   full-width turned every value into its own slab. Everything else
+   keeps its own row in document order. */
+function panelBlocks(kids: readonly IntelligentUiNode[], primary: readonly IntelligentUiNode[], context: RenderContext) {
+  const blocks: ReactNode[] = [];
+  let metricRun: IntelligentUiNode[] = [];
+  const flushMetrics = () => {
+    if (!metricRun.length) return;
+    const run = metricRun;
+    metricRun = [];
+    blocks.push(<div key={`metrics-${run[0].id}`} className={styles.surfaceMetricRow}>
+      {renderChildren(run, context)}
+    </div>);
+  };
+  for (const child of kids) {
+    if (primary.includes(child) || child.type === 'badge') continue;
+    if (child.type === 'metric') { metricRun.push(child); continue; }
+    flushMetrics();
+    blocks.push(<Node key={child.id} node={child} context={context} />);
+  }
+  flushMetrics();
+  return blocks;
+}
+
+function PanelNode({ node, context }: NodeProps) {
+  const kids = context.children.get(node.id) || [];
+  const title = asText(resolve(node.title, context));
+  const description = asText(resolve(node.description, context));
+  const primary = kids.filter((child) => child.type === 'button');
+  /* A badge child is the panel's live readout chip: it belongs in the
+     head row opposite the title (the "Q = 5.0" slot), not as a body row.
+     A panel carrying a chart is a widget card — its title belongs inside
+     the card even at the surface root, where a plain panel's title would
+     only repeat the tool row's label. */
+  const badges = kids.filter((child) => child.type === 'badge');
+  const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
+  const showHeadTitles = Boolean(title || description)
+    && (node.id !== context.surfaceRootId || hasViz);
+  const className = hasViz ? `${styles.surfacePanel} ${styles.surfacePanelWidget}` : styles.surfacePanel;
+  return <Box className={className}>
+    {(showHeadTitles || badges.length > 0) && <div className={styles.surfacePanelHead}>
+      <div className={styles.surfacePanelHeadText}>
+        {showHeadTitles && title && <Text className={styles.surfacePanelTitle}><RichText inline text={title} /></Text>}
+        {showHeadTitles && description && <Text size="sm" c="dimmed"><RichText inline text={description} /></Text>}
+      </div>
+      {badges.length > 0 && <div className={styles.surfacePanelChips}>
+        {renderChildren(badges, context)}
+      </div>}
+    </div>}
+    <Stack gap={12}>{panelBlocks(kids, primary, context)}</Stack>
+    {primary.length > 0 && <Group gap={6} mt="sm">
+      {renderChildren(primary, context)}
+    </Group>}
+  </Box>;
+}
+
+function GridNode({ node, context }: NodeProps) {
+  const kids = context.children.get(node.id) || [];
+  const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2))));
+  return <SimpleGrid cols={{ base: 1, sm: columns }} spacing={10}>
+    {renderChildren(kids, context)}
+  </SimpleGrid>;
+}
+
+function ProgressNode({ node, context }: NodeProps) {
+  const max = Math.max(1, asNumber(resolve(node.max, context), 100));
+  const value = Math.max(0, Math.min(max, asNumber(resolve(node.value, context), 0)));
+  const label = asText(resolve(node.label, context));
+  const readout = asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`;
+  return <Box className={styles.surfaceProgress}>
+    {label && <Group justify="space-between"><Text size="xs" c="dimmed"><RichText inline text={label} /></Text>
+      <Text size="xs" c="dimmed">{readout}</Text>
+    </Group>}
+    <Progress value={(value / max) * 100} size="sm" radius="xl" />
+  </Box>;
+}
+
+function CalloutNode({ node, context }: NodeProps) {
+  const kids = context.children.get(node.id) || [];
+  const title = asText(resolve(node.title, context));
+  const text = asText(resolve(node.text, context));
+  const tone = typeof node.tone === 'string' ? node.tone : 'neutral';
+  return <Box className={styles.surfaceCallout} data-tone={tone} role="note">
+    {title && <div className={styles.surfaceCalloutTitle}><RichText inline text={title} /></div>}
+    {text && <div className={styles.surfaceCalloutText}><RichText text={text} /></div>}
+    {renderChildren(kids, context)}
+  </Box>;
+}
+
+function BadgeNode({ node, context }: NodeProps) {
+  const tone = typeof node.tone === 'string' ? node.tone : undefined;
+  return <span className={styles.surfaceBadge} data-tone={tone}>
+    <RichText inline text={asText(resolve(node.label ?? node.text, context))} />
+  </span>;
+}
+
+function SliderNode({ node, context }: NodeProps) {
+  const bind = typeof node.bind === 'string' ? node.bind : '';
+  const min = asNumber(resolve(node.min, context), 0);
+  const max = Math.max(min, asNumber(resolve(node.max, context), 100));
+  const step = Math.max(Number.EPSILON, asNumber(resolve(node.step, context), 1));
+  const value = Math.max(min, Math.min(max, asNumber(context.state[bind], min)));
+  const label = asText(resolve(node.label, context));
+  const display = asText(resolve(node.displayValue, context)) || String(value);
+  return <SurfaceSlider label={label} readout={display} min={min} max={max} step={step} value={value}
+    onChange={(next) => { if (bind) setBoundValue(context, bind, next); }} />;
+}
+
+function ChoiceNode({ node, context }: NodeProps) {
+  const bind = typeof node.bind === 'string' ? node.bind : '';
+  const label = asText(resolve(node.label, context));
+  const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
+  return <Box className={styles.surfaceControl}>
+    {label && <Text size="xs" c="dimmed"><RichText inline text={label} /></Text>}
+    <Group gap={6} mt={6}>
+      {options.map((option, index) => {
+        const optionValue = resolve(option.value, context);
+        const selected = context.state[bind] === optionValue;
+        return <Button key={`${node.id}-${index}`} size="compact-sm" radius="xl"
+          variant={selected ? 'filled' : 'default'} aria-pressed={selected}
+          onClick={() => bind && setBoundValue(context, bind, optionValue)}>
+          <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
+        </Button>;
+      })}
+    </Group>
+  </Box>;
+}
+
+function ToggleNode({ node, context }: NodeProps) {
   const t = useLanguage();
+  const bind = typeof node.bind === 'string' ? node.bind : '';
+  const label = asText(resolve(node.label, context));
+  const description = asText(resolve(node.description, context));
+  const bound = context.state[bind];
+  const checked = typeof bound === 'boolean' ? bound : node.checked === true;
+  return <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
+    <div>
+      {label && <Text size="sm"><RichText inline text={label} /></Text>}
+      {description && <Text size="xs" c="dimmed"><RichText inline text={description} /></Text>}
+    </div>
+    <Switch checked={checked} aria-label={label || t({ en: 'Toggle', zh: '开关' })}
+      onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)} />
+  </Group>;
+}
+
+function ButtonNode({ node, context }: NodeProps) {
+  const label = asText(resolve(node.label, context));
+  const action = isRecord(node.action) ? (node.action as UiAction) : null;
+  if (!label || !action) return null;
+  if (context.readOnly && action.type === 'prompt') return null;
+  return <Button size="compact-sm" radius="xl"
+    variant={node.primary === true ? 'filled' : 'default'}
+    onClick={() => executeAction(action, context)}><RichText inline text={label} /></Button>;
+}
+
+function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
+  return <output className={styles.inlineSurfacePending}>{children}</output>;
+}
+
+function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
+  const t = useLanguage();
+  if (typeof node.source !== 'string') return <Unsupported node={node} />;
+  const fallback = <PendingOutput>{t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}</PendingOutput>;
+  return <Suspense fallback={fallback}><OpenUiBlock source={node.source} /></Suspense>;
+}
+
+function simulationSource(node: IntelligentUiNode) {
+  if (node.type === 'demonstration') return { kind: 'demonstration' as const, program: node.program };
+  const parameters = isRecord(node.parameters)
+    ? node.parameters
+    : {
+        separation: node.separation,
+        wavelength: node.wavelength,
+        aperture: node.aperture,
+      };
+  return {
+    kind: 'physics' as const,
+    scene: asText(node.scene),
+    parameters,
+  };
+}
+
+function SimulationNode({ node, context }: NodeProps) {
+  const t = useLanguage();
+  const title = asText(resolve(node.title, context));
+  const fallback = <PendingOutput>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</PendingOutput>;
+  return <Suspense fallback={fallback}><Simulation source={simulationSource(node)} title={title || undefined} /></Suspense>;
+}
+
+function Node({ node, context }: NodeProps) {
   if (!resolveVisible(node, context)) return null;
   if (!SUPPORTED.has(String(node.type))) return <Unsupported node={node} />;
   const kids = context.children.get(node.id) || [];
   switch (node.type) {
-    case 'panel': {
-      const title = asText(resolve(node.title, context));
-      const description = asText(resolve(node.description, context));
-      const primary = kids.filter((child) => child.type === 'button');
-      /* A run of metrics is one stat strip across the column; stacking them
-         full-width turned every value into its own slab. Everything else
-         keeps its own row in document order. */
-      const blocks: ReactNode[] = [];
-      let metricRun: IntelligentUiNode[] = [];
-      const flushMetrics = () => {
-        if (!metricRun.length) return;
-        const run = metricRun;
-        metricRun = [];
-        blocks.push(<div key={`metrics-${run[0].id}`} className={styles.surfaceMetricRow}>
-          {run.map((child) => <Node key={child.id} node={child} context={context} />)}
-        </div>);
-      };
-      /* A badge child is the panel's live readout chip: it belongs in the
-         head row opposite the title (the "Q = 5.0" slot), not as a body row.
-         A panel carrying a chart is a widget card — its title belongs inside
-         the card even at the surface root, where a plain panel's title would
-         only repeat the tool row's label. */
-      const badges = kids.filter((child) => child.type === 'badge');
-      const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
-      const showHeadTitles = Boolean(title || description)
-        && (node.id !== context.surfaceRootId || hasViz);
-      for (const child of kids) {
-        if (primary.includes(child) || child.type === 'badge') continue;
-        if (child.type === 'metric') { metricRun.push(child); continue; }
-        flushMetrics();
-        blocks.push(<Node key={child.id} node={child} context={context} />);
-      }
-      flushMetrics();
-      return <Box className={`${styles.surfacePanel}${hasViz ? ` ${styles.surfacePanelWidget}` : ''}`}>
-        {(showHeadTitles || badges.length > 0) && <div className={styles.surfacePanelHead}>
-          <div className={styles.surfacePanelHeadText}>
-            {showHeadTitles && title && <Text className={styles.surfacePanelTitle}><RichText inline text={title} /></Text>}
-            {showHeadTitles && description && <Text size="sm" c="dimmed"><RichText inline text={description} /></Text>}
-          </div>
-          {badges.length > 0 && <div className={styles.surfacePanelChips}>
-            {badges.map((child) => <Node key={child.id} node={child} context={context} />)}
-          </div>}
-        </div>}
-        <Stack gap={12}>{blocks}</Stack>
-        {primary.length > 0 && <Group gap={6} mt="sm">
-          {primary.map((child) => <Node key={child.id} node={child} context={context} />)}
-        </Group>}
-      </Box>;
-    }
-    case 'stack':
-      return <Stack gap={10}>{kids.map((child) => <Node key={child.id} node={child} context={context} />)}</Stack>;
-    case 'grid':
-      return <SimpleGrid cols={{ base: 1, sm: Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2)))) }} spacing={10}>
-        {kids.map((child) => <Node key={child.id} node={child} context={context} />)}
-      </SimpleGrid>;
-    case 'text':
-      return <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />;
-    case 'divider':
-      return <Divider />;
-    case 'metric':
-      return <Metric node={node} context={context} />;
-    case 'progress': {
-      const max = Math.max(1, asNumber(resolve(node.max, context), 100));
-      const value = Math.max(0, Math.min(max, asNumber(resolve(node.value, context), 0)));
-      const label = asText(resolve(node.label, context));
-      return <Box className={styles.surfaceProgress}>
-        {label && <Group justify="space-between"><Text size="xs" c="dimmed"><RichText inline text={label} /></Text>
-          <Text size="xs" c="dimmed">{asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`}</Text>
-        </Group>}
-        <Progress value={(value / max) * 100} size="sm" radius="xl" />
-      </Box>;
-    }
-    case 'callout': {
-      const title = asText(resolve(node.title, context));
-      const text = asText(resolve(node.text, context));
-      const tone = typeof node.tone === 'string' ? node.tone : 'neutral';
-      return <Box className={styles.surfaceCallout} data-tone={tone} role="note">
-        {title && <div className={styles.surfaceCalloutTitle}><RichText inline text={title} /></div>}
-        {text && <div className={styles.surfaceCalloutText}><RichText text={text} /></div>}
-        {kids.map((child) => <Node key={child.id} node={child} context={context} />)}
-      </Box>;
-    }
-    case 'badge': {
-      const tone = typeof node.tone === 'string' ? node.tone : undefined;
-      return <span className={styles.surfaceBadge} data-tone={tone}>
-        <RichText inline text={asText(resolve(node.label ?? node.text, context))} />
-      </span>;
-    }
-    case 'slider': {
-      const bind = typeof node.bind === 'string' ? node.bind : '';
-      const min = asNumber(resolve(node.min, context), 0);
-      const max = Math.max(min, asNumber(resolve(node.max, context), 100));
-      const step = Math.max(Number.EPSILON, asNumber(resolve(node.step, context), 1));
-      const value = Math.max(min, Math.min(max, asNumber(context.state[bind], min)));
-      const label = asText(resolve(node.label, context));
-      const display = asText(resolve(node.displayValue, context)) || String(value);
-      return <SurfaceSlider label={label} readout={display} min={min} max={max} step={step} value={value}
-        onChange={(next) => { if (bind) setBoundValue(context, bind, next); }} />;
-    }
-    case 'choice': {
-      const bind = typeof node.bind === 'string' ? node.bind : '';
-      const label = asText(resolve(node.label, context));
-      const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
-      return <Box className={styles.surfaceControl}>
-        {label && <Text size="xs" c="dimmed"><RichText inline text={label} /></Text>}
-        <Group gap={6} mt={6}>
-          {options.map((option, index) => {
-            const optionValue = resolve(option.value, context);
-            const selected = context.state[bind] === optionValue;
-            return <Button key={`${node.id}-${index}`} size="compact-sm" radius="xl"
-              variant={selected ? 'filled' : 'default'} aria-pressed={selected}
-              onClick={() => bind && setBoundValue(context, bind, optionValue)}>
-              <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
-            </Button>;
-          })}
-        </Group>
-      </Box>;
-    }
-    case 'toggle': {
-      const bind = typeof node.bind === 'string' ? node.bind : '';
-      const label = asText(resolve(node.label, context));
-      const description = asText(resolve(node.description, context));
-      const bound = context.state[bind];
-      const checked = typeof bound === 'boolean' ? bound : node.checked === true;
-      return <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
-        <div>
-          {label && <Text size="sm"><RichText inline text={label} /></Text>}
-          {description && <Text size="xs" c="dimmed"><RichText inline text={description} /></Text>}
-        </div>
-        <Switch checked={checked} aria-label={label || t({ en: 'Toggle', zh: '开关' })}
-          onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)} />
-      </Group>;
-    }
-    case 'button': {
-      const label = asText(resolve(node.label, context));
-      const action = isRecord(node.action) ? (node.action as UiAction) : null;
-      if (!label || !action) return null;
-      if (context.readOnly && action.type === 'prompt') return null;
-      return <Button size="compact-sm" radius="xl"
-        variant={node.primary === true ? 'filled' : 'default'}
-        onClick={() => executeAction(action, context)}><RichText inline text={label} /></Button>;
-    }
+    case 'panel': return <PanelNode node={node} context={context} />;
+    case 'stack': return <Stack gap={10}>{renderChildren(kids, context)}</Stack>;
+    case 'grid': return <GridNode node={node} context={context} />;
+    case 'text': return <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />;
+    case 'divider': return <Divider />;
+    case 'metric': return <Metric node={node} context={context} />;
+    case 'progress': return <ProgressNode node={node} context={context} />;
+    case 'callout': return <CalloutNode node={node} context={context} />;
+    case 'badge': return <BadgeNode node={node} context={context} />;
+    case 'slider': return <SliderNode node={node} context={context} />;
+    case 'choice': return <ChoiceNode node={node} context={context} />;
+    case 'toggle': return <ToggleNode node={node} context={context} />;
+    case 'button': return <ButtonNode node={node} context={context} />;
     case 'table': return <MarkdownSafeTable node={node} context={context} />;
     case 'steps': return <Steps node={node} context={context} />;
     case 'accordion': return <Accordion node={node} context={context} />;
@@ -602,42 +755,18 @@ function Node({ node, context }: { node: IntelligentUiNode; context: RenderConte
     case 'visualization':
     case 'chart': return <VisualizationNode node={node} context={context} />;
     case 'learning': return <Learning node={node} />;
-    case 'openui':
-      return typeof node.source === 'string'
-        ? <Suspense fallback={<div className={styles.inlineSurfacePending} role="status">
-          {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
-        </div>}><OpenUiBlock source={node.source} /></Suspense>
-        : <Unsupported node={node} />;
+    case 'openui': return <OpenUiNode node={node} />;
     case 'physics':
-    case 'demonstration': {
-      const title = asText(resolve(node.title, context));
-      const source =
-        node.type === 'physics'
-          ? {
-              kind: 'physics' as const,
-              scene: asText(node.scene),
-              parameters: isRecord(node.parameters)
-                ? node.parameters
-                : {
-                    separation: node.separation,
-                    wavelength: node.wavelength,
-                    aperture: node.aperture,
-                  },
-            }
-          : { kind: 'demonstration' as const, program: node.program };
-      return <Suspense fallback={<div className={styles.inlineSurfacePending} role="status">
-        {t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}
-      </div>}><Simulation source={source} title={title || undefined} /></Suspense>;
-    }
+    case 'demonstration': return <SimulationNode node={node} context={context} />;
     default: return <Unsupported node={node} />;
   }
 }
 
-export default function Surface({ source, title, tools = [] }: {
+export default function Surface({ source, title, tools = [] }: Readonly<{
   source: string;
   title?: string;
   tools?: ReadonlyArray<unknown>;
-}) {
+}>) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
   const nodes = useMemo(() => surfaceNodes(source), [source]);
@@ -651,9 +780,9 @@ export default function Surface({ source, title, tools = [] }: {
     setState((previous) => mergeDefaults(previous, defaults));
   }
   const roots = nodes.filter((node) => !node.parent);
-  if (!roots.length) return <Box className={styles.surfaceUnsupported} role="status">
+  if (!roots.length) return <output className={styles.surfaceUnsupported}>
     {t({ en: 'This component could not be displayed.', zh: '该组件无法显示。' })}
-  </Box>;
+  </output>;
   const context: RenderContext = {
     state,
     setState,

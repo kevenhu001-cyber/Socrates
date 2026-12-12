@@ -3,10 +3,10 @@ import { useLanguage } from '../../../lib/language';
 import { RichText } from '../Markdown';
 import styles from '../chat.module.css';
 
-export default function SurfaceSlider({ label, readout, min, max, step, value, onChange, marks }: {
+export default function SurfaceSlider({ label, readout, min, max, step, value, onChange, marks }: Readonly<{
   label: string; readout: string; min: number; max: number; step: number; value: number;
   onChange: (value: number) => void; marks?: SliderProps['marks'];
-}) {
+}>) {
   const t = useLanguage();
   const tick = (entry: number) => String(Math.round(entry * 100) / 100);
   return <Box className={styles.surfaceControl}>

@@ -56,15 +56,28 @@ const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg', 'mermaid', 'pendin
    the plain highlighted source. */
 const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui']);
 
-function CodeHeader({ language, code }: { language?: string; code: string }) {
+type CopyStatus = ReturnType<typeof useCopyFeedback>['status'];
+
+function copyLabelFor(status: CopyStatus, t: ReturnType<typeof useLanguage>) {
+  if (status === 'copied') return t({ en: 'Copied', zh: '已复制' });
+  if (status === 'failed') return t({ en: 'Copy failed', zh: '复制失败' });
+  return t({ en: 'Copy code', zh: '复制代码' });
+}
+
+function copyIconFor(status: CopyStatus) {
+  if (status === 'copied') return CheckIcon;
+  if (status === 'failed') return AlertIcon;
+  return CopyIcon;
+}
+
+function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
   const t = useLanguage();
   const assistant = useAuiState((state) => state.message.role === 'assistant');
   const [expanded, modal] = useDisclosure(false);
   const { status, copy } = useCopyFeedback();
   if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language)))) return null;
-  const label = status === 'copied' ? t({ en: 'Copied', zh: '已复制' })
-    : status === 'failed' ? t({ en: 'Copy failed', zh: '复制失败' })
-      : t({ en: 'Copy code', zh: '复制代码' });
+  const label = copyLabelFor(status, t);
+  const CopyStatusIcon = copyIconFor(status);
   const expand = t({ en: 'Expand code', zh: '展开代码' });
   return <div className={styles.codeHeader} data-language={language || undefined}>
     <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{hljs.getLanguage(language ?? '')?.name ?? (language || t({ en: 'Code', zh: '代码' }))}</span>
@@ -74,49 +87,53 @@ function CodeHeader({ language, code }: { language?: string; code: string }) {
         <ExpandIcon size={16} />
       </IconButton>
       <button type="button" className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
-        {status === 'copied' ? <CheckIcon size={16} /> : status === 'failed' ? <AlertIcon size={16} /> : <CopyIcon size={16} />}
+        <CopyStatusIcon size={16} />
         <span className={styles.codeActionLabel}>{label}</span>
       </button>
     </Group>
-    <VisuallyHidden role="status">{status !== 'idle' ? label : ''}</VisuallyHidden>
+    <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>
     <Modal opened={expanded} onClose={modal.close} size="lg" title={language || t({ en: 'Code', zh: '代码' })}>
-      <pre className={styles.expandedCode} tabIndex={0}><HighlightedCode language={language ?? ''} code={code} /></pre>
+      <pre className={styles.expandedCode}><HighlightedCode language={language ?? ''} code={code} /></pre>
     </Modal>
   </div>;
 }
 
-function HighlightedCode({ language, code }: { language: string; code: string }) {
+function HighlightedCode({ language, code }: Readonly<{ language: string; code: string }>) {
   if (!language || !hljs.getLanguage(language)) return <code>{code}</code>;
   // The highlighter escapes the source and supplies only token spans.
   const html = hljs.highlight(code, { language, ignoreIllegals: true }).value;
   return <code dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function CodeSyntax({ components: { Pre }, language, code }: SyntaxHighlighterProps) {
-  return <Pre tabIndex={0}><HighlightedCode language={language} code={code} /></Pre>;
+function CodeSyntax({ components: { Pre }, language, code }: Readonly<SyntaxHighlighterProps>) {
+  return <Pre><HighlightedCode language={language} code={code} /></Pre>;
 }
 
 /* Assistant socrates-ui/sui fences become live surfaces once the text part
    finishes streaming; partial model output never initializes a widget. */
-function SurfaceSyntax(props: SyntaxHighlighterProps) {
+function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const t = useLanguage();
   const assistant = useAuiState((state) => state.message.role === 'assistant');
   const streaming = useAuiState((state) => state.part.status.type === 'running');
   const messageId = useAuiState((state) => state.message.id);
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? [];
   if (!assistant) return <CodeSyntax {...props} />;
-  const pending = <div className={styles.inlineSurfacePending} role="status">
+  const pending = <output className={styles.inlineSurfacePending}>
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
-  </div>;
-  return streaming ? pending : <Suspense fallback={pending}>{props.language === 'openui' ? <OpenUiBlock source={props.code} /> : <Surface source={props.code} tools={tools} />}</Suspense>;
+  </output>;
+  if (streaming) return pending;
+  const rendered = props.language === 'openui'
+    ? <OpenUiBlock source={props.code} />
+    : <Surface source={props.code} tools={tools} />;
+  return <Suspense fallback={pending}>{rendered}</Suspense>;
 }
 
-function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
+function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
   const t = useLanguage();
   const ref = useRef<HTMLTableElement>(null);
   const { copy, status } = useCopyFeedback();
   return <div className={styles.inlineFigure}>
-    <div className={styles.tableScroll} tabIndex={0}><table ref={ref}>{children}</table></div>
+    <div className={styles.tableScroll}><table ref={ref}>{children}</table></div>
     <div className={styles.figureActions}><button type="button" onClick={() => {
       const table = ref.current?.cloneNode(true) as HTMLTableElement | undefined;
       if (!table) return;
@@ -131,14 +148,14 @@ const MathSpan: NonNullable<Components['span']> = ({ node, children, ...props })
   return <DisplayMath {...props}>{children}</DisplayMath>;
 };
 
-function DisplayMath({ children, ...props }: ComponentPropsWithoutRef<'span'>) {
+function DisplayMath({ children, ...props }: Readonly<ComponentPropsWithoutRef<'span'>>) {
   const t = useLanguage();
   const { copy, status } = useCopyFeedback();
   const ref = useRef<HTMLSpanElement>(null);
   const [opened, modal] = useDisclosure(false);
   const label = t({ en: 'Expand formula', zh: '展开公式' });
   return <span className={styles.equation}>
-    <span {...props} ref={ref} tabIndex={0}>{children}</span>
+    <span {...props} ref={ref}>{children}</span>
     <span className={styles.figureActions}>
       <button type="button" onClick={() => void copy(ref.current?.querySelector('annotation')?.textContent || '')}>
         {status === 'copied' ? '✓' : t({ en: 'Copy LaTeX', zh: '复制 LaTeX' })}
@@ -163,7 +180,7 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
   const visit = (parent: Root | Root['children'][number]) => {
     if (parent.type === 'code' && parent.lang && /^(html|viz|mermaid|plot)$/i.test(parent.lang)) {
       const source = raw.slice(parent.position?.start.offset, parent.position?.end.offset);
-      const marker = source.match(/^(\x60{3,}|~{3,})/)?.[1];
+      const marker = /^(\x60{3,}|~{3,})/.exec(source)?.[1];
       if (!marker) return;
       const close = source.slice(source.lastIndexOf('\n') + 1).trim().replace(/^(>\s*)+/, '');
       if (!source.includes('\n') || !close.startsWith(marker) || [...close].some(char => char !== marker[0])) {
@@ -202,7 +219,7 @@ const componentsByLanguage = {
   openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
-export default function Markdown({ preprocess }: { preprocess?: (text: string) => string }) {
+export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: string) => string }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
   const streaming = useAuiState((state) => state.message.role === 'assistant' && state.part.status.type === 'running'
     && state.part.type === 'text' && /\S/.test(state.part.text));
@@ -257,7 +274,7 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
  * card bodies. Same pipeline as the transcript, so `$…$`, `$$…$$` and tables
  * typeset the same way in both places. `inline` drops the paragraph wrapper.
  */
-export const RichText = memo(function RichText({ text, inline = false }: { text: string; inline?: boolean }) {
+export const RichText = memo(function RichText({ text, inline = false }: Readonly<{ text: string; inline?: boolean }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
   const wantsMath = showMath && MATH_HINT.test(text);
   const katex = useKatexPlugins(wantsMath);
