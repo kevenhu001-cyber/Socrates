@@ -15,8 +15,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { BrandMark } from '../../ui/BrandMark';
 import { ExternalLinkIcon } from '../../ui/icons';
-import { lazy, Suspense, useState, type FormEvent } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 
 const ClerkSignInOption = lazy(() => import('./ClerkBridge'));
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() || '';
@@ -24,6 +24,7 @@ import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { accountQuery, useAccount, type Account } from './session';
 import {
+  ANDROID_CALLBACK_PATH,
   nativeLoginRequestExpired,
   parseNativeLoginRequest,
   validAndroidHandoff,
@@ -38,6 +39,8 @@ export default function AuthPage() {
   const account = useAccount();
   const client = useQueryClient();
   const [parameters, setParameters] = useSearchParams();
+  const location = useLocation();
+  const androidCallback = location.pathname === ANDROID_CALLBACK_PATH;
   const resetToken = parameters.get('reset_token');
   const verifyToken = parameters.get('token');
   const oauthError = parameters.get('oauth_error') ?? parameters.get('error');
@@ -113,6 +116,10 @@ export default function AuthPage() {
     },
   });
 
+  useEffect(() => {
+    if (androidCallback) window.history.replaceState(null, '', ANDROID_CALLBACK_PATH);
+  }, [androidCallback]);
+
   const headings = {
     password: t({ en: 'Sign in', zh: '登录' }),
     code: t({ en: 'Sign in with email code', zh: '使用邮箱验证码登录' }),
@@ -120,6 +127,35 @@ export default function AuthPage() {
     forgot: t({ en: 'Recover your password', zh: '找回密码' }),
     reset: t({ en: 'Set a new password', zh: '设置新密码' }),
   };
+
+  if (androidCallback) {
+    return (
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <span className={styles.brand}>
+            <BrandMark size={28} />
+            Socrates
+          </span>
+        </header>
+        <main className={styles.form}>
+          <Stack gap="md">
+            <Title order={1} className={styles.title}>
+              {t({ en: 'Android sign-in link', zh: 'Android 登录链接' })}
+            </Title>
+            <Text>
+              {t({
+                en: 'The Android app did not open automatically. Allow Socrates to open supported links in system settings, then start sign-in again from the app.',
+                zh: 'Android 应用未能自动打开。请在系统设置中允许 Socrates 打开支持的链接，然后从应用重新发起登录。',
+              })}
+            </Text>
+            <Anchor component={Link} to="/sign-in">
+              {t({ en: 'Back to sign in', zh: '返回登录' })}
+            </Anchor>
+          </Stack>
+        </main>
+      </div>
+    );
+  }
 
   if (account.data && nativeLogin) {
     return (
