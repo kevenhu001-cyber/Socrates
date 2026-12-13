@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -72,9 +73,13 @@ private fun ColumnScope.ComparisonCalculation(
     var result by remember { mutableStateOf<ArtifactDiffResult?>(null) }
     var computing by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    // A page turn is a new reading position; keeping the previous row offset can land
+    // beyond the shorter final page and hide its rows until the user scrolls back.
+    LaunchedEffect(page) { listState.scrollToItem(0) }
     val scope = rememberCoroutineScope()
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth().testTag("artifact-comparison-content"),
+        Modifier.weight(1f).fillMaxWidth().testTag("artifact-comparison-content"), state = listState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
