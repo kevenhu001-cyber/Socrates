@@ -92,6 +92,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
         assertTrue(app.contains("heightIn(min = 26.dp, max = 216.dp)"))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
+        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.Ink"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("centered = !expanded"))
@@ -183,6 +184,11 @@ class NativeControlsParityTest {
         assertTrue(rendererSource.contains("renderMathLabelHtml"))
         assertTrue(rendererSource.contains("ensureKatex"))
         assertTrue(rendererSource.contains("SocratesAndroidRender?.ready"))
+        assertTrue(rendererSource.contains("sandbox-frame.html"))
+        assertTrue(rendererSource.contains("output.getBoundingClientRect().bottom"))
+        assertTrue(rendererSource.contains("frame.style.minHeight = '0px'"))
+        assertTrue(rendererSource.contains("diagram.style.height = 'auto'"))
+        assertFalse(rendererSource.contains("frame.srcdoc = frameDocument"))
     }
 
     @Test fun figureCardsUseQuietFramesAndNativeLongPressActions() {
@@ -207,6 +213,13 @@ class NativeControlsParityTest {
         assertTrue(gradle.contains("katex/**"))
         assertTrue(gradle.contains("frontend/public/assets/fonts"))
         assertTrue(gradle.contains("vendor-files/katex/fonts"))
+        val sandbox = listOf(
+            File("src/main/assets/render/sandbox-frame.html"),
+            File("app/src/main/assets/render/sandbox-frame.html"),
+            File("apps/socrates-android/app/src/main/assets/render/sandbox-frame.html"),
+        ).first { it.isFile }.readText()
+        assertTrue(sandbox.contains("android-sandbox-document"))
+        assertTrue(sandbox.contains("script-src 'unsafe-inline'"))
     }
 
 }

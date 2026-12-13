@@ -17,12 +17,19 @@ declare global {
 }
 
 function reportReady(error = ''): void {
+  let reported = false;
   const report = () => {
-    const height = Math.max(document.documentElement?.scrollHeight || 0, document.body?.scrollHeight || 0);
-    const token = document.querySelector<HTMLElement>('[data-socrates-output]')?.dataset.payload || '';
+    if (reported) return;
+    reported = true;
+    const output = document.querySelector<HTMLElement>('[data-socrates-output]');
+    const outputHeight = output ? Math.ceil(output.getBoundingClientRect().bottom) : 0;
+    const bodyHeight = document.body ? Math.ceil(document.body.getBoundingClientRect().height) : 0;
+    const height = Math.max(outputHeight, bodyHeight);
+    const token = output?.dataset.payload || '';
     window.SocratesAndroidRender?.ready(height, error, token);
   };
   requestAnimationFrame(() => requestAnimationFrame(report));
+  window.setTimeout(report, 120);
 }
 
 type RenderPayload =
@@ -34,6 +41,16 @@ function decodePayload(encoded: string): RenderPayload {
   const binary = atob(encoded);
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes)) as RenderPayload;
+}
+
+function loadSandboxedHtml(frame: HTMLIFrameElement, html: string, cardId = '', nonce = ''): void {
+  let sent = false;
+  frame.onload = () => {
+    if (sent) return;
+    sent = true;
+    frame.contentWindow?.postMessage({ type: 'android-sandbox-document', cardId, nonce, html }, '*');
+  };
+  frame.src = 'sandbox-frame.html';
 }
 
 function renderArtifact(root: HTMLElement, payload: Extract<RenderPayload, { kind: 'artifact' }>): void {
@@ -50,7 +67,7 @@ function renderArtifact(root: HTMLElement, payload: Extract<RenderPayload, { kin
     frame.title = payload.name || 'Generated artifact';
     frame.setAttribute('sandbox', 'allow-scripts');
     const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data: blob:; connect-src 'none'; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'">`;
-    frame.srcdoc = `<!doctype html><html><head>${csp}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px/1.55 system-ui,sans-serif;color:#202124;margin:0;padding:16px;overflow-wrap:anywhere}img,svg,video,canvas{max-width:100%;height:auto}</style></head><body>${payload.content}</body></html>`;
+    loadSandboxedHtml(frame, `<!doctype html><html><head>${csp}<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{font:16px/1.55 system-ui,sans-serif;color:#202124;margin:0;padding:16px;overflow-wrap:anywhere}img,svg,video,canvas{max-width:100%;height:auto}</style></head><body>${payload.content}</body></html>`);
     root.append(frame);
     return;
   }
@@ -78,24 +95,41 @@ body{margin:0;padding:10px;font-family:system-ui,"Noto Sans SC",sans-serif;font-
 
 let figureFrameCounter = 0;
 
-const FRAME_SIZE_RUNTIME = `<script>(function(){
-  function report(type){
+function frameSizeRuntime(cardId: string, nonce: string): string {
+  const id = JSON.stringify(cardId).replace(/</g, String.raw`\u003c`);
+  const secret = JSON.stringify(nonce).replace(/</g, String.raw`\u003c`);
+  return `<script>(function(){
+  var CARD=${id},NONCE=${secret};
+  var lastHeight=0;
+  function measure(){
     var body=document.body;
-    var height=Math.max(document.documentElement?document.documentElement.scrollHeight:0,body?body.scrollHeight:0);
-    try{parent.postMessage({type:type,height:height},'*')}catch(e){}
+    if(!body)return 0;
+    var height=Math.ceil(body.getBoundingClientRect().height);
+    for(var index=0;index<body.children.length;index+=1){
+      var rect=body.children[index].getBoundingClientRect();
+      if(Number.isFinite(rect.bottom))height=Math.max(height,Math.ceil(rect.bottom));
+    }
+    return height;
+  }
+  function report(type){
+    var height=measure();
+    if(type==='android-frame-size'&&Math.abs(height-lastHeight)<2)return;
+    lastHeight=height;
+    try{parent.postMessage({type:type,height:height,cardId:CARD,nonce:NONCE},'*')}catch(e){}
   }
   function ready(){report('android-frame-ready')}
   function resized(){report('android-frame-size')}
-  if(document.readyState==='complete'){setTimeout(ready,0)}else{window.addEventListener('load',function(){ready()})}
+  setTimeout(ready,0);window.addEventListener('load',function(){ready()})
   if(window.ResizeObserver){try{new ResizeObserver(resized).observe(document.documentElement)}catch(e){}}
   window.addEventListener('resize',resized);
   window.addEventListener('message',function(event){
     var data=event.data;
-    if(event.source!==parent||!data||data.type!=='android-figure-update'||typeof data.source!=='string')return;
+    if(!data||data.type!=='android-figure-update'||data.cardId!==CARD||data.nonce!==NONCE||typeof data.source!=='string')return;
     var host=document.querySelector('[data-android-figure-shell]');
     if(host){host.innerHTML=data.source;resized()}
   });
 })();<\/script>`;
+}
 
 function progressiveSvg(source: string): string {
   const start = source.search(/<svg\b/i);
@@ -116,7 +150,7 @@ function frameDocument(source: string, language: string, dark: boolean, cardId: 
   return `<!doctype html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1">${frameTheme(dark)}</head>`
-    + `<body>${shell}${FRAME_SIZE_RUNTIME}${mathRuntime}</body></html>`;
+    + `<body>${shell}${frameSizeRuntime(cardId, nonce)}${mathRuntime}</body></html>`;
 }
 
 function plotRange(raw: string): number {
@@ -298,7 +332,12 @@ async function renderMermaidFigure(root: HTMLElement, source: string, dark: bool
     card.innerHTML = rendered.svg;
     root.append(card);
     const diagram = card.querySelector('svg');
-    if (diagram) fitDiagramBounds(diagram);
+    if (diagram) {
+      fitDiagramBounds(diagram);
+      diagram.style.display = 'block';
+      diagram.style.width = '100%';
+      diagram.style.height = 'auto';
+    }
     installVisualizationMath(card);
   } finally {
     measurementHost.remove();
@@ -320,16 +359,18 @@ async function renderFigure(root: HTMLElement, payload: Extract<RenderPayload, {
   const frame = document.createElement('iframe');
   frame.title = figureTitle(language);
   frame.setAttribute('sandbox', 'allow-scripts');
+  frame.style.minHeight = '0px';
+  frame.style.height = '140px';
   const cardId = `android-figure-${++figureFrameCounter}`;
   const nonce = Math.random().toString(36).slice(2);
-  frame.srcdoc = frameDocument(payload.source, language, dark, cardId, nonce);
+  loadSandboxedHtml(frame, frameDocument(payload.source, language, dark, cardId, nonce), cardId, nonce);
   window.SocratesAndroidUpdatePayload = (encoded: string) => {
     try {
       const next = decodePayload(encoded);
       if (next.kind !== 'figure' || next.language.toLowerCase() !== language || Boolean(next.dark) !== dark) return false;
       const output = document.querySelector<HTMLElement>('[data-socrates-output]');
       if (output) output.dataset.payload = encoded;
-      frame.contentWindow?.postMessage({ type: 'android-figure-update', source: progressiveSvg(next.source) }, '*');
+      frame.contentWindow?.postMessage({ type: 'android-figure-update', cardId, nonce, source: progressiveSvg(next.source) }, '*');
       return true;
     } catch {
       return false;
@@ -344,7 +385,6 @@ async function renderFigure(root: HTMLElement, payload: Extract<RenderPayload, {
       }
     }, 10_000);
     window.addEventListener('message', (event) => {
-      if (event.source !== frame.contentWindow) return;
       const data = event.data as { type?: string; height?: unknown; id?: unknown; source?: unknown; cardId?: string; nonce?: string } | null;
       if (data?.type === 'socrates-viz-math') {
         if (data.cardId !== cardId || data.nonce !== nonce || !Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8000) return;
@@ -357,9 +397,10 @@ async function renderFigure(root: HTMLElement, payload: Extract<RenderPayload, {
         });
         return;
       }
+      if (data?.cardId !== cardId || data.nonce !== nonce) return;
       if ((data?.type !== 'android-frame-size' && data?.type !== 'android-frame-ready') || typeof data.height !== 'number' || !Number.isFinite(data.height)) return;
       frame.style.height = `${Math.min(720, Math.max(140, Math.ceil(data.height) + 2))}px`;
-      if (data.type === 'android-frame-ready' && !settled) {
+      if ((data.type === 'android-frame-ready' || data.type === 'android-frame-size') && !settled) {
         settled = true;
         window.clearTimeout(timer);
         resolve();
