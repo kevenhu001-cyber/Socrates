@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const width of [390, 1440]) {
+    test(`shared actions and directory states: ${theme}, ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
+      for (const story of ['actions', 'directory-states']) {
+        await page.goto(`/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (story === 'actions') {
+          const button = page.getByRole('button', { name: 'Continue' });
+          await expect(button).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Unavailable' })).toBeDisabled();
+          await page.keyboard.press('Tab');
+          await expect(button).toBeFocused();
+          const copy = page.getByRole('button', { name: 'Copy', exact: true });
+          await expect(copy).toBeVisible();
+          const size = width === 390 ? 44 : 36;
+          const bounds = await copy.boundingBox();
+          expect(bounds?.width).toBeGreaterThanOrEqual(size);
+          expect(bounds?.height).toBeGreaterThanOrEqual(size);
+        } else {
+          const search = page.getByRole('searchbox', { name: 'Search files' });
+          await search.fill('notes');
+          await expect(search).toHaveValue('notes');
+          await expect(page.getByRole('status', { name: 'Loading files' })).toBeVisible();
+          await page.getByRole('button', { name: 'Clear search' }).click();
+          await expect(search).toHaveValue('');
+        }
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(width + 1);
+        const report = await new AxeBuilder({ page }).include('#storybook-root')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        expect(report.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([]);
+        await page.screenshot({ path: testInfo.outputPath(`${story}.png`), animations: 'disabled' });
+      }
+    });
+  }
+}

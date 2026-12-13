@@ -63,6 +63,10 @@ Conventions in this repo:
 - [ ] `cd frontend && npm run test:unit`
 - [ ] `cd frontend && npm run build`
 - [ ] Focused Playwright spec: `npx playwright test --config=playwright.config.mjs e2e/<spec>.spec.mjs --workers=1` (spec name: _____)
+- [ ] `cd frontend-next && npm run typecheck && npm run lint`
+- [ ] `cd frontend-next && npm run test:design && npm run build-storybook`
+- [ ] `cd frontend-next && npm run test:storybook`
+- [ ] Focused frontend-next workspace spec (name: _____)
 - [ ] `cd mobile && npm run typecheck`
 - [ ] `cd mobile && npm test`
 - [ ] `node --experimental-strip-types --test packages/core/src/toolRunConformance.test.ts` (if tool-run phases changed)
@@ -91,12 +95,16 @@ Conventions in this repo:
 - [ ] **Denial of service** — resource path: no new unbounded loops or un-paginated DB queries, rate-limit / lockout still effective
 - [ ] **Elevation of privilege** — authz path: role check still present and still at the right layer (route handler, not just UI)
 
-## Visual baseline (only required for P2 / UI changes)
+## UI design review (required for visual/interaction changes)
 
-<!-- Per ADR 0003, P2 PRs must leave a baseline snapshot. -->
+<!-- Follow DESIGN.md and frontend-next/AGENTS.md. Keep ADR 0003 baseline evidence
+     for P2 work; attach generated screenshots to the PR/CI rather than committing them. -->
 
-- [ ] New `frontend/e2e/__screenshots__/` snapshots checked in for the affected surface
-- [ ] Baseline diff reviewed (no unrelated drift)
+- [ ] Reused registered components, semantic theme tokens, and shared icons; design debt did not increase.
+- [ ] Reviewed desktop and phone, light and dark, keyboard/focus, loading, empty, error and success states where applicable.
+- [ ] Updated shared component stories and focused tests when relevant.
+- [ ] Before/after visual evidence or CI artifact linked; verified no unrelated drift.
+- [ ] Any intentional design contract change is explained and reviewed separately.
 
 ## Rollback plan
 

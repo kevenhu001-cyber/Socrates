@@ -277,6 +277,8 @@ jobs:
         working-directory: frontend-next
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -289,6 +291,18 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Design contract and debt ratchet
+        env:
+          DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$DESIGN_BASE" ]; then
+            npm run lint:design -- --base-ref "$DESIGN_BASE"
+          else
+            npm run lint:design
+          fi
+          npm run test:design
+      - name: Build component catalog
+        run: npm run build-storybook
       - name: Unit tests
         run: npm test
       - name: Build
@@ -297,15 +311,29 @@ jobs:
         run: npm run lint:bundle
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
+      - name: Component design and accessibility QA
+        run: npm run test:storybook
       - name: Workspace end-to-end spec
         id: workspace-e2e
         run: npm run test:e2e
       - name: Upload Playwright report
-        if: always() && steps.workspace-e2e.conclusion != 'skipped'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-frontend-next-report
-          path: frontend-next/playwright-report
+          path: |
+            frontend-next/playwright-report
+            frontend-next/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload component catalog QA
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend-next-component-qa
+          path: |
+            frontend-next/storybook-report
+            frontend-next/storybook-test-results
           if-no-files-found: ignore
           retention-days: 14
 

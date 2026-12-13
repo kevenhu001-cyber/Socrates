@@ -1,0 +1,38 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Stack, Group } from '@mantine/core';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useState } from 'react';
+import { IconButton } from '../app/ui/IconButton';
+import { SearchIcon, CopyIcon } from '../app/ui/icons';
+import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySearch } from '../app/features/workspace/DirectoryFrame';
+
+const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Actions: Story = {
+  render: () => (
+    <Group align="center">
+      <Button color="primary">Continue</Button>
+      <Button color="secondary" variant="soft">Cancel</Button>
+      <Button color="primary" disabled>Unavailable</Button>
+      <IconButton aria-label="Copy"><CopyIcon /></IconButton>
+      <IconButton aria-label="Search" compact><SearchIcon /></IconButton>
+    </Group>
+  ),
+};
+
+function DirectoryStatesExample() {
+  const [query, setQuery] = useState('');
+  return (
+    <Stack>
+      <DirectorySearch label="Search files" value={query} onChange={setQuery} />
+      <DirectoryRowsSkeleton label="Loading files" />
+      <DirectoryEmpty icon={<SearchIcon />} title="No files found"
+        description="Try a different search or add a file."
+        action={<Button color="primary" onClick={() => setQuery('')}>Clear search</Button>} />
+    </Stack>
+  );
+}
+
+export const DirectoryStates: Story = { render: () => <DirectoryStatesExample /> };

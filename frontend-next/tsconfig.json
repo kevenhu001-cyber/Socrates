@@ -1,5 +1,5 @@
 {
-  "include": ["app/**/*.ts", "app/**/*.tsx", "*.ts", "e2e/**/*.ts", ".react-router/types/**/*"],
+  "include": ["app/**/*.ts", "app/**/*.tsx", "*.ts", "e2e/**/*.ts", ".react-router/types/**/*", "design/**/*.ts", "design/**/*.tsx", ".storybook/**/*.ts", ".storybook/**/*.tsx"],
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
