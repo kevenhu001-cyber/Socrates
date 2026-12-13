@@ -24,7 +24,7 @@ import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
-  HomeIcon, MemoryIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
+  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
@@ -41,7 +41,7 @@ const secondaryNavigation = [
 const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
 const phoneTabs = [
   { path: '/', title: { en: 'Chat', zh: '主页' }, Icon: HomeIcon },
-  { ...tutorNavigation, Icon: MemoryIcon },
+  tutorNavigation,
 ];
 const phoneMore = [...navigation, ...secondaryNavigation];
 
@@ -452,7 +452,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             <HomeIcon size={26} /><span>{t({ en: 'Home', zh: '主页' })}</span>
           </NavLink>
           <NavLink to={tutorNavigation.path} className={styles.navLink} onClick={onNavigate}>
-            <MemoryIcon size={26} /><span>{t(tutorNavigation.title)}</span>
+            <LearningIcon size={26} /><span>{t(tutorNavigation.title)}</span>
           </NavLink>
           <NavLink to="/more" className={styles.navLink} onClick={onNavigate}>
             <MoreAppsIcon size={26} /><span>{t({ en: 'More', zh: '更多' })}</span>

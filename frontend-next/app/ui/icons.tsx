@@ -1,12 +1,12 @@
 import type { ComponentType, SVGProps } from 'react';
 import {
-  Home, Grid, SidebarMenuMobile, DotsVertical, Sidebar, ComposeEditSquare, SidebarCollapseLeft, Search, Folder, BookOpen, Plugin, GraduationCap, Clock, Settings, PlusComposer, ArrowUp,
+  Home, Grid, SidebarMenuMobile, Voice4Bars, DotsVertical, Sidebar, ComposeEditSquare, SidebarCollapseLeft, Search, Folder, BookOpen, Plugin, GraduationCap, Clock, Settings, PlusComposer, ArrowUp,
   ChevronDown, DotsHorizontal, Paperclip, Share, Stop, Copy, ArrowRotateCw, EditPencil, X, Check, ChevronRight, ArrowDown,
   Globe, Terminal, SettingsWrench, Document, ExclamationMarkCircle, PlayOutline, PauseOutline, Trash, Link,
   Archive, ArrowLeft, ArrowRotateCcw, AvatarProfile, Bell, Brain, Calendar, Camera, Chat, CheckCircle, ChevronLeft,
   Code, ColorTheme, Cube, DeepSearchTelescope, Download, ExternalLink, Eye, FileAudio, FileBlank, FileCode, FileImage,
   FileSpreadsheet, FileUpload, FileVideo, FileZip, Help, ImageSquare, ImageSquarePictureLibrary, InfoCircle, Key, Language,
-  LinkDisabledBold, Logout, Mail, Minus, Moon, Nodes, NotebookCheck, NotificationOffBell, Expand, Pin, ShieldCheck,
+  LinkDisabledBold, Logout, Mail, Mic, Minus, Moon, Nodes, NotebookCheck, NotificationOffBell, Expand, Pin, ShieldCheck,
   SoundOffSpeaker, SoundOnReadOutLoudSpeaker,
   Stack, Star, StarFilled, Storage, Sun, Tag, ThumbDown, ThumbUp, Unarchive, Unpin,
 } from '@openai/apps-sdk-ui/components/Icon';
@@ -95,19 +95,7 @@ export const LanguageIcon = icon(Language);
 export const SignInIcon = icon(LogIn);
 export const SignOutIcon = icon(Logout);
 export const MailIcon = icon(Mail);
-/* The SDK mic draws a nested double capsule plus a detailed stem-and-base
-   stand — busy at 24px between the flat + and ↑ controls. This slimmer solid
-   capsule on a thin cradle reads as the same dictation affordance at the
-   weight of its neighbours. */
-export function MicIcon({ size = 20, ...props }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden focusable="false" {...props}>
-      <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
-      <path d="M5.75 11.75a6.25 6.25 0 0 0 12.5 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M12 19.25v2.25" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
+export const MicIcon = icon(Mic);
 export const MinusIcon = icon(Minus);
 export const MoonIcon = icon(Moon);
 export const DiagramIcon = icon(Nodes);
@@ -132,6 +120,7 @@ export const ZoomOutIcon = icon(ZoomOut);
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);
 export const MobileMenuIcon = icon(SidebarMenuMobile);
+export const VoiceIcon = icon(Voice4Bars);
 export const MoreActionsIcon = icon(DotsVertical);
 export const BranchIcon = icon(GitBranch);
 export const BulbIcon = icon(Lightbulb);

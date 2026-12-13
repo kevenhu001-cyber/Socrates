@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { MicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
+import { MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
 import styles from './chat.module.css';
 
@@ -372,7 +372,7 @@ export function DictationButton({ header, composer }: Readonly<{
   if (processing) glyph = <XmarkIcon />;
   else if (recording) glyph = <StopIcon />;
   let headerGlyph = <StopIcon />;
-  if (phase === 'idle') headerGlyph = <MicIcon size={24} data-no-autosize />;
+  if (phase === 'idle') headerGlyph = <VoiceIcon size={24} data-no-autosize />;
   else if (processing) headerGlyph = <XmarkIcon />;
   return <>
     {header && createPortal(
