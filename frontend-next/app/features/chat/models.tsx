@@ -149,7 +149,7 @@ export function ChatModeSwitch({ className, block = true }: { className?: string
   </SegmentedControl>;
 }
 
-export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
+export function ModelSelector({ chatHeader = false, compact = false }: { chatHeader?: boolean; compact?: boolean }) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
@@ -168,13 +168,14 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
         <Button
           variant={chatHeader ? 'subtle' : 'default'}
           size="sm"
-          className={chatHeader ? styles.headerModel : undefined}
+          className={compact ? styles.effortButton : chatHeader ? styles.headerModel : undefined}
+          title={compact ? model?.label : undefined}
           leftSection={!chatHeader && model && <ProviderMark providerId={model.providerId} size={17} />}
-          rightSection={<ChevronDownIcon size={14} />}
+          rightSection={!compact && <ChevronDownIcon size={14} />}
           loading={pending && !model}
           aria-label={chatHeader ? `${t({ en: 'Model selection', zh: '模型选择' })}: ${model?.label ?? 'Socrates'}` : undefined}
         >
-          {model?.label ?? (chatHeader ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' }))}
+          {compact ? t(effort.label) : model?.label ?? (chatHeader ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' }))}
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
@@ -288,7 +289,7 @@ export function MobileModelControls() {
     setOpened(value);
     if (!value) { setShowModels(false); setQuery(''); }
   }} onDismiss={() => setOpened(false)}
-    position="top-end" width={248} offset={4} floatingStrategy="fixed"
+    position="top-end" width={264} offset={4} floatingStrategy="fixed"
     middlewares={{ shift: { padding: 16 }, flip: true }} trapFocus returnFocus>
     <Popover.Target>
       <UnstyledButton type="button" className={styles.mobileSettingsTrigger} aria-label={`${effortLabel}: ${label}`}
@@ -304,7 +305,8 @@ export function MobileModelControls() {
         <UnstyledButton type="button" ref={back} className={styles.mobileSettingsHeading}
           aria-label={t({ en: 'Back to reasoning effort', zh: '返回推理强度' })}
           onClick={() => { setShowModels(false); setQuery(''); }}>
-          <ChevronRightIcon size={14} className={styles.settingsBack} />{modelLabel}
+          <span className={styles.mobileBackGlyph}><ChevronRightIcon size={14} className={styles.settingsBack} /></span>
+          <span>{modelLabel}</span>
         </UnstyledButton>
         {models.length > 4 && <TextInput value={query} size="xs" mb="xs" autoFocus
           onChange={(event) => setQuery(event.currentTarget.value)}
@@ -325,29 +327,38 @@ export function MobileModelControls() {
             ? t({ en: 'Loading models…', zh: '正在加载模型…' })
             : t({ en: 'No configured model is available', zh: '暂无可用模型' })}</Text>}
         </div>
-        <UnstyledButton component={Link} to="/settings/models" className={styles.mobileModelRow} onClick={() => setOpened(false)}>
+        <UnstyledButton component={Link} to="/settings/models" className={`${styles.mobileModelRow} ${styles.mobileManageRow}`} onClick={() => setOpened(false)}>
           {t({ en: 'Manage models', zh: '管理模型' })}<ChevronRightIcon size={14} />
         </UnstyledButton>
       </> : <>
-        <UnstyledButton type="button" ref={forward} className={styles.mobileSettingsHeading} data-autofocus
-          aria-label={modelLabel} title={model?.label ?? modelLabel} onClick={() => setShowModels(true)}>
-          {label}<ChevronRightIcon size={14} />
-        </UnstyledButton>
-        <Slider className={styles.effortSlider} min={0} max={reasoningLevels.length - 1} step={1}
-          value={index} onChange={(value) => setReasoning(reasoningLevels[value]!.id)}
-          color="var(--sc-accent)" size={6} thumbSize={24} thumbLabel={effortLabel}
-          label={(value) => t(reasoningLevels[value]!.label)}
-          thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
-        <Text size="xs" c="dimmed" px="xs">{t(effortHints[reasoning])}</Text>
-        <div className={styles.mobileSpeedSetting}>
-          <span>{t({ en: 'Response speed', zh: '响应速度' })}</span>
+        <section className={styles.mobileSettingsSection} aria-label={modelLabel}>
+          <div className={styles.mobileSettingsLabel}>{t({ en: 'Model', zh: '模型' })}</div>
+          <UnstyledButton type="button" ref={forward} className={styles.mobileModelSelect} data-autofocus
+            aria-label={modelLabel} title={model?.label ?? modelLabel} onClick={() => setShowModels(true)}>
+            <span>{model?.label ?? modelLabel}</span><ChevronRightIcon size={14} />
+          </UnstyledButton>
+        </section>
+        <section className={styles.mobileSettingsSection} aria-label={effortLabel}>
+          <div className={styles.mobileSettingsHeaderRow}>
+            <span className={styles.mobileSettingsLabel}>{effortLabel}</span>
+            <span className={styles.mobileSettingsCurrent}>{label}</span>
+          </div>
+          <Slider className={styles.effortSlider} min={0} max={reasoningLevels.length - 1} step={1}
+            value={index} onChange={(value) => setReasoning(reasoningLevels[value]!.id)}
+            color="var(--sc-accent)" size={4} thumbSize={18} thumbLabel={effortLabel}
+            label={(value) => t(reasoningLevels[value]!.label)}
+            thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
+          <Text className={styles.mobileEffortHint}>{t(effortHints[reasoning])}</Text>
+        </section>
+        <section className={styles.mobileSettingsSection} aria-label={t({ en: 'Response speed', zh: '响应速度' })}>
+          <div className={styles.mobileSettingsLabel}>{t({ en: 'Response speed', zh: '响应速度' })}</div>
           <SegmentedControl pill size="sm" block value={speed}
             onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}
             aria-label={t({ en: 'Response speed', zh: '响应速度' })}>
             <SegmentedControl.Option value="standard">{t({ en: 'Standard', zh: '标准' })}</SegmentedControl.Option>
             <SegmentedControl.Option value="fast">{t({ en: 'Fast', zh: '快速' })}</SegmentedControl.Option>
           </SegmentedControl>
-        </div>
+        </section>
       </>}
     </Popover.Dropdown>
   </Popover>;

@@ -1099,38 +1099,37 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  expect(composer?.height).toBe(48);
+  expect(composer?.height).toBe(100);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  await expect(page.getByRole('button', { name: 'Send message' })).toBeHidden();
+  const idleSend = page.getByRole('button', { name: 'Send message' });
+  await expect(idleSend).toBeVisible();
+  await expect(idleSend).toBeDisabled();
   for (const control of [tools, page.getByRole('button', { name: 'Dictate' })]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
-  /* Focusing the field grows the composer in place; the dock stays in layout until a real keyboard shrink. */
+  /* The phone composer keeps its input and control rows while focus changes. */
   const input = page.getByRole('textbox', { name: 'Ask anything' });
-  const dock = page.getByRole('navigation', { name: 'Main sections' });
   await input.click();
   await expect(input).toBeFocused();
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(90);
   await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
-  await expect(dock).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({ path: testInfo.outputPath('mobile-home-editing.png'), animations: 'disabled' });
   await input.blur();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(48);
-  await expect(dock).toBeVisible();
+    .toBe(100);
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
-  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '48px');
+  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '100px');
   await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
   expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/\/ 0\.88\)|rgba\([^)]*, 0\.88\)/);
   await expect.poll(async () => {
@@ -1184,7 +1183,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   expect(narrowComposer?.x).toBe(16);
-  expect(narrowComposer?.height).toBe(48);
+  expect(narrowComposer?.height).toBe(100);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Send message']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();

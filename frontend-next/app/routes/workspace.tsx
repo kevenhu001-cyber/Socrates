@@ -159,7 +159,8 @@ function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, e
   </Drawer.Root>;
 }
 
-function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonly<{
+function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch, homeSidebar }: Readonly<{
+  homeSidebar: WorkspaceOutletContext['homeSidebar'];
   account: ReturnType<typeof useAccount>;
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch: () => void;
@@ -171,7 +172,7 @@ function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonl
       <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
     </Alert></Center>;
   }
-  return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
+  return <Outlet context={{ mobileHeaderSlot, openSearch, homeSidebar } satisfies WorkspaceOutletContext} />;
 }
 
 function useAccountColorScheme(accountTheme: string | undefined, setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void) {
@@ -208,6 +209,7 @@ function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, 
 }
 
 export interface WorkspaceOutletContext {
+  homeSidebar?: { hidden: boolean; toggle: () => void };
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch?: () => void;
 }
@@ -248,7 +250,12 @@ export default function Workspace() {
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);
 
-  const toggleRail = () => setRailCollapsed((previous) => !previous);
+  const [focusHome, setFocusHome] = useLocalStorage({ key: 'socrates-next-focus-home', defaultValue: false });
+  const hidden = Boolean(homePage && account.data && !mobile && focusHome);
+  const toggleRail = () => {
+    if (hidden) setFocusHome(false);
+    else setRailCollapsed((previous) => !previous);
+  };
   useWorkspaceHotkeys({
     settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, toggleRail,
     signedIn: Boolean(account.data), navigate,
@@ -265,7 +272,7 @@ export default function Workspace() {
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true, desktop: hidden } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
       {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
         data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
@@ -278,11 +285,11 @@ export default function Workspace() {
           account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />
       </AppShell.Header>}
 
-      {!settingsPage && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
+      {!settingsPage && !hidden && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
         searchOpened={searchOpened} escapeHandled={escapeHandled} reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
 
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
+        <WorkspaceMainContent homeSidebar={{ hidden, toggle: () => setFocusHome(!hidden) }} account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
       </AppShell.Main>
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
         account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />

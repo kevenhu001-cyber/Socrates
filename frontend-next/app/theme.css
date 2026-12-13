@@ -200,6 +200,14 @@
    as distinct planes. */
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
   --sc-canvas: #0d0d0d;
+  --sc-desktop-chat: #191919;
+  --sc-desktop-field: #2e2e2e;
+  --sc-desktop-menu: #272727;
+  --sc-desktop-track: #242424;
+  --sc-desktop-edge: #3b3b3b;
+  --sc-desktop-ink: #d9d9d9;
+  --sc-desktop-subtle: #999;
+  --sc-desktop-app: #98c5ee;
   --sc-phone-chat: #000;
   --sc-phone-new: #0aa5ed;
   --sc-phone-backdrop: #0b0b0b;

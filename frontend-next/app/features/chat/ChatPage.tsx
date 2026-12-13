@@ -31,9 +31,9 @@ import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  MoreActionsIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LibraryIcon, LinkIcon, NewChatIcon,
-  PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
-  PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, TrashIcon, XmarkIcon,
+  MoreActionsIcon, BulbIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LearningIcon, LibraryIcon, LinkIcon,
+  MemoryIcon, NewChatIcon, PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
+  PlusIcon, ProjectsIcon, ReloadIcon, ResearchIcon, SearchIcon, SendIcon, SidebarIcon, ShareIcon, StackIcon, StopIcon, TrashIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -97,6 +97,7 @@ export default function ChatPage() {
 function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const chat = useChatOptions((state) => state.mode === 'chat');
   let greeting: string;
   if (mobile) {
     const hour = new Date().getHours();
@@ -104,8 +105,8 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
     greeting = t({ en: name ? `Welcome, ${name}` : 'Welcome!', zh: salutation });
   } else {
     greeting = name
-      ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
-      : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
+      ? t({ en: `What would you like to learn, ${name}?`, zh: chat ? '今天想聊点什么？' : `今天想学些什么，${name}？` })
+      : t({ en: 'What would you like to learn?', zh: chat ? '今天想聊点什么？' : '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
     {mobile && <span className={styles.homeWatermark} aria-hidden>
@@ -127,7 +128,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   const navigate = useNavigate();
   const incognito = useIncognito((state) => state.on);
   const showShare = useContext(ShareConversationContext);
-  const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
+  const { mobileHeaderSlot, homeSidebar } = useOutletContext<WorkspaceOutletContext | undefined>() ?? {};
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
   const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
@@ -177,16 +178,21 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
     </>, mobileHeaderSlot);
   }
   return <header className={styles.threadHeader} data-chat-header>
-    <div className={styles.headerLead}>
-      <ModelSelector chatHeader />
-    </div>
+    {modeLocked && <div className={styles.headerLead}><ModelSelector chatHeader /></div>}
     {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
-      {!session && <ActionIcon className={styles.threadActions} variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
+    {!session && <Group gap={6} wrap="nowrap" className={styles.threadActions}>
+      <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
         aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
         aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
+      </ActionIcon>
+      {homeSidebar && !modeLocked && <ActionIcon variant="subtle" color="gray" radius="xl"
+        aria-expanded={!homeSidebar.hidden} onClick={homeSidebar.toggle}
+        aria-label={homeSidebar.hidden ? t({ en: 'Show sidebar', zh: '显示侧边栏' }) : t({ en: 'Hide sidebar', zh: '隐藏侧边栏' })}>
+        <SidebarIcon size={18} />
       </ActionIcon>}
+    </Group>}
     {session && <>
       <Title order={1} className={styles.threadTitle}>
         <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
@@ -654,6 +660,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
      the draft is measured at that narrow width through a hidden mirror.
      Measuring the live textarea would read the wider stacked width once
      morphed and the two layouts would oscillate for band-width drafts. */
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const directive = useChatOptions((state) => state.directive);
+  const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
+  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
+  const attachmentCount = useAuiState((state) => state.composer.attachments.length);
+  const voiceReady = !mobile && !followUp && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -661,11 +673,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     const mirror = mirrorRef.current;
     if (!rootEl || !mirror) return undefined;
     const measure = () => {
-      const controls = [styles.addControl, styles.composerOptions, styles.sendControl]
+      const controls = [styles.addControl, styles.composerOptions, styles.sendControl,
+        ...(inlineApp ? [styles.composerContext] : [])]
         .map((cls) => rootEl.getElementsByClassName(cls)[0]?.clientWidth ?? 0)
         .reduce((total, width) => total + width, 0);
-      /* Composer padding, the three grid gaps and a rounding slack. */
-      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - 48)}px`;
+      /* Leave room for padding, grid gaps and rounding slack. */
+      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - (mobile ? 48 : inlineApp ? 38 : 33))}px`;
       /* A trailing zero-width space keeps a final newline visible to the wrap. */
       mirror.textContent = draft + '​';
       setMultiline(mirror.scrollHeight > 30);
@@ -674,9 +687,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     const observer = new ResizeObserver(measure);
     observer.observe(rootEl);
     return () => observer.disconnect();
-  }, [draft]);
+  }, [draft, mobile, inlineApp, selectedConnectors, attachmentCount]);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
-  const mobile = useMediaQuery('(max-width: 47.999em)');
   const headerSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -685,7 +697,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       setEditing(false);
     }
   }, [mobile, conversation.running]);
-  const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
@@ -741,7 +752,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     {slash.menu}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
-      data-stacked={contextCount > 0 || multiline || undefined}
+      data-inline-app={inlineApp || undefined}
+      data-stacked={(!inlineApp && contextCount > 0) || multiline || undefined}
       data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
       data-editing={(mobile && editing) || undefined} data-draft={draft.length > 0 || undefined}
       onBlur={(event) => {
@@ -786,7 +798,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </Button>
         )}
         {selectedConnectors.map((connector) => <Button size="compact-sm" variant="subtle" key={connector.id}
-          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<ConnectorIcon id={connector.id} />}
+          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<ConnectorIcon id={connector.id} inline={inlineApp} />}
           rightSection={<XmarkIcon size={12} />}
           aria-label={t({ en: `Remove ${connector.name} from next message`, zh: `不在下一条消息中使用 ${connector.name}` })}
           onClick={() => toggleConnector(connector)}>{connector.name}</Button>)}
@@ -834,10 +846,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
             </Popover.Dropdown>
           </Popover>
         </>}
+        {!mobile && !followUp && <ModelSelector chatHeader compact />}
         {mobile && <MobileModelControls />}
-        <DictationButton header={mobile && !followUp ? headerSlot : null} composer={root} />
+        <DictationButton header={mobile && !followUp ? headerSlot : voiceReady ? voiceSlot : null} composer={root} />
       </div>
       <div className={styles.sendControl}>
+        {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
         <AuiIf condition={(state) => state.thread.isRunning}>
           <ComposerPrimitive.Cancel asChild>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
@@ -845,10 +859,10 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning}>
-          <ComposerPrimitive.Send asChild>
+          {!voiceReady && <ComposerPrimitive.Send asChild>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
-          </ComposerPrimitive.Send>
+          </ComposerPrimitive.Send>}
         </AuiIf>
       </div>
     </ComposerPrimitive.Root>
@@ -869,24 +883,94 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   </div>;
 }
 
+const learningModeDetails: Record<string, {
+  Icon: typeof BulbIcon;
+  sub: { en: string; zh: string };
+}> = {
+  think: { Icon: BulbIcon, sub: { en: 'Guided questions', zh: '一次一个引导问题' } },
+  recall: { Icon: MemoryIcon, sub: { en: 'Flashcards', zh: '闪卡自测记忆' } },
+  connect: { Icon: DiagramIcon, sub: { en: 'Concept links', zh: '梳理概念关系' } },
+  diagnose: { Icon: SearchIcon, sub: { en: 'Find gaps', zh: '测出理解漏洞' } },
+  mistakes: { Icon: ReloadIcon, sub: { en: 'Error causes', zh: '追踪错误根源' } },
+  practice: { Icon: PencilIcon, sub: { en: 'Targeted quiz', zh: '生成针对练习' } },
+};
+
 function LearningModeChip({ value, onChange }: Readonly<{
   value: string | null;
   onChange: (value: string | null) => void;
 }>) {
   const t = useLanguage();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const reduceMotion = useMotionSuppressed();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [menuOffset, setMenuOffset] = useState(4);
+  const [menuCrossAxis, setMenuCrossAxis] = useState(0);
   const items = [
-    { id: null, label: { en: 'Learning mode', zh: '学习模式' } },
-    ...learningModes.map((item) => ({ id: item.value, label: item.label })),
+    {
+      id: null,
+      Icon: LearningIcon,
+      label: { en: 'Standard tutoring', zh: '标准辅导' },
+      sub: { en: 'Default', zh: '跟随当前课程节奏' },
+    },
+    ...learningModes.map((item) => {
+      const detail = learningModeDetails[item.value] ?? {
+        Icon: LearningIcon,
+        sub: { en: 'Guided learning', zh: '引导式学习' },
+      };
+      return { id: item.value, label: item.label, ...detail };
+    }),
   ];
   const current = items.find((item) => item.id === value) ?? items[0];
-  return <Menu position="top-start" shadow="md" withinPortal>
-    <Menu.Target><Button size="compact-sm" variant="subtle" color="gray" className={`${styles.composerChip} ${styles.learningChip}`}
+  return <Menu position="top-start" shadow="md" withinPortal
+    floatingStrategy={mobile ? 'fixed' : 'absolute'} opened={open} onChange={setOpen}
+    offset={{ mainAxis: menuOffset, crossAxis: mobile ? menuCrossAxis : 0 }}
+    transitionProps={{
+      transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
+      timingFunction: 'var(--sc-ease-out)',
+    }}
+    onOpen={() => {
+      const control = trigger.current;
+      const composer = control?.closest('[data-composer-root]');
+      if (control && composer) {
+        const controlBox = control.getBoundingClientRect();
+        const composerBox = composer.getBoundingClientRect();
+        setMenuOffset(controlBox.top - composerBox.top + 4);
+        if (mobile) setMenuCrossAxis(composerBox.left - controlBox.left);
+      }
+    }}
+    middlewares={{
+      flip: !mobile,
+      shift: { padding: 16 },
+      size: {
+        padding: mobile ? { top: 52, bottom: 12 } : 12,
+        apply: ({ availableHeight, elements }) => {
+          elements.floating.style.setProperty('--tool-menu-available', `${Math.max(0, availableHeight)}px`);
+        },
+      },
+    }}
+    width={mobile ? 'min(90%, var(--sc-content-width))' : 330}
+    classNames={{ dropdown: `${styles.composerMenu} ${styles.learningMenu}` }}
+    styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
+    <Menu.Target><Button ref={trigger} size="compact-sm" variant="subtle" color="gray"
+      className={`${styles.composerChip} ${styles.learningChip}`} data-active={value ? true : undefined}
       rightSection={<ChevronDownIcon size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
-      {t(current.label)}
+      {value ? t(current.label) : t({ en: 'Learning mode', zh: '学习模式' })}
     </Button></Menu.Target>
-    <Menu.Dropdown>
-      {items.map((item) => <Menu.Item key={item.id ?? 'default'} aria-current={item.id === value ? 'true' : undefined}
-        rightSection={item.id === value && <CheckIcon size={14} aria-hidden />} onClick={() => onChange(item.id)}>{t(item.label)}</Menu.Item>)}
+    <Menu.Dropdown inert={!open} data-composer-popup>
+      <Menu.Label>{t({ en: 'Choose a learning mode', zh: '选择学习方式' })}</Menu.Label>
+      {items.map((item) => {
+        const active = item.id === value;
+        return <Menu.Item key={item.id ?? 'default'} aria-current={active ? 'true' : undefined}
+          rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
+          onClick={() => onChange(item.id)}>
+          <span className={styles.learningModeRow}>
+            <span className={styles.learningModeIcon}><item.Icon size={17} /></span>
+            <span className={styles.learningModeTitle}>{t(item.label)}</span>
+            <span className={styles.learningModeSub}>{t(item.sub)}</span>
+          </span>
+        </Menu.Item>;
+      })}
     </Menu.Dropdown>
   </Menu>;
 }
@@ -986,9 +1070,11 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const newChat = !useMatch('/chat/:chatId');
+  const emptyThread = useAuiState((state) => state.thread.isEmpty);
+  const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [mobileMenuOffset, setMobileMenuOffset] = useState(4);
+  const [menuOffset, setMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const [attachmentError, setAttachmentError] = useState(false);
@@ -999,13 +1085,43 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
     setAttachmentError(results.some(({ status }) => status === 'rejected'));
   };
+  /* Same picker ComposerPrimitive.AddAttachment builds on click, opened from
+     the keyboard: the accept list must come from composer state so the hotkey
+     cannot offer files the runtime would reject anyway. */
+  const openFilePicker = useCallback(() => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.hidden = true;
+    const accept = aui.composer.getState().attachmentAccept;
+    if (accept !== '*') input.accept = accept;
+    document.body.appendChild(input);
+    input.onchange = async () => {
+      const selected = Array.from(input.files ?? []);
+      document.body.removeChild(input);
+      if (!selected.length) return;
+      setAttachmentError(false);
+      const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
+      setAttachmentError(results.some(({ status }) => status === 'rejected'));
+    };
+    input.oncancel = () => {
+      if (!input.files?.length) document.body.removeChild(input);
+    };
+    input.click();
+  }, [aui]);
+  useHotkeys([['mod+U', (event) => {
+    if (incognito || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
+    event.preventDefault();
+    openFilePicker();
+  }, { preventDefault: false }]], []);
+  const uploadShortcut = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
   /* Directive presets render as two-line radio rows; the active one carries
      the check glyph like the model picker's selected row. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
     const active = directive === instruction;
-    return <Menu.Item key={item.id} role="menuitemradio" aria-checked={active}
+    return <Menu.Item key={item.id} data-preset={item.id} role="menuitemradio" aria-checked={active}
       leftSection={<item.Icon size={20} />}
       rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
       onClick={() => setDirective(active ? null : instruction)}>
@@ -1021,9 +1137,9 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     {attachmentError && <span role="alert" className={styles.attachmentError}>
       {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
     </span>}
-    <Menu position={mobile ? 'top-start' : 'bottom-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
+    <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
-      offset={mobile ? { mainAxis: mobileMenuOffset, crossAxis: -9 } : 8}
+      offset={{ mainAxis: menuOffset, crossAxis: mobile ? -7 : -8 }}
       transitionProps={{
         transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
@@ -1031,22 +1147,26 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
       onOpen={() => {
         const trigger = toolsTrigger.current;
         const composer = trigger?.closest('[data-composer-root]');
-        if (mobile && trigger && composer) {
-          setMobileMenuOffset(trigger.getBoundingClientRect().top - composer.getBoundingClientRect().top + 4);
+        if (trigger && composer) {
+          const button = trigger.getBoundingClientRect();
+          const field = composer.getBoundingClientRect();
+          setMenuOffset((openBelow ? field.bottom - button.bottom : button.top - field.top) + 4);
         }
       }}
       middlewares={{
-        flip: !mobile,
+        flip: false,
         shift: { padding: 16 },
         size: {
           padding: mobile ? { top: 52, bottom: 12 } : 12,
           apply: ({ availableHeight, elements }) => {
+            const field = toolsTrigger.current?.closest('[data-composer-root]');
+            if (!mobile && field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
             elements.floating.style.setProperty('--tool-menu-available', `${Math.max(0, availableHeight)}px`);
           },
         },
       }}
-      width={mobile ? 'calc(100vw - 2 * var(--sc-view-gutter))' : 320}
-      classNames={{ dropdown: styles.composerMenu }}
+      width={mobile ? 'min(90%, var(--sc-content-width))' : 320}
+      classNames={{ dropdown: mobile ? styles.composerMenu : `${styles.composerMenu} ${styles.toolsMenu}` }}
       styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
@@ -1061,7 +1181,11 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
-          {mobile ? t({ en: 'Files', zh: '文件' }) : t({ en: 'Add photos and files', zh: '添加照片和文件' })}
+          {mobile ? t({ en: 'Files', zh: '文件' }) : <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Add photos and files', zh: '添加照片和文件' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Upload from your computer', zh: '从计算机上传' })}</span>
+            <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+          </span>}
         </Menu.Item></ComposerPrimitive.AddAttachment>
         <Menu.Item onClick={show} leftSection={<StackIcon />} disabled={incognito}>
           <span className={styles.menuRow}>
@@ -1072,9 +1196,9 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
-            {mobile && <span className={styles.menuRowSub}>
+            <span className={styles.menuRowSub}>
               {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
-            </span>}
+            </span>
           </span>
         </Menu.Item>
         {preset('image')}

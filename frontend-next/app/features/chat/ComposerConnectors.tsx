@@ -7,11 +7,11 @@ import type { Connector } from '../plugins/types';
 import { dedupeConnectors, isConnected } from '../plugins/utils';
 
 import { PluginsIcon } from '../../ui/icons';
-import { connectorMark } from '../plugins/connectorMarks';
+import { connectorMark, connectorMarkIsMono } from '../plugins/connectorMarks';
 
-export function ConnectorIcon({ id }: { id: string }) {
+export function ConnectorIcon({ id, inline = false }: { id: string; inline?: boolean }) {
   const mark = connectorMark(id);
-  return mark ? <img src={mark} alt="" width={18} height={18} style={{ background: 'white', borderRadius: 4 }} />
+  return mark ? <img src={mark} alt="" width={18} height={18} style={inline && !connectorMarkIsMono(id) ? undefined : { background: 'white', borderRadius: 4 }} />
     : <PluginsIcon size={16} />;
 }
 

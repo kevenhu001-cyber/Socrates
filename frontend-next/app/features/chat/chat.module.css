@@ -378,7 +378,7 @@
   gap: .625rem;
   min-width: 0;
 }
-.menuRowTitle { flex: none; }
+.menuRowTitle { flex: none; font-weight: var(--sc-weight-medium); }
 .menuRowSub {
   flex: 1;
   min-width: 0;
@@ -386,6 +386,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--sc-dimmed);
+}
+.menuKbd {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: var(--sc-radius-control);
+  border: 1px solid var(--sc-composer-line);
+  background: var(--sc-active);
+  color: var(--sc-dimmed);
+  font-family: inherit;
+  font-size: .75rem;
+  line-height: 1.4;
 }
 .menuAccentGlyph { flex: none; color: var(--sc-link); }
 .attachmentError { color: var(--mantine-color-red-text); font-size: .8125rem; }
@@ -502,8 +513,10 @@
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
-  --button-pr: .5rem;
-  --button-pl: .5rem;
+  /* Explicit padding, not --button-pl/pr: Mantine's size sets those vars
+     inline, which silently won and left the chip with 0px inline padding —
+     short labels like 分析 touched both edges. */
+  padding-inline: .75rem;
   --button-color: var(--sc-composer-icon);
   min-width: 0;
   min-height: 36px;
@@ -533,8 +546,8 @@
 }
 .contextChip :global(.mantine-Button-label) { overflow: visible; }
 .contextChip :global(.mantine-Button-section) { flex: none; }
-.contextChip :global(.mantine-Button-section[data-position='right']) { margin-inline-start: .25rem; }
-.contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: .25rem; }
+.contextChip :global(.mantine-Button-section[data-position='right']) { margin-inline-start: .5rem; }
+.contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: .5rem; }
 .learningChip { max-width: 10rem; }
 
 .mobileSettingsTrigger {
@@ -1243,23 +1256,143 @@
   background-color: var(--chat-glass-base);
 }
 
+@media (min-width: 48em) {
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
+    --sc-canvas: var(--sc-desktop-chat);
+    --sc-composer-bg: var(--sc-desktop-field);
+  }
+  .thread {
+    --chat-ink: var(--sc-desktop-ink, var(--sc-text));
+  }
+  .threadHeader { min-height: 46px; padding-inline: 8px; }
+  .headerMode {
+    width: 13.25rem;
+    height: 34px;
+    padding: 0;
+    --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
+    --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
+    --segmented-control-thumb-shadow: inset 0 0 0 1px var(--sc-line-soft);
+    --color-text: var(--chat-ink);
+  }
+  .headerMode button { font-size: .8125rem; font-weight: 500; }
+  .threadActions button { color: var(--chat-ink); }
+  .threadActions button[aria-pressed='false'] { color: var(--sc-dimmed); }
+  .threadActions svg { width: 16px; height: 16px; }
+
+  /* Balance the header, greeting and gap above the empty editor. */
+  .viewport[data-empty] {
+    gap: 21px;
+    padding-block: 12px calc(46px + 12px + 1.75rem * 1.2 + 21px + 4px);
+  }
+  .homeGreeting { --greeting-size: 1.75rem; }
+  .homeTitle { color: var(--chat-ink); }
+  .footer[data-empty] { max-width: 40rem; }
+  .composer {
+    min-height: 44px;
+    padding: 7px;
+    column-gap: 5px;
+    border-radius: 22px;
+    box-shadow: none;
+  }
+  .thread .composer { border-color: var(--sc-desktop-edge, var(--sc-composer-line)); }
+  .thread .composer:has(textarea:focus) {
+    border-color: var(--sc-composer-focus);
+    box-shadow: 0 0 0 1px var(--sc-line-soft);
+  }
+  .composer .input textarea, .composer .inputMirror { font-size: .875rem; color: var(--chat-ink); }
+  .composer .input textarea::placeholder { color: var(--sc-desktop-subtle, var(--sc-placeholder)); }
+  .addControl, .sendControl, .composerOptions { min-height: 28px; }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    --color-text-secondary-ghost: var(--chat-ink);
+    --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
+    --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) svg {
+    width: 16px;
+    height: 16px;
+  }
+  .composer .sendButton:not([data-generating]) svg { width: 20px; height: 20px; }
+  .composerIconButton[aria-expanded='true'] svg { transform: none; }
+  .voiceShortcut { display: flex; }
+  .voiceShortcut button {
+    background: var(--sc-desktop-ink, var(--sc-action));
+    color: var(--sc-desktop-chat, var(--sc-action-text));
+  }
+  .voiceShortcut button:hover { filter: brightness(.9); }
+  .composerOptions { gap: 8px; }
+  .effortButton {
+    color: var(--sc-desktop-subtle, var(--sc-dimmed));
+    font-size: .8125rem;
+    height: 28px;
+    padding-inline: 6px;
+    border-radius: var(--sc-radius-pill);
+  }
+
+  .composer[data-inline-app]:not([data-stacked], [data-voice]) {
+    grid-template-areas: "files files files files files" "add context input options send";
+    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
+  }
+  .composer[data-inline-app] .contextChip {
+    color: var(--sc-desktop-app, var(--sc-link));
+    font-weight: 600;
+    padding-inline: 0;
+    min-height: 28px;
+    max-width: min(10rem, 24cqi);
+  }
+  .composer[data-inline-app] .contextChip :global(.mantine-Button-label) { overflow: hidden; }
+  .composer[data-inline-app] .contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: 4px; }
+  .composer[data-inline-app] .contextChip img { width: 14px; height: 14px; }
+  .composer[data-inline-app] .contextChip:is(:hover, :focus-visible) :global(.mantine-Button-section[data-position='left']) {
+    display: none;
+  }
+  .composer[data-inline-app] .contextChip:is(:hover, :focus-visible) :global(.mantine-Button-section[data-position='right']) {
+    order: -1;
+    width: 14px;
+    margin: 0 4px 0 0;
+  }
+  .composer[data-inline-app] .contextChip:not(:is(:hover, :focus-visible)) :global(.mantine-Button-section[data-position='right']) {
+    display: none;
+  }
+
+  .composerMenu.toolsMenu {
+    --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
+    --chat-glass-strength: 100%;
+    --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
+    max-height: min(var(--tool-menu-available, 72dvh), 20rem);
+    border-radius: 16px;
+    box-shadow: var(--sc-shadow-composer);
+    scrollbar-color: var(--sc-active) transparent;
+  }
+  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: 29px;
+    padding: 4px 8px;
+    border-radius: 11px;
+    color: var(--sc-desktop-ink, var(--sc-text));
+    font-size: .8125rem;
+    line-height: 1.5;
+  }
+  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
+    inline-size: 16px;
+    margin-inline-end: 6px;
+    color: var(--sc-dimmed);
+  }
+  .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
+  .toolsMenu svg { width: 15px; height: 15px; }
+  .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
+  .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
+  .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
+  .toolsMenu .menuRow { gap: 8px; }
+  .toolsMenu .menuRowSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
+  .toolsMenu .menuKbd { border: 0; padding: 0 6px; border-radius: 999px; }
+}
+
 .footer[data-empty] {
   position: relative;
   margin-block-start: 0;
   padding-block: 0;
-}
-
-@media (min-width: 48em) {
-  /* On the desktop home the composer is part of a vertically centered group,
-     so multi-line growth re-centers it in both directions and the bottom
-     edge walks downward. Pin the bottom edge instead: translate up by half
-     the excess over the single-line height (52px) — translateY percentages
-     resolve against the box itself, so growth beyond 52px lifts the top
-     while the bottom stays put. Mobile needs no help: its empty layout is
-     bottom-anchored already. */
-  .footer[data-empty] {
-    transform: translateY(calc((52px - 100%) / 2));
-  }
 }
 
 @media (forced-colors: none) {
