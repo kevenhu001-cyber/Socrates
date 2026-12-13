@@ -19,7 +19,7 @@ class NativeControlsParityTest {
     @Test fun paletteAndTypographyFollowCurrentFrontendNeutralTokens() {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
-        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFFCFCFC", "0xFFD9D9D9").forEach {
+        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFFCFCFC", "0x260D0D0D").forEach {
             assertTrue("Missing frontend-next-aligned token $it", controls.contains(it))
         }
         assertTrue(theme.contains("background = SocratesDesign.Page"))
@@ -48,9 +48,9 @@ class NativeControlsParityTest {
         listOf(
             "var Accent = Color(0xFF3A83F7)",
             "var Link = Color(0xFF0169CC)",
-            "var PillSelected = Color(0xFFF3F3F3)",
-            "var LineSubtle = Color(0xFFF2F2F2)",
-            "var LineStrong = Color(0xFFD9D9D9)",
+            "var PillSelected = Color(0x1F0D0D0D)",
+            "var LineSubtle = Color(0x0D0D0D0D)",
+            "var LineStrong = Color(0x260D0D0D)",
             "var Placeholder = Color(0xFF5D5D5D)",
             "var Avatar = Color(0xFF0F7F6B)",
             "val ControlRadius = 10.dp",
@@ -62,6 +62,9 @@ class NativeControlsParityTest {
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
         assertTrue(controls.contains("internal fun applyPalette(dark: Boolean)"))
         assertTrue(controls.contains("Page = Color.Black"))
+        assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
+        assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
+        assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
         assertTrue(controls.contains("UserBubble = Color(0xFF002B3B)"))
         assertTrue(controls.contains("UserBubble = Color(0xFFE5F4FC)"))
@@ -81,6 +84,9 @@ class NativeControlsParityTest {
         val controls = uiSource("SocratesControls.kt")
         val sheet = controls.substringAfter("fun SocratesSheet(").substringBefore("fun SocratesSwitch(")
         assertFalse("The shipped phone sheets hide the grabber", sheet.contains("size(34.dp, 4.dp)"))
+        assertTrue(sheet.contains("containerColor: Color = SocratesDesign.FloatSurface"))
+        assertFalse(uiSource("UtilityScreens.kt").contains("SocratesSheet(onDismissRequest = onDismiss, containerColor = SocratesDesign.Surface)"))
+        assertFalse(uiSource("UtilityScreens.kt").contains("sheetState = sheetState, containerColor = SocratesDesign.Surface"))
         assertTrue(sheet.contains("topStart = SocratesDesign.DialogRadius"))
         assertTrue(controls.contains("padding(20.dp).clip(RoundedCornerShape(SocratesDesign.DialogRadius))"))
     }

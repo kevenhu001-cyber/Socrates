@@ -23,6 +23,13 @@ const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim() |
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { accountQuery, useAccount, type Account } from './session';
+import {
+  nativeLoginRequestExpired,
+  parseNativeLoginRequest,
+  validAndroidHandoff,
+  validServerHandoffExpiry,
+  type NativeLoginRequest,
+} from './nativeHandoff';
 
 type AuthMode = 'password' | 'code' | 'register' | 'forgot' | 'reset';
 
@@ -35,6 +42,10 @@ export default function AuthPage() {
   const verifyToken = parameters.get('token');
   const oauthError = parameters.get('oauth_error') ?? parameters.get('error');
   const target = safeReturnPath(parameters.get('next'));
+  const nativeRequest = parseNativeLoginRequest(parameters);
+  const nativeLogin = nativeRequest !== null;
+  const oauthReturn = nativeLogin ? `/?${parameters}` : target;
+  const githubStart = `/api/v2/auth/oauth/github/start?return_to=${encodeURIComponent(oauthReturn)}`;
   const [mode, setMode] = useState<AuthMode>(resetToken ? 'reset' : 'password');
   const [notice, setNotice] = useState('');
   const verification = useQuery({
@@ -75,6 +86,32 @@ export default function AuthPage() {
       }
     },
   });
+  const androidHandoff = useMutation({
+    mutationFn: async (request: NativeLoginRequest) => {
+      if (nativeLoginRequestExpired(request)) {
+        throw new Error('Android sign-in request expired');
+      }
+      const result = await api<{ url: string; expiresAt?: string }>('/api/v2/auth/mobile/browser/authorize', {
+        method: 'POST',
+        body: JSON.stringify({ state: request.state, codeChallenge: request.codeChallenge }),
+      });
+      const callback = validAndroidHandoff(result.url, request.state);
+      if (!callback || !validServerHandoffExpiry(result.expiresAt)) {
+        throw new Error('Invalid Android sign-in handoff');
+      }
+      return callback;
+    },
+    onSuccess: (url) => {
+      window.location.assign(url);
+    },
+  });
+
+  const switchNativeAccount = useMutation({
+    mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
+    onSuccess: () => {
+      client.setQueryData(accountQuery.queryKey, null);
+    },
+  });
 
   const headings = {
     password: t({ en: 'Sign in', zh: '登录' }),
@@ -83,6 +120,46 @@ export default function AuthPage() {
     forgot: t({ en: 'Recover your password', zh: '找回密码' }),
     reset: t({ en: 'Set a new password', zh: '设置新密码' }),
   };
+
+  if (account.data && nativeLogin) {
+    return (
+      <div className={styles.page}>
+        <header className={styles.header}>
+          <span className={styles.brand}>
+            <BrandMark size={28} />
+            Socrates
+          </span>
+        </header>
+        <main className={styles.form}>
+          <Stack gap="md" role="status" aria-live="polite">
+            <Title order={1} className={styles.title}>{t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}</Title>
+            <Text>
+              {t({
+                en: `Use the current web account (${account.data.email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
+                zh: `将使用当前网页账号（${account.data.email}）登录 Android 应用。仅当你刚从该应用发起登录时才继续。`,
+              })}
+            </Text>
+            {androidHandoff.error && (
+              <Alert color="red" role="alert">
+                {t({ en: 'Could not return to the Android app. Start sign-in again from Android.', zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。' })}
+              </Alert>
+            )}
+            <Button radius="xl" loading={androidHandoff.isPending} onClick={() => androidHandoff.mutate(nativeRequest)}>
+              {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
+            </Button>
+            <Button radius="xl" variant="default" loading={switchNativeAccount.isPending} onClick={() => switchNativeAccount.mutate()}>
+              {t({ en: 'Use another account', zh: '使用其他账号' })}
+            </Button>
+            {switchNativeAccount.error && (
+              <Alert color="red" role="alert">
+                {switchNativeAccount.error.message}
+              </Alert>
+            )}
+          </Stack>
+        </main>
+      </div>
+    );
+  }
 
   if (account.data && !verifyToken && !resetToken) return <Navigate to={target} replace />;
 
@@ -185,12 +262,12 @@ export default function AuthPage() {
               {mode === 'password' && (
                 <Stack gap="sm">
                   <Divider label={t({ en: 'or', zh: '或' })} labelPosition="center" />
-                  <Button component="a" href="/api/v2/auth/oauth/github/start" size="md" radius="xl" variant="default" leftSection={<ExternalLinkIcon size={16} />}>
+                  <Button component="a" href={githubStart} size="md" radius="xl" variant="default" leftSection={<ExternalLinkIcon size={16} />}>
                     {t({ en: 'Continue with GitHub', zh: '使用 GitHub 继续' })}
                   </Button>
                   {clerkPublishableKey && (
                     <Suspense fallback={null}>
-                      <ClerkSignInOption publishableKey={clerkPublishableKey} redirectTo={target} />
+                      <ClerkSignInOption publishableKey={clerkPublishableKey} redirectTo={oauthReturn} />
                     </Suspense>
                   )}
                   <Button type="button" size="md" radius="xl" variant="default" onClick={() => changeMode('code')}>{headings.code}</Button>

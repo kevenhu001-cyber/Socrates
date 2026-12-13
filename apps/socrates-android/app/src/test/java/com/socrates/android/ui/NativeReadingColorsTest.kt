@@ -7,36 +7,32 @@ import org.junit.Test
 /** Pure Kotlin palette contract checks; not a rendered-pixel or accessibility audit. */
 class NativeReadingColorsTest {
     @Test
-    fun matchesFrontendNextLightTokensAndKeepsEveryRoleOpaque() {
+    fun matchesFrontendNextLightTokensAndKeepsInkAndCodeOpaque() {
         assertEquals(0xFF0D0D0D.toInt(), NativeReadingColors.textPrimary)
         assertEquals(0xFF5D5D5D.toInt(), NativeReadingColors.textSecondary)
         assertEquals(0xFF8F8F8F.toInt(), NativeReadingColors.textTertiary)
-        assertEquals(0xFFF2F2F2.toInt(), NativeReadingColors.borderSubtle)
-        assertEquals(0xFFE6E6E6.toInt(), NativeReadingColors.borderDefault)
-        assertEquals(0xFFD9D9D9.toInt(), NativeReadingColors.borderStrong)
+        assertEquals(0x0D0D0D0D, NativeReadingColors.borderSubtle)
+        assertEquals(0x1A0D0D0D, NativeReadingColors.borderDefault)
+        assertEquals(0x260D0D0D, NativeReadingColors.borderStrong)
         assertEquals(0xFFF3F3F3.toInt(), NativeReadingColors.codeSurface)
         listOf(
             NativeReadingColors.textPrimary, NativeReadingColors.textSecondary,
-            NativeReadingColors.textTertiary, NativeReadingColors.borderSubtle,
-            NativeReadingColors.borderDefault, NativeReadingColors.borderStrong,
+            NativeReadingColors.textTertiary, NativeReadingColors.codeSurface,
         ).forEach { assertEquals(0xFF, (it ushr 24) and 0xFF) }
     }
 
     @Test
     fun darkPaletteCanBeAppliedAndLightPaletteRestored() {
         try {
-            NativeReadingColors.apply(
-                0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
-                0xFF242424.toInt(), 0xFF2E2E2E.toInt(), 0xFF383838.toInt(), 0xFF212121.toInt(),
-            )
+            SocratesDesign.applyPalette(true)
             assertEquals(0xFFFFFFFF.toInt(), NativeReadingColors.textPrimary)
             assertEquals(0xFFAFAFAF.toInt(), NativeReadingColors.textSecondary)
-            assertEquals(0xFF212121.toInt(), NativeReadingColors.codeSurface)
+            assertEquals(0x0FFFFFFF, NativeReadingColors.borderSubtle)
+            assertEquals(0x1FFFFFFF, NativeReadingColors.borderDefault)
+            assertEquals(0x33FFFFFF, NativeReadingColors.borderStrong)
+            assertEquals(0xFF0A0A0A.toInt(), NativeReadingColors.codeSurface)
         } finally {
-            NativeReadingColors.apply(
-                0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
-                0xFFF2F2F2.toInt(), 0xFFE6E6E6.toInt(), 0xFFD9D9D9.toInt(), 0xFFF3F3F3.toInt(),
-            )
+            SocratesDesign.applyPalette(false)
         }
     }
 

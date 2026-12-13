@@ -57,8 +57,9 @@ class NativeUiTest {
     @Test fun sendingWithoutAccountOpensAuthAndPreservesDraft() {
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
-        compose.onNodeWithText("通过 Chrome 继续").assertExists()
+        compose.onNodeWithText("安全登录").assertIsDisplayed()
+        compose.onNodeWithText("app.topodrive.top").assertExists()
+        compose.onNodeWithTag("embedded-login-viewport").assertExists()
         compose.onNodeWithText("邮箱").assertDoesNotExist()
         compose.onNodeWithText("密码").assertDoesNotExist()
     }
@@ -87,8 +88,9 @@ class NativeUiTest {
     @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("app.topodrive.top").assertIsDisplayed()
-        compose.onNodeWithText("成功后安全返回应用", substring = true).assertExists()
+        compose.onNodeWithText("安全登录").assertIsDisplayed()
+        compose.onNodeWithText("app.topodrive.top").assertExists()
+        compose.onNodeWithTag("embedded-login-viewport").assertExists()
         compose.onNodeWithText("密码登录").assertDoesNotExist()
         compose.onNodeWithText("验证码登录").assertDoesNotExist()
         compose.onNodeWithContentDescription("关闭登录").performClick()

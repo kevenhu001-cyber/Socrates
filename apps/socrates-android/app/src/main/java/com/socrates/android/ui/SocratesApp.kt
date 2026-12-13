@@ -407,7 +407,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     if (reasoningMenu) ReasoningPicker(ui.reasoningEffort, !ui.streaming && !ui.busy, onSelect = { vm.setReasoningEffort(it); reasoningMenu = false }, onDismiss = { reasoningMenu = false })
     if (projectPicker) ui.current?.let { session -> ConversationProjectPicker(session, ui.baseUrl, onAuthLost = { scope.launch { projectPicker = false; vm.logout(); vm.showAuth(true) } }, onDismiss = { projectPicker = false }, onMoved = { moved -> vm.updateProjectAssignment(moved); projectPicker = false }, onError = vm::error) }
     if (uploadedFiles) ConversationFiles(ui.messages, onDismiss = { uploadedFiles = false }, onUseFile = { id, name, mime -> vm.useLibraryFile(id, name, mime); uploadedFiles = false })
-    if (ui.showAuth) AuthFlowSheet(onDismiss = { vm.showAuth(false) }, baseUrl = ui.baseUrl)
+    if (ui.showAuth) AuthFlowSheet(onDismiss = { vm.showAuth(false) }, onAuthenticated = { user -> vm.authenticated(user) }, baseUrl = ui.baseUrl)
     if (profile) NativeSettingsDialog(
         signedIn = ui.loggedIn,
         accountName = ui.accountName,
@@ -616,7 +616,12 @@ private fun CircleAction(description: String, onClick: () -> Unit, modifier: Mod
             well -> SocratesDesign.PhoneControl
             else -> Color.Transparent
         }
-        Box(Modifier.size(if (accent) 36.dp else 44.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) { content() }
+        Box(
+            Modifier.size(if (accent) 36.dp else 44.dp)
+                .background(fill, CircleShape)
+                .border(if (well) 1.dp else 0.dp, if (well) SocratesDesign.PhoneEdge else Color.Transparent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { content() }
     }
 }
 

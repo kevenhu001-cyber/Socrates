@@ -12,11 +12,11 @@ internal object NativeReadingColors {
         private set
     var textTertiary: Int = 0xFF8F8F8F.toInt()
         private set
-    var borderSubtle: Int = 0xFFF2F2F2.toInt()
+    var borderSubtle: Int = 0x0D0D0D0D
         private set
-    var borderDefault: Int = 0xFFE6E6E6.toInt()
+    var borderDefault: Int = 0x1A0D0D0D
         private set
-    var borderStrong: Int = 0xFFD9D9D9.toInt()
+    var borderStrong: Int = 0x260D0D0D
         private set
     var codeSurface: Int = 0xFFF3F3F3.toInt()
         private set

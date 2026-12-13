@@ -61,11 +61,11 @@ object SocratesDesign {
     var Link = Color(0xFF0169CC); private set
     var Danger = Color(0xFF911E1B); private set
     var Page = Color(0xFFFCFCFC); private set
-    var Selected = Color(0xFFF3F3F3); private set
-    var PillSelected = Color(0xFFF3F3F3); private set
-    var Line = Color(0xFFE6E6E6); private set
-    var LineSubtle = Color(0xFFF2F2F2); private set
-    var LineStrong = Color(0xFFD9D9D9); private set
+    var Selected = Color(0x1F0D0D0D); private set
+    var PillSelected = Color(0x1F0D0D0D); private set
+    var Line = Color(0x1A0D0D0D); private set
+    var LineSubtle = Color(0x0D0D0D0D); private set
+    var LineStrong = Color(0x260D0D0D); private set
     var Focus = Color(0xFF7D7D7D); private set
     var Disabled = Color(0xFF8F8F8F); private set
     var Placeholder = Color(0xFF5D5D5D); private set
@@ -75,15 +75,15 @@ object SocratesDesign {
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
     var ComposerSurface = Color.White; private set
-    var ComposerBorder = Color(0x1F000000); private set
-    var ComposerBorderFocus = Color(0xFFD9D9D9); private set
+    var ComposerBorder = Color(0x1A0D0D0D); private set
+    var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
     var UserBubble = Color(0xFFE5F4FC); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
     var PhoneNew = Color(0xFF007BC4); private set
-    var PhoneEdge = Color(0x24000000); private set
+    var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
     val UserBubbleRadius = 22.dp
@@ -104,8 +104,8 @@ object SocratesDesign {
         if (dark) {
             Ink = Color(0xFFFFFFFF); Muted = Color(0xFFAFAFAF); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
-            Page = Color.Black; Selected = Color(0xFF161616); PillSelected = Color(0xFF303030)
-            Line = Color(0xFF2E2E2E); LineSubtle = Color(0xFF242424); LineStrong = Color(0xFF383838)
+            Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
+            Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x24FFFFFF); ComposerBorderFocus = Color(0x47FFFFFF)
@@ -113,21 +113,21 @@ object SocratesDesign {
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
-                0xFF242424.toInt(), 0xFF2E2E2E.toInt(), 0xFF383838.toInt(), 0xFF0A0A0A.toInt(),
+                0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
             )
         } else {
             Ink = Color(0xFF0D0D0D); Muted = Color(0xFF5D5D5D); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
-            Page = Color(0xFFFCFCFC); Selected = Color(0xFFF3F3F3); PillSelected = Color(0xFFF3F3F3)
-            Line = Color(0xFFE6E6E6); LineSubtle = Color(0xFFF2F2F2); LineStrong = Color(0xFFD9D9D9)
+            Page = Color(0xFFFCFCFC); Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
+            Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x1F000000); ComposerBorderFocus = Color(0xFFD9D9D9)
+            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x1A0D0D0D); ComposerBorderFocus = Color(0x260D0D0D)
             UserBubble = Color(0xFFE5F4FC); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
-            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x24000000)
+            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
-                0xFFF2F2F2.toInt(), 0xFFE6E6E6.toInt(), 0xFFD9D9D9.toInt(), 0xFFF3F3F3.toInt(),
+                0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),
             )
         }
     }

@@ -13,58 +13,77 @@ class LoginLayoutContractTest {
     ).first { it.isDirectory }
     private fun source(name: String) = File(sourceDirectory, name).readText()
 
-    @Test fun loginHasOneEntryPointAndKeepsChromeHandoffAndAllLaunchOutcomes() {
+    @Test fun loginUsesAnEmbeddedWebViewAndNeverLaunchesExternalChrome() {
         val login = source("LoginScreen.kt")
-        assertFalse(source("UtilityScreens.kt").contains("fun AuthFlowSheet("))
-        assertTrue(login.contains("BrowserLogin.open(context, baseUrl)"))
-        listOf("Opened", "ChromeUnavailable", "LaunchFailed").forEach {
-            assertTrue(login.contains("BrowserLogin.Result.$it ->"))
-        }
-        assertTrue(login.contains("BrowserLoginHandoff.productionBase(baseUrl)"))
-        assertTrue(login.contains("rememberSaveable(baseUrl)"))
-        assertFalse(login.contains("SocratesField("))
-        assertFalse(login.contains("authenticated("))
-        assertFalse(login.contains("exchangeBrowserLogin("))
+        val browserLogin = source("BrowserLogin.kt")
+        assertTrue(login.contains("fun AuthFlowSheet("))
+        assertTrue(login.contains("AndroidView("))
+        assertTrue(login.contains("WebView(viewContext)"))
+        assertTrue(login.contains("webViewClient = object : WebViewClient()"))
+        assertFalse(login.contains("BrowserLogin.open("))
+        assertFalse(login.contains("BrowserLogin.start("))
+        assertFalse(login.contains("startActivity("))
+        assertFalse(browserLogin.contains("com.android.chrome"))
+        assertFalse(browserLogin.contains("Intent.ACTION_VIEW"))
     }
 
-    @Test fun loginUsesFrontendBrandAndConstrainsTheActionColumn() {
+    @Test fun embeddedBrowserIsHardenedAndInterceptsOnlyTheExactProductionCallback() {
         val login = source("LoginScreen.kt")
-        assertTrue(login.contains("BrandMark(Modifier.size(28.dp)"))
-        assertTrue(login.contains("FontFamily.Serif"))
-        assertTrue(login.contains("align(Alignment.CenterStart)"))
-        assertTrue(login.contains("align(Alignment.CenterEnd)"))
-        assertTrue(login.contains("widthIn(max = 400.dp).fillMaxWidth()"))
-        assertTrue(login.contains("heightIn(min = 52.dp)"))
-        assertFalse(login.contains("Spacer(Modifier.size(48.dp))"))
+        listOf(
+            "settings.javaScriptEnabled = true",
+            "settings.domStorageEnabled = true",
+            "settings.allowFileAccess = false",
+            "settings.allowContentAccess = false",
+            "settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW",
+            "settings.safeBrowsingEnabled = true",
+            "settings.setSupportMultipleWindows(false)",
+            "setAcceptThirdPartyCookies(this, false)",
+            "request.isForMainFrame && isAndroidLoginCallback(uri)",
+            "uri.scheme != \"https\"",
+            "uri.encodedAuthority == \"app.topodrive.top\"",
+            "uri.encodedPath == \"/auth/android/callback\"",
+        ).forEach { assertTrue("Missing embedded-login contract: $it", login.contains(it)) }
+        assertTrue(login.contains("BrowserLogin.consume(context, Uri.parse(raw))"))
+        assertTrue(login.contains("exchangeBrowserLogin(accepted.code, accepted.verifier)"))
     }
 
-    @Test fun loginCentersOnlyAfterScrollSoShortWindowsCanGrowAndScroll() {
+    @Test fun loginPreparationIsPkceEncryptedAndMovedOffTheMainThread() {
         val login = source("LoginScreen.kt")
-        assertTrue(Regex("verticalScroll\\(rememberScrollState\\(\\)\\)\\s*\\.heightIn\\(min = maxHeight\\)").containsMatchIn(login))
-        assertTrue(login.contains("verticalArrangement = Arrangement.Center"))
-        assertTrue(login.indexOf("testTag(\"login-continue\")") < login.indexOf("在浏览器中安全登录\""))
-        assertTrue(login.contains("LiveRegionMode.Assertive"))
-        assertTrue(login.contains("LiveRegionMode.Polite"))
-        assertTrue(login.contains("semantics { heading() }"))
+        val browserLogin = source("BrowserLogin.kt")
+        assertTrue(login.contains("withContext(Dispatchers.IO) { BrowserLogin.prepare(context, baseUrl) }"))
+        assertTrue(browserLogin.contains("EncryptedSharedPreferences.create"))
+        assertTrue(browserLogin.contains("BrowserLoginHandoff.newVerifier()"))
+        assertTrue(browserLogin.contains("BrowserLoginHandoff.newState()"))
+        assertTrue(browserLogin.contains("native_login=1&state="))
+        assertTrue(browserLogin.contains("code_challenge="))
+        assertFalse(browserLogin.contains("code_verifier="))
+    }
+
+    @Test fun loginHasNativeBrandProgressHostCloseAndAccessibleFailureStates() {
+        val login = source("LoginScreen.kt")
+        listOf(
+            "BrandMark(Modifier.size(28.dp).testTag(\"embedded-login-brand\")",
+            "testTag(\"embedded-login-progress\")",
+            "testTag(\"embedded-login-host\")",
+            "testTag(\"embedded-login-webview\")",
+            "安全登录",
+            "正在安全返回 Socrates…",
+            "关闭登录",
+            "LiveRegionMode.Assertive",
+            "LiveRegionMode.Polite",
+            "semantics { heading() }",
+        ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
+        assertTrue(login.contains("BackHandler(onBack = ::close)"))
+        assertFalse(login.contains("Dialog("))
+        assertTrue(login.contains("windowInsetsPadding(WindowInsets.safeDrawing)"))
     }
 
     @Test fun fullScreenContentAndSheetsAlsoAvoidHorizontalCutoutsAndIme() {
         // AppSafeInsets is safeDrawing plus the bottom gesture exclusion zone.
-        assertTrue(source("LoginScreen.kt").contains("windowInsetsPadding(WindowInsets.safeDrawing)"))
         val app = source("SocratesApp.kt")
         assertTrue(app.contains("Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets))"))
         assertTrue(source("NativeSidebarSurface.kt").contains("windowInsetsPadding(AppSafeInsets)"))
         assertTrue(app.contains("AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)"))
         assertTrue(source("SocratesControls.kt").contains("windowInsetsPadding(AppSafeInsets), contentAlignment = Alignment.BottomCenter"))
-    }
-
-    @Test fun closeBackRetryAndDraftReturnRemainExplicitRealActions() {
-        val login = source("LoginScreen.kt")
-        assertTrue(login.contains("BackHandler(onBack = onDismiss)"))
-        assertTrue(login.contains("dismissOnClickOutside = false"))
-        assertTrue(login.contains("SocratesIconButton(onClick = onDismiss"))
-        assertTrue(login.contains("SocratesTextButton(onClick = onDismiss"))
-        assertTrue(login.contains("返回应用，保留草稿"))
-        assertTrue(login.contains("if (opened) \"重新打开 Chrome\" else \"通过 Chrome 继续\""))
     }
 }
