@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetSta
 import { useLanguage, usePreferences } from '../../lib/language';
 import { MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
+import { apiResponse } from '../../lib/api';
 import styles from './chat.module.css';
 
 /* Web Speech API shapes are not in lib.dom yet; only the surface the
@@ -49,7 +50,9 @@ function recognitionConstructor(): RecognitionCtor | null {
 function unavailableReason(): Unavailable {
   if (typeof window === 'undefined') return 'unsupported';
   if (window.isSecureContext === false) return 'https';
-  if (!recognitionConstructor()) return 'unsupported';
+  /* Server transcription only needs MediaRecorder, so a browser without
+     the Web Speech API (Firefox, iOS Safari) can still dictate. */
+  if (!recognitionConstructor() && typeof MediaRecorder === 'undefined') return 'unsupported';
   return null;
 }
 
@@ -98,6 +101,78 @@ interface Session {
   startedAt: number;
 }
 
+/* ---------- Server transcription engine ----------
+ * The browser speech engine is unreliable for a large share of clients
+ * (missing in some browsers, network-blocked in some regions), so the
+ * preferred engine records a MediaRecorder clip and lets the server's
+ * provider transcribe it. The probe result is cached for the page
+ * lifetime: provider configuration cannot change mid-session. */
+
+type ServerStt = 'unknown' | 'available' | 'unavailable';
+let serverSttState: ServerStt = 'unknown';
+let serverSttProbe: Promise<ServerStt> | undefined;
+
+function probeServerStt(): Promise<ServerStt> {
+  if (serverSttState !== 'unknown') return Promise.resolve(serverSttState);
+  serverSttProbe ??= apiResponse('/api/v2/stt', { method: 'GET' })
+    .then((response) => {
+      serverSttState = response.ok ? 'available' : 'unavailable';
+      return serverSttState;
+    })
+    .catch(() => {
+      /* A network failure says nothing about provider configuration —
+         leave the state unknown so the next click probes again. */
+      serverSttProbe = undefined;
+      return 'unknown' as ServerStt;
+    });
+  return serverSttProbe;
+}
+
+function mediaRecorderSupported(): boolean {
+  return typeof MediaRecorder !== 'undefined'
+    && typeof navigator !== 'undefined'
+    && Boolean(navigator.mediaDevices?.getUserMedia);
+}
+
+function recorderMimeType(): string {
+  if (typeof MediaRecorder === 'undefined') return '';
+  for (const mime of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch { /* some engines throw on malformed probes */ }
+  }
+  return '';
+}
+
+function recorderExtension(mimeType: string): string {
+  const base = mimeType.split(';')[0].toLowerCase();
+  if (base.includes('mp4') || base.includes('m4a')) return 'm4a';
+  if (base.includes('ogg')) return 'ogg';
+  if (base.includes('mpeg') || base.includes('mp3')) return 'mp3';
+  if (base.includes('wav')) return 'wav';
+  return 'webm';
+}
+
+interface RecorderSession {
+  engine: 'recorder';
+  recorder: MediaRecorder | null;
+  stream: MediaStream | null;
+  chunks: Blob[];
+  mimeType: string;
+  base: string;
+  error: string;
+  discard: boolean;
+  finished: boolean;
+  stopRequested: boolean;
+  timerId: ReturnType<typeof setInterval> | undefined;
+  capId: ReturnType<typeof setTimeout> | undefined;
+  startedAt: number;
+}
+
+/* Recordings auto-commit at the cap so a forgotten open mic cannot turn
+   into an unbounded transcription bill. */
+const MAX_RECORD_SECONDS = 120;
+
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
 type DictationCopy = {
   requiresHttps: string;
@@ -109,6 +184,8 @@ type DictationCopy = {
   languageUnsupported: string;
   noSpeech: string;
   startFailed: string;
+  transcribeFailed: string;
+  serverUnavailable: string;
 };
 
 type FinishSession = (session: Session) => void;
@@ -300,6 +377,198 @@ function cancelDictation(sessionRef: RefObject<Session | null>, composer: RefObj
   finish(session);
 }
 
+/* ---------- Recorder engine lifecycle ---------- */
+
+function releaseStream(session: RecorderSession) {
+  session.stream?.getTracks().forEach((track) => {
+    try { track.stop(); } catch { /* already stopped */ }
+  });
+  session.stream = null;
+}
+
+function finishRecorderSession(session: RecorderSession, recorderRef: RefObject<RecorderSession | null>,
+  setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+  if (session.finished) return;
+  session.finished = true;
+  if (session.timerId) clearInterval(session.timerId);
+  if (session.capId) clearTimeout(session.capId);
+  releaseStream(session);
+  if (recorderRef.current === session) recorderRef.current = null;
+  setPhase('idle');
+  setSpeaking(false);
+}
+
+async function transcribeClip(blob: Blob, mimeType: string, language: string): Promise<{ text?: string; unavailable?: boolean; error?: string }> {
+  const form = new FormData();
+  form.append('audio', blob, `clip.${recorderExtension(mimeType)}`);
+  if (language) form.append('language', language);
+  try {
+    const response = await apiResponse('/api/v2/stt', { method: 'POST', body: form });
+    if (response.status === 501) return { unavailable: true };
+    if (!response.ok) return { error: `status-${response.status}` };
+    const data: { text?: string } = await response.json().catch(() => ({}));
+    return data.text?.trim() ? { text: data.text.trim() } : { error: 'empty' };
+  } catch {
+    return { error: 'network' };
+  }
+}
+
+function wireRecorder(session: RecorderSession, root: ParentNode | null, actions: Readonly<{
+  composer: RefObject<HTMLFormElement | null>;
+  language: string;
+  copy: DictationCopy;
+  recorderRef: RefObject<RecorderSession | null>;
+  setSeconds: StateSetter<number>;
+  setPhase: StateSetter<Phase>;
+  setSpeaking: StateSetter<boolean>;
+}>) {
+  const { composer, language, copy, recorderRef, setSeconds, setPhase, setSpeaking } = actions;
+  const recorder = session.recorder;
+  if (!recorder) return;
+  recorder.onstart = () => {
+    if (session.finished) return;
+    session.startedAt = performance.now();
+    setSeconds(0);
+    session.timerId = setInterval(() => {
+      setSeconds(Math.max(0, Math.floor((performance.now() - session.startedAt) / 1000)));
+    }, 250);
+    setPhase('listening');
+    setSpeaking(true);
+  };
+  recorder.onerror = () => {
+    if (session.finished) return;
+    session.error = 'capture';
+    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    toast({ message: copy.audioCapture, tone: 'error' });
+  };
+  recorder.onstop = async () => {
+    releaseStream(session);
+    if (session.finished) return;
+    if (session.discard) {
+      setComposerText(composer.current, session.base.trim());
+      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      return;
+    }
+    const blob = new Blob(session.chunks, { type: session.mimeType || 'audio/webm' });
+    session.chunks = [];
+    if (blob.size < 256) {
+      /* An empty clip is almost always a tap-mistake; silently restore. */
+      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      return;
+    }
+    const result = await transcribeClip(blob, session.mimeType, language);
+    if (session.discard || session.finished) return;
+    if (result.unavailable) {
+      serverSttState = 'unavailable';
+      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      toast({ message: copy.serverUnavailable, tone: 'error' });
+      return;
+    }
+    if (result.text) {
+      setComposerText(root, `${session.base}${result.text}`.trim());
+    } else {
+      toast({ message: copy.transcribeFailed, tone: 'error' });
+    }
+    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+  };
+  recorder.ondataavailable = (event) => {
+    if (event.data?.size) session.chunks.push(event.data);
+  };
+}
+
+async function startRecording({ copy, composer, language, recorderRef, setPhase, setSeconds, setSpeaking, setDenied }: Readonly<{
+  copy: DictationCopy;
+  composer: RefObject<HTMLFormElement | null>;
+  language: string;
+  recorderRef: RefObject<RecorderSession | null>;
+  setPhase: StateSetter<Phase>;
+  setSeconds: StateSetter<number>;
+  setSpeaking: StateSetter<boolean>;
+  setDenied: StateSetter<boolean>;
+}>) {
+  const root = composer.current;
+  const base = composerText(root).trim();
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    const name = (err as DOMException)?.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      setDenied(true);
+      toast({ message: copy.denied, tone: 'error' });
+    } else if (name === 'NotFoundError' || name === 'NotReadableError') {
+      toast({ message: copy.audioCapture, tone: 'error' });
+    } else {
+      toast({ message: copy.startFailed, tone: 'error' });
+    }
+    return;
+  }
+  const mimeType = recorderMimeType();
+  const session: RecorderSession = {
+    engine: 'recorder',
+    recorder: null,
+    stream,
+    chunks: [],
+    mimeType,
+    base: base ? `${base} ` : '',
+    error: '',
+    discard: false,
+    finished: false,
+    stopRequested: false,
+    timerId: undefined,
+    capId: undefined,
+    startedAt: 0,
+  };
+  recorderRef.current = session;
+  try {
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    session.recorder = recorder;
+    session.mimeType = recorder.mimeType || mimeType;
+    wireRecorder(session, root, { composer, language, copy, recorderRef, setSeconds, setPhase, setSpeaking });
+    /* A timeslice keeps data flowing so a crash mid-utterance loses at
+       most a quarter second of audio. */
+    recorder.start(250);
+    setPhase('listening');
+    session.capId = setTimeout(() => {
+      if (!session.finished && !session.stopRequested) stopRecording(recorderRef, setPhase, setSpeaking);
+    }, MAX_RECORD_SECONDS * 1000);
+  } catch {
+    session.error = 'start';
+    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    toast({ message: copy.startFailed, tone: 'error' });
+  }
+}
+
+function stopRecording(recorderRef: RefObject<RecorderSession | null>, setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+  const session = recorderRef.current;
+  if (!session) return;
+  session.stopRequested = true;
+  setPhase('processing');
+  try {
+    if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
+    else finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+  } catch {
+    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+  }
+}
+
+function cancelRecording(recorderRef: RefObject<RecorderSession | null>, composer: RefObject<HTMLFormElement | null>, setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+  const session = recorderRef.current;
+  if (!session) return;
+  session.discard = true;
+  session.stopRequested = true;
+  if (session.capId) clearTimeout(session.capId);
+  try {
+    if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
+    else {
+      setComposerText(composer.current, session.base.trim());
+      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    }
+  } catch {
+    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+  }
+}
+
 function controlLabel({ unavailable, denied, processing, recording, copy, t }: Readonly<{
   unavailable: Unavailable;
   denied: boolean;
@@ -329,6 +598,7 @@ export function DictationButton({ header, composer }: Readonly<{
   const [speaking, setSpeaking] = useState(false);
   const [denied, setDenied] = useState(false);
   const sessionRef = useRef<Session | null>(null);
+  const recorderRef = useRef<RecorderSession | null>(null);
   const [unavailable] = useState<Unavailable>(() => unavailableReason());
 
   useEffect(() => () => {
@@ -336,6 +606,16 @@ export function DictationButton({ header, composer }: Readonly<{
     if (session?.timerId) clearInterval(session.timerId);
     if (session?.stopFallbackId) clearTimeout(session.stopFallbackId);
     session?.recognition?.abort();
+    const recorderSession = recorderRef.current;
+    if (recorderSession) {
+      recorderSession.discard = true;
+      if (recorderSession.timerId) clearInterval(recorderSession.timerId);
+      if (recorderSession.capId) clearTimeout(recorderSession.capId);
+      try {
+        if (recorderSession.recorder && recorderSession.recorder.state !== 'inactive') recorderSession.recorder.stop();
+      } catch { /* already closed */ }
+      releaseStream(recorderSession);
+    }
   }, []);
 
   const copy: DictationCopy = {
@@ -348,16 +628,47 @@ export function DictationButton({ header, composer }: Readonly<{
     languageUnsupported: t({ en: 'The browser cannot recognize this language. Choose another dictation language.', zh: '浏览器不支持识别当前语言，请更换语音输入语言。' }),
     noSpeech: t({ en: 'No speech detected.', zh: '没有检测到语音。' }),
     startFailed: t({ en: 'Voice input could not start. Please try again.', zh: '语音输入启动失败，请重试。' }),
+    transcribeFailed: t({ en: 'Transcription failed. Please try again.', zh: '语音识别失败，请重试。' }),
+    serverUnavailable: t({ en: 'Transcription is unavailable on this server; browser dictation will be used next time.', zh: '服务器语音识别不可用，下次将使用浏览器听写。' }),
   };
 
   if (unavailable === 'unsupported' && !header) return <span className={styles.dictationSlot} aria-hidden />;
 
   const finish: FinishSession = (session) => finishSession(session, sessionRef, setPhase, setSpeaking, copy, setDenied);
-  const start = () => startDictation({
+  const startBrowser = () => startDictation({
     unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setSeconds, setSpeaking, setDenied, finish,
   });
-  const stop = () => stopDictation(sessionRef, setPhase, finish);
-  const cancel = () => cancelDictation(sessionRef, composer, finish);
+  /* The server engine is preferred whenever the provider can transcribe;
+     the browser engine covers self-hosted installs without one. MediaRecorder
+     support is a hard requirement — without it the browser engine is all
+     there is. */
+  const start = () => {
+    if (!mediaRecorderSupported()) {
+      startBrowser();
+      return;
+    }
+    if (unavailable === 'https') {
+      toast({ message: copy.requiresHttps, tone: 'error' });
+      return;
+    }
+    void probeServerStt().then((state) => {
+      if (state === 'available') {
+        void startRecording({
+          copy, composer, language: recognitionLang, recorderRef, setPhase, setSeconds, setSpeaking, setDenied,
+        });
+      } else {
+        startBrowser();
+      }
+    });
+  };
+  const stop = () => {
+    if (recorderRef.current) stopRecording(recorderRef, setPhase, setSpeaking);
+    else stopDictation(sessionRef, setPhase, finish);
+  };
+  const cancel = () => {
+    if (recorderRef.current) cancelRecording(recorderRef, composer, setPhase, setSpeaking);
+    else cancelDictation(sessionRef, composer, finish);
+  };
 
   function toggle() {
     if (phase === 'idle') start();

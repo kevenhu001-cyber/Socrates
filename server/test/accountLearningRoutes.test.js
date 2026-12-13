@@ -472,7 +472,9 @@ test('knowledge boundary tolerates legacy node shapes, bounds history, and rejec
   const root = `/api/knowledge-boundary?sessionId=${legacy.id}`;
   const all = await f.request(root);
   assert.equal(all.status, 200);
-  assert.deepEqual(all.body.summary, { total: 3, fuzzy: 0, internalized: 0, blank: 2 });
+  /* The `{}` placeholder carries no substance and surfaces nowhere; the
+     'future-status' node counts toward total but no known bucket. */
+  assert.deepEqual(all.body.summary, { total: 2, fuzzy: 0, internalized: 0, blank: 1 });
   const node = all.body.items.find((item) => item.nodeName === 'Legacy');
   assert.equal(node.sessionTitle, null);
   assert.equal(node.status, 'blank');
@@ -483,11 +485,11 @@ test('knowledge boundary tolerates legacy node shapes, bounds history, and rejec
   assert.equal(node.history[0], 10);
   assert.equal(all.body.items.find((item) => item.nodeName === 'Future status').questions, 0);
   const filtered = await f.request(`${root}&status=blank`);
-  assert.equal(filtered.body.items.length, 2);
+  assert.equal(filtered.body.items.length, 1);
   assert.ok(filtered.body.items.every((item) => item.status === 'blank'));
   assert.equal(
     filtered.body.summary.total,
-    3,
+    2,
     'summary describes the owned session before status filtering',
   );
   assert.deepEqual((await f.request(root, { as: f.other })).body.items, []);

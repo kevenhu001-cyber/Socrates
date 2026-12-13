@@ -7,6 +7,7 @@ import intelligentUiMediaRouter from './media/intelligentUiMedia.js';
 import faviconRouter from './content/favicons.js';
 import chatRouter from './chat/index.js';
 import chatTurnsRouter from './chat/chatTurns.js';
+import sttRouter from './media/stt.js';
 import ttsRouter from './media/tts.js';
 import ragRouter from './knowledge/rag.js';
 import embeddingConfigRouter from './knowledge/embeddingConfig.js';
@@ -102,6 +103,7 @@ export function mountDomainRoutes(app: Express): void {
   // Media, Providers & Operations
   app.use('/api/intelligent-ui', intelligentUiMediaRouter);
   app.use('/api/favicons', faviconRouter);
+  app.use('/api/stt', sttRouter);
   app.use('/api/tts', ttsRouter);
   app.use('/api/vision', visionRouter);
   app.use('/api/system-models', systemModelsRouter);

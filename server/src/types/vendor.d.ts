@@ -19,6 +19,8 @@ declare module 'multer' {
     filename: string;
     path: string;
     size: number;
+    /* Present only under memoryStorage — disk storage leaves it undefined. */
+    buffer?: Buffer;
   }
 
   export type StorageCallback = (error: Error | null, destination: string) => void;
@@ -29,7 +31,7 @@ declare module 'multer' {
   }
   export interface Options {
     storage?: unknown;
-    limits?: { fileSize?: number };
+    limits?: { fileSize?: number; files?: number };
     /** Charset busboy uses for part header params (e.g. filename) that carry no explicit charset. multer default: 'latin1'. */
     defParamCharset?: string;
     fileFilter?: (req: Request, file: UploadedFile, callback: FileFilterCallback) => void;
@@ -47,6 +49,7 @@ declare module 'multer' {
   function multer(options?: Options): Instance;
   namespace multer {
     function diskStorage(options: DiskStorageOptions): unknown;
+    function memoryStorage(): unknown;
   }
   export default multer;
 }

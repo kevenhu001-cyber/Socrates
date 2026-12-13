@@ -393,6 +393,10 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       }
       return send(res, 200, { ok: true, user: LOCAL_USER });
     }
+    if (pathOnly === '/api/v2/stt') {
+      if (method === 'GET') return send(res, 200, { available: true });
+      if (method === 'POST') return send(res, 200, { text: 'This is a stub transcription from the dev server.' });
+    }
     if (pathOnly === '/api/v2/config' && method === 'GET') {
       return send(res, 200, { hasBeagleKey: true });
     }
