@@ -680,19 +680,6 @@
 
 /* Voice-mode entry: a blue circle where the send arrow would sit. Desktop
    keeps the send control; the phone swaps them per draft state below. */
-.voiceCircle {
-  display: none;
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  flex: none;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  background: var(--sc-accent-blue, #1e5cd9);
-  color: #fff;
-  cursor: pointer;
-}
-
 .assistantMessage { line-height: 1.7; }
 
 .markdown {
@@ -1375,11 +1362,6 @@
     overflow-y: auto;
     white-space: pre-wrap;
   }
-  /* The send slot stays empty while the draft is empty — the blue voice
-     circle in the options band covers voice entry there instead. */
-  .composer .sendControl { display: none; }
-  .composer[data-draft] .sendControl,
-  .composer:has(.sendButton[data-generating]) .sendControl { display: flex; }
   .composer .sendButton[data-generating] {
     --color-background-primary-solid: var(--sc-phone-new);
     --color-text-primary-solid: white;
@@ -1419,15 +1401,6 @@
   /* Dictation leaves a fixed slot on desktop so options never reflow; on the
      phone a missing control must not reserve space at all. */
   .composer .dictationSlot { display: none; }
-  /* Idle draft → the blue voice circle occupies the send slot; editing,
-     typing, context or a running turn swap it for the send/stop button. */
-  .composer .voiceCircle { display: flex; }
-  .composer:is(
-      [data-draft],
-      :has(> .attachmentList:not(:empty)),
-      :has(.sendButton[data-generating])) .voiceCircle { display: none; }
-  .composer .dictationButton[aria-pressed='true'] + .voiceCircle { display: none; }
-  .voiceCircle:hover { background: color-mix(in srgb, var(--sc-accent-blue, #1e5cd9), #000 12%); }
   .addControl, .sendControl { align-self: end; }
   .sendControl .sendButton,
   .sendControl .sendButton[data-generating] {
