@@ -35,7 +35,7 @@ const router = Router();
 
 const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
 const STT_TIMEOUT_MS = 60000;
-const STT_MODEL = process.env.STT_MODEL || 'openai/whisper-1';
+const STT_MODEL = process.env.STT_MODEL || 'fish-audio/transcribe-2-pro:free';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -75,6 +75,17 @@ export function audioFormatOf(mime: string): string | null {
     default:
       return null;
   }
+}
+
+/* Fish transcripts inline diarization markers (`<|speaker:0|>`) as the
+   model writes them; for short single-speaker dictation they are noise,
+   so they are stripped before the text reaches the composer. Exported
+   for unit tests. */
+export function cleanTranscript(raw: string): string {
+  return raw
+    .replace(/<\|speaker:\d+\|>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /* ISO-639-1 hint for the transcription model. The client sends its
@@ -165,7 +176,7 @@ router.post('/', requireAuth, chatLimiter, (req, res) => {
       }
 
       const payload: { text?: unknown } = await upstream.json().catch(() => ({}));
-      const text = typeof payload.text === 'string' ? payload.text.trim() : '';
+      const text = typeof payload.text === 'string' ? cleanTranscript(payload.text) : '';
       if (!text) {
         res.status(502).json({ error: 'stt_empty_result', message: 'Nothing was recognized.' });
         return;

@@ -174,8 +174,10 @@
   min-width: 0;
 }
 
-/* Faint brand watermark behind the empty-state greeting — a quiet page
-   filler in the spirit of the phone clients' voice-mode backdrop. */
+/* Faint brand watermark behind the empty-state greeting. The wrapper
+   centres it; the mark itself turns very slowly and breathes in scale —
+   two independent transform properties so the motions compose instead of
+   overriding each other. */
 .homeWatermark {
   position: absolute;
   inset-block-start: 50%;
@@ -188,7 +190,23 @@
 }
 :global([data-mantine-color-scheme='light']) .homeWatermark { opacity: .04; }
 .homeGreeting > :is(.homeTitle, p) { position: relative; z-index: 1; }
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+.homeWatermarkSpin {
+  rotate: 0deg;
+  scale: 1;
+  animation:
+    watermark-orbit 48s linear infinite,
+    watermark-breathe 9s ease-in-out infinite alternate;
+}
+@keyframes watermark-orbit {
+  to { rotate: 1turn; }
+}
+@keyframes watermark-breathe {
+  to { scale: 1.09; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .homeWatermarkSpin { animation: none; }
+}
+@media (forced-colors: active) {
   .homeWatermark { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

@@ -10,7 +10,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { audioFormatOf, languageHintOf } from '../src/routes/media/stt.ts';
+import { audioFormatOf, cleanTranscript, languageHintOf } from '../src/routes/media/stt.ts';
 
 describe('stt route: audioFormatOf', () => {
   test('maps the browser MediaRecorder shapes', () => {
@@ -54,5 +54,17 @@ describe('stt route: languageHintOf', () => {
     assert.equal(languageHintOf(null), undefined);
     assert.equal(languageHintOf(undefined), undefined);
     assert.equal(languageHintOf(42), undefined);
+  });
+});
+
+describe('stt route: cleanTranscript', () => {
+  test('strips Fish diarization markers and collapses whitespace', () => {
+    assert.equal(cleanTranscript('<|speaker:0|> hello there <|speaker:1|>hi'), 'hello there hi');
+    assert.equal(cleanTranscript('  multiple\n\t whitespace  '), 'multiple whitespace');
+  });
+
+  test('leaves clean text untouched apart from trimming', () => {
+    assert.equal(cleanTranscript('ordinary dictation text'), 'ordinary dictation text');
+    assert.equal(cleanTranscript('  今天想学些什么  '), '今天想学些什么');
   });
 });

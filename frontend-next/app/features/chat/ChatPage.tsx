@@ -108,7 +108,9 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
-    {mobile && <BrandMark size={168} className={styles.homeWatermark} />}
+    {mobile && <span className={styles.homeWatermark} aria-hidden>
+      <BrandMark size={168} className={styles.homeWatermarkSpin} />
+    </span>}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
     {mobile && <p>{t({ en: 'What’s on your mind?', zh: '今天想学些什么？' })}</p>}
   </div>;
