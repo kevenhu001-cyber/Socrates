@@ -61,11 +61,19 @@
 .composerIconButton[aria-expanded='true'] svg { transform: rotate(45deg); }
 
 .headerMode {
-  --segmented-control-background: var(--sc-group);
+  --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
+  --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
+  --segmented-control-thumb-shadow: none;
   grid-column: 2;
   justify-self: center;
   min-width: 9rem;
 }
+/* The reference keeps the resting segment dimmed against the track and the
+   selected one white; the track/thumb differ by only a few points. */
+:is(.headerMode, .homeMode) :is([role='radio'][data-state='off']) {
+  color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 42%, transparent);
+}
+:is(.headerMode, .homeMode) :is([role='radio'][data-state='on']) { color: var(--sc-text); }
 
 
 .threadActions {
@@ -406,6 +414,24 @@
   color: var(--sc-dimmed);
   font-size: .75rem;
 }
+/* Header/exam model menu mirrors the composer panel: one dark surface with
+   plain, comfortably tall rows instead of the stock compact menu. */
+.modelMenu:is(.modelMenu) {
+  padding: 6px;
+  background-color: var(--sc-desktop-menu, var(--sc-float));
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+}
+.modelMenu :global(.mantine-Menu-item) {
+  min-block-size: 34px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: .9375rem;
+}
+.modelMenu :global(.mantine-Menu-item[data-hovered]) { background: var(--sc-hover); }
+.modelMenu :global(.mantine-Menu-divider) { border-color: color-mix(in srgb, var(--sc-text) 9%, transparent); }
+.modelMenu .menuColumnSub, .modelOption .menuColumnSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
 .learningMenu :is([role='menuitem']) {
   min-height: 44px;
   padding-block: 6px;
@@ -589,13 +615,16 @@
 .contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: .5rem; }
 .learningChip { max-width: 10rem; }
 
+/* Composer model + thinking controls: the phone trigger is a bare value
+   ("自动"/"高"), the desktop trigger is the "思考强度" chip. Both open the
+   same effort slider, with a second view for model and speed. */
 .mobileSettingsTrigger {
   display: flex;
   align-items: center;
   min-width: 0;
   min-height: var(--sc-control-touch);
   border-radius: var(--sc-radius-pill);
-  color: var(--sc-dimmed);
+  color: var(--sc-desktop-subtle, var(--sc-dimmed));
   font-size: 1rem;
   white-space: nowrap;
 }
@@ -604,56 +633,109 @@
   align-items: center;
   gap: .4rem;
   min-height: var(--sc-control);
-  padding-inline: .9rem;
+  padding-inline: .5rem;
   border-radius: inherit;
 }
-.mobileSettingsTrigger:is(:hover, [aria-expanded='true']) > span { background: var(--sc-active); color: var(--sc-text); }
-.mobileSettingsPopover {
+.mobileSettingsTrigger:is(:hover, [aria-expanded='true']) > span { color: var(--sc-desktop-ink, var(--sc-text)); }
+.mobileSettingsValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modelSettingsPanel:is(.modelSettingsPanel) {
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
-  max-block-size: min(18rem, 52dvh);
-  padding: .375rem;
+  max-block-size: min(30rem, 62dvh);
+  padding: 6px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  background-color: var(--sc-desktop-menu, var(--sc-float));
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
 }
-.mobileSettingsHeading, .mobileModelRow {
+.modelOption {
   display: flex;
   align-items: center;
-  gap: .3rem;
+  justify-content: space-between;
+  gap: .75rem;
   inline-size: 100%;
-  min-block-size: var(--sc-control-touch);
-  border-radius: var(--sc-radius-row);
+  min-block-size: 40px;
+  padding-inline: .625rem;
+  border-radius: 10px;
   color: var(--sc-text);
+  font-size: .9375rem;
+  text-align: start;
 }
-.mobileSettingsHeading { justify-content: center; font-size: 1rem; }
-.mobileModelRow { justify-content: space-between; gap: .75rem; padding-inline: .5rem; font-size: .9375rem; }
-.mobileModelRow span { min-inline-size: 0; overflow-wrap: anywhere; }
-.mobileModelRow svg { flex: none; }
-.mobileModelRow small { display: block; color: var(--sc-dimmed); font-size: .8125rem; }
-:is(.mobileSettingsHeading, .mobileModelRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
-.settingsBack { transform: rotate(180deg); }
-/* Half of the 24px thumb travels past the track ends at min/max; the inline
+.modelOption svg { flex: none; }
+:is(.modelOption, .modelManageRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
+/* Desktop keeps the reference menu's tighter rows; the phone keeps 40px
+   touch targets. */
+.modelSettingsPanel:not([data-mobile]) .modelOption {
+  min-block-size: 32px;
+  font-size: .875rem;
+}
+.modelSettingsPanel:not([data-mobile]) .modelManageRow {
+  min-block-size: 32px;
+  font-size: .875rem;
+}
+.modelSettingsPanel:not([data-mobile]) .modelSettingsSection { padding: 4px 4px 6px; }
+.modelSettingsDivider {
+  block-size: 1px;
+  margin: 4px 6px;
+  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
+}
+.modelSettingsSection {
+  display: grid;
+  gap: 2px;
+  padding: 6px 4px 8px;
+}
+.modelSettingsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-inline: .375rem;
+}
+.modelSettingsLabel {
+  color: var(--sc-desktop-subtle, var(--sc-dimmed));
+  font-size: .8125rem;
+  line-height: 1.4;
+}
+/* Half of the 28px thumb travels past the track ends at min/max; the inline
    padding absorbs that travel inside the component instead of letting the
    thumb cross the popover edge. */
-.effortSlider { margin-inline: .5rem; padding-block: .625rem; padding-inline: 12px; }
-.mobileSpeedSetting {
-  display: grid;
-  gap: .375rem;
-  padding: .75rem .5rem .375rem;
-}
-.mobileSpeedSetting > span {
-  color: var(--sc-dimmed);
-  font-size: .75rem;
-  line-height: 1.25;
-}
+.effortSlider.effortSlider { margin-inline: 6px; padding-inline: 14px; height: 36px; }
+.effortSlider :global(.mantine-Slider-track)::before { inset-inline: -12px; }
+.effortSlider :global(.mantine-Slider-bar) { inset-inline-start: -12px; width: calc(var(--slider-bar-width) - 24px); }
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-thumb) {
-  border-color: var(--sc-line);
+  border: 0;
   background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 24%);
 }
+.speedSwitch {
+  margin-inline: .375rem;
+  --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
+  --segmented-control-thumb-background: var(--sc-desktop-edge, var(--sc-panel));
+  --segmented-control-thumb-shadow: none;
+}
+.modelManageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  inline-size: 100%;
+  min-block-size: 36px;
+  padding-inline: .625rem;
+  border-radius: 10px;
+  color: var(--sc-desktop-subtle, var(--sc-dimmed));
+  font-size: .9375rem;
+}
+.modelManageRow svg { flex: none; }
 @container compose (max-width: 22rem) {
-  .mobileSettingsTrigger > span { padding-inline: .55rem; }
+  .mobileSettingsTrigger > span { padding-inline: .4rem; }
 }
 
 .sendButton {
@@ -902,13 +984,16 @@
 .markdown > :last-child { margin-block-end: 0; }
 /* Animate a block when it enters, not the characters React appends to it. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .message[data-author='assistant'] .markdown[data-status='running'] > :where(p, h1, h2, h3, h4, h5, h6, blockquote),
-  .message[data-author='assistant'] .markdown[data-status='running'] > :where(ol, ul) > li {
+  .message[data-author='assistant'] .markdown[aria-busy='true'] > :where(p, h1, h2, h3, h4, h5, h6, blockquote),
+  .message[data-author='assistant'] .markdown[aria-busy='true'] > :where(ol, ul) > li {
     animation: stream-block-in var(--sc-motion-standard) var(--sc-ease-out);
   }
 }
 
-@keyframes stream-block-in { from { opacity: .55; } }
+@keyframes stream-block-in {
+  from { opacity: 0; transform: translateY(5px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
   content: '';
   position: absolute;
@@ -920,7 +1005,7 @@
   opacity: 0;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
-.message[data-author='assistant'] .markdown[data-status='running'] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
+.message[data-author='assistant'] .markdown[aria-busy='true'] > :is(p, h1, h2, h3):last-child::after { opacity: .75; }
 .markdown :is(pre, .tableScroll, :global(.katex-display)) {
   max-width: 100%;
   overflow: auto;
@@ -1305,13 +1390,10 @@
   }
   .threadHeader { min-height: 46px; padding-inline: 8px; }
   .headerMode {
-    width: 13.25rem;
-    height: 34px;
+    width: 11rem;
+    height: 30px;
     padding: 0;
-    --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
-    --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
-    --segmented-control-thumb-shadow: inset 0 0 0 1px var(--sc-line-soft);
-    --color-text: var(--chat-ink);
+    --color-text: var(--sc-text);
   }
   .headerMode button { font-size: .8125rem; font-weight: 500; }
   .threadActions button { color: var(--chat-ink); }
@@ -1320,12 +1402,12 @@
 
   /* Balance the header, greeting and gap above the empty editor. */
   .viewport[data-empty] {
-    gap: 21px;
-    padding-block: 12px calc(46px + 12px + 1.75rem * 1.2 + 21px + 4px);
+    gap: 16px;
+    padding-block: 12px calc(46px + 12px + 1.5rem * 1.2 + 16px + 26px);
   }
-  .homeGreeting { --greeting-size: 1.75rem; }
+  .homeGreeting { --greeting-size: 1.5rem; }
   .homeTitle { color: var(--chat-ink); }
-  .footer[data-empty] { max-width: 40rem; }
+  .footer[data-empty] { max-width: clamp(33rem, 51.5vw, 40rem); }
   .composer {
     min-height: 44px;
     padding: 7px;
@@ -1363,11 +1445,21 @@
   .voiceShortcut button:hover { filter: brightness(.9); }
   .composerOptions { gap: 8px; }
   .effortButton {
-    color: var(--sc-desktop-subtle, var(--sc-dimmed));
-    font-size: .8125rem;
-    height: 28px;
-    padding-inline: 6px;
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding-inline: 10px;
     border-radius: var(--sc-radius-pill);
+    background: var(--sc-desktop-edge, var(--sc-group));
+    color: var(--sc-desktop-subtle, var(--sc-dimmed));
+    font-size: .75rem;
+    font-weight: var(--sc-weight-medium);
+    white-space: nowrap;
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .effortButton:is(:hover, [aria-expanded='true']) {
+    background: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 10%, var(--sc-desktop-edge, var(--sc-group)));
+    color: var(--sc-desktop-ink, var(--sc-text));
   }
 
   .composer[data-inline-app]:not([data-stacked], [data-voice]) {
@@ -1400,7 +1492,7 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: min(var(--tool-menu-available, 72dvh), 20rem);
+    max-height: min(var(--tool-menu-available, 72dvh), 16.5rem);
     border-radius: 16px;
     box-shadow: var(--sc-shadow-composer);
     scrollbar-color: var(--sc-active) transparent;
@@ -1420,7 +1512,7 @@
   }
   .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
   .toolsMenu svg { width: 15px; height: 15px; }
-  .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
+  .toolsMenu [data-preset='web'] svg, .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
   .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .toolsMenu .menuRow { gap: 8px; }
@@ -1485,6 +1577,26 @@
 .virtualRow { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; }
 
 
+@media (min-width: 48em) and (max-width: 68em) and (pointer: fine) {
+  .threadHeader { min-height: 38px; }
+  .viewport[data-empty] { padding-block-end: 122px; }
+  .footer[data-empty] .composer { min-height: 36px; padding-block: 5px; }
+  .footer[data-empty] :is(.addControl, .sendControl, .composerOptions) { min-height: 24px; }
+  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .voiceShortcut button) {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+  }
+  .footer[data-empty] .composer .input textarea, .footer[data-empty] .composer .inputMirror { font-size: .75rem; }
+  .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: 24px;
+    padding-block: 3px;
+    font-size: .72rem;
+  }
+  .toolsMenu .menuRowSub { font-size: inherit; }
+  .toolsMenu svg { width: 13px; height: 13px; }
+}
+
 @media (max-width: 47.999em) {
   .thread { --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top)); }
   .threadHeader { display: none; }
@@ -1533,11 +1645,52 @@
     font-family: inherit;
   }
   .homeMode {
+    --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
+    --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
+    --segmented-control-thumb-shadow: none;
     margin: 4px auto;
     flex: none;
+    width: min(11rem, calc(100% - 48px));
+    height: 36px;
+    padding: 0;
     white-space: nowrap;
-    --segmented-control-size: 34px;
   }
+  .homeMode :is([role='radio']) { flex: 1; font-weight: 500; }
+  .homeMode.homeMode button { font-size: .875rem; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
+    --sc-canvas: var(--sc-desktop-chat, var(--sc-phone-sheet));
+    --sc-composer-bg: var(--sc-desktop-field, var(--sc-phone-control));
+  }
+  .thread:has(.composerIconButton[aria-expanded="true"]) .homeGreeting { visibility: hidden; }
+  .voiceShortcut { display: flex; }
+  .voiceShortcut button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--sc-desktop-ink, var(--sc-action));
+    color: var(--sc-desktop-chat, var(--sc-action-text));
+    background-clip: content-box;
+    padding: 3px;
+  }
+  .composerIconButton[aria-expanded='true'] svg { transform: none; }
+  .composerMenu.toolsMenu {
+    max-height: min(var(--tool-menu-available, 60dvh), 26rem);
+    background: var(--sc-float);
+    border-radius: 16px;
+    scrollbar-width: thin;
+  }
+  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: 40px;
+    padding: 6px 8px;
+    border-radius: 11px;
+  }
+  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: 7px; }
+  .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
+  .toolsMenu svg { width: 17px; height: 17px; }
+  .toolsMenu .menuRow { gap: 7px; font-size: .875rem; }
+  .toolsMenu [data-preset='web'] svg, .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
+  .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
+  .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .guestHome { padding-block: 1rem; }
   .transcript {
     padding-block-start: .875rem;
@@ -1685,17 +1838,10 @@
   }
   .mobileSettingsTrigger > span {
     min-height: 36px;
-    background: var(--sc-phone-control);
-    padding-inline: .7rem;
+    padding-inline: .5rem;
     overflow: hidden;
-    font-size: .875rem;
-    color: var(--sc-text);
-  }
-  .mobileSettingsValue {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 1rem;
+    color: inherit;
   }
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
 }
@@ -1980,6 +2126,7 @@
    transcript canvas: regions separate by spacing and hairlines, never by a
    card around a card, and fills are reserved for the one sheet (code, a
    selected state) that needs to read as a thing rather than as prose. */
+.surfaceReset { display: flex; margin-inline-start: auto; margin-bottom: .25rem; }
 .surface {
   min-width: 0;
   margin-block: .25rem;
@@ -3586,4 +3733,48 @@
 @media (max-width: 47.999em) {
   .chatFrame[data-canvas] { grid-template-columns: minmax(0, 1fr) 0fr; }
   .canvasTrack { display: none; }
+}
+
+.pickerStep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 32px;
+  border-radius: 10px;
+  color: var(--sc-text);
+  font-size: .875rem;
+}
+.pickerStep:hover { background: var(--sc-hover); }
+.effortSlider :global(.mantine-Slider-mark) { width: 4px; height: 4px; margin: 10px; border: none; opacity: .45; }
+@keyframes history-in { from { opacity: 0; } }
+.historyStage, .historyContent { min-width: 0; min-height: 0; height: 100%; }
+.historyStage { position: relative; }
+.historyContent[inert] { visibility: hidden; }
+.historySkeleton {
+  width: min(calc(100% - 40px), var(--sc-content-width));
+  height: 100%;
+  padding-top: max(5rem, 12vh);
+  margin-inline: auto;
+  overflow: hidden;
+}
+.historyOverlay { position: absolute; inset: 0; pointer-events: none; }
+.historyOverlay[aria-hidden='true'] { opacity: 0; display: none; }
+.historySkeleton > div { display: grid; gap: 14px; margin-bottom: 3rem; }
+.historySkeleton span { height: .8rem; }
+.historySkeleton span:first-child { height: 2.6rem; margin: 0 0 1rem auto; }
+.proseSkeleton { width: min(18rem, 75%); height: .8em; margin-block: .35em; }
+.activity:not([open]) .toolLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.activity[data-error] :is(.toolStatus, .activityToggle > svg:first-child) { color: var(--mantine-color-error); }
+.reasoningBody { max-block-size: min(45dvh, 26rem); overflow: auto; }
+.activityToggle:hover { background-color: var(--sc-hover); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .historyOverlay { transition: opacity 150ms ease-out, display 150ms allow-discrete; }
+  .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent { animation: history-in 180ms ease-out; }
+  .message[data-fresh] .markdown :global(.katex),
+  .message[data-fresh] .surface { animation: rich-content-in 200ms var(--sc-ease-out); }
+  .message[data-running] .markdown > :where(pre, table, div) {
+    animation: stream-block-in 200ms var(--sc-ease-out);
+    transform-origin: left top;
+  }
 }

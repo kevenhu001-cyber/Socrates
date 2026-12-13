@@ -1,7 +1,7 @@
 import {
   Box, Button, Divider, Group, Modal, Progress, SimpleGrid, Stack, Switch, Table, Text,
 } from '@mantine/core';
-import { lazy, Suspense, useContext, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, memo, useDeferredValue, Suspense, useContext, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
   initialStateForNodes, isSafeIntelligentUiStateKey, normalizeIntelligentUiImageUrl,
   parseIntelligentUiRecords,
@@ -37,11 +37,6 @@ import { RichText } from '../Markdown';
 const OpenUiBlock = lazy(() => import('./openui/OpenUiBlock'));
 const Simulation = lazy(() => import('./simulation/Simulation'));
 
-const SUPPORTED = new Set([
-  'panel', 'stack', 'grid', 'text', 'metric', 'progress', 'divider', 'callout', 'badge',
-  'slider', 'choice', 'toggle', 'button', 'table', 'steps', 'accordion', 'image', 'image-gallery',
-  'chart', 'tabs', 'entity', 'visualization', 'learning', 'openui', 'physics', 'demonstration',
-]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
@@ -251,14 +246,9 @@ function VisualizationNode({ node, context }: Readonly<{ node: IntelligentUiNode
   const rawPayload = !shorthand && isRecord(node.payload) ? node.payload : null;
   const points = shorthand && Array.isArray(node.points) ? node.points : null;
   /* Resolve both old points and structured data into the same engine contract. */
-  const payloadKey = useMemo(
-    () => JSON.stringify([rawPayload, points, context.state]),
-    [rawPayload, points, context.state],
-  );
   const payload = useMemo(
     () => visualizationPayload(rawPayload, points, context),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- payloadKey captures payload+state by value
-    [payloadKey],
+    [rawPayload, points, context],
   );
   if (!template || !payload) return null;
   /* A figure nested in a panel that already carries the same title would
@@ -694,7 +684,7 @@ function ButtonNode({ node, context }: NodeProps) {
 }
 
 function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
-  return <output className={styles.inlineSurfacePending}>{children}</output>;
+  return <output data-typesetting className={styles.inlineSurfacePending}>{children}</output>;
 }
 
 function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
@@ -727,42 +717,34 @@ function SimulationNode({ node, context }: NodeProps) {
   return <Suspense fallback={fallback}><Simulation source={simulationSource(node)} title={title || undefined} /></Suspense>;
 }
 
-function Node({ node, context }: NodeProps) {
-  if (!resolveVisible(node, context)) return null;
-  if (!SUPPORTED.has(String(node.type))) return <Unsupported node={node} />;
-  const kids = context.children.get(node.id) || [];
-  switch (node.type) {
-    case 'panel': return <PanelNode node={node} context={context} />;
-    case 'stack': return <Stack gap={10}>{renderChildren(kids, context)}</Stack>;
-    case 'grid': return <GridNode node={node} context={context} />;
-    case 'text': return <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />;
-    case 'divider': return <Divider />;
-    case 'metric': return <Metric node={node} context={context} />;
-    case 'progress': return <ProgressNode node={node} context={context} />;
-    case 'callout': return <CalloutNode node={node} context={context} />;
-    case 'badge': return <BadgeNode node={node} context={context} />;
-    case 'slider': return <SliderNode node={node} context={context} />;
-    case 'choice': return <ChoiceNode node={node} context={context} />;
-    case 'toggle': return <ToggleNode node={node} context={context} />;
-    case 'button': return <ButtonNode node={node} context={context} />;
-    case 'table': return <MarkdownSafeTable node={node} context={context} />;
-    case 'steps': return <Steps node={node} context={context} />;
-    case 'accordion': return <Accordion node={node} context={context} />;
-    case 'image': return <ImageNode node={node} context={context} />;
-    case 'tabs': return <TabsNode node={node} context={context} />;
-    case 'entity': return <EntityNode node={node} context={context} />;
-    case 'image-gallery': return <ImageGalleryNode node={node} context={context} />;
-    case 'visualization':
-    case 'chart': return <VisualizationNode node={node} context={context} />;
-    case 'learning': return <Learning node={node} />;
-    case 'openui': return <OpenUiNode node={node} />;
-    case 'physics':
-    case 'demonstration': return <SimulationNode node={node} context={context} />;
-    default: return <Unsupported node={node} />;
-  }
+// Keep controls synchronous while expensive consumers follow the latest
+// committed bindings. Interrupted chart updates need no timer or cleanup.
+const Chart = memo(VisualizationNode);
+function DeferredChart({ node, context }: NodeProps) {
+  const deferred = useDeferredValue(context);
+  return <Chart node={node} context={deferred} />;
 }
 
-export default function Surface({ source, title, tools = [] }: Readonly<{
+const renderers = new Map<string, (props: NodeProps) => ReactNode>([
+  ['panel', PanelNode], ['grid', GridNode],
+  ['stack', ({ node, context }) => <Stack gap={10}>{renderChildren(context.children.get(node.id) ?? [], context)}</Stack>],
+  ['text', ({ node, context }) => <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />],
+  ['divider', () => <Divider />],
+  ['metric', Metric], ['progress', ProgressNode], ['callout', CalloutNode], ['badge', BadgeNode],
+  ['slider', SliderNode], ['choice', ChoiceNode], ['toggle', ToggleNode], ['button', ButtonNode],
+  ['table', MarkdownSafeTable], ['steps', Steps], ['accordion', Accordion], ['image', ImageNode],
+  ['tabs', TabsNode], ['entity', EntityNode], ['image-gallery', ImageGalleryNode],
+  ['visualization', DeferredChart], ['chart', DeferredChart], ['learning', Learning],
+  ['openui', OpenUiNode], ['physics', SimulationNode], ['demonstration', SimulationNode],
+]);
+
+function Node({ node, context }: NodeProps) {
+  if (!resolveVisible(node, context)) return null;
+  const Renderer = renderers.get(node.type) ?? Unsupported;
+  return <Renderer node={node} context={context} />;
+}
+
+function Surface({ source, title, tools = [] }: Readonly<{
   source: string;
   title?: string;
   tools?: ReadonlyArray<unknown>;
@@ -780,6 +762,8 @@ export default function Surface({ source, title, tools = [] }: Readonly<{
     setState((previous) => mergeDefaults(previous, defaults));
   }
   const roots = nodes.filter((node) => !node.parent);
+  const resettable = nodes.some((node) => typeof node.bind === 'string');
+  const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
   if (!roots.length) return <output className={styles.surfaceUnsupported}>
     {t({ en: 'This component could not be displayed.', zh: '该组件无法显示。' })}
   </output>;
@@ -794,8 +778,12 @@ export default function Surface({ source, title, tools = [] }: Readonly<{
   };
   return <section className={styles.surface} data-surface
     aria-label={title || t({ en: 'Interactive result', zh: '交互结果' })}>
+    {resettable && <Button disabled={!changed} variant="subtle" size="compact-xs" radius="xl" className={styles.surfaceReset}
+      onClick={() => setState(defaults)}>{t({ en: 'Reset values', zh: '重置参数' })}</Button>}
     <Stack gap={10}>
       {roots.map((node) => <Node key={node.id} node={node} context={context} />)}
     </Stack>
   </section>;
 }
+
+export default memo(Surface);

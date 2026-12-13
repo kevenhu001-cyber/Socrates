@@ -11,6 +11,7 @@ export const TranscriptReadOnlyContext = createContext(false);
 /** Raw tool-call records for each rendered assistant message. Intelligent UI
  * expressions resolve `{tool:callId,path}` against this durable shape rather
  * than the display-normalized assistant-ui parts. */
+export const emptyToolRecords: unknown[] = [];
 export const MessageToolRecordsContext = createContext<Map<string, unknown[]>>(new Map());
 
 /** Conversation-level handlers behind the per-message "more" menu. Each is

@@ -15,9 +15,16 @@ import type { RehypePlugins } from './katexPlugins';
    negative would leave real math untypeset, so the test stays liberal. */
 export const MATH_HINT = /\$|\\\(|\\\[|\[\/(?:math|inline)\]/;
 
+export let loadedKatex: RehypePlugins | undefined;
 let katexRequest: Promise<RehypePlugins> | undefined;
 
 export function preloadKatexPlugins() {
-  katexRequest ??= import('./katexPlugins').then((mod) => mod.katexRehypePlugins);
+  katexRequest ??= import('./katexPlugins').then((mod) => {
+    loadedKatex = mod.katexRehypePlugins;
+    return loadedKatex;
+  }).catch((error: unknown) => {
+    katexRequest = undefined;
+    throw error;
+  });
   return katexRequest;
 }

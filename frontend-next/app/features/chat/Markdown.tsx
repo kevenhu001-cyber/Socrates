@@ -18,9 +18,9 @@ import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
 import { mathLabelSource } from './viz/latex';
 import { mathText } from './mathText';
-import { MATH_HINT, preloadKatexPlugins } from './mathHint';
+import { MATH_HINT, loadedKatex, preloadKatexPlugins } from './mathHint';
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
-import { MessageToolRecordsContext } from './sessionContext';
+import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
@@ -32,21 +32,20 @@ const mathRemarkPlugins = [remarkGfm, remarkMath];
 
 type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
 
-/* While KaTeX is still loading, math renders through the plain pipeline —
-   `$x^2$` stays literal inside otherwise fully typeset prose — and upgrades
-   in place when the chunk lands. Messages without any math hint never fetch
-   the 500K chunk at all. */
-function useKatexPlugins(active: boolean): RehypePlugins | null {
-  const [plugins, setPlugins] = useState<RehypePlugins | null>(null);
+// A warm cache must typeset on the first render, including virtualized rows.
+function useKatexPlugins(active: boolean) {
+  const [plugins, setPlugins] = useState<RehypePlugins | undefined>(() => loadedKatex);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!active || plugins) return undefined;
+    if (!active || plugins) return;
     let live = true;
-    void preloadKatexPlugins().then((loaded) => {
-      if (live) setPlugins(loaded);
-    });
+    void preloadKatexPlugins().then(
+      (loaded) => { if (live) setPlugins(loaded); },
+      () => { if (live) setFailed(true); },
+    );
     return () => { live = false; };
   }, [active, plugins]);
-  return active ? plugins : null;
+  return { plugins: active ? plugins : undefined, pending: active && !plugins && !failed };
 }
 
 /** Fences that render as their own card own their chrome: a code header strip
@@ -118,9 +117,9 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const assistant = useAuiState((state) => state.message.role === 'assistant');
   const streaming = useAuiState((state) => state.part.status.type === 'running');
   const messageId = useAuiState((state) => state.message.id);
-  const tools = useContext(MessageToolRecordsContext).get(messageId) ?? [];
+  const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
-  const pending = <output className={styles.inlineSurfacePending}>
+  const pending = <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
   </output>;
   if (streaming) return pending;
@@ -207,12 +206,13 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
   });
   const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
   const wantsMath = showMath && MATH_HINT.test(partText);
-  const katex = useKatexPlugins(wantsMath);
+  const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   const prepare = useCallback((raw: string) => {
     const text = !part && preprocess ? preprocess(raw) : raw;
+    if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
     return showMath ? mathText(text, streaming) : text;
-  }, [part, preprocess, showMath, streaming]);
+  }, [part, pending, preprocess, showMath, streaming]);
   const plugins = useMemo<NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>>(() => {
     const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
     const base = streaming ? [...syntax, deferIncompleteFigures] : syntax;
@@ -227,6 +227,7 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
     });
     return [...base, [remarkVerifiedCitations, ranges, styles.citationLink]];
   }, [part, mathReady, streaming, prepare]);
+  if (pending && !streaming) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
@@ -254,9 +255,10 @@ export const RichText = memo(function RichText({ text, inline = false }: Readonl
   const showMath = useDisplayPrefs((state) => state.showMath);
   const source = inline && showMath ? mathLabelSource(text) ?? text : text;
   const wantsMath = showMath && MATH_HINT.test(source);
-  const katex = useKatexPlugins(wantsMath);
+  const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
+  if (pending) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
   if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
   const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
     rehypePlugins={mathReady && katex ? katex : noRehypePlugins}

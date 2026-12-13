@@ -15,13 +15,13 @@ import { useLanguage } from '../../lib/language';
 import { BrandMark } from '../../ui/BrandMark';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
-import { BrandLoading } from '../../ui/BrandMark';
+import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import { textOf, type SessionDetail, type StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
-import { ChatModeSwitch, MobileModelControls, ModelSelector, useChatOptions, useModels } from './models';
+import { ChatModeSwitch, ComposerModelControls, ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
@@ -84,7 +84,7 @@ export default function ChatPage() {
       </Button>
     </div>;
   }
-  if (chatId && session.isPending) return <Center h="100%"><BrandLoading delayed size={30} label={t({ en: 'Loading conversation', zh: '正在加载对话' })} /></Center>;
+  if (chatId && session.isPending) return <HistorySkeleton />;
   if (session.error) return <Center h="100%" p="md"><Alert color="red">{session.error.message}</Alert></Center>;
   const draftKey = `${search.get('project') ?? 'new'}#${draftGen}`;
   const baseKey = `${account.data.id}:${chatId ?? draftKey}:${incognito ? 'incognito' : 'standard'}`;
@@ -106,8 +106,8 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
     greeting = t({ en: name ? `Welcome, ${name}` : 'Welcome!', zh: salutation });
   } else {
     greeting = name
-      ? t({ en: `What would you like to learn, ${name}?`, zh: chat ? '今天想聊点什么？' : `今天想学些什么，${name}？` })
-      : t({ en: 'What would you like to learn?', zh: chat ? '今天想聊点什么？' : '今天想学些什么？' });
+      ? t({ en: `What would you like to learn, ${name}?`, zh: chat ? '我们从哪里开始？' : `今天想学些什么，${name}？` })
+      : t({ en: 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
     {mobile && <span className={styles.homeWatermark} aria-hidden>
@@ -151,11 +151,13 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
   if (mobile) {
     if (!mobileHeaderSlot) return null;
     if (!session && modeLocked) return null;
-    /* Home chrome: the chat/tutor switch centered, voice mode at the right
-       edge — the same layout the phone client's new-chat bar uses. */
-    if (!session) return createPortal(
-      !modeLocked ? <ChatModeSwitch className={styles.homeMode} block={false} /> : <></>,
-      mobileHeaderSlot);
+    if (!session) return createPortal(<>
+      <ChatModeSwitch className={styles.homeMode} working={workspaceOpen} onToggle={onWorkspace} />
+      <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })} aria-pressed={incognito}
+        onClick={() => useIncognito.getState().setIncognito(!incognito)}>
+        <IncognitoIcon size={18} />
+      </IconButton>
+    </>, mobileHeaderSlot);
     /* Thread chrome: compose pencil joins the drawer button on the left;
        the centered title is flanked by the overflow menu and share. */
     return createPortal(<>
@@ -163,7 +165,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
         <NewChatIcon size={20} />
       </IconButton>
       <Title order={1} className={styles.mobileThreadTitle}>
-        <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
         <Menu.Target>
@@ -172,7 +174,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
           </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label><Suspense fallback={title}><RichBlock inline text={title} /></Suspense></Menu.Label>
+          <Menu.Label><Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
           <Menu.Item leftSection={<SearchIcon />} onClick={onFind}>{findLabel}</Menu.Item>
           {showShare && <Menu.Item leftSection={<ShareIcon />} onClick={showShare}>{shareLabel}</Menu.Item>}
@@ -185,7 +187,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
   }
   return <header className={styles.threadHeader} data-chat-header>
     {modeLocked && <div className={styles.headerLead}><ModelSelector chatHeader /></div>}
-    {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
+    {!modeLocked && <ChatModeSwitch className={styles.headerMode} working={workspaceOpen} onToggle={onWorkspace} />}
     {!session && <Group gap={6} wrap="nowrap" className={styles.threadActions}>
       <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
         aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
@@ -193,7 +195,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
       </ActionIcon>
-      {workspaceButton}
+      {modeLocked && workspaceButton}
       {homeSidebar && !modeLocked && <ActionIcon variant="subtle" color="gray" radius="xl"
         aria-expanded={!homeSidebar.hidden} onClick={homeSidebar.toggle}
         aria-label={homeSidebar.hidden ? t({ en: 'Show sidebar', zh: '显示侧边栏' }) : t({ en: 'Hide sidebar', zh: '隐藏侧边栏' })}>
@@ -202,7 +204,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
     </Group>}
     {session && <>
       <Title order={1} className={styles.threadTitle}>
-        <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}
@@ -379,6 +381,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   return <div className={styles.chatFrame} data-canvas={canvasOpened || workspaceOpen || undefined}>
     <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} persistent={!incognito} />
     <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
+      <HistoryReveal initial={Boolean(session?.messages?.length)}>
       <ThreadPrimitive.Root className={styles.thread}>
         <ThreadHeader workspaceOpen={workspaceOpen} onWorkspace={() => { canvasDisclosure.close(); workspace.toggle(); }} session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
           setFindButton={(node) => { findButtonRef.current = node; }} />
@@ -405,6 +408,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
           </ThreadPrimitive.ViewportFooter>
         </ThreadPrimitive.Viewport>
       </ThreadPrimitive.Root>
+      </HistoryReveal>
       {workspaceOpen ? <Suspense fallback={<div className={styles.canvasTrack} />}>
         <Workbench key={userId} close={workspace.close} canvas={openCanvas}
           selected={conversation.selectedConnectors} toggle={conversation.toggleConnector}
@@ -687,7 +691,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
   const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
-  const voiceReady = !mobile && !followUp && !draft && attachmentCount === 0;
+  const voiceReady = !followUp && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -711,7 +715,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     return () => observer.disconnect();
   }, [draft, mobile, inlineApp, selectedConnectors, attachmentCount]);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
-  const headerSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     if (mobile && conversation.running) {
@@ -868,9 +871,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
             </Popover.Dropdown>
           </Popover>
         </>}
-        {!mobile && !followUp && <ModelSelector chatHeader compact />}
-        {mobile && <MobileModelControls />}
-        <DictationButton header={mobile && !followUp ? headerSlot : voiceReady ? voiceSlot : null} composer={root} />
+        {!mobile && !followUp && <ComposerModelControls />}
+        {mobile && <ComposerModelControls mobile />}
+        <DictationButton header={voiceReady ? voiceSlot : null} composer={root} />
       </div>
       <div className={styles.sendControl}>
         {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
@@ -1001,6 +1004,16 @@ function LearningModeChip({ value, onChange }: Readonly<{
 
 const MODE_PRESETS = [
   {
+    id: 'web',
+    Icon: GlobeIcon,
+    label: { en: 'Web search', zh: '网页搜索' },
+    sub: { en: 'Find current information', zh: '查找实时新闻和信息' },
+    instruction: {
+      en: 'Search the web for current information and cite the sources you used. If search is unavailable, say so.',
+      zh: '请搜索网页获取最新信息，附上实际使用的来源。如果无法搜索，请说明。',
+    },
+  },
+  {
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
@@ -1095,6 +1108,8 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   const reduceMotion = useMotionSuppressed();
   const aui = useAui();
   const newChat = !useMatch('/chat/:chatId');
+  const tutor = useChatOptions((state) => state.mode === 'tutor');
+  const setMode = useChatOptions((state) => state.setMode);
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
@@ -1185,32 +1200,25 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
           padding: mobile ? { top: 52, bottom: 12 } : 12,
           apply: ({ availableHeight, elements }) => {
             const field = toolsTrigger.current?.closest('[data-composer-root]');
-            if (!mobile && field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
+            if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
             elements.floating.style.setProperty('--tool-menu-available', `${Math.max(0, availableHeight)}px`);
           },
         },
       }}
       width={mobile ? 'min(90%, var(--sc-content-width))' : 320}
-      classNames={{ dropdown: mobile ? styles.composerMenu : `${styles.composerMenu} ${styles.toolsMenu}` }}
+      classNames={{ dropdown: `${styles.composerMenu} ${styles.toolsMenu}` }}
       styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
       <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
-        {mobile && newChat && <>
-          <ChatModeSwitch className={styles.homeMode} />
-          <Menu.Divider />
-        </>}
         {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
-        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
-          {t({ en: 'Photos', zh: '照片' })}
-        </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
-          {mobile ? t({ en: 'Files', zh: '文件' }) : <span className={styles.menuRow}>
+          <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add photos and files', zh: '添加照片和文件' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Upload from your computer', zh: '从计算机上传' })}</span>
-            <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-          </span>}
+            {!mobile && <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>}
+          </span>
         </Menu.Item></ComposerPrimitive.AddAttachment>
         <Menu.Item onClick={show} leftSection={<StackIcon />} disabled={incognito}>
           <span className={styles.menuRow}>
@@ -1218,6 +1226,8 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
           </span>
         </Menu.Item>
+        {preset('image')}
+        {preset('web')}
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
@@ -1226,13 +1236,15 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
             </span>
           </span>
         </Menu.Item>
-        {preset('image')}
         <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
+        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
+          {t({ en: 'Photos', zh: '照片' })}
+        </Menu.Item>}
         {mobile && <Menu.Item leftSection={<CameraIcon />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
@@ -1254,6 +1266,14 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
           </span>
         </Menu.CheckboxItem>}
         <Menu.Divider />
+        {newChat && <Menu.CheckboxItem checked={tutor} closeMenuOnClick
+          onChange={(checked) => setMode(checked ? 'tutor' : 'chat')}>
+          <span className={styles.menuRow}>
+            <LibraryIcon size={18} />
+            <span className={styles.menuRowTitle}>{t({ en: 'Tutor mode', zh: '辅导模式' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Learn step by step', zh: '逐步引导学习' })}</span>
+          </span>
+        </Menu.CheckboxItem>}
         <Menu.Label>{t({ en: 'Study', zh: '学习' })}</Menu.Label>
         {preset('study')}
         <Menu.Item component={Link} to="/exam" leftSection={<ExamsIcon size={20} />}>

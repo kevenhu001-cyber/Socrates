@@ -157,10 +157,12 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
 }
 
 async function chooseMediumEffort(page: Page) {
-  await page.getByRole('button', { name: /Model selection: Beagle/ }).click();
-  await page.getByRole('menuitem', { name: 'Reasoning effort' }).click();
-  await page.getByRole('menuitemradio', { name: 'Medium' }).click();
-  if (await page.getByRole('menuitem', { name: 'Reasoning effort' }).isVisible()) await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Reasoning effort:/ }).click();
+  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
+  await slider.press('End');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  await page.keyboard.press('Escape');
 }
 
 test('desktop keeps the composer while docking and sends the selected context', async ({ page }, testInfo) => {
@@ -431,8 +433,10 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await reasoning.locator('summary').click();
   await expect(reasoning).not.toHaveAttribute('open', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-more-reasoning')));
-  await expect.poll(() => reasoningBody.evaluate((element) => element.textContent))
-    .toBe('First thought. Second thought. Third thought. A late thought.');
+  await expect(reasoningBody).toHaveCount(0);
+  await reasoning.locator('summary').click();
+  await expect(reasoningBody).toHaveText('First thought. Second thought. Third thought. A late thought.');
+  await reasoning.locator('summary').click();
   await expect(reasoning).not.toHaveAttribute('open', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-answer')));
   const reply = message.locator('[data-status]').filter({ hasText: 'First paragraph.' });
@@ -1065,11 +1069,11 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await slider.press('ArrowRight');
   await slider.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Model selection' }).click();
   const fast = page.getByRole('radio', { name: 'Fast' });
   await expect(fast).toBeVisible();
   await fast.click();
-  await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Model selection' }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
   const study = page.getByRole('button', { name: /Study model/ });
   await expect(study).toBeVisible();
@@ -1101,9 +1105,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBe(100);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  const idleSend = page.getByRole('button', { name: 'Send message' });
-  await expect(idleSend).toBeVisible();
-  await expect(idleSend).toBeDisabled();
+  const voice = page.getByRole('button', { name: 'Voice input' });
+  await expect(voice).toBeVisible();
   for (const control of [tools, page.getByRole('button', { name: 'Dictate' })]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -1114,7 +1117,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
+  await expect(voice).toBeVisible();
+  await input.fill('Hello');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+  await input.clear();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBeGreaterThanOrEqual(90);
   await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
@@ -1185,7 +1191,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(100);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  for (const name of ['Tools and attachments', 'Send message']) {
+  for (const name of ['Tools and attachments', 'Voice input']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);

@@ -72,16 +72,27 @@ export function streamingSurfaceIds(messages: StoredMessage[] | undefined): Set<
   return ids;
 }
 
+// Completed message objects are immutable. Reuse their normalized documents
+// across stream ticks and let the query cache lifetime bound retention.
+const savedSurfaces = new WeakMap<StoredMessage, Map<string, unknown[]>>();
+
 export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<string, unknown[]> {
   const index = new Map<string, unknown[]>();
   for (const message of messages ?? []) {
+    if (!message.turnRuntime?.uiSurfaces?.length && !message.toolCalls?.length) continue;
+    const cached = message.state === 'working' ? undefined : savedSurfaces.get(message);
+    if (cached) {
+      for (const [id, nodes] of cached) index.set(id, nodes);
+      continue;
+    }
+    const current = new Map<string, unknown[]>();
     const runtime = new Set<string>();
     for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
       if (!surface?.toolCallId) continue;
       runtime.add(surface.toolCallId);
       const preview = message.state === 'working' && surface.phase === 'streaming';
       if ((preview || surface.phase === 'committed') && Array.isArray(surface.nodes) && surface.nodes.length) {
-        index.set(surface.toolCallId, surface.nodes);
+        current.set(surface.toolCallId, surface.nodes);
       }
     }
     // Shares already carry completed tool records. Rebuild their surfaces from
@@ -108,7 +119,9 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
         base.revision += 1;
       }
     }
-    for (const [id, { nodes }] of recovered) index.set(id, nodes);
+    for (const [id, { nodes }] of recovered) current.set(id, nodes);
+    if (message.state !== 'working') savedSurfaces.set(message, current);
+    for (const [id, nodes] of current) index.set(id, nodes);
   }
   return index;
 }

@@ -823,6 +823,9 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     background: var(--sc-phone-well);
   }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell[data-phone-chat] {
+    --sc-phone-chat: var(--sc-desktop-chat);
+  }
   .shell[data-phone-chat] {
     --sc-topbar-height: 64px;
     --sc-phone-sheet: var(--sc-phone-chat);
