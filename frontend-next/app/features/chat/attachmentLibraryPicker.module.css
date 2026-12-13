@@ -1,0 +1,26 @@
+.results {
+  max-block-size: min(55dvh, 400px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: start;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--mantine-color-text);
+  cursor: pointer;
+}
+.file:not(:disabled):is(:hover, :focus-visible) { background: var(--sc-hover); }
+.file:focus-visible { outline: 2px solid var(--sc-faint); outline-offset: -2px; }
+.file > svg { flex: none; color: var(--sc-dimmed); }
+.metadata { display: grid; min-width: 0; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+.details { color: var(--sc-dimmed); font-size: .75rem; }

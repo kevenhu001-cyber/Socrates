@@ -4,7 +4,8 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
+import type { Localized } from '../../lib/language';
 import { executionResultOf } from './executionResult';
 import type { ChatRequestMessage } from './transport';
 import { verifiedCitationRanges, type CitationPart, type TurnEvidenceView } from './citations';
@@ -137,13 +138,23 @@ export function toAttachment(file: StoredAttachment): CompleteAttachment {
   };
 }
 
-export function createAttachmentAdapter(files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral = false): AttachmentAdapter {
+export type UploadProgress = { state: 'uploaded' } | { state: 'failed'; error: string; retryable: boolean };
+
+export function createAttachmentAdapter(
+  files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral: boolean,
+  t: (text: Localized) => string, report: (id: string, result?: UploadProgress) => void,
+): AttachmentAdapter {
   return {
     // assistant-ui uses a single star for all MIME types, including library attachments.
     accept: '*',
     add: async ({ file }) => {
-      if (ephemeral) throw new Error('Attachments are unavailable in incognito chats.');
-      if (file.size > 25 * 1024 * 1024) throw new Error('The maximum attachment size is 25 MB.');
+      if (ephemeral) throw new Error(t({ en: 'Attachments are off in incognito.', zh: '隐秘聊天中不可用附件。' }));
+      if (file.size > 25 * 1024 * 1024) throw new Error(t({
+        en: file.name + ' exceeds the 25 MB limit.', zh: file.name + ' 超过 25 MB 上限。',
+      }));
+      if (['text/html', 'application/xhtml+xml', 'image/svg+xml'].includes(file.type)) {
+        throw new Error(t({ en: 'Unsupported file type: ' + file.name, zh: '不支持此文件格式：' + file.name }));
+      }
       return {
         id: crypto.randomUUID(),
         file,
@@ -156,19 +167,34 @@ export function createAttachmentAdapter(files: Map<string, StoredAttachment>, se
       const form = new FormData();
       form.append('file', pending.file);
       if (sessionId) form.append('sessionId', sessionId);
+      report(pending.id);
       const result = await api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
         '/api/v2/files', { method: 'POST', body: form, signal: options?.signal },
-      );
+      ).catch((cause: unknown) => {
+        if (options?.signal?.aborted) throw cause;
+        const status = cause instanceof ApiError ? cause.status : 0;
+        let error = t({ en: 'Upload failed', zh: '上传失败' });
+        if (status === 413) error = t({ en: 'Upload limit exceeded', zh: '超出上传限制' });
+        else if (status === 400 || status === 415 || status === 422) error = t({ en: 'File not accepted', zh: '不支持此文件' });
+        else if (status === 429) error = t({ en: 'Try again later', zh: '操作频繁，请稍后重试' });
+        else if (status === 401 || status === 403) error = t({ en: 'Sign in again to upload', zh: '请重新登录后上传' });
+        else if (status >= 500) error = t({ en: 'Server unavailable', zh: '服务器暂时不可用' });
+        else if (cause instanceof TypeError) error = t({ en: 'Network error', zh: '网络连接失败' });
+        report(pending.id, { state: 'failed', error, retryable: ![400, 413, 415, 422].includes(status) });
+        throw new Error(error);
+      });
+      options?.signal?.throwIfAborted();
       const file = {
         id: result.id, fileId: result.id, name: result.name, kind: result.kind,
         mime: result.mimeType, size: result.size,
       };
       files.set(file.id, file);
+      report(pending.id, { state: 'uploaded' });
       return toAttachment(file);
     },
     // A completed upload also belongs to the Library. Removing its composer chip
     // must not delete that durable resource.
-    remove: async () => {},
+    remove: async (pending) => report(pending.id),
   };
 }
 

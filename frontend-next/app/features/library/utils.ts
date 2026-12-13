@@ -1,6 +1,6 @@
 import {
   CodeIcon, DiagramIcon, FileArchiveIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileImageIcon,
-  FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, type UiIcon,
+  FilePresentationIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, type UiIcon,
 } from '../../ui/icons';
 import type { LibraryEntry, Translate } from './types';
 
@@ -222,15 +222,16 @@ export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
     return FileTextIcon;
   }
   const extension = fileExtension(entry.name);
-  if (entry.kind === 'image') return FileImageIcon;
-  if (entry.kind === 'video') return FileVideoIcon;
-  if (entry.kind === 'audio') return FileAudioIcon;
-  if (entry.kind === 'pdf' || extension === 'pdf') return FileTextIcon;
-  if (entry.kind === 'csv' || SPREADSHEET_EXTENSIONS.has(extension)) return FileSpreadsheetIcon;
-  if (entry.kind === 'code' || CODE_EXTENSIONS.has(extension)) return FileCodeIcon;
-  if (ARCHIVE_EXTENSIONS.has(extension)) return FileArchiveIcon;
-  if (entry.kind === 'text' || entry.kind === 'chart') return FileTextIcon;
-  return FileIcon;
+  if (/^(pptx?|odp)$/.test(extension) || entry.kind === 'pptx') return FilePresentationIcon;
+  switch (libraryTypeBucket(entry)) {
+    case 'image': return FileImageIcon;
+    case 'video': return FileVideoIcon;
+    case 'audio': return FileAudioIcon;
+    case 'spreadsheet': return FileSpreadsheetIcon;
+    case 'code': return FileCodeIcon;
+    case 'document': return FileTextIcon;
+    default: return ARCHIVE_EXTENSIONS.has(extension) ? FileArchiveIcon : FileIcon;
+  }
 }
 
 export function entryTypeLabel(entry: LibraryEntry, t: Translate): string {
