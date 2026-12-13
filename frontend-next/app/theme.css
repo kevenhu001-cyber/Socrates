@@ -207,7 +207,12 @@
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: #999;
   --sc-desktop-app: #98c5ee;
-  --sc-phone-chat: #000;
+  --sc-phone-chat: var(--sc-canvas);
+  --sc-phone-editor: #212121;
+  --sc-phone-editor-edge: #2e2e2e;
+  --sc-phone-muted: #aaa;
+  --sc-phone-track: #1b1b1b;
+  --sc-phone-selected: #383838;
   --sc-phone-new: #0aa5ed;
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet is pure black like the stage behind it; depth comes from the

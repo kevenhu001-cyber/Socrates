@@ -169,7 +169,7 @@
   padding: var(--sc-view-gutter);
 }
 
-/* The second line follows the greeting without shifting the editor. */
+
 .homeGreeting {
   --greeting-size: 1.5rem;
   position: relative;
@@ -194,7 +194,7 @@
   user-select: none;
 }
 :global([data-mantine-color-scheme='light']) .homeWatermark { opacity: .04; }
-.homeGreeting > :is(.homeTitle, p) { position: relative; z-index: 1; }
+.homeGreeting > .homeTitle { position: relative; z-index: 1; }
 .homeWatermarkSpin {
   rotate: 0deg;
   scale: 1;
@@ -215,8 +215,7 @@
   .homeWatermark { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .homeTitle, .homeGreeting p { animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both; }
-  .homeGreeting p { animation-delay: 65ms; }
+  .homeTitle { animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both; }
 }
 
 @keyframes greeting-in {
@@ -1668,14 +1667,18 @@
 }
 
 @media (max-width: 47.999em) {
-  .thread { --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top)); }
   .threadHeader { display: none; }
-  :global([data-tabbed]) .thread { --sc-canvas: var(--sc-phone-sheet); }
-  :global([data-tabbed]) .composer { --sc-composer-bg: var(--sc-phone-control); }
-  :global([data-mantine-color-scheme='light'] [data-tabbed]) .composer { --sc-composer-bg: var(--sc-float); }
+  .thread {
+    --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
+    --sc-canvas: var(--sc-phone-chat);
+    --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
+    --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
+  }
   .footer {
-    width: min(90%, var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
+    --chat-glass-strength: 100%;
+    --chat-glass-filter: none;
   }
   .footer .scrollToBottom {
     width: 44px;
@@ -1695,69 +1698,62 @@
     gap: 0;
     padding: 0;
   }
-  .home { flex: 1 0 auto; padding-block: 2rem 0; }
-  .homeGreeting {
-    --greeting-size: 1.25rem;
-    flex-direction: column;
-    gap: .625rem;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .homeGreeting p {
-    margin: 0;
-    font-size: var(--greeting-size);
-    line-height: 1.2;
-    color: color-mix(in srgb, var(--sc-text) 68%, var(--sc-canvas));
-  }
+  .home { flex: 1 0 auto; padding: 0 0 min(2.625rem, 6dvh); }
+  .homeGreeting { --greeting-size: 1.5rem; max-width: 100%; }
   .homeTitle {
     max-width: 100%;
     overflow-wrap: anywhere;
     font-family: inherit;
   }
-  .homeMode {
-    --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
-    --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
+  .homeMode.homeMode {
+    --segmented-control-background: var(--sc-phone-track, var(--sc-group));
+    --segmented-control-thumb-background: var(--sc-phone-editor, var(--sc-panel));
     --segmented-control-thumb-shadow: none;
     margin: 4px auto;
-    flex: 0 1 11rem;
+    flex: 0 1 12rem;
     min-width: 0;
     height: 36px;
     padding: 0;
     white-space: nowrap;
   }
   .homeMode :is([role='radio']) { flex: 1; font-weight: 500; }
+  .homeMode.homeMode [role='radio'][data-state='off'] { color: var(--sc-dimmed); }
   .homeMode.homeMode button { font-size: .875rem; }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
-    --sc-canvas: var(--sc-desktop-chat, var(--sc-phone-sheet));
-    --sc-composer-bg: var(--sc-desktop-field, var(--sc-phone-control));
-  }
+  .homeMode.homeMode [role="radio"]:first-of-type { flex-grow: 1.2; }
   .thread:has(.composerIconButton[aria-expanded="true"]) .homeGreeting { visibility: hidden; }
   .voiceShortcut { display: flex; }
   .voiceShortcut button {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background: var(--sc-desktop-ink, var(--sc-action));
-    color: var(--sc-desktop-chat, var(--sc-action-text));
-    background-clip: content-box;
-    padding: 3px;
+    background: #3065c7 content-box;
+    color: white;
+    padding: 4px;
   }
+  .voiceShortcut button svg { width: 24px; height: 24px; }
   .composerIconButton[aria-expanded='true'] svg { transform: none; }
   .composerMenu.toolsMenu {
-    max-height: min(var(--tool-menu-available, 60dvh), 26rem);
-    background: var(--sc-float);
-    border-radius: 16px;
+    max-width: calc(100vw - 32px);
+    max-height: min(var(--tool-menu-available, 60dvh), 26.125rem);
+    border-radius: 20px;
+    --chat-glass-filter: none;
+    color: var(--sc-text);
     scrollbar-width: thin;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
     min-height: 40px;
     padding: 6px 8px;
-    border-radius: 11px;
+    font-size: .875rem;
+    border-radius: 12px;
   }
-  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: 7px; }
+  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: 12px; }
   .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
-  .toolsMenu svg { width: 17px; height: 17px; }
-  .toolsMenu .menuRow { gap: 7px; font-size: .875rem; }
+  .toolsMenu svg { width: 20px; height: 20px; flex: none; }
+  .toolsMenu .menuRow { gap: 12px; }
+  .toolsMenu .menuRowTitle { font-weight: 400; }
+  .toolsMenu .menuRowSub { font-size: inherit; color: var(--sc-phone-muted, var(--sc-dimmed)); }
+  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
+  .composerIconButton[aria-expanded='true']::before { background: var(--sc-phone-selected, var(--sc-active)); }
   .toolsMenu [data-preset='web'] svg, .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
   .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
@@ -1818,10 +1814,13 @@
       "input input input input"
       "add context options send";
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 0 2px;
-    min-height: 48px;
-    padding: 5px 6px;
-    border-radius: var(--sc-radius-composer);
+    gap: 0;
+    padding: 3px;
+    border-radius: 28px;
+  }
+  :global([data-mantine-color-scheme='dark']) .composer {
+    --sc-shadow-composer: 0 2px 8px rgb(0 0 0 / 8%);
+    --sc-shadow-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
   }
   .composer[data-many-contexts] {
     grid-template-areas:
@@ -1839,16 +1838,17 @@
         "add options options send";
     }
   }
-  :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-phone-edge); }
+  :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-phone-editor-edge, var(--sc-phone-edge)); }
   .composer:has(> .attachmentList:not(:empty)) { row-gap: 3px; }
   .input {
     display: grid;
     align-items: center;
     align-self: start;
-    min-height: var(--sc-control-touch);
+    min-height: 35px;
+    padding-top: 4px;
   }
-  .input textarea {
-    padding: 0 8px;
+  .composer .input textarea, .composer[data-stacked] .input textarea {
+    padding: 0 11px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
     overflow-y: auto;
     white-space: pre-wrap;
@@ -1872,7 +1872,7 @@
   /* The band sits over the input track while collapsed — clicks must fall
      through to the field except on the controls themselves. */
   .composerOptions {
-    gap: 2px;
+    gap: 12px;
     flex-wrap: nowrap;
     overflow: visible;
   }
@@ -1903,8 +1903,9 @@
     --color-text-primary-solid: var(--sc-on-composer-action);
   }
   .mobileSettingsTrigger {
-    max-width: 10rem;
+    max-width: min(10rem, 36vw);
     min-width: 0;
+    color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .mobileSettingsTrigger > span {
     min-height: 36px;

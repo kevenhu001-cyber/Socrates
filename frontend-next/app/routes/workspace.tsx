@@ -257,6 +257,7 @@ export default function Workspace() {
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
+  const tasksPage = location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
   /* The tab bar is gone; the tab list survives only to decide which pages
@@ -285,7 +286,7 @@ export default function Workspace() {
   );
 
   return (
-    <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || undefined}
+    <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
@@ -296,7 +297,7 @@ export default function Workspace() {
         <IconButton className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
-          <MobileMenuIcon size={24} />
+          {homePage || activeThread || pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
         </IconButton>
         <MobileHeaderContent showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
           account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />

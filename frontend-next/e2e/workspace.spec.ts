@@ -1099,11 +1099,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Welcome, Student');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind?');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  expect(composer?.height).toBe(100);
+  expect(composer?.height).toBe(87);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const voice = page.getByRole('button', { name: 'Voice input' });
   await expect(voice).toBeVisible();
@@ -1122,27 +1122,29 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await input.clear();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBeGreaterThanOrEqual(90);
+    .toBe(87);
   await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({ path: testInfo.outputPath('mobile-home-editing.png'), animations: 'disabled' });
   await input.blur();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(100);
+    .toBe(87);
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
-  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '100px');
-  await expect(menu).toHaveCSS('backdrop-filter', 'blur(14px) saturate(1.15)');
-  expect(await menu.evaluate((element) => getComputedStyle(element).backgroundColor)).toMatch(/\/ 0\.88\)|rgba\([^)]*, 0\.88\)/);
+  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '87px');
+  await expect(menu).toHaveCSS('backdrop-filter', 'none');
+  await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
+  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
   await expect.poll(async () => {
     const bounds = await menu.boundingBox();
     if (!bounds) return false;
     const gap = composer!.y - (bounds.y + bounds.height);
-    return gap >= 2 && gap <= 6;
+    return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
   }).toBe(true);
   const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
   await expect(templateItem).toBeAttached();
@@ -1189,7 +1191,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   expect(narrowComposer?.x).toBe(16);
-  expect(narrowComposer?.height).toBe(100);
+  expect(narrowComposer?.height).toBe(87);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Voice input']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();

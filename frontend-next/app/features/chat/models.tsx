@@ -347,7 +347,7 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
       {mobile
         ? <UnstyledButton ref={trigger} type="button" className={styles.mobileSettingsTrigger} aria-label={`${effortLabel}: ${label}`}
             onClick={() => toggle(!opened)}>
-            <span><span className={styles.mobileSettingsValue}>{label}</span></span>
+            <span><span className={styles.mobileSettingsValue}>{label}</span><ChevronDownIcon size={14} /></span>
           </UnstyledButton>
         : <UnstyledButton ref={trigger} type="button" className={styles.effortButton}
             aria-label={`${effortLabel}: ${label}`} onClick={() => toggle(!opened)}>

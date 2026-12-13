@@ -12,9 +12,10 @@ import {
   Text,
   Title,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
-import { AlertIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon } from '../../ui/icons';
+import { AlertIcon, CalendarIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
 import { TaskRow } from './TaskRow';
 import { TASK_TEMPLATES, type TaskTemplate } from './taskTemplates';
@@ -98,6 +99,8 @@ export default function TasksPage() {
 
   const allTasks = tasks.data?.tasks ?? [];
   const hasTasks = allTasks.length > 0;
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const showStarters = mobile && tasks.isSuccess && !hasTasks;
   const searching = query.trim().length > 0;
 
   const openEdit = (task: ScheduledTask) => {
@@ -173,16 +176,17 @@ export default function TasksPage() {
     }
   };
 
+  const createButton = <SdkButton color="primary" size="lg" pill onClick={() => openCreate()}>
+    <PlusIcon size={18} />
+    {t({ en: 'New task', zh: '新建任务' })}
+  </SdkButton>;
   return (
-    <div className={directory.page}>
+    <div className={directory.page} data-task-starters={showStarters || undefined}>
       <Stack gap="lg">
-        <DirectoryHeader
+        {!showStarters && <DirectoryHeader
           title={t({ en: 'Scheduled tasks', zh: '定时任务' })}
-          action={<SdkButton color="primary" size="lg" pill onClick={() => openCreate()}>
-            <PlusIcon size={18} />
-            {t({ en: 'New task', zh: '新建任务' })}
-          </SdkButton>}
-        />
+          action={createButton}
+        />}
 
         {banner ? (
           <Alert
@@ -229,10 +233,10 @@ export default function TasksPage() {
         ) : !hasTasks ? (
           <Stack gap={0} maw={560} w="100%" mx="auto">
             <div className={directory.empty}>
-              <span className={directory.emptyIcon} aria-hidden="true"><ScheduledIcon size={24} /></span>
-              <Title order={2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: '安排周期任务' })}</Title>
+              <span className={directory.emptyIcon} aria-hidden="true">{showStarters ? <CalendarIcon size={46} /> : <ScheduledIcon size={24} />}</span>
+              <Title order={showStarters ? 1 : 2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}</Title>
               <Text size="sm" c="dimmed" ta="center">
-                {t({ en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.', zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。' })}
+                {showStarters ? t({ en: 'Socrates can handle recurring tasks for you.', zh: 'Socrates 可以帮你处理持续性任务，省去重复操作。' }) : t({ en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.', zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。' })}
               </Text>
             </div>
             {TASK_TEMPLATES.map((preset) => {
@@ -248,6 +252,7 @@ export default function TasksPage() {
                 </Group>
               </Paper>;
             })}
+            {showStarters && <Group justify="center" mt="lg">{createButton}</Group>}
           </Stack>
         ) : visibleTasks.length === 0 ? (
           <Paper withBorder radius="md" p="lg">

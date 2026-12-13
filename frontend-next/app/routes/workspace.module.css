@@ -884,18 +884,21 @@ html[data-show-grid='true'] .main {
     min-height: var(--sc-control-touch);
     background: var(--sc-phone-well);
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell[data-phone-chat] {
-    --sc-phone-chat: var(--sc-desktop-chat);
-  }
-  .shell[data-phone-chat] {
-    --sc-topbar-height: 64px;
+  .shell:is([data-phone-chat], [data-reference-chrome]) {
+    --sc-topbar-height: 50px;
     --sc-phone-sheet: var(--sc-phone-chat);
+    --sc-phone-backdrop: var(--sc-phone-chat);
+    --sc-phone-well: transparent;
   }
+  .shell[data-reference-chrome] .main { border-radius: 0; }
+  .shell[data-reference-chrome] .header { gap: 4px; background: var(--sc-phone-chat); }
+  .shell[data-reference-chrome] .header .chromeButton { color: var(--sc-dimmed); }
   .shell[data-phone-chat], .shell[data-phone-chat] .main { background: var(--sc-phone-chat); border-radius: 0; }
   .shell[data-phone-chat] .header:not([data-thread]) { backdrop-filter: none; }
+  .shell:is([data-phone-chat], [data-reference-chrome]) .header {
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
   .shell[data-phone-chat] .header {
-    padding-inline: max(var(--sc-view-gutter), env(safe-area-inset-left))
-      max(var(--sc-view-gutter), env(safe-area-inset-right));
     background: linear-gradient(var(--sc-phone-chat), transparent);
     pointer-events: none;
   }
@@ -903,7 +906,7 @@ html[data-show-grid='true'] .main {
      icons — no pill well behind the controls. */
   .shell[data-phone-chat] .header :is(.chromeButton, .headerSlot) {
     pointer-events: auto;
-    color: var(--sc-text);
+    color: var(--sc-dimmed);
     background: transparent;
     box-shadow: none;
     border-radius: var(--sc-radius-pill);
@@ -924,7 +927,7 @@ html[data-show-grid='true'] .main {
     color: inherit;
     border-radius: 50%;
   }
-  .shell[data-phone-chat] .headerSlot > button svg { width: 24px; height: 24px; }
+  .shell[data-phone-chat] .headerSlot > button svg { width: 20px; height: 20px; }
   .shell[data-phone-chat] .headerSlot > button[aria-pressed='true'] { color: var(--sc-accent); }
   .shell[data-tabbed] .header .chromeButton:active {
     background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);

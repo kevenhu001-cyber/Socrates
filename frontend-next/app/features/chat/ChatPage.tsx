@@ -103,9 +103,7 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const chat = useChatOptions((state) => state.mode === 'chat');
   let greeting: string;
   if (mobile) {
-    const hour = new Date().getHours();
-    const salutation = hour < 6 || hour >= 18 ? '晚上好' : hour < 12 ? '早上好' : '下午好';
-    greeting = t({ en: name ? `Welcome, ${name}` : 'Welcome!', zh: salutation });
+    greeting = t({ en: 'What’s on your mind?', zh: chat ? '今天想聊点什么？' : '今天想学些什么？' });
   } else {
     greeting = name
       ? t({ en: `What would you like to learn, ${name}?`, zh: chat ? '我们从哪里开始？' : `今天想学些什么，${name}？` })
@@ -116,7 +114,6 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
       <BrandMark size={168} className={styles.homeWatermarkSpin} />
     </span>}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
-    {mobile && <p>{t({ en: 'What’s on your mind?', zh: '今天想学些什么？' })}</p>}
   </div>;
 }
 
@@ -164,7 +161,8 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={18} />
       </IconButton>
-      {workspaceButton}
+      {/* The tools menu opens the workspace on phones. Keep its close action here. */}
+      {workspaceOpen && workspaceButton}
       {outputsButton}
     </>, mobileHeaderSlot);
     /* Thread chrome: compose pencil joins the drawer button on the left;
@@ -1207,7 +1205,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     </span>}
     <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
-      offset={{ mainAxis: menuOffset, crossAxis: mobile ? -7 : -8 }}
+      offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -8 }}
       transitionProps={{
         transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
@@ -1233,20 +1231,31 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
           },
         },
       }}
-      width={mobile ? 'min(90%, var(--sc-content-width))' : 320}
+      width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 320}
       classNames={{ dropdown: `${styles.composerMenu} ${styles.toolsMenu}` }}
-      styles={{ dropdown: { backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))', borderColor: 'var(--sc-composer-line)' } }}>
+      withInitialFocusPlaceholder={!mobile}
+      styles={{ dropdown: mobile ? {
+        backgroundColor: 'var(--sc-phone-editor, var(--sc-float))',
+        borderColor: 'var(--sc-phone-editor-edge, var(--sc-line))',
+        boxShadow: '0 3px 12px rgb(0 0 0 / 12%)',
+      } : {
+        backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))',
+        borderColor: 'var(--sc-composer-line)',
+      } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
         <PlusIcon size={20} />
       </SdkButton></Menu.Target>
       <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
         {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
+        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
+          {t({ en: 'Photos', zh: '照片' })}
+        </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
-          <span className={styles.menuRow}>
+          {mobile ? t({ en: 'Files', zh: '文件' }) : <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add photos and files', zh: '添加照片和文件' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Upload from your computer', zh: '从计算机上传' })}</span>
-            {!mobile && <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>}
-          </span>
+            <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+          </span>}
         </Menu.Item></ComposerPrimitive.AddAttachment>
         <Menu.Item onClick={show} leftSection={<StackIcon />} disabled={incognito}>
           <span className={styles.menuRow}>
@@ -1270,9 +1279,6 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
-          {t({ en: 'Photos', zh: '照片' })}
-        </Menu.Item>}
         {mobile && <Menu.Item leftSection={<CameraIcon />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
