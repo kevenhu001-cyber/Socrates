@@ -17,6 +17,7 @@ import styles from './public.module.css';
 
 const ExamSheet = lazy(() => import('../features/exam/ExamSheet').then(({ ExamSheet }) => ({ default: ExamSheet })));
 const MermaidDiagram = lazy(() => import('../features/chat/Mermaid'));
+const RichBlock = lazy(() => import('../features/chat/RichBlock'));
 
 export default function SharedRoute() {
   const { token } = useParams();
@@ -67,7 +68,10 @@ function SharedConversation({ session }: { session: SessionDetail }) {
   });
   return <>
     <header className={styles.readingHeader}>
-      <Title order={1}>{session.title || session.topic || t({ en: 'Shared conversation', zh: '分享的对话' })}</Title>
+      <Title order={1}>{(() => { const title = session.title || session.topic;
+        return title
+          ? <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
+          : t({ en: 'Shared conversation', zh: '分享的对话' }); })()}</Title>
     </header>
     <AssistantRuntimeProvider runtime={runtime}>
       <Transcript readOnly storedMessages={session.messages} />

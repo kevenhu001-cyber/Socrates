@@ -13,6 +13,7 @@ import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { estimateTokens } from '../../../services/core/usageTracker.js';
 import { memoryQuery, rankMemoryTexts } from '../../../services/embeddings/memoryRanker.js';
 import { escapePromptControlText } from '../../../lib/chatPolicy.js';
+import { hasKnowledgeSubstance } from '../../../lib/knowledgeSubstance.js';
 import { MEMORY_CONTEXT_MARKER } from '../../../lib/chatPromptContext.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { applyPolicyBlock, type PolicyBlock } from './prompts.js';
@@ -165,7 +166,7 @@ export async function resolveTutorKnowledgeMapContext(
 
     const source = session.kbNodes.filter((node): node is Record<string, unknown> =>
       node !== null && typeof node === 'object' && !Array.isArray(node),
-    );
+    ).filter(hasKnowledgeSubstance);
     const names = new Set(source.flatMap((node) => typeof node.name === 'string' ? [node.name] : []));
     const nodes = source.slice(0, 16).flatMap((node) => {
       const name = typeof node.name === 'string' ? node.name.trim().slice(0, 180) : '';

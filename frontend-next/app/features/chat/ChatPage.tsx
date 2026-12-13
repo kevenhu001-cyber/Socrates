@@ -6,7 +6,7 @@ import {
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -35,6 +35,8 @@ import {
   PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, TrashIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
+
+const RichBlock = lazy(() => import('./RichBlock'));
 
 /* The transcript lazily imports the Markdown pipeline (plus KaTeX) on the
    first message render. Kicking off that fetch with the route chunk lets it
@@ -143,7 +145,9 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
         <IncognitoIcon size={20} />
       </IconButton>, mobileHeaderSlot);
     return createPortal(<>
-      <Title order={1} className={styles.mobileThreadTitle}>{title}</Title>
+      <Title order={1} className={styles.mobileThreadTitle}>
+        <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
+      </Title>
       <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
         <Menu.Target>
           <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
@@ -151,7 +155,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
           </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label>{title}</Menu.Label>
+          <Menu.Label><Suspense fallback={title}><RichBlock inline text={title} /></Suspense></Menu.Label>
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
           <Menu.Item leftSection={<NewChatIcon />} component={Link} to="/">{newChatLabel}</Menu.Item>
           <Menu.Item leftSection={<SearchIcon />} onClick={onFind}>{findLabel}</Menu.Item>
@@ -172,7 +176,9 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
         <IncognitoIcon size={20} />
       </ActionIcon>}
     {session && <>
-      <Title order={1} className={styles.threadTitle}>{title}</Title>
+      <Title order={1} className={styles.threadTitle}>
+        <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
+      </Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}
         {findButton}

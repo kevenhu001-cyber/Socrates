@@ -128,9 +128,10 @@ export function separateBoxes(boxes: GraphNodeBox[], rounds = 60): GraphNodeBox[
 }
 
 /**
- * Pill-node graph: the legacy deterministic force layout (sequential
- * learning-path edges) on a canvas sized for the node count, then a
- * de-overlap pass for the label pills, then normalised to start at the margin.
+ * Pill-node graph: the legacy deterministic force layout on a canvas sized
+ * for the node count, then a de-overlap pass for the label pills, then
+ * normalised to start at the margin. Edges come only from AI-asserted
+ * concept links; `edgeKind` stays `'path'` when none exist yet.
  */
 export function buildKnowledgeGraph(
   nodes: readonly KnowledgeNodeInput[],
@@ -174,10 +175,10 @@ export function buildKnowledgeGraph(
   const width = Math.ceil(Math.max(...boxes.map((box) => box.x + box.width)) + GRAPH_MARGIN);
   const height = Math.ceil(Math.max(...boxes.map((box) => box.y + box.height)) + GRAPH_MARGIN);
   const concept = conceptEdgePairs(nodes);
-  const pairs = concept.length
-    ? concept
-    : boxes.slice(0, -1).map((_, index) => [index, index + 1] as [number, number]);
-  const edges: GraphEdge[] = pairs.map(([from, to]) => {
+  /* Only AI-asserted concept links become edges. The old fallback chained
+     adjacent nodes in list order — a relationship the tutor never claimed,
+     which made placeholder skeletons look like a real network. */
+  const edges: GraphEdge[] = concept.map(([from, to]) => {
     const a = boxes[from]!;
     const b = boxes[to]!;
     const x1 = a.x + a.width / 2;

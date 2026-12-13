@@ -64,7 +64,7 @@ export function ExamSheet({ exam, onSave, saving, error }: {
               <Title order={2} size="h5">{heading}</Title>
               {row && <Badge color={row.isCorrect ? 'teal' : 'red'}>{row.statusLabel}</Badge>}
             </Group>
-            <ExamText text={question.prompt} />
+            <ExamText block text={question.prompt} />
             {question.type === 'multiple-choice' ? (
               <Radio.Group aria-label={heading} value={String(examAnswerValue(question, answer) ?? '')}
                 onChange={(selected) => put(question.index, Number(selected))}>
@@ -79,10 +79,10 @@ export function ExamSheet({ exam, onSave, saving, error }: {
             )}
             {row && <Stack gap="xs">
               {row.expectedAnswer && <>
-                <Text size="sm" fw={600}>{row.expectedLabel}</Text><ExamText text={row.expectedAnswer} />
+                <Text size="sm" fw={600}>{row.expectedLabel}</Text><ExamText block text={row.expectedAnswer} />
               </>}
               {row.explanationText && <>
-                <Text size="sm" fw={600}>{row.explanationLabel}</Text><ExamText text={row.explanationText} />
+                <Text size="sm" fw={600}>{row.explanationLabel}</Text><ExamText block text={row.explanationText} />
               </>}
             </Stack>}
           </Stack>
@@ -102,6 +102,6 @@ export function ExamSheet({ exam, onSave, saving, error }: {
   </div>;
 }
 
-function ExamText({ text }: { text: string }) {
-  return <RichText text={text} inline />;
+function ExamText({ text, block = false }: { text: string; block?: boolean }) {
+  return <RichText text={text} inline={!block} />;
 }

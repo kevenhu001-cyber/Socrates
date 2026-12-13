@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { hasKnowledgeSubstance } from '../../../../lib/knowledgeSubstance.js';
 import { getDb } from '../../../../db/index.js';
 import { sessions } from '../../../../db/schema/index.js';
 import type { ToolExecutionResult, ToolExecutor, ToolExecutorContext } from './types.js';
@@ -175,6 +176,10 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
         const position = positions.get(key);
         if (position === undefined) {
           if (nodes.length >= MAX_NODES) continue;
+          /* A concept must carry something — a definition, evidence, or a
+             link. A bare name is a placeholder, not knowledge, and would
+             only add another hollow pill to the learner's network. */
+          if (!input.definition && !input.evidence && !input.links?.length) continue;
           positions.set(key, nodes.length);
           nodes.push(mergeNode(undefined, input, now));
         } else {
@@ -182,11 +187,24 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
         }
       }
       mergeLinks(nodes, parsed.data.nodes);
+      /* Prune nodes that still carry nothing — placeholder skeletons left by
+         older clients, or concepts whose content never materialised. A
+         hollow node stays only while a live link points at it, since the
+         link itself is an AI-asserted statement about the concept. */
+      const linkedTargets = new Set<string>();
+      for (const node of nodes) {
+        if (!Array.isArray(node.links)) continue;
+        for (const link of node.links) {
+          if (isRecord(link) && typeof link.target === 'string') linkedTargets.add(keyOf(link.target));
+        }
+      }
+      const kept = nodes.filter((node) =>
+        hasKnowledgeSubstance(node) || linkedTargets.has(keyOf(node.name)));
       await tx.update(sessions)
-        .set({ kbNodes: nodes, updatedAt: now })
+        .set({ kbNodes: kept, updatedAt: now })
         .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
-      const edgeCount = nodes.reduce((total, node) => total + (Array.isArray(node.links) ? node.links.length : 0), 0);
-      return { nodeCount: nodes.length, edgeCount };
+      const edgeCount = kept.reduce((total, node) => total + (Array.isArray(node.links) ? node.links.length : 0), 0);
+      return { nodeCount: kept.length, edgeCount };
     });
     if ('error' in outcome && typeof outcome.error === 'string') {
       return fail(ctx, call, outcome.error, outcome.error !== 'tutor_session_required',

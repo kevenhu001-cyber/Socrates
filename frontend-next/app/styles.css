@@ -99,6 +99,17 @@ mark[data-find-mark][data-find-active='1'] {
   box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
+/* The apps-sdk Button paints its focus ring on ::after as a rectangular
+   outline — it cannot follow the control's radius and lands outside the
+   painted surface on ghost/subtle variants (where the translucent fill lets
+   the edge show through). Re-draw the same inset ring on the pseudo-element;
+   it inherits the control's radius, so a pill button gets a pill ring and a
+   uniform icon button a circle. */
+:is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
+}
+
 /* Text-entry controls are exempt: the ring reads as a gray halo around the
    field, and the caret already shows where input focus lives. Checkboxes,
    radios, ranges and file pickers keep the ring — they have no caret. */
@@ -135,6 +146,17 @@ samp {
 
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
+  /* mantine-focus-never suppresses every outline, and box-shadow is
+     invisible in forced colors — restore a real outline for the ring. */
+  .mantine-focus-never:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
   ::highlight(socrates-next-find), ::highlight(socrates-next-find-active) {
     background-color: Highlight;
     color: HighlightText;
@@ -372,10 +394,6 @@ samp {
   cursor: pointer;
 }
 
-.xlsx-tab:focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled, #228be6);
-  outline-offset: 1px;
-}
 
 .xlsx-tab[aria-selected='true'] {
   background: var(--sc-soft, var(--mantine-color-gray-1));

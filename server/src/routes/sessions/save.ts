@@ -41,7 +41,6 @@ export async function saveSession(
       projectId,
       assistantId,
       messages: msgs,
-      kbNodes,
       mistakes,
       pinned,
       totalQ,
@@ -212,7 +211,12 @@ export async function saveSession(
             projectId: projectId || null,
             assistantId: storedAssistantId,
             pinned: !!pinned,
-            kbNodes: kbNodes || [],
+            /* The concept network is AI-written (update_knowledge_map) or
+             * user-edited (/api/knowledge-boundary/node). A client payload
+             * may still carry kbNodes — it is tolerated by the schema but
+             * never persisted, so placeholder skeletons a client generates
+             * cannot seed or overwrite the network. */
+            kbNodes: [],
             mistakes: mistakes || [],
             totalQ: totalQ || 0,
             currentNode: currentNode || 0,
@@ -241,7 +245,8 @@ export async function saveSession(
               projectId: sql`EXCLUDED.project_id`,
               assistantId: sql`EXCLUDED.assistant_id`,
               pinned: sql`EXCLUDED.pinned`,
-              kbNodes: sql`EXCLUDED.kb_nodes`,
+              /* kbNodes intentionally absent: session save must never
+               * overwrite the AI/user-maintained concept network. */
               mistakes: sql`EXCLUDED.mistakes`,
               totalQ: sql`EXCLUDED.total_q`,
               currentNode: sql`EXCLUDED.current_node`,

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
+import { hasKnowledgeSubstance } from '../../lib/knowledgeSubstance.js';
 import { getDb } from '../../db/index.js';
 import { sessions } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -57,6 +58,10 @@ router.get('/', async (req, res, next) => {
       for (let nodeIndex = 0; nodeIndex < nodes.length; nodeIndex += 1) {
         const node = nodes[nodeIndex];
         if (!node || typeof node !== 'object') continue;
+        /* Placeholder nodes — a bare name with no definition, evidence,
+           links, notes or scores — are not knowledge. They surface nowhere;
+           the next update_knowledge_map write prunes them from storage. */
+        if (!hasKnowledgeSubstance(node)) continue;
         /* Forward tolerance: unknown status strings round-trip verbatim so a
            newer writer's vocabulary survives older readers (the PATCH write
            path preserves them too). Only missing/non-string statuses fall

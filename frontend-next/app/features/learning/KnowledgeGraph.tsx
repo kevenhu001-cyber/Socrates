@@ -2,6 +2,7 @@ import { Badge, Button, Group, Stack, Text } from '@mantine/core';
 import { buildKnowledgeGraph, clampZoom, fitZoom, GRAPH_ZOOM_STEP } from '@socrates/core/studyModel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
+import { RichText } from '../chat/Markdown';
 import { IconButton } from '../../ui/IconButton';
 import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import styles from './knowledgeGraph.module.css';
@@ -121,7 +122,7 @@ export function KnowledgeGraph({ nodes, onPractice }: {
               aria-label={`${node.name}, ${statusLabel(node.status, t)}${node.questions ? `, ${node.questions} ${t({ en: 'observations', zh: '次观察' })}` : ''}`}
               title={node.name}
               onClick={() => setSelectedIndex(node.index)}>
-              {node.label}
+              <RichText inline text={node.label} />
             </button>;
           })}
         </div>
@@ -131,7 +132,7 @@ export function KnowledgeGraph({ nodes, onPractice }: {
       <Text size="xs" c="dimmed">
         {graph.edgeKind === 'concept'
           ? t({ en: 'Lines show concept relationships. Select a node to inspect its evidence.', zh: '连线表示概念关系。选择节点可查看理解依据。' })
-          : t({ en: 'Lines follow the topic order. Select a node to inspect it.', zh: '连线表示知识点顺序。选择节点可查看详情。' })}
+          : t({ en: 'No concept relationships recorded yet — the tutor adds them as understanding develops. Select a node to inspect it.', zh: '尚无概念关系记录，导师会随理解进展逐步添加。选择节点可查看详情。' })}
       </Text>
       <Group gap={4} wrap="nowrap" role="group" aria-label={t({ en: 'Map zoom controls', zh: '地图缩放' })}>
         <IconButton compact aria-label={t({ en: 'Zoom out', zh: '缩小' })}
@@ -151,24 +152,28 @@ export function KnowledgeGraph({ nodes, onPractice }: {
     </Group>
     {selectedNode && <div className={styles.detail} aria-live="polite">
       <Group gap="xs" align="center" wrap="wrap">
-        <Text fw={600} size="sm">{selectedName || t({ en: 'Untitled concept', zh: '未命名概念' })}</Text>
+        <Text fw={600} size="sm">{selectedName
+          ? <RichText inline text={selectedName} />
+          : t({ en: 'Untitled concept', zh: '未命名概念' })}</Text>
         <Badge size="xs" color={selectedNode.status === 'internalized' ? 'teal' : selectedNode.status === 'fuzzy' ? 'yellow' : 'gray'} variant="light">
           {statusLabel(selectedNode.status, t)}
         </Badge>
       </Group>
-      {(selectedNode.definition || selectedNode.systemNote) && <Text size="sm" c="dimmed">
-        {selectedNode.definition || selectedNode.systemNote}
+      {(selectedNode.definition || selectedNode.systemNote) && <Text component="div" size="sm" c="dimmed">
+        <RichText text={selectedNode.definition || selectedNode.systemNote || ''} />
       </Text>}
       {selectedNode.lastEvidence && <Text size="xs" c="dimmed">
-        <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong> {selectedNode.lastEvidence}
+        <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong> <RichText inline text={selectedNode.lastEvidence} />
       </Text>}
       {relations.length > 0 && <Stack gap="xs" role="list" aria-label={t({ en: 'Selected concept relationships', zh: '所选概念的关系' })}>
         {relations.map((relation, index) => <div key={`${relation.source}:${relation.target}:${relation.relation}:${index}`}
           className={styles.relation} role="listitem">
           <Text size="xs" fw={500}>
-            {relation.source} <span aria-hidden="true">→</span> {relation.relation} <span aria-hidden="true">→</span> {relation.target}
+            <RichText inline text={relation.source} /> <span aria-hidden="true">→</span>{' '}
+            <RichText inline text={relation.relation} /> <span aria-hidden="true">→</span>{' '}
+            <RichText inline text={relation.target} />
           </Text>
-          <Text size="xs" c="dimmed">{relation.why}</Text>
+          <Text component="div" size="xs" c="dimmed"><RichText text={relation.why} /></Text>
         </div>)}
       </Stack>}
       <Button size="compact-sm" variant="light" onClick={() => onPractice(selectedNode)}>

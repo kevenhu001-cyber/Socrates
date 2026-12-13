@@ -47,6 +47,11 @@ export const theme = createTheme({
   fontFamilyMonospace: 'var(--sc-font-mono)',
   defaultRadius: 'sm',
   respectReducedMotion: true,
+  /* Mantine's stock focus class draws a rectangular outline 2px outside the
+     control — it cannot follow pill/circle radii and doubles up with the
+     app's inset ring. The global :focus-visible box-shadow (styles.css) is
+     the single, shape-following ring for every control. */
+  focusClassName: 'mantine-focus-never',
   radius: {
     xs: '6px', sm: 'var(--sc-radius-control)', md: 'var(--sc-radius-panel)',
     lg: 'var(--sc-radius-menu)', xl: 'var(--sc-radius-pill)',

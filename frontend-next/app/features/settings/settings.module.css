@@ -76,7 +76,7 @@
 .categoryChevron { display: none; }
 @media (hover: hover) { .tab:hover { background: var(--sc-hover); } }
 .tab[data-selected] { background: var(--sc-active); font-weight: var(--sc-weight-medium); }
-.tab:focus-visible { outline-offset: -2px; }
+
 @media (forced-colors: active) {
   .tab[data-selected] { outline: 1px solid Highlight; outline-offset: -2px; }
   .tab:focus-visible { outline: 2px solid Highlight; }
@@ -132,7 +132,7 @@
   background: none;
   cursor: pointer;
 }
-.bgPicker input[type='color']:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+
 .preferenceControl { min-inline-size: 0; max-inline-size: 100%; }
 .preferenceControl > *, .segments { max-inline-size: 100%; }
 .record code { overflow-wrap: anywhere; }

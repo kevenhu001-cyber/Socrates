@@ -202,12 +202,12 @@ function StudyPlan({ items, onPractice }: {
           <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
             <Badge variant="light" color={node.status === 'fuzzy' ? 'yellow' : 'gray'}>{index + 1}</Badge>
             <Stack gap={0} style={{ minWidth: 0 }}>
-              <Text size="sm" fw={500} truncate>{node.nodeName}</Text>
+              <Text size="sm" fw={500} truncate><RichText inline text={node.nodeName ?? ''} /></Text>
               <Text size="xs" c="dimmed" truncate>
                 {node.status === 'fuzzy'
                   ? t({ en: `Confidence ${node.confidenceScore}/5`, zh: `信心 ${node.confidenceScore}/5` })
                   : t({ en: 'Not assessed yet', zh: '尚未评估' })}
-                {node.sessionTitle ? ` · ${node.sessionTitle}` : ''}
+                {node.sessionTitle ? <> · <RichText inline text={node.sessionTitle} /></> : ''}
               </Text>
             </Stack>
           </Group>
@@ -257,7 +257,7 @@ function RecallDeck({ items, onGrade }: {
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(true); } }}
             style={{ cursor: flipped ? 'default' : 'pointer', textAlign: 'center' }}>
             <Stack gap="xs" align="center">
-              <Text size="lg" fw={600}>{current.nodeName}</Text>
+              <Text size="lg" fw={600}><RichText inline text={current.nodeName ?? ''} /></Text>
               {flipped ? (
                 <>
                   <Text component="div" size="sm">
@@ -612,7 +612,7 @@ export default function LearningPage() {
                 {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<StarFilledIcon size={12} />}>
                   {t({ en: 'Favorite', zh: '已收藏' })}
                 </Badge>}
-                {item.nodeName && <Text size="sm" fw={600}>{item.nodeName}</Text>}
+                {item.nodeName && <Text size="sm" fw={600}><RichText inline text={item.nodeName} /></Text>}
                 <Text size="xs" c="dimmed" style={{ marginInlineStart: 'auto' }}>
                   {formatDate(item.collectedAt, t({ en: 'en-US', zh: 'zh-CN' }))}
                 </Text>
@@ -747,12 +747,12 @@ function KnowledgeCard({ item, saving, onSave }: {
   return <Paper className={directory.row}>
     <Stack gap="sm">
       <Stack gap={4}>
-        <Title order={3} size="md">{item.nodeName || t({ en: 'Untitled topic', zh: '未命名知识点' })}</Title>
+        <Title order={3} size="md">{item.nodeName ? <RichText inline text={item.nodeName} /> : t({ en: 'Untitled topic', zh: '未命名知识点' })}</Title>
         <Group gap="xs">
           <Badge color={statusColor(item.status)} variant="light">{statusText}</Badge>
           <Text size="xs" c="dimmed">{t({ en: `${item.verifiedCount} demonstrations · ${item.questions} observations`, zh: `独立展示 ${item.verifiedCount} 次 · 观察 ${item.questions} 次` })}</Text>
           {item.sessionId && <Button component={Link} to={`/chat/${encodeURIComponent(item.sessionId)}`} variant="subtle" size="compact-xs" px={0}>
-            {item.sessionTitle || t({ en: 'Open conversation', zh: '打开对话' })}
+            {item.sessionTitle ? <RichText inline text={item.sessionTitle} /> : t({ en: 'Open conversation', zh: '打开对话' })}
           </Button>}
         </Group>
       </Stack>

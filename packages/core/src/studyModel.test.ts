@@ -45,18 +45,12 @@ test('labels truncate by character, CJK-safe, and size by script', () => {
   assert.ok(estimateLabelWidth('导数导数') > estimateLabelWidth('abcd'));
 });
 
-test('graph: one pill per node, sequential edges, no overlaps, active flag', () => {
+test('graph: one pill per node, only asserted links become edges, no overlaps, active flag', () => {
   const graph = buildKnowledgeGraph(NODES, 1);
   assert.equal(graph.nodes.length, 5);
-  assert.deepEqual(
-    graph.edges.map((edge) => [edge.from, edge.to]),
-    [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 4],
-    ],
-  );
+  /* The fixture carries no concept links, so no edges are fabricated. */
+  assert.equal(graph.edgeKind, 'path');
+  assert.deepEqual(graph.edges, []);
   assert.equal(
     graph.nodes
       .filter((node) => node.active)
@@ -100,7 +94,7 @@ test('graph stays legible for a large map', () => {
   }));
   const graph = buildKnowledgeGraph(many);
   assert.equal(graph.nodes.length, 24);
-  assert.equal(graph.edges.length, 23);
+  assert.equal(graph.edges.length, 0);
   assert.ok(graph.width > 280);
 });
 
@@ -351,16 +345,10 @@ test('concept links replace the learning path as graph edges and carry their rea
   );
 });
 
-test('nodes without concept links keep the learning-path edges (older sessions)', () => {
+test('nodes without concept links get no fabricated edges', () => {
   const graph = buildKnowledgeGraph([{ name: 'A' }, { name: 'B' }, { name: 'C' }]);
   assert.equal(graph.edgeKind, 'path');
-  assert.deepEqual(
-    graph.edges.map((edge) => [edge.from, edge.to]),
-    [
-      [0, 1],
-      [1, 2],
-    ],
-  );
+  assert.deepEqual(graph.edges, []);
   assert.deepEqual(conceptRelations([{ name: 'A' }, { name: 'B' }], 0), []);
 });
 

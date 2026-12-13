@@ -41,6 +41,7 @@ const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize:
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
+const RichBlock = lazy(() => import('./RichBlock'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -101,7 +102,9 @@ function Reasoning({ text }: Readonly<{ text: string }>) {
         <span className={styles.toolLabel}>{label}</span>
         <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
       </summary>
-      <div className={styles.activityBody}><p className={styles.reasoningBody}>{text}</p></div>
+      <div className={styles.activityBody}><div className={styles.reasoningBody}>
+        <Suspense fallback={text}><RichBlock text={text} /></Suspense>
+      </div></div>
     </details>
     <VisuallyHidden aria-live="polite">
       {completed ? t({ en: 'Thinking finished', zh: '思考完成' }) : ''}

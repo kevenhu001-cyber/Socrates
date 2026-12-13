@@ -962,10 +962,7 @@
   text-decoration: none;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.sourceLink:focus-visible, .activityToggle:focus-visible {
-  outline: 2px solid var(--sc-dimmed);
-  outline-offset: 1px;
-}
+
 .sourceCopy {
   display: flex;
   align-items: baseline;
@@ -1568,7 +1565,7 @@
 .surfacePanelWidget .figureCard[data-figure-kind='native'] { border: 0; border-radius: 0; background: transparent; }
 .surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureTitle, .figureStage) { padding: 0; border: 0; background: transparent; }
 .surfacePanelWidget .figureCaption { margin-inline: 0; }
-.figureStage:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: -2px; }
+
 .figureStage :is(pre, table, input, textarea) { user-select: text; }
 .figureCard[data-figure-kind='document'] .figureStage { overflow: hidden; }
 .vizTab {
@@ -2132,10 +2129,6 @@
 
 :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::-webkit-details-marker { display: none; }
 
-:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 
 /* One chevron strategy for every details disclosure in a surface: a
    hairline corner that rotates open instead of a glyph swap. */
@@ -2213,13 +2206,6 @@
   box-shadow: var(--sc-pill-shadow);
 }
 
-.surfaceTab:focus-visible,
-.surfaceTabPanel:focus-visible,
-.surfaceEntityImageButton:focus-visible,
-.surfaceGalleryButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 
 .surfaceTabPanel {
   display: grid;
@@ -2914,7 +2900,7 @@
   touch-action: manipulation;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.drawingExpand:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: -3px; }
+
 .drawingExpand:active { background: color-mix(in srgb, currentColor 5%, transparent); }
 .drawing {
   display: block;
@@ -3222,10 +3208,7 @@
   background: color-mix(in srgb, var(--sc-brand-fill) 10%, transparent);
 }
 
-.openUiChoiceCard:focus-visible {
-  outline: 2px solid var(--sc-brand-fill);
-  outline-offset: 2px;
-}
+
 
 .openUiChoiceCardLabel {
   font-size: .875rem;

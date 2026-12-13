@@ -4,6 +4,7 @@ import { getDb } from '../../db/index.js';
 import { classroomClasses, classStudents, sessions, mistakes } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { NotFound, BadRequest } from '../../lib/errors.js';
+import { hasKnowledgeSubstance } from '../../lib/knowledgeSubstance.js';
 import crypto from 'node:crypto';
 
 const router = Router();
@@ -179,6 +180,7 @@ router.get('/classes/:id/dashboard', async (req, res, next) => {
         }
         for (const n of nodes) {
           if (!n || typeof n !== 'object') continue;
+          if (!hasKnowledgeSubstance(n)) continue;
           const name = typeof n.name === 'string' ? n.name : null;
           if (!name) continue;
           const status = typeof n.status === 'string' ? n.status : null;

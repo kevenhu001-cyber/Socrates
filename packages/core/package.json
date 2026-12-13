@@ -99,6 +99,10 @@
       "types": "./src/learn/index.ts",
       "import": "./src/learn/index.ts"
     },
+    "./studyModel": {
+      "types": "./src/studyModel.ts",
+      "import": "./src/studyModel.ts"
+    },
     "./thinkModel": {
       "types": "./src/thinkModel.ts",
       "import": "./src/thinkModel.ts"
