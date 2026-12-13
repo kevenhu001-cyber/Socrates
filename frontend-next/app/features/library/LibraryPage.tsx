@@ -6,6 +6,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import {
   Alert,
   Card,
+  Checkbox,
   FileButton,
   Group,
   Image,
@@ -24,8 +25,9 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, DownloadIcon, EllipsisIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon,
+  AlertIcon, CheckIcon, DownloadIcon, EllipsisIcon, FilterIcon, LibraryIcon, PencilIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon,
 } from '../../ui/icons';
+import { toast } from '../../ui/toast';
 import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
@@ -36,12 +38,34 @@ import {
   formatLibraryDate,
   inlineFileUrl,
   isImageEntry,
+  libraryDateCutoff,
   libraryEntryIcon,
+  libraryTypeBucket,
   rawFileUrl,
+  type LibraryDateFilter,
+  type LibraryTypeFilter,
 } from './utils';
 
 type LibraryTab = 'all' | 'files' | 'artifacts' | 'images';
 type ViewMode = 'list' | 'grid';
+
+const TYPE_FILTERS: { value: LibraryTypeFilter; en: string; zh: string }[] = [
+  { value: 'all', en: 'All types', zh: '全部类型' },
+  { value: 'image', en: 'Images', zh: '图片' },
+  { value: 'document', en: 'Documents', zh: '文档' },
+  { value: 'spreadsheet', en: 'Spreadsheets', zh: '表格' },
+  { value: 'code', en: 'Code & text', zh: '代码与文本' },
+  { value: 'audio', en: 'Audio', zh: '音频' },
+  { value: 'video', en: 'Video', zh: '视频' },
+  { value: 'other', en: 'Other', zh: '其他' },
+];
+
+const DATE_FILTERS: { value: LibraryDateFilter; en: string; zh: string }[] = [
+  { value: 'any', en: 'Any time', zh: '不限时间' },
+  { value: '7d', en: 'Last 7 days', zh: '近 7 天' },
+  { value: '30d', en: 'Last 30 days', zh: '近 30 天' },
+  { value: 'month', en: 'This month', zh: '本月' },
+];
 
 function readableError(error: unknown, t: Translate): string {
   return error instanceof Error && error.message
@@ -175,6 +199,10 @@ export default function LibraryPage() {
   const [tab, setTab] = useState<LibraryTab>('all');
   const [view, setView] = useState<ViewMode>('list');
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<LibraryTypeFilter>('all');
+  const [dateFilter, setDateFilter] = useState<LibraryDateFilter>('any');
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<LibraryEntry | null>(null);
   const [renameTarget, setRenameTarget] = useState<LibraryEntry | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -212,7 +240,34 @@ export default function LibraryPage() {
     onSuccess: (_result, entry) => {
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
       setDeleteTarget(null);
+      setSelection((current) => {
+        if (!current.has(entry.key)) return current;
+        const next = new Set(current);
+        next.delete(entry.key);
+        return next;
+      });
       if (previewTarget?.key === entry.key) setPreviewTarget(null);
+    },
+  });
+
+  const bulkDeleteMutation = useMutation({
+    mutationFn: async (items: LibraryEntry[]) => {
+      const results = await Promise.allSettled(items.map((entry) => deleteEntry(entry.source, entry.id)));
+      return results.filter((result) => result.status === 'rejected').length;
+    },
+    onSuccess: (failed) => {
+      void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
+      setSelection(new Set());
+      setBulkDeleteOpen(false);
+      if (failed > 0) {
+        toast({
+          tone: 'error',
+          message: t({
+            en: `${failed} item${failed === 1 ? '' : 's'} could not be deleted.`,
+            zh: `${failed} 个项目删除失败。`,
+          }),
+        });
+      }
     },
   });
 
@@ -237,10 +292,13 @@ export default function LibraryPage() {
 
   const visibleEntries = useMemo(() => {
     const needle = query.trim().toLowerCase();
+    const dateCutoff = libraryDateCutoff(dateFilter);
     return entries.filter((entry) => {
       if (tab === 'files' && entry.source !== 'file') return false;
       if (tab === 'artifacts' && entry.source !== 'artifact') return false;
       if (tab === 'images' && !isImageEntry(entry)) return false;
+      if (typeFilter !== 'all' && libraryTypeBucket(entry) !== typeFilter) return false;
+      if (dateCutoff && entryTimestamp(entry) < dateCutoff) return false;
       if (!needle) return true;
       return [entry.name, entry.kind, entry.language]
         .filter((value): value is string => Boolean(value))
@@ -248,7 +306,36 @@ export default function LibraryPage() {
         .toLowerCase()
         .includes(needle);
     });
-  }, [entries, query, tab]);
+  }, [entries, query, tab, typeFilter, dateFilter]);
+
+  const filtersActive = typeFilter !== 'all' || dateFilter !== 'any';
+  const selectedEntries = useMemo(
+    () => entries.filter((entry) => selection.has(entry.key)),
+    [entries, selection],
+  );
+  const allVisibleSelected = visibleEntries.length > 0
+    && visibleEntries.every((entry) => selection.has(entry.key));
+
+  function toggleSelection(key: string) {
+    setSelection((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelection((current) => {
+      const next = new Set(current);
+      if (allVisibleSelected) {
+        for (const entry of visibleEntries) next.delete(entry.key);
+      } else {
+        for (const entry of visibleEntries) next.add(entry.key);
+      }
+      return next;
+    });
+  }
 
   function handleFiles(payload: File | File[] | null) {
     const files = payload ? (Array.isArray(payload) ? payload : [payload]) : [];
@@ -291,12 +378,55 @@ export default function LibraryPage() {
             first page arrived, pushing content down at the worst instant. */}
         <div className={directory.toolbar}>
             <DirectorySearch label={t({ en: 'Search library', zh: '搜索资料库' })} value={query} onChange={setQuery} />
+            <Menu position="bottom-end" withinPortal>
+              <Menu.Target>
+                <IconButton compact aria-label={t({ en: 'Filter library', zh: '筛选资料库' })}
+                  aria-pressed={filtersActive}>
+                  <FilterIcon size={18} />
+                </IconButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
+                {TYPE_FILTERS.map((option) => (
+                  <Menu.Item key={option.value}
+                    rightSection={typeFilter === option.value ? <CheckIcon size={16} /> : undefined}
+                    onClick={() => setTypeFilter(option.value)}>
+                    {t({ en: option.en, zh: option.zh })}
+                  </Menu.Item>
+                ))}
+                <Menu.Divider />
+                <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
+                {DATE_FILTERS.map((option) => (
+                  <Menu.Item key={option.value}
+                    rightSection={dateFilter === option.value ? <CheckIcon size={16} /> : undefined}
+                    onClick={() => setDateFilter(option.value)}>
+                    {t({ en: option.en, zh: option.zh })}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
             <DirectorySegments value={view} onChange={setView}
               aria-label={t({ en: 'Library layout', zh: '资料库布局' })}>
               <DirectorySegments.Option value="list">{t({ en: 'List', zh: '列表' })}</DirectorySegments.Option>
               <DirectorySegments.Option value="grid">{t({ en: 'Grid', zh: '网格' })}</DirectorySegments.Option>
             </DirectorySegments>
           </div>
+          {selection.size > 0 && (
+            <div className={styles.selectionBar} role="toolbar"
+              aria-label={t({ en: 'Selection actions', zh: '选择操作' })}>
+              <Text size="sm" fw={600} className={styles.selectionCount}>
+                {t({ en: `${selection.size} selected`, zh: `已选 ${selection.size} 项` })}
+              </Text>
+              <Button size="xs" variant="ghost" color="secondary"
+                onClick={() => setSelection(new Set())}>
+                {t({ en: 'Clear', zh: '清除' })}
+              </Button>
+              <Button size="xs" variant="soft" color="danger"
+                onClick={() => setBulkDeleteOpen(true)}>
+                {t({ en: 'Delete', zh: '删除' })}
+              </Button>
+            </div>
+          )}
           <DirectorySegments
             value={tab} onChange={(value) => setTab(value)}
             aria-label={t({ en: 'Library filter', zh: '资料库筛选' })}>
@@ -403,7 +533,16 @@ export default function LibraryPage() {
           <Table className={directory.itemTable} verticalSpacing="sm" highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>{t({ en: 'Name', zh: '名称' })}</Table.Th>
+                <Table.Th>
+                  <span className={styles.selectHead}>
+                    <Checkbox size="xs"
+                      aria-label={t({ en: 'Select all loaded items', zh: '全选已加载项目' })}
+                      checked={allVisibleSelected}
+                      indeterminate={selection.size > 0 && !allVisibleSelected}
+                      onChange={toggleSelectAll} />
+                    {t({ en: 'Name', zh: '名称' })}
+                  </span>
+                </Table.Th>
                 <Table.Th>{t({ en: 'Date', zh: '日期' })}</Table.Th>
                 <Table.Th>{t({ en: 'Size', zh: '大小' })}</Table.Th>
                 <Table.Th aria-label={t({ en: 'Actions', zh: '操作' })} />
@@ -411,9 +550,13 @@ export default function LibraryPage() {
             </Table.Thead>
             <Table.Tbody>
               {visibleEntries.map((entry) => (
-                <Table.Tr key={entry.key}>
+                <Table.Tr key={entry.key} data-selected={selection.has(entry.key) || undefined}>
                   <Table.Td>
-                    <UnstyledButton className={styles.previewRow} onClick={() => setPreviewTarget(entry)}>
+                    <div className={styles.nameCell}>
+                      <Checkbox size="xs" aria-label={t({ en: `Select ${entry.name}`, zh: `选择 ${entry.name}` })}
+                        checked={selection.has(entry.key)}
+                        onChange={() => toggleSelection(entry.key)} />
+                      <UnstyledButton className={styles.previewRow} onClick={() => setPreviewTarget(entry)}>
                       <EntryIcon entry={entry} />
                       <span className={styles.itemLabel}>
                         <Text component="span" fw={500} lineClamp={1}>
@@ -427,7 +570,8 @@ export default function LibraryPage() {
                           </span>
                         </Text>
                       </span>
-                    </UnstyledButton>
+                      </UnstyledButton>
+                    </div>
                   </Table.Td>
                   <Table.Td>
                     <Text size="sm" c="dimmed">
@@ -464,8 +608,14 @@ export default function LibraryPage() {
           <SimpleGrid cols={{ base: 1, xs: 2, sm: 3, md: 4 }} spacing="sm">
             {visibleEntries.map((entry) => {
               const Icon = libraryEntryIcon(entry);
+              const selected = selection.has(entry.key);
               return (
-                <Card key={entry.key} withBorder radius="md" padding="sm">
+                <Card key={entry.key} withBorder radius="md" padding="sm"
+                  className={styles.selectCard} data-selected={selected || undefined}>
+                  <span className={styles.selectBadge} data-selected={selected || undefined}>
+                    <Checkbox size="xs" aria-label={t({ en: `Select ${entry.name}`, zh: `选择 ${entry.name}` })}
+                      checked={selected} onChange={() => toggleSelection(entry.key)} />
+                  </span>
                   <Stack gap="sm">
                     <Group justify="space-between" align="flex-start" wrap="nowrap">
                       {isImageEntry(entry) ? (
@@ -619,6 +769,49 @@ export default function LibraryPage() {
               onClick={() => {
                 if (deleteTarget) deleteMutation.mutate(deleteTarget);
               }}
+            >
+              {t({ en: 'Delete', zh: '删除' })}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+
+      <Modal
+        opened={bulkDeleteOpen}
+        onClose={() => {
+          bulkDeleteMutation.reset();
+          setBulkDeleteOpen(false);
+        }}
+        title={t({ en: 'Delete selected items?', zh: '删除所选项目？' })}
+        centered
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {t({
+              en: `${selectedEntries.length} item${selectedEntries.length === 1 ? '' : 's'} will be permanently deleted. This cannot be undone.`,
+              zh: `${selectedEntries.length} 个项目将被永久删除。此操作无法撤销。`,
+            })}
+          </Text>
+          {bulkDeleteMutation.isError ? (
+            <Alert color="red" icon={<AlertIcon size={18} />}>
+              {readableError(bulkDeleteMutation.error, t)}
+            </Alert>
+          ) : null}
+          <Group justify="flex-end" gap="sm">
+            <Button
+              color="secondary" variant="outline" pill
+              onClick={() => {
+                bulkDeleteMutation.reset();
+                setBulkDeleteOpen(false);
+              }}
+            >
+              {t({ en: 'Cancel', zh: '取消' })}
+            </Button>
+            <Button
+              color="danger"
+              pill
+              loading={bulkDeleteMutation.isPending}
+              onClick={() => bulkDeleteMutation.mutate(selectedEntries)}
             >
               {t({ en: 'Delete', zh: '删除' })}
             </Button>

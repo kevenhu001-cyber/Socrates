@@ -648,7 +648,7 @@
 .message[data-author='user'] {
   align-self: flex-end;
   width: fit-content;
-  max-width: min(88%, 42rem);
+  max-width: min(70%, 42rem);
 }
 
 
@@ -676,6 +676,9 @@
 }
 
 .assistantMessage .markdown:not([data-rich-text]) { font-size: 1.125rem; }
+
+/* Prose around legacy scaffold cards reads at the transcript size. */
+.scaffoldProse { font-size: 1.125rem; line-height: 1.7; }
 
 .markdown .citationLink {
   display: inline-block;
@@ -1687,6 +1690,10 @@
   white-space: nowrap;
   color: var(--mantine-color-text);
   font-weight: 500;
+}
+
+.queueActions {
+  flex-shrink: 0;
 }
 
 /* Dictation: the mic breathes while recording, and the stop square replaces
@@ -2822,6 +2829,20 @@
   color: var(--mantine-color-dimmed);
 }
 
+.slashGroup {
+  padding: 8px 10px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--mantine-color-dimmed);
+}
+
+.slashTitle > svg,
+.slashTitle > img {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
 @media (max-width: 47.999em) {
   .slashItem { min-height: var(--sc-control-touch); justify-content: center; }
 }
@@ -3300,4 +3321,54 @@
   .sendButton, .sendButton::before, .sendButton::after {
     transition: none;
   }
+}
+
+/* Canvas side panel: the chat frame is a two-track grid whose second track
+   animates 0fr → a share of the width, so opening the canvas pushes the
+   transcript instead of covering it (ChatGPT-style docked panel). On phone
+   widths the track stays collapsed and the Drawer takes over. */
+.chatFrame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0fr;
+  height: 100%;
+  min-height: 0;
+}
+.chatFrame[data-canvas] {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 44%);
+}
+.chatFrame .thread { min-width: 0; }
+.canvasTrack {
+  overflow: hidden;
+  min-width: 0;
+}
+.canvasPanel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-inline-start: 1px solid var(--sc-line);
+  background: var(--sc-canvas);
+}
+.canvasHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex: none;
+  padding: .5rem .75rem;
+  border-bottom: 1px solid var(--sc-line-soft);
+}
+.canvasBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: .75rem 1rem;
+}
+.canvasStack { min-height: 100%; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .chatFrame { transition: grid-template-columns var(--sc-motion-drawer) var(--sc-ease-panel); }
+}
+@media (max-width: 47.999em) {
+  .chatFrame[data-canvas] { grid-template-columns: minmax(0, 1fr) 0fr; }
+  .canvasTrack { display: none; }
 }

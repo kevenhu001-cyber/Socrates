@@ -10,11 +10,12 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
-  PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon,
+  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
   WrenchIcon, XmarkIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
@@ -29,7 +30,7 @@ import { isSearchTool, messageId, toolId, type StoredMessage } from './messages'
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import { FindInConversation } from './FindInConversation';
-import { MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext } from './sessionContext';
+import { MessageActionsContext, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from './mathHint';
 import { BrandLoading } from '../../ui/BrandMark';
@@ -39,6 +40,7 @@ const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize:
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
+const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -63,6 +65,13 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
     if (MATH_HINT.test(text)) void preloadKatexPlugins();
   }, [text]);
   if (formattedHtml) return null;
+  /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
+     markup; split it into prose + native learning cards. */
+  if (role === 'assistant' && hasScaffoldMarkup(text)) {
+    return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
+      <ScaffoldText text={text} />
+    </Suspense>;
+  }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
@@ -890,6 +899,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
 }>) {
   const t = useLanguage();
   const showShare = useContext(ShareConversationContext);
+  const actions = useContext(MessageActionsContext);
   const touch = useContext(TouchActions);
   const id = useAuiState((s) => s.message.id);
   const assistant = useAuiState((s) => s.message.role === 'assistant');
@@ -917,7 +927,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const speechGlyph = speech.playing ? <StopReadingIcon size={20} data-no-autosize /> : <ReadAloudIcon size={20} data-no-autosize />;
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
-  const hasMenu = assistant ? !recovery || Boolean(variant) : touch;
+  const hasMenu = assistant ? !recovery || Boolean(variant) : touch || Boolean(actions?.branch || actions?.remove);
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const retry = t({ en: 'Regenerate', zh: '重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
@@ -926,6 +936,9 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const next = t({ en: 'Next version', zh: '下一个版本' });
   const more = t({ en: 'More actions', zh: '更多操作' });
   const share = t({ en: 'Share conversation', zh: '分享对话' });
+  const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
+  const reExplainLabel = t({ en: 'Re-explain from a different angle', zh: '换个角度重新解释' });
+  const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
   const bar = { className: styles.bottom, 'data-turn-actions': true };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
@@ -956,6 +969,15 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
           <Menu.Label>{t({ en: 'Reply versions', zh: '回复版本' })} · {variant.index}/{variant.total}</Menu.Label>
           <Menu.Item leftSection={<ChevronLeftIcon size={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
           <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
+        </>}
+        {(actions?.branch || (assistant && actions?.reExplain)) && <>
+          <Menu.Divider />
+          {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
+          {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
+        </>}
+        {actions?.remove && <>
+          <Menu.Divider />
+          <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
         </>}
       </Menu.Dropdown>
     </Menu>}
@@ -1120,7 +1142,7 @@ function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, un
 }
 
 export function Transcript({ readOnly, viewport, sessionId, storedMessages, freshIds, findOpen = false,
-  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant }: Readonly<{
+  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant, messageActions }: Readonly<{
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
   freshIds?: ReadonlySet<string>;
@@ -1130,6 +1152,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   loadAllEarlier?: () => Promise<void>;
   variantInfo?: Map<string, VariantInfo>;
   onSwitchVariant?: (parentKey: string, direction: 1 | -1) => void;
+  messageActions?: MessageActionHandlers | null;
 }>) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
@@ -1151,6 +1174,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     if (!findOpen) setFindQuery('');
   }, [findOpen]);
   return <SessionIdContext.Provider value={sessionId}>
+    <MessageActionsContext.Provider value={messageActions ?? null}>
     <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
     <VariantContext.Provider value={variantContext}>
     <TouchActions.Provider value={Boolean(touch)}>
@@ -1189,6 +1213,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     </TouchActions.Provider>
     </VariantContext.Provider>
     </TranscriptReadOnlyContext.Provider>
+    </MessageActionsContext.Provider>
   </SessionIdContext.Provider>;
 }
 

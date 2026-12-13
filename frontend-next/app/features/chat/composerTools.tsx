@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
+import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
+import { dedupeConnectors, isConnected } from '../plugins/utils';
+import { ConnectorIcon, type ComposeConnector } from './ComposerConnectors';
 import styles from './chat.module.css';
 
 const RichText = lazy(() => import('./Markdown').then(({ RichText }) => ({ default: RichText })));
@@ -19,6 +22,9 @@ export interface PromptTemplate {
   description?: string | null;
   body: string;
   shortcut?: string | null;
+  category?: string | null;
+  icon?: string | null;
+  systemPrompt?: string | null;
   isBuiltin?: boolean;
   userId?: string | null;
 }
@@ -67,8 +73,9 @@ function usePromptTemplates(enabled = true) {
   });
 }
 
-export function useSlashTemplates(query: string | null, { onPick, onManage }: {
+export function useSlashTemplates(query: string | null, { onPick, onPickConnector, onManage }: {
   onPick: (template: PromptTemplate) => void;
+  onPickConnector?: (connector: ComposeConnector) => void;
   onManage: () => void;
 }) {
   const t = useLanguage();
@@ -78,13 +85,23 @@ export function useSlashTemplates(query: string | null, { onPick, onManage }: {
   const [selection, setSelection] = useState<{ query: string; index: number }>();
   const open = query != null && query !== dismissed;
   const templates = usePromptTemplates(open);
+  /* Connected apps join the same listbox: picking one attaches it as context
+     for the next message instead of inserting a template body. */
+  const connectors = useQuery({ queryKey: CONNECTORS_QUERY_KEY, queryFn: fetchConnectors, enabled: open });
   const builtins = builtinTemplates(t);
   const mine = (templates.data?.templates ?? []).filter((entry) => !entry.isBuiltin);
   const needle = query?.toLowerCase() ?? '';
   const matches = (entry: PromptTemplate) =>
-    !needle || entry.title.toLowerCase().includes(needle) || entry.body.toLowerCase().includes(needle);
+    !needle || entry.title.toLowerCase().includes(needle) || entry.body.toLowerCase().includes(needle)
+      || (entry.shortcut ?? '').toLowerCase().includes(needle);
   const shown = [...builtins, ...mine].filter(matches).slice(0, 8);
-  const index = selection && selection.query === query ? Math.min(selection.index, shown.length) : 0;
+  const apps = dedupeConnectors(Array.isArray(connectors.data?.connectors) ? connectors.data.connectors : [])
+    .filter(isConnected)
+    .filter((entry) => !needle || entry.name.toLowerCase().includes(needle))
+    .slice(0, 6)
+    .map(({ id, name }) => ({ id, name }));
+  const manageIndex = shown.length + apps.length;
+  const index = selection && selection.query === query ? Math.min(selection.index, manageIndex + 1) : 0;
   useEffect(() => {
     if (!open || !scrollRef.current) return;
     const scroll = scrollRef.current;
@@ -94,6 +111,7 @@ export function useSlashTemplates(query: string | null, { onPick, onManage }: {
     else if (item && item.bottom > bounds.bottom) scroll.scrollTop += item.bottom - bounds.bottom;
   }, [open, index, menuId]);
   const pick = (entry: PromptTemplate) => { setSelection(undefined); onPick(entry); };
+  const pickApp = (entry: ComposeConnector) => { setSelection(undefined); onPickConnector?.(entry); };
   const manage = () => { setDismissed(query); onManage(); };
   const menu = open && <div ref={scrollRef} className={styles.slashMenu}>
     <div id={menuId} role="listbox" aria-label={t({ en: 'Prompt templates', zh: '提示词模板' })}>
@@ -104,8 +122,18 @@ export function useSlashTemplates(query: string | null, { onPick, onManage }: {
           {entry.description && <span className={styles.slashDescription}>{entry.description}</span>}
         </button>
       ))}
-      <button type="button" id={`${menuId}-${shown.length}`} className={styles.slashItem} role="option"
-        aria-selected={shown.length === index} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={manage}>
+      {apps.length > 0 && <>
+        <div className={styles.slashGroup} aria-hidden>{t({ en: 'Connected apps', zh: '已连接的应用' })}</div>
+        {apps.map((entry, j) => {
+          const i = shown.length + j;
+          return <button type="button" key={entry.id} id={`${menuId}-${i}`} className={styles.slashItem} role="option"
+            aria-selected={i === index} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={() => pickApp(entry)}>
+            <span className={styles.slashTitle}><ConnectorIcon id={entry.id} /> {entry.name}</span>
+          </button>;
+        })}
+      </>}
+      <button type="button" id={`${menuId}-${manageIndex}`} className={styles.slashItem} role="option"
+        aria-selected={manageIndex === index} tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={manage}>
         {t({ en: 'Manage templates', zh: '管理模板' })}
       </button>
     </div>
@@ -127,12 +155,14 @@ export function useSlashTemplates(query: string | null, { onPick, onManage }: {
           || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           event.preventDefault();
-          const count = shown.length + 1;
+          const count = manageIndex + 1;
           setSelection({ query, index: (index + (event.key === 'ArrowDown' ? 1 : -1) + count) % count });
         } else if (event.key === 'Enter') {
           event.preventDefault();
           const entry = shown[index];
-          if (entry) pick(entry); else manage();
+          if (entry) pick(entry);
+          else if (index < manageIndex) pickApp(apps[index - shown.length]!);
+          else manage();
         } else if (event.key === 'Escape') {
           event.preventDefault();
           setDismissed(query);
@@ -143,19 +173,56 @@ export function useSlashTemplates(query: string | null, { onPick, onManage }: {
   };
 }
 
+const TEMPLATE_CATEGORIES = ['other', 'writing', 'learning', 'code'] as const;
+
+const categoryLabels: Record<string, { en: string; zh: string }> = {
+  other: { en: 'Other', zh: '其他' },
+  writing: { en: 'Writing', zh: '写作' },
+  learning: { en: 'Learning', zh: '学习' },
+  code: { en: 'Code', zh: '代码' },
+};
+
 export function TemplatesManager({ currentUserId }: { currentUserId?: string | null }) {
   const t = useLanguage();
   const client = useQueryClient();
   const templates = usePromptTemplates();
+  const [editing, setEditing] = useState<PromptTemplate | null>(null);
   const [title, setTitle] = useState('');
+  const [shortcut, setShortcut] = useState('');
+  const [category, setCategory] = useState<string>('other');
+  const [description, setDescription] = useState('');
   const [body, setBody] = useState('');
+  const [systemPrompt, setSystemPrompt] = useState('');
   const invalidate = () => void client.invalidateQueries({ queryKey: ['prompt-templates'] });
-  const create = useMutation({
-    mutationFn: () => api<PromptTemplate>('/api/v2/prompts', {
-      method: 'POST',
-      body: JSON.stringify({ title: title.trim(), body: body.trim(), category: 'other' }),
-    }),
-    onSuccess: () => { setTitle(''); setBody(''); invalidate(); },
+  const reset = () => {
+    setEditing(null);
+    setTitle(''); setShortcut(''); setCategory('other');
+    setDescription(''); setBody(''); setSystemPrompt('');
+  };
+  const startEdit = (entry: PromptTemplate) => {
+    setEditing(entry);
+    setTitle(entry.title);
+    setShortcut(entry.shortcut ?? '');
+    setCategory(entry.category || 'other');
+    setDescription(entry.description ?? '');
+    setBody(entry.body);
+    setSystemPrompt(entry.systemPrompt ?? '');
+  };
+  const save = useMutation({
+    mutationFn: () => {
+      const payload = {
+        title: title.trim(),
+        body: body.trim(),
+        shortcut: shortcut.trim() || null,
+        description: description.trim() || null,
+        systemPrompt: systemPrompt.trim() || null,
+        category,
+      };
+      return editing
+        ? api<PromptTemplate>(`/api/v2/prompts/${encodeURIComponent(editing.id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+        : api<PromptTemplate>('/api/v2/prompts', { method: 'POST', body: JSON.stringify(payload) });
+    },
+    onSuccess: () => { reset(); invalidate(); },
   });
   const remove = useMutation({
     mutationFn: (id: string) => api(`/api/v2/prompts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -163,17 +230,39 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
   });
   const mine = (templates.data?.templates ?? []).filter((entry) =>
     !entry.isBuiltin && (!currentUserId || !entry.userId || entry.userId === currentUserId));
+  const categoryOptions = [...TEMPLATE_CATEGORIES,
+    ...(category && !TEMPLATE_CATEGORIES.includes(category as typeof TEMPLATE_CATEGORIES[number]) ? [category] : [])]
+    .map((value) => ({ value, label: t(categoryLabels[value] ?? { en: value, zh: value }) }));
   return <Stack gap="md">
-    <Stack gap={2}>
-      <TextInput label={t({ en: 'Title', zh: '标题' })} placeholder="/summarize" value={title} maxLength={120}
-        onChange={(e) => setTitle(e.currentTarget.value)} />
-      <Textarea label={t({ en: 'Prompt body', zh: '提示词正文' })} autosize minRows={2} maxRows={6}
+    <Stack gap="sm">
+      <Group grow wrap="nowrap" align="flex-start">
+        <TextInput label={t({ en: 'Title', zh: '标题' })} placeholder="/summarize" value={title} maxLength={120}
+          onChange={(e) => setTitle(e.currentTarget.value)} />
+        <TextInput label={t({ en: 'Shortcut', zh: '快捷命令' })} placeholder={t({ en: 'Optional, e.g. summarize', zh: '可选，例如 summarize' })}
+          value={shortcut} maxLength={60}
+          onChange={(e) => setShortcut(e.currentTarget.value.replace(/^\/+/, ''))} />
+      </Group>
+      <Group grow wrap="nowrap" align="flex-start">
+        <Select label={t({ en: 'Category', zh: '分类' })} data={categoryOptions} value={category}
+          onChange={(value) => setCategory(value ?? 'other')} allowDeselect={false} />
+        <TextInput label={t({ en: 'Description', zh: '描述' })} placeholder={t({ en: 'Shown in the / menu', zh: '显示在 / 菜单中' })}
+          value={description} maxLength={200}
+          onChange={(e) => setDescription(e.currentTarget.value)} />
+      </Group>
+      <Textarea label={t({ en: 'Prompt body', zh: '提示词正文' })} autosize minRows={3} maxRows={8}
         value={body} maxLength={8000} onChange={(e) => setBody(e.currentTarget.value)} />
-      {create.error && <Alert color="red">{create.error.message}</Alert>}
+      <Textarea label={t({ en: 'System prompt', zh: '系统提示词' })}
+        description={t({ en: 'Optional instructions applied with this template', zh: '可选，随模板一起生效的指令' })}
+        autosize minRows={2} maxRows={6} value={systemPrompt} maxLength={8000}
+        onChange={(e) => setSystemPrompt(e.currentTarget.value)} />
+      {save.error && <Alert color="red">{save.error.message}</Alert>}
       <Group justify="flex-end">
-        <Button size="compact-sm" disabled={!title.trim() || !body.trim()} loading={create.isPending}
-          onClick={() => create.mutate()}>
-          {t({ en: 'Add template', zh: '添加模板' })}
+        {editing && <Button variant="subtle" size="compact-sm" onClick={reset}>
+          {t({ en: 'Cancel edit', zh: '取消编辑' })}
+        </Button>}
+        <Button size="compact-sm" disabled={!title.trim() || !body.trim()} loading={save.isPending}
+          onClick={() => save.mutate()}>
+          {editing ? t({ en: 'Save changes', zh: '保存修改' }) : t({ en: 'Add template', zh: '添加模板' })}
         </Button>
       </Group>
     </Stack>
@@ -183,13 +272,18 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
       {!!mine.length && mine.map((entry) => (
         <Group key={entry.id} justify="space-between" gap="sm" wrap="nowrap">
           <Stack gap={0} style={{ minWidth: 0 }}>
-            <Text size="sm" truncate>{entry.title}</Text>
-            <Text size="xs" c="dimmed" truncate>{entry.body}</Text>
+            <Text size="sm" truncate>{entry.title}{entry.shortcut ? ` · /${entry.shortcut}` : ''}</Text>
+            <Text size="xs" c="dimmed" truncate>{entry.description || entry.body}</Text>
           </Stack>
-          <Button variant="subtle" color="red" size="compact-sm" loading={remove.isPending}
-            onClick={() => remove.mutate(entry.id)}>
-            {t({ en: 'Delete', zh: '删除' })}
-          </Button>
+          <Group gap={4} wrap="nowrap">
+            <Button variant="subtle" size="compact-sm" onClick={() => startEdit(entry)}>
+              {t({ en: 'Edit', zh: '编辑' })}
+            </Button>
+            <Button variant="subtle" color="red" size="compact-sm" loading={remove.isPending}
+              onClick={() => remove.mutate(entry.id)}>
+              {t({ en: 'Delete', zh: '删除' })}
+            </Button>
+          </Group>
         </Group>
       ))}
       {templates.data && !mine.length && (

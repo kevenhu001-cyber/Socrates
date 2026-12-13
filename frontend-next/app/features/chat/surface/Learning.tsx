@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
 import { learningUiIssues, normalizeLearningUiNode, type LearningUiNode } from '@socrates/core/learningUi';
+import type { ScaffoldBlock } from '@socrates/core/learn';
 import {
   derivationStepSource, formatAnswerKey, gradeQuiz, hintLevels, initialQuizState, learnStrings,
   parseAnswerKey, quizOptionMark, quizReducer, splitDerivationSteps,
@@ -244,7 +245,7 @@ function Derivation({ card }: { card: LearningUiNode }) {
   </Frame>;
 }
 
-function Card({ card }: { card: LearningUiNode }) {
+export function LearningCard({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
   switch (card.kind) {
     case 'quiz': return <Quiz card={card} />;
@@ -283,5 +284,65 @@ export default function Learning({ node }: { node: IntelligentUiNode }) {
   if (!card) return <Text size="sm" c="dimmed">
     {t({ en: 'This learning card could not be read.', zh: '这张学习卡片无法解析。' })}
   </Text>;
-  return <Card card={card} />;
+  return <LearningCard card={card} />;
+}
+
+/** Legacy tutor replies stored scaffold markup (`<quiz>…</quiz>`) inline in
+ *  the message text instead of a render_intelligent_ui call. The shared
+ *  parser already normalizes those blocks; map them onto the same
+ *  LearningUiNode the native cards use so stored conversations keep their
+ *  interactive quizzes instead of dead slot placeholders. */
+export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): LearningUiNode | null {
+  const id = block.slotId || `scaffold-${index}`;
+  const base = { id, type: 'learning' as const };
+  switch (block.kind) {
+    case 'quiz': {
+      const parsed = block.parsed;
+      return {
+        ...base, kind: 'quiz', q: parsed.q, options: parsed.options,
+        ...(parsed.correct ? { correct: parsed.correct } : {}),
+        ...(parsed.multi ? { multi: true } : {}),
+        ...(parsed.explanation ? { explanation: parsed.explanation } : {}),
+      };
+    }
+    case 'practice': {
+      const parsed = block.parsed;
+      return {
+        ...base, kind: 'practice', title: parsed.title, problem: parsed.problem,
+        ...(parsed.hint ? { hint: parsed.hint } : {}),
+        ...(parsed.hints ? { hints: parsed.hints } : {}),
+        ...(parsed.solution ? { solution: parsed.solution } : {}),
+      };
+    }
+    case 'example': {
+      const parsed = block.parsed;
+      return {
+        ...base, kind: 'example', title: parsed.title, problem: parsed.problem,
+        solution: parsed.solution, ...(parsed.hints ? { hints: parsed.hints } : {}),
+      };
+    }
+    case 'definition':
+      return { ...base, kind: 'definition', term: block.parsed.term, body: block.parsed.body };
+    case 'step':
+      return { ...base, kind: 'step', n: block.parsed.n, body: block.parsed.body };
+    case 'flashcard':
+      return { ...base, kind: 'flashcard', front: block.parsed.front, back: block.parsed.back };
+    case 'derivation':
+      return { ...base, kind: 'derivation', title: block.parsed.title, body: block.parsed.body };
+    case 'proof':
+      return { ...base, kind: 'proof', title: block.parsed.title, body: block.parsed.body };
+    case 'theorem': {
+      const parsed = block.parsed;
+      return {
+        ...base, kind: 'theorem', title: parsed.title,
+        statement: parsed.proofBody
+          ? `${parsed.statement}\n\n**${parsed.proofTitle || 'Proof'}.** ${parsed.proofBody}`
+          : parsed.statement,
+      };
+    }
+    case 'key-point':
+      return { ...base, kind: 'key-point', body: block.parsed.body };
+    default:
+      return null;
+  }
 }

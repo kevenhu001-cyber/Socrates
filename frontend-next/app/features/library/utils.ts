@@ -172,6 +172,43 @@ export function isImageEntry(entry: LibraryEntry): boolean {
   return getPreviewKind(entry) === 'image';
 }
 
+export type LibraryTypeFilter =
+  | 'all' | 'image' | 'document' | 'spreadsheet' | 'code' | 'audio' | 'video' | 'other';
+export type LibraryDateFilter = 'any' | '7d' | '30d' | 'month';
+
+const DOCUMENT_EXTENSIONS = new Set([
+  'pdf', 'doc', 'docx', 'odt', 'rtf', 'epub', 'ppt', 'pptx', 'odp', 'txt', 'md', 'markdown',
+]);
+const DOCUMENT_KINDS = new Set(['pdf', 'doc', 'docx', 'odt', 'rtf', 'epub', 'ppt', 'pptx', 'odp']);
+const SPREADSHEET_KINDS = new Set(['csv', 'xls', 'xlsx', 'ods']);
+
+export function libraryTypeBucket(entry: LibraryEntry): Exclude<LibraryTypeFilter, 'all'> {
+  if (entry.source === 'artifact') {
+    if (entry.kind === 'svg') return 'image';
+    if (entry.kind === 'html' || entry.kind === 'react' || entry.kind === 'code') return 'code';
+    return 'document';
+  }
+  const mime = (entry.mimeType ?? '').toLowerCase();
+  const extension = fileExtension(entry.name);
+  if (mime.startsWith('image/') || entry.kind === 'image') return 'image';
+  if (mime.startsWith('audio/') || entry.kind === 'audio') return 'audio';
+  if (mime.startsWith('video/') || entry.kind === 'video') return 'video';
+  if (SPREADSHEET_EXTENSIONS.has(extension) || SPREADSHEET_KINDS.has(entry.kind)) return 'spreadsheet';
+  if (CODE_EXTENSIONS.has(extension) || entry.kind === 'code') return 'code';
+  if (DOCUMENT_KINDS.has(entry.kind) || DOCUMENT_EXTENSIONS.has(extension)
+    || entry.kind === 'text' || entry.kind === 'chart'
+    || mime === 'application/pdf') return 'document';
+  return 'other';
+}
+
+export function libraryDateCutoff(filter: LibraryDateFilter): number {
+  const now = new Date();
+  if (filter === '7d') return now.getTime() - 7 * 24 * 60 * 60 * 1000;
+  if (filter === '30d') return now.getTime() - 30 * 24 * 60 * 60 * 1000;
+  if (filter === 'month') return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  return 0;
+}
+
 export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
   if (entry.source === 'artifact') {
     if (entry.kind === 'svg') return ImageIcon;

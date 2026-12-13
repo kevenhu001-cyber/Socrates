@@ -21,7 +21,7 @@ export interface VariantInfo {
   total: number;
   parentKey: string;
 }
-type QueuedPrompt = { text: string; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
+export type QueuedPrompt = { id: string; text: string; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
 
 function pendingTurn(sessionId: string): Pending | null {
   try {
@@ -50,6 +50,20 @@ function hasScheduleTaskResult(value: unknown): boolean {
   const record = value as Record<string, unknown>;
   return record.name === 'schedule_task' && (record.ok === true || record.status === 'completed');
 }
+
+/* The session-fork payload persists exactly the rows the new session should
+   contain; both the turn-starting fork and the branch-only fork share it. */
+function forkMessageRows(history: StoredMessage[]) {
+  return history.map((message) => ({
+    role: message.role, clientId: messageId(message), rawText: textOf(message),
+    content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
+    summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
+    turnRuntime: message.turnRuntime,
+    ...(message.html ? { html: message.html } : {}),
+  }));
+}
+
+const REEXPLAIN_PROMPT = 'Please re-explain that from a different angle. Use a different approach, analogy, or teaching method to help me understand better.';
 
 function makeAssistant(id: string): StoredMessage {
   return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
@@ -162,8 +176,8 @@ export function useConversation({
   const [activeSessionId, setActiveSessionId] = useState(session?.id);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
-  const [queued, setQueued] = useState<QueuedPrompt | null>(null);
-  const queuedRef = useRef<QueuedPrompt | null>(null);
+  const [queued, setQueued] = useState<QueuedPrompt[]>([]);
+  const queuedRef = useRef<QueuedPrompt[]>([]);
   const [learningMode, setLearningMode] = useState<string | null>(null);
   const [selectedConnectors, setSelectedConnectors] = useState<readonly ComposeConnector[]>([]);
   const toggleConnector = (connector: ComposeConnector) => setSelectedConnectors((items) =>
@@ -394,7 +408,7 @@ export function useConversation({
   }, [fetchEarlierPage]);
 
   const start = useCallback(async (history: StoredMessage[], options: {
-    fork?: boolean; assistantId?: string; restoreDraft?: boolean;
+    fork?: boolean; assistantId?: string; restoreDraft?: boolean; branchClientId?: string;
     connectors?: readonly ComposeConnector[]; onAccepted?: () => void;
   } = {}) => {
     if (!model || busy.current || !history.length) return;
@@ -461,14 +475,8 @@ export function useConversation({
             body: JSON.stringify({
               id: newId, title, mode, kind: mode, phase: 'chat', projectId,
               ...(options.fork && id ? {
-                branchedFrom: { sessionId: id, clientId: messageId(lastUser!) },
-                messages: history.map((message) => ({
-                  role: message.role, clientId: messageId(message), rawText: textOf(message),
-                  content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
-                  summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
-                  turnRuntime: message.turnRuntime,
-                  ...(message.html ? { html: message.html } : {}),
-                })),
+                branchedFrom: { sessionId: id, clientId: options.branchClientId ?? messageId(lastUser!) },
+                messages: forkMessageRows(history),
               } : {}),
             }),
           });
@@ -526,7 +534,7 @@ export function useConversation({
       const completionPatch = resultPatch(result, t);
       publish(assistantId, completionPatch);
       setRetryNotice(null);
-      const adoptsRoute = !incognito && (opening || !session?.id) && result.status === 'completed' && !queuedRef.current;
+      const adoptsRoute = !incognito && (opening || !session?.id) && result.status === 'completed' && queuedRef.current.length === 0;
       if (!incognito) {
         if (adoptsRoute) {
           const detail: SessionDetail = {
@@ -639,9 +647,11 @@ export function useConversation({
       if (connectors.length) setSelectedConnectors((items) => items === connectors ? [] : items);
     };
     if (!editing && (busy.current || running)) {
-      /* A follow-up while the model is streaming is queued, not dropped and
-         not a stream abort: it leaves once the live turn finishes. */
-      queuedRef.current = { text, attachments: attached, connectors };
+      /* Follow-ups while the model is streaming queue in order rather than
+         dropping the stream or each other: the head leaves once the live
+         turn finishes. */
+      const item: QueuedPrompt = { id: crypto.randomUUID(), text, attachments: attached, connectors };
+      queuedRef.current = [...queuedRef.current, item];
       setQueued(queuedRef.current);
       clearSelection();
       return;
@@ -656,20 +666,34 @@ export function useConversation({
     });
   }, [visibleMessages, running, start, selectedConnectors, markFresh]);
 
-  const cancelQueued = useCallback(() => {
-    queuedRef.current = null;
-    setQueued(null);
+  const removeQueued = useCallback((id: string) => {
+    queuedRef.current = queuedRef.current.filter((item) => item.id !== id);
+    setQueued(queuedRef.current);
   }, []);
 
-  /* Drain the queued prompt once the live turn settles. The effect re-reads
-   * `messages`, so the follow-up is sent against the completed transcript
+  const clearQueued = useCallback(() => {
+    if (!queuedRef.current.length) return;
+    queuedRef.current = [];
+    setQueued([]);
+  }, []);
+
+  const mergeConnectors = useCallback((items: readonly ComposeConnector[]) => {
+    setSelectedConnectors((current) => {
+      const known = new Set(current.map((item) => item.id));
+      const additions = items.filter((item) => !known.has(item.id));
+      return additions.length ? [...current, ...additions] : current;
+    });
+  }, []);
+
+  /* Drain the queued prompts once the live turn settles. The effect re-reads
+   * `messages`, so each follow-up is sent against the completed transcript
    * rather than the stale closure of the turn that just finished. */
   useEffect(() => {
     if (running || busy.current) return;
-    const next = queuedRef.current;
+    const next = queuedRef.current[0];
     if (!next) return;
-    queuedRef.current = null;
-    setQueued(null);
+    queuedRef.current = queuedRef.current.slice(1);
+    setQueued(queuedRef.current);
     const id = crypto.randomUUID();
     markFresh([id]);
     void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors });
@@ -688,6 +712,60 @@ export function useConversation({
       assistantId: continueFailed ? messageId(next) : undefined,
     });
   }, [visibleMessages, start]);
+
+  /* Branch from a message forks the conversation at that row into a new
+     session — the legacy client's branchFromMessage contract. Re-explain
+     additionally sends the pedagogical follow-up as the branch's first turn;
+     a plain branch lands on the new session so the user can continue freely. */
+  const branchAt = useCallback(async (targetId: string, opts: { reExplain?: boolean } = {}) => {
+    if (incognito || !sessionId.current || busy.current) return;
+    const index = visibleMessages.findIndex((row) => messageId(row) === targetId);
+    if (index === -1) return;
+    const history = visibleMessages.slice(0, index + 1);
+    const branchPoint = messageId(history.at(-1)!);
+    if (opts.reExplain) {
+      const prompt: StoredMessage = {
+        id: crypto.randomUUID(), clientId: crypto.randomUUID(), role: 'user',
+        rawText: REEXPLAIN_PROMPT, createdAt: new Date().toISOString(),
+      };
+      await start([...history, prompt], { fork: true, branchClientId: branchPoint });
+      return;
+    }
+    const last = history.at(-1)!;
+    const newId = crypto.randomUUID();
+    const title = `${session?.title || openingSubject(textOf(last)) ||
+      last.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' })} (branch)`;
+    const saved = await api<{ id: string }>('/api/v2/sessions', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: newId, title, mode, kind: mode, phase: 'chat', projectId,
+        branchedFrom: { sessionId: sessionId.current, clientId: branchPoint },
+        messages: forkMessageRows(history),
+      }),
+    });
+    void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
+    void navigate(`/chat/${encodeURIComponent(saved.id)}`);
+  }, [incognito, visibleMessages, start, session?.title, mode, projectId, queryClient, userId, navigate, t]);
+
+  /* Delete removes the row locally first, then mirrors it on the server. A
+     failed call restores the snapshot so a reload cannot resurrect it. */
+  const deleteMessage = useCallback(async (targetId: string) => {
+    const previous = messagesRef.current;
+    const row = previous.find((message) => messageId(message) === targetId);
+    if (!row) return;
+    const next = previous.filter((message) => messageId(message) !== targetId);
+    messagesRef.current = next;
+    setMessages(next);
+    const sid = sessionId.current;
+    if (incognito || !sid) return;
+    try {
+      await api(`/api/v2/messages/${encodeURIComponent(messageId(row))}?sessionId=${encodeURIComponent(sid)}`, { method: 'DELETE' });
+    } catch (err) {
+      messagesRef.current = previous;
+      setMessages(previous);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [incognito]);
 
   const cancel = useCallback(async () => {
     if (active.current) active.current.stop();
@@ -731,9 +809,10 @@ export function useConversation({
   }
 
   return {
-    runtime, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, cancelQueued,
+    runtime, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
+    branchAt, deleteMessage,
   };
 }
 

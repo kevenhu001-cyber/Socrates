@@ -11,3 +11,51 @@
 
 .itemLabel { display: block; min-width: 0; }
 .previewRow:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
+
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+.nameCell .previewRow { flex: 1 1 auto; width: auto; }
+.selectHead {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.selectionBar {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .375rem .5rem;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-row);
+  background: var(--sc-panel);
+}
+.selectionCount { flex: 1 1 auto; min-width: 0; }
+
+.selectCard { position: relative; }
+.selectCard[data-selected] { border-color: var(--sc-focus); }
+.selectBadge {
+  position: absolute;
+  top: .5rem;
+  inset-inline-start: .5rem;
+  z-index: 1;
+  display: flex;
+}
+.selectBadge[data-selected] { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .selectBadge {
+    opacity: 0;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .selectCard:hover .selectBadge,
+  .selectCard:focus-within .selectBadge {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .selectBadge { opacity: 1; }
+}

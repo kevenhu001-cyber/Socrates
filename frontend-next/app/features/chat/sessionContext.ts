@@ -12,3 +12,12 @@ export const TranscriptReadOnlyContext = createContext(false);
  * expressions resolve `{tool:callId,path}` against this durable shape rather
  * than the display-normalized assistant-ui parts. */
 export const MessageToolRecordsContext = createContext<Map<string, unknown[]>>(new Map());
+
+/** Conversation-level handlers behind the per-message "more" menu. Each is
+ *  optional so read-only/incognito surfaces can expose only what applies. */
+export interface MessageActionHandlers {
+  branch?: (messageId: string) => void;
+  reExplain?: (messageId: string) => void;
+  remove?: (messageId: string) => void;
+}
+export const MessageActionsContext = createContext<MessageActionHandlers | null>(null);

@@ -13,6 +13,7 @@ import { useAccount } from '../auth/session';
 import { useChatOptions } from '../chat/models';
 import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
+import { RichText } from '../chat/Markdown';
 import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
 
 type Section = 'mistakes' | 'knowledge';
@@ -259,8 +260,13 @@ function RecallDeck({ items, onGrade }: {
               <Text size="lg" fw={600}>{current.nodeName}</Text>
               {flipped ? (
                 <>
-                  <Text size="sm">{current.definition || t({ en: 'No working definition saved yet.', zh: '尚无保存的定义。' })}</Text>
-                  {current.lastEvidence && <Text size="xs" c="dimmed">{current.lastEvidence}</Text>}
+                  <Text component="div" size="sm">
+                    {current.definition ? <RichText text={current.definition} />
+                      : t({ en: 'No working definition saved yet.', zh: '尚无保存的定义。' })}
+                  </Text>
+                  {current.lastEvidence && <Text component="div" size="xs" c="dimmed">
+                    <RichText text={current.lastEvidence} />
+                  </Text>}
                 </>
               ) : (
                 <Text size="xs" c="dimmed">{t({ en: 'Tap to reveal, then grade yourself honestly.', zh: '点开看答案，然后诚实评分。' })}</Text>
@@ -595,65 +601,67 @@ export default function LearningPage() {
         </Stack>}
         {visibleMistakes.length ? <Stack gap={0}>
           {visibleMistakes.map((item) => <Paper key={item.id} className={directory.row}>
-            <Group justify="space-between" align="flex-start" wrap="wrap">
-              <Stack gap="xs" style={{ minWidth: 0, flex: 1 }}>
-                <Group gap="xs">
-                  <Checkbox checked={selectedMistakeIds.includes(item.id)}
-                    aria-label={t({ en: `Select exercise: ${item.questionContent.slice(0, 80)}`, zh: `选择习题：${item.questionContent.slice(0, 40)}` })}
-                    onChange={() => toggleSelectedMistake(item.id)} />
-                  <Badge color={item.isResolved ? 'teal' : 'orange'} variant="light">
-                    {item.isResolved ? t({ en: 'Reviewed', zh: '已复习' }) : t({ en: 'To practice', zh: '待练习' })}
-                  </Badge>
-                  {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<StarFilledIcon size={12} />}>
-                    {t({ en: 'Favorite', zh: '已收藏' })}
-                  </Badge>}
-                  {item.nodeName && <Text size="sm" fw={600}>{item.nodeName}</Text>}
-                  <Text size="xs" c="dimmed">{formatDate(item.collectedAt, t({ en: 'en-US', zh: 'zh-CN' }))}</Text>
-                </Group>
-                <Text fw={500} style={{ whiteSpace: 'pre-wrap' }}>{item.questionContent}</Text>
-                {item.userAnswer && <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
-                  <strong>{t({ en: 'Your answer', zh: '你的答案' })}:</strong> {item.userAnswer}
+            <Stack gap="xs">
+              <Group gap="xs" wrap="wrap" align="center">
+                <Checkbox checked={selectedMistakeIds.includes(item.id)}
+                  aria-label={t({ en: `Select exercise: ${item.questionContent.slice(0, 80)}`, zh: `选择习题：${item.questionContent.slice(0, 40)}` })}
+                  onChange={() => toggleSelectedMistake(item.id)} />
+                <Badge color={item.isResolved ? 'teal' : 'orange'} variant="light">
+                  {item.isResolved ? t({ en: 'Reviewed', zh: '已复习' }) : t({ en: 'To practice', zh: '待练习' })}
+                </Badge>
+                {item.isFavorite && <Badge color="yellow" variant="light" leftSection={<StarFilledIcon size={12} />}>
+                  {t({ en: 'Favorite', zh: '已收藏' })}
+                </Badge>}
+                {item.nodeName && <Text size="sm" fw={600}>{item.nodeName}</Text>}
+                <Text size="xs" c="dimmed" style={{ marginInlineStart: 'auto' }}>
+                  {formatDate(item.collectedAt, t({ en: 'en-US', zh: 'zh-CN' }))}
+                </Text>
+              </Group>
+              <Text component="div" fw={500}><RichText text={item.questionContent} /></Text>
+              {item.userAnswer && <Text component="div" size="sm" c="dimmed">
+                <strong>{t({ en: 'Your answer', zh: '你的答案' })}:</strong> <RichText inline text={item.userAnswer} />
+              </Text>}
+              {item.correctAnswer && <Stack gap={4} align="flex-start">
+                <Button variant="subtle" size="compact-xs" px={0}
+                  onClick={() => setRevealedAnswerIds((current) => current.includes(item.id)
+                    ? current.filter((id) => id !== item.id)
+                    : [...current, item.id])}>
+                  {revealedAnswerIds.includes(item.id)
+                    ? t({ en: 'Hide answer', zh: '隐藏答案' })
+                    : t({ en: 'Show answer', zh: '查看答案' })}
+                </Button>
+                {revealedAnswerIds.includes(item.id) && <Text component="div" size="sm">
+                  <strong>{t({ en: 'Correct answer', zh: '正确答案' })}:</strong> <RichText inline text={item.correctAnswer} />
                 </Text>}
-                {item.correctAnswer && <Stack gap={4} align="flex-start">
-                  <Button variant="subtle" size="compact-xs" px={0}
-                    onClick={() => setRevealedAnswerIds((current) => current.includes(item.id)
-                      ? current.filter((id) => id !== item.id)
-                      : [...current, item.id])}>
-                    {revealedAnswerIds.includes(item.id)
-                      ? t({ en: 'Hide answer', zh: '隐藏答案' })
-                      : t({ en: 'Show answer', zh: '查看答案' })}
-                  </Button>
-                  {revealedAnswerIds.includes(item.id) && <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
-                    <strong>{t({ en: 'Correct answer', zh: '正确答案' })}:</strong> {item.correctAnswer}
-                  </Text>}
-                </Stack>}
-                <Group gap="sm">
+              </Stack>}
+              <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                <Group gap="sm" align="center">
                   {item.sessionId && <Button component={Link} to={`/chat/${encodeURIComponent(item.sessionId)}`} variant="subtle" size="compact-xs" px={0}>
                     {t({ en: 'Open conversation', zh: '打开对话' })}
                   </Button>}
                   {item.source && <Text size="xs" c="dimmed">{t({ en: 'Source', zh: '来源' })}: {item.source === 'quiz'
                     ? t({ en: 'Quiz', zh: '测验' }) : item.source}</Text>}
                 </Group>
-              </Stack>
-              <Group gap="xs" justify="flex-end" wrap="wrap">
-                <IconButton compact color={item.isFavorite ? 'yellow' : undefined}
-                  aria-label={item.isFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '加入收藏' })}
-                  loading={setMistakesFavorite.isPending && setMistakesFavorite.variables?.ids.includes(item.id)}
-                  onClick={() => setMistakesFavorite.mutate({ ids: [item.id], isFavorite: !item.isFavorite })}>
-                  {item.isFavorite ? <StarFilledIcon size={18} /> : <StarIcon size={18} />}
-                </IconButton>
-                <Button variant="subtle" color="blue" size="compact-sm" leftSection={<UndoIcon size={16} />}
-                  onClick={() => redoExercise(item)}>
-                  {t({ en: 'Redo', zh: '重做' })}
-                </Button>
-                <Button variant="subtle" color={item.isResolved ? 'gray' : 'teal'} size="compact-sm"
-                  leftSection={item.isResolved ? <UndoIcon size={16} /> : <CheckCircleIcon size={16} />}
-                  loading={markMistake.isPending && markMistake.variables?.id === item.id}
-                  onClick={() => markMistake.mutate({ id: item.id, isResolved: !item.isResolved })}>
-                  {item.isResolved ? t({ en: 'Reopen', zh: '重新练习' }) : t({ en: 'Mark reviewed', zh: '标记已复习' })}
-                </Button>
+                <Group gap="xs" align="center">
+                  <IconButton compact color={item.isFavorite ? 'yellow' : undefined}
+                    aria-label={item.isFavorite ? t({ en: 'Remove from favorites', zh: '取消收藏' }) : t({ en: 'Add to favorites', zh: '加入收藏' })}
+                    loading={setMistakesFavorite.isPending && setMistakesFavorite.variables?.ids.includes(item.id)}
+                    onClick={() => setMistakesFavorite.mutate({ ids: [item.id], isFavorite: !item.isFavorite })}>
+                    {item.isFavorite ? <StarFilledIcon size={18} /> : <StarIcon size={18} />}
+                  </IconButton>
+                  <Button variant="subtle" color="blue" size="compact-sm" leftSection={<UndoIcon size={16} />}
+                    onClick={() => redoExercise(item)}>
+                    {t({ en: 'Redo', zh: '重做' })}
+                  </Button>
+                  <Button variant="subtle" color={item.isResolved ? 'gray' : 'teal'} size="compact-sm"
+                    leftSection={item.isResolved ? <UndoIcon size={16} /> : <CheckCircleIcon size={16} />}
+                    loading={markMistake.isPending && markMistake.variables?.id === item.id}
+                    onClick={() => markMistake.mutate({ id: item.id, isResolved: !item.isResolved })}>
+                    {item.isResolved ? t({ en: 'Reopen', zh: '重新练习' }) : t({ en: 'Mark reviewed', zh: '标记已复习' })}
+                  </Button>
+                </Group>
               </Group>
-            </Group>
+            </Stack>
           </Paper>)}
         </Stack> : <DirectoryEmpty
           icon={scope === 'open' ? <CheckCircleIcon size={24} /> : <HelpIcon size={24} />}
@@ -748,9 +756,11 @@ function KnowledgeCard({ item, saving, onSave }: {
           </Button>}
         </Group>
       </Stack>
-      {(item.definition || item.systemNote) && <Text size="sm" c="dimmed">{item.definition || item.systemNote}</Text>}
-      {item.lastEvidence && <Text size="xs" c="dimmed">
-        <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong> {item.lastEvidence}
+      {(item.definition || item.systemNote) && <Text component="div" size="sm" c="dimmed">
+        <RichText text={item.definition || item.systemNote || ''} />
+      </Text>}
+      {item.lastEvidence && <Text component="div" size="xs" c="dimmed">
+        <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong> <RichText inline text={item.lastEvidence} />
       </Text>}
       <Stack gap="sm">
         <NumberInput w={180} label={t({ en: 'Confidence (0–5)', zh: '掌握程度（0–5）' })}
