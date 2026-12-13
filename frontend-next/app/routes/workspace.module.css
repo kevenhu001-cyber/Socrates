@@ -526,65 +526,6 @@ html[data-show-grid='true'] .main {
 
 .avatarTrigger:active { opacity: .75; }
 
-/* Tab count varies with user-pinned sections, so the bar is a flex row of
-   equal columns rather than a fixed three-column grid. The indicator reads
-   --tab-count for its width; translating by 100% steps exactly one column. */
-.phoneTabs {
-  display: flex;
-  position: relative;
-  align-items: start;
-  padding-inline: 9.5%;
-  flex: none;
-  height: var(--sc-tab-space, 72px);
-  border-block-start: 1px solid var(--sc-line-soft);
-  background: var(--sc-phone-sheet);
-  overflow: hidden;
-}
-.tabIndicator {
-  position: absolute;
-  left: 9.5%;
-  width: calc(81% / var(--tab-count, 3));
-  top: 0;
-  height: 46px;
-  transition: transform var(--sc-motion-standard) var(--sc-ease-out);
-}
-.tabIndicator::before {
-  content: '';
-  display: block;
-  margin: auto;
-  width: min(86%, 70px);
-  height: 100%;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-card);
-}
-.phoneTabs > :is(a, button) {
-  position: relative;
-  display: grid;
-  flex: 1;
-  place-items: center;
-  height: 46px;
-  border-radius: var(--sc-radius-pill);
-  color: color-mix(in srgb, var(--sc-text) 80%, var(--sc-phone-sheet));
-  text-decoration: none;
-}
-.phoneTabs > :is(a, button) > svg {
-  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-.phoneTabs > :is(a, button)[aria-current='page'] {
-  color: var(--sc-text);
-}
-.phoneTabs > :is(a, button):active {
-  color: var(--sc-text);
-}
-.phoneTabs > :is(a, button):active > svg {
-  transform: scale(.88);
-}
-/* Release the dock's space in the same layout as the visual viewport resize. */
-.shell[data-keyboard] .phoneTabs {
-  height: 0;
-  visibility: hidden;
-}
-
 /* The wordmark and recent list fold away in the compact rail, and the footer
    stacks the avatar over the gear. */
 .nav[data-collapsed] .brand { display: none; }
@@ -852,7 +793,6 @@ html[data-show-grid='true'] .main {
      scrolls inside its rounded sheet. */
   .shell[data-tabbed] {
     --sc-topbar-height: 64px;
-    --sc-tab-space: calc(46px + max(13px, env(safe-area-inset-bottom)));
     display: flex;
     flex-direction: column;
     background: var(--sc-phone-backdrop);
@@ -911,15 +851,17 @@ html[data-show-grid='true'] .main {
     gap: 4px;
   }
   .shell[data-phone-chat] .headerSlot:empty { display: none; }
-  .shell[data-phone-chat] .headerSlot button {
+  /* Direct icon children only — the segmented control inside the slot has
+     its own option buttons, which these circle metrics would crush. */
+  .shell[data-phone-chat] .headerSlot > button {
     width: 44px;
     height: 44px;
     flex: none;
     color: inherit;
     border-radius: 50%;
   }
-  .shell[data-phone-chat] .headerSlot button svg { width: 24px; height: 24px; }
-  .shell[data-phone-chat] .headerSlot button[aria-pressed='true'] { color: var(--sc-accent); }
+  .shell[data-phone-chat] .headerSlot > button svg { width: 24px; height: 24px; }
+  .shell[data-phone-chat] .headerSlot > button[aria-pressed='true'] { color: var(--sc-accent); }
   .shell[data-tabbed] .header .chromeButton:active {
     background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);
   }
@@ -930,15 +872,9 @@ html[data-show-grid='true'] .main {
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .rail, .navLink, .newChat, .recentLink, .recentAction, .accountTrigger, .accountChevron,
-  .tabIndicator, .phoneTabs > :is(a, button) > svg {
+  .rail, .navLink, .newChat, .recentLink, .recentAction, .accountTrigger, .accountChevron {
     transition: none;
   }
-}
-
-@media (forced-colors: active) {
-  .tabIndicator::before { border: 1px solid ButtonText; }
-  .phoneTabs > :is(a, button)[aria-current='page'] { color: Highlight; }
 }
 
 .srOnly {

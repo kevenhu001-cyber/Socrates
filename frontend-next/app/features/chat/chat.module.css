@@ -1279,6 +1279,8 @@
   }
   .homeMode {
     margin: 4px auto;
+    flex: none;
+    white-space: nowrap;
     --segmented-control-size: 34px;
   }
   .guestHome { padding-block: 1rem; }
@@ -1330,7 +1332,9 @@
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
   /* Keep the same editor mounted as the one-line pill expands above the tools. */
-  .composer, .composer[data-stacked] {
+  /* Phone composer: the input always owns its row above the control row —
+     the shape never depends on focus, so the caret never jumps. */
+  .composer {
     grid-template-areas:
       "files files files files"
       "input input input input"
@@ -1338,7 +1342,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0 2px;
     min-height: 48px;
-    padding: 1px 2px;
+    padding: 5px 6px;
     border-radius: var(--sc-radius-composer);
   }
   .composer[data-many-contexts] {
@@ -1364,49 +1368,21 @@
     align-items: center;
     align-self: start;
     min-height: var(--sc-control-touch);
-    margin-block-end: -44px;
-    margin-inline: 46px;
   }
-  .input textarea:placeholder-shown { text-align: center; }
   .input textarea {
-    padding: 0 6px;
-    max-height: 1.625rem;
-    overflow: hidden;
-    white-space: pre;
+    padding: 0 8px;
+    max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
+    overflow-y: auto;
+    white-space: pre-wrap;
   }
+  /* The send slot stays empty while the draft is empty — the blue voice
+     circle in the options band covers voice entry there instead. */
   .composer .sendControl { display: none; }
-  .composer:has(.sendButton[data-generating]):not([data-editing], [data-draft], [data-stacked], :has(> .attachmentList:not(:empty))) {
-    .sendControl { display: flex; }
-    .input { margin-inline-end: 92px; }
-    .sendButton[data-generating] {
-      --color-background-primary-solid: var(--sc-phone-new);
-      --color-text-primary-solid: white;
-    }
-  }
-  /* Commit the editor width and height together so text wraps once as the
-     field opens. The model pill can fade without moving the caret. */
-  .composer:is(
-      [data-editing], [data-draft], [data-stacked],
-      :has(> .attachmentList:not(:empty)),
-      :has(.mobileSettingsTrigger:is([aria-expanded='true'], :focus))) {
-    padding: 5px 6px;
-    .sendControl { display: flex; }
-    .input {
-      margin-block-end: 0;
-      margin-inline: 0;
-    }
-    .input textarea {
-      text-align: start;
-      max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
-      overflow-y: auto;
-      white-space: pre-wrap;
-    }
-    .mobileSettingsTrigger {
-      max-width: 10rem;
-      opacity: 1;
-      visibility: visible;
-      transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
-    }
+  .composer[data-draft] .sendControl,
+  .composer:has(.sendButton[data-generating]) .sendControl { display: flex; }
+  .composer .sendButton[data-generating] {
+    --color-background-primary-solid: var(--sc-phone-new);
+    --color-text-primary-solid: white;
   }
   .bottom { --turn-action-size: var(--sc-control-touch); }
   .bottom button::before, .bottom button::after { inset: 4px; }
@@ -1426,14 +1402,6 @@
     gap: 2px;
     flex-wrap: nowrap;
     overflow: visible;
-    pointer-events: none;
-  }
-  .composerOptions > * { pointer-events: auto; }
-  /* With no context chip the band spans the middle cells so the model pill
-     sits beside the add well and the mic hugs the send side. */
-  .composer:not([data-has-context]) .composerOptions {
-    grid-column: 2 / 4;
-    justify-content: space-between;
   }
   /* Give the glyphs the same optical weight without moving their 44px targets. */
   /* The SDK paints its surface and focus ring on separate pseudo-elements.
@@ -1455,7 +1423,7 @@
      typing, context or a running turn swap it for the send/stop button. */
   .composer .voiceCircle { display: flex; }
   .composer:is(
-      [data-editing], [data-draft], [data-stacked],
+      [data-draft],
       :has(> .attachmentList:not(:empty)),
       :has(.sendButton[data-generating])) .voiceCircle { display: none; }
   .composer .dictationButton[aria-pressed='true'] + .voiceCircle { display: none; }
@@ -1468,18 +1436,9 @@
     --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
     --color-text-primary-solid: var(--sc-on-composer-action);
   }
-  /* The trigger must stay focusable while its popover closes: display:none
-     would swallow Mantine's returnFocus, so collapse with delayed
-     visibility and let a returned :focus keep it mounted. */
   .mobileSettingsTrigger {
-    max-width: 0;
+    max-width: 10rem;
     min-width: 0;
-    overflow: hidden;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--sc-motion-fast) var(--sc-ease-out),
-      visibility 0s var(--sc-motion-overlay),
-      max-width 0s var(--sc-motion-overlay);
   }
   .mobileSettingsTrigger > span {
     min-height: 36px;
@@ -1496,17 +1455,12 @@
     white-space: nowrap;
   }
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }
-  :global([data-tabbed]) .footer,
-  :global([data-tabbed]) .footer[data-empty] { padding-block-end: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .activityBody, .queueBanner { animation: none; }
   .bottom, .composer, .mobileSettingsTrigger, .activityToggle, .chevron, .actions, .sendButton, .codeAction, .vizTab,
   .sourceLink, :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after { transition: none; }
-  /* No delayed collapse: the model pill keeps visibility so the popover can
-     return focus to it; the zero-width opacity fallback still hides it. */
-  .mobileSettingsTrigger { visibility: visible; }
   .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after { transition: none; }
 }
 

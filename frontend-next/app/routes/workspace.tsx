@@ -6,7 +6,7 @@ import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
@@ -174,29 +174,6 @@ function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonl
   return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
 }
 
-function PhoneTabBar({ tabs, phoneTab, activeThread, pathname, search, drawerOpened }: Readonly<{
-  tabs: readonly { path: string; title: { en: string; zh: string }; Icon: typeof HomeIcon }[];
-  phoneTab: number;
-  activeThread: boolean;
-  pathname: string;
-  search: string;
-  drawerOpened: boolean;
-}>) {
-  const t = useLanguage();
-  return <nav className={styles.phoneTabs} aria-label={t({ en: 'Main sections', zh: '主要功能' })}
-    style={{ '--tab-count': tabs.length } as CSSProperties}
-    inert={drawerOpened || undefined} aria-hidden={drawerOpened || undefined}>
-    <span aria-hidden className={styles.tabIndicator}
-      style={{ transform: `translateX(${phoneTab * 100}%)` }} />
-    {tabs.map(({ path, title, Icon }, index) => {
-      const href = index === phoneTab && !activeThread && pathname === path ? pathname + search : path;
-      return <Link key={path} to={href} aria-label={t(title)} aria-current={index === phoneTab ? 'page' : undefined}>
-        <Icon size={26} />
-      </Link>;
-    })}
-  </nav>;
-}
-
 function useAccountColorScheme(accountTheme: string | undefined, setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void) {
   useEffect(() => {
     if (hasLocalColorScheme()) return;
@@ -258,14 +235,10 @@ export default function Workspace() {
   const pluginsPage = location.pathname === '/plugins';
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
-  const pinnedTabs = usePreferences((state) => state.pinnedTabs);
-  const pinnedNav = pinnedTabs
-    .map((path) => phoneMore.find((item) => item.path === path))
-    .filter((item): item is (typeof phoneMore)[number] => Boolean(item));
-  const moreTabItem = { path: '/more', title: { en: 'More', zh: '更多' } as const, Icon: MoreAppsIcon };
-  const allPhoneTabs = [...phoneTabs, ...pinnedNav, moreTabItem];
-  const moreTabIndex = allPhoneTabs.length - 1;
-  const phoneTab = phoneTabIndex(location.pathname, activeThread, allPhoneTabs, moreTabIndex);
+  /* The tab bar is gone; the tab list survives only to decide which pages
+     wear the floating-sheet chrome. */
+  const shellTabs = [...phoneTabs, { path: '/more' }];
+  const phoneTab = phoneTabIndex(location.pathname, activeThread, shellTabs, shellTabs.length - 1);
   const tabbed = phoneTab >= 0 && Boolean(account.data);
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
@@ -311,8 +284,6 @@ export default function Workspace() {
       <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
         <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
       </AppShell.Main>
-      {mobile && tabbed && <PhoneTabBar tabs={allPhoneTabs} phoneTab={phoneTab} activeThread={activeThread}
-        pathname={location.pathname} search={location.search} drawerOpened={drawerOpened} />}
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
         account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
       <BootOverlay pending={account.isPending}

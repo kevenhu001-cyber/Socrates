@@ -47,25 +47,7 @@
   display: flex;
 }
 
-.pinBadge {
-  position: absolute;
-  inset-block-start: 10px;
-  inset-inline-end: 10px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--sc-active, rgb(127 127 127 / 24%));
-  color: var(--sc-dimmed);
-}
 
-.hint {
-  margin: clamp(1.25rem, 4vh, 2.5rem) 0 0;
-  color: var(--sc-faint, var(--sc-dimmed));
-  font-size: .8rem;
-  text-align: center;
-}
 
 .searchDock {
   margin-block-start: auto;

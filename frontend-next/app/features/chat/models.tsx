@@ -138,11 +138,11 @@ export function useModels() {
   };
 }
 
-export function ChatModeSwitch({ className }: { className?: string }) {
+export function ChatModeSwitch({ className, block = true }: { className?: string; block?: boolean }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const setMode = useChatOptions((state) => state.setMode);
-  return <SegmentedControl size="md" pill block className={className} value={mode}
+  return <SegmentedControl size="md" pill block={block} className={className} value={mode}
     onChange={setMode} aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
     <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
     <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>

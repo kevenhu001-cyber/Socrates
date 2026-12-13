@@ -140,16 +140,11 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   if (mobile) {
     if (!mobileHeaderSlot) return null;
     if (!session && modeLocked) return null;
-    /* Home chrome: incognito toggle beside the drawer button, the chat/tutor
-       switch centered, voice mode at the right edge — the same order the
-       phone client's new-chat bar uses. */
-    if (!session) return createPortal(<>
-      <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })} aria-pressed={incognito}
-        onClick={() => useIncognito.getState().setIncognito(!incognito)}>
-        <IncognitoIcon size={20} />
-      </IconButton>
-      {!modeLocked && <ChatModeSwitch className={styles.homeMode} />}
-    </>, mobileHeaderSlot);
+    /* Home chrome: the chat/tutor switch centered, voice mode at the right
+       edge — the same layout the phone client's new-chat bar uses. */
+    if (!session) return createPortal(
+      !modeLocked ? <ChatModeSwitch className={styles.homeMode} block={false} /> : <></>,
+      mobileHeaderSlot);
     /* Thread chrome: compose pencil joins the drawer button on the left;
        the centered title is flanked by the overflow menu and share. */
     return createPortal(<>
