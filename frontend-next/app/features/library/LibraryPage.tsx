@@ -13,6 +13,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
+import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EllipsisIcon, FileSpreadsheetIcon, FileTextIcon,
@@ -261,6 +262,8 @@ export default function LibraryPage() {
   const [tab, setTab] = useState<Category | 'recommended'>('recommended');
   const [templatesVisible, setTemplatesVisible] = useState(true);
   const [browseOpen, setBrowseOpen] = useState(false);
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const createIntent = useCreateIntent();
   const [draft, setDraft] = useState<Template | null>(null);
   const templates = libraryTemplates(t);
   const structuredTemplates = studioTemplates(t);
@@ -494,7 +497,11 @@ export default function LibraryPage() {
             if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
           }}>
             {(fileProps) => (
-              <Menu position="bottom-end" withinPortal>
+              <Menu position="bottom-end" withinPortal opened={createIntent.requested || createMenuOpen}
+                onChange={(opened) => {
+                  setCreateMenuOpen(opened);
+                  if (!opened) createIntent.clear();
+                }}>
                 <Menu.Target>
                   <Button color="primary" pill size="lg" loading={(uploadMutation.isPending && !draft) || isStudioPending}>
                     <PlusIcon size={17} />{createLabel}

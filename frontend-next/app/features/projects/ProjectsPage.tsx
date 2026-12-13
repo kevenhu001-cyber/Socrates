@@ -22,6 +22,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams, type ShouldRevalidateFunction } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
+import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon, ArrowLeftIcon, ChatIcon, EllipsisIcon, NewChatIcon, PencilIcon, PlusIcon, ProjectsIcon, SearchIcon, TrashIcon,
@@ -329,6 +330,8 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   const t = useLanguage();
   const rawProjectId = projectIdProp ?? params.projectId ?? searchParams.get('projectId') ?? null;
   const projectId = rawProjectId ? rawProjectId : null;
+  const createIntent = useCreateIntent();
+  const creatingFromSidebar = !projectId && createIntent.requested;
 
   const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -376,6 +379,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
   function closeForm() {
     setFormOpen(false);
     setEditing(null);
+    createIntent.clear();
   }
 
   return (
@@ -506,7 +510,8 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
         )}
       </Stack>
 
-      <ProjectFormModal opened={formOpen} project={editing} t={t} onClose={closeForm} />
+      <ProjectFormModal opened={formOpen || creatingFromSidebar}
+        project={creatingFromSidebar ? null : editing} t={t} onClose={closeForm} />
 
       <Modal
         opened={Boolean(deleteTarget)}

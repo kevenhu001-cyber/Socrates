@@ -12,7 +12,6 @@ import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, u
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
-import { BrandMark } from '../../ui/BrandMark';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
@@ -110,9 +109,6 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
       : t({ en: 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
-    {mobile && <span className={styles.homeWatermark} aria-hidden>
-      <BrandMark size={168} className={styles.homeWatermarkSpin} />
-    </span>}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
   </div>;
 }
@@ -740,14 +736,14 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   useEffect(() => {
     const rootEl = root.current;
     const mirror = mirrorRef.current;
-    if (!rootEl || !mirror) return undefined;
+    if (mobile || !rootEl || !mirror) return undefined;
     const measure = () => {
       const controls = [styles.addControl, styles.composerOptions, styles.sendControl,
         ...(inlineApp ? [styles.composerContext] : [])]
         .map((cls) => rootEl.getElementsByClassName(cls)[0]?.clientWidth ?? 0)
         .reduce((total, width) => total + width, 0);
       /* Leave room for padding, grid gaps and rounding slack. */
-      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - (mobile ? 48 : inlineApp ? 38 : 33))}px`;
+      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - (inlineApp ? 38 : 33))}px`;
       /* A trailing zero-width space keeps a final newline visible to the wrap. */
       mirror.textContent = draft + '​';
       setMultiline(mirror.scrollHeight > 30);
@@ -821,7 +817,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
       data-inline-app={inlineApp || undefined}
-      data-stacked={(!inlineApp && contextCount > 0) || multiline || undefined}
+      data-stacked={!mobile && ((!inlineApp && contextCount > 0) || multiline) || undefined}
       data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
       data-editing={(mobile && editing) || undefined} data-draft={draft.length > 0 || undefined}
       onBlur={(event) => {
@@ -841,7 +837,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
+        <ComposerPrimitive.Input {...slash.inputProps} minRows={mobile && !followUp ? 2 : 1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}

@@ -179,41 +179,6 @@
   min-width: 0;
 }
 
-/* Faint brand watermark behind the empty-state greeting. The wrapper
-   centres it; the mark itself turns very slowly and breathes in scale —
-   two independent transform properties so the motions compose instead of
-   overriding each other. */
-.homeWatermark {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--sc-text);
-  opacity: .05;
-  pointer-events: none;
-  user-select: none;
-}
-:global([data-mantine-color-scheme='light']) .homeWatermark { opacity: .04; }
-.homeGreeting > .homeTitle { position: relative; z-index: 1; }
-.homeWatermarkSpin {
-  rotate: 0deg;
-  scale: 1;
-  animation:
-    watermark-orbit 48s linear infinite,
-    watermark-breathe 9s ease-in-out infinite alternate;
-}
-@keyframes watermark-orbit {
-  to { rotate: 1turn; }
-}
-@keyframes watermark-breathe {
-  to { scale: 1.09; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .homeWatermarkSpin { animation: none; }
-}
-@media (forced-colors: active) {
-  .homeWatermark { display: none; }
-}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle { animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both; }
 }
@@ -760,7 +725,6 @@
   line-height: 1.4;
 }
 .effortSlider.effortSlider { margin-inline: 8px; height: 30px; }
-.modelSettingsPanel[data-mobile] .effortSlider { height: var(--sc-control-touch); }
 .effortSlider :global(.mantine-Slider-trackContainer) { height: 100%; }
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
 .effortSlider :global(.mantine-Slider-mark) { width: 4px; height: 4px; margin: 2px; border: none; opacity: .55; }
@@ -776,6 +740,40 @@
   .effortSlider :global(.mantine-Slider-bar) { transition: width 260ms cubic-bezier(.2, .72, .3, 1); }
   .effortSlider :global(.mantine-Slider-thumb[data-dragging]) { scale: 1.17; transition: scale 100ms var(--sc-ease-out); }
   .effortSlider:has(:global(.mantine-Slider-thumb[data-dragging])) :global(.mantine-Slider-bar) { transition: none; }
+}
+/* Keep the thumb centers on the true drag limits. The mobile rail is
+   twice Mantine's horizontal inset, not twice its tappable width. */
+.modelSettingsPanel[data-effort] {
+  --picker-blue: #0085ff;
+  padding: 0;
+}
+:global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .modelSettingsPanel[data-effort] {
+  --picker-surface: #2e2e2e;
+  --picker-edge: #515151;
+  color: #eee;
+}
+.modelSettingsPanel[data-effort] .modelSettingsSection {
+  gap: 0;
+  padding: 0 11px;
+}
+.modelSettingsPanel[data-effort] .pickerStep {
+  justify-content: center;
+  gap: 2px;
+  font-size: 1rem;
+}
+.modelSettingsPanel[data-effort] .pickerStep > span { font-weight: var(--sc-weight-medium); }
+.modelSettingsPanel[data-effort] .effortSlider {
+  height: var(--sc-control-touch);
+  margin: 0;
+}
+.modelSettingsPanel[data-effort] :global(.mantine-Slider-track) { height: calc(2 * var(--slider-size)); }
+.modelSettingsPanel[data-effort] :global(.mantine-Slider-mark) {
+  margin: 10px 4px;
+  opacity: .28;
+  background: var(--sc-text);
+}
+.modelSettingsPanel[data-effort] :global(.mantine-Slider-thumb) {
+  border: 2px solid var(--sc-action);
 }
 .speedSwitch {
   margin-inline: .375rem;
@@ -802,9 +800,6 @@
   font-size: .9375rem;
 }
 .modelManageRow svg { flex: none; }
-@container compose (max-width: 22rem) {
-  .mobileSettingsTrigger > span { padding-inline: .4rem; }
-}
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
@@ -1668,6 +1663,14 @@
 
 @media (max-width: 47.999em) {
   .threadHeader { display: none; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
+    --sc-phone-chat: #000;
+    --sc-phone-editor: #1c1c1c;
+    --sc-phone-editor-edge: #292929;
+    --sc-composer-focus: #3c3c3c;
+    --sc-composer-action: #3065c7;
+    --sc-on-composer-action: white;
+  }
   .thread {
     --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
     --sc-canvas: var(--sc-phone-chat);
@@ -1709,24 +1712,37 @@
     --segmented-control-background: var(--sc-phone-track, var(--sc-group));
     --segmented-control-thumb-background: var(--sc-phone-editor, var(--sc-panel));
     --segmented-control-thumb-shadow: none;
+    --segmented-control-gutter: 0px;
     margin: 4px auto;
     flex: 0 1 12rem;
+    overflow: visible;
     min-width: 0;
     height: 36px;
     padding: 0;
     white-space: nowrap;
   }
-  .homeMode :is([role='radio']) { flex: 1; font-weight: 500; }
+  .homeMode.homeMode [role='radio'] {
+    flex: 1;
+    padding-inline: 0;
+    margin-block: -4px;
+    font-weight: 500;
+    font-size: .875rem;
+  }
   .homeMode.homeMode [role='radio'][data-state='off'] { color: var(--sc-dimmed); }
-  .homeMode.homeMode button { font-size: .875rem; }
-  .homeMode.homeMode [role="radio"]:first-of-type { flex-grow: 1.2; }
+  .homeMode.homeMode [role='radio']:first-of-type { flex-grow: 1.2; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .homeMode {
+    --segmented-control-background: #141414;
+    --segmented-control-thumb-background: #1c1c1c;
+    --sc-dimmed: #c1c1c1;
+    --sc-text: #fff;
+  }
   .thread:has(.composerIconButton[aria-expanded="true"]) .homeGreeting { visibility: hidden; }
   .voiceShortcut { display: flex; }
   .voiceShortcut button {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background: #3065c7 content-box;
+    background: var(--sc-composer-action) content-box;
     color: white;
     padding: 4px;
   }
@@ -1805,7 +1821,6 @@
   .message[data-author='user'] { max-width: 78%; }
   .activity { margin-block: 0; }
   .activityToggle, .waiting { min-height: var(--sc-control-touch); }
-  /* Keep the same editor mounted as the one-line pill expands above the tools. */
   /* Phone composer: the input always owns its row above the control row —
      the shape never depends on focus, so the caret never jumps. */
   .composer {
@@ -1816,7 +1831,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0;
     padding: 3px;
-    border-radius: 28px;
+    border-radius: 26px;
   }
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: 0 2px 8px rgb(0 0 0 / 8%);
@@ -1847,8 +1862,9 @@
     min-height: 35px;
     padding-top: 4px;
   }
-  .composer .input textarea, .composer[data-stacked] .input textarea {
-    padding: 0 11px;
+  .footer[data-empty] .input { padding-block: 11px 12px; }
+  .composer .input textarea {
+    padding: 0 14px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
     overflow-y: auto;
     white-space: pre-wrap;
@@ -1869,10 +1885,8 @@
   .composerContext > button { max-width: 100%; }
   :is(.composer[data-many-contexts], .composer[data-has-context]) .composerContext { padding-inline-start: .125rem; }
   .composer .formatButton { display: none; }
-  /* The band sits over the input track while collapsed — clicks must fall
-     through to the field except on the controls themselves. */
   .composerOptions {
-    gap: 12px;
+    gap: 4px;
     flex-wrap: nowrap;
     overflow: visible;
   }
@@ -1903,15 +1917,21 @@
     --color-text-primary-solid: var(--sc-on-composer-action);
   }
   .mobileSettingsTrigger {
+    min-width: 60px;
     max-width: min(10rem, 36vw);
-    min-width: 0;
+    justify-content: center;
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .mobileSettingsTrigger > span {
+    justify-content: center;
     min-height: 36px;
-    padding-inline: .5rem;
-    overflow: hidden;
-    font-size: 1rem;
+    min-width: 0;
+    padding-inline: 12px;
+    color: inherit;
+  }
+  .mobileSettingsTrigger[aria-expanded='true'] > span {
+    padding-inline: 14px;
+    background: var(--sc-phone-control);
     color: inherit;
   }
   .footer[data-empty] { padding-block: 0 max(1.5rem, env(safe-area-inset-bottom)); }

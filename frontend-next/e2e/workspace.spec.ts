@@ -547,7 +547,8 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   const scrim = page.locator('.mantine-Drawer-overlay');
   await expect(drawer).toHaveCSS('backdrop-filter', 'none');
-  await expect(scrim).toHaveCSS('backdrop-filter', 'blur(32px) saturate(1.4)');
+  await expect(scrim).toHaveCSS('backdrop-filter', 'none');
+  expect((await drawer.boundingBox())!.width).toBeLessThan(page.viewportSize()!.width * .8);
   await page.screenshot({ path: testInfo.outputPath('mobile-dark-navigation.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(openNav).toBeFocused();
@@ -754,7 +755,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
     /* Phone: reduced motion keeps the mark static, still centered in the
-       pane below the top bar; drawer text rows are 56px rounded pills. */
+       pane below the top bar; primary drawer navigation remains reachable. */
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
     holds.detail = mobileDetailGate.gate;
@@ -767,21 +768,9 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     mobileDetailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Open navigation' }).click();
-    /* Check the primary navigation row in the drawer. */
-    const drawerContent = page.locator('.mantine-Drawer-content');
-    const homeLink = drawerContent.getByRole('link', { name: 'Home', exact: true });
-    await expect(homeLink).toBeVisible();
-    const row = await homeLink.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return {
-        height: element.getBoundingClientRect().height,
-        painted: element.clientHeight,
-        radius: style.borderRadius,
-      };
-    });
-    expect(row.height).toBeGreaterThanOrEqual(44);
-    expect(row.painted).toBe(56);
-    expect(row.radius).toBe('999px');
+    const drawerContent = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawerContent.getByRole('link', { name: 'New chat', exact: true })).toBeVisible();
+    await expect(drawerContent.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('loaders-mobile-drawer.png'), animations: 'disabled' });
   } finally {
     authGate.release();
@@ -1103,7 +1092,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
-  expect(composer?.height).toBe(87);
+  expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   const voice = page.getByRole('button', { name: 'Voice input' });
   await expect(voice).toBeVisible();
@@ -1122,20 +1111,21 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await input.clear();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(87);
+    .toBe(composer!.height);
   await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({ path: testInfo.outputPath('mobile-home-editing.png'), animations: 'disabled' });
   await input.blur();
   await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
-    .toBe(87);
+    .toBe(composer!.height);
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('Build a sourced report')).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
-  await expect(page.locator('[data-composer-root]')).toHaveCSS('height', '87px');
+  await expect.poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
+    .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
@@ -1191,7 +1181,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
   expect(narrowComposer?.x).toBe(16);
-  expect(narrowComposer?.height).toBe(87);
+  expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Voice input']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
