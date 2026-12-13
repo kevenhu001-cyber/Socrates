@@ -481,7 +481,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
             dismissButton = { SocratesTextButton(onClick = { pendingDraftChange = null }) { Text("保留草稿") } })
     }
     if (find) SocratesSheet(onDismissRequest = { find = false }) {
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
             SocratesField(findQuery, { findQuery = it }, label = { Text("搜索当前会话") }, modifier = Modifier.fillMaxWidth())
             val matches = ui.messages.filter { findQuery.isNotBlank() && it.content.contains(findQuery, true) }
             Text(if (findQuery.isBlank()) "输入关键词" else "找到 ${matches.size} 条消息")

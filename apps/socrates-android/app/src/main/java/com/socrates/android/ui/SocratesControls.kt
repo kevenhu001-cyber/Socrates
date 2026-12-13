@@ -376,7 +376,9 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
     val (visible, dismiss) = rememberOverlayDismissal(onDismissRequest)
     Dialog(dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets), contentAlignment = Alignment.BottomCenter) {
+        // Sheets own their IME avoidance once. Without this, opening a picker while the
+        // composer keyboard is visible leaves the bottom sheet underneath the keyboard.
+        Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss))
             AnimatedVisibility(visible,
                 enter = slideInVertically(SocratesMotion.enter(180)) { it } + fadeIn(SocratesMotion.enter(180)),

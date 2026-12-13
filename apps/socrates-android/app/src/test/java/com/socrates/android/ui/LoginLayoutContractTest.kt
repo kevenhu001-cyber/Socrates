@@ -84,6 +84,6 @@ class LoginLayoutContractTest {
         assertTrue(app.contains("Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets))"))
         assertTrue(source("NativeSidebarSurface.kt").contains("windowInsetsPadding(AppSafeInsets)"))
         assertTrue(app.contains("AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)"))
-        assertTrue(source("SocratesControls.kt").contains("windowInsetsPadding(AppSafeInsets), contentAlignment = Alignment.BottomCenter"))
+        assertTrue(source("SocratesControls.kt").contains("windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter"))
     }
 }
