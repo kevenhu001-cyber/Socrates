@@ -129,3 +129,56 @@
   .rowDetails { gap: .75rem; min-height: 64px; }
   .mark { flex-basis: var(--sc-control); height: var(--sc-control); background: transparent; }
 }
+
+/* Connector detail sheet — reference layout: bright mark tile beside the
+   name, an inverted connect pill, then hairline-separated sections. */
+.detailSheet { padding-block-start: 0; }
+
+.detail { display: flex; flex-direction: column; gap: 1.25rem; }
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: .875rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--sc-line-soft);
+}
+
+.detailMark {
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+}
+.detailMark img { width: 1.875rem; height: 1.875rem; }
+
+.detailHeadText { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+
+.connectPill { flex: none; }
+
+.detailSection { display: flex; flex-direction: column; gap: .5rem; }
+.detailHeading { font-size: 1rem; }
+
+.promptList { display: flex; flex-direction: column; }
+.promptRow {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding-block: .8rem;
+  border-block-end: 1px solid var(--sc-line-soft);
+  text-align: start;
+}
+.promptRow:first-child { border-block-start: 1px solid var(--sc-line-soft); }
+.promptRow:hover .promptText { color: var(--sc-text); }
+.promptText { flex: 1; min-width: 0; font-size: .9375rem; color: var(--sc-dimmed); }
+.promptArrow { flex: none; color: var(--sc-dimmed); }
+
+.privacyRow {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  color: var(--sc-dimmed);
+}
+.privacyRow > svg { flex: none; margin-block-start: .2rem; }

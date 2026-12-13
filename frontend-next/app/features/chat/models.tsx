@@ -296,7 +296,7 @@ export function MobileModelControls() {
           if (!opened) setShowModels(false);
           setOpened(!opened);
         }}>
-        <span><span className={styles.mobileSettingsValue}>{model?.label ?? 'Socrates'} · {label}</span><ChevronDownIcon size={14} /></span>
+        <span><span className={styles.mobileSettingsValue}>{label}</span><ChevronDownIcon size={14} /></span>
       </UnstyledButton>
     </Popover.Target>
     <Popover.Dropdown className={styles.mobileSettingsPopover} data-composer-popup>

@@ -7,11 +7,9 @@ import {
   Alert,
   Badge,
   Button,
-  Divider,
   Group,
   Menu,
   Modal,
-  Paper,
   Skeleton,
   Stack,
   Text,
@@ -22,10 +20,10 @@ import {
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useOutletContext, useSearchParams } from 'react-router';
+import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, EllipsisIcon, GearIcon, InfoIcon, LinkIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, UnlinkIcon } from '../../ui/icons';
+import { AlertIcon, ArrowUpRightIcon, EllipsisIcon, GearIcon, InfoIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, SecurityIcon, UnlinkIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { connectorMark, connectorMarkIsMono } from './connectorMarks';
 import {
@@ -129,6 +127,7 @@ export default function PluginsPage() {
   const queryClient = useQueryClient();
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
   const mobile = useMediaQuery('(max-width: 47.999em)');
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnConnectorId = searchParams.get('connector');
   const [tab, setTab] = useState<PluginsTab>('all');
@@ -496,165 +495,28 @@ export default function PluginsPage() {
           connectMutation.reset();
           setSelectedId(null);
         }}
-        title={selectedConnector?.name ?? t({ en: 'Plugin', zh: '插件' })}
+        aria-label={selectedConnector?.name ?? t({ en: 'Plugin', zh: '插件' })}
         centered
         size="lg"
+        classNames={{ body: styles.detailSheet }}
       >
-        {selectedConnector ? (
-          <Stack gap="md">
-            <Text size="sm" c="dimmed">
-              {selectedConnector.description ||
-                t({ en: 'No description provided.', zh: '未提供描述。' })}
-            </Text>
-            <Group gap="xs">
-              {connectionBadge(selectedConnector, t) ? (
-                <Badge variant="light" color={connectionBadge(selectedConnector, t)?.color}>
-                  {connectionBadge(selectedConnector, t)?.label}
-                </Badge>
-              ) : null}
-              <Badge variant="light" color="gray">
-                {authMethodLabel(selectedConnector, t)}
-              </Badge>
-            </Group>
-
-            <Divider />
-
-            <Stack gap="xs">
-              <Text fw={600}>{t({ en: 'Connection', zh: '连接' })}</Text>
-              {hasConnection(selectedConnector) ? (
-                <Stack gap={4}>
-                  <Text size="sm">
-                    {t({ en: 'Status', zh: '状态' })}:{' '}
-                    {connectionBadge(selectedConnector, t)?.label ??
-                      selectedConnector.connection?.status}
-                  </Text>
-                  {connectorAccount(selectedConnector) ? (
-                    <Text size="sm">
-                      {t({ en: 'Account', zh: '账户' })}: {connectorAccount(selectedConnector)}
-                    </Text>
-                  ) : null}
-                  <Text size="sm">
-                    {t({ en: 'Updated', zh: '更新时间' })}:{' '}
-                    {formatConnectionDate(selectedConnector.connection?.updatedAt, t)}
-                  </Text>
-                  {selectedConnector.connection?.lastError ? (
-                    <Alert color="red" icon={<AlertIcon size={18} />}>
-                      {selectedConnector.connection.lastError}
-                    </Alert>
-                  ) : null}
-                </Stack>
-              ) : (
-                <Text size="sm" c="dimmed">
-                  {t({ en: 'Not connected yet.', zh: '尚未连接。' })}
-                </Text>
-              )}
-              <Text size="sm" c="dimmed">
-                {authMethodDescription(selectedConnector, t)}
-              </Text>
-            </Stack>
-
-            {selectedConnector.capabilities?.length ? (
-              <Stack gap="xs">
-                <Text fw={600}>{t({ en: 'Capabilities', zh: '能力' })}</Text>
-                <Group gap="xs">
-                  {selectedConnector.capabilities.map((capability) => (
-                    <Badge key={capability} variant="light" color="gray">
-                      {capability}
-                    </Badge>
-                  ))}
-                </Group>
-              </Stack>
-            ) : null}
-
-            <Stack gap="xs">
-              <Text fw={600}>{t({ en: 'Chat actions', zh: '聊天操作' })}</Text>
-              {selectedConnector.chatActions?.length ? (
-                <Stack gap="xs">
-                  {selectedConnector.chatActions.map((action) => (
-                    <Paper key={action.name} withBorder radius="sm" p="xs">
-                      <Text size="sm" fw={500}>
-                        {actionTitle(action.name)}
-                      </Text>
-                      <Text size="sm" c="dimmed">
-                        {action.description}
-                      </Text>
-                    </Paper>
-                  ))}
-                </Stack>
-              ) : (
-                <Text size="sm" c="dimmed">
-                  {t({
-                    en: 'No chat actions are registered for this app.',
-                    zh: '此应用暂未注册可在聊天中使用的操作。',
-                  })}
-                </Text>
-              )}
-            </Stack>
-
-            {connectMutation.isError ? (
-              <Alert color="red" icon={<AlertIcon size={18} />}>
-                {readableError(connectMutation.error, t)}
-              </Alert>
-            ) : null}
-
-            <Group justify="flex-end" gap="sm" wrap="wrap">
-              <Button
-                variant="default"
-                onClick={() => {
-                  connectMutation.reset();
-                  setSelectedId(null);
-                }}
-              >
-                {t({ en: 'Close', zh: '关闭' })}
-              </Button>
-              {hasConnection(selectedConnector) ? (
-                <Button
-                  variant="light"
-                  leftSection={<ReloadIcon size={16} />}
-                  loading={
-                    statusMutation.isPending && statusMutation.variables === selectedConnector.id
-                  }
-                  onClick={() => refresh(selectedConnector)}
-                >
-                  {t({ en: 'Refresh status', zh: '刷新状态' })}
-                </Button>
-              ) : null}
-              {canConnect(selectedConnector) &&
-              !isConnected(selectedConnector) &&
-              !isAwaitingAuthorization(selectedConnector) ? (
-                <Button
-                  leftSection={<LinkIcon size={16} />}
-                  onClick={() => startConnect(selectedConnector)}
-                >
-                  {isRecoverableStatus(selectedConnector.connection?.status)
-                    ? t({ en: 'Reconnect', zh: '重新连接' })
-                    : t({ en: 'Connect', zh: '连接' })}
-                </Button>
-              ) : null}
-              {!canConnect(selectedConnector) && !hasConnection(selectedConnector) ? (
-                <Text size="sm" c="dimmed">
-                  {t({
-                    en: 'Connector service is not configured on this server.',
-                    zh: '此服务器尚未配置连接器服务。',
-                  })}
-                </Text>
-              ) : null}
-              {hasConnection(selectedConnector) ? (
-                <Button
-                  variant="light"
-                  color="red"
-                  leftSection={<UnlinkIcon size={16} />}
-                  onClick={() => {
-                    disconnectMutation.reset();
-                    setDisconnectTarget(selectedConnector);
-                  }}
-                >
-                  {t({ en: 'Disconnect', zh: '断开连接' })}
-                </Button>
-              ) : null}
-            </Group>
-          </Stack>
-        ) : null}
+        {selectedConnector ? <ConnectorDetail
+          connector={selectedConnector}
+          connectable={canConnect(selectedConnector)}
+          connectError={connectMutation.isError ? readableError(connectMutation.error, t) : null}
+          refreshing={statusMutation.isPending && statusMutation.variables === selectedConnector.id}
+          onConnect={() => startConnect(selectedConnector)}
+          onRefresh={() => refresh(selectedConnector)}
+          onDisconnect={() => {
+            disconnectMutation.reset();
+            setDisconnectTarget(selectedConnector);
+          }}
+          onPrompt={(prompt) => {
+            setSelectedId(null);
+            navigate('/', { state: { composePrompt: prompt } });
+          }}
+          t={t}
+        /> : null}
       </Modal>
 
       <Modal
@@ -768,4 +630,107 @@ export default function PluginsPage() {
       </Modal>
     </div>
   );
+}
+
+/* Reference sheet: mark tile + name + one-liner + inverted connect pill,
+   then 关于 / 试着这样问 / 隐私与权限 sections with hairline prompts. */
+function ConnectorDetail({ connector, connectable, connectError, refreshing, onConnect, onRefresh, onDisconnect, onPrompt, t }: Readonly<{
+  connector: Connector;
+  connectable: boolean;
+  connectError: string | null;
+  refreshing: boolean;
+  onConnect: () => void;
+  onRefresh: () => void;
+  onDisconnect: () => void;
+  onPrompt: (prompt: string) => void;
+  t: Translate;
+}>) {
+  const mark = connectorMark(connector.service || connector.id);
+  const mono = mark && connectorMarkIsMono(connector.service || connector.id);
+  const connected = hasConnection(connector);
+  const showConnect = connectable && !isConnected(connector) && !isAwaitingAuthorization(connector);
+  const badge = connectionBadge(connector, t);
+  return <div className={styles.detail}>
+    <div className={styles.detailHead}>
+      <span className={`${styles.mark} ${styles.detailMark}`} data-mono={mono || undefined} aria-hidden>
+        {mark ? <img src={mark} width={30} height={30} loading="lazy" alt="" /> : connectorInitial(connector)}
+      </span>
+      <span className={styles.detailHeadText}>
+        <Text fw={600} size="lg" lh={1.3}>{connector.name}</Text>
+        <Text size="sm" c="dimmed" lineClamp={1}>{connector.description || authMethodLabel(connector, t)}</Text>
+      </span>
+      {showConnect ? (
+        <SdkButton color="primary" pill className={styles.connectPill} onClick={onConnect}>
+          {isRecoverableStatus(connector.connection?.status)
+            ? t({ en: 'Reconnect', zh: '重新连接' })
+            : t({ en: 'Connect', zh: '连接' })}
+        </SdkButton>
+      ) : connected && badge ? (
+        <Badge variant="light" color={badge.color} size="lg" radius="xl">{badge.label}</Badge>
+      ) : null}
+    </div>
+
+    <section className={styles.detailSection} aria-label={t({ en: 'About', zh: '关于' })}>
+      <Text fw={600} className={styles.detailHeading}>{t({ en: 'About', zh: '关于' })}</Text>
+      <Text size="sm">{connector.description || t({ en: 'No description provided.', zh: '未提供描述。' })}</Text>
+      {connector.capabilities?.length ? (
+        <Text size="sm" c="dimmed">{connector.capabilities.join(' · ')}</Text>
+      ) : null}
+    </section>
+
+    {connector.chatActions?.length ? (
+      <section className={styles.detailSection} aria-label={t({ en: 'Try asking', zh: '试着这样问' })}>
+        <Text fw={600} className={styles.detailHeading}>{t({ en: 'Try asking', zh: '试着这样问' })}</Text>
+        <div className={styles.promptList} role="list">
+          {connector.chatActions.map((action) => (
+            <UnstyledButton key={action.name} role="listitem" className={styles.promptRow}
+              onClick={() => onPrompt(action.description || actionTitle(action.name))}>
+              <span className={styles.promptText}>{action.description || actionTitle(action.name)}</span>
+              <ArrowUpRightIcon size={16} className={styles.promptArrow} aria-hidden />
+            </UnstyledButton>
+          ))}
+        </div>
+      </section>
+    ) : null}
+
+    <section className={styles.detailSection} aria-label={t({ en: 'Privacy and permissions', zh: '隐私与权限' })}>
+      <Text fw={600} className={styles.detailHeading}>{t({ en: 'Privacy and permissions', zh: '隐私与权限' })}</Text>
+      <div className={styles.privacyRow}>
+        <SecurityIcon size={16} aria-hidden />
+        <Text size="sm" c="dimmed">{authMethodDescription(connector, t)}</Text>
+      </div>
+      {connected ? (
+        <Stack gap={4}>
+          {connectorAccount(connector) && (
+            <Text size="sm">{t({ en: 'Account', zh: '账户' })}: {connectorAccount(connector)}</Text>
+          )}
+          <Text size="sm" c="dimmed">
+            {t({ en: 'Updated', zh: '更新时间' })}: {formatConnectionDate(connector.connection?.updatedAt, t)}
+          </Text>
+          {connector.connection?.lastError && (
+            <Alert color="red" icon={<AlertIcon size={18} />}>{connector.connection.lastError}</Alert>
+          )}
+        </Stack>
+      ) : null}
+    </section>
+
+    {connectError ? <Alert color="red" icon={<AlertIcon size={18} />}>{connectError}</Alert> : null}
+
+    {connected ? (
+      <Group gap="sm" wrap="wrap">
+        <Button variant="light" size="compact-sm" leftSection={<ReloadIcon size={16} />}
+          loading={refreshing} onClick={onRefresh}>
+          {t({ en: 'Refresh status', zh: '刷新状态' })}
+        </Button>
+        <Button variant="light" color="red" size="compact-sm" leftSection={<UnlinkIcon size={16} />}
+          onClick={onDisconnect}>
+          {t({ en: 'Disconnect', zh: '断开连接' })}
+        </Button>
+      </Group>
+    ) : !connectable ? (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'Connector service is not configured on this server.', zh: '此服务器尚未配置连接器服务。' })}
+      </Text>
+    ) : null}
+  </div>;
 }

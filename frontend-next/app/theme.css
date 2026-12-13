@@ -160,6 +160,9 @@
 :root[data-mantine-color-scheme='light'] {
   --sc-bubble: #f3f3f3;
   --sc-chart-primary: #1874cc;
+  /* ChatGPT mobile parity: the user's own bubble and the voice-mode circle
+     share one saturated blue against both surfaces. */
+  --sc-accent-blue: #1e5cd9;
   /* Phone chrome in light: the stage behind the white sheet needs a real
      gray step (white-on-white reads flat), cards/indicators on the sheet
      take the soft gray, and header wells pop white like raised buttons —
@@ -181,6 +184,7 @@
 :root[data-mantine-color-scheme='dark'] {
   --sc-bubble: #303030;
   --sc-chart-primary: #60b5ff;
+  --sc-accent-blue: #2f6fdd;
   --sc-code: #0a0a0a;
   --sc-group: #212121;
   --sc-avatar: #1fc7a8;

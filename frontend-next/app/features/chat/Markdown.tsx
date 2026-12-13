@@ -19,6 +19,7 @@ import { remarkVerifiedCitations, type CitationPart } from './citations';
 import { mathLabelSource } from './viz/latex';
 import { mathText } from './mathText';
 import { MATH_HINT, preloadKatexPlugins } from './mathHint';
+import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
 
@@ -133,7 +134,19 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
   return <div className={styles.tableScroll}><table>{children}</table></div>;
 }
 
-const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable };
+/* Verified citation chips carry the site mark ahead of the domain label,
+   like the phone client's source pill. Ordinary links pass straight through. */
+function CitationAnchor({ className, href, children, ...rest }: ComponentPropsWithoutRef<'a'> & { node?: unknown }) {
+  delete rest.node;
+  const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
+  const favicon = citation && href ? faviconUrlOf(href) : null;
+  return <a className={className} href={href} {...rest}>
+    {favicon && <img className={styles.citationFavicon} src={favicon} alt="" loading="lazy" decoding="async" />}
+    {children}
+  </a>;
+}
+
+const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor };
 const plainMarkdownComponents = { table: MarkdownTable };
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: RehypePlugins = [];

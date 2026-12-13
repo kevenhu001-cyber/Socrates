@@ -120,6 +120,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   setFindButton: (node: HTMLButtonElement | null) => void;
 }>) {
   const t = useLanguage();
+  const navigate = useNavigate();
   const incognito = useIncognito((state) => state.on);
   const showShare = useContext(ShareConversationContext);
   const mobileHeaderSlot = useOutletContext<WorkspaceOutletContext | undefined>()?.mobileHeaderSlot;
@@ -139,12 +140,22 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   if (mobile) {
     if (!mobileHeaderSlot) return null;
     if (!session && modeLocked) return null;
-    if (!session) return createPortal(
+    /* Home chrome: incognito toggle beside the drawer button, the chat/tutor
+       switch centered, voice mode at the right edge — the same order the
+       phone client's new-chat bar uses. */
+    if (!session) return createPortal(<>
       <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })} aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
-      </IconButton>, mobileHeaderSlot);
+      </IconButton>
+      {!modeLocked && <ChatModeSwitch className={styles.homeMode} />}
+    </>, mobileHeaderSlot);
+    /* Thread chrome: compose pencil joins the drawer button on the left;
+       the centered title is flanked by the overflow menu and share. */
     return createPortal(<>
+      <IconButton aria-label={newChatLabel} title={newChatLabel} onClick={() => navigate('/')}>
+        <NewChatIcon size={20} />
+      </IconButton>
       <Title order={1} className={styles.mobileThreadTitle}>
         <Suspense fallback={title}><RichBlock inline text={title} /></Suspense>
       </Title>
@@ -157,11 +168,13 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
         <Menu.Dropdown>
           <Menu.Label><Suspense fallback={title}><RichBlock inline text={title} /></Suspense></Menu.Label>
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
-          <Menu.Item leftSection={<NewChatIcon />} component={Link} to="/">{newChatLabel}</Menu.Item>
           <Menu.Item leftSection={<SearchIcon />} onClick={onFind}>{findLabel}</Menu.Item>
           {showShare && <Menu.Item leftSection={<ShareIcon />} onClick={showShare}>{shareLabel}</Menu.Item>}
         </Menu.Dropdown>
       </Menu>
+      {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
+        <ShareIcon size={20} />
+      </IconButton>}
     </>, mobileHeaderSlot);
   }
   return <header className={styles.threadHeader} data-chat-header>
@@ -823,7 +836,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </Popover>
         </>}
         {mobile && <MobileModelControls />}
-        <DictationButton header={mobile ? headerSlot : null} composer={root} />
+        <DictationButton header={mobile && !followUp ? headerSlot : null} composer={root} />
       </div>
       <div className={styles.sendControl}>
         <AuiIf condition={(state) => state.thread.isRunning}>

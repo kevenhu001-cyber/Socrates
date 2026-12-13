@@ -945,7 +945,10 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const bar = { className: styles.bottom, 'data-turn-actions': true };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
-    {text && !history && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
+    {text && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
+    {!assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
+      <ShareIcon size={20} data-no-autosize />
+    </Button>}
     {assistant && !incognito && <>
       <Button {...turnAction} aria-label={up} title={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
         onClick={() => rating.vote('up')}><ThumbsUpIcon size={20} data-no-autosize /></Button>
@@ -957,7 +960,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     {assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
       <ShareIcon size={20} data-no-autosize />
     </Button>}
-    {!assistant && !touch && <ActionBarPrimitive.Edit asChild>
+    {!assistant && <ActionBarPrimitive.Edit asChild>
       <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={20} data-no-autosize /></Button>
     </ActionBarPrimitive.Edit>}
     {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
@@ -1077,10 +1080,39 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
   </Stack>;
 }
 
+/* A centered divider stamps the turn's time over the first user message of
+   a group — same day shows the clock, older groups get the date with it. */
+function formatDividerTime(value: Date, locale: string, yesterday: string): string {
+  const now = new Date();
+  const sameDay = value.toDateString() === now.toDateString();
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(now.getDate() - 1);
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value);
+  if (sameDay) return time;
+  if (value.toDateString() === yesterdayDate.toDateString()) return `${yesterday} ${time}`;
+  return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
+}
+
 function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const t = useLanguage();
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
+  /* First message of the thread, or the first turn after an hour of quiet —
+     mirroring the phone client's centered group stamps. */
+  const divider = useAuiState((state) => {
+    if (state.message.role !== 'user') return '';
+    const created = state.message.createdAt;
+    if (!created) return '';
+    const rows = state.thread.messages;
+    const index = rows.findIndex((row) => row.id === state.message.id);
+    if (index < 0) return '';
+    if (index === 0) return created;
+    const previous = rows[index - 1]!.createdAt;
+    if (!previous) return created;
+    const gap = created.getTime() - previous.getTime();
+    const newDay = created.toDateString() !== previous.toDateString();
+    return gap >= 60 * 60_000 || newDay ? created : '';
+  });
   const pending = useAuiState((state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()));
   const id = useAuiState((state) => state.message.id);
   const fresh = useContext(FreshMessagesContext).has(id);
@@ -1094,6 +1126,9 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   });
   return (
     <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
+      {divider && <div className={styles.dayDivider}><time dateTime={divider.toISOString()}>
+        {formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), t({ en: 'Yesterday', zh: '昨天' }))}
+      </time></div>}
       <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
       <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />

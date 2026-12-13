@@ -397,5 +397,13 @@ export function DictationButton({ header, composer }: Readonly<{
       onClick={toggle}>
       {glyph}
     </Button>
+    {/* Phone parity: while the draft is empty, a blue voice-mode circle
+        fills the send slot; the draft/running CSS rules hide it again. */}
+    <button type="button" className={styles.voiceCircle}
+      aria-pressed={phase !== 'idle'}
+      aria-label={phase === 'idle' ? t({ en: 'Voice input', zh: '语音听写' }) : label}
+      title={t({ en: 'Voice input', zh: '语音听写' })} onClick={toggle}>
+      <VoiceIcon size={20} data-no-autosize />
+    </button>
   </>;
 }

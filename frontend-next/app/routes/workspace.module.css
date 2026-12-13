@@ -895,27 +895,30 @@ html[data-show-grid='true'] .main {
     background: linear-gradient(var(--sc-phone-chat), transparent);
     pointer-events: none;
   }
+  /* Reference parity: on the home/chat canvas the chrome floats as plain
+     icons — no pill well behind the controls. */
   .shell[data-phone-chat] .header :is(.chromeButton, .headerSlot) {
     pointer-events: auto;
     color: var(--sc-text);
-    background: var(--sc-phone-control);
-    box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+    background: transparent;
+    box-shadow: none;
     border-radius: var(--sc-radius-pill);
   }
   .shell[data-phone-chat] .headerSlot {
-    flex: none;
-    height: 44px;
-    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    gap: 4px;
   }
   .shell[data-phone-chat] .headerSlot:empty { display: none; }
   .shell[data-phone-chat] .headerSlot button {
     width: 44px;
     height: 44px;
+    flex: none;
     color: inherit;
     border-radius: 50%;
   }
   .shell[data-phone-chat] .headerSlot button svg { width: 24px; height: 24px; }
-  .shell[data-phone-chat] .headerSlot button[data-voice] { order: -1; }
   .shell[data-phone-chat] .headerSlot button[aria-pressed='true'] { color: var(--sc-accent); }
   .shell[data-tabbed] .header .chromeButton:active {
     background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);
