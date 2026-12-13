@@ -395,6 +395,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         var turnId = initialTurnId
         var lastSequence = 0
         var recoveredReasoningLength = 0
+        val emittedToolResults = mutableMapOf<String, String>()
         var terminalFailure: String? = null
         repeat(90) {
             if (streamCancelGeneration.get() != cancelGeneration) return true
@@ -455,7 +456,15 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
                         val call = calls.optJSONObject(index) ?: continue
                         val result = JSONObject(call.toString())
                         if (!result.has("ok")) result.put("ok", !result.optBoolean("isError"))
-                        onActivity(ChatActivity("tool_result", result))
+                        // A running turn is polled once per second. Only a changed checkpoint is a new
+                        // tool result; otherwise the activity strip would repeatedly jump back to
+                        // "整理工具结果" even though no new work happened.
+                        val resultId = result.optString("id").ifBlank { result.optString("toolCallId") }.ifBlank { "index-$index" }
+                        val fingerprint = result.toString()
+                        if (emittedToolResults[resultId] != fingerprint) {
+                            emittedToolResults[resultId] = fingerprint
+                            onActivity(ChatActivity("tool_result", result))
+                        }
                     }
                 }
                 turn.optJSONObject("turnRuntime")?.let { runtime ->
