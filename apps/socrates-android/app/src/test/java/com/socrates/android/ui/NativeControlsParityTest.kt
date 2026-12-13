@@ -101,7 +101,10 @@ class NativeControlsParityTest {
         assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.Ink"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
-        assertTrue(app.contains("centered = !expanded"))
+        assertTrue(app.contains("alignmentBias = -expansion.value"))
+        assertTrue(app.contains("val collapsedInputWidth = (width - attach.width - actions.width).coerceAtLeast(0)"))
+        assertTrue(app.contains("val inputX = mixed(attach.width, 0)"))
+        assertTrue(app.contains("val inputY = mixed((collapsedHeight - input.height) / 2, 0)"))
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
         assertTrue(app.contains("widthIn(min = 48.dp).heightIn(min = 48.dp)"))
@@ -148,6 +151,11 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
         assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
+        assertTrue(app.contains("animateFloatAsState(if (expanded) 1f else 0f, SocratesMotion.enter(), label = \"composer expansion\")"))
+        assertTrue(app.contains("expandHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis))"))
+        assertTrue(app.contains("alpha = expansion.value"))
+        assertTrue(app.contains("focusManager.clearFocus()"))
+        assertTrue(app.contains("keyboard?.hide()"))
         assertTrue(app.contains("HapticFeedbackConstants.KEYBOARD_TAP"))
     }
 

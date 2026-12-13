@@ -28,6 +28,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -90,6 +91,7 @@ import com.socrates.android.data.publicReasoningDurationMs
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private tailrec fun dialogWindowFor(view: android.view.View, parent: android.view.ViewParent? = view.parent): android.view.Window? {
     if (view is DialogWindowProvider) return view.window
@@ -676,7 +678,14 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
     }
     val scope = rememberCoroutineScope()
     val edgeColor = MaterialTheme.colorScheme.background
-    Box(modifier.fillMaxWidth()) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    Box(modifier.fillMaxWidth().pointerInput(Unit) {
+        detectTapGestures(onTap = {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        })
+    }) {
         if (ui.messages.isEmpty()) {
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("chat-transcript"),
@@ -857,6 +866,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             onDraftChange(next)
         }
         val expanded = recording || editing || draft.isNotBlank() || ui.attachments.isNotEmpty() || reasoningOpen
+        val expansion = animateFloatAsState(if (expanded) 1f else 0f, SocratesMotion.enter(), label = "composer expansion")
         val dark = isSystemInDarkTheme()
         val composerBorder by animateColorAsState(
             if (editing) SocratesDesign.ComposerBorderFocus else SocratesDesign.ComposerBorder,
@@ -873,34 +883,39 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             tween(SocratesMotion.FastMillis, easing = CubicBezierEasing(.2f, .8f, .2f, 1f)),
             label = "composer focus shadow",
         )
-        val composerPaddingX by animateDpAsState(if (expanded) 6.dp else 2.dp, tween(SocratesMotion.FastMillis), label = "composer horizontal padding")
-        val composerPaddingY by animateDpAsState(if (expanded) 5.dp else 1.dp, tween(SocratesMotion.FastMillis), label = "composer vertical padding")
+        val composerPaddingX by animateDpAsState(if (expanded) 6.dp else 2.dp, SocratesMotion.enter(), label = "composer horizontal padding")
+        val composerPaddingY by animateDpAsState(if (expanded) 5.dp else 1.dp, SocratesMotion.enter(), label = "composer vertical padding")
         androidx.compose.ui.layout.Layout(
             modifier = Modifier.fillMaxWidth().then(hiddenEditor).layout { measurable, constraints ->
                 val editor = measurable.measure(constraints)
                 layout(editor.width, if (recording) 0 else editor.height) { editor.placeRelative(0, 0) }
             }.shadow(composerElevation, shape, clip = false).clip(shape).background(SocratesDesign.ComposerSurface).border(1.dp, composerBorder, shape)
-                .animateContentSize(SocratesMotion.enter())
                 .padding(horizontal = composerPaddingX, vertical = composerPaddingY),
             content = {
                 DraftField(input, ::updateInput,
                     if (ui.messages.isEmpty()) "询问 Socrates" else "回复 Socrates",
                     Modifier.fillMaxWidth().focusRequester(focusRequester)
                         .onFocusChanged { editing = it.isFocused }
-                        .padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 26.dp, max = 216.dp),
-                    centered = !expanded)
+                        .padding(horizontal = 8.dp, vertical = 4.dp).heightIn(min = 26.dp, max = 216.dp)
+                        .animateContentSize(SocratesMotion.enter(SocratesMotion.FastMillis)),
+                    alignmentBias = -expansion.value)
                 val ready = !recording && !ui.busy && !ui.streaming
                 SocratesIconButton(onClick = onAttach, enabled = ready, modifier = Modifier.size(48.dp)) {
                     ReferenceIcon(ReferenceGlyph.Plus, "添加附件")
                 }
                 val effort = when (ui.reasoningEffort) { "none" -> "关"; "low" -> "低"; "high" -> "高"; else -> "中" }
-                SocratesTextButton(onClick = onReasoning, enabled = ready,
-                    modifier = Modifier.width(112.dp).heightIn(min = 48.dp)
-                        .background(if (reasoningOpen) SocratesDesign.PillSelected else Color.Transparent, CircleShape)
-                        .semantics { contentDescription = "推理强度"; stateDescription = effort },
-                    contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Text("思考 · $effort", style = MaterialTheme.typography.bodyMedium,
-                        color = if (ready) SocratesDesign.Muted else SocratesDesign.Disabled, maxLines = 2)
+                Box(Modifier.graphicsLayer {
+                    alpha = expansion.value
+                    translationY = (1f - expansion.value) * 12f
+                }) {
+                    SocratesTextButton(onClick = onReasoning, enabled = ready,
+                        modifier = Modifier.width(112.dp).heightIn(min = 48.dp)
+                            .background(if (reasoningOpen) SocratesDesign.PillSelected else Color.Transparent, CircleShape)
+                            .semantics { contentDescription = "推理强度"; stateDescription = effort },
+                        contentPadding = PaddingValues(horizontal = 6.dp)) {
+                        Text("思考 · $effort", style = MaterialTheme.typography.bodyMedium,
+                            color = if (ready) SocratesDesign.Muted else SocratesDesign.Disabled, maxLines = 2)
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!input.selection.collapsed && ready) {
@@ -920,27 +935,29 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             val reasoning = measurables[2].measure(loose)
             val formatting = measurables[3].measure(loose)
             val actions = measurables[4].measure(loose)
-            if (!expanded) {
-                val inputWidth = (width - attach.width - actions.width).coerceAtLeast(0)
-                val input = measurables[0].measure(loose.copy(minWidth = inputWidth, maxWidth = inputWidth))
-                val height = maxOf(input.height, attach.height, actions.height)
-                layout(width, height) {
-                    attach.placeRelative(0, (height - attach.height) / 2)
-                    input.placeRelative(attach.width, (height - input.height) / 2)
-                    actions.placeRelative(width - actions.width, (height - actions.height) / 2)
-                }
-            } else {
-                val input = measurables[0].measure(loose.copy(minWidth = width, maxWidth = width))
-                val rowHeight = maxOf(attach.height, reasoning.height, actions.height)
-                val formattingHeight = if (formatting.width == 0) 0 else formatting.height
-                val height = input.height + formattingHeight + rowHeight
-                layout(width, height) {
-                    input.placeRelative(0, 0)
-                    if (formatting.width != 0) formatting.placeRelative(0, input.height)
-                    val rowY = input.height + formattingHeight
-                    attach.placeRelative(0, rowY + (rowHeight - attach.height) / 2)
-                    actions.placeRelative(width - actions.width, rowY + (rowHeight - actions.height) / 2)
-                    reasoning.placeRelative(width - actions.width - reasoning.width, rowY + (rowHeight - reasoning.height) / 2)
+            val morph = expansion.value
+            val collapsedInputWidth = (width - attach.width - actions.width).coerceAtLeast(0)
+            val inputWidth = (collapsedInputWidth + (width - collapsedInputWidth) * morph).roundToInt()
+            val input = measurables[0].measure(loose.copy(minWidth = inputWidth, maxWidth = inputWidth))
+            val formattingHeight = (if (formatting.width == 0) 0 else formatting.height) * morph
+            val rowHeight = maxOf(attach.height, reasoning.height, actions.height)
+            val collapsedHeight = maxOf(input.height, attach.height, actions.height)
+            val expandedHeight = input.height + formattingHeight.roundToInt() + rowHeight
+            val height = (collapsedHeight + (expandedHeight - collapsedHeight) * morph).roundToInt()
+            layout(width, height) {
+                fun mixed(start: Int, end: Int) = (start + (end - start) * morph).roundToInt()
+                val rowY = input.height + formattingHeight.roundToInt()
+                val inputX = mixed(attach.width, 0)
+                val inputY = mixed((collapsedHeight - input.height) / 2, 0)
+                val attachY = mixed((collapsedHeight - attach.height) / 2, rowY + (rowHeight - attach.height) / 2)
+                val actionsY = mixed((collapsedHeight - actions.height) / 2, rowY + (rowHeight - actions.height) / 2)
+                input.placeRelative(inputX, inputY)
+                attach.placeRelative(0, attachY)
+                actions.placeRelative(width - actions.width, actionsY)
+                if (morph > .01f && formatting.width != 0) formatting.placeRelative(0, input.height)
+                if (morph > .01f) {
+                    reasoning.placeRelative(width - actions.width - reasoning.width,
+                        mixed((collapsedHeight - reasoning.height) / 2, rowY + (rowHeight - reasoning.height) / 2))
                 }
             }
         }
@@ -981,9 +998,9 @@ internal fun ComposerActivityStrip(label: String, completedTools: Int) {
 }
 
 @Composable
-private fun DraftField(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, placeholder: String, modifier: Modifier, centered: Boolean = false) {
+private fun DraftField(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, placeholder: String, modifier: Modifier, alignmentBias: Float = -1f) {
     BasicTextField(value = value, onValueChange = onValue, textStyle = TextStyle(fontSize = 16.sp, lineHeight = 26.sp, color = SocratesDesign.Ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(SocratesDesign.Ink), modifier = modifier.semantics { contentDescription = "消息输入框" }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 8, visualTransformation = remember { MarkdownInputTransformation() }, decorationBox = { inner ->
-        Box(Modifier.fillMaxWidth(), contentAlignment = if (centered && value.text.isEmpty()) Alignment.Center else Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = if (value.text.isEmpty()) BiasAlignment(alignmentBias, 0f) else Alignment.CenterStart) {
             if (value.text.isEmpty()) Text(placeholder, fontSize = 16.sp, color = SocratesDesign.Placeholder)
             inner()
         }
@@ -1042,7 +1059,9 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
         ComposerAction.Record -> "语音输入"
         ComposerAction.Busy -> "正在处理"
     }
-    if (action == ComposerAction.Send) {
+    AnimatedVisibility(action == ComposerAction.Send,
+        enter = expandHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis)) + fadeIn(tween(SocratesMotion.FastMillis)),
+        exit = shrinkHorizontally(SocratesMotion.exit()) + fadeOut(tween(SocratesMotion.FastMillis))) {
         SocratesIconButton(onClick = onRecord, modifier = Modifier.size(48.dp)) {
             ReferenceIcon(ReferenceGlyph.Mic, "语音输入", Modifier.size(20.dp), SocratesDesign.Muted)
         }
