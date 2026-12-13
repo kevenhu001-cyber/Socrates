@@ -31,7 +31,7 @@ function publicUrl(value: string) {
   try {
     const url = new URL(value);
     if (url.protocol === 'https:' && !url.port && !url.username && !url.password) return url;
-  } catch { /* Reject malformed and non-HTTPS destinations alike. */ }
+  } catch { /* empty-catch: intentional — reject malformed and non-HTTPS destinations alike. */ }
   throw new BrowserError(400, 'HTTPS_REQUIRED');
 }
 
