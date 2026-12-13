@@ -64,6 +64,24 @@ choice, approved fallbacks stay in that file. Provider marks and data/educationa
 - For new design tokens, document the role and its consumers, and update the theme centrally.
   Content-specific artwork/chart colors and geometries are exceptions, not structural UI styles.
 
+### Token roles established during migration
+
+- Radius: compact controls and inline code use `--sc-radius-compact` (6px);
+  true circular geometry uses `--sc-radius-circle` (50%), not the pill radius.
+  Existing responsive/rem geometry stays responsive; avoid converting it to px.
+- Motion: press, loading reveal, content reveal, slider drag, source stagger and
+  recurring busy indicators have named roles in `app/theme.css`. They preserve
+  established timings and existing reduced-motion guards; startup recovery delays
+  and the reduced-motion nonzero sentinel are not ordinary animation tokens.
+- Document paper and media overlays have fixed content roles that intentionally
+  do not flip with appearance. Syntax and file-type accents remain scheme-aware.
+  Default-dark mobile drawer, editor and attachment roles remain scoped to their
+  original consumers; do not reuse these as a general palette.
+- Historical occurrences and remaining review items are recorded in
+  [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
+  Reduce the baseline only after a real implementation change; never simply
+  relocate decorative artwork into the global theme to improve the count.
+
 ## Product interaction contract
 
 Every new workflow needs meaningful entry, input/validation, loading, success, empty, error,

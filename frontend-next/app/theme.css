@@ -49,6 +49,8 @@
   --sc-control-small: 32px;
   --sc-control: 36px;
   --sc-control-touch: 44px;
+  --sc-radius-compact: 6px;
+  --sc-radius-circle: 50%;
   --sc-radius-row: 8px;
   --sc-radius-control: 10px;
   --sc-radius-panel: 12px;
@@ -65,6 +67,43 @@
   --sc-motion-reveal: 350ms;
   --sc-motion-dock: 340ms;
   --sc-motion-shimmer: 1.45s;
+  --sc-motion-press: 100ms;
+  --sc-motion-loading-in: 120ms;
+  --sc-motion-quick: 140ms;
+  --sc-motion-content-in: 200ms;
+  --sc-motion-slider: 260ms;
+  --sc-motion-source-stagger: 35ms;
+  --sc-motion-pending-sweep: 1.65s;
+  --sc-motion-activity-sheen: 2s;
+  --sc-motion-voice-spin: .8s;
+  --sc-motion-voice-pulse: 1.4s;
+  --sc-motion-activity-pulse: 1.6s;
+  --sc-motion-activity-delay: 240ms;
+  --sc-motion-pdf-sweep: 1.8s;
+  --sc-motion-brand-orbit: 2.6s;
+  --sc-motion-consent-out: 160ms;
+  --sc-ease-slider: cubic-bezier(.2, .72, .3, 1);
+
+  /* Fixed media and document ink are independent of app color scheme. */
+  --sc-paper: #fff;
+  --sc-paper-ink: #212121;
+  --sc-paper-edge: rgb(33 33 33 / 12%);
+  --sc-paper-grid: rgb(33 33 33 / 16%);
+  --sc-media-matte: #000;
+  --sc-on-saturated: #fff;
+  --sc-media-remove: rgb(0 0 0 / 64%);
+  --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
+  --sc-media-download: rgb(0 0 0 / 55%);
+  --sc-media-download-hover: rgb(0 0 0 / 75%);
+  --sc-shadow-menu-compact: 0 8px 24px rgb(0 0 0 / 14%);
+  --sc-shadow-picker: 0 10px 26px rgb(0 0 0 / 18%);
+  --sc-slider-thumb: #fff;
+  --sc-shadow-slider-thumb: 0 1px 4px rgb(0 0 0 / 24%);
+  --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
+  --sc-picker-accent: #0085ff;
+  --sc-file-video-ink: light-dark(#7d43cf, #ad74ff);
+  --sc-file-presentation-ink: light-dark(#b94923, #ef9269);
+  --sc-file-spreadsheet-ink: light-dark(#147d51, #5fd5a7);
   --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
   --sc-ease-panel: var(--sc-ease-out);
   --sc-ease-dock: cubic-bezier(.4, 0, .2, 1);
@@ -159,6 +198,10 @@
 :root[data-mantine-color-scheme='light'] {
   --sc-bubble: #f3f3f3;
   --sc-chart-primary: #1874cc;
+  --sc-code-keyword: #8839b3;
+  --sc-code-string: #176638;
+  --sc-code-number: #8a4708;
+  --sc-code-title: #005e9a;
   /* ChatGPT mobile parity: the user's own bubble and the voice-mode circle
      share one saturated blue against both surfaces. */
   --sc-accent-blue: #1e5cd9;
@@ -183,6 +226,13 @@
 :root[data-mantine-color-scheme='dark'] {
   --sc-bubble: #303030;
   --sc-chart-primary: #60b5ff;
+  --sc-code-keyword: #c5a3ff;
+  --sc-code-string: #82cf99;
+  --sc-code-number: #f4d784;
+  --sc-code-title: #f4d784;
+  --sc-code-variable: var(--sc-code-keyword);
+  --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
+  --sc-shadow-phone-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
   --sc-accent-blue: #2f6fdd;
   --sc-code: #0a0a0a;
   --sc-group: #212121;
@@ -207,6 +257,21 @@
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: #999;
   --sc-desktop-app: #98c5ee;
+  --sc-dark-inset-surface: #1c1c1c;
+  --sc-phone-stage-edge: #292929;
+  --sc-phone-input-focus: #3c3c3c;
+  --sc-phone-send: #3065c7;
+  --sc-phone-mode-track: #141414;
+  --sc-phone-mode-muted: #c1c1c1;
+  --sc-picker-edge: #515151;
+  --sc-picker-ink: #eee;
+  --sc-drawer-label: #b9b9b9;
+  --sc-drawer-selected: #1b1b1b;
+  --sc-drawer-selected-label: #ededed;
+  --sc-drawer-avatar: #a77bee;
+  --sc-sent-file-edge: #3d3d3d;
+  --sc-sent-file-bubble: #183e73;
+  --sc-sent-file-ink: #f5f8ff;
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: #2e2e2e;
@@ -217,7 +282,8 @@
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet is pure black like the stage behind it; depth comes from the
      raised cards and control wells, not from a gray fill. */
-  --sc-phone-sheet: #000;
+  --sc-phone-black-stage: #000;
+  --sc-phone-sheet: var(--sc-phone-black-stage);
   --sc-phone-control: #303030;
   --sc-phone-card: #202020;
   --sc-phone-drawer: #111;

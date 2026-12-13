@@ -12,7 +12,7 @@
 }
 
 .animated {
-  animation: brand-orbit 2.6s linear infinite;
+  animation: brand-orbit var(--sc-motion-brand-orbit) linear infinite;
   transform-origin: center;
 }
 
@@ -24,7 +24,7 @@
    mark; the delay is visual only and does not hold ready content. */
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .loading[data-delayed] {
-    animation: brand-loading-in 140ms var(--sc-ease-out) var(--sc-loading-delay) both;
+    animation: brand-loading-in var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay) both;
   }
   .loading[data-delayed] .animated {
     animation-delay: var(--sc-loading-delay);

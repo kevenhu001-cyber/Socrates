@@ -22,7 +22,7 @@
   place-items: center;
   inline-size: 36px;
   block-size: 36px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   flex: none;
   color: var(--sc-text);
 }

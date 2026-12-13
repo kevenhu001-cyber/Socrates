@@ -14,7 +14,7 @@
   display: grid;
   place-items: center;
   background: var(--mantine-color-body);
-  transition: opacity var(--sc-motion-standard, 240ms) var(--sc-ease-out, ease-out);
+  transition: opacity var(--sc-motion-standard) var(--sc-ease-out, ease-out);
 }
 .bootOverlay[data-leaving] {
   opacity: 0;
@@ -86,18 +86,18 @@ html[data-show-grid='true'] .main {
   flex: none;
   width: var(--sc-control-small);
   height: var(--sc-control-small);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
 }
 
 .rail {
-  background: var(--sc-sidebar, #fafafa);
+  background: var(--sc-sidebar);
   inset-block: 0;
   height: 100dvh;
   border: 0;
-  border-inline-end: 1px solid var(--sc-sidebar-line, #e5e5e5);
+  border-inline-end: 1px solid var(--sc-sidebar-line);
   /* Width is driven by the AppShell navbar prop (260px / 52px collapsed);
      animate the step so collapsing reads as the panel gliding shut. */
-  transition: width var(--sc-motion-standard, 220ms) var(--sc-ease-panel, ease-out);
+  transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
 
 /* The drawer is opaque. Only the middle scrolls; the wordmark and account
@@ -114,15 +114,15 @@ html[data-show-grid='true'] .main {
 }
 
 :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .drawer.drawer {
-  --sc-phone-drawer: #000;
+  --sc-phone-drawer: var(--sc-phone-black-stage);
   background: var(--sc-phone-drawer);
-  --sc-nav-text: #b9b9b9;
-  --sc-nav-active: #1b1b1b;
-  --sc-nav-active-text: #ededed;
-  --sc-sidebar-muted: #aaa;
-  --sc-avatar: #a77bee;
-  --sc-avatar-text: #fff;
-  border-color: #292929;
+  --sc-nav-text: var(--sc-drawer-label);
+  --sc-nav-active: var(--sc-drawer-selected);
+  --sc-nav-active-text: var(--sc-drawer-selected-label);
+  --sc-sidebar-muted: var(--sc-phone-muted);
+  --sc-avatar: var(--sc-drawer-avatar);
+  --sc-avatar-text: var(--sc-on-saturated);
+  border-color: var(--sc-phone-stage-edge);
 }
 
 .drawerBody.drawerBody {
@@ -140,7 +140,7 @@ html[data-show-grid='true'] .main {
   height: 100%;
   width: 100%;
   min-width: 0;
-  color: var(--sc-nav-text, rgb(0 0 0 / 90%));
+  color: var(--sc-nav-text);
   --sc-nav-outline-offset: -2px;
 }
 
@@ -185,7 +185,7 @@ html[data-show-grid='true'] .main {
 .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
   gap: 10px;
   padding-inline: 10px;
-  border-radius: 10px;
+  border-radius: var(--sc-radius-control);
 }
 
 /* Keep the same shell rhythm in the portalled side menu. */
@@ -197,14 +197,14 @@ html[data-show-grid='true'] .main {
   scrollbar-width: none;
   overscroll-behavior: contain;
   border: 1px solid var(--sc-line-soft);
-  border-radius: 16px;
+  border-radius: var(--sc-radius-menu);
   background: var(--sc-desktop-menu, var(--sc-float));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  box-shadow: var(--sc-shadow-menu-compact);
 }
 .sidebarMenu :global(.mantine-Menu-item) {
   min-height: 32px;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   font-size: .875rem;
   line-height: 1.3;
 }
@@ -246,7 +246,7 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   font-weight: 400;
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
 .navLink > svg,
@@ -256,7 +256,7 @@ html[data-show-grid='true'] .main {
   flex: none;
   stroke-width: 1.6;
   color: var(--sc-text);
-  transition: color var(--sc-motion-fast, 140ms) var(--sc-ease-out);
+  transition: color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .navLink:hover > svg,
 .newChat:hover > svg,
@@ -293,15 +293,15 @@ html[data-show-grid='true'] .main {
   flex-direction: column;
   gap: 1px;
 }
-.recentFilter { border-radius: 10px; }
+.recentFilter { border-radius: var(--sc-radius-control); }
 .recentFilter input { border-radius: inherit; }
 .recents .chromeButton {
   --button-ring-offset: -1px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
 }
 .recents .chromeButton::before,
 .recents .chromeButton::after {
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   will-change: auto;
 }
 
@@ -324,8 +324,8 @@ html[data-show-grid='true'] .main {
 .recentSkeleton span:nth-child(4) { width: 84%; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton {
-    animation: recent-loading-in 120ms var(--sc-ease-out) var(--sc-loading-delay) both,
-      recent-loading-pulse 1.65s ease-in-out calc(var(--sc-loading-delay) + 120ms) infinite;
+    animation: recent-loading-in var(--sc-motion-loading-in) var(--sc-ease-out) var(--sc-loading-delay) both,
+      recent-loading-pulse var(--sc-motion-pending-sweep) ease-in-out calc(var(--sc-loading-delay) + var(--sc-motion-loading-in)) infinite;
   }
 }
 @keyframes recent-loading-in {
@@ -357,7 +357,7 @@ html[data-show-grid='true'] .main {
   padding-inline: 8px;
   border: 0;
   background: transparent;
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
+  color: var(--sc-sidebar-muted);
   font: inherit;
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -386,7 +386,7 @@ html[data-show-grid='true'] .main {
   text-decoration: none;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
 .recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -402,7 +402,7 @@ html[data-show-grid='true'] .main {
   height: 33px;
   padding-inline: 4px;
   border: 1px solid var(--sc-focus);
-  border-radius: 6px;
+  border-radius: var(--sc-radius-compact);
   background: var(--sc-panel);
   color: var(--sc-text);
   font: inherit;
@@ -416,11 +416,11 @@ html[data-show-grid='true'] .main {
   flex: none;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
-  transition: opacity var(--sc-motion-fast, 140ms) ease-out;
+  border-radius: var(--sc-radius-circle);
+  transition: opacity var(--sc-motion-fast) ease-out;
 }
 .recentAction::before,
-.recentAction::after { border-radius: 50%; will-change: auto; }
+.recentAction::after { border-radius: var(--sc-radius-circle); will-change: auto; }
 
 .navFooter {
   display: flex;
@@ -449,7 +449,7 @@ html[data-show-grid='true'] .main {
   font-size: 0.875rem;
   line-height: 1.25rem;
   font-weight: 435;
-  transition: background-color var(--sc-motion-fast, 140ms) var(--sc-ease-out, ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
 .accountIdentity {
@@ -491,9 +491,9 @@ html[data-show-grid='true'] .main {
 .accountTier {
   flex: none;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   background: var(--sc-line-soft);
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
+  color: var(--sc-sidebar-muted);
   font-size: 0.6875rem;
   line-height: 1.2;
   text-transform: capitalize;
@@ -501,8 +501,8 @@ html[data-show-grid='true'] .main {
 
 .accountChevron {
   flex: none;
-  color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
-  transition: transform var(--sc-motion-fast, 140ms) ease-out;
+  color: var(--sc-sidebar-muted);
+  transition: transform var(--sc-motion-fast) ease-out;
 }
 
 .accountTrigger[aria-expanded='true'] .accountChevron {
@@ -514,16 +514,16 @@ html[data-show-grid='true'] .main {
   flex: none;
   width: var(--sc-control-small);
   height: var(--sc-control-small);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
 }
 
 /* The wordmark and recent list fold away in the compact rail. */
 .nav[data-collapsed] .brand { display: none; }
 .nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
 .nav[data-collapsed] .navHeaderActions { margin-inline: auto; }
-.nav[data-collapsed] .navHeaderActions .chromeButton { width: 36px; height: 36px; border-radius: 50%; }
+.nav[data-collapsed] .navHeaderActions .chromeButton { width: 36px; height: 36px; border-radius: var(--sc-radius-circle); }
 .nav[data-collapsed] .navHeaderActions .chromeButton::before,
-.nav[data-collapsed] .navHeaderActions .chromeButton::after { border-radius: 50%; }
+.nav[data-collapsed] .navHeaderActions .chromeButton::after { border-radius: var(--sc-radius-circle); }
 .nav[data-collapsed] .navRows { gap: 2px; padding: 4px 0 0; }
 .nav[data-collapsed] .navLink,
 .nav[data-collapsed] .newChat {
@@ -533,7 +533,7 @@ html[data-show-grid='true'] .main {
   padding: 0;
   gap: 0;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
 }
 .nav[data-collapsed] .navLink > span,
 .nav[data-collapsed] .newChat > span { display: none; }
@@ -607,7 +607,7 @@ html[data-show-grid='true'] .main {
 .paletteHit mark {
   padding: 0 1px;
   border-radius: 3px;
-  background: var(--sc-nav-active, #e5e5e5);
+  background: var(--sc-nav-active);
   color: inherit;
 }
 
@@ -712,7 +712,7 @@ html[data-show-grid='true'] .main {
   }
 
   .shell[data-reference-chrome] { --sc-topbar-height: 52px; }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell:has(.header[data-chat-header]) { --sc-phone-chat: #000; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell:has(.header[data-chat-header]) { --sc-phone-chat: var(--sc-phone-black-stage); }
   .shell[data-reference-chrome] .header,
   .header[data-chat-header] {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
@@ -728,7 +728,7 @@ html[data-show-grid='true'] .main {
     height: var(--sc-control-touch);
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
   }
 
   .header .chromeButton {
@@ -736,7 +736,7 @@ html[data-show-grid='true'] .main {
     height: var(--sc-control);
     min-width: var(--sc-control);
     min-height: var(--sc-control);
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
   }
 
   .nav {
@@ -774,7 +774,7 @@ html[data-show-grid='true'] .main {
     min-height: max(35px, 2.2em);
     padding-inline: 10px;
     gap: 6px;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
   }
   .phoneDirectory .navLink > svg {
     width: 20px;
@@ -784,7 +784,7 @@ html[data-show-grid='true'] .main {
   .libraryRow {
     display: flex;
     align-items: center;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
     padding-inline-end: 4px;
   }
   .libraryRow .navLink { flex: 1; }
@@ -819,7 +819,7 @@ html[data-show-grid='true'] .main {
     width: 28px;
     height: 36px;
     color: inherit;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
     text-decoration: none;
     opacity: 1;
   }
@@ -829,7 +829,7 @@ html[data-show-grid='true'] .main {
   }
   .recents .recentRow {
     min-height: 36px;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
     padding-inline-end: 4px;
   }
   .recentRow:has([aria-current='page'], [aria-expanded='true']) {
@@ -840,7 +840,7 @@ html[data-show-grid='true'] .main {
     padding-inline: 10px 4px;
     gap: 8px;
     min-height: max(36px, 2.2em);
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
   }
   .recents .recentLink > svg { flex: none; }
   .recents > .recentLink { flex: none; }
@@ -848,7 +848,7 @@ html[data-show-grid='true'] .main {
     display: flex;
     justify-content: flex-start;
     padding-inline: 10px;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
     min-height: 36px;
     color: var(--sc-sidebar-muted);
     font-size: .875rem;
@@ -867,7 +867,7 @@ html[data-show-grid='true'] .main {
   .navFooter .accountTrigger {
     min-height: 52px;
     padding-inline-start: 10px;
-    border-radius: 8px;
+    border-radius: var(--sc-radius-row);
   }
   .accountIdentity {
     flex-direction: column;
@@ -904,7 +904,7 @@ html[data-show-grid='true'] .main {
     padding-block-start: 0;
     margin-block-start: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
     background: var(--sc-phone-sheet);
-    border-radius: 28px 28px 0 0;
+    border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
   }
   .shell[data-tabbed] .main:has([data-phone-directory]) {
     background: var(--sc-phone-backdrop);
@@ -964,7 +964,7 @@ html[data-show-grid='true'] .main {
     height: 44px;
     flex: none;
     color: inherit;
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
   }
   .shell[data-phone-chat] .headerSlot > button svg { width: 20px; height: 20px; }
   .shell[data-phone-chat] .headerSlot > button[aria-pressed='true'] { color: var(--sc-accent); }

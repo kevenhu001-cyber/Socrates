@@ -21,7 +21,7 @@ svg.lucide {
   position: fixed;
   top: calc(50dvh + 1.75rem);
   padding: 0.75rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   color: var(--sc-text);
   font-size: 0.875rem;
   animation: sc-boot-reload 0s 12s backwards;
@@ -30,7 +30,7 @@ svg.lucide {
 
 .scSkeletonLine {
   display: block;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
 }
 .scSkeletonLine, .scSkeleton[data-visible][data-animate]::after {
   background: var(--sc-skeleton-image);
@@ -39,13 +39,13 @@ svg.lucide {
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scSkeletonGroup {
     opacity: 0;
-    animation: sc-skeleton-visible 100ms var(--sc-ease-out) 120ms forwards;
+    animation: sc-skeleton-visible var(--sc-motion-press) var(--sc-ease-out) var(--sc-motion-loading-in) forwards;
   }
   .scSkeletonLine,
   .scSkeleton[data-visible][data-animate]::after {
     animation: sc-skeleton-shimmer var(--sc-motion-shimmer) linear infinite;
   }
-  .scSkeletonGroup .scSkeletonLine { animation-delay: 120ms; }
+  .scSkeletonGroup .scSkeletonLine { animation-delay: var(--sc-motion-loading-in); }
 }
 @keyframes sc-skeleton-visible { to { opacity: 1; } }
 @keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
@@ -201,7 +201,7 @@ samp {
   width: min(360px, calc(100vw - 32px));
   padding: 14px;
   border: 1px solid var(--sc-line);
-  border-radius: 20px;
+  border-radius: var(--sc-radius-dialog);
   background: var(--sc-dialog);
   box-shadow: var(--sc-shadow-float);
   font-size: .875rem;
@@ -209,7 +209,7 @@ samp {
 }
 
 .cookieConsent[data-leaving] {
-  animation: cookie-consent-out 160ms ease-in both;
+  animation: cookie-consent-out var(--sc-motion-consent-out) ease-in both;
 }
 
 .cookieConsent > strong {
@@ -268,10 +268,10 @@ samp {
 .docx-body {
   box-sizing: border-box;
   padding: 1.5rem 1.25rem;
-  border: 1px solid rgb(33 33 33 / 12%);
+  border: 1px solid var(--sc-paper-edge);
   border-radius: 1rem;
-  background: #fff;
-  color: #212121;
+  background: var(--sc-paper);
+  color: var(--sc-paper-ink);
   font-size: 0.9375rem;
   line-height: 1.75;
   overflow-wrap: break-word;
@@ -320,13 +320,13 @@ samp {
 
 .docx-body th,
 .docx-body td {
-  border: 1px solid rgb(33 33 33 / 16%);
+  border: 1px solid var(--sc-paper-grid);
   padding: 0.3rem 0.6rem;
   text-align: left;
 }
 
 .docx-body a {
-  color: #212121;
+  color: var(--sc-paper-ink);
   text-decoration: underline;
 }
 
@@ -344,8 +344,8 @@ samp {
   overflow: hidden;
   border: 1px solid var(--sc-line, var(--mantine-color-gray-3));
   border-radius: 0.75rem;
-  background: #fff;
-  color: #212121;
+  background: var(--sc-paper);
+  color: var(--sc-paper-ink);
 }
 
 .pptx-shape {

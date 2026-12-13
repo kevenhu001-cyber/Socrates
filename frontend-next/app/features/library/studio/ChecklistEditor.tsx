@@ -1,12 +1,11 @@
 import { Menu, Modal } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Checkbox } from '@openai/apps-sdk-ui/components/Checkbox';
-import { ArrowUp, Notebook } from '@openai/apps-sdk-ui/components/Icon';
 import { useAutoGrowTextarea } from '@openai/apps-sdk-ui/hooks/useAutoGrowTextarea';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { IconButton } from '../../../ui/IconButton';
-import { ArrowDownIcon, EllipsisIcon, PlusIcon, TrashIcon } from '../../../ui/icons';
+import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon, NotebookIcon, PlusIcon, TrashIcon } from '../../../ui/icons';
 import type { ChecklistDocument, ChecklistItem } from './studioTypes';
 import styles from './ChecklistEditor.module.css';
 
@@ -42,7 +41,7 @@ function Actions({ name, up, down, moveRow, remove, group }: {
         </IconButton>
       </Menu.Target>
       <Menu.Dropdown>
-        {up && <Menu.Item leftSection={<ArrowUp width={16} height={16} />} onClick={() => moveRow(-1)}>
+        {up && <Menu.Item leftSection={<ArrowUpIcon size={16} />} onClick={() => moveRow(-1)}>
           {t({ en: 'Move up', zh: '上移' })}
         </Menu.Item>}
         {down && <Menu.Item leftSection={<ArrowDownIcon size={16} />} onClick={() => moveRow(1)}>
@@ -202,7 +201,7 @@ export default function ChecklistEditor({ value, onChange }: {
 
   return (
     <article className={styles.page}>
-      <Notebook aria-hidden className={styles.notebook} />
+      <NotebookIcon className={styles.notebook} />
       <Field className={styles.title} value={value.title} maxLength={255}
         aria-label={t({ en: 'Checklist title', zh: '清单标题' })} placeholder={t({ en: 'Untitled', zh: '未命名' })}
         onChange={e => onChange({ ...value, title: e.currentTarget.value })}

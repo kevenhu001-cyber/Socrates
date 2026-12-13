@@ -98,7 +98,7 @@
   padding: 2px 4px;
   margin-inline-start: -4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--sc-radius-compact);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
@@ -214,14 +214,14 @@
     flex: 1;
     min-height: 0;
     padding: 20px var(--sc-view-gutter) calc(20px + env(safe-area-inset-bottom));
-    border-radius: 28px 28px 0 0;
+    border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
     background: var(--sc-phone-sheet, var(--sc-canvas));
   }
   .page[data-phone-directory] .empty { flex: 1; min-height: 0; }
   .page[data-phone-directory] .emptyIcon {
     width: 48px;
     height: 48px;
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
     background: var(--sc-phone-control, var(--sc-soft));
   }
   /* Empty index keeps the create affordance floating above the sheet tail. */

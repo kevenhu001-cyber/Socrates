@@ -90,6 +90,17 @@ function readBaseline(text) {
   return result;
 }
 
+// Git pathspecs are relative to cwd unless --full-tree is supplied. CI runs
+// from frontend-next, but the baseline path is repository-relative.
+export function readPriorBaseline(ref, cwd = root) {
+  if (!/^[a-f0-9]{40}$/i.test(ref ?? '')) throw new Error('--base-ref must be a full Git SHA');
+  execFileSync('git', ['cat-file', '-e', ref + '^{commit}'], { cwd, stdio: 'ignore' });
+  const existing = execFileSync('git', ['ls-tree', '--full-tree', ref, '--', repoBaselinePath], { cwd, encoding: 'utf8' });
+  return existing.trim()
+    ? readBaseline(execFileSync('git', ['show', ref + ':' + repoBaselinePath], { cwd, encoding: 'utf8' }))
+    : null;
+}
+
 function main() {
   const actual = scan();
   // Snapshot is printed, never silently written. CI forbids additions to a prior baseline.
@@ -101,13 +112,8 @@ function main() {
   const failures = overages(actual, baseline);
   const index = process.argv.indexOf('--base-ref');
   if (index !== -1) {
-    const ref = process.argv[index + 1];
-    if (!/^[a-f0-9]{40}$/i.test(ref ?? '')) throw new Error('--base-ref must be a full Git SHA');
-    // A missing commit is an error, never an automatic baseline reset.
-    execFileSync('git', ['cat-file', '-e', ref + '^{commit}'], { cwd: root, stdio: 'ignore' });
-    const existing = execFileSync('git', ['ls-tree', ref, '--', repoBaselinePath], { cwd: root, encoding: 'utf8' });
-    if (existing.trim()) {
-      const prior = readBaseline(execFileSync('git', ['show', ref + ':' + repoBaselinePath], { cwd: root, encoding: 'utf8' }));
+    const prior = readPriorBaseline(process.argv[index + 1]);
+    if (prior !== null) {
       for (const failure of overages(baseline, prior))
         failures.push({ ...failure, key: ['baseline-increase', ...failure.key] });
     } else {

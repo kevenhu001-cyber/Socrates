@@ -3,12 +3,12 @@
   max-width: calc(100vw - 24px);
   max-height: min(28rem, 65dvh);
   overflow-y: auto;
-  border-radius: 16px;
+  border-radius: var(--sc-radius-menu);
   border-color: var(--sc-line-soft);
   background: var(--sc-float);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  box-shadow: var(--sc-shadow-menu-compact);
 }
-.outputItem:is(.outputItem) { min-height: 36px; border-radius: 8px; font-size: .875rem; }
+.outputItem:is(.outputItem) { min-height: 36px; border-radius: var(--sc-radius-row); font-size: .875rem; }
 .outputItem :global(.mantine-Menu-itemLabel) { min-width: 0; }
 .outputItem :global(.mantine-Menu-itemLabel) > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outputItem[data-hovered] { background: var(--sc-hover); }

@@ -118,7 +118,7 @@
   height: 28px;
   padding: 0;
   border: 1px solid var(--sc-line);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   background: none;
   cursor: pointer;
 }

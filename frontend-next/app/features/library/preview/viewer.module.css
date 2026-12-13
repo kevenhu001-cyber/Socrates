@@ -100,7 +100,7 @@
 .picture:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: -2px; }
 .media[data-kind="audio"] { display: grid; place-items: center; }
 .media audio { width: min(100%, 32rem); }
-.media video { background: #000; }
+.media video { background: var(--sc-media-matte); }
 .notice {
   display: flex;
   flex-direction: column;
@@ -118,7 +118,7 @@
 .document { display: flex; flex-direction: column; gap: .625rem; }
 .switch { flex: none; align-self: center; }
 .document small { text-align: center; color: var(--sc-dimmed); }
-.frame { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: 6px; background: white; }
+.frame { flex: 1; width: 100%; min-height: 0; border: 0; border-radius: var(--sc-radius-compact); background: white; }
 .text {
   flex: 1;
   overflow: auto;
@@ -142,7 +142,7 @@
   line-height: 1.75;
 }
 
-.office :global(.docx-body), .office :global(.pptx-slide) { border-radius: 6px; }
+.office :global(.docx-body), .office :global(.pptx-slide) { border-radius: var(--sc-radius-compact); }
 .office :global(.docx-body) { padding: clamp(1rem, 4vw, 2.5rem); overflow-x: auto; }
 .office :global(.doc-preview-xlsx) { height: 100%; }
 .office :global(.xlsx-tabs) { flex: none; overflow-x: auto; flex-wrap: nowrap; border: 0; padding: 0 0 .625rem; }
