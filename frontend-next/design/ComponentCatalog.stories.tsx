@@ -3,7 +3,9 @@ import { Stack, Group } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useState } from 'react';
 import { IconButton } from '../app/ui/IconButton';
-import { SearchIcon, CopyIcon } from '../app/ui/icons';
+import { ActionHint } from '../app/ui/ActionHint';
+import { MarkdownDownload, OutcomeHeading } from '../app/features/chat/Outcome';
+import { SearchIcon, CopyIcon, FileTextIcon } from '../app/ui/icons';
 import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySearch } from '../app/features/workspace/DirectoryFrame';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
@@ -36,3 +38,26 @@ function DirectoryStatesExample() {
 }
 
 export const DirectoryStates: Story = { render: () => <DirectoryStatesExample /> };
+
+
+export const ActionHints: Story = {
+  render: () => (
+    <Group>
+      <ActionHint label="Search conversations" side="bottom">
+        <IconButton aria-label="Search conversations"><SearchIcon /></IconButton>
+      </ActionHint>
+      <IconButton aria-label="Copy text" title="Copy text"><CopyIcon /></IconButton>
+    </Group>
+  ),
+};
+
+export const ResultHeading: Story = {
+  render: () => (
+    <Group wrap="nowrap">
+      <OutcomeHeading icon={FileTextIcon} title="新型电力系统：课程报告与复习计划">
+        Markdown · 4 KB
+      </OutcomeHeading>
+      <MarkdownDownload title="课程报告与复习计划" body="# 课程报告与复习计划" />
+    </Group>
+  ),
+};

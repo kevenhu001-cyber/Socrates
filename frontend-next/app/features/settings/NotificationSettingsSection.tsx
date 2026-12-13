@@ -137,6 +137,12 @@ export function NotificationSettingsSection() {
 
   const notificationsEnabled = Boolean(account.data && account.data.user.preferences.notifications !== false);
 
+  const saveNotifications = (enabled: boolean) => {
+    patchPreferences.mutate({ notifications: enabled }, {
+      onSuccess: () => { if (!enabled) void unsubscribePush(); },
+    });
+  };
+
   /* Already-granted permission + enabled preference: make sure this
      browser actually holds a subscription (idempotent per endpoint). */
   useEffect(() => {
@@ -207,9 +213,7 @@ export function NotificationSettingsSection() {
                   zh: '接收任务和账户通知。还需在浏览器中允许通知。',
                 })}>
                 <Switch id="settings-notifications" checked={notificationsEnabled} disabled={patchPreferences.isPending}
-                  onCheckedChange={(enabled) => patchPreferences.mutate({ notifications: enabled }, {
-                    onSuccess: () => { if (!enabled) void unsubscribePush(); },
-                  })} />
+                  onCheckedChange={saveNotifications} />
               </PreferenceRow>
               {pushKeyChecked && !pushKey && permission === 'granted' && (
                 <Text size="xs" c="dimmed">
@@ -229,13 +233,12 @@ export function NotificationSettingsSection() {
                   {t({ en: 'Push is unavailable in this browser context (a secure context is required).', zh: '此浏览器上下文不支持推送（需要安全上下文）。' })}
                 </Text>
               )}
-              <MutationStatus
-                isPending={patchPreferences.isPending}
-                isError={patchPreferences.isError}
-                isSuccess={patchPreferences.isSuccess}
-                error={patchPreferences.error}
-                savedLabel={t({ en: 'Notification preference saved.', zh: '通知偏好已保存。' })}
-              />
+              <MutationStatus {...patchPreferences}
+                onRetry={() => {
+                  const enabled = patchPreferences.variables?.notifications;
+                  if (enabled !== undefined) saveNotifications(enabled);
+                }}
+                savedLabel={t({ en: 'Notification preference saved.', zh: '通知偏好已保存。' })} />
             </Stack>
           ) : (
             <Text size="sm" c="dimmed">

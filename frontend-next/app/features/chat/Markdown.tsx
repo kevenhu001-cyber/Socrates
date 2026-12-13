@@ -6,7 +6,8 @@ import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMediaQuery } from '@mantine/hooks';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
 import hljs from 'highlight.js/lib/common';
 import powershell from 'highlight.js/lib/languages/powershell';
 import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
@@ -79,6 +80,7 @@ function CodeHeader({ language, code }: Readonly<{ language?: string; code: stri
   const t = useLanguage();
   const assistant = useAuiState((state) => state.message.role === 'assistant');
   const [expanded, modal] = useDisclosure(false);
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const { status, copy } = useCopyFeedback();
   if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language)))) return null;
   const label = copyLabelFor(status, t);
@@ -91,12 +93,19 @@ function CodeHeader({ language, code }: Readonly<{ language?: string; code: stri
         aria-label={expand} title={expand} onClick={modal.open}>
         <ExpandIcon size={16} />
       </IconButton>
-      <button type="button" className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
+      <IconButton compact className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
         <CopyStatusIcon size={16} />
-      </button>
+      </IconButton>
     </Group>
-    <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>
-    <Modal opened={expanded} onClose={modal.close} size="lg" title={language || t({ en: 'Code', zh: '代码' })}>
+    {!expanded && <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>}
+    <Modal opened={expanded} onClose={modal.close} size="lg" fullScreen={mobile}
+      title={language || t({ en: 'Code', zh: '代码' })} closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}>
+      <Group justify="flex-end" mb="sm">
+        <Button type="button" color="secondary" variant="soft" pill size="sm" onClick={() => void copy(code)}>
+          <CopyStatusIcon size={15} />{label}
+        </Button>
+        <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
+      </Group>
       <pre className={styles.expandedCode}><HighlightedCode language={language ?? ''} code={code} /></pre>
     </Modal>
   </div>;

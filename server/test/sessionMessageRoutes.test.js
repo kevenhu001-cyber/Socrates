@@ -323,6 +323,15 @@ test('feedback upserts on the owned message, rejects invalid ratings, and messag
     const rows = await f.db.select().from(feedback).where(eq(feedback.messageId, m.id));
     assert.equal(rows.length, 1);
     assert.equal(rows[0].rating, rating);
+    const detail = await f.request(`/api/v2/sessions/${s.id}?tail=1`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.body.messages[0].feedback, rating === 'none' ? null : rating);
+    assert.equal('reason' in detail.body.messages[0], false);
+    if (rating === 'down') {
+      const history = await f.request(`/api/v2/sessions/${s.id}/messages?limit=1`);
+      assert.equal(history.status, 200);
+      assert.equal(history.body.messages[0].feedback, 'down');
+    }
   }
   assert.equal(
     (await f.request(`/api/messages/${m.id}`, { method: 'DELETE', as: f.other })).status,

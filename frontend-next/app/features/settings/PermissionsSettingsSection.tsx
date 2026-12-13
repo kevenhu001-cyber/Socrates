@@ -12,8 +12,8 @@ import {
   Stack,
   Text,
   TextInput,
-  Tooltip,
 } from '@mantine/core';
+import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CopyIcon, KeyIcon, PlusIcon, TrashIcon } from '../../ui/icons';
 import { useLanguage, type Localized } from '../../lib/language';
@@ -306,22 +306,8 @@ export function PermissionsSettingsSection() {
   const [mintOpen, setMintOpen] = useState(false);
   const [created, setCreated] = useState<AgentKeyCreateResponse | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<AgentKeyRow | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const rows = keys.data?.keys ?? [];
-
-  const revoke = async () => {
-    if (!revokeTarget) return;
-    setActionError(null);
-    try {
-      await revokeKey.mutateAsync(revokeTarget.id);
-      setRevokeTarget(null);
-    } catch (error) {
-      setActionError(
-        readErrorMessage(error, t({ en: 'Could not revoke this key.', zh: '未能撤销此密钥。' })),
-      );
-    }
-  };
 
   return (
     <Stack gap="md">
@@ -343,12 +329,6 @@ export function PermissionsSettingsSection() {
         }
       >
         <Stack gap="md">
-          {actionError ? (
-            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
-              {actionError}
-            </Alert>
-          ) : null}
-
           {!account.isPending && !account.data ? (
             <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
               {t({
@@ -431,15 +411,15 @@ export function PermissionsSettingsSection() {
                           </Text>
                         </Stack>
                         {status === 'active' ? (
-                          <Tooltip label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
+                          <ActionHint label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
                             <IconButton compact
                               color="red"
                               aria-label={t({ en: 'Revoke key', zh: '撤销密钥' })}
-                              onClick={() => setRevokeTarget(key)}
+                              onClick={() => { revokeKey.reset(); setRevokeTarget(key); }}
                             >
                               <TrashIcon size={16} />
                             </IconButton>
-                          </Tooltip>
+                          </ActionHint>
                         ) : null}
                       </Group>
                     );
@@ -471,11 +451,18 @@ export function PermissionsSettingsSection() {
               zh: '任何使用此凭证的代理都会立即失去访问权限。',
             })}
           </Text>
+          {revokeKey.isError && (
+            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
+              {readErrorMessage(revokeKey.error, t({ en: 'Could not revoke this key.', zh: '未能撤销此密钥。' }))}
+            </Alert>
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setRevokeTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
-            <Button color="red" loading={revokeKey.isPending} onClick={() => void revoke()}>
+            <Button color="red" loading={revokeKey.isPending} onClick={() => {
+              if (revokeTarget) revokeKey.mutate(revokeTarget.id, { onSuccess: () => setRevokeTarget(null) });
+            }}>
               {t({ en: 'Revoke key', zh: '撤销密钥' })}
             </Button>
           </Group>

@@ -383,9 +383,91 @@
   color: var(--sc-dimmed);
   font-size: .75rem;
 }
-/* Header/exam model menu mirrors the composer panel: one dark surface with
-   plain, comfortably tall rows instead of the stock compact menu. */
-.modelMenu:is(.modelMenu),
+/* Keep the model, effort and speed surfaces on the same row grid. Only
+   the choices scroll: submenus can still extend outside the header menu. */
+.modelMenu:is(.modelMenu), .modelSettingsPanel:is(.modelSettingsPanel) {
+  --picker-row: var(--sc-control);
+  --picker-ink: var(--sc-desktop-ink, var(--sc-text));
+  --picker-muted: var(--sc-desktop-subtle, var(--sc-dimmed));
+  --picker-tint: color-mix(in srgb, var(--sc-text) 6%, transparent);
+  display: flex;
+  flex-direction: column;
+  max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
+  padding: 5px;
+  border-radius: var(--sc-radius-menu);
+  color: var(--picker-ink);
+  font-size: .875rem;
+}
+.modelMenu > :not(.modelChoices), .modelSettingsPanel > :not(.modelChoices) { flex: none; }
+.modelSettingsPanel, .modelChoices {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.modelSettingsPanel::-webkit-scrollbar, .modelChoices::-webkit-scrollbar { display: none; }
+.modelChoices {
+  min-block-size: var(--picker-row);
+  max-block-size: min(17rem, 40dvh);
+}
+.modelSearch input[type='search'] {
+  --menu-search-padding: 0px;
+  height: var(--picker-row);
+  margin-block: 0 4px;
+  border: none;
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-hover);
+  color: var(--picker-ink);
+  font-size: inherit;
+}
+.modelMenu :global(.mantine-Menu-item),
+.modelSettingsPanel :is(.modelOption, .pickerStep, .modelManageRow) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-block-size: var(--picker-row);
+  padding: 6px 9px;
+  border-radius: var(--sc-radius-control);
+  font-size: inherit;
+  line-height: 1.4;
+  text-align: start;
+  color: var(--picker-ink);
+}
+.modelMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
+.modelMenu :global(.mantine-Menu-itemIndicator) {
+  order: 1;
+  width: 16px;
+  height: 16px;
+  margin-inline: 8px 0;
+}
+.modelMenu :global(.mantine-Menu-divider) { margin-inline: 6px; border-color: var(--sc-line-soft); }
+.modelMenu [data-menu-item]:is([aria-current='true'], [aria-checked='true'], [aria-expanded='true']),
+.modelSettingsPanel .modelOption[aria-pressed='true'] { background: var(--picker-tint); }
+.modelMenu [data-menu-item]:is(:hover, :focus-visible, [data-menu-active]),
+.modelSettingsPanel :is(.pickerStep, .modelOption, .modelManageRow):is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
+}
+.modelIdentity, .pickerStep, .modelSettingsPanel .modelManageRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.modelIdentity { flex: 1; min-width: 0; }
+.modelIdentity .menuColumn, .pickerStep > span { flex: 1; min-width: 0; }
+.modelIdentity > :not(.menuColumn), .pickerStep > :is(svg, img) { flex: none; }
+.modelIdentity [role='img'] { display: inline-flex; color: var(--picker-muted); }
+.modelIdentity .menuColumnTitle, .pickerStep > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.modelMenu .modelManageRow, .modelSettingsPanel .modelManageRow,
+.modelMenu .menuColumnSub, .modelOption .menuColumnSub { color: var(--picker-muted); }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .modelMenu:is(.modelMenu), .modelSettingsPanel:is(.modelSettingsPanel) { --picker-row: var(--sc-control-touch); }
+  .modelSearch input[type='search'] { font-size: 1rem; }
+}
+
 .learningMenu:is(.learningMenu) {
   padding: 4px;
   background: var(--sc-desktop-menu, var(--sc-float));
@@ -393,21 +475,6 @@
   border-radius: 14px;
   box-shadow: 0 10px 26px rgb(0 0 0 / 18%);
 }
-.modelChoices {
-  max-block-size: min(17rem, 40dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-.modelMenu :global(.mantine-Menu-item) {
-  min-block-size: 34px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  font-size: .9375rem;
-}
-.modelMenu :global(.mantine-Menu-item[data-hovered]) { background: var(--sc-hover); }
-.modelMenu :global(.mantine-Menu-divider) { border-color: color-mix(in srgb, var(--sc-text) 9%, transparent); }
-.modelMenu .menuColumnSub, .modelOption .menuColumnSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
 .learningMenu {
   max-block-size: var(--tool-menu-available, calc(100dvh - 2rem));
   overflow-y: auto;
@@ -640,96 +707,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.modelSettingsPanel:is(.modelSettingsPanel) {
-  max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  border-radius: 16px;
-  color: var(--sc-desktop-ink, var(--sc-text));
-  --model-panel-font-size: .8125rem;
-  font-size: var(--model-panel-font-size);
-}
-.modelSettingsPanel[data-mobile] { --model-panel-font-size: .875rem; }
-.modelSettingsPanel:not([data-mobile]) {
-  display: flex;
-  flex-direction: column;
-}
-.modelSettingsPanel:not([data-mobile]) > :not(.modelChoices) { flex: none; }
-.modelSettingsPanel:not([data-mobile]) .modelChoices { min-height: 0; }
-.modelMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
-.modelMenu .menuColumnTitle, .modelOption .menuColumnTitle, .pickerStep > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 400;
-}
-.modelMenu .modelChoices :global(.mantine-Menu-item), .modelOption {
-  min-block-size: 28px;
-  padding: 5px 7px;
-  font-size: .8125rem;
-  line-height: 18px;
-  color: var(--sc-desktop-ink, var(--sc-text));
-}
-.modelOption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  inline-size: 100%;
-  border-radius: 10px;
-  text-align: start;
-}
-.modelOption svg, .pickerStep svg { flex: none; color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
-:is(.pickerStep, .modelOption, .modelManageRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
-.modelSettingsPanel:not([data-mobile]) .modelManageRow {
-  min-block-size: 32px;
-  font-size: inherit;
-}
-.modelSettingsPanel:not([data-mobile]) .modelSettingsSection { padding: 2px 1px 4px; }
-.modelSettingsPanel[data-mobile] :is(.pickerStep, .modelOption, .modelManageRow) {
-  min-block-size: var(--sc-control-touch);
-  font-size: inherit;
-}
-@media (pointer: coarse) {
-  .modelMenu .modelChoices :global(.mantine-Menu-item), .modelSettingsPanel .modelOption {
-    min-block-size: var(--sc-control-touch);
-  }
-}
-.pickerStep {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 30px;
-  padding-inline: 6px;
-  gap: 6px;
-  border-radius: 10px;
-  font-size: inherit;
-}
-.modelSettingsPanel[data-mobile] > .pickerStep { width: 100%; justify-content: flex-start; }
 .modelSettingsDivider {
   block-size: 1px;
   margin: 4px 6px;
-  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
+  background: var(--sc-line-soft);
 }
 .modelSettingsSection {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
-  padding: 6px 4px 8px;
+  padding-block: 2px 4px;
 }
 .modelSettingsHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .75rem;
-  padding-inline: .375rem;
+  padding-inline: 9px;
 }
 .modelSettingsLabel {
-  color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  font-size: inherit;
-  line-height: 1.4;
+  color: var(--picker-muted);
 }
 .effortSlider.effortSlider { margin-inline: 8px; height: 30px; }
 .effortSlider :global(.mantine-Slider-trackContainer) { height: 100%; }
@@ -750,63 +747,35 @@
 }
 /* Keep the thumb centers on the true drag limits. The mobile rail is
    twice Mantine's horizontal inset, not twice its tappable width. */
-.modelSettingsPanel[data-effort] {
-  --picker-blue: #0085ff;
-  padding: 0;
-}
-:global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .modelSettingsPanel[data-effort] {
-  --picker-surface: #2e2e2e;
-  --picker-edge: #515151;
-  color: #eee;
-}
-.modelSettingsPanel[data-effort] .modelSettingsSection {
-  gap: 0;
-  padding: 0 11px;
-}
-.modelSettingsPanel[data-effort] .pickerStep {
-  justify-content: center;
-  gap: 2px;
-  font-size: 1rem;
-}
-.modelSettingsPanel[data-effort] .pickerStep > span { font-weight: var(--sc-weight-medium); }
-.modelSettingsPanel[data-effort] .effortSlider {
+.modelSettingsPanel[data-mobile] .effortSlider {
   height: var(--sc-control-touch);
-  margin: 0;
+  margin-inline: 8px;
 }
-.modelSettingsPanel[data-effort] :global(.mantine-Slider-track) { height: calc(2 * var(--slider-size)); }
-.modelSettingsPanel[data-effort] :global(.mantine-Slider-mark) {
+.modelSettingsPanel[data-mobile] :global(.mantine-Slider-track) { height: calc(2 * var(--slider-size)); }
+.modelSettingsPanel[data-mobile] :global(.mantine-Slider-mark) {
   margin: 10px 4px;
   opacity: .28;
   background: var(--sc-text);
 }
-.modelSettingsPanel[data-effort] :global(.mantine-Slider-thumb) {
+.modelSettingsPanel[data-mobile] :global(.mantine-Slider-thumb) {
   border: 2px solid var(--sc-action);
 }
-.speedSwitch {
-  margin-inline: .375rem;
+.modelSettingsPanel .speedSwitch {
+  width: auto;
+  margin: 2px 6px;
+  --segmented-control-size: var(--picker-row);
   --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
   --segmented-control-thumb-background: var(--sc-desktop-edge, var(--sc-panel));
   --segmented-control-thumb-shadow: none;
 }
-.modelSettingsPanel .speedSwitch :is(button, [role='radio'], label, span) {
+.modelSettingsPanel .speedSwitch [role='radio'] {
   font-family: var(--sc-font-ui);
-  font-size: var(--model-panel-font-size);
+  font-size: .875rem;
   font-weight: var(--sc-weight-medium);
 }
-.modelSettingsPanel .modelOption, .modelSettingsPanel .modelManageRow { font-size: inherit; }
-.modelManageRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  inline-size: 100%;
-  min-block-size: 36px;
-  padding-inline: .625rem;
-  border-radius: 10px;
-  color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  font-size: .9375rem;
+@media (forced-colors: none) {
+  .modelSettingsPanel .speedSwitch [role='radio']:focus-visible { outline-color: transparent; }
 }
-.modelManageRow svg { flex: none; }
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
@@ -1509,7 +1478,13 @@
   --color-background-secondary-ghost-active: var(--sc-active);
 }
 .bottom button[aria-expanded='true'],
-.bottom button[aria-pressed='true'] { --color-text-secondary-ghost: var(--sc-text); }
+.bottom button[aria-pressed='true'] {
+  --color-text-secondary-ghost: var(--sc-text);
+  --color-text-secondary-ghost-hover: var(--sc-text);
+  --color-background-secondary-ghost-hover: var(--sc-active);
+}
+.feedbackError { flex: 1 0 100%; padding: 2px 8px; color: var(--mantine-color-red-text); font-size: .75rem; }
+.message[data-author='assistant'] .bottom[data-feedback-error] { flex-wrap: wrap; }
 .message[data-author='user'] .bottom { justify-content: end; padding-block: 6px 0; }
 
 @media (pointer: coarse) {
@@ -1520,7 +1495,7 @@
 @media (hover: hover) and (pointer: fine) {
   .message .bottom { opacity: 0; }
   .message:hover .bottom, .message:focus-within .bottom, .message .bottom[data-speaking],
-  .message .bottom:has([aria-expanded='true']),
+  .message .bottom:has([aria-expanded='true']), .message .bottom[data-feedback-error],
   .transcript > .message:last-child .bottom,
   .virtualRow[data-last] .message .bottom { opacity: 1; }
 }
@@ -1619,7 +1594,7 @@
     white-space: nowrap;
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
   }
-  .effortButton:is(:hover, [aria-expanded='true']) {
+  .effortButton:is(:hover, :focus-visible, [aria-expanded='true']) {
     background: var(--sc-desktop-edge, var(--sc-group));
   }
 
@@ -2034,8 +2009,7 @@
     padding-inline: 12px;
     color: inherit;
   }
-  .mobileSettingsTrigger[aria-expanded='true'] > span {
-    padding-inline: 14px;
+  .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-control);
     color: inherit;
   }

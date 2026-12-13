@@ -281,6 +281,7 @@ export interface SessionMessageDto {
   turnRuntime: unknown;
   attachments: unknown;
   toolCalls: unknown;
+  feedback?: 'up' | 'down' | null;
   agentRunId: string | null;
   editedAt: string | null;
   createdAt: string;

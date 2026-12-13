@@ -13,7 +13,7 @@ import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messag
 import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
-import { insertRow, rekeyRow, removeRow, type SessionsInfiniteData } from './sessionQueries';
+import { conversationQuery, insertRow, rekeyRow, removeRow, type SessionsInfiniteData } from './sessionQueries';
 
 type Pending = { turnId: string; assistantId: string };
 
@@ -840,6 +840,19 @@ export function useConversation({
     adapters: { attachments },
   });
 
+  const saveFeedback = useCallback(async (id: string, rating: 'up' | 'down' | 'none') => {
+    const conversationId = sessionId.current;
+    if (!conversationId || incognito) throw new Error('No saved conversation');
+    await api(`/api/v2/messages/${encodeURIComponent(id)}/feedback?sessionId=${encodeURIComponent(conversationId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ rating }),
+    });
+    const change = { feedback: rating === 'none' ? null : rating };
+    setMessages((rows) => patchMessages(rows, id, change));
+    queryClient.setQueryData<SessionDetail>(conversationQuery(userId, conversationId).queryKey,
+      (detail) => detail && { ...detail, messages: patchMessages(detail.messages, id, change) });
+  }, [incognito, queryClient, userId]);
+
   async function addLibraryFile(file: StoredAttachment) {
     const id = file.fileId || file.id;
     if (incognito) return false;
@@ -860,7 +873,7 @@ export function useConversation({
     runtime, visibleMessages, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
-    branchAt, deleteMessage,
+    branchAt, deleteMessage, saveFeedback,
   };
 }
 
