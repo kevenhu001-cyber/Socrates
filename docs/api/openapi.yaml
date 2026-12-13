@@ -4394,6 +4394,60 @@ paths:
       responses:
         '204': { description: Telemetry recorded }
 
+  /api/stt:
+    get:
+      tags: [voice]
+      operationId: probeSpeechTranscription
+      summary: Probe cloud speech-to-text provider availability
+      responses:
+        '200':
+          description: Transcription provider is available
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean, enum: [true] }
+        '401': { description: Authentication required }
+        '501': { description: Transcription provider not configured }
+    post:
+      tags: [voice]
+      operationId: transcribeSpeech
+      summary: Transcribe a short audio recording through the cloud speech-to-text proxy
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: Audio recording up to 20 MB; supported containers/codecs include webm, ogg, m4a, mp3, wav, aac, and flac
+                language:
+                  type: string
+                  description: Optional BCP-47 language hint; only the ISO-639-1 primary subtag is forwarded
+      responses:
+        '200':
+          description: Recognized transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text]
+                properties:
+                  text: { type: string }
+        '400': { description: Missing or unreadable audio upload }
+        '401': { description: Authentication required }
+        '413': { description: Recording exceeds the 20 MB limit }
+        '415': { description: Unsupported audio format }
+        '429': { description: Transcription provider rate limited }
+        '501': { description: Transcription provider not configured or has no transcription endpoint }
+        '502': { description: Transcription failed or returned no text }
+
   /api/tts:
     post:
       tags: [voice]
