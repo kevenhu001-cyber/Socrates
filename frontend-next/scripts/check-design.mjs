@@ -1,0 +1,128 @@
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import postcss from 'postcss';
+import ts from 'typescript';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const baselinePath = 'design/design-debt.baseline.json';
+const repoBaselinePath = 'frontend-next/' + baselinePath;
+const normalize = (value) => value.trim().replace(/\s+/g, ' ');
+const color = /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(|\b(?:oklch|oklab|lch|lab|hwb)\s*\(/i;
+const literalLength = /(?:^|[\s/,])(?:\d*\.)?\d+(?:px|rem|em|%)(?=$|[\s/,)])/i;
+const time = /(?:^|[\s,])(?:\d*\.)?\d+(?:ms|s)\b/i;
+const legacyIconSource = /^(?:lucide-react(?:\/|$)|@openai\/apps-sdk-ui\/components\/Icon(?:\/|$)|@(?:heroicons|tabler)\/|react-icons(?:\/|$))/;
+const owners = new Set(['app/theme.css', 'app/sdk-ui.css']);
+
+function walk(dir) {
+  return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+}
+function add(result, rule, path, detail) {
+  const key = JSON.stringify([rule, path, detail]);
+  result[key] = (result[key] ?? 0) + 1;
+}
+
+export function inspectCss(path, source, result = {}) {
+  if (owners.has(path)) return result;
+  postcss.parse(source, { from: path }).walkDecls((decl) => {
+    const prop = decl.prop.toLowerCase();
+    const value = normalize(decl.value);
+    // CSS url(#fragment) is not a color; strings and comments are not declarations.
+    const withoutUrls = value.replace(/url\([^)]*\)/gi, '');
+    const detail = prop + ': ' + value;
+    if (color.test(withoutUrls)) add(result, 'literal-color', path, detail);
+    if (/^border(?:-[a-z]+){0,3}-radius$/.test(prop) && literalLength.test(withoutUrls))
+      add(result, 'literal-radius', path, detail);
+    if (/^(?:transition|animation)(?:-duration|-delay)?$/.test(prop) && time.test(withoutUrls))
+      add(result, 'literal-motion', path, detail);
+    if (prop === 'transition' && /(?:^|,)\s*all(?:\s|,|$)/i.test(value) ||
+        prop === 'transition-property' && /(?:^|,)\s*all\s*(?:,|$)/i.test(value))
+      add(result, 'transition-all', path, detail);
+  });
+  return result;
+}
+
+export function inspectImports(path, source, result = {}) {
+  if (path === 'app/ui/icons.tsx') return result;
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const visit = (node) => {
+    let specifier;
+    let detail;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      specifier = node.moduleSpecifier;
+      detail = normalize(node.getText(ast));
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      specifier = node.arguments[0];
+      detail = normalize(node.getText(ast));
+    }
+    if (specifier && ts.isStringLiteralLike(specifier) && legacyIconSource.test(specifier.text))
+      add(result, 'icon-provenance', path, detail);
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return result;
+}
+
+export function overages(actual, ceiling) {
+  return Object.entries(actual).filter(([key, count]) => count > (ceiling[key] ?? 0))
+    .map(([key, count]) => ({ key: JSON.parse(key), count, ceiling: ceiling[key] ?? 0 }));
+}
+
+function scan() {
+  const result = {};
+  for (const file of walk(join(root, 'app'))) {
+    const path = relative(root, file).replaceAll('\\', '/');
+    if (path.endsWith('.css')) inspectCss(path, readFileSync(file, 'utf8'), result);
+    else if (/\.[jt]sx?$/.test(path)) inspectImports(path, readFileSync(file, 'utf8'), result);
+  }
+  return Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function readBaseline(text) {
+  const result = JSON.parse(text);
+  if (!result || Array.isArray(result) || typeof result !== 'object' ||
+    Object.entries(result).some(([key, count]) => {
+      try { return JSON.parse(key).length !== 3 || !Number.isSafeInteger(count) || count <= 0; }
+      catch { return true; }
+    })) throw new Error('Invalid design-debt baseline');
+  return result;
+}
+
+function main() {
+  const actual = scan();
+  // Snapshot is printed, never silently written. CI forbids additions to a prior baseline.
+  if (process.argv.includes('--print-baseline')) {
+    console.log(JSON.stringify(actual, null, 2));
+    return;
+  }
+  const baseline = readBaseline(readFileSync(resolve(root, baselinePath), 'utf8'));
+  const failures = overages(actual, baseline);
+  const index = process.argv.indexOf('--base-ref');
+  if (index !== -1) {
+    const ref = process.argv[index + 1];
+    if (!/^[a-f0-9]{40}$/i.test(ref ?? '')) throw new Error('--base-ref must be a full Git SHA');
+    // A missing commit is an error, never an automatic baseline reset.
+    execFileSync('git', ['cat-file', '-e', ref + '^{commit}'], { cwd: root, stdio: 'ignore' });
+    const existing = execFileSync('git', ['ls-tree', ref, '--', repoBaselinePath], { cwd: root, encoding: 'utf8' });
+    if (existing.trim()) {
+      const prior = readBaseline(execFileSync('git', ['show', ref + ':' + repoBaselinePath], { cwd: root, encoding: 'utf8' }));
+      for (const failure of overages(baseline, prior))
+        failures.push({ ...failure, key: ['baseline-increase', ...failure.key] });
+    } else {
+      console.log('Design ratchet: initial baseline (no previous file at base commit).');
+    }
+  }
+  if (failures.length) {
+    for (const { key, count, ceiling } of failures) console.error(key.join(' | ') + ' (' + count + ' > ' + ceiling + ')');
+    throw new Error('Design contract violated. Reuse theme tokens and shared icons; never grow the grandfathered baseline.');
+  }
+  const totals = {};
+  for (const [key, count] of Object.entries(actual)) {
+    const [rule] = JSON.parse(key);
+    totals[rule] = (totals[rule] ?? 0) + count;
+  }
+  console.log('Design contract passed; remaining grandfathered declarations:', totals);
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
