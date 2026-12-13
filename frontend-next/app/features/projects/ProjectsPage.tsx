@@ -1,5 +1,5 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { DirectoryEmpty, DirectoryHeader, DirectorySearch } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useMemo, useState } from 'react';
 import {
@@ -19,8 +19,9 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams, type ShouldRevalidateFunction } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { warmRoute } from '../../lib/routeWarmup';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon, ArrowLeftIcon, ChatIcon, EllipsisIcon, NewChatIcon, PencilIcon, PlusIcon, ProjectsIcon, SearchIcon, TrashIcon,
@@ -31,6 +32,21 @@ import type { Project, SessionSummary, Translate } from './types';
 
 const PROJECTS_QUERY_KEY = ['projects'] as const;
 const RECENT_SESSIONS_QUERY_KEY = ['sessions', 'recent'] as const;
+
+const isProjects = (path: string) => path === '/projects' || path.startsWith('/projects/');
+
+export const shouldRevalidate: ShouldRevalidateFunction = ({
+  currentUrl, nextUrl, formMethod, defaultShouldRevalidate,
+}) => {
+  const mutation = formMethod && formMethod.toUpperCase() !== 'GET';
+  if (!mutation && isProjects(currentUrl.pathname) && isProjects(nextUrl.pathname)
+    && (currentUrl.pathname !== nextUrl.pathname || currentUrl.search !== nextUrl.search)) return false;
+  return defaultShouldRevalidate;
+};
+
+export function clientLoader({ request }: { request: Request }) {
+  return warmRoute(request, (client) => client.prefetchQuery({ queryKey: PROJECTS_QUERY_KEY, queryFn: fetchProjects }));
+}
 
 function readableError(error: unknown, t: Translate): string {
   return error instanceof Error && error.message
@@ -258,11 +274,7 @@ function ProjectDetail({
           ) : null}
         </Group>
         {sessionsQuery.isPending ? (
-          <Stack gap="sm">
-            <Skeleton height={64} radius="md" />
-            <Skeleton height={64} radius="md" />
-            <Skeleton height={64} radius="md" />
-          </Stack>
+          <DirectoryRowsSkeleton rows={3} label={t({ en: 'Loading project chats', zh: '正在加载项目对话' })} />
         ) : sessionsQuery.isError ? (
           <Alert
             color="red"
@@ -439,11 +451,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               label={t({ en: 'Search projects', zh: '搜索项目' })} value={query} onChange={setQuery} />}
 
             {projectsQuery.isPending ? (
-              <Stack gap="sm">
-                <Skeleton height={104} radius="md" />
-                <Skeleton height={104} radius="md" />
-                <Skeleton height={104} radius="md" />
-              </Stack>
+              <DirectoryRowsSkeleton rows={3} label={t({ en: 'Loading projects', zh: '正在加载项目' })} />
             ) : projectsQuery.isError ? (
               <Alert
                 color="red"

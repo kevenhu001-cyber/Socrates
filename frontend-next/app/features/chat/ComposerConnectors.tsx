@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
 import type { Connector } from '../plugins/types';
-import { dedupeConnectors, isConnected } from '../plugins/utils';
+import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 
 import { PluginsIcon } from '../../ui/icons';
 import styles from './workbench.module.css';
@@ -26,7 +26,7 @@ export function ComposerConnectors({ opened, onClose, selected, onToggle }: {
 }) {
   const t = useLanguage();
   const query = useQuery({ queryKey: CONNECTORS_QUERY_KEY, queryFn: fetchConnectors, enabled: opened });
-  const connected = dedupeConnectors(query.data?.connectors ?? []).filter(isConnected);
+  const connected = dedupeConnectors(query.data?.connectors ?? []).filter(isConnected).filter(hasChatActions);
   return <Modal opened={opened} onClose={onClose} title={t({ en: 'Connected apps', zh: '已连接的应用' })}>
     <Stack gap="md">
       <Text size="sm" c="dimmed">{t({

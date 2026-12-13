@@ -809,7 +809,7 @@ export function useConversation({
   }
 
   return {
-    runtime, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
+    runtime, visibleMessages, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
     branchAt, deleteMessage,

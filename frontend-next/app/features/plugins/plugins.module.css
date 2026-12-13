@@ -1,22 +1,29 @@
-.page { max-width: 54rem; }
-
-.header {
+.page.page {
+  max-width: none;
+  background: var(--sc-desktop-chat, var(--sc-canvas));
+}
+.page > :not(.detail) {
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
+}
+.header, .headerActions, .detailHead, .toolHeader, .crumb, .crumb button, .privacyRow {
   display: flex;
-  flex: 1;
   align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
+  gap: .625rem;
   min-width: 0;
 }
-
+.header, .toolHeader { justify-content: space-between; }
+.header { flex: 1; }
 .title {
   margin: 0;
   font-size: 1.625rem;
   font-weight: var(--sc-weight-medium);
+  letter-spacing: -.025em;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
-
-.headerActions { display: flex; align-items: center; flex: none; }
+.search { width: clamp(12rem, 21vw, 18rem); }
 .addPlugin { --button-icon-size: 20px; }
 .addPlugin::before, .addPlugin::after { inset: 4px; }
 .addMenu {
@@ -24,168 +31,146 @@
   max-block-size: min(22rem, 60dvh);
   overflow: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .addMenu :global(.mantine-Menu-item) { min-block-size: var(--sc-control-touch); }
 .sectionTitle {
-  margin: 0 0 .75rem;
+  margin: 0;
   font-size: 1.0625rem;
   font-weight: var(--sc-weight-medium);
 }
-
 .results { margin-block-start: .875rem; }
-
 .list {
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: .375rem clamp(1rem, 4vw, 3.75rem);
+  margin: .75rem -.5rem 0;
   padding: 0;
   list-style: none;
 }
-
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: .375rem;
-  padding-block: .25rem;
-  border-bottom: 1px solid var(--sc-line-soft);
+  gap: .5rem;
+  padding-inline: .5rem .25rem;
+  border-radius: var(--sc-radius-row);
 }
-
-.row:last-child { border-bottom: 0; }
-
 .rowDetails {
   display: flex;
   align-items: center;
   gap: .75rem;
-  min-height: 62px;
+  min-height: 4rem;
   min-width: 0;
-  padding-block: .375rem;
-  border-radius: var(--sc-radius-row);
+  padding-block: .5rem;
   text-align: start;
 }
-
-.rowText {
-  display: grid;
-  gap: .125rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.rowName {
-  font-size: 1rem;
-  font-weight: var(--sc-weight-medium);
-  line-height: 1.35;
-}
-
-.description {
-  display: -webkit-box;
+.rowText { display: grid; gap: .125rem; min-width: 0; }
+.rowName, .description, .crumb > span:last-child {
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  color: var(--sc-dimmed);
-  font-size: .875rem;
-  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-
+.rowName { font-size: .9375rem; font-weight: var(--sc-weight-medium); line-height: 1.35; }
+.description, .rowName small, .crumb, .toolHeader span { color: var(--sc-dimmed); font-size: .875rem; line-height: 1.4; }
 .mark {
-  position: relative;
   display: grid;
   place-items: center;
-  flex: 0 0 var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-control);
-  background: var(--sc-soft);
-  color: var(--sc-text);
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: 10px;
+  background: var(--sc-canvas);
   font-weight: var(--sc-weight-medium);
 }
-
-.mark img { width: 1.375rem; height: 1.375rem; object-fit: contain; }
-
-/* github/notion ship black currentColor marks — invert them on dark. */
+.mark img { width: 22px; height: 22px; object-fit: contain; }
+.mark[data-large] { width: 56px; height: 56px; border-radius: 15px; }
+.mark[data-large] img { width: 34px; height: 34px; }
 :global(html[data-mantine-color-scheme='dark']) .mark[data-mono] img { filter: invert(1); }
+:global(html[data-mantine-color-scheme='dark']) .mark:has(img):not([data-mono]) { background: #f8f8f8; }
 
-/* Colour marks sit on a light tile on dark surfaces so saturated-dark logos
-   stay readable; the letter-avatar fallback (no <img>) keeps the soft tile. */
-:global(html[data-mantine-color-scheme='dark']) .mark:has(img):not([data-mono]) {
-  background: #f4f4f5;
-  border-color: transparent;
+.crumb button { min-height: var(--sc-control-touch); flex: none; color: var(--sc-text); font-size: inherit; }
+.detailSheet { padding: .5rem max(1.25rem, var(--sc-view-gutter)) var(--sc-page-bottom); }
+.detail {
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 45rem;
+  margin: clamp(1.5rem, 5vh, 3.5rem) auto 0;
+  overflow-wrap: anywhere;
 }
-
-.mark[data-connected]::after {
-  position: absolute;
-  inset-inline-end: -2px;
-  inset-block-end: -2px;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--sc-canvas);
-  border-radius: 50%;
-  background: var(--sc-composer-action);
-  content: '';
-}
-
-@media (hover: hover) {
-  .rowDetails:hover .rowName { text-decoration: underline; text-underline-offset: .2em; }
-}
-
-@media (max-width: 47.999em) {
-  .page { padding-block-start: .625rem; padding-inline: max(1.25rem, var(--sc-view-gutter)); }
-  .header { padding-inline: 2px 12px; }
-  .title { font-size: 1.125rem; }
-  .results { margin-block-start: 1.625rem; }
-  .row { padding-block: .25rem; border: 0; border-block-end: 1px solid var(--sc-line-soft); gap: .5rem; }
-  .row:last-child { border-block-end: 0; }
-  .rowDetails { gap: .75rem; min-height: 64px; }
-  .mark { flex-basis: var(--sc-control); height: var(--sc-control); background: transparent; }
-}
-
-/* Connector detail sheet — reference layout: bright mark tile beside the
-   name, an inverted connect pill, then hairline-separated sections. */
-.detailSheet { padding-block-start: 0; }
-
-.detail { display: flex; flex-direction: column; gap: 1.25rem; }
-
-.detailHead {
-  display: flex;
-  align-items: center;
-  gap: .875rem;
-  padding-block-end: 1rem;
-  border-block-end: 1px solid var(--sc-line-soft);
-}
-
-.detailMark {
-  width: 3.25rem;
-  height: 3.25rem;
-  flex: none;
-  border-radius: 1rem;
-  background: #fff;
+.detailHead { gap: .875rem; }
+.detailHeadText { min-width: 0; flex: 1; }
+.detailHeadText p { margin-top: .25rem; }
+.detailSection { display: grid; gap: .625rem; }
+.detailSection > p { margin: 0; line-height: 1.65; font-size: .9375rem; }
+.promptList {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .75rem;
+  min-height: 12rem;
+  padding: clamp(1.25rem, 5vw, 2.75rem) 1rem;
+  border-radius: 1.375rem;
+  /* Broad, offset light pools leave a quieter area behind the action. */
+  --prompt-tint: 62%;
+  --prompt-base: color-mix(in oklab, var(--sc-canvas) 68%, var(--prompt-cool));
+  --prompt-haze: color-mix(in oklab, var(--prompt-cool) 55%, var(--prompt-warm));
+  --prompt-button: color-mix(in srgb, var(--sc-canvas) 94%, var(--sc-text));
+  --prompt-button-hover: color-mix(in srgb, var(--sc-canvas) 89%, var(--sc-text));
+  background:
+    radial-gradient(ellipse 74% 150% at var(--prompt-warm-x) var(--prompt-warm-y),
+      color-mix(in oklab, var(--prompt-warm) var(--prompt-tint), var(--sc-canvas)), transparent 85%),
+    radial-gradient(ellipse 78% 145% at var(--prompt-cool-x) var(--prompt-cool-y),
+      color-mix(in oklab, var(--prompt-cool) var(--prompt-tint), var(--sc-canvas)), transparent 86%),
+    radial-gradient(ellipse 57% 100% at 44% -16%, color-mix(in oklab, var(--prompt-haze) 35%, var(--prompt-base)), transparent 84%),
+    var(--prompt-base);
   box-shadow: inset 0 0 0 1px var(--sc-line-soft);
 }
-.detailMark img { width: 1.875rem; height: 1.875rem; }
-
-.detailHeadText { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-
-.connectPill { flex: none; }
-
-.detailSection { display: flex; flex-direction: column; gap: .5rem; }
-.detailHeading { font-size: 1rem; }
-
-.promptList { display: flex; flex-direction: column; }
-.promptRow {
+:global(html[data-mantine-color-scheme='dark']) .promptList {
+  --prompt-tint: 90%;
+  --prompt-base: color-mix(in oklab, var(--sc-canvas) 48%, var(--prompt-cool));
+  --prompt-button: color-mix(in srgb, var(--sc-canvas) 88%, var(--sc-text));
+  --prompt-button-hover: color-mix(in srgb, var(--sc-canvas) 81%, var(--sc-text));
+}
+.promptList .promptRow {
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding-block: .8rem;
-  border-block-end: 1px solid var(--sc-line-soft);
+  max-width: 100%;
+  padding: .75rem 1.125rem;
+  border-radius: 1.5rem;
+  background: var(--prompt-button);
+  color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+  font-size: .9375rem;
+  line-height: 1.45;
   text-align: start;
 }
-.promptRow:first-child { border-block-start: 1px solid var(--sc-line-soft); }
-.promptRow:hover .promptText { color: var(--sc-text); }
-.promptText { flex: 1; min-width: 0; font-size: .9375rem; color: var(--sc-dimmed); }
-.promptArrow { flex: none; color: var(--sc-dimmed); }
-
-.privacyRow {
-  display: flex;
-  align-items: flex-start;
-  gap: .5rem;
-  color: var(--sc-dimmed);
+.promptRow svg, .privacyRow svg { flex: none; }
+.tool { padding-block: .875rem; border-top: 1px solid var(--sc-line-soft); }
+.tool strong { font-size: .9375rem; font-weight: var(--sc-weight-medium); }
+.tool p { margin-top: .25rem; }
+.privacyRow { align-items: flex-start; color: var(--sc-dimmed); }
+.privacyRow svg { margin-top: .2rem; }
+@media (hover: hover) {
+  .row:hover { background: var(--sc-soft); }
+  .promptList .promptRow:hover { background: var(--prompt-button-hover); }
 }
-.privacyRow > svg { flex: none; margin-block-start: .2rem; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .row, .promptRow { transition: background-color 140ms ease-out; }
+  .detail { animation: reveal var(--sc-motion-standard) var(--sc-ease-out) both; }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(4px); } }
+@media (max-width: 47.999em) {
+  .page { padding-block-start: .625rem; padding-inline: max(1.25rem, var(--sc-view-gutter)); }
+  .header { padding-inline: 2px 12px; }
+  .header .title { font-size: 1.125rem; }
+  .list { grid-template-columns: minmax(0, 1fr); }
+  .detail { margin-top: 1.25rem; gap: 1.375rem; }
+  .detailHead { flex-wrap: wrap; }
+  .detailHeadText { flex-basis: 9rem; }
+  .detailHead .title { font-size: 1.375rem; }
+  .promptList .promptRow { font-size: .875rem; }
+}

@@ -1,3 +1,4 @@
+import { infiniteQueryOptions } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type {
   ArtifactItem,
@@ -45,6 +46,15 @@ export async function fetchLibraryPage({ filesCursor, artifactsCursor }: Library
     artifactsCursor: artifactsResponse?.nextCursor ?? null,
   };
 }
+
+export const libraryQueryOptions = infiniteQueryOptions({
+  queryKey: LIBRARY_QUERY_KEY,
+  initialPageParam: FIRST_LIBRARY_PAGE,
+  queryFn: ({ pageParam, signal }) => fetchLibraryPage(pageParam, signal),
+  getNextPageParam: (lastPage) => (lastPage.filesCursor || lastPage.artifactsCursor)
+    ? { filesCursor: lastPage.filesCursor, artifactsCursor: lastPage.artifactsCursor }
+    : undefined,
+});
 
 export async function fetchLibrary(): Promise<LibraryData> {
   const page = await fetchLibraryPage(FIRST_LIBRARY_PAGE);

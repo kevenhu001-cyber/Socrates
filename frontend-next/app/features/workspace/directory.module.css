@@ -65,12 +65,6 @@
 .loadingTitle { width: 34%; height: 12px; }
 .loadingLine[data-width='86'] { width: 86%; }
 .loadingLine[data-width='58'] { width: 58%; }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .page { animation: directory-page-in var(--sc-motion-standard) var(--sc-ease-out) both; }
-}
-@keyframes directory-page-in {
-  from { opacity: 0; transform: translateY(5px); }
-}
 
 /* Desktop keeps the Stack layout; on the phone this becomes the rounded
    sheet below the directory title (see the phone-directory rules below). */
@@ -139,9 +133,6 @@
 .itemTable th:last-child, .itemTable td:last-child { padding-inline-end: 0; text-align: end; }
 .itemTable .interactive { width: 100%; }
 .mobileMeta { display: none; }
-.previewBody { min-width: 0; overflow-wrap: anywhere; }
-.previewBody :is(iframe, video, img) { display: block; border-radius: .5rem; }
-.previewCaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; font-size: .8125rem; color: var(--sc-dimmed); }
 .sheet { border-block-start: 1px solid var(--sc-line); background: transparent; border-radius: 0; padding: 1.5rem 0 .25rem; }
 /* Starter cards read like the reference's suggestion list: separate
    dashed-border cards with a quiet line icon leading the title. */

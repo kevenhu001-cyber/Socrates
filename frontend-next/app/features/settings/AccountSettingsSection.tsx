@@ -3,7 +3,6 @@ import {
   Alert,
   Badge,
   Center,
-  Code,
   Group,
   Loader,
   Progress,
@@ -11,10 +10,9 @@ import {
   Stack,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { AlertIcon, CalendarIcon, MailIcon, SecurityIcon } from '../../ui/icons';
+import { AlertIcon, PencilIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
 import { PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
@@ -30,68 +28,55 @@ import type { AccountUser } from './settings.types';
 function DisplayNameForm({ user }: { user: AccountUser }) {
   const t = useLanguage();
   const updateProfile = useUpdateProfileMutation();
-  const [draft, setDraft] = useState(user.displayName ?? '');
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const trimmed = draft.trim();
-  const canSave =
-    trimmed.length > 0 && trimmed !== (user.displayName ?? '') && !updateProfile.isPending;
-
-  const submit = async () => {
-    if (!canSave) return;
-    setSaveError(null);
-    try {
-      await updateProfile.mutateAsync({ displayName: trimmed });
-    } catch (error) {
-      setSaveError(
-        readErrorMessage(
-          error,
-          t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }),
-        ),
-      );
-    }
-  };
+  const [draft, setDraft] = useState<string | null>(null);
+  const label = t({ en: 'Display name', zh: '显示名称' });
+  const trimmed = draft?.trim();
+  const canSave = Boolean(trimmed && trimmed !== user.displayName && !updateProfile.isPending);
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <Stack gap="xs">
-        <Group align="flex-end" wrap="nowrap">
-          <TextInput
-            label={t({ en: 'Display name', zh: '显示名称' })}
-            placeholder={t({ en: 'Your name', zh: '你的名字' })}
-            value={draft}
-            maxLength={50}
-            style={{ flex: 1, minWidth: 0 }}
-            onChange={(event) => setDraft(event.currentTarget.value)}
-          />
-          <Button
-            type="submit"
-            color="primary"
-            disabled={!canSave}
-            loading={updateProfile.isPending}
-          >
+    <PreferenceRow title={label} description={t({ en: 'The name on your account.', zh: '与你的账户关联的名字。' })}>
+      {draft === null ? (
+        <div className={styles.nameDisplay}>
+          <span className={styles.detailValue}>{user.displayName || '—'}</span>
+          <Button color="secondary" variant="ghost" size="sm"
+            aria-label={t({ en: 'Edit display name', zh: '编辑显示名称' })}
+            onClick={() => {
+              updateProfile.reset();
+              setDraft(user.displayName ?? '');
+            }}>
+            <PencilIcon size={16} />
+          </Button>
+        </div>
+      ) : (
+        <form className={styles.nameEdit}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSave && trimmed) {
+              updateProfile.mutate({ displayName: trimmed }, { onSuccess: () => setDraft(null) });
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing && !updateProfile.isPending) setDraft(null);
+          }}>
+          <TextInput autoFocus aria-label={label} placeholder={t({ en: 'Your name', zh: '你的名字' })}
+            value={draft} maxLength={50} disabled={updateProfile.isPending}
+            onChange={(event) => setDraft(event.currentTarget.value)} />
+          <Button type="button" color="secondary" variant="ghost" size="sm"
+            disabled={updateProfile.isPending} onClick={() => setDraft(null)}>
+            {t({ en: 'Cancel', zh: '取消' })}
+          </Button>
+          <Button type="submit" color="primary" size="sm" disabled={!canSave} loading={updateProfile.isPending}>
             {t({ en: 'Save', zh: '保存' })}
           </Button>
-        </Group>
-        {saveError || updateProfile.isError ? (
-          <Text size="sm" c="red">
-            {saveError ??
-              readErrorMessage(
-                updateProfile.error,
-                t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }),
-              )}
-          </Text>
-        ) : updateProfile.isSuccess ? (
-          <Text size="sm" c="teal">
-            {t({ en: 'Display name saved.', zh: '显示名称已保存。' })}
-          </Text>
-        ) : null}
-      </Stack>
-    </form>
+          {updateProfile.isError && <Text role="alert" size="sm" c="red">
+            {readErrorMessage(updateProfile.error, t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }))}
+          </Text>}
+        </form>
+      )}
+      {updateProfile.isSuccess && <span role="status" className={styles.srOnly}>
+        {t({ en: 'Display name saved.', zh: '显示名称已保存。' })}
+      </span>}
+    </PreferenceRow>
   );
 }
 
@@ -205,8 +190,7 @@ export function AccountSettingsSection() {
   if (!account.data) {
     return (
       <SettingsSection
-        title={t({ en: 'Account', zh: '账户' })}
-        description={t({ en: 'Account status', zh: '账户状态' })}
+        title={t({ en: 'Account status', zh: '账户状态' })}
       >
         <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
           <Stack gap="sm" align="flex-start">
@@ -229,96 +213,46 @@ export function AccountSettingsSection() {
   }
 
   const user = account.data.user;
-  const displayName = user.displayName || user.email || user.id;
   const tierLabel = user.tier ? user.tier.charAt(0).toUpperCase() + user.tier.slice(1) : '—';
   const isGuest = user.isGuest;
 
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Account status', zh: '账户状态' })}
-        action={
-          <Badge color={isGuest ? 'orange' : 'teal'} variant="light">
-            {isGuest
-              ? t({ en: 'Guest session', zh: '访客会话' })
-              : t({ en: 'Signed in', zh: '已登录' })}
-          </Badge>
-        }
+        title={t({ en: 'Details', zh: '详细信息' })}
+        action={<span className={styles.detailValue}>
+          {isGuest ? t({ en: 'Guest session', zh: '访客会话' }) : t({ en: 'Signed in', zh: '已登录' })}
+        </span>}
       >
-        <Stack gap="md">
-          <div>
-            <Title order={3} size="h5">
-              {displayName}
-            </Title>
-            {user.email && user.email !== displayName ? (
-              <Text size="sm" c="dimmed">
-                {user.email}
-              </Text>
-            ) : null}
-            {isGuest ? (
-              <Text size="sm" c="dimmed" mt={4}>
-                {t({
-                  en: 'Sign in to manage your profile and account security.',
-                  zh: '登录后可管理个人资料和账户安全。',
-                })}
-              </Text>
-            ) : null}
-          </div>
-
-          {!isGuest ? (
-            <DisplayNameForm key={`${user.id}:${user.displayName ?? ''}`} user={user} />
-          ) : null}
-
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-            <Group gap={8}>
-              <MailIcon size={16} />
-              <div>
-                <Text size="xs" c="dimmed">
-                  {t({ en: 'Email verification', zh: '邮箱验证' })}
-                </Text>
-                <Text size="sm">
-                  {user.verifiedAt
-                    ? t({ en: 'Verified', zh: '已验证' })
-                    : t({ en: 'Not verified', zh: '未验证' })}
-                </Text>
-              </div>
-            </Group>
-            <Group gap={8}>
-              <CalendarIcon size={16} />
-              <div>
-                <Text size="xs" c="dimmed">
-                  {t({ en: 'Joined', zh: '加入时间' })}
-                </Text>
-                <Text size="sm">{formatDate(user.createdAt)}</Text>
-              </div>
-            </Group>
-            <Group gap={8}>
-              <SecurityIcon size={16} />
-              <div>
-                <Text size="xs" c="dimmed">
-                  {t({ en: 'Plan tier', zh: '方案等级' })}
-                </Text>
-                <Text size="sm">{tierLabel}</Text>
-              </div>
-            </Group>
-            <div>
-              <Text size="xs" c="dimmed">
-                {t({ en: 'User ID', zh: '用户 ID' })}
-              </Text>
-              <Code>{user.id}</Code>
-            </div>
-          </SimpleGrid>
-        </Stack>
+        <div className={styles.preferenceGroup}>
+          {isGuest ? (
+            <PreferenceRow title={t({ en: 'Display name', zh: '显示名称' })}
+              description={t({ en: 'Sign in to manage your profile.', zh: '登录后可管理个人资料。' })}>
+              <span className={styles.detailValue}>{user.displayName || t({ en: 'Guest', zh: '访客' })}</span>
+            </PreferenceRow>
+          ) : <DisplayNameForm key={user.id} user={user} />}
+          <PreferenceRow title={t({ en: 'Email', zh: '电子邮箱' })}
+            description={user.email ? (user.verifiedAt
+              ? t({ en: 'Verified email address.', zh: '邮箱地址已验证。' })
+              : t({ en: 'Email address not verified.', zh: '邮箱地址尚未验证。' })) : undefined}>
+            <span className={styles.detailValue}>{user.email || '—'}</span>
+          </PreferenceRow>
+          <PreferenceRow title={t({ en: 'Plan tier', zh: '方案等级' })}>
+            <span className={styles.detailValue}>{tierLabel}</span>
+          </PreferenceRow>
+          <PreferenceRow title={t({ en: 'Joined', zh: '加入时间' })}>
+            <span className={styles.detailValue}>{formatDate(user.createdAt)}</span>
+          </PreferenceRow>
+          <PreferenceRow title={t({ en: 'User ID', zh: '用户 ID' })}>
+            <span className={styles.detailValue}>{user.id}</span>
+          </PreferenceRow>
+        </div>
       </SettingsSection>
 
       <UsageSection enabled={!isGuest} />
 
       <SettingsSection
         title={t({ en: 'Account security', zh: '账户安全' })}
-        description={t({
-          en: 'Password and account deletion are available for signed-in accounts.',
-          zh: '密码修改和账户删除适用于已登录账户。',
-        })}
       >
         <div className={styles.preferenceGroup}>
           {isGuest ? (

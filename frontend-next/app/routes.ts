@@ -11,6 +11,7 @@ export default [
       route('chat/:chatId', 'routes/chat-entry.tsx', { id: 'chat-thread' }),
     ]),
     route('library', 'features/library/LibraryPage.tsx'),
+    route('library/studio/:documentId', 'features/library/studio/StudioPage.tsx'),
     route('learning/:section?', 'features/learning/LearningPage.tsx'),
     route('projects/:projectId?', 'features/projects/ProjectsPage.tsx'),
     route('plugins', 'features/plugins/PluginsPage.tsx'),

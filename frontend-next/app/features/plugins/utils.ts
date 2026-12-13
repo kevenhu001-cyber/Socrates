@@ -57,6 +57,11 @@ export function hasConnection(connector: Connector): boolean {
   return Boolean(connector.connection?.status);
 }
 
+// Older gateways omit chatActions. Only an explicit empty list means no tools.
+export function hasChatActions(connector: Connector): boolean {
+  return connector.chatActions?.length !== 0;
+}
+
 export function isConnected(connector: Connector): boolean {
   return connector.connection?.status === 'connected';
 }

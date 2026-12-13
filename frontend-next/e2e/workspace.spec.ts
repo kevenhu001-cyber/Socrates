@@ -2247,10 +2247,12 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
   const runRow = page.locator('details').filter({ hasText: 'Run code' });
-  await expect(runRow).toHaveCount(1);
+  await expect(runRow).toHaveJSProperty('open', false);
+  const files = page.getByRole('region', { name: 'Execution files' });
+  await expect(files).toBeVisible();
+  await runRow.locator('summary').click();
   await expect(runRow.locator('pre').filter({ hasText: 'print(1)' })).toBeVisible();
   await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText('One warning');
-  const files = runRow.getByRole('region', { name: 'Execution files' });
   await expect(files).toContainText('report.html');
   await expect(files).toContainText('values.csv');
   await expect(files).toContainText('archive.zip');
@@ -2270,9 +2272,9 @@ test('execution files preview from live and saved code tool output', async ({ pa
   expect(rawFetches).toBe(0);
 
   await previewReport.click();
-  const modal = page.getByRole('dialog');
-  await expect(modal).toBeVisible();
-  const frame = modal.locator('iframe[title="report.html"]');
+  const panel = page.getByRole('complementary', { name: 'File preview' });
+  await expect(panel).toBeVisible();
+  const frame = panel.locator('iframe[title="report.html"]');
   await expect(frame).toHaveAttribute('sandbox', '');
   await expect(frame).toHaveAttribute('referrerpolicy', 'no-referrer');
   const report = page.frameLocator('iframe[title="report.html"]');
@@ -2280,8 +2282,8 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(report.getByText('Static preview', { exact: true })).toBeVisible();
   await expect(report.getByText('unexpected')).toHaveCount(0);
   expect(rawFetches).toBeGreaterThan(0);
-  await page.getByRole('button', { name: 'Close preview' }).click();
-  await expect(modal).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Close file preview' }).click();
+  await expect(panel).toHaveCount(0);
   await expect(previewReport).toBeFocused();
 
   const storedMessages = [
@@ -2296,20 +2298,18 @@ test('execution files preview from live and saved code tool output', async ({ pa
   }));
   await page.goto(`/chat/${richId}`);
   const savedRow = page.locator('details').filter({ hasText: 'Run code' });
+  await savedRow.locator('summary').click();
   await expect(savedRow.locator('pre').filter({ hasText: 'Stored output' })).toContainText('Stored warning');
-  await savedRow.getByRole('region', { name: 'Execution files' })
-    .getByRole('button', { name: 'Preview values.csv' }).click();
-  await expect(page.getByRole('dialog').getByText('Apples,6')).toBeVisible();
-  await page.getByRole('button', { name: 'Close preview' }).click();
+  await previewCsv.click();
+  await expect(panel.getByText('Apples,6')).toBeVisible();
+  await panel.getByRole('button', { name: 'Close file preview' }).click();
 
   await page.route('**/api/v2/shares/exec-fixture', (route) => route.fulfill({
     json: { id: richId, title: 'Shared execution', messages: storedMessages },
   }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/a/exec-fixture');
-  const shareRow = page.locator('details').filter({ hasText: 'Run code' });
-  await shareRow.getByRole('region', { name: 'Execution files' })
-    .getByRole('button', { name: 'Preview values.csv' }).click();
+  await previewCsv.click();
   await expect(page.getByRole('dialog').getByText('Apples,6')).toBeVisible();
   expect(errors).toEqual([]);
 });

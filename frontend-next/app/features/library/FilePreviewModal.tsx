@@ -1,36 +1,23 @@
-import directory from '../workspace/directory.module.css';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
-import { DownloadIcon, ExternalLinkIcon } from '../../ui/icons';
+import { Modal, Skeleton, VisuallyHidden } from '@mantine/core';
+import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import {
-  Code,
-  Group,
-  Image,
-  Skeleton,
-  Modal,
-  ScrollArea,
-  Stack,
-  Text,
-  VisuallyHidden,
-} from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
-
-const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { apiResponse } from '../../lib/api';
+import { IconButton } from '../../ui/IconButton';
+import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
 import { fetchFileContent } from './api';
+import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
 import { fetchExecutionText, getExecutionPreviewKind, isExecutionMarkup } from './preview/executionFile';
 import { PdfPreview } from './preview/PdfPreview';
+import type { PreviewEngine } from './preview/types';
 import type { LibraryEntry, Translate } from './types';
-import {
-  entryTypeLabel,
-  formatBytes,
-  formatLibraryDate,
-  getPreviewKind,
-  inlineFileUrl,
-  rawFileUrl,
-} from './utils';
+import { fileExtension, getPreviewKind, inlineFileUrl, libraryEntryIcon, rawFileUrl } from './utils';
+import styles from './preview/viewer.module.css';
+
+const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
 
 interface FilePreviewModalProps {
   opened: boolean;
@@ -38,323 +25,220 @@ interface FilePreviewModalProps {
   t: Translate;
   onClose: () => void;
   embedded?: boolean;
-  /** Execution-produced files read bounded raw bytes (session-authorized)
-      instead of the owner-only extracted-content endpoint. */
+  /** Session-linked files use bounded raw bytes, not the owner-only text extractor. */
   generated?: boolean;
 }
 
-function readableError(error: unknown, t: Translate): string {
-  return error instanceof Error && error.message
-    ? error.message
-    : t({ en: 'Could not preview this file.', zh: '无法预览此文件。' });
+type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean };
+
+function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
+  return <div className={styles.loading} role="status">
+    <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
+    {media ? <Skeleton className={styles.placeholder} /> : <div className="scSkeletonGroup">
+      {[48, 94, 86, 76].map(width => <i key={width} className="scSkeletonLine" style={{ width: width + '%' }} />)}
+    </div>}
+  </div>;
 }
 
-const RENDERABLE_ARTIFACT_LANGUAGES = new Set(['html', 'htm', 'svg', 'mermaid']);
-
-function artifactDownload(entry: LibraryEntry) {
-  const language = (entry.language || '').toLowerCase();
-  const extension = language === 'html' || language === 'htm' ? 'html'
-    : language === 'svg' ? 'svg' : language === 'mermaid' ? 'mmd' : 'txt';
-  const name = entry.name.includes('.') ? entry.name : `${entry.name}.${extension}`;
-  const mime = extension === 'svg' ? 'image/svg+xml' : extension === 'html' ? 'text/html' : 'text/plain';
-  return { url: URL.createObjectURL(new Blob([entry.sourceText || ''], { type: mime })), name };
+function Unavailable({ entry, t, retry }: FileProps & { retry?: () => void }) {
+  const Icon = libraryEntryIcon(entry);
+  return <div className={styles.notice} role="status">
+    <Icon size={32} />
+    {retry ? t({ en: 'Preview failed. Try again or download the original.', zh: '预览失败，请重试或下载原文件。' })
+      : t({ en: 'Download the original to view this file.', zh: '此格式暂不支持预览，请下载原文件查看。' })}
+    {retry && <Button color="secondary" variant="soft" size="md" onClick={retry}>{t({ en: 'Retry', zh: '重试' })}</Button>}
+  </div>;
 }
 
-type OfficeKind = 'docx' | 'pptx' | 'xlsx';
+function MediaPreview({ entry, t, kind }: FileProps & { kind: 'image' | 'video' | 'audio' }) {
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [zoom, setZoom] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const loaded = () => setStatus('ready');
+  const failed = () => setStatus('error');
+  if (status === 'error') return <Unavailable entry={entry} t={t} retry={() => setStatus('loading')} />;
+  const src = inlineFileUrl(entry.id);
+  const action = zoom ? t({ en: 'Fit image', zh: '适应窗口' }) : t({ en: 'Zoom in', zh: '放大图片' });
+  return <div ref={viewport} className={styles.media} data-kind={kind} data-loading={status === 'loading' || undefined}>
+    {kind === 'image' && status === 'loading' && <Loading t={t} media />}
+    {kind === 'image' ? <button className={styles.picture} type="button" title={action} aria-label={action}
+      data-zoom={zoom || undefined} onClick={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
+        const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
+        setZoom(!zoom);
+        requestAnimationFrame(() => {
+          const el = viewport.current;
+          if (el) el.scrollTo(zoom ? 0 : el.scrollWidth * x - el.clientWidth / 2,
+            zoom ? 0 : el.scrollHeight * y - el.clientHeight / 2);
+        });
+      }}>
+      <img src={src} alt={entry.name} draggable={false} decoding="async" onError={failed} onLoad={({ currentTarget: image }) => {
+        viewport.current?.style.setProperty('--ratio', String(image.naturalWidth / image.naturalHeight));
+        loaded();
+      }} />
+    </button> : kind === 'video' ?
+      <video controls playsInline preload="metadata" aria-label={entry.name} src={src} onLoadedMetadata={loaded} onError={failed} />
+      : <audio controls preload="metadata" aria-label={entry.name} src={src} onLoadedMetadata={loaded} onError={failed} />}
+  </div>;
+}
 
-/** OOXML preview: fetch the file bytes once, then hand them to the matching
-    lazy engine (mammoth/fflate stay out of the library list chunk). The
-    engine owns its DOM subtree and destroys it on unmount/entry change. */
-function OfficePreview({ entry, kind, t }: { entry: LibraryEntry; kind: OfficeKind; t: Translate }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+function OfficePreview({ entry, t, generated, kind }: FileProps & { kind: 'docx' | 'pptx' | 'xlsx' }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [attempt, retry] = useState(0);
+  const sheetId = useId();
   const sheetsLabel = t({ en: 'Sheets', zh: '工作表' });
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let cancelled = false;
-    let engine: { destroy(): void } | null = null;
-    setError(null);
-    setReady(false);
+    const controller = new AbortController();
+    const { signal } = controller;
+    let engine: PreviewEngine | undefined;
+    const callbacks = {
+      onReady: () => { if (!signal.aborted) setStatus('ready'); },
+      onError: () => { if (!signal.aborted) setStatus('error'); },
+    };
     void (async () => {
-      const response = await fetch(rawFileUrl(entry.id), { credentials: 'include' });
-      if (!response.ok) throw new Error(t({ en: 'Could not load this file.', zh: '无法加载此文件。' }));
+      const response = await apiResponse(rawFileUrl(entry.id), { signal, redirect: 'error' });
+      if (!response.ok) throw new Error('Could not load file');
       const data = await response.arrayBuffer();
-      if (cancelled) return;
-      const callbacks = {
-        onReady: () => { if (!cancelled) setReady(true); },
-        onError: (_code: 'load', message?: string) => {
-          if (!cancelled) setError(message || t({ en: 'Could not preview this file.', zh: '无法预览此文件。' }));
-        },
-      };
+      if (signal.aborted) return;
       if (kind === 'docx') {
         const { loadDocxEngine } = await import('./preview/docxEngine');
-        engine = await loadDocxEngine(data, host, callbacks);
+        if (!signal.aborted) engine = await loadDocxEngine(data, host, callbacks);
       } else if (kind === 'pptx') {
         const { loadPptxEngine } = await import('./preview/pptxEngine');
-        engine = await loadPptxEngine(data, host, callbacks);
+        if (!signal.aborted) engine = await loadPptxEngine(data, host, callbacks);
       } else {
         const { loadXlsxEngine } = await import('./preview/xlsxEngine');
-        engine = await loadXlsxEngine(data, host, callbacks, { sheetsLabel });
+        if (!signal.aborted) engine = await loadXlsxEngine(data, host, callbacks, { sheetsLabel, sheetId });
       }
-      if (cancelled) engine?.destroy();
-    })().catch((cause: unknown) => {
-      if (!cancelled) setError(readableError(cause, t));
-    });
-    return () => {
-      cancelled = true;
-      engine?.destroy();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- entry/kind identity is the reload key; labels are read at load time
-  }, [entry.id, kind]);
+      if (signal.aborted) engine?.destroy();
+    })().catch(callbacks.onError);
+    return () => { controller.abort(); engine?.destroy(); };
+  }, [entry.id, kind, sheetId, sheetsLabel, attempt]);
 
-  if (error) {
-    return (
-      <Alert color="danger" variant="soft" description={error} />
-    );
-  }
-  return (
-    <Stack gap="xs">
-      {!ready && (
-        <Stack role="status" gap="sm" py="xl">
-          <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
-          <Skeleton height={12} width="68%" />
-          <Skeleton height={10} width="95%" />
-          <Skeleton height={10} width="87%" />
-        </Stack>
-      )}
-      <div ref={hostRef} style={{ maxHeight: '65vh', overflow: 'auto' }} hidden={!ready} />
-    </Stack>
-  );
+  if (status === 'error') return generated
+    ? <Unavailable entry={entry} t={t} retry={() => { setStatus('loading'); retry(attempt + 1); }} />
+    : <TextPreview entry={entry} t={t} extracted />;
+  return <>
+    {status === 'loading' && <Loading t={t} />}
+    <div className={styles.office} role="region" aria-label={entry.name} ref={hostRef} hidden={status !== 'ready'} tabIndex={0} />
+  </>;
 }
 
-export function FilePreviewModal({ opened, entry, t, onClose, generated = false, embedded = false }: FilePreviewModalProps) {
-  const kind = entry ? (generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry)) : 'unsupported';
-  const markup = Boolean(generated && entry && isExecutionMarkup(entry));
-  const isPdf = kind === 'pdf' && entry?.source === 'file';
-  const [artifactView, setArtifactView] = useState<'preview' | 'source'>('preview');
-  useEffect(() => { setArtifactView('preview'); }, [entry?.id]);
-  const artifactLanguage = (entry?.language || '').toLowerCase();
-  const artifactRenderable = entry?.source === 'artifact'
-    && RENDERABLE_ARTIFACT_LANGUAGES.has(artifactLanguage)
-    && Boolean(entry.sourceText);
-  const contentQuery = useQuery({
-    queryKey: ['library', generated ? 'execution-text' : 'file-content', entry?.id],
-    queryFn: ({ signal }) => {
-      if (!entry) return Promise.reject(new Error('No file selected'));
-      return generated ? fetchExecutionText(entry.id, signal) : fetchFileContent(entry.id);
-    },
-    enabled: opened && entry?.source === 'file' && (kind === 'text' || markup),
-    /* Generated bytes are session-scoped; don't keep derived previews in the
-       query cache after the modal closes. */
-    gcTime: generated ? 0 : undefined,
+// Never execute markup in the app or grant it network access. Only the preview
+// is sanitized; source and download always contain the original.
+function StaticMarkup({ name, text }: { name: string; text: string }) {
+  const sanitized = DOMPurify.sanitize(text, {
+    WHOLE_DOCUMENT: true,
+    FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
+    FORBID_ATTR: ['href', 'xlink:href', 'ping', 'srcset', 'action', 'formaction'],
   });
+  const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
+  const head = `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>body>svg:only-child{display:block;max-width:100%;height:auto;margin:auto}</style>`;
+  const doc = '<!doctype html>' + (/<head(?:\s[^>]*)?>/i.test(sanitized)
+    ? sanitized.replace(/<head(?:\s[^>]*)?>/i, tag => tag + head) : head + sanitized);
+  return <iframe className={styles.frame} title={name} sandbox="" referrerPolicy="no-referrer" srcDoc={doc} />;
+}
 
-  let body = null;
-  if (entry) {
-    if (entry.source === 'artifact') {
-      const sourceBody = (
-        <Stack gap="xs">
-          <ScrollArea.Autosize style={{ maxHeight: '65vh' }}>
-            <Code block style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-              {entry.sourceText ||
-                t({ en: 'This artifact has no source text.', zh: '此产物没有源文本。' })}
-            </Code>
-          </ScrollArea.Autosize>
-          {entry.language ? (
-            <Text size="xs" c="dimmed">
-              {t({ en: 'Language', zh: '语言' })}: {entry.language}
-            </Text>
-          ) : null}
-        </Stack>
-      );
-      if (!artifactRenderable || artifactView === 'source') {
-        body = sourceBody;
-      } else if (artifactLanguage === 'mermaid') {
-        body = <Suspense fallback={<Skeleton height={160} />}>
-          <MermaidDiagram code={entry.sourceText || ''} />
-        </Suspense>;
-      } else {
-        /* HTML/SVG artifacts render in a sandboxed document, never in the
-           app origin — the same isolation chat fences use. SVG gets a
-           minimal document shell so it scales to the modal width. */
-        const doc = artifactLanguage === 'svg'
-          ? `<!doctype html><body style="margin:0;display:grid;place-items:center">${entry.sourceText}</body>`
-          : entry.sourceText || '';
-        body = <iframe title={entry.name} sandbox="allow-scripts" srcDoc={doc}
-          style={{ width: '100%', height: '60vh', border: 0, borderRadius: 8, background: 'var(--mantine-color-body)' }} />;
-      }
-    } else if (kind === 'image') {
-      body = (
-        <Image
-          src={inlineFileUrl(entry.id)}
-          alt={entry.name}
-          fit="contain"
-          radius="sm"
-          style={{ width: '100%', maxHeight: '65vh' }}
-        />
-      );
-    } else if (kind === 'video') {
-      body = (
-        <video
-          controls
-          preload="metadata"
-          src={inlineFileUrl(entry.id)}
-          style={{ width: '100%', maxHeight: '65vh' }}
-        >
-          {t({ en: 'Your browser cannot play this video.', zh: '你的浏览器无法播放此视频。' })}
-        </video>
-      );
-    } else if (kind === 'audio') {
-      body = (
-        <audio
-          controls
-          preload="metadata"
-          src={inlineFileUrl(entry.id)}
-          style={{ width: '100%' }}
-        />
-      );
-    } else if (kind === 'pdf') {
-      body = <PdfPreview url={inlineFileUrl(entry.id)} t={t} />;
-    } else if (kind === 'docx' || kind === 'pptx' || kind === 'xlsx') {
-      body = <OfficePreview entry={entry} kind={kind} t={t} />;
-    } else if (kind === 'text' || markup) {
-      if (contentQuery.isPending) {
-        body = (
-          <Stack role="status" gap="sm" py="xl">
-            <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
-            <Skeleton height={12} width="68%" />
-            <Skeleton height={10} width="95%" />
-            <Skeleton height={10} width="87%" />
-          </Stack>
-        );
-      } else if (contentQuery.isError) {
-        body = (
-          <Alert color="danger" variant="soft" description={readableError(contentQuery.error, t)}
-            actions={<Button color="secondary" variant="outline" size="lg" onClick={() => { void contentQuery.refetch(); }}>
-              {t({ en: 'Retry', zh: '重试' })}
-            </Button>} />
-        );
-      } else if (contentQuery.data) {
-        if (markup && contentQuery.data.text && !contentQuery.data.truncated) {
-          /* Generated markup renders static: DOMPurify strips active content
-             and the CSP meta blocks every subresource except data: images.
-             The iframe sandbox stays fully restricted — no scripts at all. */
-          const sanitized = DOMPurify.sanitize(contentQuery.data.text, {
-            WHOLE_DOCUMENT: true,
-            FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
-            FORBID_ATTR: ['href', 'xlink:href', 'ping', 'srcset', 'action', 'formaction'],
-          });
-          const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
-          const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}">`;
-          const doc = `<!doctype html>${/<head(?:\s[^>]*)?>/i.test(sanitized)
-            ? sanitized.replace(/<head(?:\s[^>]*)?>/i, (head) => `${head}${meta}`)
-            : `${meta}${sanitized}`}`;
-          body = <iframe title={entry.name} sandbox="" referrerPolicy="no-referrer" srcDoc={doc}
-            style={{ width: '100%', height: '60vh', border: 0 }} />;
-        } else {
-          body = (
-            <Stack gap="xs">
-              <ScrollArea.Autosize style={{ maxHeight: '65vh' }}>
-                <Code block style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                  {contentQuery.data.text ||
-                    t({ en: 'This file contains no readable text.', zh: '此文件没有可读文本。' })}
-                </Code>
-              </ScrollArea.Autosize>
-              {contentQuery.data.truncated ? (
-                <Text size="xs" c="dimmed">
-                  {t({
-                    en: 'Only the first part of this file is shown. Download the original for everything.',
-                    zh: '仅显示文件的前一部分。下载原文件以查看全部内容。',
-                  })}
-                </Text>
-              ) : null}
-            </Stack>
-          );
-        }
-      }
-    } else {
-      body = (
-        <Alert color="primary" variant="soft" description={t({
-            en: 'This file type cannot be previewed here. Download the original to open it.',
-            zh: '此文件类型无法在此预览。请下载原文件后打开。',
-          })} />
-      );
-    }
+function TextPreview({ entry, t, generated, extracted }: FileProps & { extracted?: boolean }) {
+  const [view, setView] = useState<'preview' | 'source'>('preview');
+  const artifact = entry.source === 'artifact';
+  const content = useQuery({
+    queryKey: ['library', generated ? 'execution-text' : 'file-content', entry.id],
+    queryFn: ({ signal }) => generated ? fetchExecutionText(entry.id, signal) : fetchFileContent(entry.id),
+    enabled: !artifact,
+    gcTime: generated ? 0 : undefined,
+    retry: false,
+  });
+  if (!artifact && content.isPending) return <Loading t={t} />;
+  if (!artifact && content.isError) return <Unavailable entry={entry} t={t} retry={() => void content.refetch()} />;
+
+  const text = artifact ? entry.sourceText : content.data?.text;
+  if (!text) return <p className={styles.notice}>{t({ en: 'No readable text.', zh: '此文件没有可读文本。' })}</p>;
+  const language = (entry.language || entry.kind).toLowerCase();
+  const truncated = !artifact && content.data?.truncated;
+  const diagram = artifact && language === 'mermaid';
+  const markup = !truncated && (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
+  const hasPreview = diagram || markup;
+  const plain = extracted || (!hasPreview && (entry.kind === 'text' || /^(?:txt|md|markdown|rtf|odt|epub)$/.test(fileExtension(entry.name))));
+  return <div className={styles.document}>
+    {hasPreview && <div className={styles.switch}>
+      <SegmentedControl pill size="md" value={view} onChange={setView} aria-label={t({ en: 'View', zh: '视图' })}>
+        <SegmentedControl.Option value="preview">{t({ en: 'Preview', zh: '预览' })}</SegmentedControl.Option>
+        <SegmentedControl.Option value="source">{t({ en: 'Source', zh: '源码' })}</SegmentedControl.Option>
+      </SegmentedControl>
+    </div>}
+    {extracted && <small>{t({ en: 'Text-only preview', zh: '仅预览正文' })}</small>}
+    {hasPreview && view === 'preview' ? diagram
+      ? <Suspense fallback={<Loading t={t} />}><MermaidDiagram code={text} /></Suspense>
+      : <StaticMarkup name={entry.name} text={text} />
+      : <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>{text}</pre>}
+    {truncated && <small>{t({ en: 'Partial preview. Download for the full file.', zh: '仅预览部分内容，下载可查看完整文件。' })}</small>}
+  </div>;
+}
+
+function FileContents(props: FileProps) {
+  const { entry, generated, t } = props;
+  const kind = generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry);
+  switch (kind) {
+    case 'image':
+    case 'audio':
+    case 'video':
+      return <MediaPreview {...props} kind={kind} />;
+    case 'pdf':
+      return <PdfPreview url={inlineFileUrl(entry.id)} t={t} />;
+    case 'docx':
+    case 'pptx':
+    case 'xlsx':
+      return <OfficePreview {...props} kind={kind} />;
+    case 'text':
+      return <TextPreview {...props} />;
+    default:
+      return <Unavailable {...props} />;
   }
+}
 
-  const preview = entry ? (
-        <Stack gap="md">
-          <div className={directory.previewCaption}>
-            <span>{entryTypeLabel(entry, t)}</span>
-            {entry.source === 'file' && !generated ? <span>{formatBytes(entry.size)}</span>
-              : entry.version ? <span>{t({ en: 'Version', zh: '版本' })} {entry.version}</span> : null}
-            {!generated && <span>{formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}</span>}
-          </div>
-          <div className={directory.previewBody} key={entry.key}>{body}</div>
-
-          <Group justify="space-between" gap="sm">
-            <Group gap="sm">
-              {entry.source === 'file' ? (
-                <ButtonLink as="a" color="secondary" variant="soft" size="lg"
-                  href={rawFileUrl(entry.id)}
-                  download={entry.name}
-                >
-                  <DownloadIcon size={16} />
-                  {isPdf ? t({ en: 'Download', zh: '下载' }) : t({ en: 'Download original', zh: '下载原文件' })}
-                </ButtonLink>
-              ) : (
-                <Button
-                  color="secondary" variant="soft" size="lg"
-                  disabled={!entry.sourceText}
-                  onClick={() => {
-                    const { url, name } = artifactDownload(entry);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = name;
-                    link.click();
-                    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  }}
-                >
-                  <DownloadIcon size={16} />
-                  {t({ en: 'Download', zh: '下载' })}
-                </Button>
-              )}
-              {isPdf && (
-                <ButtonLink as="a" href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
-                  color="secondary" variant="ghost" size="lg">
-                  <ExternalLinkIcon size={16} />
-                  {t({ en: 'Open original', zh: '打开原文件' })}
-                </ButtonLink>
-              )}
-              {artifactRenderable && (
-                <SegmentedControl pill size="lg" value={artifactView} onChange={setArtifactView}
-                  aria-label={t({ en: 'Artifact view', zh: '产物视图' })}>
-                  <SegmentedControl.Option value="preview">{t({ en: 'Preview', zh: '预览' })}</SegmentedControl.Option>
-                  <SegmentedControl.Option value="source">{t({ en: 'Source', zh: '源码' })}</SegmentedControl.Option>
-                </SegmentedControl>
-              )}
-            </Group>
-            {!embedded && !isPdf && <Button color="secondary" variant="outline" size="lg" onClick={onClose}>
-              {t({ en: 'Close', zh: '关闭' })}
-            </Button>}
-          </Group>
-        </Stack>
-      ) : null;
+/** The desktop chat and workbench supply their own title/actions. Library and
+ * narrow chat use a focus-trapped dialog around the exact same renderer. */
+export function FilePreviewModal({ opened, entry, t, onClose, generated, embedded }: FilePreviewModalProps) {
+  const preview = opened && entry ? <div key={entry.key} className={styles.viewer}>
+    <FileContents entry={entry} generated={generated} t={t} />
+  </div> : null;
   if (embedded) return preview;
+  return <PreviewDialog opened={opened} entry={entry} t={t} onClose={onClose}>{preview}</PreviewDialog>;
+}
 
-  return (
-    <Modal
-      opened={opened && Boolean(entry)}
-      onClose={onClose}
-      title={entry?.name ?? t({ en: 'Preview', zh: '预览' })}
-      closeButtonProps={{ 'aria-label': t({ en: 'Close preview', zh: '关闭预览' }) }}
-      centered
-      size="xl"
-    >
-      {preview}
-    </Modal>
-  );
+function PreviewDialog({ opened, entry, t, onClose, children }: FilePreviewModalProps & { children: React.ReactNode }) {
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const reducedMotion = useReducedMotion();
+  const [expanded, setExpanded] = useState(false);
+  const open = t({ en: 'Open original', zh: '打开原文件' });
+  const download = t({ en: 'Download', zh: '下载' });
+  const expand = expanded ? t({ en: 'Restore', zh: '还原窗口' }) : t({ en: 'Expand', zh: '全屏预览' });
+  const close = t({ en: 'Close preview', zh: '关闭预览' });
+  return <Modal.Root opened={opened && Boolean(entry)} onClose={onClose} centered fullScreen={mobile || expanded}
+    onExitTransitionEnd={() => setExpanded(false)} size="min(62rem, 90vw)" radius="var(--sc-radius-dialog)" padding={0}
+    transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : 165 }}>
+    <Modal.Overlay backgroundOpacity={0.38} />
+    <Modal.Content className={styles.dialog}>
+      <Modal.Header className={styles.header}>
+        <Modal.Title className={styles.name} title={entry?.name}>{entry?.name}</Modal.Title>
+        {entry && <div className={styles.actions}>
+          {canOpenOriginal(entry) && <a href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
+            title={open} aria-label={open}><ExternalLinkIcon size={18} /></a>}
+          <IconButton title={download} aria-label={download}
+            disabled={entry.source === 'artifact' && entry.sourceText == null}
+            onClick={() => downloadLibraryEntry(entry)}><DownloadIcon size={19} /></IconButton>
+        </div>}
+        {!mobile && <IconButton className={styles.round} title={expand} aria-label={expand}
+          aria-pressed={expanded} onClick={() => setExpanded(!expanded)}><ExpandIcon size={18} /></IconButton>}
+        <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}><XmarkIcon size={18} /></IconButton>
+      </Modal.Header>
+      <Modal.Body className={styles.body}>{children}</Modal.Body>
+    </Modal.Content>
+  </Modal.Root>;
 }

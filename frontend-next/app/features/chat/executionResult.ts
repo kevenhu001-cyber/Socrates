@@ -15,6 +15,22 @@ function text(value: unknown) {
   return typeof value === 'string' ? value : '';
 }
 
+export function validFileId(id: string) {
+  return /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id);
+}
+
+export function executionArtifactsOf(tool: Record<string, unknown>) {
+  const artifacts = toolArtifacts({
+    id: '', name: 'code_interpreter', artifacts: tool.artifacts as ToolCall['artifacts'],
+  });
+  const seen = new Set<string>();
+  return artifacts.filter(({ id }) => {
+    if (!validFileId(id) || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 export function executionResultOf(
   tool: Record<string, unknown>,
   result: unknown,
@@ -25,15 +41,7 @@ export function executionResultOf(
   const message = isError
     ? text(tool.userMessage) || text(tool.errorText) || text(tool.error) || text(tool.detail)
     : '';
-  const artifacts = toolArtifacts({
-    id: '', name: 'code_interpreter', artifacts: tool.artifacts as ToolCall['artifacts'],
-  });
-  const seen = new Set<string>();
-  const files = artifacts.filter(({ id }) => {
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id) || seen.has(id)) return false;
-    seen.add(id);
-    return true;
-  });
+  const files = executionArtifactsOf(tool);
   if (result == null && !stderr && !message && !files.length && !isError
     && tool.ok !== true && tool.status !== 'completed') return undefined;
   return {

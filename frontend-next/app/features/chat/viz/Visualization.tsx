@@ -357,7 +357,7 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
     ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#4baffb;--viz-accent-soft:rgb(75 175 251/.16)'
     : '--viz-ink:#111111;--viz-muted:#5c5c5c;--viz-line:rgb(0 0 0/.12);--viz-accent:#2c67c5;--viz-accent-soft:rgb(44 103 197/.12)';
   const base = `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
-    'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif}' +
+    'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
     'body{padding:12px;box-sizing:border-box}' +
     (template === 'svg_illustration'
       ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}'

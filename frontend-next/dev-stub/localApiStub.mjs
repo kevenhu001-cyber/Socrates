@@ -266,6 +266,7 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
   const sessions = seedSessions();
   const turns = new Map();
   const files = [];
+  const studioArtifacts = new Map();
 
   const sessionRow = (s) => ({
     id: s.id,
@@ -588,7 +589,30 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       });
     }
     if (pathOnly === '/api/v2/artifacts') {
-      return send(res, 200, { artifacts: [], nextCursor: null });
+      if (method === 'GET') return send(res, 200, {
+        artifacts: [...studioArtifacts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), nextCursor: null,
+      });
+      if (method === 'POST') return void readJson(req).then(({ type, title, source, language }) => {
+        if (!['studio-checklist', 'studio-slides'].includes(type) || typeof source !== 'string') return send(res, 400, { error: 'Invalid studio document' });
+        const id = crypto.randomUUID();
+        const now = new Date().toISOString();
+        const row = { id, type, title, source, language, visibility: 'private', version: 1, createdAt: now, updatedAt: now };
+        studioArtifacts.set(id, row);
+        return send(res, 201, row);
+      });
+    }
+    if (/^\/api\/v2\/artifacts\/[^/]+$/.test(pathOnly)) {
+      const id = seg[3];
+      const row = studioArtifacts.get(id);
+      if (!row) return send(res, 404, { error: 'Project not found' });
+      if (method === 'GET') return send(res, 200, row);
+      if (method === 'PATCH') return void readJson(req).then(({ title, source }) => {
+        if (typeof title === 'string') row.title = title;
+        if (typeof source === 'string') { row.source = source; row.version += 1; }
+        row.updatedAt = new Date().toISOString();
+        return send(res, 200, row);
+      });
+      if (method === 'DELETE') { studioArtifacts.delete(id); return send(res, 200, { ok: true }); }
     }
 
     if (pathOnly === '/api/v2/projects') {

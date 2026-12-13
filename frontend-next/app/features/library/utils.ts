@@ -145,18 +145,22 @@ export function formatLibraryDate(value: string | undefined, t: Translate): stri
 
 export function getPreviewKind(entry: LibraryEntry): PreviewKind {
   if (entry.source === 'artifact') return 'text';
-  const mime = (entry.mimeType ?? '').toLowerCase();
+  const mime = (entry.mimeType ?? '').split(';', 1)[0].trim().toLowerCase();
   if (mime.startsWith('image/')) return 'image';
   if (mime.startsWith('video/')) return 'video';
   if (mime.startsWith('audio/')) return 'audio';
   if (mime === 'application/pdf') return 'pdf';
-  const officeMime = OFFICE_MIME_KINDS[mime];
-  if (officeMime) return officeMime;
+  if (Object.hasOwn(OFFICE_MIME_KINDS, mime)) return OFFICE_MIME_KINDS[mime];
+
+  // Chat history and generated files may only carry a filename.
   const extension = fileExtension(entry.name);
-  if (extension === 'pdf') return 'pdf';
-  const officeKind = OFFICE_EXTENSION_KINDS[extension];
-  if (officeKind) return officeKind;
-  if (TEXT_EXTENSIONS.has(extension)) return 'text';
+  if (extension === 'pdf' || entry.kind === 'pdf') return 'pdf';
+  if (Object.hasOwn(OFFICE_EXTENSION_KINDS, extension)) return OFFICE_EXTENSION_KINDS[extension];
+  if (entry.kind === 'image' || /^(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)$/.test(extension)) return 'image';
+  if (entry.kind === 'video' || /^(?:mp4|webm|mov|m4v|ogv)$/.test(extension)) return 'video';
+  if (entry.kind === 'audio' || /^(?:mp3|wav|ogg|m4a|aac|flac|opus|oga)$/.test(extension)) return 'audio';
+  if (mime.startsWith('text/') || /^application\/(?:json|xml|javascript|x-yaml|.+\+json)$/.test(mime) ||
+    TEXT_EXTENSIONS.has(extension)) return 'text';
   if (
     entry.kind === 'text' ||
     entry.kind === 'code' ||

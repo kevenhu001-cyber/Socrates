@@ -1,0 +1,171 @@
+import { Alert, Center, Loader, Modal, Skeleton } from '@mantine/core';
+import { useHotkeys } from '@mantine/hooks';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router';
+import { useLanguage } from '../../../lib/language';
+import { warmRoute } from '../../../lib/routeWarmup';
+import { ArrowLeftIcon, ChatIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
+import { LIBRARY_QUERY_KEY } from '../api';
+import { parseStudioArtifact, readStudioArtifact, saveStudioDocument } from './studioApi';
+import type { StudioDocument } from './studioTypes';
+import styles from './studio.module.css';
+
+const ChecklistEditor = lazy(() => import('./ChecklistEditor'));
+const SlidesEditor = lazy(() => import('./SlidesEditor'));
+const studioKey = (id: string) => ['studio', id] as const;
+
+function errorMessage(error: unknown, t: ReturnType<typeof useLanguage>) {
+  if (error instanceof Error) {
+    if (error.message === 'STUDIO_TOO_LARGE') return t({ en: 'This project is too large to save. Remove or replace an image and try again.', zh: '项目太大，暂时无法保存。请移除或替换图片后重试。' });
+    return error.message;
+  }
+  return t({ en: 'Something went wrong.', zh: '操作没有成功。' });
+}
+
+function promptFor(doc: StudioDocument, t: ReturnType<typeof useLanguage>) {
+  if (doc.kind === 'checklist') {
+    const text = doc.sections.map((section) => section.title + '\n' + section.items
+      .map((item) => '- [' + (item.done ? 'x' : ' ') + '] ' + item.text).join('\n')).join('\n\n');
+    return t({
+      en: 'Help me improve this checklist. Preserve all completed items, and don’t invent tasks or due dates. Ask me about missing context before adding anything.\n\n',
+      zh: '帮我完善这份清单。保留已勾选的事项，不要编造任务或截止日期；缺少上下文时先问我。\n\n',
+    }) + doc.title + '\n\n' + text;
+  }
+  const text = doc.slides.map((slide, index) => (index + 1) + '. ' + slide.title + '\n' + slide.body).join('\n\n');
+  return t({
+    en: 'Help me improve the structure and wording of this slide deck. Suggest specific edits without inventing facts.\n\n',
+    zh: '帮我优化这套幻灯片的结构与表达，给出具体修改建议，不要编造事实。\n\n',
+  }) + doc.title + '\n\n' + text;
+}
+
+function StudioWorkspace({ id, document }: { id: string; document: StudioDocument }) {
+  const t = useLanguage();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [draft, setDraft] = useState(document);
+  const [saved, setSaved] = useState(document);
+  const dirty = draft !== saved;
+  const save = useMutation({
+    mutationFn: (next: StudioDocument) => saveStudioDocument(id, next),
+    onSuccess: (artifact, sent) => {
+      setSaved(sent);
+      client.setQueryData(studioKey(id), artifact);
+      void client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
+    },
+  });
+  const exportFile = useMutation({
+    mutationFn: (next: StudioDocument) => import('./studioExport').then(({ downloadStudioDocument }) => downloadStudioDocument(next)),
+  });
+  const { mutate, isPending, isError } = save;
+  useEffect(() => {
+    if (!dirty || isPending || isError) return;
+    const timer = window.setTimeout(() => mutate(draft), 1250);
+    return () => window.clearTimeout(timer);
+  }, [dirty, draft, isError, isPending, mutate]);
+
+  useBeforeUnload(useCallback((event) => {
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }, [dirty]));
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (!dirty && blocker.state === 'blocked') blocker.proceed();
+  }, [blocker, dirty]);
+  useHotkeys([['mod+s', (event) => {
+    event.preventDefault();
+    if (dirty && !isPending) mutate(draft);
+  }]], []);
+
+  const fileType = draft.kind === 'checklist' ? 'Markdown' : 'PPTX';
+  const title = draft.title.trim() || t({ en: 'Untitled', zh: '未命名' });
+  const status = isError ? t({ en: 'Not saved', zh: '尚未保存' })
+    : isPending ? t({ en: 'Saving…', zh: '正在保存…' })
+      : dirty ? t({ en: 'Unsaved changes', zh: '有未保存的修改' })
+        : t({ en: 'Saved', zh: '已保存' });
+
+  return <section className={styles.studio} data-studio-kind={draft.kind}>
+    <header className={styles.topbar}>
+      <Link to="/library" className={styles.back} aria-label={t({ en: 'Back to library', zh: '返回资料空间' })}>
+        <ArrowLeftIcon size={18} />
+      </Link>
+      <span className={styles.fileTitle} title={title}><FileTextIcon size={17} />
+        {draft.kind === 'slides' ? <input type="text" aria-label={t({ en: 'Presentation name', zh: '演示文稿名称' })}
+          maxLength={255} value={draft.title}
+          onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
+          : <strong>{title}</strong>}
+      </span>
+      <span className={styles.status} role="status">{status}</span>
+      <div className={styles.actions}>
+        <Button size="sm" color="secondary" variant="ghost" pill
+          aria-label={t({ en: 'Continue in chat', zh: '在对话中继续' })}
+          onClick={() => navigate('/', { state: { composePrompt: promptFor(draft, t) } })}>
+          <ChatIcon size={16} /><span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
+        </Button>
+        <Button size="sm" color="secondary" variant="outline" pill loading={exportFile.isPending}
+          onClick={() => exportFile.mutate(draft)} aria-label={t({ en: 'Export ' + fileType, zh: '导出 ' + fileType })}>
+          <DownloadIcon size={16} /><span>{fileType}</span>
+        </Button>
+        <Button size="sm" color="primary" pill loading={isPending}
+          disabled={!dirty} onClick={() => mutate(draft)}>{t({ en: 'Save', zh: '保存' })}</Button>
+      </div>
+    </header>
+
+    {(save.error || exportFile.error) && <Alert className={styles.notice} color="red" role="alert">
+      {errorMessage(save.error || exportFile.error, t)}
+    </Alert>}
+
+    <div className={styles.surface}>
+      <Suspense fallback={<div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton height={180} /></div>}>
+        {draft.kind === 'checklist' ? <ChecklistEditor value={draft} onChange={setDraft} />
+          : <SlidesEditor value={draft} onChange={setDraft} />}
+      </Suspense>
+    </div>
+
+    <Modal opened={blocker.state === 'blocked'} onClose={() => blocker.state === 'blocked' && blocker.reset()}
+      title={t({ en: 'Unsaved changes', zh: '有未保存的修改' })} centered>
+      <p>{t({ en: 'Save this project before leaving?', zh: '是否先保存这个项目再离开？' })}</p>
+      {save.error && <Alert color="red">{errorMessage(save.error, t)}</Alert>}
+      <div className={styles.leave}>
+        <Button size="sm" color="secondary" variant="ghost" onClick={() => blocker.state === 'blocked' && blocker.reset()}>
+          {t({ en: 'Keep editing', zh: '继续编辑' })}
+        </Button>
+        <Button size="sm" color="secondary" variant="outline" disabled={isPending}
+          onClick={() => blocker.state === 'blocked' && blocker.proceed()}>
+          {t({ en: 'Leave without saving', zh: '不保存离开' })}
+        </Button>
+        <Button size="sm" color="primary" loading={isPending} onClick={() => mutate(draft)}>
+          {t({ en: 'Save and leave', zh: '保存并离开' })}
+        </Button>
+      </div>
+    </Modal>
+  </section>;
+}
+
+export { ignoreViewOnlySearch as shouldRevalidate } from '../../../lib/routeWarmup';
+
+export function clientLoader({ request, params }: { request: Request; params: { documentId?: string } }) {
+  const id = params.documentId;
+  return warmRoute(request, (client) => id ? client.prefetchQuery({
+    queryKey: studioKey(id), queryFn: ({ signal }) => readStudioArtifact(id, signal),
+  }) : undefined);
+}
+
+export default function StudioPage() {
+  const t = useLanguage();
+  const { documentId = '' } = useParams();
+  const query = useQuery({
+    queryKey: studioKey(documentId),
+    queryFn: ({ signal }) => readStudioArtifact(documentId, signal),
+    enabled: Boolean(documentId),
+  });
+  if (query.isLoading) return <Center className={styles.state}><Loader aria-label={t({ en: 'Loading your project', zh: '正在加载项目' })} /></Center>;
+  const document = query.data ? parseStudioArtifact(query.data) : null;
+  if (!document) return <Center className={styles.state}><Alert color="red" title={t({ en: 'Could not open this project', zh: '无法打开这个项目' })}>
+    {query.error && <p>{errorMessage(query.error, t)}</p>}
+    <Link to="/library">{t({ en: 'Back to library', zh: '返回资料空间' })}</Link>
+  </Alert></Center>;
+  return <StudioWorkspace key={documentId} id={documentId} document={document} />;
+}

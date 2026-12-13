@@ -7,16 +7,17 @@ import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import {
-  ChevronLeftIcon, ChevronRightIcon, ExpandIcon, ExternalLinkIcon, FileTextIcon, GlobeIcon,
+  ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, FileTextIcon, GlobeIcon,
   LibraryIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, SidebarIcon, XmarkIcon,
 } from '../../ui/icons';
 import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, fetchLibraryPage } from '../library/api';
 import { toArtifactEntry, toFileEntry } from '../library/entries';
 import { FilePreviewModal } from '../library/FilePreviewModal';
+import { downloadLibraryEntry } from '../library/preview/download';
 import type { LibraryEntry } from '../library/types';
 import { libraryEntryIcon } from '../library/utils';
 import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
-import { dedupeConnectors, isConnected } from '../plugins/utils';
+import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 import { ConnectorIcon, type ComposeConnector } from './ComposerConnectors';
 import LiveBrowser from './LiveBrowser';
 import { useIncognito } from './incognito';
@@ -61,7 +62,7 @@ export default function Workbench(props: Props) {
   const page = tab.history[tab.index];
   const labels = {
     home: t({ en: 'New tab', zh: '新标签页' }),
-    files: t({ en: 'Library', zh: '资料库' }),
+    files: t({ en: 'Library', zh: '资料空间' }),
     plugins: t({ en: 'Plugins', zh: '插件' }),
     web: t({ en: 'Web search', zh: '搜索网页' }),
   };
@@ -86,6 +87,7 @@ export default function Workbench(props: Props) {
     if (mobile) props.close();
     else expand(false);
   }
+  const download = t({ en: 'Download', zh: '下载' });
   const close = t({ en: 'Close workspace', zh: '关闭工作区' });
   const name = t({ en: 'Files, web and plugins', zh: '文件、网页与插件' });
   const panel = <aside className={styles.panel} aria-label={name} data-expanded={expanded || undefined}>
@@ -93,9 +95,14 @@ export default function Workbench(props: Props) {
       {live !== undefined ? <strong className={styles.caption}>{t({ en: 'Live browser', zh: '实时浏览器' })}</strong> : <>
       <div className={styles.tabs}>
         {tabs.map((item, index) => {
-          const label = title(item.history[item.index]);
+          const destination = item.history[item.index];
+          const label = title(destination);
+          const TabIcon = destination.kind === 'files' ? LibraryIcon : destination.kind === 'plugins' ? PluginsIcon
+            : destination.kind === 'web' ? GlobeIcon : FileTextIcon;
           return <div key={item.id} ref={active === index ? activeTab : undefined} className={styles.tab} data-active={active === index || undefined}>
-            <button title={label} aria-pressed={active === index} onClick={() => select(index)}>{label}</button>
+            <button className={styles.tabSelect} title={label} aria-pressed={active === index} onClick={() => select(index)}>
+              <TabIcon size={14} aria-hidden /><span>{label}</span>
+            </button>
             <IconButton compact aria-label={t({ en: 'Close tab', zh: '关闭标签页' }) + ' ' + label}
               onClick={() => remove(index)}><XmarkIcon size={14} /></IconButton>
           </div>;
@@ -107,7 +114,7 @@ export default function Workbench(props: Props) {
       <div className={styles.space} />
       {!mobile && <IconButton compact aria-label={expanded ? t({ en: 'Restore', zh: '还原' }) : t({ en: 'Expand', zh: '展开' })}
         onClick={() => expand(!expanded)}>{expanded ? <SidebarIcon size={17} /> : <ExpandIcon size={17} />}</IconButton>}
-      <IconButton compact title={close} aria-label={close} onClick={props.close}><XmarkIcon size={18} /></IconButton>
+      <IconButton compact title={close} aria-label={close} onClick={props.close}>{mobile ? <XmarkIcon size={18} /> : <SidebarIcon size={17} />}</IconButton>
     </header>
     {live === undefined && tab.history.length > 1 && <div className={styles.bar}>
       <IconButton compact aria-label={t({ en: 'Back', zh: '后退' })} disabled={!tab.index}
@@ -115,6 +122,9 @@ export default function Workbench(props: Props) {
       <IconButton compact aria-label={t({ en: 'Forward', zh: '前进' })} disabled={tab.index === tab.history.length - 1}
         onClick={() => update({ index: tab.index + 1 })}><ChevronRightIcon size={18} /></IconButton>
       <strong className={styles.caption}>{title(page)}</strong>
+      {page.kind === 'file' && <IconButton compact ml="auto" title={download} aria-label={download}
+        disabled={page.entry.source === 'artifact' && page.entry.sourceText == null}
+        onClick={() => downloadLibraryEntry(page.entry)}><DownloadIcon size={17} /></IconButton>}
     </div>}
     <div className={styles.body} key={tab.id + '-' + tab.index}>
       {live !== undefined ? <LiveBrowser initialUrl={live} exit={() => setLive(undefined)} />
@@ -159,7 +169,7 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
   ]).filter((item) => item.name.toLowerCase().includes(term.toLowerCase()));
   const apps = useQuery({ queryKey: CONNECTORS_QUERY_KEY, queryFn: fetchConnectors,
     enabled: page.kind === 'home' || page.kind === 'plugins' });
-  const connected = dedupeConnectors(apps.data?.connectors ?? []).filter(isConnected);
+  const connected = dedupeConnectors(apps.data?.connectors ?? []).filter(isConnected).filter(hasChatActions);
   const web = useQuery({
     queryKey: ['workbench', page.kind === 'web' ? page : null],
     enabled: page.kind === 'web' && !!page.address, retry: false, gcTime: 0,
@@ -190,8 +200,8 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
     {invalid && page.kind !== 'files' && <Text size="sm">{t({ en: 'Use a public HTTP or HTTPS URL.', zh: '请输入公开的 HTTP 或 HTTPS 地址。' })}</Text>}
     {home && <>
       <div className={styles.heading}>{t({ en: 'Open', zh: '打开' })}</div>
-      <div className={styles.tiles}>
-        <button onClick={() => go({ kind: 'files' })}><LibraryIcon size={20} />{t({ en: 'Library', zh: '资料库' })}</button>
+      <div className={`${styles.tiles} ${styles.shortcuts}`}>
+        <button onClick={() => go({ kind: 'files' })}><LibraryIcon size={20} />{t({ en: 'Library', zh: '资料空间' })}</button>
         <button onClick={canvas}><FileTextIcon size={20} />{t({ en: 'Canvas', zh: '画布' })}</button>
         <button onClick={() => go({ kind: 'plugins' })}><PluginsIcon size={20} />{t({ en: 'Plugins', zh: '插件' })}</button>
         <button onClick={() => browse('')}><GlobeIcon size={20} />{t({ en: 'Browser', zh: '浏览器' })}</button>

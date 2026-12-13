@@ -2,12 +2,13 @@ import type { Root } from 'mdast';
 import type { Plugin } from 'unified';
 import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useAuiState } from '@assistant-ui/react';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import hljs from 'highlight.js/lib/common';
+import powershell from 'highlight.js/lib/languages/powershell';
 import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
@@ -22,11 +23,14 @@ import { MATH_HINT, loadedKatex, preloadKatexPlugins } from './mathHint';
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
+import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
 const OpenUiBlock = lazy(() => import('./surface/openui/OpenUiBlock'));
+
+hljs.registerLanguage('powershell', powershell);
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
@@ -81,7 +85,7 @@ function CodeHeader({ language, code }: Readonly<{ language?: string; code: stri
   const CopyStatusIcon = copyIconFor(status);
   const expand = t({ en: 'Expand code', zh: '展开代码' });
   return <div className={styles.codeHeader} data-language={language || undefined}>
-    <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{hljs.getLanguage(language ?? '')?.name ?? (language || t({ en: 'Code', zh: '代码' }))}</span>
+    <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{language || t({ en: 'Code', zh: '代码' })}</span>
     <Group gap={2} wrap="nowrap">
       <IconButton compact className={styles.codeAction}
         aria-label={expand} title={expand} onClick={modal.open}>
@@ -89,7 +93,6 @@ function CodeHeader({ language, code }: Readonly<{ language?: string; code: stri
       </IconButton>
       <button type="button" className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
         <CopyStatusIcon size={16} />
-        <span className={styles.codeActionLabel}>{label}</span>
       </button>
     </Group>
     <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>
@@ -135,9 +138,12 @@ function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>
 
 /* Verified citation chips carry the site mark ahead of the domain label,
    like the phone client's source pill. Ordinary links pass straight through. */
-function CitationAnchor({ className, href, children, ...rest }: ComponentPropsWithoutRef<'a'> & { node?: unknown }) {
-  delete rest.node;
+function CitationAnchor({ className, href, children, node, ...rest }: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+  // A file preview tile owns its own preview and download controls.
+  if (node?.children.some((child) => child.type === 'element' && child.tagName === 'img'
+    && typeof child.properties.src === 'string' && isFileReference(child.properties.src))) return <>{children}</>;
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
+  if (!citation && isFileReference(href)) return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
   const favicon = citation && href ? faviconUrlOf(href) : null;
   return <a className={className} href={href} {...rest}>
     {favicon && <img className={styles.citationFavicon} src={favicon} alt="" loading="lazy" decoding="async" />}
@@ -145,7 +151,7 @@ function CitationAnchor({ className, href, children, ...rest }: ComponentPropsWi
   </a>;
 }
 
-const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor };
+const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor, img: TranscriptImage };
 const plainMarkdownComponents = { table: MarkdownTable };
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: RehypePlugins = [];

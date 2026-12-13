@@ -29,6 +29,9 @@ import { stripCitationMarkers } from './citations';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
+import type { PreviewConversationFile } from './conversationFiles';
+import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
+import fileStyles from './transcriptFiles.module.css';
 import { FindInConversation } from './FindInConversation';
 import { MessageActionsContext, emptyToolRecords, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
 import { useIncognito } from './incognito';
@@ -45,7 +48,6 @@ const RichBlock = lazy(() => import('./RichBlock'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
-const ExecutionArtifacts = lazy(() => import('./ExecutionArtifacts'));
 
 function MarkdownPart({ text }: Readonly<{ text: string }>) {
   const role = useAuiState((state) => state.message.role);
@@ -92,7 +94,11 @@ function Reasoning({ text }: Readonly<{ text: string }>) {
   }, [finished, thinking]);
   let label = t({ en: 'Thoughts', zh: '思考' });
   if (thinking) label = t({ en: 'Thinking', zh: '正在思考' });
-  else if (settledSeconds) label = t({ en: `Thought for ${settledSeconds}s`, zh: `思考了 ${settledSeconds} 秒` });
+  else if (settledSeconds) {
+    const minutes = Math.floor(settledSeconds / 60);
+    const time = minutes ? `${minutes}m ${settledSeconds % 60}s` : `${settledSeconds}s`;
+    label = t({ en: `Thought for ${time}`, zh: `思考了 ${time}` });
+  }
   return <>
     <details className={styles.activity} onToggle={(event) => setExpanded(event.currentTarget.open)} data-running={thinking || undefined}>
       <summary className={styles.activityToggle}>
@@ -502,25 +508,19 @@ function ToolVisualDetails({ nodes, toolRecords, visualization, t }: Readonly<{
   </>;
 }
 
-function ToolTextDetails({ showArgs, codeText, argsJson, execution, showOutput, output, open, t }: Readonly<{
+function ToolTextDetails({ showArgs, codeText, argsJson, execution, showOutput, output }: Readonly<{
   showArgs: boolean;
   codeText: string;
   argsJson: string;
   execution: ExecutionResult | undefined;
   showOutput: boolean;
   output: string;
-  open: boolean;
-  t: Translate;
 }>) {
   const toolJsonClass = codeText ? `${styles.toolJson} ${styles.toolCodeSheet}` : styles.toolJson;
   return <>
     {showArgs && <pre className={toolJsonClass}>{codeText || argsJson}</pre>}
     {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
     {showOutput && <pre className={styles.toolJson}>{execution?.text || output}</pre>}
-    {open && execution?.artifacts.length ? <Suspense fallback={<ToolCardSkeleton compact
-      label={t({ en: 'Loading files…', zh: '正在加载文件…' })} />}>
-      <ExecutionArtifacts artifacts={execution.artifacts} />
-    </Suspense> : null}
   </>;
 }
 
@@ -537,7 +537,7 @@ function ToolEmptyDetail({ showArgs, showOutput, sources, nodes, visualization, 
   t: Translate;
 }>) {
   const hasContent = showArgs || showOutput || sources.length > 0 || Boolean(nodes) || Boolean(visualization)
-    || knowledgeMapUpdate || Boolean(execution?.message) || Boolean(execution?.artifacts.length);
+    || knowledgeMapUpdate || Boolean(execution?.message);
   if (hasContent) return null;
   if (running) return <ToolCardSkeleton waiting compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />;
   return <Text size="sm" c="dimmed">
@@ -571,7 +571,7 @@ function ToolDetails({ open, nodes, toolRecords, visualization, knowledgeMapUpda
     {knowledgeMapUpdate && <KnowledgeMapNote isError={isError} stopped={stopped} running={running} />}
     {sources.length > 0 && <SourceList sources={sources} />}
     <ToolTextDetails showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution}
-      showOutput={showOutput} output={output} open={open} t={t} />
+      showOutput={showOutput} output={output} />
     <ToolEmptyDetail showArgs={showArgs} showOutput={showOutput} sources={sources} nodes={nodes} visualization={visualization}
       knowledgeMapUpdate={knowledgeMapUpdate} execution={execution} running={running} searching={searching} t={t} />
   </div>;
@@ -643,8 +643,8 @@ function toolStopped(result: unknown, isError: boolean | undefined, phase: strin
   return !isError && result === undefined && phase === 'incomplete';
 }
 
-function defaultToolOpen(nodes: unknown[] | undefined, visualization: VisualizationData | null, execution: ExecutionResult | undefined) {
-  return Boolean(nodes?.length || visualization || execution?.artifacts.length);
+function defaultToolOpen(nodes: unknown[] | undefined, visualization: VisualizationData | null) {
+  return Boolean(nodes?.length || visualization);
 }
 
 function effectiveToolOpen(openOverride: boolean | undefined, defaultOpen: boolean) {
@@ -705,7 +705,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   // Late tool output opens by default, but never overrides the reader's choice.
   const [openOverride, setOpenOverride] = useState<boolean>();
   const previewSources = phase === 'running' && sources.length > 0;
-  const open = effectiveToolOpen(openOverride, previewSources || defaultToolOpen(nodes, visualization, execution));
+  const open = effectiveToolOpen(openOverride, previewSources || defaultToolOpen(nodes, visualization));
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = detailsAreShown(open, openedOnce);
   /* A visualization still streaming shows its drawing as it grows instead of
@@ -814,7 +814,6 @@ function ComposerFile() {
 }
 
 export const composerAttachments = { Attachment: ComposerFile };
-const messageAttachments = { Attachment: FileChip };
 
 type MessageRating = 'up' | 'down' | 'none';
 
@@ -940,8 +939,8 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   let copyLabel = t({ en: 'Copy message', zh: '复制消息' });
   if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
-  const copyGlyph = status === 'copied' ? <CheckIcon size={20} data-no-autosize /> : <CopyIcon size={20} data-no-autosize />;
-  const speechGlyph = speech.playing ? <StopReadingIcon size={20} data-no-autosize /> : <ReadAloudIcon size={20} data-no-autosize />;
+  const copyGlyph = status === 'copied' ? <CheckIcon size={16} data-no-autosize /> : <CopyIcon size={16} data-no-autosize />;
+  const speechGlyph = speech.playing ? <StopReadingIcon size={16} data-no-autosize /> : <ReadAloudIcon size={16} data-no-autosize />;
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
   const hasMenu = assistant ? !recovery || Boolean(variant) : touch || Boolean(actions?.branch || actions?.remove);
@@ -961,24 +960,24 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
     {text && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
     {!assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
-      <ShareIcon size={20} data-no-autosize />
+      <ShareIcon size={16} data-no-autosize />
     </Button>}
     {assistant && !incognito && <>
       <Button {...turnAction} aria-label={up} title={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => rating.vote('up')}><ThumbsUpIcon size={20} data-no-autosize /></Button>
+        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} data-no-autosize /></Button>
       <Button {...turnAction} aria-label={down} title={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => rating.vote('down')}><ThumbsDownIcon size={20} data-no-autosize /></Button>
+        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} data-no-autosize /></Button>
     </>}
     {reading && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
       onClick={speech.toggle}>{speechGlyph}</Button>}
     {assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
-      <ShareIcon size={20} data-no-autosize />
+      <ShareIcon size={16} data-no-autosize />
     </Button>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
-      <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={20} data-no-autosize /></Button>
+      <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={16} data-no-autosize /></Button>
     </ActionBarPrimitive.Edit>}
     {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
-      <Menu.Target><Button {...turnAction} aria-label={more} title={more}><EllipsisIcon size={20} data-no-autosize /></Button></Menu.Target>
+      <Menu.Target><Button {...turnAction} aria-label={more} title={more}><EllipsisIcon size={16} data-no-autosize /></Button></Menu.Target>
       <Menu.Dropdown>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
@@ -1139,12 +1138,13 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     return typeof value === 'string' && value ? value : null;
   });
   return (
+    <TurnFilesProvider id={id}>
     <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
       {divider && <div className={styles.dayDivider}><time dateTime={divider.toISOString()}>
         {formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), t({ en: 'Yesterday', zh: '昨天' }))}
       </time></div>}
-      <div className={styles.attachmentList}><MessagePrimitive.Attachments components={messageAttachments} /></div>
-      <div className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
+      {role === 'user' && <MessageFiles id={id} />}
+      {(role !== 'user' || !pending) && <div className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
         <MessagePrimitive.Parts components={parts} />
         {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
@@ -1157,10 +1157,12 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         {pending && running && !html && <div className={styles.waiting}>
           <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
         </div>}
-      </div>
+      </div>}
+      {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
       {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
       {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}
     </MessagePrimitive.Root>
+    </TurnFilesProvider>
   );
 }
 
@@ -1194,7 +1196,7 @@ function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, un
 }
 
 export function Transcript({ readOnly, viewport, sessionId, storedMessages, freshIds, findOpen = false,
-  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant, messageActions }: Readonly<{
+  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant, messageActions, onPreview }: Readonly<{
   readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
   storedMessages?: StoredMessage[];
   freshIds?: ReadonlySet<string>;
@@ -1205,6 +1207,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   variantInfo?: Map<string, VariantInfo>;
   onSwitchVariant?: (parentKey: string, direction: 1 | -1) => void;
   messageActions?: MessageActionHandlers | null;
+  onPreview?: PreviewConversationFile;
 }>) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
@@ -1235,6 +1238,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     <SurfaceIndexContext.Provider value={surfaces}>
     <StreamingSurfaceContext.Provider value={streamingSurfaces}>
     <MessageToolRecordsContext.Provider value={toolRecords}>
+    <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
     <div className={styles.transcript} ref={rootRef}>
     {findOpen && onFindClose && <FindInConversation
       open={findOpen}
@@ -1257,6 +1261,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
       <ThreadPrimitive.Messages components={messageComponents} />
     )}
     </div>
+    </TranscriptFilesProvider>
     </MessageToolRecordsContext.Provider>
     </StreamingSurfaceContext.Provider>
     </SurfaceIndexContext.Provider>

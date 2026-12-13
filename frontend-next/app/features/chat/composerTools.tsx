@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent 
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
-import { dedupeConnectors, isConnected } from '../plugins/utils';
+import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 import { ConnectorIcon, type ComposeConnector } from './ComposerConnectors';
 import styles from './chat.module.css';
 
@@ -96,7 +96,7 @@ export function useSlashTemplates(query: string | null, { onPick, onPickConnecto
       || (entry.shortcut ?? '').toLowerCase().includes(needle);
   const shown = [...builtins, ...mine].filter(matches).slice(0, 8);
   const apps = dedupeConnectors(Array.isArray(connectors.data?.connectors) ? connectors.data.connectors : [])
-    .filter(isConnected)
+    .filter(isConnected).filter(hasChatActions)
     .filter((entry) => !needle || entry.name.toLowerCase().includes(needle))
     .slice(0, 6)
     .map(({ id, name }) => ({ id, name }));

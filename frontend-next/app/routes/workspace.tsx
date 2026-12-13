@@ -6,8 +6,8 @@ import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
@@ -23,18 +23,19 @@ import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, DisplayIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, ExamsIcon, GearIcon,
   HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
-const libraryNavigation = { path: '/library', title: { en: 'Library', zh: '资料库' }, Icon: LibraryIcon };
+const libraryNavigation = { path: '/library', title: { en: 'Library', zh: '资料空间' }, Icon: LibraryIcon };
 const projectNavigation = { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon };
 const navigation = [libraryNavigation, projectNavigation];
+const pluginNavigation = { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon };
 const secondaryNavigation = [
-  { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon },
+  pluginNavigation,
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
@@ -159,8 +160,7 @@ function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, e
   </Drawer.Root>;
 }
 
-function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch, homeSidebar }: Readonly<{
-  homeSidebar: WorkspaceOutletContext['homeSidebar'];
+function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonly<{
   account: ReturnType<typeof useAccount>;
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch: () => void;
@@ -172,7 +172,7 @@ function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch, homeSideb
       <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
     </Alert></Center>;
   }
-  return <Outlet context={{ mobileHeaderSlot, openSearch, homeSidebar } satisfies WorkspaceOutletContext} />;
+  return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
 }
 
 function useAccountColorScheme(accountTheme: string | undefined, setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void) {
@@ -209,9 +209,30 @@ function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, 
 }
 
 export interface WorkspaceOutletContext {
-  homeSidebar?: { hidden: boolean; toggle: () => void };
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch?: () => void;
+}
+
+function useWorkspaceScroll(pathname: string, key: string) {
+  const ref = useRef<HTMLElement>(null);
+  const positions = useRef(new Map<string, number>());
+  const previous = useRef<string | undefined>(undefined);
+  const type = useNavigationType();
+  // Chat owns its scrollbox and keeps one composer across home/thread routes.
+  const page = pathname === '/' || pathname.startsWith('/chat/') ? '/chat' : pathname;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (previous.current && previous.current !== page) {
+      el.scrollTop = type === 'POP' ? positions.current.get(key) ?? 0 : 0;
+    }
+    previous.current = page;
+    const remember = () => { positions.current.set(key, el.scrollTop); };
+    remember();
+    el.addEventListener('scroll', remember, { passive: true });
+    return () => el.removeEventListener('scroll', remember);
+  }, [key, page, type]);
+  return ref;
 }
 
 export default function Workspace() {
@@ -220,6 +241,7 @@ export default function Workspace() {
   const location = useLocation();
   const navigate = useNavigate();
   const shellRef = useRef<HTMLDivElement>(null);
+  const pageScroll = useWorkspaceScroll(location.pathname, location.key);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
@@ -250,12 +272,7 @@ export default function Workspace() {
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);
 
-  const [focusHome, setFocusHome] = useLocalStorage({ key: 'socrates-next-focus-home', defaultValue: false });
-  const hidden = Boolean(homePage && account.data && !mobile && focusHome);
-  const toggleRail = () => {
-    if (hidden) setFocusHome(false);
-    else setRailCollapsed((previous) => !previous);
-  };
+  const toggleRail = () => setRailCollapsed((previous) => !previous);
   useWorkspaceHotkeys({
     settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, toggleRail,
     signedIn: Boolean(account.data), navigate,
@@ -272,7 +289,7 @@ export default function Workspace() {
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true, desktop: hidden } }}>
+      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
       {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
         data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
@@ -285,11 +302,11 @@ export default function Workspace() {
           account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />
       </AppShell.Header>}
 
-      {!settingsPage && !hidden && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
+      {!settingsPage && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
         searchOpened={searchOpened} escapeHandled={escapeHandled} reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
 
-      <AppShell.Main className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        <WorkspaceMainContent homeSidebar={{ hidden, toggle: () => setFocusHome(!hidden) }} account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
+      <AppShell.Main ref={pageScroll} className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
+        <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
       </AppShell.Main>
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
         account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
@@ -330,17 +347,11 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const location = useLocation();
-  const moreNavigation = mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path)
-    ? [...secondaryNavigation, tutorNavigation]
-    : secondaryNavigation;
-  const activeSecondary = moreNavigation.find(({ path }) => location.pathname.startsWith(path));
-  const primaryNavigation = activeSecondary ? [...navigation, activeSecondary] : navigation;
-  const menuNavigation = activeSecondary
-    ? moreNavigation.filter((item) => item !== activeSecondary)
-    : moreNavigation;
+  const reduceMotion = useMotionSuppressed();
+  const primaryNavigation = [...navigation, pluginNavigation];
+  if (mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path)) primaryNavigation.push(tutorNavigation);
+  const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
-  const dark = useComputedColorScheme('dark', { getInitialValueInEffect: true }) === 'dark';
-  const { changeColorScheme } = useAppearance();
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
@@ -354,23 +365,34 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   );
   const directoryRows = <>
     {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
-      <NavLink key={path} to={path} onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
+      <NavLink key={path} to={path} prefetch="intent" onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
         <Icon size={20} /><span>{t(title)}</span>
       </NavLink>))}
-    <Menu position="bottom-start" width={180} withinPortal={!mobile}>
+    <Menu position="right-start" width={184} offset={5} withinPortal
+      transitionProps={{ transition: 'fade', duration: reduceMotion ? 0 : 120, exitDuration: reduceMotion ? 0 : 90 }}
+      middlewares={{ flip: true, shift: { padding: 10 }, size: {
+        padding: 10,
+        apply: ({ availableHeight, elements }) => {
+          elements.floating.style.setProperty('--sidebar-more-room', `${Math.max(0, availableHeight)}px`);
+        },
+      } }}>
       <Menu.Target>
         <button type="button" className={styles.navLink}
           aria-label={t({ en: 'More', zh: '更多' })}
           data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-          <EllipsisIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
+          <MoreAppsIcon size={18} /><span>{t({ en: 'More', zh: '更多' })}</span>
         </button>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={styles.sidebarMenu}>
         {menuNavigation.map(({ path, title, Icon }) => (
-          <Menu.Item key={path} component={Link} to={path} leftSection={<Icon size={18} />} onClick={onNavigate}>
+          <Menu.Item key={path} component={Link} to={path} prefetch="intent" leftSection={<Icon size={17} />} onClick={onNavigate}
+            aria-current={location.pathname.startsWith(path) ? 'page' : undefined}>
             {t(title)}
           </Menu.Item>
         ))}
+        <Menu.Divider />
+        <Menu.Item component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate}
+          leftSection={<GearIcon size={17} />}>{settings}</Menu.Item>
       </Menu.Dropdown>
     </Menu>
   </>;
@@ -384,12 +406,10 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   const settingsAction = (
     <Tooltip label={settings} position="top" withArrow={false}
       events={{ hover: true, focus: true, touch: false }}>
-      <ActionIcon component={Link} to="/settings" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
+      <ActionIcon component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
         className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
     </Tooltip>
   );
-  const toggleColorScheme = () => changeColorScheme(dark ? 'light' : 'dark');
-  const themeGlyph = dark ? <MoonIcon size={18} /> : <SunIcon size={18} />;
   return (
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
@@ -397,6 +417,11 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           <BrandMark size={20} /><span>Socrates</span>
         </Link>}
         <div className={styles.navHeaderActions}>
+          {!mobile && !collapsed && <Tooltip label={search} position="bottom" withArrow={false}
+            events={{ hover: true, focus: true, touch: false }}>
+            <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+              onClick={onOpenSearch} aria-label={search}><SearchIcon size={18} /></SdkButton>
+          </Tooltip>}
           {mobile ? (
             <SdkButton color="secondary" variant="ghost" uniform size="md"
               onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><ChevronLeftIcon size={20} /></SdkButton>
@@ -417,9 +442,9 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
               <NewChatIcon size={20} /><span>{newChat}</span>
             </Link>)}
-          {rowTip(search,
+          {collapsed && rowTip(search,
             <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search}>
-              <SearchIcon size={20} /><span>{search}</span>
+              <SearchIcon size={18} /><span>{search}</span>
             </button>)}
           {directoryRows}
         </div>
@@ -450,17 +475,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             </button>
             {settingsAction}
           </div>
-        </> : <>
-          {accountRows}
-          {!collapsed && (
-            <IconButton compact className={styles.footerAction}
-              aria-label={t({ en: 'Toggle theme', zh: '切换主题' })}
-              onClick={toggleColorScheme}>
-              {themeGlyph}
-            </IconButton>
-          )}
-          {settingsAction}
-        </>}
+        </> : accountRows}
       </div>
     </div>
   );
@@ -1043,7 +1058,7 @@ function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: stri
           }} />
       </form>
     ) : (
-      <NavLink ref={linkRef} to={href} onClick={close} className={styles.recentLink} title={baseTitle}
+      <NavLink ref={linkRef} to={href} prefetch="intent" onClick={close} className={styles.recentLink} title={baseTitle}
         onPointerEnter={prefetch} onPointerDown={prefetch} onFocus={prefetch}>
         {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
         <span key={baseTitle} className={styles.recentTitle}>{baseTitle}</span>
@@ -1147,7 +1162,6 @@ function AccountTriggerContent({ account, name, avatarOnly }: Readonly<{
     {avatar}
     <span className={styles.accountIdentity}>
       <strong>{name}</strong>
-      {account?.tier && <span className={styles.accountTier}>{account.tier}</span>}
     </span>
     <ChevronDownIcon className={styles.accountChevron} size={12} />
   </>;
@@ -1182,36 +1196,45 @@ function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: 
 
   return (
     <Menu opened={opened} onChange={setOpened} position="top-start"
-      width={232} offset={5} shadow="md" withinPortal={false}>
+      width={224} offset={8} withinPortal={false}>
       <Menu.Target>
         <UnstyledButton className={avatarOnly ? styles.avatarTrigger : styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
           <AccountTriggerContent account={account} name={name} avatarOnly={avatarOnly} />
         </UnstyledButton>
       </Menu.Target>
-      <Menu.Dropdown>
-        {account && <Menu.Label>{account.email}</Menu.Label>}
+      <Menu.Dropdown className={styles.sidebarMenu}>
+        {account && <>
+          <div className={styles.accountMenuIdentity}>
+            <ProfileAvatar name={name} size={32} />
+            <div className={styles.accountMenuDetails}>
+              <strong title={name}>{name}</strong>
+              {account.email && account.email !== name && <span title={account.email}>{account.email}</span>}
+            </div>
+            {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
+          </div>
+          <Menu.Divider />
+        </>}
         {!account && <Menu.Item component={Link} to={signIn} onClick={close} leftSection={<SignInIcon size={16} />}>
           {t({ en: 'Sign in', zh: '登录' })}
         </Menu.Item>}
-        <Menu.Item component={Link} to="/settings" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
+        <Menu.Item component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
           {t({ en: 'Settings', zh: '设置' })}
         </Menu.Item>
-        <Menu.Item component={Link} to="/settings/display" state={settingsLinkState} onClick={close} leftSection={<DisplayIcon size={16} />}>
-          {t({ en: 'Display settings', zh: '显示设置' })}
-        </Menu.Item>
-        {account && <Menu.Item component={Link} to="/settings/account" state={settingsLinkState} onClick={close} leftSection={<AccountIcon size={16} />}>
-          {t({ en: 'Account settings', zh: '账户设置' })}
-        </Menu.Item>}
         <Menu.Item component={Link} to="/admin" onClick={close} leftSection={<SecurityIcon size={16} />}>
           {t({ en: 'Admin console', zh: '管理控制台' })}
         </Menu.Item>
         <Menu.Divider />
         <Menu.Item leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+          aria-label={dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
+          rightSection={<span className={styles.accountMenuValue}>{dark ? t({ en: 'Light', zh: '浅色' }) : t({ en: 'Dark', zh: '深色' })}</span>}
           onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
-          {dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
+          {t({ en: 'Switch theme', zh: '切换主题' })}
         </Menu.Item>
-        <Menu.Item leftSection={<LanguageIcon size={16} />} onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
-          {language === 'zh' ? 'Switch to English' : '切换为中文'}
+        <Menu.Item leftSection={<LanguageIcon size={16} />}
+          aria-label={language === 'zh' ? 'Switch to English' : '切换为中文'}
+          rightSection={<span className={styles.accountMenuValue}>{language === 'zh' ? 'English' : '中文'}</span>}
+          onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
+          {t({ en: 'Switch language', zh: '切换语言' })}
         </Menu.Item>
         {account && <>
           <Menu.Divider />

@@ -1,0 +1,122 @@
+.page {
+  --row-height: var(--sc-control-small);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(46rem + 2 * var(--sc-view-gutter));
+  margin-inline: auto;
+  padding: clamp(1.5rem, 6vh, 3rem) var(--sc-view-gutter) var(--sc-page-bottom);
+  color: var(--sc-text);
+  font: 400 1rem/1.5 var(--sc-font-ui);
+}
+
+.notebook {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 1rem;
+  color: light-dark(var(--green-500), var(--green-400));
+}
+
+.page textarea {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  outline: none;
+  box-shadow: none;
+  scroll-margin-block: 4rem;
+}
+
+.page textarea::placeholder { color: var(--sc-faint); }
+.page .title, .page .subtitle, .heading {
+  font-weight: 700;
+  line-height: 1.3;
+}
+.page .title {
+  font-size: clamp(1.75rem, 4vw, 2rem);
+  letter-spacing: -.025em;
+  margin-bottom: 1.65rem;
+}
+.page .subtitle {
+  font-size: 1.5rem;
+  letter-spacing: -.015em;
+  margin-bottom: .75rem;
+}
+.heading {
+  align-items: center;
+  font-size: 1.25rem;
+  margin-bottom: .5rem;
+}
+.section + .section { margin-top: 1.5rem; }
+.heading, .row, .confirm { display: flex; min-height: var(--row-height); }
+.heading textarea, .row textarea { flex: 1; }
+.row {
+  align-items: flex-start;
+  color: color-mix(in srgb, var(--sc-text) 88%, var(--sc-canvas));
+}
+.row textarea {
+  padding-block: calc((var(--row-height) - 1.5em) / 2);
+  transition: color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.row[data-done] textarea:not(:focus) {
+  color: var(--sc-dimmed);
+  text-decoration: line-through;
+}
+.check {
+  height: var(--row-height);
+  margin-inline-end: .45rem;
+  align-items: center;
+}
+.check [role='checkbox'] {
+  width: 1rem;
+  height: 1rem;
+  max-width: none;
+  border-radius: .25rem;
+}
+.check [role='checkbox'][data-state='unchecked'] {
+  border-color: color-mix(in srgb, var(--sc-text) 50%, transparent);
+}
+.check [role='checkbox'][data-state='checked'] {
+  background: var(--color-text-success);
+  border-color: var(--color-text-success);
+}
+/* Give the small square the row's full hit height without moving the text. */
+.check [role='checkbox']::before {
+  content: '';
+  position: absolute;
+  inset-block: calc((1rem - var(--row-height)) / 2);
+  inset-inline: -.5rem -.375rem;
+}
+.action.action {
+  color: var(--sc-dimmed);
+  border-radius: var(--sc-radius-pill);
+}
+.add.add { min-height: var(--row-height); color: var(--sc-dimmed); }
+.page > .add { margin-top: 1rem; }
+.confirm { justify-content: flex-end; gap: .5rem; }
+
+@media (hover: hover) and (pointer: fine) {
+  .section:not(:hover, :focus-within) .heading .action:not([aria-expanded='true']),
+  .row:not(:hover, :focus-within) .action:not([aria-expanded='true']) { opacity: 0; }
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .page { --row-height: var(--sc-control-touch); }
+  .notebook { width: 2.5rem; height: 2.5rem; margin-bottom: .75rem; }
+  .page .title { margin-bottom: 1.25rem; }
+  .page .subtitle { margin-bottom: .5rem; font-size: 1.375rem; }
+  .heading { font-size: 1.125rem; margin-bottom: 0; }
+  .section + .section { margin-top: 1rem; }
+  .check { margin-inline-end: .75rem; }
+  .check [role='checkbox']::before { inset-inline: -.875rem -.625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row textarea, .check *, .check *::before, .check *::after { transition: none; }
+}

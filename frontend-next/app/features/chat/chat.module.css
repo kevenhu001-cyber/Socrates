@@ -37,10 +37,10 @@
   max-width: min(100%, 18rem);
   justify-self: start;
   height: 36px;
-  padding-inline: 12px;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: 999px;
-  background: var(--sc-panel);
+  padding-inline: 9px;
+  border: 1px solid transparent;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
   color: var(--sc-text);
   font-size: .875rem;
   font-weight: var(--sc-weight-medium);
@@ -50,10 +50,11 @@
   display: block;
   height: auto;
   line-height: 1.5;
-  overflow: visible;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.headerModel[aria-expanded='true'] { background: var(--sc-hover); }
 .headerModel svg, .composerIconButton svg {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -81,6 +82,8 @@
   min-width: 0;
   justify-self: end;
 }
+
+.workspaceTrigger svg { transform: scaleX(-1); }
 
 .threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 /* Mobile chat chrome: pencil, centered title, overflow menu, share —
@@ -416,12 +419,19 @@
 }
 /* Header/exam model menu mirrors the composer panel: one dark surface with
    plain, comfortably tall rows instead of the stock compact menu. */
-.modelMenu:is(.modelMenu) {
-  padding: 6px;
-  background-color: var(--sc-desktop-menu, var(--sc-float));
-  border: 0;
-  border-radius: 16px;
-  box-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+.modelMenu:is(.modelMenu),
+.learningMenu:is(.learningMenu) {
+  padding: 4px;
+  background: var(--sc-desktop-menu, var(--sc-float));
+  border: 1px solid var(--sc-line-soft);
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 18%);
+}
+.modelChoices {
+  max-block-size: min(17rem, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .modelMenu :global(.mantine-Menu-item) {
   min-block-size: 34px;
@@ -432,10 +442,25 @@
 .modelMenu :global(.mantine-Menu-item[data-hovered]) { background: var(--sc-hover); }
 .modelMenu :global(.mantine-Menu-divider) { border-color: color-mix(in srgb, var(--sc-text) 9%, transparent); }
 .modelMenu .menuColumnSub, .modelOption .menuColumnSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
-.learningMenu :is([role='menuitem']) {
-  min-height: 44px;
-  padding-block: 6px;
-  border-radius: 10px;
+.learningMenu {
+  max-block-size: var(--tool-menu-available, calc(100dvh - 2rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.learningMenu [role='menuitem'] {
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: .875rem;
+}
+.learningMenu [role='menuitem'][aria-current='true'] { background: var(--sc-soft); }
+.learningMenu [role='menuitem'][data-hovered] { background: var(--sc-hover); }
+:global([data-mantine-color-scheme='dark']) .learningMenu [role='menuitem'][aria-current='true'] {
+  background: color-mix(in srgb, var(--sc-desktop-menu, var(--sc-float)) 90%, white);
+}
+@media (pointer: coarse) {
+  .learningMenu [role='menuitem'] { min-height: var(--sc-control-touch); }
 }
 .learningModeRow {
   display: flex;
@@ -447,8 +472,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  inline-size: 26px;
-  block-size: 26px;
+  inline-size: 20px;
+  block-size: 20px;
   color: var(--sc-dimmed);
 }
 .learningMenu [aria-current='true'] .learningModeIcon { color: var(--sc-text); }
@@ -614,10 +639,11 @@
 .contextChip :global(.mantine-Button-section[data-position='right']) { margin-inline-start: .5rem; }
 .contextChip :global(.mantine-Button-section[data-position='left']) { margin-inline-end: .5rem; }
 .learningChip { max-width: 10rem; }
+.learningChip:is(:hover, :active, :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--sc-composer-bg) 92%, var(--sc-text));
+}
 
-/* Composer model + thinking controls: the phone trigger is a bare value
-   ("自动"/"高"), the desktop trigger is the "思考强度" chip. Both open the
-   same effort slider, with a second view for model and speed. */
+/* Keep the effort value visible; only highlight an engaged trigger. */
 .mobileSettingsTrigger {
   display: flex;
   align-items: center;
@@ -645,15 +671,35 @@
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
   max-inline-size: calc(100vw - 2 * var(--sc-view-gutter));
-  max-block-size: min(30rem, 62dvh);
-  padding: 6px;
-  overflow: auto;
+  padding: 4px;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  background-color: var(--sc-desktop-menu, var(--sc-float));
-  border: 0;
+  scrollbar-width: none;
   border-radius: 16px;
-  box-shadow: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
+  color: var(--sc-desktop-ink, var(--sc-text));
+  --model-panel-font-size: .8125rem;
+  font-size: var(--model-panel-font-size);
+}
+.modelSettingsPanel[data-mobile] { --model-panel-font-size: .875rem; }
+.modelSettingsPanel:not([data-mobile]) {
+  display: flex;
+  flex-direction: column;
+}
+.modelSettingsPanel:not([data-mobile]) > :not(.modelChoices) { flex: none; }
+.modelSettingsPanel:not([data-mobile]) .modelChoices { min-height: 0; }
+.modelMenu :global(.mantine-Menu-itemLabel) { min-width: 0; }
+.modelMenu .menuColumnTitle, .modelOption .menuColumnTitle, .pickerStep > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+}
+.modelMenu .modelChoices :global(.mantine-Menu-item), .modelOption {
+  min-block-size: 28px;
+  padding: 5px 7px;
+  font-size: .8125rem;
+  line-height: 18px;
+  color: var(--sc-desktop-ink, var(--sc-text));
 }
 .modelOption {
   display: flex;
@@ -661,26 +707,36 @@
   justify-content: space-between;
   gap: .75rem;
   inline-size: 100%;
-  min-block-size: 40px;
-  padding-inline: .625rem;
   border-radius: 10px;
-  color: var(--sc-text);
-  font-size: .9375rem;
   text-align: start;
 }
-.modelOption svg { flex: none; }
-:is(.modelOption, .modelManageRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
-/* Desktop keeps the reference menu's tighter rows; the phone keeps 40px
-   touch targets. */
-.modelSettingsPanel:not([data-mobile]) .modelOption {
-  min-block-size: 32px;
-  font-size: .875rem;
-}
+.modelOption svg, .pickerStep svg { flex: none; color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
+:is(.pickerStep, .modelOption, .modelManageRow):is(:hover, :focus-visible) { background: var(--sc-hover); }
 .modelSettingsPanel:not([data-mobile]) .modelManageRow {
   min-block-size: 32px;
-  font-size: .875rem;
+  font-size: inherit;
 }
-.modelSettingsPanel:not([data-mobile]) .modelSettingsSection { padding: 4px 4px 6px; }
+.modelSettingsPanel:not([data-mobile]) .modelSettingsSection { padding: 2px 1px 4px; }
+.modelSettingsPanel[data-mobile] :is(.pickerStep, .modelOption, .modelManageRow) {
+  min-block-size: var(--sc-control-touch);
+  font-size: inherit;
+}
+@media (pointer: coarse) {
+  .modelMenu .modelChoices :global(.mantine-Menu-item), .modelSettingsPanel .modelOption {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+.pickerStep {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding-inline: 6px;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: inherit;
+}
+.modelSettingsPanel[data-mobile] > .pickerStep { width: 100%; justify-content: flex-start; }
 .modelSettingsDivider {
   block-size: 1px;
   margin: 4px 6px;
@@ -688,7 +744,8 @@
 }
 .modelSettingsSection {
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   padding: 6px 4px 8px;
 }
 .modelSettingsHeader {
@@ -700,20 +757,26 @@
 }
 .modelSettingsLabel {
   color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  font-size: .8125rem;
+  font-size: inherit;
   line-height: 1.4;
 }
-/* Half of the 28px thumb travels past the track ends at min/max; the inline
-   padding absorbs that travel inside the component instead of letting the
-   thumb cross the popover edge. */
-.effortSlider.effortSlider { margin-inline: 6px; padding-inline: 14px; height: 36px; }
-.effortSlider :global(.mantine-Slider-track)::before { inset-inline: -12px; }
-.effortSlider :global(.mantine-Slider-bar) { inset-inline-start: -12px; width: calc(var(--slider-bar-width) - 24px); }
+.effortSlider.effortSlider { margin-inline: 8px; height: 30px; }
+.modelSettingsPanel[data-mobile] .effortSlider { height: var(--sc-control-touch); }
+.effortSlider :global(.mantine-Slider-trackContainer) { height: 100%; }
 .effortSlider :global(.mantine-Slider-track)::before { background: var(--sc-active); }
+.effortSlider :global(.mantine-Slider-mark) { width: 4px; height: 4px; margin: 2px; border: none; opacity: .55; }
 .effortSlider :global(.mantine-Slider-thumb) {
   border: 0;
   background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 24%);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .effortSlider :global(.mantine-Slider-thumb) {
+    transition: left 260ms cubic-bezier(.2, .72, .3, 1), right 260ms cubic-bezier(.2, .72, .3, 1), scale 200ms var(--sc-ease-out);
+  }
+  .effortSlider :global(.mantine-Slider-bar) { transition: width 260ms cubic-bezier(.2, .72, .3, 1); }
+  .effortSlider :global(.mantine-Slider-thumb[data-dragging]) { scale: 1.17; transition: scale 100ms var(--sc-ease-out); }
+  .effortSlider:has(:global(.mantine-Slider-thumb[data-dragging])) :global(.mantine-Slider-bar) { transition: none; }
 }
 .speedSwitch {
   margin-inline: .375rem;
@@ -721,6 +784,12 @@
   --segmented-control-thumb-background: var(--sc-desktop-edge, var(--sc-panel));
   --segmented-control-thumb-shadow: none;
 }
+.modelSettingsPanel .speedSwitch :is(button, [role='radio'], label, span) {
+  font-family: var(--sc-font-ui);
+  font-size: var(--model-panel-font-size);
+  font-weight: var(--sc-weight-medium);
+}
+.modelSettingsPanel .modelOption, .modelSettingsPanel .modelManageRow { font-size: inherit; }
 .modelManageRow {
   display: flex;
   align-items: center;
@@ -1330,7 +1399,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px;
+  gap: 0;
   padding-block: 6px 2px;
   color: var(--sc-dimmed);
   opacity: 1;
@@ -1338,7 +1407,7 @@
 }
 .message[data-author='assistant'] .bottom {
   flex-wrap: nowrap;
-  margin-inline-start: calc((20px - var(--turn-action-size)) / 2);
+  margin-inline-start: calc((16px - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
 }
 .bottom button {
@@ -1447,19 +1516,20 @@
   .effortButton {
     display: inline-flex;
     align-items: center;
-    height: 24px;
-    padding-inline: 10px;
+    justify-content: center;
+    height: 28px;
+    min-width: 31px;
+    padding-inline: 9px;
     border-radius: var(--sc-radius-pill);
-    background: var(--sc-desktop-edge, var(--sc-group));
+    background: transparent;
     color: var(--sc-desktop-subtle, var(--sc-dimmed));
-    font-size: .75rem;
-    font-weight: var(--sc-weight-medium);
+    font-size: .8125rem;
+    font-weight: 400;
     white-space: nowrap;
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
   }
   .effortButton:is(:hover, [aria-expanded='true']) {
-    background: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 10%, var(--sc-desktop-edge, var(--sc-group)));
-    color: var(--sc-desktop-ink, var(--sc-text));
+    background: var(--sc-desktop-edge, var(--sc-group));
   }
 
   .composer[data-inline-app]:not([data-stacked], [data-voice]) {
@@ -1649,8 +1719,8 @@
     --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
     --segmented-control-thumb-shadow: none;
     margin: 4px auto;
-    flex: none;
-    width: min(11rem, calc(100% - 48px));
+    flex: 0 1 11rem;
+    min-width: 0;
     height: 36px;
     padding: 0;
     white-space: nowrap;
@@ -1860,12 +1930,15 @@
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
-  margin-block: 1em 0;
-  padding: .15rem .625rem .15rem .875rem;
+  margin-block: 1.25em 0;
+  padding: .25rem .625rem .25rem 1rem;
+  border: 1px solid var(--sc-line-soft);
+  border-block-end: 0;
   border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
   background: var(--sc-code);
-  color: var(--sc-dimmed);
-  font-size: .875rem;
+  color: var(--sc-text);
+  font-size: .8125rem;
+  font-weight: var(--sc-weight-medium);
 }
 .codeHeader > output {
   position: absolute;
@@ -1895,9 +1968,11 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .codeAction:hover { background: var(--sc-hover); }
-.codeActionLabel { min-inline-size: 4.5rem; text-align: start; }
-.codeHeader + pre {
+.markdown .codeHeader + pre {
   margin-block-start: 0;
+  padding-block-start: .35rem;
+  border: 1px solid var(--sc-line-soft);
+  border-block-start: 0;
   border-start-start-radius: 0;
   border-start-end-radius: 0;
   border-end-start-radius: var(--sc-radius-figure);
@@ -1913,19 +1988,20 @@
 }
 :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
   --sc-code: var(--sc-float);
-  --sc-code-keyword: #cf78df;
-  --sc-code-string: #8bc78e;
-  --sc-code-number: #d99a5c;
-  --sc-code-title: #57b2e9;
+  --sc-code-keyword: #c5a3ff;
+  --sc-code-string: #82cf99;
+  --sc-code-number: #f4d784;
+  --sc-code-title: #f4d784;
+  --sc-code-variable: #c5a3ff;
 }
 :is(.markdown, .expandedCode) :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula)) { color: var(--sc-code-keyword); }
 :is(.markdown, .expandedCode) :global(:is(.hljs-string, .hljs-regexp, .hljs-addition)) { color: var(--sc-code-string); }
 :is(.markdown, .expandedCode) :global(:is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in)) { color: var(--sc-code-number); }
 :is(.markdown, .expandedCode) :global(:is(.hljs-title, .hljs-name, .hljs-section)) { color: var(--sc-code-title); }
+:is(.markdown, .expandedCode) :global(:is(.hljs-variable, .hljs-params)) { color: var(--sc-code-variable, var(--sc-code-keyword)); }
 :is(.markdown, .expandedCode) :global(:is(.hljs-comment, .hljs-meta)) { color: var(--sc-dimmed); }
 
 @media (max-width: 47.999em) {
-  .codeActionLabel { display: none; }
   .codeAction { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
 }
 
@@ -3691,13 +3767,23 @@
    widths the track stays collapsed and the Drawer takes over. */
 .chatFrame {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 0fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
   height: 100%;
   min-height: 0;
 }
-.chatFrame[data-canvas] {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 44%);
+.chatFrame[data-canvas='workspace'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(24rem, 44%));
 }
+.chatFrame[data-canvas='draft'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));
+}
+.chatFrame[data-canvas='file'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(42rem, 48%));
+}
+.chatFrame[data-canvas='file-expanded'] {
+  grid-template-columns: minmax(0, 0px) minmax(0, 100%);
+}
+.chatFrame[data-canvas='file-expanded'] .thread { overflow: hidden; }
 .chatFrame .thread { min-width: 0; }
 .canvasTrack {
   overflow: hidden;
@@ -3735,18 +3821,6 @@
   .canvasTrack { display: none; }
 }
 
-.pickerStep {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 32px;
-  border-radius: 10px;
-  color: var(--sc-text);
-  font-size: .875rem;
-}
-.pickerStep:hover { background: var(--sc-hover); }
-.effortSlider :global(.mantine-Slider-mark) { width: 4px; height: 4px; margin: 10px; border: none; opacity: .45; }
 @keyframes history-in { from { opacity: 0; } }
 .historyStage, .historyContent { min-width: 0; min-height: 0; height: 100%; }
 .historyStage { position: relative; }
