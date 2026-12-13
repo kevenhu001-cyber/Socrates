@@ -1,0 +1,262 @@
+import { useAui } from '@assistant-ui/react';
+import { Alert, Group, Textarea } from '@mantine/core';
+import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { api } from '../../lib/api';
+import { useLanguage } from '../../lib/language';
+import { ChevronDownIcon, DownloadIcon, ResearchIcon } from '../../ui/icons';
+import styles from './researchExperience.module.css';
+
+const RichText = lazy(() => import('./Markdown').then((mod) => ({ default: mod.RichText })));
+
+type Job = {
+  id: string;
+  query: string;
+  status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  plan: string[];
+  searched: number;
+  sourceCount: number;
+  resultArtifactId: string | null;
+  error: string | null;
+  focus: string | null;
+};
+type Jobs = { jobs: Job[] };
+type JobResponse = { job: Job; previous?: Job };
+type SessionScope = { userId: string; sessionId: string };
+const path = '/api/v2/research-jobs';
+const active = (job: Job) => job.status === 'queued' || job.status === 'running';
+const jobsKey = ({ userId, sessionId }: SessionScope) => ['research-jobs', userId, sessionId] as const;
+const jobPath = (id: string) => path + '/' + encodeURIComponent(id);
+const reportMessage = (id: string) => 'research-' + id;
+
+function updateJobs(current: Jobs | undefined, data: JobResponse): Jobs {
+  const remaining = current?.jobs.filter((job) => job.id !== data.job.id && job.id !== data.previous?.id) ?? [];
+  return { jobs: [data.job, ...(data.previous ? [data.previous] : []), ...remaining] };
+}
+
+export function ResearchSetup({ sessionId, projectId, userId, initialQuery, close }: {
+  sessionId?: string; projectId?: string; userId: string; initialQuery: string; close: () => void;
+}) {
+  const t = useLanguage();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [goal, setGoal] = useState(initialQuery.slice(0, 1200));
+  const [scope, setScope] = useState('');
+  const [deliverable, setDeliverable] = useState<'report' | 'comparison' | 'brief'>('report');
+  const sessionRef = useRef<string | undefined>(sessionId);
+  const attempt = useRef<{ text: string; key: string }>(null);
+  const formats = [
+    { id: 'report', label: t({ en: 'Report', zh: '完整报告' }), instruction: '' },
+    { id: 'comparison', label: t({ en: 'Comparison', zh: '方案比较' }),
+      instruction: t({ en: 'Compare the options against the same criteria; include a compact comparison table.', zh: '用同一组标准比较各个方案，附一张简洁的对照表。' }) },
+    { id: 'brief', label: t({ en: 'Evidence brief', zh: '证据简报' }),
+      instruction: t({ en: 'Start with a brief summary, then separate the strongest evidence from open questions.', zh: '先给简短摘要，再区分最有力的证据与仍待回答的问题。' }) },
+  ] as const;
+  const format = formats.find((item) => item.id === deliverable);
+  const text = [goal.trim(), scope.trim() && t({ en: 'Scope: ', zh: '范围与重点：' }) + scope.trim(), format?.instruction]
+    .filter(Boolean).join('\n\n');
+  const tooLong = text.length > 1200;
+  const start = useMutation({
+    mutationFn: async () => {
+      if (!sessionRef.current) {
+        const title = Array.from(goal.trim().split('\n')[0]!).slice(0, 64).join('');
+        const created = await api<{ id: string }>('/api/v2/sessions', {
+          method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), title, kind: 'chat', mode: 'chat', phase: 'chat', projectId: projectId ?? null }),
+        });
+        sessionRef.current = created.id;
+        void client.invalidateQueries({ queryKey: ['sessions', userId] });
+      }
+      if (!attempt.current || attempt.current.text !== text) attempt.current = { text, key: crypto.randomUUID() };
+      const id = sessionRef.current;
+      const data = await api<JobResponse>(path, {
+        method: 'POST', body: JSON.stringify({ query: text, sessionId: id, projectId: projectId ?? null, idempotencyKey: attempt.current.key }),
+      });
+      const key = jobsKey({ userId, sessionId: id });
+      client.setQueryData<Jobs>(key, (current) => updateJobs(current, data));
+      void client.invalidateQueries({ queryKey: key });
+      return id;
+    },
+  });
+  return <form className={styles.setup} onSubmit={(event) => {
+    event.preventDefault();
+    if (!goal.trim() || tooLong || start.isPending) return;
+    start.mutate(undefined, { onSuccess: (id) => {
+      close();
+      if (!sessionId) void navigate('/chat/' + encodeURIComponent(id));
+    } });
+  }}>
+    <p className={styles.hint}>{t({
+      en: 'Set a goal and the researcher will prepare a plan, gather sources, and leave a report in this chat.',
+      zh: '先确定目标。Socrates 会拟定计划、查找资料，并把报告留在这段对话里。',
+    })}</p>
+    <Textarea data-autofocus label={t({ en: 'Research goal', zh: '调研目标' })}
+      placeholder={t({ en: 'What question should the report answer?', zh: '这份报告要回答什么问题？' })}
+      value={goal} onChange={(event) => setGoal(event.currentTarget.value)} required autosize minRows={2} maxRows={5} maxLength={1200} />
+    <Textarea label={t({ en: 'Scope and priorities (optional)', zh: '范围与重点（选填）' })}
+      placeholder={t({ en: 'Time range, audience, region, or evidence to prioritize', zh: '例如时间范围、适用地区、优先参考的证据' })}
+      value={scope} onChange={(event) => setScope(event.currentTarget.value)} autosize minRows={2} maxRows={4} maxLength={600} />
+    <fieldset className={styles.formats}>
+      <legend>{t({ en: 'Deliverable', zh: '成果形式' })}</legend>
+      {formats.map(({ id, label }) => <label key={id} className={styles.format}>
+        <input type="radio" name="research-format" checked={id === deliverable} onChange={() => setDeliverable(id)} />
+        <span>{label}</span>
+      </label>)}
+    </fieldset>
+    {tooLong && <Alert color="red">{t({ en: 'Keep the combined brief under 1,200 characters.', zh: '请把调研目标和范围合计缩短到 1200 字以内。' })}</Alert>}
+    {start.error && <Alert color="red" role="alert">{start.error.message}</Alert>}
+    <Group justify="flex-end"><Button type="submit" color="primary" pill loading={start.isPending} disabled={!goal.trim() || tooLong}>
+      {t({ en: 'Start research', zh: '开始调研' })}
+    </Button></Group>
+  </form>;
+}
+
+function downloadReport(text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'Socrates-research.md';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function ResearchReportActions({ text }: { text: string }) {
+  const t = useLanguage();
+  const { composer } = useAui();
+  const ask = () => {
+    const existing = composer.getState().text;
+    const excerpt = text.slice(0, 3500).trimEnd();
+    const prompt = t({ en: 'Follow up on this research excerpt:', zh: '基于下面的调研节选继续追问：' }) +
+      '\n\n' + excerpt + (text.length > 3500 ? '\n…' : '') + '\n\n';
+    composer.setText(existing.trim() ? existing + '\n\n' + prompt : prompt);
+    window.requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')?.focus());
+  };
+  return <Group gap="xs">
+    <Button size="sm" color="secondary" variant="soft" pill onClick={ask}>
+      {t({ en: 'Ask with excerpt', zh: '带节选追问' })}
+    </Button>
+    <Button size="sm" color="secondary" variant="ghost" pill onClick={() => downloadReport(text)}>
+      <DownloadIcon size={16} />
+      {t({ en: 'Download Markdown', zh: '下载 Markdown' })}
+    </Button>
+  </Group>;
+}
+
+function Report({ job, userId }: { job: Job; userId: string }) {
+  const t = useLanguage();
+  const result = useQuery({
+    queryKey: ['research-result', userId, job.id],
+    queryFn: ({ signal }) => api<{ message: { rawText?: string; content?: string } | null }>(jobPath(job.id) + '/result', { signal }),
+    staleTime: Infinity,
+  });
+  if (result.isPending) return <p className={styles.hint} role="status">{t({ en: 'Loading report…', zh: '正在加载报告…' })}</p>;
+  if (result.isError) return <div className={styles.hint} role="alert">
+    {t({ en: 'Could not load the report.', zh: '报告加载失败。' })}
+    <Button size="sm" color="secondary" variant="ghost" onClick={() => void result.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button>
+  </div>;
+  const text = result.data.message?.rawText ?? result.data.message?.content;
+  if (!text) return <p className={styles.hint}>{t({
+    en: 'The chat copy of this report is unavailable.', zh: '对话中的这份报告已不可用。',
+  })} {job.resultArtifactId && t({ en: 'Check Library for the saved report.', zh: '可在资料空间查找保存的报告。' })}</p>;
+  return <div className={styles.report}>
+    <Suspense fallback={<p className={styles.hint}>{t({ en: 'Preparing preview…', zh: '正在准备预览…' })}</p>}>
+      <RichText text={text} />
+    </Suspense>
+    <ResearchReportActions text={text} />
+  </div>;
+}
+
+function ResearchCard({ job, scope, openedByDefault }: { job: Job; scope: SessionScope; openedByDefault: boolean }) {
+  const t = useLanguage();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(openedByDefault);
+  const [focus, setFocus] = useState('');
+  const [editing, setEditing] = useState(false);
+  const action = useMutation({
+    mutationFn: (mode: 'cancel' | 'retry' | 'refine') => api<JobResponse>(jobPath(job.id) + '/' + mode, {
+      method: 'POST',
+      ...(mode === 'refine' && { body: JSON.stringify({ instruction: focus.trim() }) }),
+    }),
+    onSuccess: (data) => {
+      const key = jobsKey(scope);
+      client.setQueryData<Jobs>(key, (current) => updateJobs(current, data));
+      void client.invalidateQueries({ queryKey: key });
+      setFocus('');
+      setEditing(false);
+    },
+  });
+  const state = {
+    queued: t({ en: 'Queued', zh: '排队中' }),
+    running: job.plan.length ? t({ en: 'Researching', zh: '调研中' }) : t({ en: 'Planning', zh: '拟定计划中' }),
+    succeeded: t({ en: 'Report ready', zh: '报告已完成' }),
+    failed: t({ en: 'Failed', zh: '调研失败' }),
+    cancelled: t({ en: 'Stopped', zh: '已停止' }),
+  }[job.status];
+  return <details className={styles.card} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className={styles.summary}>
+      <span className={styles.mark}><ResearchIcon size={18} aria-hidden /></span>
+      <span className={styles.headline}>
+        <strong>{job.query.split('\n')[0]}</strong>
+        <span role="status">{state}{job.sourceCount > 0 && ' · ' + t({ en: job.sourceCount + ' sources', zh: job.sourceCount + ' 个来源' })}</span>
+      </span>
+      <ChevronDownIcon className={styles.chevron} size={16} aria-hidden />
+    </summary>
+    {open && <div className={styles.body}>
+      {active(job) && job.searched > 0 && <p className={styles.hint}>
+        {t({ en: 'Searches completed: ' + job.searched, zh: '已完成 ' + job.searched + ' 次检索' })}
+      </p>}
+      {job.focus && <p className={styles.hint}>{t({ en: 'Focus: ', zh: '调整后的重点：' })}{job.focus}</p>}
+      {job.plan.length > 0 && <div className={styles.plan}>
+        <strong>{t({ en: 'Research plan', zh: '调研计划' })}</strong>
+        <ol>{job.plan.map((step, index) => <li key={index}>{step}</li>)}</ol>
+      </div>}
+      {job.error && <Alert color="red">{job.error}</Alert>}
+      {action.error && <Alert color="red" role="alert">{action.error.message}</Alert>}
+      {active(job) && <Group gap="xs">
+        <Button size="sm" color="secondary" variant="soft" pill onClick={() => setEditing(!editing)} disabled={action.isPending}>
+          {t({ en: 'Adjust focus', zh: '调整重点' })}
+        </Button>
+        <Button size="sm" color="secondary" variant="ghost" pill disabled={action.isPending} onClick={() => action.mutate('cancel')}>
+          {t({ en: 'Stop research', zh: '停止调研' })}
+        </Button>
+      </Group>}
+      {active(job) && editing && <form className={styles.setup} onSubmit={(event) => {
+        event.preventDefault();
+        if (focus.trim() && !action.isPending) action.mutate('refine');
+      }}>
+        <Textarea label={t({ en: 'New research focus', zh: '新的调研重点' })} value={focus}
+          onChange={(event) => setFocus(event.currentTarget.value)} minRows={2} autosize maxLength={600} />
+        <p className={styles.hint}>{t({ en: 'This stops the current job and starts a new one with your instructions.', zh: '应用会停止当前任务，按这个重点重新调研。' })}</p>
+        <Button type="submit" size="sm" color="primary" pill disabled={!focus.trim() || action.isPending}>
+          {t({ en: 'Apply and restart', zh: '应用并重启调研' })}
+        </Button>
+      </form>}
+      {(job.status === 'failed' || job.status === 'cancelled') && <Button size="sm" color="secondary" variant="soft" pill
+        loading={action.isPending} onClick={() => action.mutate('retry')}>{t({ en: 'Retry research', zh: '重试调研' })}</Button>}
+      {job.status === 'succeeded' && <Report job={job} userId={scope.userId} />}
+    </div>}
+  </details>;
+}
+
+export function ResearchTimeline({ sessionId, userId, shownMessages }: SessionScope & { shownMessages: Set<string> }) {
+  const t = useLanguage();
+  const scope = { userId, sessionId };
+  const list = useQuery({
+    queryKey: jobsKey(scope),
+    queryFn: ({ signal }) => api<Jobs>(path + '?sessionId=' + encodeURIComponent(sessionId), { signal }),
+    refetchInterval: (query) => query.state.data?.jobs.some(active) ? 3000 : false,
+  });
+  const jobs = (list.data?.jobs ?? []).filter((job) => !shownMessages.has(reportMessage(job.id)));
+  if (!jobs.length) return null;
+  const pending = jobs.filter(active);
+  const visible = pending.length ? pending : jobs.slice(0, 1);
+  const older = jobs.filter((job) => !visible.includes(job));
+  return <div className={styles.timeline} data-research-timeline>
+    {visible.map((job) => <ResearchCard key={job.id} job={job} scope={scope} openedByDefault />)}
+    {older.length > 0 && <details className={styles.older}>
+      <summary>{t({ en: `Earlier research (${older.length})`, zh: `之前的调研（${older.length}）` })}</summary>
+      {older.map((job) => <ResearchCard key={job.id} job={job} scope={scope} openedByDefault={false} />)}
+    </details>}
+  </div>;
+}
