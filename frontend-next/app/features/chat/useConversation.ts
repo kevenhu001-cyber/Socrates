@@ -184,6 +184,7 @@ export function useConversation({
     items.some((item) => item.id === connector.id) ? items.filter((item) => item.id !== connector.id) : [...items, connector]);
   const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(null);
   const [approvalWaiting, setApprovalWaiting] = useState(false);
+  const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
   const [speedFallback, setSpeedFallback] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const selectedMode = useChatOptions((store) => store.mode);
@@ -409,6 +410,7 @@ export function useConversation({
 
   const start = useCallback(async (history: StoredMessage[], options: {
     fork?: boolean; assistantId?: string; restoreDraft?: boolean; branchClientId?: string;
+    keepTranscript?: boolean; selectVariantFor?: string;
     connectors?: readonly ComposeConnector[]; onAccepted?: () => void;
   } = {}) => {
     if (!model || busy.current || !history.length) return;
@@ -435,7 +437,22 @@ export function useConversation({
     const preparation = new AbortController();
     preparing.current = preparation;
     const showAssistant = () => {
-      const next = [...history, makeAssistant(assistantId)];
+      const assistant = makeAssistant(assistantId);
+      let next = [...history, assistant];
+      if (!opening && options.keepTranscript) {
+        // The visible history is the model's input, not a replacement for
+        // the stored transcript. Keep hidden reply variants when sending.
+        const previousIds = new Set(previousMessages.map(messageId));
+        next = previousIds.has(assistantId)
+          ? previousMessages.map((row) => messageId(row) === assistantId
+            ? { ...assistant, parentId: row.parentId, createdAt: row.createdAt }
+            : row)
+          : [...previousMessages, ...history.filter((row) => !previousIds.has(messageId(row))), assistant];
+      }
+      const variantParent = options.selectVariantFor;
+      if (variantParent) {
+        setVariantSelection((current) => ({ ...current, [variantParent]: assistantId }));
+      }
       messagesRef.current = next;
       setMessages(next);
       hasAssistant = true;
@@ -585,24 +602,27 @@ export function useConversation({
     }
   }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId, conversationKey, markFresh]);
 
-  /* Variant groups: assistant replies sharing one parent (explicit
-     parentId, else the preceding user row). Editing/regenerating in this
-     shell forks a new session, but sessions authored by the legacy client
-     carry in-session variants — only the chosen one renders. */
+  // Group alternatives under the same user turn, including older records
+  // that store the parent's database ID rather than its client ID.
   const variantGroups = useMemo(() => {
     const groups = new Map<string, string[]>();
+    const parentKeys = new Map<string, string>();
     let lastUserKey: string | undefined;
     for (const row of messages) {
-      if (row.role === 'user') { lastUserKey = messageId(row); continue; }
+      if (row.role === 'user') {
+        lastUserKey = messageId(row);
+        parentKeys.set(row.id, lastUserKey);
+        parentKeys.set(lastUserKey, lastUserKey);
+        continue;
+      }
       if (row.role !== 'assistant') continue;
-      const key = row.parentId || lastUserKey || 'root';
+      const key = (row.parentId && (parentKeys.get(row.parentId) || row.parentId)) || lastUserKey || 'root';
       const list = groups.get(key) ?? [];
       list.push(messageId(row));
       groups.set(key, list);
     }
     return groups;
   }, [messages]);
-  const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
   const visibleMessages = useMemo(() => {
     const hidden = new Set<string>();
     for (const [key, ids] of variantGroups) {
@@ -660,6 +680,7 @@ export function useConversation({
     markFresh([id]);
     await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
       fork: editing && Boolean(sessionId.current),
+      keepTranscript: !editing,
       restoreDraft: true,
       connectors,
       onAccepted: clearSelection,
@@ -696,19 +717,21 @@ export function useConversation({
     setQueued(queuedRef.current);
     const id = crypto.randomUUID();
     markFresh([id]);
-    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors });
+    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors, keepTranscript: true });
   }, [running, visibleMessages, start, markFresh]);
 
   const reload = useCallback(async (parentId: string | null) => {
     const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
     if (index === -1) return;
     const next = visibleMessages[index + 1];
-    // Retrying the final incomplete reply stays in this chat; a historical
-    // branch must not replace the subsequent transcript.
-    const continueFailed = next === visibleMessages.at(-1)
-      && (next?.state === 'failed' || next?.state === 'cancelled');
+    // Only the last reply can be regenerated without changing the context
+    // of later messages. Historical regeneration explicitly opens a fork.
+    const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
+    const continueFailed = latestReply && (next.state === 'failed' || next.state === 'cancelled');
     await start(visibleMessages.slice(0, index + 1), {
-      fork: !continueFailed && Boolean(sessionId.current),
+      fork: !latestReply && Boolean(sessionId.current),
+      keepTranscript: latestReply,
+      selectVariantFor: latestReply ? messageId(visibleMessages[index]!) : undefined,
       assistantId: continueFailed ? messageId(next) : undefined,
     });
   }, [visibleMessages, start]);

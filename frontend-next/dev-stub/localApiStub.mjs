@@ -326,12 +326,15 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     const session = sessionId ? ensureSession(sessionId) : null;
     const question = lastUserText(body);
     if (session && question) {
-      session.messages.push({
-        id: `local-msg-${Date.now()}`,
-        role: 'user',
-        rawText: question,
-        createdAt: new Date().toISOString(),
-      });
+      const userClientId = body.clientTurn?.userClientId || `local-msg-${Date.now()}`;
+      if (!session.messages.some((row) => (row.clientId || row.id) === userClientId)) {
+        session.messages.push({
+          id: userClientId,
+          role: 'user',
+          rawText: question,
+          createdAt: new Date().toISOString(),
+        });
+      }
       if (!session.title) session.title = question.replace(/\s+/g, ' ').slice(0, 100);
     }
 
@@ -364,13 +367,17 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     res.end();
 
     if (session) {
-      session.messages.push({
-        id: `local-msg-${Date.now()}-a`,
+      const assistantClientId = body.clientTurn?.assistantClientId || `local-msg-${Date.now()}-a`;
+      const index = session.messages.findIndex((row) => (row.clientId || row.id) === assistantClientId);
+      const replyMessage = {
+        id: assistantClientId,
         role: 'assistant',
         rawText: turn.fullText, toolCalls,
         summary: 'Local stub reply — served by frontend-next/dev-stub.',
         createdAt: new Date().toISOString(),
-      });
+      };
+      if (index < 0) session.messages.push(replyMessage);
+      else session.messages[index] = { ...session.messages[index], ...replyMessage };
       session.updatedAt = new Date().toISOString();
     }
   }
@@ -549,7 +556,10 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
 
     if (pathOnly === '/api/v2/files') {
-      if (method === 'GET') return send(res, 200, { files, nextCursor: null });
+      if (method === 'GET') {
+        const query = new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
+        return send(res, 200, { files: files.filter((row) => row.name.toLowerCase().includes(query)), nextCursor: null });
+      }
       if (method === 'POST') {
         return void readBody(req).then((buf) => {
           const head = buf.toString('latin1', 0, Math.min(buf.length, 8192));
@@ -589,9 +599,13 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       });
     }
     if (pathOnly === '/api/v2/artifacts') {
-      if (method === 'GET') return send(res, 200, {
-        artifacts: [...studioArtifacts.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), nextCursor: null,
-      });
+      if (method === 'GET') {
+        const query = new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
+        const artifacts = [...studioArtifacts.values()]
+          .filter((row) => row.title.toLowerCase().includes(query))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+        return send(res, 200, { artifacts, nextCursor: null });
+      }
       if (method === 'POST') return void readJson(req).then(({ type, title, source, language }) => {
         if (!['studio-checklist', 'studio-slides'].includes(type) || typeof source !== 'string') return send(res, 400, { error: 'Invalid studio document' });
         const id = crypto.randomUUID();

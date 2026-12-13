@@ -12,6 +12,7 @@ import { requireAuth, optionalAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { uploadLimiter } from '../../middleware/rateLimit.js';
 import { NotFound, BadRequest, PayloadTooLarge } from '../../lib/errors.js';
+import { libraryNameFilter } from '../../lib/libraryNameFilter.js';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -253,6 +254,8 @@ router.get('/', async (req, res, next) => {
     const cursor = req.query.cursor || null;
 
     const conditions = [eq(files.userId, req.userId!)];
+    const nameFilter = libraryNameFilter(files.name, req.query.q);
+    if (nameFilter) conditions.push(nameFilter);
     if (cursor) {
       // Match the complete ordering and resolve the cursor within this user.
       // Calling .where() twice replaces (rather than adds to) the owner filter.

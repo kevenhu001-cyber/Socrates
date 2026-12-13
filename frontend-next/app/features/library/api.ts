@@ -30,11 +30,17 @@ interface LibraryPageParam {
 
 export const FIRST_LIBRARY_PAGE: LibraryPageParam = { filesCursor: undefined, artifactsCursor: undefined };
 
-export async function fetchLibraryPage({ filesCursor, artifactsCursor }: LibraryPageParam, signal?: AbortSignal): Promise<LibraryPageData> {
+export async function fetchLibraryPage(
+  { filesCursor, artifactsCursor }: LibraryPageParam, signal?: AbortSignal, query = '',
+): Promise<LibraryPageData> {
   const filesQuery = new URLSearchParams({ limit: '200' });
   if (filesCursor) filesQuery.set('cursor', filesCursor);
   const artifactsQuery = new URLSearchParams({ limit: '200' });
   if (artifactsCursor) artifactsQuery.set('cursor', artifactsCursor);
+  if (query) {
+    filesQuery.set('q', query);
+    artifactsQuery.set('q', query);
+  }
   const [filesResponse, artifactsResponse] = await Promise.all([
     filesCursor === null ? null : api<FilesResponse>(`${FILES_PATH}?${filesQuery}`, { signal }),
     artifactsCursor === null ? null : api<ArtifactsResponse>(`${ARTIFACTS_PATH}?${artifactsQuery}`, { signal }),
@@ -47,14 +53,16 @@ export async function fetchLibraryPage({ filesCursor, artifactsCursor }: Library
   };
 }
 
-export const libraryQueryOptions = infiniteQueryOptions({
-  queryKey: LIBRARY_QUERY_KEY,
-  initialPageParam: FIRST_LIBRARY_PAGE,
-  queryFn: ({ pageParam, signal }) => fetchLibraryPage(pageParam, signal),
-  getNextPageParam: (lastPage) => (lastPage.filesCursor || lastPage.artifactsCursor)
-    ? { filesCursor: lastPage.filesCursor, artifactsCursor: lastPage.artifactsCursor }
-    : undefined,
-});
+export function libraryQueryOptions(query = '') {
+  return infiniteQueryOptions({
+    queryKey: query ? [...LIBRARY_QUERY_KEY, query] as const : LIBRARY_QUERY_KEY,
+    initialPageParam: FIRST_LIBRARY_PAGE,
+    queryFn: ({ pageParam, signal }) => fetchLibraryPage(pageParam, signal, query),
+    getNextPageParam: (lastPage) => (lastPage.filesCursor || lastPage.artifactsCursor)
+      ? { filesCursor: lastPage.filesCursor, artifactsCursor: lastPage.artifactsCursor }
+      : undefined,
+  });
+}
 
 export async function fetchLibrary(): Promise<LibraryData> {
   const page = await fetchLibraryPage(FIRST_LIBRARY_PAGE);

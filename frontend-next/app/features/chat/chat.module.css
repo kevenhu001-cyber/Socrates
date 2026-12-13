@@ -558,6 +558,12 @@
 .voiceBarButton, .voiceBarConfirm {
   flex: none;
 }
+.voiceReview {
+  flex: 1;
+  min-width: 0;
+  color: var(--sc-dimmed);
+  font-size: .875rem;
+}
 .voiceBarPending {
   display: grid;
   place-items: center;

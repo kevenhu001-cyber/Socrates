@@ -10,6 +10,7 @@ import {
   Alert, Checkbox, FileButton, Group, Menu, Modal, Skeleton, Stack, Text, Textarea, TextInput, UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useDebouncedValue } from '@mantine/hooks';
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
@@ -250,7 +251,7 @@ function EntryIcon({ entry }: { entry: LibraryEntry }) {
 export { ignoreViewOnlySearch as shouldRevalidate } from '../../lib/routeWarmup';
 
 export function clientLoader({ request }: { request: Request }) {
-  return warmRoute(request, (client) => client.prefetchInfiniteQuery(libraryQueryOptions));
+  return warmRoute(request, (client) => client.prefetchInfiniteQuery(libraryQueryOptions()));
 }
 
 export default function LibraryPage() {
@@ -266,6 +267,9 @@ export default function LibraryPage() {
   const structuredTemplates = studioTemplates(t);
   const [view, setView] = useState<ViewMode>('list');
   const [query, setQuery] = useState('');
+  const keyword = query.trim().normalize('NFC');
+  const [debouncedQuery] = useDebouncedValue(keyword, 200);
+  const searching = Boolean(keyword) && keyword !== debouncedQuery;
   const typeFilter = tab === 'recommended' ? 'all' : tab;
   const [dateFilter, setDateFilter] = useState<LibraryDateFilter>('any');
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -276,7 +280,7 @@ export default function LibraryPage() {
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
   const [shareTarget, setShareTarget] = useState<LibraryEntry | null>(null);
 
-  const libraryQuery = useInfiniteQuery(libraryQueryOptions);
+  const libraryQuery = useInfiniteQuery(libraryQueryOptions(keyword ? debouncedQuery : undefined));
 
   const createProject = useMutation({
     mutationFn: createStudioDocument,
@@ -373,20 +377,13 @@ export default function LibraryPage() {
   }, [libraryQuery.data, t]);
 
   const visibleEntries = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     const dateCutoff = libraryDateCutoff(dateFilter);
     return entries.filter((entry) => {
       if (scope !== 'all' && entry.source !== scope) return false;
       if (typeFilter !== 'all' && categoryOf(entry) !== typeFilter) return false;
-      if (dateCutoff && entryTimestamp(entry) < dateCutoff) return false;
-      if (!needle) return true;
-      return [entry.name, entry.kind, entry.language]
-        .filter((value): value is string => Boolean(value))
-        .join(' ')
-        .toLowerCase()
-        .includes(needle);
+      return !dateCutoff || entryTimestamp(entry) >= dateCutoff;
     });
-  }, [entries, query, scope, typeFilter, dateFilter]);
+  }, [entries, scope, typeFilter, dateFilter]);
 
   const filtersActive = typeFilter !== 'all' || dateFilter !== 'any';
   const showTemplates = tab === 'recommended' && templatesVisible && !query.trim()
@@ -488,8 +485,11 @@ export default function LibraryPage() {
         <header className={`${directory.header} ${styles.header}`}>
           <h1>{t({ en: 'Library', zh: '资料空间' })}</h1>
           <Input className={styles.search} type="search" autoComplete="off" variant="outline" pill
-            size="lg" aria-label={searchLabel} placeholder={t({ en: 'Search', zh: '搜索' })} value={query}
-            startAdornment={<SearchIcon size={18} />} onChange={(event) => setQuery(event.currentTarget.value)} />
+            size="lg" aria-label={searchLabel} placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
+            value={query} maxLength={255} startAdornment={<SearchIcon size={18} />} onChange={(event) => {
+              setQuery(event.currentTarget.value);
+              setSelection(new Set());
+            }} />
           <FileButton multiple onChange={(files) => {
             if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
           }}>
@@ -631,7 +631,7 @@ export default function LibraryPage() {
             </Alert>
           )}
 
-          {libraryQuery.isPending ? (
+          {searching || libraryQuery.isPending ? (
             <FileRowsSkeleton view={view} label={t({ en: 'Loading library items', zh: '正在加载资料' })} />
           ) : libraryQuery.isLoadingError ? (
             <Alert
@@ -646,7 +646,7 @@ export default function LibraryPage() {
                 </Button>
               </Stack>
             </Alert>
-          ) : entries.length === 0 ? (
+          ) : !keyword && entries.length === 0 ? (
             <DirectoryEmpty
               icon={<LibraryIcon size={24} />}
               title={t({ en: 'Your library is empty', zh: '资料空间还是空的' })}
@@ -658,10 +658,12 @@ export default function LibraryPage() {
           ) : visibleEntries.length === 0 ? (
             <DirectoryEmpty
               icon={<SearchIcon size={24} />}
-              title={t({ en: 'No matching items', zh: '没有匹配的内容' })}
+              title={libraryQuery.hasNextPage
+                ? t({ en: 'No matches on the displayed pages', zh: '已显示的结果中没有匹配项' })
+                : t({ en: 'No matching items', zh: '没有匹配的内容' })}
               description={libraryQuery.hasNextPage ? t({
-                en: 'Search only covers loaded items. Load more to continue, or change your filters.',
-                zh: '搜索仅包含已加载的内容。请加载更多或更改筛选条件。',
+                en: 'Load more results or adjust the filters.',
+                zh: '加载更多结果，或调整筛选条件。',
               }) : t({
                 en: 'Try a different search or switch back to all items.',
                 zh: '请尝试其他关键词，或切换回全部内容。',
@@ -731,7 +733,7 @@ export default function LibraryPage() {
               {t({ en: 'Could not load more items.', zh: '无法加载更多内容。' })}
             </Alert>
           )}
-          {libraryQuery.hasNextPage && (
+          {!searching && libraryQuery.hasNextPage && (
             <Group justify="center" mt="md">
               <Button color="secondary" variant="soft" pill disabled={libraryQuery.isFetching}
                 onClick={() => void libraryQuery.fetchNextPage()}>

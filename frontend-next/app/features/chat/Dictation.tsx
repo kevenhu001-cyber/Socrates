@@ -32,7 +32,7 @@ interface RecognitionLike {
 }
 type RecognitionCtor = new () => RecognitionLike;
 
-type Phase = 'idle' | 'listening' | 'processing';
+type Phase = 'idle' | 'listening' | 'review' | 'processing';
 type Unavailable = 'https' | 'unsupported' | 'denied' | null;
 
 function recognitionConstructor(): RecognitionCtor | null {
@@ -159,11 +159,13 @@ interface RecorderSession {
   finished: boolean;
   stopRequested: boolean;
   capId: ReturnType<typeof setTimeout> | undefined;
+  confirmed: boolean;
+  clip?: Blob;
   startedAt: number;
 }
 
-/* Recordings auto-commit at the cap so a forgotten open mic cannot turn
-   into an unbounded transcription bill. */
+/* The cap stops the microphone, not consent: the clip stays in memory
+   until the user confirms transcription or discards it. */
 const MAX_RECORD_SECONDS = 120;
 
 type StateSetter<T> = Dispatch<SetStateAction<T>>;
@@ -372,6 +374,8 @@ function finishRecorderSession(session: RecorderSession, recorderRef: RefObject<
   session.finished = true;
   if (session.capId) clearTimeout(session.capId);
   releaseStream(session);
+  session.clip = undefined;
+  session.chunks = [];
   if (recorderRef.current === session) recorderRef.current = null;
   setPhase('idle');
 }
@@ -391,14 +395,35 @@ async function transcribeClip(blob: Blob, mimeType: string, language: string): P
   }
 }
 
-function wireRecorder(session: RecorderSession, root: ParentNode | null, actions: Readonly<{
+type RecorderActions = Readonly<{
   composer: RefObject<HTMLFormElement | null>;
   language: string;
   copy: DictationCopy;
   recorderRef: RefObject<RecorderSession | null>;
   setPhase: StateSetter<Phase>;
-}>) {
+}>;
+
+async function submitRecording(session: RecorderSession, actions: RecorderActions) {
   const { composer, language, copy, recorderRef, setPhase } = actions;
+  const clip = session.clip;
+  if (!clip || session.discard || session.finished) return;
+  session.clip = undefined;
+  setPhase('processing');
+  const result = await transcribeClip(clip, session.mimeType, language);
+  if (session.discard || session.finished) return;
+  if (result.unavailable) {
+    serverSttState = 'unavailable';
+    toast({ message: copy.serverUnavailable, tone: 'error' });
+  } else if (result.text) {
+    setComposerText(composer.current, `${session.base}${result.text}`.trim());
+  } else {
+    toast({ message: copy.transcribeFailed, tone: 'error' });
+  }
+  finishRecorderSession(session, recorderRef, setPhase);
+}
+
+function wireRecorder(session: RecorderSession, actions: RecorderActions) {
+  const { composer, copy, recorderRef, setPhase } = actions;
   const recorder = session.recorder;
   if (!recorder) return;
   recorder.onstart = () => {
@@ -412,7 +437,7 @@ function wireRecorder(session: RecorderSession, root: ParentNode | null, actions
     finishRecorderSession(session, recorderRef, setPhase);
     toast({ message: copy.audioCapture, tone: 'error' });
   };
-  recorder.onstop = async () => {
+  recorder.onstop = () => {
     releaseStream(session);
     if (session.finished) return;
     if (session.discard) {
@@ -427,20 +452,9 @@ function wireRecorder(session: RecorderSession, root: ParentNode | null, actions
       finishRecorderSession(session, recorderRef, setPhase);
       return;
     }
-    const result = await transcribeClip(blob, session.mimeType, language);
-    if (session.discard || session.finished) return;
-    if (result.unavailable) {
-      serverSttState = 'unavailable';
-      finishRecorderSession(session, recorderRef, setPhase);
-      toast({ message: copy.serverUnavailable, tone: 'error' });
-      return;
-    }
-    if (result.text) {
-      setComposerText(root, `${session.base}${result.text}`.trim());
-    } else {
-      toast({ message: copy.transcribeFailed, tone: 'error' });
-    }
-    finishRecorderSession(session, recorderRef, setPhase);
+    session.clip = blob;
+    if (session.confirmed) void submitRecording(session, actions);
+    else setPhase('review');
   };
   recorder.ondataavailable = (event) => {
     if (event.data?.size) session.chunks.push(event.data);
@@ -486,6 +500,7 @@ async function startRecording({ copy, composer, language, recorderRef, setPhase,
     finished: false,
     stopRequested: false,
     capId: undefined,
+    confirmed: false,
     startedAt: 0,
   };
   recorderRef.current = session;
@@ -493,14 +508,14 @@ async function startRecording({ copy, composer, language, recorderRef, setPhase,
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     session.recorder = recorder;
     session.mimeType = recorder.mimeType || mimeType;
-    wireRecorder(session, root, { composer, language, copy, recorderRef, setPhase });
+    wireRecorder(session, { composer, language, copy, recorderRef, setPhase });
     /* A timeslice keeps data flowing so a crash mid-utterance loses at
        most a quarter second of audio. */
     recorder.start(250);
     setLiveStream(stream);
     setPhase('listening');
     session.capId = setTimeout(() => {
-      if (!session.finished && !session.stopRequested) stopRecording(recorderRef, setPhase);
+      if (!session.finished && !session.stopRequested) stopRecording(recorderRef, setPhase, false);
     }, MAX_RECORD_SECONDS * 1000);
   } catch {
     session.error = 'start';
@@ -509,10 +524,11 @@ async function startRecording({ copy, composer, language, recorderRef, setPhase,
   }
 }
 
-function stopRecording(recorderRef: RefObject<RecorderSession | null>, setPhase: StateSetter<Phase>) {
+function stopRecording(recorderRef: RefObject<RecorderSession | null>, setPhase: StateSetter<Phase>, confirmed: boolean) {
   const session = recorderRef.current;
-  if (!session) return;
+  if (!session || session.stopRequested) return;
   session.stopRequested = true;
+  session.confirmed = confirmed;
   setPhase('processing');
   try {
     if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
@@ -665,7 +681,7 @@ export function DictationButton({ header, composer }: Readonly<{
   }, [phase, composer]);
 
   useEffect(() => {
-    if (phase === 'idle') setLiveStream(null);
+    if (phase === 'idle' || phase === 'review') setLiveStream(null);
   }, [phase]);
 
   useEffect(() => () => {
@@ -675,6 +691,9 @@ export function DictationButton({ header, composer }: Readonly<{
     const recorderSession = recorderRef.current;
     if (recorderSession) {
       recorderSession.discard = true;
+      recorderSession.finished = true;
+      recorderSession.clip = undefined;
+      recorderSession.chunks = [];
       if (recorderSession.capId) clearTimeout(recorderSession.capId);
       try {
         if (recorderSession.recorder && recorderSession.recorder.state !== 'inactive') recorderSession.recorder.stop();
@@ -727,8 +746,14 @@ export function DictationButton({ header, composer }: Readonly<{
     });
   };
   const stop = () => {
-    if (recorderRef.current) stopRecording(recorderRef, setPhase);
-    else stopDictation(sessionRef, setPhase, finish);
+    const recorderSession = recorderRef.current;
+    if (recorderSession?.clip) {
+      void submitRecording(recorderSession, { composer, language: recognitionLang, copy, recorderRef, setPhase });
+    } else if (recorderSession) {
+      stopRecording(recorderRef, setPhase, true);
+    } else {
+      stopDictation(sessionRef, setPhase, finish);
+    }
   };
   const cancel = () => {
     if (recorderRef.current) cancelRecording(recorderRef, composer, setPhase);
@@ -743,7 +768,9 @@ export function DictationButton({ header, composer }: Readonly<{
 
   const recording = phase === 'listening';
   const processing = phase === 'processing';
-  const label = controlLabel({ unavailable, denied, processing, recording, copy, t });
+  const review = phase === 'review';
+  const confirm = t({ en: 'Transcribe recording', zh: '转写录音' });
+  const label = review ? confirm : controlLabel({ unavailable, denied, processing, recording, copy, t });
   let glyph = <MicIcon />;
   if (processing) glyph = <XmarkIcon />;
   else if (recording) glyph = <StopIcon />;
@@ -758,9 +785,11 @@ export function DictationButton({ header, composer }: Readonly<{
         {headerGlyph}
       </Button>, header)}
     {phase !== 'idle' && <div className={styles.voiceBar} role="group"
-      aria-label={processing
-        ? t({ en: 'Processing voice input', zh: '正在处理语音' })
-        : t({ en: 'Recording voice input', zh: '正在录音' })}>
+      aria-label={review
+        ? t({ en: 'Review recording', zh: '确认录音' })
+        : processing
+          ? t({ en: 'Processing voice input', zh: '正在处理语音' })
+          : t({ en: 'Recording voice input', zh: '正在录音' })}>
       <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
         className={styles.voiceBarButton}
         aria-label={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
@@ -768,13 +797,15 @@ export function DictationButton({ header, composer }: Readonly<{
         onClick={cancel}>
         <XmarkIcon />
       </Button>
-      <VoiceWaveform stream={liveStream} processing={processing} />
+      {review ? <span role="status" className={styles.voiceReview}>
+        {t({ en: 'Recording stopped. Confirm to transcribe.', zh: '录音已停止，确认后转写。' })}
+      </span> : <VoiceWaveform stream={liveStream} processing={processing} />}
       {processing
         ? <span className={styles.voiceBarPending} aria-hidden><span className={styles.voiceBarSpinner} /></span>
         : <Button color="primary" size="md" iconSize="sm" uniform pill
             className={styles.voiceBarConfirm}
-            aria-label={t({ en: 'Finish voice input', zh: '完成语音输入' })}
-            title={t({ en: 'Finish voice input', zh: '完成语音输入' })}
+            aria-label={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
+            title={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
             onClick={stop}>
             <CheckIcon />
           </Button>}

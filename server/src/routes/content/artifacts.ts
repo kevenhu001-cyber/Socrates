@@ -4,6 +4,7 @@ import { getDb } from '../../db/index.js';
 import { artifacts, artifactVersions } from '../../db/schema/index.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { NotFound, BadRequest } from '../../lib/errors.js';
+import { libraryNameFilter } from '../../lib/libraryNameFilter.js';
 import { generateShareToken } from '../../lib/crypto.js';
 import { normalizeVisibility } from '../../lib/sanitize.js';
 import { requireOwnedArtifact } from '../../services/util/artifactOwnership.js';
@@ -15,12 +16,14 @@ router.use(requireAuth);
 router.get('/', async (req, res, next) => {
   try {
     const db = getDb();
-    const { sessionId, projectId, limit, cursor } = req.query;
+    const { sessionId, projectId, limit, cursor, q } = req.query;
     const maxLimit = Math.min(parseInt((limit as string) || '50', 10), 200);
 
     const conditions = [eq(artifacts.userId, req.userId!)];
     if (sessionId) conditions.push(eq(artifacts.sessionId, sessionId as string));
     if (projectId) conditions.push(eq(artifacts.projectId, projectId as string));
+    const nameFilter = libraryNameFilter(artifacts.title, q);
+    if (nameFilter) conditions.push(nameFilter);
     if (cursor) conditions.push(sql`${artifacts.updatedAt} < ${cursor}::timestamptz`);
 
     const rows = await db

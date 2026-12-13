@@ -945,7 +945,9 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const history = !assistant && touch && !latest;
   const hasMenu = assistant ? !recovery || Boolean(variant) : touch || Boolean(actions?.branch || actions?.remove);
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
-  const retry = t({ en: 'Regenerate', zh: '重新生成' });
+  const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
+  const retry = lastInThread ? t({ en: 'Regenerate', zh: '重新生成' })
+    : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
   const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
@@ -982,7 +984,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
-        {assistant && !recovery && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
+        {assistant && !recovery && (!incognito || lastInThread) && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
         {assistant && variant && <>
           <Menu.Divider />
           <Menu.Label>{t({ en: 'Reply versions', zh: '回复版本' })} · {variant.index}/{variant.total}</Menu.Label>
