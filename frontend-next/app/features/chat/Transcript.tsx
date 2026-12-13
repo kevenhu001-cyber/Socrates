@@ -689,7 +689,8 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   // Keep static SVG in the same responsive, scriptless frame after streaming.
   // Rich embeds retain the dedicated visualization renderer.
   const staticSvg = staticSvgVisualization(visualization, stopped);
-  if (staticSvg || (running && visualTool)) {
+  const streamingDrawing = typeof input?.drawing === 'string' && input.drawing.length > 0;
+  if (staticSvg || (running && visualTool && streamingDrawing)) {
     return <ToolDrawing input={input} visualization={staticSvg} running={running} />;
   }
 
