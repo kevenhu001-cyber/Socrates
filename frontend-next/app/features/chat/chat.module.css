@@ -167,10 +167,29 @@
 /* The second line follows the greeting without shifting the editor. */
 .homeGreeting {
   --greeting-size: 1.5rem;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
+}
+
+/* Faint brand watermark behind the empty-state greeting — a quiet page
+   filler in the spirit of the phone clients' voice-mode backdrop. */
+.homeWatermark {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--sc-text);
+  opacity: .05;
+  pointer-events: none;
+  user-select: none;
+}
+:global([data-mantine-color-scheme='light']) .homeWatermark { opacity: .04; }
+.homeGreeting > :is(.homeTitle, p) { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .homeWatermark { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .homeTitle, .homeGreeting p { animation: greeting-in var(--sc-motion-reveal) var(--sc-ease-out) both; }
@@ -400,6 +419,65 @@
   gap: 2px;
 }
 .composerContext:empty { display: none; }
+
+/* Voice bar: while a clip is open the control row becomes cancel / live
+   waveform / confirm, matching the phone voice-composer paradigm. */
+.voiceBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--sc-control-touch);
+}
+.voiceCanvas {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  color: var(--sc-text);
+  opacity: .92;
+}
+.voiceBarButton, .voiceBarConfirm {
+  flex: none;
+}
+.voiceBarPending {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.voiceBarSpinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--sc-dimmed);
+  border-top-color: transparent;
+  animation: voice-bar-spin .8s linear infinite;
+}
+@keyframes voice-bar-spin {
+  to { transform: rotate(1turn); }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .voiceBarSpinner { animation: none; }
+}
+
+/* While a clip is open the control row becomes the voice bar: input stays
+   on its own row above, siblings leave the row, and the options cell spans
+   the full width so the waveform can breathe. */
+.composer[data-voice] {
+  grid-template-areas:
+    "files files files files"
+    "input input input input"
+    "add context options send";
+}
+.composer[data-voice] :is(.addControl, .sendControl, .composerContext) { display: none; }
+.composer[data-voice] .composerOptions {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.composer[data-voice] .composerOptions > :not(.voiceBar) { display: none; }
+
 
 /* Format controls appear for a text selection, never for simple focus. */
 .composer:not(:focus-within) .formatButton { display: none; }
@@ -1401,6 +1479,8 @@
   /* Dictation leaves a fixed slot on desktop so options never reflow; on the
      phone a missing control must not reserve space at all. */
   .composer .dictationSlot { display: none; }
+
+
   .addControl, .sendControl { align-self: end; }
   .sendControl .sendButton,
   .sendControl .sendButton[data-generating] {
@@ -1702,38 +1782,6 @@
 .dictationRecording { color: var(--sc-brand-text); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .dictationRecording { animation: breathe 1.4s ease-in-out infinite; }
-}
-
-/* Live dictation status next to the mic: a dot that pulses while speech is
-   detected, then the elapsed clock or the transcribing label. */
-.voiceTimer {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  align-self: center;
-  min-height: 24px;
-  padding-inline: 8px;
-  border-radius: var(--sc-radius-pill, 999px);
-  background: var(--sc-hover, rgb(0 0 0 / 6%));
-  color: var(--sc-text);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  white-space: nowrap;
-}
-.voiceDot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--sc-brand-text, currentColor);
-  opacity: .45;
-  transition: opacity var(--sc-motion-fast, 140ms) ease-out;
-}
-.voiceTimer[data-speaking] .voiceDot { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .voiceTimer[data-speaking] .voiceDot { animation: breathe 1s ease-in-out infinite; }
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and

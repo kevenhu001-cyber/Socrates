@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
+import { CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
 import styles from './chat.module.css';
@@ -83,11 +83,6 @@ async function microphoneIsDenied(): Promise<boolean> {
   }
 }
 
-function formatClock(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
 interface Session {
   recognition: RecognitionLike | null;
   base: string;
@@ -96,7 +91,6 @@ interface Session {
   discard: boolean;
   finished: boolean;
   stopRequested: boolean;
-  timerId: ReturnType<typeof setInterval> | undefined;
   stopFallbackId: ReturnType<typeof setTimeout> | undefined;
   startedAt: number;
 }
@@ -164,7 +158,6 @@ interface RecorderSession {
   discard: boolean;
   finished: boolean;
   stopRequested: boolean;
-  timerId: ReturnType<typeof setInterval> | undefined;
   capId: ReturnType<typeof setTimeout> | undefined;
   startedAt: number;
 }
@@ -219,14 +212,12 @@ async function notifyError(session: Session, copy: DictationCopy, setDenied: Sta
 }
 
 function finishSession(session: Session, sessionRef: RefObject<Session | null>, setPhase: StateSetter<Phase>,
-  setSpeaking: StateSetter<boolean>, copy: DictationCopy, setDenied: StateSetter<boolean>) {
+  copy: DictationCopy, setDenied: StateSetter<boolean>) {
   if (session.finished) return;
   session.finished = true;
-  if (session.timerId) clearInterval(session.timerId);
   if (session.stopFallbackId) clearTimeout(session.stopFallbackId);
   if (sessionRef.current === session) sessionRef.current = null;
   setPhase('idle');
-  setSpeaking(false);
   void notifyError(session, copy, setDenied);
 }
 
@@ -246,20 +237,14 @@ function transcriptParts(event: SpeechEventLike) {
 }
 
 function wireRecognition(recognition: RecognitionLike, session: Session, root: ParentNode | null, actions: Readonly<{
-  setSeconds: StateSetter<number>;
   setPhase: StateSetter<Phase>;
-  setSpeaking: StateSetter<boolean>;
   setDenied: StateSetter<boolean>;
   finish: FinishSession;
 }>) {
-  const { setSeconds, setPhase, setSpeaking, setDenied, finish } = actions;
+  const { setPhase, setDenied, finish } = actions;
   recognition.onstart = () => {
     if (session.finished || session.stopRequested) return;
     session.startedAt = performance.now();
-    setSeconds(0);
-    session.timerId = setInterval(() => {
-      setSeconds(Math.max(0, Math.floor((performance.now() - session.startedAt) / 1000)));
-    }, 250);
     setPhase('listening');
   };
   recognition.onresult = (event) => {
@@ -269,8 +254,6 @@ function wireRecognition(recognition: RecognitionLike, session: Session, root: P
     const combined = `${session.final} ${parts.interim}`.trim();
     setComposerText(root, (session.base + combined).trim());
   };
-  recognition.onspeechstart = () => { if (!session.finished) setSpeaking(true); };
-  recognition.onspeechend = () => { if (!session.finished) setSpeaking(false); };
   recognition.onerror = (event) => {
     if (session.finished) return;
     session.error = event?.error || 'unknown';
@@ -281,7 +264,7 @@ function wireRecognition(recognition: RecognitionLike, session: Session, root: P
   recognition.onend = () => finish(session);
 }
 
-function startDictation({ unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setSeconds, setSpeaking, setDenied, finish }: Readonly<{
+function startDictation({ unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setDenied, finish }: Readonly<{
   unavailable: Unavailable;
   denied: boolean;
   copy: DictationCopy;
@@ -289,8 +272,6 @@ function startDictation({ unavailable, denied, copy, composer, recognitionLang, 
   recognitionLang: string;
   sessionRef: RefObject<Session | null>;
   setPhase: StateSetter<Phase>;
-  setSeconds: StateSetter<number>;
-  setSpeaking: StateSetter<boolean>;
   setDenied: StateSetter<boolean>;
   finish: FinishSession;
 }>) {
@@ -317,7 +298,6 @@ function startDictation({ unavailable, denied, copy, composer, recognitionLang, 
     discard: false,
     finished: false,
     stopRequested: false,
-    timerId: undefined,
     stopFallbackId: undefined,
     startedAt: 0,
   };
@@ -329,7 +309,7 @@ function startDictation({ unavailable, denied, copy, composer, recognitionLang, 
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
   session.recognition = recognition;
-  wireRecognition(recognition, session, root, { setSeconds, setPhase, setSpeaking, setDenied, finish });
+  wireRecognition(recognition, session, root, { setPhase, setDenied, finish });
 
   try {
     /* Start inside the same click so the browser keeps user activation; a
@@ -387,15 +367,13 @@ function releaseStream(session: RecorderSession) {
 }
 
 function finishRecorderSession(session: RecorderSession, recorderRef: RefObject<RecorderSession | null>,
-  setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+  setPhase: StateSetter<Phase>) {
   if (session.finished) return;
   session.finished = true;
-  if (session.timerId) clearInterval(session.timerId);
   if (session.capId) clearTimeout(session.capId);
   releaseStream(session);
   if (recorderRef.current === session) recorderRef.current = null;
   setPhase('idle');
-  setSpeaking(false);
 }
 
 async function transcribeClip(blob: Blob, mimeType: string, language: string): Promise<{ text?: string; unavailable?: boolean; error?: string }> {
@@ -418,27 +396,20 @@ function wireRecorder(session: RecorderSession, root: ParentNode | null, actions
   language: string;
   copy: DictationCopy;
   recorderRef: RefObject<RecorderSession | null>;
-  setSeconds: StateSetter<number>;
   setPhase: StateSetter<Phase>;
-  setSpeaking: StateSetter<boolean>;
 }>) {
-  const { composer, language, copy, recorderRef, setSeconds, setPhase, setSpeaking } = actions;
+  const { composer, language, copy, recorderRef, setPhase } = actions;
   const recorder = session.recorder;
   if (!recorder) return;
   recorder.onstart = () => {
     if (session.finished) return;
     session.startedAt = performance.now();
-    setSeconds(0);
-    session.timerId = setInterval(() => {
-      setSeconds(Math.max(0, Math.floor((performance.now() - session.startedAt) / 1000)));
-    }, 250);
     setPhase('listening');
-    setSpeaking(true);
   };
   recorder.onerror = () => {
     if (session.finished) return;
     session.error = 'capture';
-    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    finishRecorderSession(session, recorderRef, setPhase);
     toast({ message: copy.audioCapture, tone: 'error' });
   };
   recorder.onstop = async () => {
@@ -446,21 +417,21 @@ function wireRecorder(session: RecorderSession, root: ParentNode | null, actions
     if (session.finished) return;
     if (session.discard) {
       setComposerText(composer.current, session.base.trim());
-      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      finishRecorderSession(session, recorderRef, setPhase);
       return;
     }
     const blob = new Blob(session.chunks, { type: session.mimeType || 'audio/webm' });
     session.chunks = [];
     if (blob.size < 256) {
       /* An empty clip is almost always a tap-mistake; silently restore. */
-      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      finishRecorderSession(session, recorderRef, setPhase);
       return;
     }
     const result = await transcribeClip(blob, session.mimeType, language);
     if (session.discard || session.finished) return;
     if (result.unavailable) {
       serverSttState = 'unavailable';
-      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      finishRecorderSession(session, recorderRef, setPhase);
       toast({ message: copy.serverUnavailable, tone: 'error' });
       return;
     }
@@ -469,22 +440,21 @@ function wireRecorder(session: RecorderSession, root: ParentNode | null, actions
     } else {
       toast({ message: copy.transcribeFailed, tone: 'error' });
     }
-    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    finishRecorderSession(session, recorderRef, setPhase);
   };
   recorder.ondataavailable = (event) => {
     if (event.data?.size) session.chunks.push(event.data);
   };
 }
 
-async function startRecording({ copy, composer, language, recorderRef, setPhase, setSeconds, setSpeaking, setDenied }: Readonly<{
+async function startRecording({ copy, composer, language, recorderRef, setPhase, setDenied, setLiveStream }: Readonly<{
   copy: DictationCopy;
   composer: RefObject<HTMLFormElement | null>;
   language: string;
   recorderRef: RefObject<RecorderSession | null>;
   setPhase: StateSetter<Phase>;
-  setSeconds: StateSetter<number>;
-  setSpeaking: StateSetter<boolean>;
   setDenied: StateSetter<boolean>;
+  setLiveStream: StateSetter<MediaStream | null>;
 }>) {
   const root = composer.current;
   const base = composerText(root).trim();
@@ -515,7 +485,6 @@ async function startRecording({ copy, composer, language, recorderRef, setPhase,
     discard: false,
     finished: false,
     stopRequested: false,
-    timerId: undefined,
     capId: undefined,
     startedAt: 0,
   };
@@ -524,35 +493,36 @@ async function startRecording({ copy, composer, language, recorderRef, setPhase,
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     session.recorder = recorder;
     session.mimeType = recorder.mimeType || mimeType;
-    wireRecorder(session, root, { composer, language, copy, recorderRef, setSeconds, setPhase, setSpeaking });
+    wireRecorder(session, root, { composer, language, copy, recorderRef, setPhase });
     /* A timeslice keeps data flowing so a crash mid-utterance loses at
        most a quarter second of audio. */
     recorder.start(250);
+    setLiveStream(stream);
     setPhase('listening');
     session.capId = setTimeout(() => {
-      if (!session.finished && !session.stopRequested) stopRecording(recorderRef, setPhase, setSpeaking);
+      if (!session.finished && !session.stopRequested) stopRecording(recorderRef, setPhase);
     }, MAX_RECORD_SECONDS * 1000);
   } catch {
     session.error = 'start';
-    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    finishRecorderSession(session, recorderRef, setPhase);
     toast({ message: copy.startFailed, tone: 'error' });
   }
 }
 
-function stopRecording(recorderRef: RefObject<RecorderSession | null>, setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+function stopRecording(recorderRef: RefObject<RecorderSession | null>, setPhase: StateSetter<Phase>) {
   const session = recorderRef.current;
   if (!session) return;
   session.stopRequested = true;
   setPhase('processing');
   try {
     if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
-    else finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    else finishRecorderSession(session, recorderRef, setPhase);
   } catch {
-    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    finishRecorderSession(session, recorderRef, setPhase);
   }
 }
 
-function cancelRecording(recorderRef: RefObject<RecorderSession | null>, composer: RefObject<HTMLFormElement | null>, setPhase: StateSetter<Phase>, setSpeaking: StateSetter<boolean>) {
+function cancelRecording(recorderRef: RefObject<RecorderSession | null>, composer: RefObject<HTMLFormElement | null>, setPhase: StateSetter<Phase>) {
   const session = recorderRef.current;
   if (!session) return;
   session.discard = true;
@@ -562,10 +532,10 @@ function cancelRecording(recorderRef: RefObject<RecorderSession | null>, compose
     if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
     else {
       setComposerText(composer.current, session.base.trim());
-      finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+      finishRecorderSession(session, recorderRef, setPhase);
     }
   } catch {
-    finishRecorderSession(session, recorderRef, setPhase, setSpeaking);
+    finishRecorderSession(session, recorderRef, setPhase);
   }
 }
 
@@ -584,6 +554,90 @@ function controlLabel({ unavailable, denied, processing, recording, copy, t }: R
   return t({ en: 'Dictate', zh: '语音输入' });
 }
 
+/* Live input-level waveform drawn on canvas: the MediaStream feeds an
+   AnalyserNode and the bars follow the low-frequency energy voice lives in.
+   Without a stream (browser-engine fallback) the bars idle on a gentle
+   synthetic wave so the affordance never looks dead. */
+function VoiceWaveform({ stream, processing }: Readonly<{ stream: MediaStream | null; processing: boolean }>) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx2d = canvas?.getContext('2d');
+    if (!canvas || !ctx2d) return undefined;
+    let raf = 0;
+    let audioCtx: AudioContext | null = null;
+    let analyser: AnalyserNode | null = null;
+    let bins: Uint8Array | null = null;
+    if (stream && !processing) {
+      try {
+        audioCtx = new AudioContext();
+        /* The context can start suspended when the effect runs outside the
+           activating gesture; resume is unconditional and cheap. */
+        if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.5;
+        source.connect(analyser);
+        bins = new Uint8Array(analyser.frequencyBinCount);
+      } catch { /* fall through to the synthetic wave */ }
+    }
+    const draw = (time: number) => {
+      raf = requestAnimationFrame(draw);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cssWidth = canvas.clientWidth;
+      const cssHeight = canvas.clientHeight;
+      if (!cssWidth || !cssHeight) return;
+      if (canvas.width !== cssWidth * dpr || canvas.height !== cssHeight * dpr) {
+        canvas.width = cssWidth * dpr;
+        canvas.height = cssHeight * dpr;
+      }
+      ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      ctx2d.fillStyle = getComputedStyle(canvas).color;
+      const gap = 3 * dpr;
+      const barWidth = 2.5 * dpr;
+      const count = Math.max(8, Math.floor((cssWidth * dpr + gap) / (barWidth + gap)));
+      const totalWidth = count * barWidth + (count - 1) * gap;
+      const startX = (canvas.width - totalWidth) / 2;
+      const midY = canvas.height / 2;
+      const maxBar = canvas.height * 0.86;
+      if (analyser && bins) {
+        analyser.getByteFrequencyData(bins);
+      }
+      for (let i = 0; i < count; i += 1) {
+        let level: number;
+        if (analyser && bins) {
+          /* Voice energy concentrates in the first ~40 of 128 bins; sample
+             them centered so the silhouette peaks mid-bar like a voiceprint. */
+          const position = i / (count - 1);
+          const bin = 2 + Math.floor(position * 38);
+          level = Math.min(1, (bins[bin] / 255) * 1.7) ** 1.2;
+        } else {
+          /* Synthetic idle: two beating sines per bar, calm while the clip
+             is being transcribed, livelier while recording. */
+          const speed = processing ? 0.0016 : 0.0032;
+          const envelope = Math.sin((i / count) * Math.PI);
+          const wave = Math.sin(time * speed + i * 0.55) * 0.5 + Math.sin(time * speed * 1.7 + i * 0.23) * 0.5;
+          level = (0.14 + 0.2 * Math.abs(wave)) * envelope;
+        }
+        const barHeight = Math.max(2 * dpr, level * maxBar);
+        const x = startX + i * (barWidth + gap);
+        const y = midY - barHeight / 2;
+        const radius = Math.min(barWidth / 2, barHeight / 2);
+        ctx2d.beginPath();
+        ctx2d.roundRect(x, y, barWidth, barHeight, radius);
+        ctx2d.fill();
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (audioCtx) void audioCtx.close().catch(() => {});
+    };
+  }, [stream, processing]);
+  return <canvas ref={canvasRef} className={styles.voiceCanvas} aria-hidden />;
+}
+
 export function DictationButton({ header, composer }: Readonly<{
   header?: HTMLDivElement | null;
   composer: RefObject<HTMLFormElement | null>;
@@ -594,22 +648,33 @@ export function DictationButton({ header, composer }: Readonly<{
   const voiceLanguage = useAccount().data?.preferences?.voiceLanguage;
   const recognitionLang = dictationLanguage(voiceLanguage, language);
   const [phase, setPhase] = useState<Phase>('idle');
-  const [seconds, setSeconds] = useState(0);
-  const [speaking, setSpeaking] = useState(false);
   const [denied, setDenied] = useState(false);
+  const [liveStream, setLiveStream] = useState<MediaStream | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const recorderRef = useRef<RecorderSession | null>(null);
   const [unavailable] = useState<Unavailable>(() => unavailableReason());
 
+  /* The voice bar replaces the composer control row while a clip is open;
+     the attribute drives that layout without React re-rendering the form. */
+  useEffect(() => {
+    const root = composer.current;
+    if (!root) return undefined;
+    if (phase !== 'idle') root.setAttribute('data-voice', '');
+    else root.removeAttribute('data-voice');
+    return () => root.removeAttribute('data-voice');
+  }, [phase, composer]);
+
+  useEffect(() => {
+    if (phase === 'idle') setLiveStream(null);
+  }, [phase]);
+
   useEffect(() => () => {
     const session = sessionRef.current;
-    if (session?.timerId) clearInterval(session.timerId);
     if (session?.stopFallbackId) clearTimeout(session.stopFallbackId);
     session?.recognition?.abort();
     const recorderSession = recorderRef.current;
     if (recorderSession) {
       recorderSession.discard = true;
-      if (recorderSession.timerId) clearInterval(recorderSession.timerId);
       if (recorderSession.capId) clearTimeout(recorderSession.capId);
       try {
         if (recorderSession.recorder && recorderSession.recorder.state !== 'inactive') recorderSession.recorder.stop();
@@ -634,9 +699,9 @@ export function DictationButton({ header, composer }: Readonly<{
 
   if (unavailable === 'unsupported' && !header) return <span className={styles.dictationSlot} aria-hidden />;
 
-  const finish: FinishSession = (session) => finishSession(session, sessionRef, setPhase, setSpeaking, copy, setDenied);
+  const finish: FinishSession = (session) => finishSession(session, sessionRef, setPhase, copy, setDenied);
   const startBrowser = () => startDictation({
-    unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setSeconds, setSpeaking, setDenied, finish,
+    unavailable, denied, copy, composer, recognitionLang, sessionRef, setPhase, setDenied, finish,
   });
   /* The server engine is preferred whenever the provider can transcribe;
      the browser engine covers self-hosted installs without one. MediaRecorder
@@ -654,7 +719,7 @@ export function DictationButton({ header, composer }: Readonly<{
     void probeServerStt().then((state) => {
       if (state === 'available') {
         void startRecording({
-          copy, composer, language: recognitionLang, recorderRef, setPhase, setSeconds, setSpeaking, setDenied,
+          copy, composer, language: recognitionLang, recorderRef, setPhase, setDenied, setLiveStream,
         });
       } else {
         startBrowser();
@@ -662,11 +727,11 @@ export function DictationButton({ header, composer }: Readonly<{
     });
   };
   const stop = () => {
-    if (recorderRef.current) stopRecording(recorderRef, setPhase, setSpeaking);
+    if (recorderRef.current) stopRecording(recorderRef, setPhase);
     else stopDictation(sessionRef, setPhase, finish);
   };
   const cancel = () => {
-    if (recorderRef.current) cancelRecording(recorderRef, composer, setPhase, setSpeaking);
+    if (recorderRef.current) cancelRecording(recorderRef, composer, setPhase);
     else cancelDictation(sessionRef, composer, finish);
   };
 
@@ -692,13 +757,28 @@ export function DictationButton({ header, composer }: Readonly<{
         aria-label={phase === 'idle' ? t({ en: 'Voice input', zh: '语音听写' }) : label} onClick={toggle}>
         {headerGlyph}
       </Button>, header)}
-    {phase !== 'idle' && <output className={styles.voiceTimer} data-speaking={speaking || undefined}
+    {phase !== 'idle' && <div className={styles.voiceBar} role="group"
       aria-label={processing
         ? t({ en: 'Processing voice input', zh: '正在处理语音' })
-        : t({ en: `Recording ${seconds} seconds`, zh: `已录音 ${seconds} 秒` })}>
-      <span aria-hidden className={styles.voiceDot} />
-      {processing ? t({ en: 'Transcribing…', zh: '识别中…' }) : formatClock(seconds)}
-    </output>}
+        : t({ en: 'Recording voice input', zh: '正在录音' })}>
+      <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
+        className={styles.voiceBarButton}
+        aria-label={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
+        title={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
+        onClick={cancel}>
+        <XmarkIcon />
+      </Button>
+      <VoiceWaveform stream={liveStream} processing={processing} />
+      {processing
+        ? <span className={styles.voiceBarPending} aria-hidden><span className={styles.voiceBarSpinner} /></span>
+        : <Button color="primary" size="md" iconSize="sm" uniform pill
+            className={styles.voiceBarConfirm}
+            aria-label={t({ en: 'Finish voice input', zh: '完成语音输入' })}
+            title={t({ en: 'Finish voice input', zh: '完成语音输入' })}
+            onClick={stop}>
+            <CheckIcon />
+          </Button>}
+    </div>}
     {/* Unavailable states stay clickable: the toast explains what is wrong,
         which a disabled control never can. */}
     <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill

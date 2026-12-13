@@ -12,6 +12,7 @@ import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, u
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { BrandMark } from '../../ui/BrandMark';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { BrandLoading } from '../../ui/BrandMark';
@@ -107,6 +108,7 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
+    {mobile && <BrandMark size={168} className={styles.homeWatermark} />}
     <Title order={1} className={styles.homeTitle}>{greeting}</Title>
     {mobile && <p>{t({ en: 'What’s on your mind?', zh: '今天想学些什么？' })}</p>}
   </div>;
