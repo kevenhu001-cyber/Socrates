@@ -15,6 +15,7 @@ import {
   WrenchIcon, XmarkIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { api } from '../../lib/api';
@@ -39,6 +40,7 @@ const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize:
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
+const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -63,6 +65,13 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
     if (MATH_HINT.test(text)) void preloadKatexPlugins();
   }, [text]);
   if (formattedHtml) return null;
+  /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
+     markup; split it into prose + native learning cards. */
+  if (role === 'assistant' && hasScaffoldMarkup(text)) {
+    return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
+      <ScaffoldText text={text} />
+    </Suspense>;
+  }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return <Suspense fallback={<Text className={styles.verbatim}>{text}</Text>}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />

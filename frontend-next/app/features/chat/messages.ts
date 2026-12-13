@@ -314,7 +314,14 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
  *  tag rather than text. */
 const FORMATTED_HTML_OPEN = /^<(?:!doctype|html|head|body|header|footer|main|nav|section|article|aside|div|p|h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|blockquote|pre|figure|figcaption|details|summary|form|fieldset|legend|label|input|button|select|textarea|option|svg|canvas|video|audio|source|track|picture|template|dialog|menu)\b/i;
 
+/** Scaffolded tutor documents keep dead `<div class="…-slot">` placeholders
+ *  that the legacy widget runtime hydrated; sandboxed they render as an
+ *  empty panel. They are scaffold markup, not a formatted document — the
+ *  raw_text path re-renders them as native learning cards. */
+const SCAFFOLD_SLOT = /class="(?:quiz|example|practice|definition|step|flashcard|derivation|proof|theorem|key-point)-slot"/i;
+
 function isFormattedHtmlAnswer(html: string, plainText: string) {
+  if (SCAFFOLD_SLOT.test(html)) return false;
   const head = html
     .replace(/(```|~~~)[\s\S]*?(?:\1|$)/g, ' ')
     .replace(/`[^`\n]*`/g, ' ')

@@ -677,6 +677,9 @@
 
 .assistantMessage .markdown:not([data-rich-text]) { font-size: 1.125rem; }
 
+/* Prose around legacy scaffold cards reads at the transcript size. */
+.scaffoldProse { font-size: 1.125rem; line-height: 1.7; }
+
 .markdown .citationLink {
   display: inline-block;
   box-sizing: border-box;
