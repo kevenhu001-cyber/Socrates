@@ -18,14 +18,15 @@ import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
-import { textOf, type SessionDetail, type StoredAttachment } from './messages';
+import { messageId, textOf, type SessionDetail, type StoredAttachment } from './messages';
 import type { FilesResponse } from '../library/types';
 import { ChatModeSwitch, ComposerModelControls, ModelSelector, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
-import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
+import { TemplatesManager, useSlashTemplates } from './composerTools';
+import { ResearchSetup, ResearchTimeline } from './ResearchExperience';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
@@ -255,6 +256,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
+  const home = isEmpty && !sessionId;
   const draftKey = session?.id ?? conversation.activeSessionId ?? (projectId ? `project:${projectId}` : 'new');
   const findButtonRef = useRef<HTMLButtonElement | null>(null);
   const findReturnFocus = useRef<HTMLElement | null>(null);
@@ -422,15 +424,17 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
           session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
           outputFiles={outputs} onPreview={openPreview}
           setFindButton={(node) => { findButtonRef.current = node; }} />
-        <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={isEmpty || undefined}>
-          {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
+        <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={home || undefined}>
+          {isEmpty ? (home && <div className={styles.home}><HomeTitle name={userName} /></div>)
             : <Transcript viewport={viewport} sessionId={sessionId}
               storedMessages={conversation.messages} freshIds={conversation.freshIds}
               variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
               messageActions={messageActions} onPreview={openPreview}
               findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
               loadAllEarlier={conversation.loadAllEarlier} />}
-          <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
+          {!incognito && sessionId && <ResearchTimeline sessionId={sessionId} userId={userId}
+            shownMessages={new Set(conversation.visibleMessages.map(messageId))} />}
+          <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={home || undefined}>
             {!isEmpty && <ScrollToBottom />}
             <div ref={dock}>
               {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
@@ -939,7 +943,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     </Modal>
     <Modal opened={researchOpened} onClose={researchDisclosure.close}
       title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
-      <ResearchPanel sessionId={sessionId} projectId={projectId} initialQuery={researchSeed} />
+      {researchOpened && userId && <ResearchSetup sessionId={sessionId} projectId={projectId}
+        userId={userId} initialQuery={researchSeed} close={researchDisclosure.close} />}
     </Modal>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}

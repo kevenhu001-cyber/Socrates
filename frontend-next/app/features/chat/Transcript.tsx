@@ -10,7 +10,7 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
   WrenchIcon, XmarkIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
@@ -26,6 +26,8 @@ import { toolMark } from '../plugins/connectorMarks';
 import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
+import { ResearchReportActions } from './ResearchExperience';
+import { SiteResult, siteArtifact } from './SiteResult';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
@@ -218,7 +220,7 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
+function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedSource[]; showTitles?: boolean }>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
   return <ul className={styles.sourceList}>
@@ -231,12 +233,31 @@ function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
           <SiteMark source={source} />
           <span className={styles.sourceCopy}>
             <span className={styles.sourceHost}>{source.host}</span>
-            {repeatedHost && <span className={styles.sourceTitle}>{source.title}</span>}
+            {(showTitles || repeatedHost) && <span className={styles.sourceTitle}>{source.title}</span>}
           </span>
         </a>
       </li>;
     })}
   </ul>;
+}
+
+function ResponseSources() {
+  const t = useLanguage();
+  const parts = useAuiState((state) => state.message.content);
+  const running = useAuiState((state) => state.message.status?.type === 'running');
+  if (running) return null;
+  const pages = uniquePages(parts.flatMap((part) => part.type === 'tool-call'
+    && !part.isError && isSearchTool(part.toolName) ? searchSources(part.result) : []));
+  if (!pages.length) return null;
+  return <details className={styles.responseSources}>
+    <summary>
+      <GlobeIcon size={16} />
+      {t({ en: 'Search sources', zh: '检索来源' })}
+      <span>{pages.length}</span>
+      <ChevronDownIcon size={14} />
+    </summary>
+    <SourceList sources={pages} showTitles />
+  </details>;
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -689,6 +710,7 @@ function updateToolOpen(event: { currentTarget: HTMLDetailsElement }, open: bool
 function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
+  const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
   const currentMessageId = useAuiState((state) => state.message.id);
   const seconds = useContext(StepContext).get(JSON.stringify([currentMessageId, toolCallId]))?.seconds;
@@ -708,6 +730,8 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const open = effectiveToolOpen(openOverride, previewSources || defaultToolOpen(nodes, visualization));
   const [openedOnce, setOpenedOnce] = useState(open);
   const showDetails = detailsAreShown(open, openedOnce);
+  const site = ownsConversation && toolName === 'create_site' && !running && !isError && !stopped ? siteArtifact(result) : null;
+  if (site) return <SiteResult site={site} />;
   /* A visualization still streaming shows its drawing as it grows instead of
      a skeleton; the committed card takes over as soon as its surface commits. */
   if (streamingSurface && running && visualTool && nodes?.length) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
@@ -1160,6 +1184,9 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
           <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
         </div>}
       </div>}
+      {role === 'assistant' && <ResponseSources />}
+      {!readOnly && role === 'assistant' && !running && text && /^research-[0-9a-f-]{36}$/i.test(id)
+        && <ResearchReportActions text={text} />}
       {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
       {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
       {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}

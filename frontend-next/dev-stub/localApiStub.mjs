@@ -267,6 +267,7 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
   const turns = new Map();
   const files = [];
   const studioArtifacts = new Map();
+  const researchJobs = new Map();
 
   const sessionRow = (s) => ({
     id: s.id,
@@ -298,6 +299,45 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       sessions.set(id, s);
     }
     return s;
+  };
+
+  // The isolated preview follows the real status and result shape.
+  const researchJob = (input) => {
+    const requested = typeof input.query === 'string' ? input.query : '';
+    const now = new Date().toISOString();
+    const job = {
+      id: crypto.randomUUID(), query: requested, sessionId: input.sessionId ?? null,
+      projectId: input.projectId ?? null, status: 'queued', plan: [], searched: 0,
+      sourceCount: 0, resultArtifactId: null, error: null, focus: input.focus ?? null,
+      createdAt: now, updatedAt: now, idempotencyKey: input.idempotencyKey ?? null,
+    };
+    researchJobs.set(job.id, job);
+    return job;
+  };
+  const researchSnapshot = (job) => {
+    const age = Date.now() - Date.parse(job.createdAt);
+    if (job.status === 'cancelled' || job.status === 'succeeded' || age < 1200) return job;
+    job.status = 'running';
+    job.plan = /[\u3400-\u9fff]/.test(job.query)
+      ? ['明确问题和证据标准', '比较独立来源', '撰写报告并注明来源']
+      : ['Define the question and evidence criteria', 'Compare independent references', 'Write the report and cite sources'];
+    job.searched = age > 4500 ? 2 : 1;
+    job.sourceCount = age > 4500 ? 2 : 0;
+    if (age >= 9500) {
+      job.status = 'succeeded';
+      const source = '# Preview research report\n\n' + job.query.split('\n')[0] +
+        '\n\nThis is sample data. No external searches ran in this preview.';
+      const now = new Date().toISOString();
+      job.resultArtifactId = crypto.randomUUID();
+      studioArtifacts.set(job.resultArtifactId, {
+        id: job.resultArtifactId, title: job.query.split('\n')[0], type: 'markdown', language: 'markdown',
+        visibility: 'private', source, createdAt: now, updatedAt: now,
+      });
+      if (job.sessionId) ensureSession(job.sessionId).messages.push({
+        id: job.id, clientId: 'research-' + job.id, role: 'assistant', rawText: source, createdAt: now,
+      });
+    }
+    return job;
   };
 
   /* Emit a canned SSE answer in the frontend-next transport's wire format:
@@ -691,46 +731,42 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
 
     if (pathOnly === '/api/v2/research-jobs') {
-      if (method === 'GET') return send(res, 200, { jobs: [] });
-      if (method === 'POST') {
-        return void readJson(req).then((body) =>
-          send(res, 200, {
-            job: {
-              id: `local-job-${Date.now()}`,
-              query: body.query || body.question || '',
-              status: 'completed',
-              plan: [],
-              searched: 0,
-              sourceCount: 0,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            },
-          }));
+      if (method === 'GET') {
+        const sessionId = new URL(req.url || '', 'http://local').searchParams.get('sessionId');
+        return send(res, 200, { jobs: [...researchJobs.values()].reverse()
+          .filter((job) => !sessionId || job.sessionId === sessionId).map(researchSnapshot) });
       }
-      return send(res, 200, { ok: true });
+      if (method === 'POST') return void readJson(req).then((body) => {
+        const existing = [...researchJobs.values()].find((job) => body.idempotencyKey && job.idempotencyKey === body.idempotencyKey);
+        send(res, 202, { job: existing ?? researchJob(body) });
+      });
+      return send(res, 405, { error: 'Method not allowed' });
     }
-    const jobMatch = pathOnly.match(/^\/api\/v2\/research-jobs\/([^/]+)(\/result)?$/);
+    const jobMatch = pathOnly.match(/^\/api\/v2\/research-jobs\/([^/]+)(?:\/(result|cancel|retry|refine))?$/);
     if (jobMatch) {
-      if (jobMatch[2] === '/result') {
-        return send(res, 200, { message: 'Local stub research result — the real job runner lives in server/.' });
+      const job = researchJobs.get(decodeURIComponent(jobMatch[1]));
+      if (!job) return send(res, 404, { error: 'Research job not found' });
+      const action = jobMatch[2];
+      researchSnapshot(job);
+      if (method === 'GET' && action === 'result') {
+        const message = job.sessionId && job.status === 'succeeded'
+          ? ensureSession(job.sessionId).messages.find((item) => item.clientId === 'research-' + job.id) : null;
+        return send(res, 200, { message: message ?? null });
       }
-      return send(res, 200, {
-        job: {
-          id: decodeURIComponent(jobMatch[1]),
-          query: '',
-          status: 'completed',
-          plan: [],
-          searched: 0,
-          sourceCount: 0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        },
+      if (method === 'POST' && action === 'cancel') {
+        job.status = 'cancelled';
+        return send(res, 200, { job });
+      }
+      if (method === 'POST' && action === 'retry') {
+        job.status = 'queued';
+        job.createdAt = new Date().toISOString();
+        return send(res, 202, { job });
+      }
+      if (method === 'POST' && action === 'refine') return void readJson(req).then(({ instruction }) => {
+        job.status = 'cancelled';
+        send(res, 202, { previous: job, job: researchJob({ ...job, idempotencyKey: null, focus: instruction }) });
       });
-    }
-    if (pathOnly.startsWith('/api/v2/research-jobs/')) {
-      return send(res, 200, {
-        job: { id: seg[3], query: '', status: 'completed', plan: [], searched: 0, sourceCount: 0 },
-      });
+      return send(res, 200, { job });
     }
 
     if (pathOnly === '/api/v2/fetch-batch' && method === 'POST') {
