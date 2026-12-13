@@ -1,7 +1,9 @@
 package com.socrates.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -74,8 +76,9 @@ object SocratesDesign {
     var CardSurface = Color.White; private set
     var ComposerSurface = Color.White; private set
     var ComposerBorder = Color(0x1F000000); private set
+    var ComposerBorderFocus = Color(0xFFD9D9D9); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFF3F3F3); private set
+    var UserBubble = Color(0xFFE5F4FC); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
@@ -90,11 +93,12 @@ object SocratesDesign {
     val ComposerInset = 34.dp
     val ComposerExpandedInset = 12.dp
     val ControlRadius = 10.dp
-    val RowRadius = 10.dp
+    val RowRadius = 8.dp
     val PanelRadius = 12.dp
     val DialogRadius = 24.dp
     val MenuRadius = 16.dp
     val ComposerRadius = 28.dp
+    val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
         if (dark) {
@@ -104,8 +108,8 @@ object SocratesDesign {
             Line = Color(0xFF2E2E2E); LineSubtle = Color(0xFF242424); LineStrong = Color(0xFF383838)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
-            CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x24FFFFFF)
-            UserBubble = Color(0xFF303030); SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
+            CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x24FFFFFF); ComposerBorderFocus = Color(0x47FFFFFF)
+            UserBubble = Color(0xFF002B3B); SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
@@ -118,8 +122,8 @@ object SocratesDesign {
             Line = Color(0xFFE6E6E6); LineSubtle = Color(0xFFF2F2F2); LineStrong = Color(0xFFD9D9D9)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x1F000000)
-            UserBubble = Color(0xFFF3F3F3); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
+            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x1F000000); ComposerBorderFocus = Color(0xFFD9D9D9)
+            UserBubble = Color(0xFFE5F4FC); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x24000000)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
@@ -267,21 +271,69 @@ fun SocratesOutlinedCard(modifier: Modifier = Modifier, content: @Composable Col
     SocratesCard(modifier.border(1.dp, SocratesDesign.Line, RoundedCornerShape(SocratesDesign.DialogRadius)), content = content)
 }
 
-private object MenuPosition : PopupPositionProvider {
+@Composable
+private fun rememberOverlayDismissal(onDismiss: () -> Unit, exitMillis: Int = SocratesMotion.FastMillis): Pair<Boolean, () -> Unit> {
+    var visible by remember { mutableStateOf(false) }
+    var dismissed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { visible = true }
+    val dismiss: () -> Unit = {
+        if (!dismissed) {
+            dismissed = true
+            visible = false
+            scope.launch {
+                delay(exitMillis.toLong())
+                onDismiss()
+                // Some sheets intentionally reject dismissal while work is busy. If this
+                // composable is still here after the callback, restore the visible surface.
+                delay(32)
+                dismissed = false
+                visible = true
+            }
+        }
+    }
+    return visible to dismiss
+}
+
+private class MenuPosition(private val alignEnd: Boolean, private val pointerAnchor: Boolean) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.right - popupContentSize.width else anchorBounds.left
-        val y = anchorBounds.top
+        val endAligned = if (layoutDirection == LayoutDirection.Ltr) alignEnd else !alignEnd
+        val x = if (endAligned) anchorBounds.right - popupContentSize.width else anchorBounds.left
+        val y = if (pointerAnchor) anchorBounds.top else anchorBounds.bottom
         return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), y.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)))
     }
 }
 
 @Composable
 fun SocratesMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(SocratesDesign.MenuRadius), containerColor: Color = SocratesDesign.FloatSurface, content: @Composable ColumnScope.() -> Unit) {
-    if (expanded) Popup(popupPositionProvider = MenuPosition, onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
-        NativeSurfaceEntrance(distance = 4.dp, duration = SocratesMotion.FastMillis) {
-            Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp).shadow(18.dp, shape).clip(shape)
-                .background(containerColor).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), content = content)
+    shape: Shape = RoundedCornerShape(SocratesDesign.MenuRadius), containerColor: Color = SocratesDesign.FloatSurface,
+    alignEnd: Boolean = true, pointerAnchor: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    // Menu items ordinarily flip the caller's boolean before their action runs. Keep the
+    // popup present through that frame so selection gets the same exit motion as scrim dismissal.
+    var present by remember { mutableStateOf(expanded) }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            present = true
+            visible = true
+        } else {
+            visible = false
+            delay(SocratesMotion.FastMillis.toLong())
+            present = false
+        }
+    }
+    if (present) {
+        Popup(popupPositionProvider = MenuPosition(alignEnd, pointerAnchor), onDismissRequest = onDismissRequest, properties = PopupProperties(focusable = true)) {
+            AnimatedVisibility(visible,
+                enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)) +
+                    scaleIn(initialScale = .98f, animationSpec = SocratesMotion.enter(SocratesMotion.FastMillis)) +
+                    slideInVertically(SocratesMotion.enter(SocratesMotion.FastMillis)) { it / 6 },
+                exit = fadeOut(SocratesMotion.exit()) +
+                    scaleOut(targetScale = .98f, animationSpec = SocratesMotion.exit()) +
+                    slideOutVertically(SocratesMotion.exit()) { it / 6 }) {
+                Column(modifier.widthIn(min = 220.dp, max = 300.dp).heightIn(max = 520.dp).shadow(18.dp, shape).clip(shape)
+                    .background(containerColor).verticalScroll(rememberScrollState()).padding(vertical = 12.dp), content = content)
+            }
         }
     }
 }
@@ -301,12 +353,17 @@ fun SocratesMenuItem(text: @Composable () -> Unit, onClick: () -> Unit,
 fun SocratesAlert(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit,
     modifier: Modifier = Modifier, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null,
     dismissButton: (@Composable () -> Unit)? = null) {
-    Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(modifier.widthIn(max = 400.dp).fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(SocratesDesign.DialogRadius)).background(SocratesDesign.FloatSurface)
-            .padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            if (title != null) ProvideTextStyle(MaterialTheme.typography.headlineSmall) { title() }
-            if (text != null) Box(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) { text() }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { dismissButton?.invoke(); Spacer(Modifier.width(8.dp)); confirmButton() }
+    val (visible, dismiss) = rememberOverlayDismissal(onDismissRequest)
+    Dialog(dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        AnimatedVisibility(visible,
+            enter = fadeIn(SocratesMotion.enter(180)) + scaleIn(initialScale = .98f, animationSpec = SocratesMotion.enter(180)),
+            exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .98f, animationSpec = SocratesMotion.exit())) {
+            Column(modifier.widthIn(max = 400.dp).fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(SocratesDesign.DialogRadius)).background(SocratesDesign.FloatSurface)
+                .padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (title != null) ProvideTextStyle(MaterialTheme.typography.headlineSmall) { title() }
+                if (text != null) Box(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) { text() }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { dismissButton?.invoke(); Spacer(Modifier.width(8.dp)); confirmButton() }
+            }
         }
     }
 }
@@ -317,13 +374,18 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null, content: @Composable ColumnScope.() -> Unit) {
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
-    Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val (visible, dismiss) = rememberOverlayDismissal(onDismissRequest)
+    Dialog(dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets), contentAlignment = Alignment.BottomCenter) {
-            Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismissRequest))
-            Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
-                .clip(RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius))
-                .background(containerColor).padding(top = 16.dp)) {
-                content()
+            Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss))
+            AnimatedVisibility(visible,
+                enter = slideInVertically(SocratesMotion.enter(180)) { it } + fadeIn(SocratesMotion.enter(180)),
+                exit = slideOutVertically(SocratesMotion.exit()) { it } + fadeOut(SocratesMotion.exit())) {
+                Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
+                    .clip(RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius))
+                    .background(containerColor).padding(top = 16.dp)) {
+                    content()
+                }
             }
         }
     }
@@ -441,7 +503,7 @@ fun rememberSocratesDrawerState(): SocratesDrawerState = remember { SocratesDraw
 
 @Composable
 fun SocratesNavigationDrawer(drawerState: SocratesDrawerState, gesturesEnabled: Boolean = true,
-    scrimColor: Color = Color.Black.copy(alpha = .44f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
+    scrimColor: Color = Color.Black.copy(alpha = .22f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     val motion = updateTransition(drawerState.isOpen, label = "sidebar")
     val progress = motion.animateFloat(
@@ -507,7 +569,13 @@ private suspend fun PointerInputScope.detectDrawerSwipe(open: Boolean, direction
 fun SocratesDrawerSheet(modifier: Modifier = Modifier, drawerContainerColor: Color = SocratesDesign.SidebarSurface,
     drawerShape: Shape = RoundedCornerShape(0.dp), windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxHeight().clip(drawerShape).background(drawerContainerColor).windowInsetsPadding(windowInsets), content = content)
+    Column(modifier.fillMaxHeight().clip(drawerShape).background(drawerContainerColor)
+        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+            0f to SocratesDesign.Ink.copy(alpha = .08f),
+            .62f to Color.Transparent,
+            1f to Color.Transparent,
+        ))
+        .windowInsetsPadding(windowInsets), content = content)
 }
 
 @Composable

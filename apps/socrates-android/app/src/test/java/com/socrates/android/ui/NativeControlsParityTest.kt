@@ -54,7 +54,7 @@ class NativeControlsParityTest {
             "var Placeholder = Color(0xFF5D5D5D)",
             "var Avatar = Color(0xFF0F7F6B)",
             "val ControlRadius = 10.dp",
-            "val RowRadius = 10.dp",
+            "val RowRadius = 8.dp",
             "val DialogRadius = 24.dp",
             "val ComposerRadius = 28.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
@@ -63,6 +63,8 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("internal fun applyPalette(dark: Boolean)"))
         assertTrue(controls.contains("Page = Color.Black"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFF002B3B)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFE5F4FC)"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -86,8 +88,9 @@ class NativeControlsParityTest {
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
         assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
-        assertTrue(app.contains("border(1.dp, SocratesDesign.ComposerBorder, shape)"))
-        assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
+        assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
+        assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
+        assertTrue(app.contains("heightIn(min = 26.dp, max = 216.dp)"))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
@@ -95,7 +98,10 @@ class NativeControlsParityTest {
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
         assertTrue(app.contains("widthIn(min = 48.dp).heightIn(min = 48.dp)"))
-        assertTrue(app.contains("bottom = 64.dp"))
+        assertTrue(app.contains("top = 14.dp, bottom = 64.dp"))
+        assertTrue(app.contains("今天想学些什么？"))
+        assertTrue(app.contains("delayMillis = 65"))
+        assertTrue(app.contains("Spacer(Modifier.height(10.dp))"))
         assertTrue(app.contains("ui.composerDraft.currentText"))
         assertTrue(app.contains("vm.updateComposerDraft"))
         assertFalse(app.contains("val Blue ="))
@@ -126,4 +132,81 @@ class NativeControlsParityTest {
         assertTrue(markdown.contains("IntelligentUiSurface(part.source, onPrompt)"))
         assertTrue(app.contains("onPrompt = onSurfacePrompt"))
     }
+
+    @Test fun composerDockAndSendUseTheCurrentMotionContract() {
+        val app = uiSource("SocratesApp.kt")
+        val motion = uiSource("SocratesMotion.kt")
+        assertTrue(motion.contains("const val DockMillis = 340"))
+        assertTrue(motion.contains("CubicBezierEasing(.4f, 0f, .2f, 1f)"))
+        assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
+        assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
+        assertTrue(app.contains("AnimatedContent(action"))
+        assertTrue(app.contains("HapticFeedbackConstants.KEYBOARD_TAP"))
+    }
+
+    @Test fun streamingAndFreshMessagesUseTheFrontendRevealContract() {
+        val markdown = uiSource("NativeMarkdown.kt")
+        val containers = uiSource("NativeMarkdownContainers.kt")
+        val table = uiSource("NativeMarkdownTable.kt")
+        val app = uiSource("SocratesApp.kt")
+        assertTrue(markdown.contains("streamingCaret = streaming"))
+        assertTrue(markdown.contains("animateEntrances = streaming"))
+        assertTrue(containers.contains("initialAlpha = .55f"))
+        assertTrue(containers.contains("distance = 0.dp"))
+        assertTrue(table.contains("StreamingCaretTextView") && table.contains("canvas.drawCircle"))
+        assertTrue(app.contains("freshUserMessageId"))
+        assertTrue(app.contains("initialAlpha = .65f"))
+        assertTrue(app.contains("distance = 5.dp"))
+    }
+
+    @Test fun activityDisclosureUsesRunningAndExpansionMotion() {
+        val details = uiSource("MessageDetails.kt")
+        assertTrue(details.contains("rememberInfiniteTransition(label = \"tool activity\")"))
+        assertTrue(details.contains("AnimatedVisibility(expanded"))
+        assertTrue(details.contains("expandVertically(SocratesMotion.enter(180))"))
+        assertTrue(details.contains("tool disclosure"))
+        assertTrue(details.contains("ReferenceGlyph.ChevronRight"))
+    }
+
+    @Test fun richResultsMeasureReadyHeightAndShowThePendingSweep() {
+        val details = uiSource("MessageDetails.kt")
+        val renderer = File("apps/socrates-android/renderer/toolRendererEntry.ts").takeIf { it.isFile }
+            ?: File("../renderer/toolRendererEntry.ts")
+        val rendererSource = renderer.readText()
+        assertTrue(details.contains("SocratesAndroidRender"))
+        assertTrue(details.contains("RendererPresentation(true, error, height)"))
+        assertTrue(details.contains("RichResultPending"))
+        assertTrue(details.contains("pending sweep"))
+        assertTrue(details.contains("animateDpAsState(targetHeight"))
+        assertTrue(rendererSource.contains("android-frame-size"))
+        assertTrue(rendererSource.contains("visualizationSandboxMath"))
+        assertTrue(rendererSource.contains("renderMathLabelHtml"))
+        assertTrue(rendererSource.contains("ensureKatex"))
+        assertTrue(rendererSource.contains("SocratesAndroidRender?.ready"))
+    }
+
+    @Test fun figureCardsUseQuietFramesAndNativeLongPressActions() {
+        val markdown = uiSource("NativeMarkdown.kt")
+        assertTrue(markdown.contains("SocratesDesign.FigureRadius"))
+        assertTrue(markdown.contains("detectTapGestures(onLongPress"))
+        assertTrue(markdown.contains("onLongPressAt = { openMenu(false, it) }"))
+        assertTrue(markdown.contains("alignEnd = false"))
+        assertTrue(markdown.contains("customActions"))
+        assertTrue(markdown.contains("onRepair = repair"))
+        assertTrue(uiSource("MessageDetails.kt").contains("让 AI 修复"))
+        assertTrue(markdown.contains("FigurePanel(part.source, language, onPrompt)"))
+        assertFalse(markdown.contains("复制图源码"))
+        assertFalse(markdown.contains("重新加载图形"))
+        assertFalse(markdown.contains("展开图形"))
+    }
+
+
+    @Test fun rendererAssetsShipTheLocalKatexRuntimeAndFonts() {
+        val gradle = listOf(File("build.gradle.kts"), File("app/build.gradle.kts"), File("apps/socrates-android/app/build.gradle.kts"))
+            .first { it.isFile }.readText()
+        assertTrue(gradle.contains("katex/**"))
+        assertTrue(gradle.contains("frontend/public/assets/fonts"))
+        assertTrue(gradle.contains("vendor-files/katex/fonts"))
+    }
+
 }

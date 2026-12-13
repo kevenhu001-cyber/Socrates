@@ -22,6 +22,7 @@ internal object SocratesMotion {
     const val FastMillis = 150
     const val MediumMillis = 220
     private const val DrawerMillis = 240
+    const val DockMillis = 340
     private const val EnterX1 = .2f
     private const val EnterY1 = .8f
     private const val EnterX2 = .2f
@@ -31,7 +32,9 @@ internal object SocratesMotion {
     private val easeExit = CubicBezierEasing(.4f, 0f, 1f, 1f)
 
     private val drawerEasing = CubicBezierEasing(.3f, 0f, .2f, 1f)
+    private val dockEasing = CubicBezierEasing(.4f, 0f, .2f, 1f)
     fun <T> drawer(): FiniteAnimationSpec<T> = tween(DrawerMillis, easing = drawerEasing)
+    fun <T> dock(): FiniteAnimationSpec<T> = tween(DockMillis, easing = dockEasing)
 
     fun platformEaseOut() = PathInterpolator(EnterX1, EnterY1, EnterX2, EnterY2)
     fun <T> enter(duration: Int = MediumMillis): FiniteAnimationSpec<T> = tween(duration, easing = easeOut)
@@ -45,17 +48,26 @@ internal fun NativeSurfaceEntrance(
     distance: Dp = 8.dp,
     duration: Int = SocratesMotion.MediumMillis,
     background: Color = Color.Transparent,
+    initialAlpha: Float = 0f,
+    initialScale: Float = 1f,
+    delayMillis: Int = 0,
     content: @Composable () -> Unit,
 ) {
     val motion = ValueAnimator.areAnimatorsEnabled()
-    val fraction = remember(motion) { Animatable(if (motion) 0f else 1f) }
+    val fraction = remember(motion) { Animatable(if (motion) initialAlpha else 1f) }
     LaunchedEffect(fraction) {
-        if (motion) fraction.animateTo(1f, SocratesMotion.enter(duration))
+        if (motion) {
+            if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
+            fraction.animateTo(1f, SocratesMotion.enter(duration))
+        }
     }
     Box(modifier.background(background), propagateMinConstraints = true) {
         Box(Modifier.graphicsLayer {
             alpha = fraction.value
             translationY = distance.toPx() * (1f - fraction.value)
+            val scale = initialScale + (1f - initialScale) * fraction.value
+            scaleX = scale
+            scaleY = scale
         }) { content() }
     }
 }

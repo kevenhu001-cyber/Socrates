@@ -28,6 +28,7 @@ object ChatWorkspace {
         searchJump = null,
         searchOpening = false,
         openingSession = null,
+        freshUserMessageId = null,
     )
 
     fun openSearch(ui: ChatUiState, full: ChatSession, messageId: String?, learning: Boolean): ChatUiState {

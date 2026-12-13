@@ -53,8 +53,9 @@ class NavigationLayoutTest {
     @Test fun phoneSectionDockMatchesFrontendGeometryAnimationAndTabTargets() {
         val app = source("SocratesApp.kt").substringAfter("private fun PhoneSectionDock").substringBefore("internal fun ChatHeader")
         listOf("主页", "学习中心", "更多", "height(46.dp)", "maxWidth * .095f",
-            "widthIn(max = 70.dp)", "role = Role.Tab", "SocratesMotion.MediumMillis",
-            "CubicBezierEasing(.2f, .8f, .2f, 1f)", "ReferenceGlyph.Home",
+            "widthIn(max = 70.dp)", "role = Role.Tab", "SocratesMotion.enter()",
+            "collectIsPressedAsState", "if (pressed) .88f else 1f", "13.dp - systemBottom",
+            "HapticFeedbackConstants.KEYBOARD_TAP", "ReferenceGlyph.Home",
             "ReferenceGlyph.Learning", "ReferenceGlyph.MoreApps").forEach {
             assertTrue("Missing phone dock contract: $it", app.contains(it))
         }

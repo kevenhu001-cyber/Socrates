@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -26,6 +27,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 
+
+private fun NativeMarkdownBlock.containsProse(): Boolean = when (this) {
+    is NativeMarkdownBlock.Prose -> true
+    is NativeMarkdownBlock.Quote -> children.any { it.containsProse() }
+    is NativeMarkdownBlock.ListBlock -> items.any { item -> item.children.any { it.containsProse() } }
+    else -> false
+}
+
 /** Container geometry follows Socrates' transcript: 26dp list gutter, quiet markers, 2dp quote rail
  * and 16dp quote inset. Inline spans retain the same renderer/link policy and drawable lifecycle.
  */
@@ -34,37 +43,48 @@ internal fun NativeMarkdownBlocks(
     blocks: List<NativeMarkdownBlock>,
     markwon: Markwon,
     modifier: Modifier = Modifier,
-    spacing: androidx.compose.ui.unit.Dp = 16.dp
+    spacing: androidx.compose.ui.unit.Dp = 16.dp,
+    streamingCaret: Boolean = false,
+    animateEntrances: Boolean = false,
 ) {
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
+    val caretBlock = if (streamingCaret) blocks.indexOfLast { it.containsProse() } else -1
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing)) {
-        blocks.forEach { block ->
-            when (block) {
-                is NativeMarkdownBlock.Table -> NativeMarkdownTable(block, markwon)
-                is NativeMarkdownBlock.Prose -> AndroidView(
-                    factory = { context -> markdownTextView(context, textPx, 0f) },
-                    update = { view ->
-                        // Also update reused hosts after density/font-scale changes. Table cells
-                        // retain their independent 14sp + 7sp configuration and shared factory.
-                        applyMarkdownProseTypography(view, textPx)
-                        if (view.tag !== block.text) {
-                            markwon.setParsedMarkdown(view, block.text)
-                            view.tag = block.text
+        blocks.forEachIndexed { index, block ->
+            val content: @Composable () -> Unit = {
+                when (block) {
+                    is NativeMarkdownBlock.Table -> NativeMarkdownTable(block, markwon)
+                    is NativeMarkdownBlock.Prose -> AndroidView(
+                        factory = { context -> markdownTextView(context, textPx, 0f) },
+                        update = { view ->
+                            // Also update reused hosts after density/font-scale changes. Table cells
+                            // retain their independent 14sp + 7sp configuration and shared factory.
+                            applyMarkdownProseTypography(view, textPx)
+                            view.streamingCaret = streamingCaret && index == caretBlock
+                            if (view.tag !== block.text) {
+                                markwon.setParsedMarkdown(view, block.text)
+                                view.tag = block.text
+                            }
+                        },
+                        onRelease = { markwon.setParsedMarkdown(it, android.text.SpannedString("")) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    is NativeMarkdownBlock.Quote -> BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // Do not consume the entire viewport in deeply nested containers on a narrow phone.
+                        val inset = (maxWidth / 6).coerceAtMost(18.dp)
+                        Box(Modifier.fillMaxWidth().testTag("markdown-quote").drawQuoteRail()) {
+                            NativeMarkdownBlocks(block.children, markwon, Modifier.padding(start = inset), spacing = 12.dp,
+                            streamingCaret = streamingCaret && index == caretBlock, animateEntrances = false)
                         }
-                    },
-                    onRelease = { markwon.setParsedMarkdown(it, android.text.SpannedString("")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                is NativeMarkdownBlock.Quote -> BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    // Do not consume the entire viewport in deeply nested containers on a narrow phone.
-                    val inset = (maxWidth / 6).coerceAtMost(18.dp)
-                    Box(Modifier.fillMaxWidth().testTag("markdown-quote").drawQuoteRail()) {
-                        NativeMarkdownBlocks(block.children, markwon, Modifier.padding(start = inset), spacing = 12.dp)
                     }
+                    is NativeMarkdownBlock.ListBlock -> NativeMarkdownList(block, markwon,
+                        streamingCaret = streamingCaret && index == caretBlock, animateEntrances = animateEntrances)
                 }
-                is NativeMarkdownBlock.ListBlock -> NativeMarkdownList(block, markwon)
             }
+            if (animateEntrances && block !is NativeMarkdownBlock.ListBlock) key(index, block::class) {
+                NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { content() }
+            } else content()
         }
     }
 }
@@ -86,7 +106,8 @@ private fun Modifier.drawQuoteRail(): Modifier = drawBehind {
 }
 
 @Composable
-private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Markwon) {
+private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Markwon,
+    streamingCaret: Boolean, animateEntrances: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val markerLineHeight = with(density) { NativeReadingTypography.bodyLineHeightSp.sp.toDp() }
@@ -99,20 +120,27 @@ private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Mar
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gutter = with(density) { ordinalWidth.toDp() + 8.dp }.coerceAtLeast(26.dp)
             .coerceAtMost(maxWidth / 3)
+        val caretItem = if (streamingCaret) list.items.indexOfLast { item -> item.children.any { it.containsProse() } } else -1
         Column(Modifier.fillMaxWidth().testTag("markdown-list"), verticalArrangement = Arrangement.spacedBy(if (list.tight) 4.dp else 12.dp)) {
-            list.items.forEach { item ->
-                Row(Modifier.fillMaxWidth()) {
-                    Box(Modifier.width(gutter).padding(end = 8.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
-                        when (val marker = item.marker) {
-                            is MarkdownContainers.Marker.Ordered -> Text("${marker.number}.", style = markerStyle, softWrap = false)
-                            MarkdownContainers.Marker.Bullet -> Canvas(Modifier.size(8.dp, markerLineHeight)) {
-                                drawCircle(Color(NativeReadingColors.textTertiary), 2.dp.toPx(), Offset(size.width / 2, size.height / 2))
+            list.items.forEachIndexed { itemIndex, item ->
+                val row: @Composable () -> Unit = {
+                    Row(Modifier.fillMaxWidth()) {
+                        Box(Modifier.width(gutter).padding(end = 8.dp), contentAlignment = androidx.compose.ui.Alignment.TopEnd) {
+                            when (val marker = item.marker) {
+                                is MarkdownContainers.Marker.Ordered -> Text("${marker.number}.", style = markerStyle, softWrap = false)
+                                MarkdownContainers.Marker.Bullet -> Canvas(Modifier.size(8.dp, markerLineHeight)) {
+                                    drawCircle(Color(NativeReadingColors.textTertiary), 2.dp.toPx(), Offset(size.width / 2, size.height / 2))
+                                }
+                                is MarkdownContainers.Marker.Task -> TaskMarker(marker.checked)
                             }
-                            is MarkdownContainers.Marker.Task -> TaskMarker(marker.checked)
                         }
+                        NativeMarkdownBlocks(item.children, markwon, Modifier.weight(1f), spacing = if (list.tight) 4.dp else 12.dp,
+                                streamingCaret = streamingCaret && itemIndex == caretItem, animateEntrances = false)
                     }
-                    NativeMarkdownBlocks(item.children, markwon, Modifier.weight(1f), spacing = if (list.tight) 4.dp else 12.dp)
                 }
+                if (animateEntrances) key(itemIndex) {
+                    NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { row() }
+                } else row()
             }
         }
     }

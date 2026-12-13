@@ -4,8 +4,12 @@ val toolRendererAssets = layout.buildDirectory.dir("generated/toolRendererAssets
 val toolRendererVendorAssets = layout.buildDirectory.dir("generated/toolRendererVendorAssets")
 val prepareToolRendererAssets by tasks.registering(Copy::class) {
     from(repositoryRoot.resolve("frontend/src/vendor-files")) {
-        include("echarts.min.js", "mermaid.min.js", "plotly.min.js")
+        include("echarts.min.js", "mermaid.min.js", "plotly.min.js", "katex/**")
         into("vendor-files")
+    }
+    from(repositoryRoot.resolve("frontend/public/assets/fonts")) {
+        include("*.woff2")
+        into("vendor-files/katex/fonts")
     }
     into(toolRendererVendorAssets)
 }
