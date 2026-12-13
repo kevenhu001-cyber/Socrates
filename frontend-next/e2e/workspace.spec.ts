@@ -2677,3 +2677,66 @@ test('saved exams distinguish load failures from broken links', async ({ page })
   await expect(page.getByRole('heading', { name: 'Create an exam' })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('workbench previews files, offers connected apps and reads pages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/project-connectors', (route) => route.fulfill({ json: {
+    configured: true,
+    connectors: [
+      { id: 'oc_figma', service: 'oc_figma', name: 'Figma', connection: { status: 'connected' } },
+      { id: 'github', name: 'GitHub', connection: { status: 'connected' } },
+      { id: 'slack', name: 'Slack', connection: { status: 'disconnected' } },
+    ],
+  } }));
+  await page.route('**/api/v2/files?*', (route) => route.fulfill({ json: { files: [
+    { id: 'file-notes', name: 'notes.txt', mimeType: 'text/plain', size: 42, kind: 'text', uploadedAt: '2026-12-10T00:00:00.000Z' },
+    { id: 'file-data', name: 'data.csv', mimeType: 'text/csv', size: 400, kind: 'csv', uploadedAt: '2026-12-10T00:00:00.000Z' },
+  ] } }));
+  await page.route('**/api/v2/files/file-notes/content', (route) => route.fulfill({ json: {
+    ok: true, id: 'file-notes', name: 'notes.txt', mimeType: 'text/plain', kind: 'text',
+    text: 'Derivative rules summary', truncated: false,
+  } }));
+  await page.route('**/api/fetch-batch', (route) => route.fulfill({ json: { results: [
+    { title: 'Example article', url: 'https://example.com/article', content: 'Readable article body.' },
+  ] } }));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Files, web and plugins' }).click();
+  const panel = page.locator('aside[aria-label="Files, web and plugins"]');
+  await expect(panel.getByText('New tab', { exact: true })).toBeVisible();
+  const search = panel.getByRole('searchbox', { name: 'Search files or enter URL' });
+  await expect(search).toBeVisible();
+
+  // Connected apps show their brand marks; disconnected ones stay hidden.
+  const figmaTile = panel.getByRole('button', { name: 'Figma' });
+  const githubTile = panel.getByRole('button', { name: 'GitHub' });
+  await expect(figmaTile).toBeVisible();
+  await expect(githubTile).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Slack' })).toHaveCount(0);
+  await expect(figmaTile.locator('img')).toHaveAttribute('src', /figma/);
+  await expect(githubTile.locator('img')).toHaveAttribute('data-mono', 'true');
+
+  // File search and the in-panel preview.
+  await search.fill('notes');
+  const row = panel.getByRole('button', { name: 'notes.txt' });
+  await expect(row).toBeVisible();
+  await row.click();
+  await expect(panel.getByText('Derivative rules summary')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Attach to chat' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+
+  // A URL opens the readable-page view, which cites itself into the draft.
+  await search.fill('example.com/article');
+  await panel.getByRole('button', { name: 'Go' }).click();
+  await expect(panel.getByText('Example article')).toBeVisible();
+  await expect(panel.getByText('Readable article body.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Add link to draft' }).click();
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toHaveValue(/https:\/\/example\.com\/article/);
+
+  // Picking an app tile on the home view selects it for the next message.
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+  await githubTile.click();
+  await expect(page.getByRole('button', { name: 'Remove GitHub from next message' })).toBeVisible();
+  expect(errors).toEqual([]);
+});

@@ -37,6 +37,7 @@ interface FilePreviewModalProps {
   entry: LibraryEntry | null;
   t: Translate;
   onClose: () => void;
+  embedded?: boolean;
   /** Execution-produced files read bounded raw bytes (session-authorized)
       instead of the owner-only extracted-content endpoint. */
   generated?: boolean;
@@ -129,7 +130,7 @@ function OfficePreview({ entry, kind, t }: { entry: LibraryEntry; kind: OfficeKi
   );
 }
 
-export function FilePreviewModal({ opened, entry, t, onClose, generated = false }: FilePreviewModalProps) {
+export function FilePreviewModal({ opened, entry, t, onClose, generated = false, embedded = false }: FilePreviewModalProps) {
   const kind = entry ? (generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry)) : 'unsupported';
   const markup = Boolean(generated && entry && isExecutionMarkup(entry));
   const isPdf = kind === 'pdf' && entry?.source === 'file';
@@ -284,16 +285,7 @@ export function FilePreviewModal({ opened, entry, t, onClose, generated = false 
     }
   }
 
-  return (
-    <Modal
-      opened={opened && Boolean(entry)}
-      onClose={onClose}
-      title={entry?.name ?? t({ en: 'Preview', zh: '预览' })}
-      closeButtonProps={{ 'aria-label': t({ en: 'Close preview', zh: '关闭预览' }) }}
-      centered
-      size="xl"
-    >
-      {entry ? (
+  const preview = entry ? (
         <Stack gap="md">
           <div className={directory.previewCaption}>
             <span>{entryTypeLabel(entry, t)}</span>
@@ -345,12 +337,24 @@ export function FilePreviewModal({ opened, entry, t, onClose, generated = false 
                 </SegmentedControl>
               )}
             </Group>
-            {!isPdf && <Button color="secondary" variant="outline" size="lg" onClick={onClose}>
+            {!embedded && !isPdf && <Button color="secondary" variant="outline" size="lg" onClick={onClose}>
               {t({ en: 'Close', zh: '关闭' })}
             </Button>}
           </Group>
         </Stack>
-      ) : null}
+      ) : null;
+  if (embedded) return preview;
+
+  return (
+    <Modal
+      opened={opened && Boolean(entry)}
+      onClose={onClose}
+      title={entry?.name ?? t({ en: 'Preview', zh: '预览' })}
+      closeButtonProps={{ 'aria-label': t({ en: 'Close preview', zh: '关闭预览' }) }}
+      centered
+      size="xl"
+    >
+      {preview}
     </Modal>
   );
 }

@@ -103,6 +103,13 @@
 /* github/notion ship black currentColor marks — invert them on dark. */
 :global(html[data-mantine-color-scheme='dark']) .mark[data-mono] img { filter: invert(1); }
 
+/* Colour marks sit on a light tile on dark surfaces so saturated-dark logos
+   stay readable; the letter-avatar fallback (no <img>) keeps the soft tile. */
+:global(html[data-mantine-color-scheme='dark']) .mark:has(img):not([data-mono]) {
+  background: #f4f4f5;
+  border-color: transparent;
+}
+
 .mark[data-connected]::after {
   position: absolute;
   inset-inline-end: -2px;

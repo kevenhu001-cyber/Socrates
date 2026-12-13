@@ -1,0 +1,124 @@
+.panel {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  border-inline-start: 1px solid var(--sc-line);
+  font-size: 14px;
+  container-type: inline-size;
+}
+@media (min-width: 48em) {
+  .panel[data-expanded] { position: fixed; inset: 0; z-index: 100; }
+}
+@media (max-width: 47.999em) {
+  .panel { height: 100dvh; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+}
+.bar, .tabs, .tab, .search, .row, .bar a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.panel > .bar { border-bottom: 1px solid var(--sc-line); padding: 8px; }
+.tabs { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.space { flex: 1; }
+.tab { flex: 1 0 94px; max-width: 210px; min-width: 0; border-radius: 10px; padding-left: 12px; }
+
+.tab > button:first-child, .tiles button, .search button, .row, .hit {
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tab > button:first-child, .caption, .tiles span, .row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tab[data-active], .tiles button, .row:hover, .hit:hover {
+  background: color-mix(in srgb, var(--sc-text) 5%, transparent);
+}
+.tabs:has(.tab:only-child) { flex: 1 1 210px; }
+.tabs .tab { flex-grow: 1; }
+.tab > button:first-child { flex: 1; min-width: 0; padding-block: 7px; }
+.body { flex: 1; min-height: 0; overflow: auto; padding: 20px; overflow-wrap: anywhere; }
+.directory, .home { display: flex; flex-direction: column; gap: 12px; }
+.home { max-width: 600px; margin: auto; padding-top: clamp(24px, 25vh, 320px); }
+.search {
+  background: var(--sc-composer-bg, var(--sc-panel));
+  box-shadow: 0 2px 6px rgb(0 0 0 / 5%);
+  border: 1px solid var(--sc-line);
+  border-radius: 30px;
+  padding: 0 16px;
+  min-height: 48px;
+  color: var(--sc-dimmed);
+  gap: 10px;
+}
+.search:focus-within { border-color: var(--sc-dimmed); }
+.search input { padding: 0; min-width: 0; flex: 1; background: transparent; color: var(--sc-text); border: none; outline: none; font: inherit; }
+.search input::placeholder { color: var(--sc-dimmed); }
+.heading { color: var(--sc-dimmed); margin-top: 16px; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.tiles button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 14px;
+  border-radius: 16px;
+  padding: 16px 14px;
+}
+.tiles span { max-width: 100%; }
+.tiles button:hover, .tab:hover, .tab[data-active] { background: var(--sc-hover); }
+.tiles button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--sc-text); }
+.row, .hit { padding: 10px; border-radius: 10px; gap: 10px; }
+.hit { display: grid; overflow-wrap: anywhere; }
+.hit small, .directory a { color: var(--sc-dimmed); }
+.directory > a { align-self: start; }
+.directory article { white-space: pre-wrap; line-height: 1.8; }
+/* Connector marks adapt to both colour schemes: near-black glyphs invert on
+   dark; every other mark sits on a light tile so saturated-dark logos stay
+   readable too. In light mode the bare mark is enough. */
+.mark { display: block; flex: none; object-fit: contain; border-radius: 22%; }
+:global(html[data-mantine-color-scheme='dark']) .mark:not([data-mono]) {
+  background: #f4f4f5;
+  padding: 2px;
+}
+:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] { filter: invert(1); }
+@container (max-width: 390px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .body { padding: 14px; }
+  .home { padding-top: 12vh; }
+}
+
+.live { max-width: 1000px; margin-inline: auto; }
+.live > :first-child {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  padding-block: 6px;
+  background: var(--sc-panel);
+}
+.screen {
+  position: relative;
+  cursor: crosshair;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--sc-line);
+}
+.screen img { display: block; width: 100%; height: 100%; user-select: none; }
+.cursor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: var(--mantine-color-blue-6);
+  box-shadow: 0 0 0 6px var(--mantine-color-blue-light);
+  pointer-events: none;
+}

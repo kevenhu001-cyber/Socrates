@@ -5,6 +5,7 @@ import sessionRouter from './sessions/index.js';
 import suggestionsRouter from './chat/suggestions.js';
 import intelligentUiMediaRouter from './media/intelligentUiMedia.js';
 import faviconRouter from './content/favicons.js';
+import browserRouter from './workspace/browser.js';
 import chatRouter from './chat/index.js';
 import chatTurnsRouter from './chat/chatTurns.js';
 import sttRouter from './media/stt.js';
@@ -62,6 +63,7 @@ export function mountDomainRoutes(app: Express): void {
 
   // Chat & Execution
   app.use('/api/suggestions', suggestionsRouter);
+  app.use('/api/browser', browserRouter);
   app.use('/api/chat', chatRouter);
   app.use('/api/chat-turns', chatTurnsRouter);
   app.use('/api/executions', executionRouter);

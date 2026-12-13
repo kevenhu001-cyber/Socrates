@@ -31,7 +31,8 @@ import { toast } from '../../ui/toast';
 import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, deleteEntry, fetchLibraryPage, renameEntry, uploadFile } from './api';
 import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
-import type { ArtifactItem, FileItem, LibraryEntry, Translate } from './types';
+import { toFileEntry, toArtifactEntry } from './entries';
+import type { LibraryEntry, Translate } from './types';
 import {
   entryTypeLabel,
   formatBytes,
@@ -73,35 +74,6 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Something went wrong. Please try again.', zh: '出了点问题，请重试。' });
 }
 
-
-function toFileEntry(file: FileItem, t: Translate): LibraryEntry {
-  return {
-    key: `file:${file.id}`,
-    source: 'file',
-    id: file.id,
-    name: file.name || t({ en: 'Untitled file', zh: '未命名文件' }),
-    kind: file.kind || 'file',
-    size: file.size,
-    mimeType: file.mimeType,
-    uploadedAt: file.uploadedAt,
-  };
-}
-
-function toArtifactEntry(artifact: ArtifactItem, t: Translate): LibraryEntry {
-  return {
-    key: `artifact:${artifact.id}`,
-    source: 'artifact',
-    id: artifact.id,
-    name: artifact.title || t({ en: 'Untitled artifact', zh: '未命名产物' }),
-    kind: artifact.type || 'artifact',
-    updatedAt: artifact.updatedAt,
-    language: artifact.language,
-    sourceText: artifact.source,
-    version: artifact.version,
-    visibility: artifact.visibility,
-    shareToken: artifact.shareToken,
-  };
-}
 
 function entryTimestamp(entry: LibraryEntry): number {
   const timestamp = Date.parse(entry.updatedAt || entry.uploadedAt || '');

@@ -1,4 +1,4 @@
-import { Avatar, Button, Group, Menu, Popover, Slider, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Avatar, Button, Menu, Popover, Slider, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
@@ -163,7 +163,7 @@ export function ModelSelector({ chatHeader = false, compact = false }: { chatHea
   const needle = query.trim().toLowerCase();
   const visibleModels = needle ? models.filter((item) => modelMatches(item, needle)) : models;
   return (
-    <Menu width={280} position="bottom-start" offset={6} withinPortal onClose={() => setQuery('')}>
+    <Menu width={300} position="bottom-start" offset={6} withinPortal onClose={() => setQuery('')}>
       <Menu.Target>
         <Button
           variant={chatHeader ? 'subtle' : 'default'}
@@ -192,16 +192,12 @@ export function ModelSelector({ chatHeader = false, compact = false }: { chatHea
             aria-current={item.id === model?.id ? 'true' : undefined}
             rightSection={item.id === model?.id && <CheckIcon size={14} aria-hidden />}
           >
-            <Group gap="xs" wrap="nowrap">
-              <Text size="sm" truncate>
-                {item.label}
-              </Text>
-              {item.model && (
-                <Text size="xs" c="dimmed" truncate>
-                  {item.model}
-                </Text>
+            <span className={styles.menuColumn}>
+              <span className={styles.menuColumnTitle}>{item.label}</span>
+              {(item.model || item.providerId) && (
+                <span className={styles.menuColumnSub}>{item.model ?? item.providerId}</span>
               )}
-            </Group>
+            </span>
           </Menu.Item>
         ))}
         {needle && !visibleModels.length && (
@@ -219,7 +215,7 @@ export function ModelSelector({ chatHeader = false, compact = false }: { chatHea
           <Menu.Sub position="right-start" width={210}>
             <Menu.Sub.Target>
               <Menu.Sub.Item aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}
-                leftSection={<span className={styles.modelMenuValue}>{t(effort.label)}</span>}>
+                rightSection={<span className={styles.modelMenuTrail}>{t(effort.label)}<ChevronRightIcon size={13} /></span>}>
                 {t({ en: 'Reasoning effort', zh: '推理强度' })}
               </Menu.Sub.Item>
             </Menu.Sub.Target>
@@ -230,9 +226,9 @@ export function ModelSelector({ chatHeader = false, compact = false }: { chatHea
               }}>
                 {reasoningLevels.map((option) => (
                   <Menu.RadioItem key={option.id} value={option.id}>
-                    <span className={styles.menuRow}>
-                      <span className={styles.modelMenuValue}>{t(option.label)}</span>
-                      <span className={styles.menuRowSub}>{t(effortHints[option.id])}</span>
+                    <span className={styles.menuColumn}>
+                      <span className={styles.menuColumnTitle}>{t(option.label)}</span>
+                      <span className={styles.menuColumnSub}>{t(effortHints[option.id])}</span>
                     </span>
                   </Menu.RadioItem>
                 ))}
@@ -242,7 +238,7 @@ export function ModelSelector({ chatHeader = false, compact = false }: { chatHea
           <Menu.Sub position="right-start" width={180}>
             <Menu.Sub.Target>
               <Menu.Sub.Item aria-label={t({ en: 'Response speed', zh: '响应速度' })}
-                leftSection={<span className={styles.modelMenuValue}>{speedLabel}</span>}>
+                rightSection={<span className={styles.modelMenuTrail}>{speedLabel}<ChevronRightIcon size={13} /></span>}>
                 {t({ en: 'Response speed', zh: '响应速度' })}
               </Menu.Sub.Item>
             </Menu.Sub.Target>

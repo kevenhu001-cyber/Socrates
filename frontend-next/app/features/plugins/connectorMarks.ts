@@ -1,38 +1,62 @@
-import gmailMark from '../../../../frontend/src/assets/connector-icons/gmail.svg?url';
-import driveMark from '../../../../frontend/src/assets/connector-icons/googledrive.svg?url';
-import calendarMark from '../../../../frontend/src/assets/connector-icons/googlecalendar.svg?url';
-import slackMark from '../../../../frontend/src/assets/connector-icons/slack.svg?url';
-import outlookMark from '../../../../frontend/src/assets/connector-icons/outlook.svg?url';
-import linearMark from '../../../../frontend/src/assets/connector-icons/linear.svg?url';
-import todoistMark from '../../../../frontend/src/assets/connector-icons/todoist.svg?url';
 import githubMark from './github.svg?url';
 import notionMark from './notion.svg?url';
-import zoteroMark from '../../../../frontend/src/assets/connector-icons/zotero.svg?url';
+import figmaMark from './figma.svg?url';
 
-const connectorMarks = new Map([
-  ['github', githubMark],
-  ['notion', notionMark],
-  ['zotero', zoteroMark],
-  ['gmail', gmailMark],
-  ['googledrive', driveMark],
-  ['googlecalendar', calendarMark],
-  ['slack', slackMark],
-  ['outlook', outlookMark],
-  ['linear', linearMark],
-  ['todoist', todoistMark],
-]);
+/* The shared connector-icons pack ships one real vendor mark per service.
+   Filenames normalise to connector ids exactly like `markKey` does, so
+   `oc_google_drive`, `google_drive` and `googledrive` all hit
+   `googledrive.svg`. SVG is preferred; PNG only fills the gaps no vendor
+   SVG exists for. */
+const svgModules = import.meta.glob<string>('../../../../frontend/src/assets/connector-icons/*.svg', {
+  eager: true, query: '?url', import: 'default',
+});
+const pngModules = import.meta.glob<string>('../../../../frontend/src/assets/connector-icons/*.png', {
+  eager: true, query: '?url', import: 'default',
+});
 
 function markKey(id: string) {
   return id.toLowerCase().replace(/^oc_?/, '').replace(/[^a-z0-9]/g, '');
 }
 
-export function connectorMark(id: string) {
-  return connectorMarks.get(markKey(id));
+const connectorMarks = new Map<string, string>();
+for (const modules of [pngModules, svgModules]) {
+  for (const [file, url] of Object.entries(modules)) {
+    const name = file.slice(file.lastIndexOf('/') + 1).replace(/\.(svg|png)$/i, '');
+    connectorMarks.set(markKey(name), url);
+  }
 }
 
-/* Marks drawn with fill="currentColor" ship black — on the dark sheet they
-   vanish, so rows flag them and CSS inverts the glyph (see .mark[data-mono]). */
-const monochromeMarks = new Set(['github', 'notion']);
+/* Marks that live outside the shared pack — kept beside this module. */
+const localMarks: Record<string, string> = {
+  github: githubMark,
+  notion: notionMark,
+  figma: figmaMark,
+};
+
+/* Connector ids whose normalised form is not the asset filename. */
+const markAliases: Record<string, string> = {
+  feishuappbot: 'feishu',
+  lark: 'feishu',
+  discordbot: 'discord',
+  telegrambot: 'telegram',
+  chatapiforwhatsapp: 'whatsapp',
+  '1password': 'onepassword',
+  front: 'frontapp',
+  elevenreader: 'elevenlabs',
+  baidunetdisk: 'baidu',
+  baiducloud: 'baidu',
+  qq: 'qqmail',
+};
+
+export function connectorMark(id: string) {
+  const key = markKey(id);
+  return localMarks[key] ?? connectorMarks.get(markAliases[key] ?? key);
+}
+
+/* Marks painted only in near-black tones vanish on the dark surface, so
+   surfaces flag them and CSS inverts the glyph (see .mark[data-mono]).
+   Filled-tile and colour marks need no adaptation. */
+const monochromeMarks = new Set(['github', 'notion', 'openai', 'elevenlabs', 'encharge']);
 export function connectorMarkIsMono(id: string) {
   return monochromeMarks.has(markKey(id));
 }

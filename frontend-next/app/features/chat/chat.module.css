@@ -67,12 +67,6 @@
   min-width: 9rem;
 }
 
-.modelMenuValue {
-  display: inline-block;
-  min-width: 3rem;
-  color: var(--sc-dimmed);
-  font-size: .75rem;
-}
 
 .threadActions {
   grid-column: 3;
@@ -387,6 +381,51 @@
   white-space: nowrap;
   color: var(--sc-dimmed);
 }
+/* ChatGPT-style two-line rows: title over a dimmed description, so each
+   item expands downward instead of squeezing the hint beside the title. */
+.menuColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.35;
+}
+.menuColumnTitle { font-weight: var(--sc-weight-medium); }
+.menuColumnSub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+}
+.modelMenuTrail {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--sc-dimmed);
+  font-size: .75rem;
+}
+.learningMenu :is([role='menuitem']) {
+  min-height: 44px;
+  padding-block: 6px;
+  border-radius: 10px;
+}
+.learningModeRow {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+}
+.learningModeIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  color: var(--sc-dimmed);
+}
+.learningMenu [aria-current='true'] .learningModeIcon { color: var(--sc-text); }
 .menuKbd {
   flex: none;
   padding: 2px 7px;

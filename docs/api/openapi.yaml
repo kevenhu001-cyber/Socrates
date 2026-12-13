@@ -3355,6 +3355,51 @@ paths:
     post:
       tags: [users]
       summary: EXISTING — localStorage → server migration
+  /api/browser:
+    post:
+      summary: Control an authenticated, temporary Chromium session
+      description: >-
+        Start with an HTTPS URL. Pass the returned id to all later commands.
+        Grant exchanges a revision for an AI lease. Observe returns numbered controls and a snapshot.
+        Act consumes a snapshot. Take revokes the lease and returns the next revision.
+        Stream returns newline-delimited JSON frames with a base64 JPEG image and URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op:
+                  type: string
+                  enum: [start, stream, grant, observe, act, take, close, navigate, pointer, scroll, type, key, back, forward, reload]
+                id: { type: string, format: uuid }
+                url: { type: string, format: uri }
+                lease: { type: string, format: uuid }
+                snapshot: { type: string, format: uuid }
+                revision: { type: integer }
+                index: { type: integer }
+                action: { type: string, enum: [click, fill, select] }
+                value: { type: string }
+                x: { type: number }
+                y: { type: number }
+                delta: { type: integer }
+                text: { type: string }
+                key: { type: string }
+      responses:
+        '200':
+          description: Session, action result or frame stream
+          content:
+            application/json:
+              schema: { type: object }
+            application/x-ndjson:
+              schema: { type: string }
+        '400': { description: Invalid operation or target }
+        '404': { description: Session unavailable }
+        '409': { description: Control changed or session busy }
+        '502': { description: Browser action failed }
+        '503': { description: Browser worker unavailable }
   /api/chat:
     post:
       tags: [users]

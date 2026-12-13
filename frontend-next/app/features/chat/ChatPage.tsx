@@ -37,6 +37,7 @@ import {
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
+const Workbench = lazy(() => import('./Workbench'));
 const RichBlock = lazy(() => import('./RichBlock'));
 
 /* The transcript lazily imports the Markdown pipeline (plus KaTeX) on the
@@ -117,8 +118,10 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   </div>;
 }
 
-function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: Readonly<{
+function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpen, onFind, setFindButton }: Readonly<{
   session?: SessionDetail;
+  workspaceOpen: boolean;
+  onWorkspace: () => void;
   modeLocked: boolean;
   findOpen: boolean;
   onFind: () => void;
@@ -134,6 +137,9 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
   const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
   const newChatLabel = t({ en: 'New chat', zh: '新对话' });
   const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
+  const workspaceLabel = t({ en: 'Files, web and plugins', zh: '文件、网页与插件' });
+  const workspaceButton = <IconButton aria-label={workspaceLabel} title={workspaceLabel}
+    aria-expanded={workspaceOpen} onClick={onWorkspace}><GlobeIcon size={20} /></IconButton>;
   const findButton = <IconButton ref={setFindButton}
     aria-label={findLabel} title={findLabel}
     aria-expanded={findOpen} onClick={onFind}>
@@ -187,6 +193,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
       </ActionIcon>
+      {workspaceButton}
       {homeSidebar && !modeLocked && <ActionIcon variant="subtle" color="gray" radius="xl"
         aria-expanded={!homeSidebar.hidden} onClick={homeSidebar.toggle}
         aria-label={homeSidebar.hidden ? t({ en: 'Show sidebar', zh: '显示侧边栏' }) : t({ en: 'Hide sidebar', zh: '隐藏侧边栏' })}>
@@ -199,6 +206,7 @@ function ThreadHeader({ session, modeLocked, findOpen, onFind, setFindButton }: 
       </Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}
+        {workspaceButton}
         {findButton}
         {showShare && <Button onClick={showShare} size="compact-sm" variant="subtle" color="gray"
           className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
@@ -279,6 +287,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
      it docks as a side panel that pushes the transcript; on phones it stays
      a full-screen sheet. Text persists on-device; it can be handed to the
      composer as context or saved into the library as a Markdown file. */
+  const [workspaceOpen, workspace] = useDisclosure(false);
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
   const [canvasText, setCanvasText] = useState('');
   const [canvasSaved, setCanvasSaved] = useState(false);
@@ -288,6 +297,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
       try { setCanvasText(localStorage.getItem(canvasKey) ?? ''); } catch { setCanvasText(''); }
     }
     setCanvasSaved(false);
+    workspace.close();
     canvasDisclosure.open();
   };
   const changeCanvas = (value: string) => {
@@ -366,11 +376,11 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     else openFind();
   }, { preventDefault: false }]], []);
 
-  return <div className={styles.chatFrame} data-canvas={canvasOpened || undefined}>
+  return <div className={styles.chatFrame} data-canvas={canvasOpened || workspaceOpen || undefined}>
     <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} persistent={!incognito} />
     <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
       <ThreadPrimitive.Root className={styles.thread}>
-        <ThreadHeader session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
+        <ThreadHeader workspaceOpen={workspaceOpen} onWorkspace={() => { canvasDisclosure.close(); workspace.toggle(); }} session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
           setFindButton={(node) => { findButtonRef.current = node; }} />
         <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={isEmpty || undefined}>
           {isEmpty ? <div className={styles.home}>{!session && <HomeTitle name={userName} />}</div>
@@ -390,16 +400,27 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
               <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
                 draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
-                onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} />
+                onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} onWorkspace={() => { canvasDisclosure.close(); workspace.open(); }} />
             </div>
           </ThreadPrimitive.ViewportFooter>
         </ThreadPrimitive.Viewport>
       </ThreadPrimitive.Root>
-      <CanvasPanel opened={canvasOpened} onClose={canvasDisclosure.close}
+      {workspaceOpen ? <Suspense fallback={<div className={styles.canvasTrack} />}>
+        <Workbench key={userId} close={workspace.close} canvas={openCanvas}
+          selected={conversation.selectedConnectors} toggle={conversation.toggleConnector}
+          attach={(file) => void conversation.addLibraryFile({
+            id: file.id, fileId: file.id, name: file.name, mime: file.mimeType ?? 'application/octet-stream', size: file.size ?? 0, kind: file.kind,
+          })}
+          cite={(text) => {
+            const root = dock.current?.querySelector('[data-composer-root]') ?? null;
+            const current = root?.querySelector('textarea')?.value;
+            setComposerText(root, current ? current + '\n\n' + text : text);
+          }} />
+      </Suspense> : <CanvasPanel opened={canvasOpened} onClose={canvasDisclosure.close}
         text={canvasText} onChange={changeCanvas} saved={canvasSaved}
         saving={saveCanvasToLibrary.isPending} saveError={saveCanvasToLibrary.error}
         incognito={incognito} onAsk={askAboutCanvas}
-        onSave={() => saveCanvasToLibrary.mutate()} />
+        onSave={() => saveCanvasToLibrary.mutate()} />}
       {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
     </ShareConversationContext.Provider>
   </div>;
@@ -582,7 +603,7 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   </div>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas }: Readonly<{
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas, onWorkspace }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -593,6 +614,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   userId?: string;
   sessionId?: string;
   projectId?: string;
+  onWorkspace: () => void;
   onOpenCanvas: () => void;
 }>) {
   const t = useLanguage();
@@ -770,7 +792,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           }}
           onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
-          onOpenCanvas={onOpenCanvas} />
+          onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
@@ -798,7 +820,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </Button>
         )}
         {selectedConnectors.map((connector) => <Button size="compact-sm" variant="subtle" key={connector.id}
-          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<ConnectorIcon id={connector.id} inline={inlineApp} />}
+          className={`${styles.composerChip} ${styles.contextChip}`} leftSection={<ConnectorIcon id={connector.id} />}
           rightSection={<XmarkIcon size={12} />}
           aria-label={t({ en: `Remove ${connector.name} from next message`, zh: `不在下一条消息中使用 ${connector.name}` })}
           onClick={() => toggleConnector(connector)}>{connector.name}</Button>)}
@@ -966,8 +988,10 @@ function LearningModeChip({ value, onChange }: Readonly<{
           onClick={() => onChange(item.id)}>
           <span className={styles.learningModeRow}>
             <span className={styles.learningModeIcon}><item.Icon size={17} /></span>
-            <span className={styles.learningModeTitle}>{t(item.label)}</span>
-            <span className={styles.learningModeSub}>{t(item.sub)}</span>
+            <span className={styles.menuColumn}>
+              <span className={styles.menuColumnTitle}>{t(item.label)}</span>
+              <span className={styles.menuColumnSub}>{t(item.sub)}</span>
+            </span>
           </span>
         </Menu.Item>;
       })}
@@ -1044,13 +1068,14 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas }: Readonly<{
+function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<void>;
   incognito: boolean;
   showIncognito: boolean;
   onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
+  onWorkspace: () => void;
   onOpenCanvas: () => void;
 }>) {
   const directive = useChatOptions((state) => state.directive);
@@ -1210,6 +1235,9 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
         </Menu.Item>
         {mobile && <Menu.Item leftSection={<CameraIcon />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
+        </Menu.Item>}
+        {mobile && <Menu.Item leftSection={<GlobeIcon size={20} />} onClick={onWorkspace}>
+          {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
         </Menu.Item>}
         {mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
           <span className={styles.menuRow}>

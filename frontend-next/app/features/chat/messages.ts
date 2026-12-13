@@ -139,7 +139,8 @@ export function toAttachment(file: StoredAttachment): CompleteAttachment {
 
 export function createAttachmentAdapter(files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral = false): AttachmentAdapter {
   return {
-    accept: '*/*',
+    // assistant-ui uses a single star for all MIME types, including library attachments.
+    accept: '*',
     add: async ({ file }) => {
       if (ephemeral) throw new Error('Attachments are unavailable in incognito chats.');
       if (file.size > 25 * 1024 * 1024) throw new Error('The maximum attachment size is 25 MB.');

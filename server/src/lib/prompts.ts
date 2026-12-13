@@ -162,6 +162,10 @@ export async function getCodeInterpreterPrompt() {
   return loadPrompt(CODE_INTERPRETER_PROMPT_PATH);
 }
 
+export function getBrowserPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/browser.md'));
+}
+
 export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }

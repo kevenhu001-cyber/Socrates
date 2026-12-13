@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 const csrfEndpoint = '/api/v2/auth/csrf-token';
-const legacyApiPaths = ['/api/mistakes', '/api/knowledge-boundary'];
+const legacyApiPaths = ['/api/mistakes', '/api/knowledge-boundary', '/api/web-search', '/api/fetch-batch'];
 let csrfRequest: Promise<void> | undefined;
 
 function csrfToken() {
@@ -89,7 +89,7 @@ export async function apiData<T>(response: Response): Promise<T> {
   return data;
 }
 
-/** Narrow compatibility boundary for learning endpoints not yet mounted at
+/** Narrow compatibility boundary for endpoints not yet mounted at
  * `/api/v2`. Keep new app requests on the versioned API by default. */
 export async function apiLegacy<T>(path: string, init: RequestInit = {}): Promise<T> {
   const allowed = legacyApiPaths.some((prefix) =>
