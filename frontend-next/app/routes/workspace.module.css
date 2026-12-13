@@ -89,17 +89,8 @@ html[data-show-grid='true'] .main {
   border-radius: 50%;
 }
 
-/* The docked rail and phone drawer share the navigation geometry. */
-.rail,
-.drawer {
-  background: var(--sc-sidebar, #fafafa);
-}
-
-.drawerOverlay {
-  background: rgb(0 0 0 / 22%);
-}
-
 .rail {
+  background: var(--sc-sidebar, #fafafa);
   inset-block: 0;
   height: 100dvh;
   border: 0;
@@ -109,36 +100,33 @@ html[data-show-grid='true'] .main {
   transition: width var(--sc-motion-standard, 220ms) var(--sc-ease-panel, ease-out);
 }
 
-/* Doubled to outrank Mantine's own drawer surface (#212121 in dark). */
+/* The drawer is opaque. Only the middle scrolls; the wordmark and account
+   stay anchored as the browser bars or the conversation list change. */
 .drawer.drawer {
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
-  border: none;
+  border-inline-end: 1px solid var(--sc-line-soft);
   border-radius: 0;
   background: var(--sc-phone-drawer);
+  box-shadow: none;
+  overflow: hidden;
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background-color: color-mix(in srgb, black, transparent)) {
-  @media (forced-colors: none) {
-    /* The fixed scrim fades in place while the navigation slides over it. */
-    .drawerOverlay {
-      -webkit-backdrop-filter: blur(32px) saturate(140%);
-      backdrop-filter: blur(32px) saturate(140%);
-    }
-    .drawer.drawer {
-      background: linear-gradient(90deg, color-mix(in srgb, var(--sc-phone-drawer), var(--sc-text) 8%), transparent 62%),
-        color-mix(in srgb, var(--sc-phone-drawer) 76%, transparent);
-    }
-  }
+:global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .drawer.drawer {
+  --sc-phone-drawer: #000;
+  background: var(--sc-phone-drawer);
+  --sc-nav-text: #b9b9b9;
+  --sc-nav-active: #1b1b1b;
+  --sc-nav-active-text: #ededed;
+  --sc-sidebar-muted: #aaa;
+  --sc-avatar: #a77bee;
+  --sc-avatar-text: #fff;
+  border-color: #292929;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .drawerOverlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .drawer.drawer { background: var(--sc-phone-drawer); }
-}
-
-.drawerBody {
+.drawerBody.drawerBody {
+  background: var(--sc-phone-drawer);
   display: flex;
   flex: 1;
   min-width: 0;
@@ -529,66 +517,6 @@ html[data-show-grid='true'] .main {
   border-radius: 50%;
 }
 
-.drawerTools, .drawerNewChat, .drawerSearch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 48px;
-  border-radius: var(--sc-radius-pill);
-  color: var(--sc-text);
-}
-.drawerTools {
-  background: var(--sc-phone-control);
-  box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
-  gap: 12px;
-  padding-inline: 2px;
-}
-.drawerSearch, .moreTab {
-  cursor: pointer;
-  background: transparent;
-  border: none;
-  padding: 0;
-  min-width: 44px;
-}
-.drawerNewChat {
-  background: var(--sc-phone-new);
-  color: white;
-  padding-inline: 20px;
-  gap: 10px;
-  text-decoration: none;
-  font-weight: 500;
-}
-.drawerNewChat:active, .drawerSearch:active { opacity: .75; }
-.phoneDirectory { margin-bottom: 14px; }
-.nav .phoneDirectory .navLink {
-  height: auto;
-  min-height: max(56px, 2.2em);
-  line-height: 1.45;
-  gap: 16px;
-  padding-inline: 10px;
-  font-size: 1.3125rem;
-  font-weight: 500;
-  color: var(--sc-text);
-}
-.phoneDirectory .navLink > svg { width: 26px; height: 26px; }
-
-/* Phone drawer footer: the account entry is just the avatar, third in the
-   capsule row beside search and settings. */
-.avatarTrigger {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--sc-text);
-  cursor: pointer;
-}
-
-.avatarTrigger:active { opacity: .75; }
-
 /* The wordmark and recent list fold away in the compact rail. */
 .nav[data-collapsed] .brand { display: none; }
 .nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
@@ -751,7 +679,7 @@ html[data-show-grid='true'] .main {
    transparent border stays inside the hit area while padding-box clips the
    highlight. The collapsed rail keeps its 36px circles. */
 @media (max-width: 47.999em), (pointer: coarse) {
-  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):not(.phoneDirectory > *) {
+  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink) {
     position: relative;
     min-height: var(--sc-control-touch);
     border-block-width: 4px;
@@ -759,7 +687,7 @@ html[data-show-grid='true'] .main {
   /* The 4px transparent border fattens the hit area past the painted row;
      the ring stays glued to the painted padding-box with the row's own
      radius instead of floating 4px above and below it. */
-  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):not(.phoneDirectory > *)::after {
+  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink)::after {
     content: '';
     position: absolute;
     inset-block: 4px;
@@ -767,10 +695,10 @@ html[data-show-grid='true'] .main {
     border-radius: inherit;
     pointer-events: none;
   }
-  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):not(.phoneDirectory > *):focus-visible {
+  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):focus-visible {
     box-shadow: none;
   }
-  .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):not(.phoneDirectory > *):focus-visible::after {
+  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):focus-visible::after {
     box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
   }
   .recentAction { min-width: 44px; min-height: 44px; }
@@ -784,6 +712,7 @@ html[data-show-grid='true'] .main {
   }
 
   .shell[data-reference-chrome] { --sc-topbar-height: 52px; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell:has(.header[data-chat-header]) { --sc-phone-chat: #000; }
   .shell[data-reference-chrome] .header,
   .header[data-chat-header] {
     padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
@@ -815,37 +744,147 @@ html[data-show-grid='true'] .main {
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .navHeader { height: 44px; justify-content: flex-end; }
-  .navHeaderActions > * { min-width: 44px; min-height: 44px; }
-  .brand {
-    font-family: Newsreader, var(--sc-font-cjk), serif;
-    font-size: 1.625rem;
+  .navHeader {
+    height: 50px;
+    padding-inline: 16px 4px;
+  }
+  .navHeaderActions { gap: 0; }
+  .navHeaderActions .chromeButton {
+    min-width: 44px;
+    min-height: 44px;
+    color: var(--sc-nav-text);
+  }
+  .navHeader .brand {
+    min-height: 44px;
+    color: var(--sc-nav-active-text);
+    font-weight: 600;
+    letter-spacing: -.025em;
+  }
+  .brand > svg { color: var(--sc-sidebar-muted); }
+  .navScroll {
+    padding: 9px 6px 8px;
+    gap: 20px;
+    scrollbar-width: none;
+    scroll-padding-block: 8px;
+  }
+  .navScroll > * { flex: none; }
+  .phoneDirectory { display: grid; gap: 1px; }
+  .phoneDirectory .navLink {
+    height: auto;
+    min-height: max(35px, 2.2em);
+    padding-inline: 10px;
+    gap: 6px;
+    border-radius: 8px;
+  }
+  .phoneDirectory .navLink > svg {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+  .libraryRow {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+    padding-inline-end: 4px;
+  }
+  .libraryRow .navLink { flex: 1; }
+  .libraryRow:has([aria-current='page']) {
+    background: var(--sc-nav-active);
+    color: var(--sc-nav-active-text);
+  }
+  .drawerHeading {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding-inline-end: 4px;
+    margin-block-end: 3px;
+  }
+  .drawerHeading .sectionLabel {
+    flex: 1;
+    text-decoration: none;
+    padding-inline: 10px;
+    color: var(--sc-sidebar-muted);
     font-weight: 400;
   }
-  .brand > svg { width: 24px; height: 24px; }
-  .navLink,
-  .newChat { font-size: 0.9375rem; }
-  .navScroll { padding: 6px 16px 24px; }
-  .nav .navScroll .recentLink { min-height: 48px; }
-  .recentLink, .recents .sectionLabel { font-size: 1rem; color: var(--sc-text); }
-  .navFooter {
-    gap: 10px;
-    min-height: 0;
-    justify-content: space-between;
-    padding: 8px 16px max(34px, env(safe-area-inset-bottom));
-    border-block-start: 0;
+  .drawerHeading a.sectionLabel { cursor: pointer; }
+  .drawerHeading a.sectionLabel[aria-current] { color: var(--sc-nav-active-text); }
+  .drawer .drawerAction,
+  .drawer .recentAction {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    padding: 0;
+    min-width: 28px;
+    min-height: 36px;
+    width: 28px;
+    height: 36px;
+    color: inherit;
+    border-radius: 8px;
+    text-decoration: none;
+    opacity: 1;
   }
-  .accountTrigger { min-height: 44px; font-size: 0.9375rem; }
-  .recents .chromeButton { min-width: 44px; min-height: 44px; }
-  .recents .chromeButton::before,
-  .recents .chromeButton::after { inset: 6px; }
+  .drawer .drawerAction[aria-pressed='true'] { color: var(--sc-nav-active-text); }
+  .drawer .drawerAction:active, .drawer .drawerAction[aria-expanded='true'] {
+    background: var(--sc-nav-active);
+  }
+  .recents .recentRow {
+    min-height: 36px;
+    border-radius: 8px;
+    padding-inline-end: 4px;
+  }
+  .recentRow:has([aria-current='page'], [aria-expanded='true']) {
+    color: var(--sc-nav-active-text);
+    background: var(--sc-nav-active);
+  }
+  .recents .recentLink {
+    padding-inline: 10px 4px;
+    gap: 8px;
+    min-height: max(36px, 2.2em);
+    border-radius: 8px;
+  }
+  .recents .recentLink > svg { flex: none; }
+  .recents > .recentLink { flex: none; }
+  .recents .showMore {
+    display: flex;
+    justify-content: flex-start;
+    padding-inline: 10px;
+    border-radius: 8px;
+    min-height: 36px;
+    color: var(--sc-sidebar-muted);
+    font-size: .875rem;
+    font-weight: 400;
+  }
+  .recents .showMore :global(.mantine-Button-inner) { justify-content: flex-start; }
+  .recents .showMore :global(.mantine-Button-label) { font-weight: 400; }
+  .recents > :global(.scSkeletonGroup) { padding: 12px 10px; }
+  .recents > :global(.scSkeletonGroup) > span { height: 10px; width: 60%; }
+  .navFooter {
+    gap: 0;
+    min-height: calc(64px + env(safe-area-inset-bottom));
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)) 6px;
+    border: 0;
+  }
+  .navFooter .accountTrigger {
+    min-height: 52px;
+    padding-inline-start: 10px;
+    border-radius: 8px;
+  }
+  .accountIdentity {
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+  }
+  .accountIdentity > strong { font-weight: 400; }
+  .accountIdentity > span {
+    font-size: .8125rem;
+    text-transform: capitalize;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .navFooter :global(.mantine-Avatar-placeholder) { font-size: .75rem; font-weight: 400; }
   .footerAction,
   .paletteClose { min-width: 44px; min-height: 44px; }
-  .navFooter .footerAction {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-    background: var(--sc-phone-control, var(--sc-group));
-  }
   .paletteSheet { margin-block-start: 0; }
   .paletteResult { min-height: 44px; }
 

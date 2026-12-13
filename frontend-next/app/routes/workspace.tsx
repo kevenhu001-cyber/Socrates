@@ -4,6 +4,7 @@ import {
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { PinFilled, SettingsSlider } from '@openai/apps-sdk-ui/components/Icon';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
@@ -23,8 +24,8 @@ import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, EllipsisIcon, ExamsIcon, GearIcon,
-  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon,
+  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon, PlusIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
@@ -150,10 +151,10 @@ function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, e
   if (!mobile) {
     return <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>;
   }
-  return <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="100%"
+  return <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="clamp(min(232px, 86vw), 65vw, 260px)"
     closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
     transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
-    <Drawer.Overlay className={styles.drawerOverlay} />
+    <Drawer.Overlay backgroundOpacity={0.6} />
     <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
       <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
     </Drawer.Content>
@@ -414,18 +415,34 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
   return (
     <div className={styles.nav} data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
-        {!mobile && <Link className={styles.brand} to="/" onClick={onNavigate}>
-          <BrandMark size={20} /><span>Socrates</span>
-        </Link>}
+        {mobile ? (
+          <Menu position="bottom-start" withinPortal={false}>
+            <Menu.Target>
+              <UnstyledButton className={styles.brand}>
+                Socrates <ChevronDownIcon size={14} />
+              </UnstyledButton>
+            </Menu.Target>
+            <Menu.Dropdown className={styles.sidebarMenu}>
+              {phoneTabs.map(({ path, title, Icon }) => (
+                <Menu.Item key={path} component={Link} to={path} prefetch="intent" onClick={onNavigate}
+                  leftSection={<Icon size={17} />}>{t(title)}</Menu.Item>
+              ))}
+            </Menu.Dropdown>
+          </Menu>
+        ) : (
+          <Link className={styles.brand} to="/" onClick={onNavigate}>
+            <BrandMark size={20} /><span>Socrates</span>
+          </Link>
+        )}
         <div className={styles.navHeaderActions}>
-          {!mobile && !collapsed && <Tooltip label={search} position="bottom" withArrow={false}
+          {!collapsed && <Tooltip label={search} position="bottom" withArrow={false}
             events={{ hover: true, focus: true, touch: false }}>
             <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-              onClick={onOpenSearch} aria-label={search}><SearchIcon size={18} /></SdkButton>
+              onClick={onOpenSearch} aria-label={search} data-autofocus={mobile || undefined}><SearchIcon size={mobile ? 20 : 18} /></SdkButton>
           </Tooltip>}
           {mobile ? (
-            <SdkButton color="secondary" variant="ghost" uniform size="md"
-              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><ChevronLeftIcon size={20} /></SdkButton>
+            <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><SidebarIcon size={20} /></SdkButton>
           ) : (
             <Tooltip label={collapseLabel} position="bottom" withArrow={false}
               events={{ hover: true, focus: true, touch: false }}>
@@ -452,30 +469,30 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       )}
       <div className={styles.navScroll}>
         {mobile && <div className={styles.phoneDirectory}>
-          <NavLink to="/" className={styles.navLink} onClick={onNavigate}>
-            <HomeIcon size={26} /><span>{t({ en: 'Home', zh: '主页' })}</span>
+          <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+            <NewChatIcon /><span>{t({ en: 'New chat', zh: '新聊天' })}</span>
           </NavLink>
-          <NavLink to={tutorNavigation.path} className={styles.navLink} onClick={onNavigate}>
-            <LearningIcon size={26} /><span>{t(tutorNavigation.title)}</span>
+          <div className={styles.libraryRow}>
+            <NavLink to="/library" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+              <CopyIcon /><span>{t(libraryNavigation.title)}</span>
+            </NavLink>
+            {account && <Link to="/library?create=1" onClick={onNavigate} className={styles.drawerAction}
+              aria-label={t({ en: 'Create in library', zh: '新建资料' })}><PlusIcon size={16} /></Link>}
+          </div>
+          <NavLink to="/plugins" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+            <PluginsIcon /><span>{t(pluginNavigation.title)}</span>
           </NavLink>
-          <NavLink to="/more" className={styles.navLink} onClick={onNavigate}>
-            <MoreAppsIcon size={26} /><span>{t({ en: 'More', zh: '更多' })}</span>
+          <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+            <MoreAppsIcon /><span>{t({ en: 'More', zh: '更多' })}</span>
           </NavLink>
         </div>}
         {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
+        {mobile && account && <DrawerProjects user={account.id} close={onNavigate} />}
       </div>
       <div className={styles.navFooter}>
         {mobile ? <>
-          <Link to="/" onClick={onNavigate} className={styles.drawerNewChat} aria-label={newChat}>
-            <NewChatIcon size={24} />{t({ en: 'New', zh: '新建' })}
-          </Link>
-          <div className={styles.drawerTools}>
-            <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} avatarOnly />
-            <button type="button" className={styles.drawerSearch} onClick={onOpenSearch} aria-label={search} data-autofocus>
-              <SearchIcon size={24} />
-            </button>
-            {settingsAction}
-          </div>
+          <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} mobile />
+          {settingsAction}
         </> : accountRows}
       </div>
     </div>
@@ -648,8 +665,8 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
 
 type Organization = 'list' | 'projects';
 
-function ConversationListOptions({ user, organization, organize }: Readonly<{
-  user: string; organization: Organization; organize: (value: Organization) => void;
+function ConversationListOptions({ user, organization, organize, mobile }: Readonly<{
+  user: string; organization: Organization; organize: (value: Organization) => void; mobile: boolean;
 }>) {
   const t = useLanguage();
   const client = useQueryClient();
@@ -710,14 +727,14 @@ function ConversationListOptions({ user, organization, organize }: Readonly<{
     },
   });
   return <>
-    <Menu position="bottom-end" withinPortal={false}>
+    <Menu position="bottom-end" withinPortal={mobile}>
       <Menu.Target>
-        <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+        <SdkButton color="secondary" variant="ghost" uniform size="md" className={mobile ? styles.drawerAction : styles.chromeButton}
           aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
-          <EllipsisIcon size={18} />
+          {mobile ? <SettingsSlider width={16} height={16} aria-hidden /> : <EllipsisIcon size={18} />}
         </SdkButton>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={mobile ? styles.sidebarMenu : undefined}>
         <Menu.Item aria-checked={organization === 'list'}
           leftSection={<CalendarIcon size={16} />}
           rightSection={organization === 'list' ? <CheckIcon size={16} /> : undefined}
@@ -824,10 +841,57 @@ function RecentLoading() {
   </output>;
 }
 
+function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
+  const t = useLanguage();
+  const projects = useQuery(sidebarProjects(user));
+  const [byName, setByName] = useState(false);
+  const label = t(projectNavigation.title);
+  const items = projects.data?.projects ?? [];
+  const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
+  return <nav className={styles.recents} aria-label={label}>
+    <div className={styles.drawerHeading}>
+      <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>{label}</NavLink>
+      <Menu position="top-end">
+        <Menu.Target>
+          <UnstyledButton className={styles.drawerAction}
+            aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}>
+            <SettingsSlider width={16} height={16} aria-hidden />
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown className={styles.sidebarMenu}>
+          <Menu.Item rightSection={!byName && <CheckIcon size={16} />} onClick={() => setByName(false)}>
+            {t({ en: 'Default order', zh: '默认排序' })}
+          </Menu.Item>
+          <Menu.Item rightSection={byName && <CheckIcon size={16} />} onClick={() => setByName(true)}>
+            {t({ en: 'By name', zh: '按名称排列' })}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item component={Link} to="/projects" onClick={close}>
+            {t({ en: 'Manage projects', zh: '管理项目' })}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      <Link className={styles.drawerAction} to="/projects?create=1" onClick={close}
+        aria-label={t({ en: 'Create project', zh: '创建项目' })}><PlusIcon size={16} /></Link>
+    </div>
+    {projects.isPending && <div className="scSkeletonGroup" aria-busy="true"><span className="scSkeletonLine" /></div>}
+    {projects.isError && <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
+      {t({ en: 'Retry projects', zh: '重新加载项目' })}
+    </UnstyledButton>}
+    {ordered.map((project) => (
+      <NavLink key={project.id} className={styles.recentLink} to={`/projects/${encodeURIComponent(project.id)}`}
+        prefetch="intent" onClick={close}>
+        <ProjectsIcon size={16} /><span className={styles.recentTitle}>{project.name}</span>
+      </NavLink>
+    ))}
+  </nav>;
+}
+
 function RecentConversations({ user, close, mobile }: Readonly<{ user: string; close: () => void; mobile: boolean }>) {
   const t = useLanguage();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
+  const [recentLimit, setRecentLimit] = useState(10);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [filterOpen, filter] = useDisclosure(false);
   const [query, setQuery] = useState('');
@@ -859,18 +923,22 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       : names.get(key) || t({ en: 'Project', zh: '项目' });
   };
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort((left, right) => left.localeCompare(right));
-  const label = t({ en: 'Chats', zh: '聊天' });
+  const label = mobile ? t({ en: 'Recent', zh: '最近' }) : t({ en: 'Chats', zh: '聊天' });
+  const flatList = mobile && !byProject;
+  const moreLoaded = flatList && visible.length > recentLimit;
   return (
     <nav className={styles.recents} aria-label={label}>
-      <Group justify="space-between" gap="xs">
+      <Group justify="space-between" gap="xs" className={mobile ? styles.drawerHeading : undefined}>
         <p className={styles.sectionLabel}>{label}</p>
-        {user && <Group gap={2}>
+        {user && <Group gap={mobile ? 0 : 2}>
           {!mobile && <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
             aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
             onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
             <SearchIcon size={17} />
           </SdkButton>}
-          <ConversationListOptions user={user} organization={organization} organize={organize} />
+          <ConversationListOptions user={user} organization={organization} organize={organize} mobile={mobile} />
+          {mobile && <Link to="/" onClick={close} className={styles.drawerAction}
+            aria-label={t({ en: 'Start new chat', zh: '发起新对话' })}><NewChatIcon size={16} /></Link>}
         </Group>}
       </Group>
       {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
@@ -889,14 +957,14 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
         {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
       </SdkButton>}
-      {mobile ? (
-        visible.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)
+      {flatList ? (
+        visible.slice(0, recentLimit).map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile />)
       ) : groupOrder.map((group) => {
         const items = groups.get(group);
         if (!items?.length) return null;
         return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
           <p>{groupLabel(group)}</p>
-          {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} />)}
+          {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />)}
         </section>;
       })}
       {(tagFilter || needle) && !visible.length && (
@@ -906,10 +974,14 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
         <Button variant="subtle" color="gray" size="compact-sm" onClick={() => void sessions.refetch()}>
           {t({ en: 'Retry conversations', zh: '重新加载对话' })}
         </Button>
-      ) : sessions.hasNextPage && (
+      ) : (moreLoaded || sessions.hasNextPage) && (
         <Button variant="subtle" color="gray" size="compact-sm" loading={sessions.isFetchingNextPage}
-          onClick={() => void sessions.fetchNextPage()}>
-          {t({ en: 'More conversations', zh: '更多对话' })}
+          className={mobile ? styles.showMore : undefined}
+          onClick={() => {
+            if (flatList) setRecentLimit((limit) => limit + 10);
+            if (!moreLoaded) void sessions.fetchNextPage();
+          }}>
+          {mobile ? t({ en: 'Show more', zh: '展开显示' }) : t({ en: 'More conversations', zh: '更多对话' })}
         </Button>
       )}
     </nav>
@@ -920,7 +992,7 @@ function sessionHref(row: SessionRow) {
   return `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
 }
 
-function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: string; close: () => void }>) {
+function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; user: string; close: () => void; mobile: boolean }>) {
   const t = useLanguage();
   const clipboard = useClipboard({ timeout: 1600 });
   const client = useQueryClient();
@@ -1061,10 +1133,16 @@ function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: stri
     ) : (
       <NavLink ref={linkRef} to={href} prefetch="intent" onClick={close} className={styles.recentLink} title={baseTitle}
         onPointerEnter={prefetch} onPointerDown={prefetch} onFocus={prefetch}>
-        {row.pinned && <PinIcon size={12} className={styles.pinMark} />}
+        {!mobile && row.pinned && <PinIcon size={12} className={styles.pinMark} />}
         <span key={baseTitle} className={styles.recentTitle}>{baseTitle}</span>
+        {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
       </NavLink>
     )}
+    {mobile && !renaming && <UnstyledButton className={styles.drawerAction}
+      aria-label={row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
+      aria-pressed={Boolean(row.pinned)} disabled={pin.isPending} onClick={() => pin.mutate()}>
+      {row.pinned ? <PinFilled width={15} height={15} aria-hidden /> : <PinIcon size={15} />}
+    </UnstyledButton>}
     <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
       <Menu.Target>
         <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
@@ -1073,7 +1151,7 @@ function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: stri
           <EllipsisIcon size={16} />
         </SdkButton>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={mobile ? styles.sidebarMenu : undefined}>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
           setTitle(row.title || row.topic || '');
           rename.reset();
@@ -1082,7 +1160,7 @@ function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: stri
         }}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} onClick={() => pin.mutate()}>
+        <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} disabled={pin.isPending} onClick={() => pin.mutate()}>
           {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
         </Menu.Item>
         <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => {
@@ -1149,28 +1227,26 @@ function RecentLink({ row, user, close }: Readonly<{ row: SessionRow; user: stri
   </div>;
 }
 
-function AccountTriggerContent({ account, name, avatarOnly }: Readonly<{
+function AccountTriggerContent({ account, name, mobile }: Readonly<{
   account: Account | null | undefined;
   name: string;
-  avatarOnly: boolean;
+  mobile: boolean;
 }>) {
-  const avatarSize = avatarOnly ? 24 : 28;
-  const accountIconSize = avatarOnly ? 20 : undefined;
-  let avatar = <AccountIcon size={accountIconSize} />;
-  if (account) avatar = <ProfileAvatar name={name} size={avatarSize} />;
-  if (avatarOnly) return avatar;
+  const words = name.trim().split(/\s+/);
+  const initials = mobile && words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
   return <>
-    {avatar}
+    {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 28} /> : <AccountIcon />}
     <span className={styles.accountIdentity}>
       <strong>{name}</strong>
+      {mobile && account?.tier && <span>{account.tier}</span>}
     </span>
-    <ChevronDownIcon className={styles.accountChevron} size={12} />
+    {!mobile && <ChevronDownIcon className={styles.accountChevron} size={12} />}
   </>;
 }
 
-function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: Readonly<{
+function AccountMenu({ account, close, settingsLinkState, mobile = false }: Readonly<{
   account: Account | null | undefined; close: () => void; settingsLinkState: { settingsFrom: string };
-  avatarOnly?: boolean;
+  mobile?: boolean;
 }>) {
   const t = useLanguage();
   const client = useQueryClient();
@@ -1199,8 +1275,8 @@ function AccountMenu({ account, close, settingsLinkState, avatarOnly = false }: 
     <Menu opened={opened} onChange={setOpened} position="top-start"
       width={224} offset={8} withinPortal={false}>
       <Menu.Target>
-        <UnstyledButton className={avatarOnly ? styles.avatarTrigger : styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
-          <AccountTriggerContent account={account} name={name} avatarOnly={avatarOnly} />
+        <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
+          <AccountTriggerContent account={account} name={name} mobile={mobile} />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown className={styles.sidebarMenu}>

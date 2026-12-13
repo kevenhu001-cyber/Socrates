@@ -291,7 +291,8 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
   // A small continuous pull toward each notch, without slowing pointer updates.
   const displayedEffort = scrub === null ? index
     : Math.round((scrub - 0.09 * Math.sin(2 * Math.PI * scrub)) * 100) / 100;
-  const label = t(reasoningLevels[Math.round(displayedEffort)]!.label);
+  const effort = reasoningLevels[Math.round(displayedEffort)]!;
+  const label = mobile ? effort.label.en : t(effort.label);
   function commitEffort(value: number) {
     const next = Math.max(0, Math.min(maxEffort, Math.round(value)));
     setScrub(null);
@@ -336,18 +337,18 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
     }
   }
   return <Popover opened={opened} onChange={toggle} onDismiss={() => toggle(false)}
-    position={mobile ? 'top-end' : 'bottom-end'} width={mobile ? 264 : 255} offset={mobile ? 10 : 8}
+    position={mobile ? 'top-end' : 'bottom-end'} width={255} offset={mobile ? 4 : 8}
     floatingStrategy="fixed" trapFocus closeOnEscape={false}
     middlewares={{ shift: { padding: mobile ? 16 : 8 }, flip: { crossAxis: false, padding: 8 }, size: { padding: 8 } }}
     styles={{ dropdown: {
-      backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))',
-      borderColor: 'var(--sc-line-soft)', boxShadow: '0 6px 16px rgb(0 0 0 / 12%)',
+      backgroundColor: 'var(--picker-surface, var(--sc-desktop-menu, var(--sc-float)))',
+      borderColor: 'var(--picker-edge, var(--sc-line-soft))', boxShadow: '0 6px 16px rgb(0 0 0 / 12%)',
     } }}>
     <Popover.Target>
       {mobile
         ? <UnstyledButton ref={trigger} type="button" className={styles.mobileSettingsTrigger} aria-label={`${effortLabel}: ${label}`}
             onClick={() => toggle(!opened)}>
-            <span><span className={styles.mobileSettingsValue}>{label}</span><ChevronDownIcon size={14} /></span>
+            <span><span className={styles.mobileSettingsValue}>{opened ? effortLabel : label}</span></span>
           </UnstyledButton>
         : <UnstyledButton ref={trigger} type="button" className={styles.effortButton}
             aria-label={`${effortLabel}: ${label}`} onClick={() => toggle(!opened)}>
@@ -370,7 +371,7 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       closeToTrigger();
-    }} className={styles.modelSettingsPanel} data-composer-popup data-mobile={mobile || undefined}>
+    }} className={styles.modelSettingsPanel} data-composer-popup data-mobile={mobile || undefined} data-effort={mobile && !choosing || undefined}>
       {choosing ? <>
         {mobile && <UnstyledButton autoFocus={models.length <= 4} className={styles.pickerStep} onClick={() => { setQuery(''); setChoosing(false); }}>
           <ChevronLeftIcon size={14} aria-hidden />{effortLabel} · {label}
@@ -399,17 +400,18 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
         <section className={styles.modelSettingsSection} aria-label={effortLabel}>
           <UnstyledButton autoFocus className={styles.pickerStep} aria-label={model ? modelLabel + ' · ' + currentName : modelLabel}
             title={currentName} onClick={() => setChoosing(true)}>
-            <span>{currentName}</span><ChevronRightIcon size={14} aria-hidden />
+            <span>{mobile ? label : currentName}</span><ChevronRightIcon size={mobile ? 12 : 14} aria-hidden />
           </UnstyledButton>
-          <div className={styles.modelSettingsHeader}>
+          {!mobile && <div className={styles.modelSettingsHeader}>
             <span className={styles.modelSettingsLabel}>{effortLabel}</span>
             <span>{label}</span>
-          </div>
+          </div>}
           <div onKeyDownCapture={handleEffortKey} onPointerCancel={() => setScrub(null)}>
             <Slider className={styles.effortSlider} min={0} max={maxEffort} step={0.01}
               value={displayedEffort} onChange={setScrub} onChangeEnd={commitEffort}
               marks={reasoningLevels.map((_, value) => ({ value }))}
-              color="var(--sc-desktop-subtle, var(--sc-dimmed))" size={6} thumbSize={16} thumbLabel={effortLabel}
+              color={mobile ? 'var(--picker-blue)' : 'var(--sc-desktop-subtle, var(--sc-dimmed))'}
+              size={mobile ? 12 : 6} thumbSize={mobile ? 32 : 16} thumbLabel={effortLabel}
               label={null}
               thumbValueText={(value) => t(reasoningLevels[Math.round(value)]!.label)} />
           </div>
