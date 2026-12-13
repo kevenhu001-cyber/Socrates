@@ -1,12 +1,15 @@
 # Socrates Studio
 
 The Library's Studio templates create private artifact records through the existing
-artifact API. The two structured formats are `studio-checklist` and `studio-slides`.
+artifact API. The structured formats are `studio-checklist`, `studio-slides` and `studio-writing`.
 Keep starter content in `starterTemplates.ts` and editor state in `studioTypes.ts`.
 Never load or execute template scripts from a remote repository at runtime.
 
 ## Supported workflows
 
+- Writing: start blank or save an editable copy from a Write response. Select
+  a passage to polish or shorten it with the selected model. Changes require
+  explicit acceptance. Export downloads the current Markdown, not the Studio JSON.
 - Checklists: edit plain-text groups and tasks, toggle completion, and export GFM
   task-list Markdown. Completion is saved as data, not inferred from formatting.
 - Slides: edit the structure, layouts, one local image per slide, and speaker notes;

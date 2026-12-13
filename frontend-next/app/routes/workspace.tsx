@@ -167,11 +167,18 @@ function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonl
   openSearch: () => void;
 }>) {
   const t = useLanguage();
-  if (account.isPending) return null;
-  if (account.error) {
-    return <Center h="100%" p="md"><Alert color="red" title={t({ en: 'Could not load account', zh: '无法加载账户' })}>
-      <Stack><Text>{account.error.message}</Text><Button onClick={() => void account.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button></Stack>
-    </Alert></Center>;
+  // Only the first attempt has the boot veil. Keep retries in the pane and
+  // don't unmount an open workspace when a background refresh times out.
+  if (account.isPending && !account.isFetched) return null;
+  if (account.isPending || account.isLoadingError) {
+    return <Center h="100%" p="md"><Stack align="center" gap="md">
+      <Text role="status" ta="center">{account.isPending
+        ? t({ en: 'Reconnecting…', zh: '正在重新连接…' })
+        : t({ en: 'Couldn’t open your workspace.', zh: '暂时无法打开工作区。' })}</Text>
+      <SdkButton color="primary" size="2xl" loading={account.isPending} onClick={() => void account.refetch()}>
+        {t({ en: 'Retry', zh: '重试' })}
+      </SdkButton>
+    </Stack></Center>;
   }
   return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
 }

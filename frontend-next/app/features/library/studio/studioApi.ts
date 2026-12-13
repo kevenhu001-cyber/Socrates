@@ -16,6 +16,9 @@ export function parseStudioArtifact(row: Pick<ArtifactItem, 'source' | 'type' | 
   let doc: unknown;
   try { doc = JSON.parse(row.source); } catch { return null; }
   if (!obj(doc) || !str(doc.title)) return null;
+  if (row.type === STUDIO_TYPES.writing && doc.kind === 'writing' && str(doc.body)) {
+    return { kind: 'writing', title: row.title || doc.title, body: doc.body };
+  }
   if (row.type === STUDIO_TYPES.checklist && doc.kind === 'checklist' && Array.isArray(doc.sections)
     && (doc.subtitle === undefined || str(doc.subtitle))
     && doc.sections.every((s: unknown) => obj(s) && str(s.id) && str(s.title) && Array.isArray(s.items)

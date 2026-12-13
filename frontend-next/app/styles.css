@@ -14,6 +14,20 @@ svg.lucide {
     var(--sc-soft) 75%);
   --sc-loading-delay: 160ms;
 }
+
+/* Delay just the escape hatch, never the page. Visibility keeps it out of
+   the tab order on a healthy boot, even with reduced motion enabled. */
+.bootReload {
+  position: fixed;
+  top: calc(50dvh + 1.75rem);
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  color: var(--sc-text);
+  font-size: 0.875rem;
+  animation: sc-boot-reload 0s 12s backwards;
+}
+@keyframes sc-boot-reload { from { visibility: hidden; } }
+
 .scSkeletonLine {
   display: block;
   border-radius: 999px;

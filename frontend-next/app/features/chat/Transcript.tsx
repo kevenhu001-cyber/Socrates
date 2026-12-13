@@ -14,7 +14,7 @@ import {
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
   WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
-import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import { formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
@@ -27,6 +27,7 @@ import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
+import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
 import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
@@ -46,6 +47,7 @@ const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize:
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
+const WritingCard = lazy(() => import('./WritingCard'));
 const RichBlock = lazy(() => import('./RichBlock'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
@@ -293,19 +295,25 @@ function ToolCardSkeleton({ label, chart = false, compact = false, waiting = fal
 }
 
 // Only model-provided public summaries belong in the timeline.
-type PublicStep = { notes: string[]; seconds?: number };
+type PublicStep = { notes: string[]; startedAt?: number; endedAt?: number; durationMs?: number };
 const StepContext = createContext(new Map<string, PublicStep>());
 
 function collectPublicSteps(message: StoredMessage, steps: Map<string, PublicStep>) {
+  // Replayed tool records can retain their timing even without a full timeline.
+  for (const call of message.toolCalls ?? []) {
+    if (call && typeof call === 'object' && 'durationMs' in call && typeof call.durationMs === 'number') {
+      steps.set(JSON.stringify([messageId(message), toolId(call)]), { notes: [], durationMs: call.durationMs });
+    }
+  }
   let pending: string[] = [];
   for (const entry of message.turnRuntime?.activities ?? []) {
     if (entry.kind === 'reasoning_summary' && entry.text?.trim()) pending.push(entry.text.trim());
     if (entry.kind === 'tool' && entry.toolCallId) {
       const { startedAt, endedAt } = entry;
-      const duration = typeof startedAt === 'number' && typeof endedAt === 'number' ? endedAt - startedAt : 0;
-      const seconds = Number.isFinite(duration) && duration >= 1000 ? Math.round(duration / 1000) : undefined;
       const key = JSON.stringify([messageId(message), entry.toolCallId]);
-      if (pending.length || seconds) steps.set(key, { notes: pending, seconds });
+      const durationMs = startedAt != null && endedAt != null && endedAt > startedAt
+        ? endedAt - startedAt : steps.get(key)?.durationMs;
+      steps.set(key, { notes: pending, startedAt, endedAt, durationMs });
       pending = [];
     }
   }
@@ -323,15 +331,13 @@ function publicSteps(messages?: StoredMessage[]) {
 function StepNotes({ step, running }: Readonly<{ step: string; running?: boolean }>) {
   const notes = useContext(StepContext).get(step)?.notes;
   if (!notes?.length) return null;
-  return <div className={styles.stepNotes} data-running={running}>{notes.map((note) => <p key={note}>{note}</p>)}</div>;
+  const visible = running ? notes.slice(-1) : notes;
+  return <div className={styles.stepNotes} data-running={running}>{visible.map((note, i) => <p key={i}>{note}</p>)}</div>;
 }
 
 function Tool(props: ToolCallMessagePartProps) {
-  const id = useAuiState((state) => state.message.id);
-  return <>
-    <StepNotes step={JSON.stringify([id, props.toolCallId])} />
-    <ToolRow {...props} />
-  </>;
+  if (isSearchTool(props.toolName)) return <SearchActivity toolCallId={props.toolCallId} />;
+  return <ToolRow {...props} />;
 }
 
 type Translate = ReturnType<typeof useLanguage>;
@@ -385,33 +391,102 @@ function toolCaption(isError: boolean | undefined, stopped: boolean, t: Translat
   return '';
 }
 
-function rawToolOutput({ nodes, visualization, execution, showDetails, result, searching, isError }: Readonly<{
+function rawToolOutput({ nodes, visualization, execution, showDetails, result }: Readonly<{
   nodes: unknown[] | undefined;
   visualization: unknown;
   execution: ExecutionResult | undefined;
   showDetails: boolean;
   result: unknown;
-  searching: boolean;
-  isError: boolean | undefined;
 }>) {
-  const hidden = nodes || visualization || execution || !showDetails || result === undefined;
-  if (hidden || (searching && (!isError || typeof result !== 'string'))) return '';
+  if (nodes || visualization || execution || !showDetails || result == null) return '';
   if (typeof result === 'string') return result;
   return JSON.stringify(result, null, 2);
 }
 
-function searchStatusLabel({ isError, stopped, running, count, t }: Readonly<{
-  isError: boolean | undefined;
-  stopped: boolean;
-  running: boolean;
-  count: number;
-  t: Translate;
-}>) {
-  if (isError) return t({ en: 'Search failed', zh: '搜索失败' });
-  if (stopped) return t({ en: 'Search stopped', zh: '搜索已停止' });
-  if (running) return t({ en: 'Searching the web', zh: '正在搜索网页' });
-  if (count) return t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` });
-  return t({ en: 'Search finished', zh: '搜索完成' });
+function elapsedLabel(ms: number | undefined, t: Translate) {
+  if (!ms || ms < 0) return '';
+  const time = formatDurationMs(ms);
+  return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
+}
+
+// Adjacent requests may run concurrently. Show their wall-clock span, not a
+// sum or the duration of the entire answer. No complete ranges, no estimate.
+function searchDuration(steps: (PublicStep | undefined)[]) {
+  if (steps.length === 1) return steps[0]?.durationMs;
+  let start = Infinity;
+  let end = -Infinity;
+  for (const step of steps) {
+    if (step?.startedAt == null || step.endedAt == null || step.endedAt < step.startedAt) return;
+    start = Math.min(start, step.startedAt);
+    end = Math.max(end, step.endedAt);
+  }
+  return end - start;
+}
+
+function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+  const t = useLanguage();
+  const steps = useContext(StepContext);
+  const { id, content, status } = useAuiState((state) => state.message);
+  const [expanded, setExpanded] = useState(false);
+
+  // Keep the first disclosure mounted as the run grows. Text, figures and
+  // other tools always break a run, preserving the order of the answer.
+  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+  const previous = content[first - 1];
+  if (first < 0 || (previous?.type === 'tool-call' && isSearchTool(previous.toolName))) return null;
+  const searches = [];
+  for (let i = first; i < content.length; i++) {
+    const part = content[i];
+    if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) break;
+    const step = JSON.stringify([id, part.toolCallId]);
+    const input = inputOf(part.args);
+    searches.push({
+      step, timing: steps.get(step), sources: searchSources(part.result),
+      query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
+        || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
+      running: toolIsRunning(part.result, part.isError, status?.type),
+      stopped: toolStopped(part.result, part.isError, status?.type),
+      failed: part.isError,
+      error: part.isError && typeof part.result === 'string' ? part.result : '',
+    });
+  }
+  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
+  const pending = searches.filter((search) => search.running).length;
+  const failed = searches.some((search) => search.failed);
+  const stopped = searches.some((search) => search.stopped);
+  const count = sites.length;
+  let title = t({ en: 'Search finished', zh: '搜索完成' });
+  let caption = elapsedLabel(searchDuration(searches.map((search) => search.timing)), t);
+  if (pending) {
+    title = t({ en: 'Searching the web', zh: '正在搜索网页' });
+    caption = searches.length > 1 ? (searches.length - pending) + '/' + searches.length : '';
+  } else if (count) {
+    title = t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` });
+    if (failed || stopped) caption = t({ en: 'Partial results', zh: '部分结果' });
+  } else if (failed) title = t({ en: 'Search failed', zh: '搜索失败' });
+  else if (stopped) title = t({ en: 'Search stopped', zh: '搜索已停止' });
+
+  return <details className={styles.activity} data-running={pending > 0 || undefined} data-error={(!pending && failed) || undefined}
+    onToggle={(event) => setExpanded(event.currentTarget.open)}>
+    <ToolSummary isError={failed && !count && !pending} running={pending > 0} sites={sites} Glyph={GlobeIcon}
+      title={title} caption={caption} />
+    {expanded && <div className={styles.activityBody}>
+      {searches.map((search) => <div key={search.step} className={styles.searchStep}>
+        <StepNotes step={search.step} />
+        <div className={styles.searchQuery}>
+          <span>{search.query}</span>
+          {searches.length > 1 && <span className={styles.toolStatus}>{elapsedLabel(search.timing?.durationMs, t)}</span>}
+        </div>
+        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles />}
+        {search.running && <ToolCardSkeleton waiting compact label={title} />}
+        {(search.failed || search.stopped) && <Text size="sm" className={search.failed ? styles.searchError : undefined}>
+          {search.error || toolCaption(search.failed, search.stopped, t)}
+        </Text>}
+        {!search.running && !search.failed && !search.stopped && !search.sources.length
+          && <Text size="sm" c="dimmed">{t({ en: 'No source links available.', zh: '暂无可查看的来源。' })}</Text>}
+      </div>)}
+    </div>}
+  </details>;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -447,42 +522,38 @@ function ToolDrawing({ input, visualization, running }: Readonly<{
   </Suspense>;
 }
 
-function ToolSummaryIcon({ isError, running, mark, sites, markUrl, Glyph }: Readonly<{
+function ToolSummaryIcon({ isError, running, sites, markUrl, Glyph }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
-  mark: LinkedSource | undefined;
-  sites: LinkedSource[];
-  markUrl: string | undefined;
+  sites?: LinkedSource[];
+  markUrl?: string;
   Glyph: UiIcon;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (!running && mark) {
+  if (!running && sites?.length) {
     return <span className={styles.siteStack}>{sites.slice(0, 3).map((site) => <SiteMark key={site.host} source={site} />)}</span>;
   }
   if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
   return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
 
-function ToolSummary({ isError, running, mark, sites, markUrl, Glyph, searching, searchLabel, title, target, caption }: Readonly<{
+function ToolSummary({ isError, running, sites, markUrl, Glyph, title, target, caption }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
-  mark: LinkedSource | undefined;
-  sites: LinkedSource[];
-  markUrl: string | undefined;
+  sites?: LinkedSource[];
+  markUrl?: string;
   Glyph: UiIcon;
-  searching: boolean;
-  searchLabel: string;
   title: string;
-  target: string;
+  target?: string;
   caption: string;
 }>) {
-  return <summary className={styles.activityToggle}>
-    <ToolSummaryIcon isError={isError} running={running} mark={mark} sites={sites} markUrl={markUrl} Glyph={Glyph} />
-    <span className={styles.toolLabel} aria-live={running ? 'polite' : undefined}>
-      {searching ? searchLabel : title}
-      {!searching && target ? <span title={target} className={styles.toolTarget}>{target}</span> : ''}
+  return <summary className={styles.activityToggle} aria-live="polite" aria-atomic="true">
+    <ToolSummaryIcon isError={isError} running={running} sites={sites} markUrl={markUrl} Glyph={Glyph} />
+    <span className={styles.toolLabel}>
+      {title}
+      {target && <span title={target} className={styles.toolTarget}>{target}</span>}
     </span>
-    {caption && !searching && <output className={styles.toolStatus}>{caption}</output>}
+    {caption && <span className={styles.toolStatus}>{caption}</span>}
     <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
   </summary>;
 }
@@ -545,56 +616,37 @@ function ToolTextDetails({ showArgs, codeText, argsJson, execution, showOutput, 
   </>;
 }
 
-function ToolEmptyDetail({ showArgs, showOutput, sources, nodes, visualization, knowledgeMapUpdate, execution, running, searching, t }: Readonly<{
-  showArgs: boolean;
-  showOutput: boolean;
-  sources: LinkedSource[];
-  nodes: unknown[] | undefined;
-  visualization: unknown;
-  knowledgeMapUpdate: boolean;
-  execution: ExecutionResult | undefined;
-  running: boolean;
-  searching: boolean;
-  t: Translate;
-}>) {
-  const hasContent = showArgs || showOutput || sources.length > 0 || Boolean(nodes) || Boolean(visualization)
-    || knowledgeMapUpdate || Boolean(execution?.message);
-  if (hasContent) return null;
-  if (running) return <ToolCardSkeleton waiting compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />;
-  return <Text size="sm" c="dimmed">
-    {searching ? t({ en: 'No source links available.', zh: '暂无可查看的来源。' })
-      : t({ en: 'No further details.', zh: '没有更多详情。' })}
-  </Text>;
-}
-
-function ToolDetails({ open, nodes, toolRecords, visualization, knowledgeMapUpdate, isError, stopped, running, sources,
-  showArgs, codeText, argsJson, execution, showOutput, output, searching, t }: Readonly<{
+function ToolDetails({ open, step, nodes, toolRecords, visualization, knowledgeMapUpdate, isError, stopped, running,
+  codeText, argsJson, execution, output, t }: Readonly<{
   open: boolean;
+  step: string;
   nodes: unknown[] | undefined;
   toolRecords: unknown[];
-  visualization: NonNullable<ReturnType<typeof visualizationOf>> | null;
+  visualization: VisualizationData | null;
   knowledgeMapUpdate: boolean;
   isError: boolean | undefined;
   stopped: boolean;
   running: boolean;
-  sources: LinkedSource[];
-  showArgs: boolean;
   codeText: string;
   argsJson: string;
   execution: ExecutionResult | undefined;
-  showOutput: boolean;
   output: string;
-  searching: boolean;
   t: Translate;
 }>) {
+  // A committed surface is its own result; do not repeat its JSON envelope.
+  const plain = !nodes && !visualization && !knowledgeMapUpdate;
+  const showArgs = plain && Boolean(codeText || argsJson);
+  const showOutput = plain && Boolean(execution?.text || output);
+  const empty = plain && !showArgs && !showOutput && !execution?.message;
   return <div className={styles.toolBody} inert={!open}>
+    <StepNotes step={step} />
     <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
     {knowledgeMapUpdate && <KnowledgeMapNote isError={isError} stopped={stopped} running={running} />}
-    {sources.length > 0 && <SourceList sources={sources} />}
     <ToolTextDetails showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution}
       showOutput={showOutput} output={output} />
-    <ToolEmptyDetail showArgs={showArgs} showOutput={showOutput} sources={sources} nodes={nodes} visualization={visualization}
-      knowledgeMapUpdate={knowledgeMapUpdate} execution={execution} running={running} searching={searching} t={t} />
+    {empty && (running
+      ? <ToolCardSkeleton waiting compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />
+      : <Text size="sm" c="dimmed">{t({ en: 'No further details.', zh: '没有更多详情。' })}</Text>)}
   </div>;
 }
 
@@ -603,49 +655,6 @@ type VisualizationData = NonNullable<ReturnType<typeof visualizationOf>>;
 function staticSvgVisualization(visualization: VisualizationData | null, stopped: boolean): VisualizationData | null {
   if (stopped || visualization?.template !== 'svg_illustration') return null;
   return isStaticDrawing(visualization.payload.source) ? visualization : null;
-}
-
-function toolTarget({ knowledgeMapUpdate, visualTool, toolName, input, previewTarget }: Readonly<{
-  knowledgeMapUpdate: boolean;
-  visualTool: boolean;
-  toolName: string;
-  input: Record<string, JsonValue> | undefined;
-  previewTarget: string;
-}>) {
-  if (knowledgeMapUpdate || visualTool) return '';
-  return toolTargetOf(toolName, input) || previewTarget;
-}
-
-function shouldShowToolArgs({ codeText, argsJson, nodes, visualization, knowledgeMapUpdate, visualTool, running, searching, target, sources }: Readonly<{
-  codeText: string;
-  argsJson: string;
-  nodes: unknown[] | undefined;
-  visualization: unknown;
-  knowledgeMapUpdate: boolean;
-  visualTool: boolean;
-  running: boolean;
-  searching: boolean;
-  target: string;
-  sources: LinkedSource[];
-}>) {
-  if (!codeText && !argsJson) return false;
-  if (nodes || visualization || knowledgeMapUpdate) return false;
-  if (visualTool && running) return false;
-  return !searching || (!target && !sources.length);
-}
-
-function shouldShowToolOutput({ execution, output, searching, isError, nodes, visualization, knowledgeMapUpdate }: Readonly<{
-  execution: ExecutionResult | undefined;
-  output: string;
-  searching: boolean;
-  isError: boolean | undefined;
-  nodes: unknown[] | undefined;
-  visualization: unknown;
-  knowledgeMapUpdate: boolean;
-}>) {
-  if (!execution?.text && !output) return false;
-  if (searching && !isError) return false;
-  return !nodes && !visualization && !knowledgeMapUpdate;
 }
 
 function executionForTool(toolName: string, result: unknown) {
@@ -662,33 +671,6 @@ function toolIsRunning(result: unknown, isError: boolean | undefined, phase: str
 
 function toolStopped(result: unknown, isError: boolean | undefined, phase: string | undefined) {
   return !isError && result === undefined && phase === 'incomplete';
-}
-
-function defaultToolOpen(nodes: unknown[] | undefined, visualization: VisualizationData | null) {
-  return Boolean(nodes?.length || visualization);
-}
-
-function effectiveToolOpen(openOverride: boolean | undefined, defaultOpen: boolean) {
-  return openOverride ?? defaultOpen;
-}
-
-function detailsAreShown(open: boolean, openedOnce: boolean) {
-  return open || openedOnce;
-}
-
-function searchSourcesForTool(searching: boolean, result: unknown) {
-  if (!searching) return [];
-  return searchSources(result);
-}
-
-function previewTargetText(preview: string) {
-  return preview.startsWith('{') ? '' : preview;
-}
-
-function toolArgsJson(showDetails: boolean, nodes: unknown[] | undefined, visualization: VisualizationData | null,
-  input: Record<string, JsonValue> | undefined, argsText: string | undefined) {
-  if (!showDetails || nodes || visualization) return '';
-  return prettyArgs(input, argsText);
 }
 
 function codeTextForTool(toolName: string, input: Record<string, JsonValue> | undefined) {
@@ -713,7 +695,9 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
   const currentMessageId = useAuiState((state) => state.message.id);
-  const seconds = useContext(StepContext).get(JSON.stringify([currentMessageId, toolCallId]))?.seconds;
+  const step = JSON.stringify([currentMessageId, toolCallId]);
+  const durationMs = useContext(StepContext).get(step)?.durationMs;
+  const notes = <StepNotes step={step} />;
   const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? emptyToolRecords;
   const execution = executionForTool(toolName, result);
   const input = inputOf(args);
@@ -722,76 +706,59 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const phase = useAuiState((state) => state.message.status?.type);
   const running = toolIsRunning(result, isError, phase);
   const stopped = toolStopped(result, isError, phase);
-  const searching = isSearchTool(toolName);
-  const sources = searchSourcesForTool(searching, result);
-  // Late tool output opens by default, but never overrides the reader's choice.
+  // Late visual output opens by default, but never overrides the reader's choice.
   const [openOverride, setOpenOverride] = useState<boolean>();
-  const previewSources = phase === 'running' && sources.length > 0;
-  const open = effectiveToolOpen(openOverride, previewSources || defaultToolOpen(nodes, visualization));
+  const open = openOverride ?? Boolean(nodes?.length || visualization);
   const [openedOnce, setOpenedOnce] = useState(open);
-  const showDetails = detailsAreShown(open, openedOnce);
+  const showDetails = open || openedOnce;
   const site = ownsConversation && toolName === 'create_site' && !running && !isError && !stopped ? siteArtifact(result) : null;
-  if (site) return <SiteResult site={site} />;
+  if (site) return <>{notes}<SiteResult site={site} /></>;
   /* A visualization still streaming shows its drawing as it grows instead of
      a skeleton; the committed card takes over as soon as its surface commits. */
-  if (streamingSurface && running && visualTool && nodes?.length) return <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
+  if (streamingSurface && running && visualTool && nodes?.length) return <>{notes}<StreamingToolPreview nodes={nodes} toolRecords={toolRecords} /></>;
   // Keep static SVG in the same responsive, scriptless frame after streaming.
   // Rich embeds retain the dedicated visualization renderer.
   const staticSvg = staticSvgVisualization(visualization, stopped);
   const streamingDrawing = typeof input?.drawing === 'string';
   if (staticSvg || (running && visualTool && streamingDrawing)) {
-    return <ToolDrawing input={input} visualization={staticSvg} running={running} />;
+    return <>{notes}<ToolDrawing input={input} visualization={staticSvg} running={running} /></>;
   }
 
   // A single visual is part of the answer at its text offset. Keep the
   // disclosure for mixed tool output and for stopped or failed calls.
   if (visualTool && !isError && !stopped && (visualization || (nodes?.length === 1 && nodesHaveChart(nodes)))) {
-    return <div className={styles.inlineResult}>
+    return <>{notes}<div className={styles.inlineResult}>
       <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
-    </div>;
+    </div></>;
   }
 
   const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
   const title = toolTitle({ knowledgeMapUpdate, isError, running, descriptiveName, toolName, t });
-  const web = searching || toolName === 'web_fetch';
-  const sites = uniqueHosts(sources);
-  /* The shared target rules cover search/fetch/file tools; the rest fall back
-     to the same one-line input preview the legacy card shows, so a code row
-     says what it ran instead of only "Run code". A name with no preview rule
-     serialises its arguments instead, and that is a document, not a header. */
-  const preview = toolInputPreview(toolName, input);
-  const previewTarget = previewTargetText(preview);
-  const target = toolTarget({ knowledgeMapUpdate, visualTool, toolName, input, previewTarget });
+  // Results belong in the headline, not the first line of a script or raw JSON.
+  const fileCount = execution?.artifacts.length ?? 0;
+  let target = '';
+  if (toolName === 'code_interpreter') {
+    if (fileCount) target = t({ en: `· ${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `· ${fileCount} 个文件` });
+  } else if (!visualTool && !knowledgeMapUpdate) {
+    const preview = toolInputPreview(toolName, input);
+    target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
+  }
   const markUrl = toolMark(toolName);
-  const Glyph = glyphForTool(toolName, web, visualTool);
-  const caption = toolCaption(isError, stopped, t)
-    || (seconds && !running ? t({ en: seconds + 's', zh: seconds + ' 秒' }) : '');
-  const argsJson = toolArgsJson(showDetails, nodes, visualization, input, argsText);
-  const output = rawToolOutput({ nodes, visualization, execution, showDetails, result, searching, isError });
-  /* A web row reports the sites it leaned on, not the verb again; the count
-     is the headline once the search settles. */
-  const searchLabel = searchStatusLabel({ isError, stopped, running, count: sites.length, t });
-  const mark = sites[0];
-  /* A code row shows the code that ran, not the JSON envelope around it:
-     the escaped `\"code\": \"…\\n…\"` dump is the one detail nobody can read.
-     Other tools keep their arguments as plain mono text. A search row's
-     links are its detail; the raw result JSON adds nothing a reader can use,
-     so it stays out of the expanded sheet. A committed surface is its own
-     detail: the node document in `args` would repeat the rendered panel
-     verbatim. A visualization's payload is likewise the chart. */
+  const Glyph = glyphForTool(toolName, toolName === 'web_fetch', visualTool);
+  const caption = toolCaption(isError, stopped, t) || (running ? '' : elapsedLabel(durationMs, t));
   const codeText = codeTextForTool(toolName, input);
-  const showArgs = shouldShowToolArgs({ codeText, argsJson, nodes, visualization, knowledgeMapUpdate, visualTool, running, searching, target, sources });
-  const showOutput = shouldShowToolOutput({ execution, output, searching, isError, nodes, visualization, knowledgeMapUpdate });
+  const argsJson = showDetails && !codeText && !nodes && !visualization && !(visualTool && running)
+    ? prettyArgs(input, argsText) : '';
+  const output = rawToolOutput({ nodes, visualization, execution, showDetails, result });
   return (
     <details className={styles.activity} open={open} data-error={isError || undefined} data-running={booleanData(running)} data-visual-tool={booleanData(visualTool)}
       onToggle={(event) => updateToolOpen(event, open, setOpenOverride, setOpenedOnce)}>
-      <ToolSummary isError={isError} running={running} mark={mark} sites={sites} markUrl={markUrl} Glyph={Glyph}
-        searching={searching} searchLabel={searchLabel} title={title} target={target} caption={caption} />
-      {showDetails && <ToolDetails open={open} nodes={nodes} toolRecords={toolRecords} visualization={visualization}
-        knowledgeMapUpdate={knowledgeMapUpdate} isError={isError} stopped={stopped} running={running} sources={sources}
-        showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution} showOutput={showOutput}
-        output={output} searching={searching} t={t} />}
+      <ToolSummary isError={isError} running={running} markUrl={markUrl} Glyph={Glyph}
+        title={title} target={target} caption={caption} />
+      {showDetails && <ToolDetails open={open} step={step} nodes={nodes} toolRecords={toolRecords} visualization={visualization}
+        knowledgeMapUpdate={knowledgeMapUpdate} isError={isError} stopped={stopped} running={running}
+        codeText={codeText} argsJson={argsJson} execution={execution} output={output} t={t} />}
     </details>
   );
 }
@@ -1095,6 +1062,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const t = useLanguage();
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
+  const completed = useAuiState((state) => state.message.status?.type === 'complete');
   /* First message of the thread, or the first turn after an hour of quiet —
      mirroring the phone client's centered group stamps. */
   const divider = useAuiState((state) => {
@@ -1144,6 +1112,8 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         </div>}
       </div>}
       {role === 'assistant' && <ResponseSources />}
+      {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) &&
+        <Suspense fallback={null}><WritingCard key={id} text={text} /></Suspense>}
       {!readOnly && role === 'assistant' && !running && text && /^research-[0-9a-f-]{36}$/i.test(id)
         && <ResearchReportActions text={text} />}
       {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}

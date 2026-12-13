@@ -647,7 +647,7 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         return send(res, 200, { artifacts, nextCursor: null });
       }
       if (method === 'POST') return void readJson(req).then(({ type, title, source, language }) => {
-        if (!['studio-checklist', 'studio-slides'].includes(type) || typeof source !== 'string') return send(res, 400, { error: 'Invalid studio document' });
+        if (!['studio-checklist', 'studio-slides', 'studio-writing'].includes(type) || typeof source !== 'string') return send(res, 400, { error: 'Invalid studio document' });
         const id = crypto.randomUUID();
         const now = new Date().toISOString();
         const row = { id, type, title, source, language, visibility: 'private', version: 1, createdAt: now, updatedAt: now };
