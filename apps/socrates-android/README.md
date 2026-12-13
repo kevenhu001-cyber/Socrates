@@ -12,7 +12,7 @@
 
 ## 已实现功能
 
-- 全屏自定义登录交接 UI，通过 Chrome 固定打开 `https://app.topodrive.top`，登录、注册和找回密码均在网页完成。网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码及 HTTPS Android App Links 返回原生，换取独立 bearer/refresh 凭据并更新登录界面。没有原生凭据输入框、WebView 登录或隐式其他浏览器回退；Chrome 不可用、交接过期或系统禁止时显示错误。发布前必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
+- 全屏应用内浏览器登录 UI，通过加固的 Android WebView 固定打开 `https://app.topodrive.top`，登录、注册和找回密码均在网页完成。网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码返回原生；应用在原场内直接拦截固定 HTTPS 回调并兑换独立 bearer/refresh 凭据。没有原生凭据输入框、外部浏览器跳转或隐式其他浏览器回退；交接过期、页面加载失败或系统限制时显示明确错误。发布前必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
 - 加密令牌存储、401 刷新/重试、退出登录及切换服务器时清除凭据。
 - 后端历史会话分页读取、会话搜索、新建、打开、重命名、置顶、归档/恢复及确认后永久删除；侧栏支持查看已归档会话。
 - 输入框在胶囊、展开卡片和录音切换时保持同一个编辑器与输入连接，修复展开时重建导致失焦的问题；支持多行输入、IME 避让和宽度/圆角/高度动画。
@@ -43,7 +43,7 @@
 
 默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部头像 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
 
-Chrome 登录地址始终是指定的站点，不随 API 设置更换。网页 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，不能读取或复制浏览器 Cookie。新增 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
+应用内浏览器登录地址始终是指定的站点，不随 API 设置更换。WebView 的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。新增 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
 
 使用现有接口：`/auth/mobile/login`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
 
@@ -60,7 +60,7 @@ cd apps/socrates-android
 
 版本 **1.4 / versionCode 5**。本轮已从源码执行并通过 `assembleDebug testDebugUnitTest lintDebug compileDebugAndroidTestKotlin`，70 项 JVM 测试通过、无失败或跳过；没有执行设备测试。Debug APK：`app/build/outputs/apk/debug/app-debug.apk`，已随最终代码重新构建，但它使用开发测试签名，不是生产发布包。独立 CI：`.github/workflows/native-android-build.yml`，不替换现有项目 CI。
 
-现有测试源码覆盖 SSE、资源与数学渲染、API 认证/刷新、路径隔离、wire 保存和聊天请求。新增 PKCE 标准向量、严格回调来源/状态/有效期和生产 API 隔离的 JVM 测试；Chrome 启动、错误与 UI 交互的 AndroidTest 源码仅编译，未在设备执行。服务端交接在隔离 PostgreSQL 上完成真实 HTTP 契约测试；Web 使用本地构建及模拟 API 做浏览器回归。这些都不等于真实生产账号从 Chrome 返回 Android 的实机验收，MockWebServer 也不作为运行时业务回复来源。
+现有测试源码覆盖 SSE、资源与数学渲染、API 认证/刷新、路径隔离、wire 保存和聊天请求。新增 PKCE 标准向量、严格回调来源/状态/有效期和生产 API 隔离的 JVM 测试；应用内 WebView、错误与 UI 交互的 AndroidTest 源码仅编译，未在设备执行。服务端交接在隔离 PostgreSQL 上完成真实 HTTP 契约测试；Web 使用本地构建及模拟 API 做浏览器回归。这些都不等于真实生产账号在应用内完成登录的实机验收，MockWebServer 也不作为运行时业务回复来源。
 
 **设备测试包构建成功不等于设备执行通过。** 环境没有 KVM，软件模拟器已出现 Android 系统 Watchdog 超时重启；最终设备执行结论以交付日志为准。未获得稳定设备结果时，不声称屏幕上的公式排版、真机键盘交互、逐像素对齐或性能已经验收。生产帐号、真实邮件/模型、定时执行及插件调用仍需目标服务联调，不能以本地夹具替代。
 

@@ -20,6 +20,14 @@ class ChatWorkspaceTest {
         assertEquals(setOf("assistantId"), result.current.wire!!.keys().asSequence().toSet())
     }
 
+    @Test fun editedDraftTextOverridesTheStarterWithoutChangingSessionWireFields() {
+        val result = ChatWorkspace.bound(ChatUiState(loggedIn = true), "assistant-id", "My helper", true, source)
+        val edited = result.composerDraft.copy(text = "edited draft")
+        assertEquals("edited draft", edited.currentText)
+        assertEquals("Explain this\nstep by step", edited.initialText)
+        assertEquals(setOf("assistantId"), result.current!!.wire!!.keys().asSequence().toSet())
+    }
+
     @Test fun repeatedAssistantLaunchesHaveFreshSessionAndDraftIdentities() {
         val first = ChatWorkspace.bound(ChatUiState(), "same-id", "Same", true, source)
         val second = ChatWorkspace.bound(first, "same-id", "Same", true, source)

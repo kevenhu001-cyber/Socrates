@@ -45,14 +45,13 @@ import com.socrates.android.BuildConfig
 /** Scoped to these screens: chat and existing settings editors keep their colors. */
 private data class SettingsPaint(
     val page: Color, val group: Color, val line: Color, val ink: Color, val muted: Color, val danger: Color,
-) {
-    companion object {
-        val Dark = SettingsPaint(Color.Black, Color(0xFF303030), Color(0xFF454545),
-            Color(0xFFF5F5F5), Color(0xFFB5B5B5), Color(0xFFFF9C95))
-        val Light = SettingsPaint(Color.White, Color(0xFFF3F3F3), Color(0xFFDEDEDE),
-            Color(0xFF1F1F1F), SocratesDesign.Muted, Color(0xFFB02D1C))
-    }
-}
+)
+
+private fun settingsPaint(dark: Boolean) = SettingsPaint(
+    SocratesDesign.Page, SocratesDesign.PhoneControl, SocratesDesign.LineStrong,
+    SocratesDesign.Ink, SocratesDesign.Muted,
+    if (dark) Color(0xFFFF9C95) else Color(0xFFB02D1C),
+)
 
 private data class SettingsEntry(
     val title: String,
@@ -89,7 +88,7 @@ internal fun NativeSettingsDialog(
     val indexScroll = rememberLazyListState()
     val generalScroll = rememberLazyListState()
     val dark = isSystemInDarkTheme()
-    val paint = if (dark) SettingsPaint.Dark else SettingsPaint.Light
+    val paint = settingsPaint(dark)
     val back = {
         when {
             general -> general = false

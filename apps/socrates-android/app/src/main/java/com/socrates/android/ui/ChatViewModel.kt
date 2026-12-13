@@ -35,6 +35,7 @@ data class ChatUiState(
     val searchJump: SearchJump? = null,
     val searchOpening: Boolean = false,
     val openingSession: String? = null,
+    val freshUserMessageId: String? = null,
 )
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
@@ -298,6 +299,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(busy = false, openingSession = null) }
     }
 
+    fun updateComposerDraft(text: String) {
+        _state.update { ui ->
+            if (ui.composerDraft.currentText == text) ui
+            else ui.copy(composerDraft = ui.composerDraft.copy(text = text))
+        }
+    }
+
     fun updateProjectAssignment(moved: ChatSession) {
         val project = moved.wire?.opt("projectId") ?: return
         _state.update { ui ->
@@ -361,7 +369,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false
-        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考") }
+        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
             var sessionSaved = false
@@ -404,7 +412,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     var full = session.copy(messages = _state.value.messages.filter { it.content.isNotBlank() || it.role == "user" || (it.wire?.optJSONArray("toolCalls")?.length() ?: 0) > 0 }, updatedAt = Instant.now().toString())
                     if (session.mode == "tutor" && failure == null && !stopped) full = LearningModels.advanceTutorProgress(full, user.content)
                     try { if (sessionSaved) withContext(Dispatchers.IO) { api.saveSession(full) } } catch (e: Exception) { if (failure == null) failure = e }
-                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", error = if (!stopped) failure?.message else null) }
+                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.message else null) }
                 }
             }
         }

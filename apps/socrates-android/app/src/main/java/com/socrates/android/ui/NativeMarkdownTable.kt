@@ -63,7 +63,29 @@ internal fun renderMarkdownBlocks(markwon: Markwon, source: String, pipeToken: S
     renderContainers(MarkdownContainers.blocks(root, checkpoint))
 }
 
-internal fun markdownTextView(context: Context, textPx: Float, lineSpacingPx: Float) = TextView(context).apply {
+internal class StreamingCaretTextView(context: Context) : TextView(context) {
+    var streamingCaret = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+    private val caretPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (!streamingCaret) return
+        val textLayout = layout ?: return
+        var offset = text.length
+        while (offset > 0 && text[offset - 1].isWhitespace()) offset--
+        if (offset == 0) return
+        val glyphLine = textLayout.getLineForOffset((offset - 1).coerceAtLeast(0))
+        val x = compoundPaddingLeft + textLayout.getPrimaryHorizontal(offset) + textSize * .3f
+        val centerY = compoundPaddingTop + (textLayout.getLineTop(glyphLine) + textLayout.getLineBottom(glyphLine)) / 2f
+        val radius = textSize * .2f
+        if (x + radius > width - paddingEnd) return
+        caretPaint.color = currentTextColor
+        caretPaint.alpha = 191
+        canvas.drawCircle(x, centerY, radius, caretPaint)
+    }
+}
+
+internal fun markdownTextView(context: Context, textPx: Float, lineSpacingPx: Float) = StreamingCaretTextView(context).apply {
     setTextColor(NativeReadingColors.textPrimary)
     setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx)
     typeface = Typeface.create("sans-serif", Typeface.NORMAL)

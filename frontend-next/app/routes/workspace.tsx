@@ -189,7 +189,7 @@ function PhoneTabBar({ tabs, phoneTab, activeThread, pathname, search, drawerOpe
     <span aria-hidden className={styles.tabIndicator}
       style={{ transform: `translateX(${phoneTab * 100}%)` }} />
     {tabs.map(({ path, title, Icon }, index) => {
-      const href = index === phoneTab && !activeThread ? pathname + search : path;
+      const href = index === phoneTab && !activeThread && pathname === path ? pathname + search : path;
       return <Link key={path} to={href} aria-label={t(title)} aria-current={index === phoneTab ? 'page' : undefined}>
         <Icon size={26} />
       </Link>;

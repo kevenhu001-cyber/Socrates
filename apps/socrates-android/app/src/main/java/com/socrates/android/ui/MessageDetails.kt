@@ -2,10 +2,26 @@ package com.socrates.android.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -14,6 +30,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -57,8 +77,15 @@ internal fun completedToolCount(wire: JSONObject?): Int {
 }
 
 @Composable
-fun ToolActivityCard(call: JSONObject) {
-    var expanded by remember(call.optString("id")) { mutableStateOf(false) }
+fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}) {
+    // Match frontend-next: visual results and generated artifacts are product output,
+    // not implementation details hidden behind a collapsed activity row.
+    val defaultOpen = remember(call.toString()) {
+        surfaceNodes.isNotEmpty() ||
+            toolOutputs(call).any { it.optString("kind") in setOf("visualization", "artifact") } ||
+            (call.optJSONArray("artifacts")?.length() ?: 0) > 0
+    }
+    var expanded by remember(call.optString("id")) { mutableStateOf(defaultOpen) }
     val phase = toolActivityPhase(call)
     val failed = phase in setOf("failed", "error", "timed_out")
     val state = when {
@@ -85,22 +112,44 @@ fun ToolActivityCard(call: JSONObject) {
         input?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
     }.orEmpty().replace(Regex("\\s+"), " ").take(72)
     val label = listOf(action, target).filter { it.isNotBlank() }.joinToString(" · ")
+    val running = phase == "running"
     val ink = if (failed) MaterialTheme.colorScheme.error else SocratesDesign.Muted
+    val sheenTransition = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) rememberInfiniteTransition(label = "tool activity") else null
+    val runningAlpha = sheenTransition?.animateFloat(
+        .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
+    )?.value ?: 1f
+    val sheenProgress = sheenTransition?.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart), label = "tool activity sheen",
+    )?.value ?: 0f
+    val labelStyle = if (running && sheenTransition != null) {
+        val sweep = 360f
+        val x = -sweep + sheenProgress * sweep * 2.2f
+        MaterialTheme.typography.bodyMedium.copy(
+            brush = Brush.linearGradient(
+                0f to SocratesDesign.Muted,
+                .5f to SocratesDesign.Ink,
+                1f to SocratesDesign.Muted,
+                start = Offset(x, 0f),
+                end = Offset(x + sweep, 0f),
+            ),
+        )
+    } else MaterialTheme.typography.bodyMedium
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
             onClick = { expanded = !expanded },
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
         ) {
-            ReferenceIcon(glyph, null, Modifier.size(16.dp), tint = ink)
+            ReferenceIcon(glyph, null, Modifier.size(16.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
             Spacer(Modifier.width(8.dp))
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, Modifier.weight(1f), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
                 Text(state, style = MaterialTheme.typography.labelSmall, color = ink)
             }
             Spacer(Modifier.width(6.dp))
-            Text(if (expanded) "⌃" else "⌄", color = SocratesDesign.Muted)
+            val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "tool disclosure")
+            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = chevronRotation }, tint = SocratesDesign.Muted)
         }
         if (failed || phase in setOf("awaiting", "awaiting_approval")) {
             call.optString("userMessage").takeIf { it.isNotBlank() }?.let {
@@ -108,12 +157,20 @@ fun ToolActivityCard(call: JSONObject) {
             }
         }
         Column(Modifier.fillMaxWidth().padding(start = 24.dp)) {
-            if (expanded) {
+            AnimatedVisibility(expanded,
+                enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
+                exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
+                Column {
                 Spacer(Modifier.height(6.dp))
                 if (name.isNotBlank()) DetailValue("工具", name)
+                val inputNodes = if (surfaceNodes.isNotEmpty()) surfaceNodes else if (name == "render_intelligent_ui") intelligentUiInputNodes(call) else emptyList()
+                if (inputNodes.isNotEmpty()) {
+                    val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
+                    IntelligentUiDocument(document, onPrompt)
+                }
                 val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
                     ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
-                arguments?.let { DetailValue("输入", displayJson(it)) }
+                if (inputNodes.isEmpty()) arguments?.let { DetailValue("输入", displayJson(it)) }
                 call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", displayJson(it)) }
                 val preview = call.optString("_liveOutput")
                 if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
@@ -122,7 +179,7 @@ fun ToolActivityCard(call: JSONObject) {
                     when (output.optString("kind")) {
                         "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template")) }
                         "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
-                        "text" -> output.optString("text").takeIf(String::isNotBlank)?.let {
+                        "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
                             val stderr = output.optString("stream") == "stderr"
                             ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
                         }
@@ -166,6 +223,7 @@ fun ToolActivityCard(call: JSONObject) {
             }
         }
     }
+}
 }
 
 @Composable
@@ -264,30 +322,127 @@ private fun ArtifactResult(fileId: String, mimeType: String, name: String) {
 
 private data class ArtifactPayload(val encoding: String, val value: String)
 
+private data class RendererPresentation(
+    val ready: Boolean = false,
+    val error: String = "",
+    val heightCss: Int = 0,
+)
+
+private data class RenderRequest(val encoded: String, val updateKey: String?)
+
 @Composable
-internal fun RichResultView(payload: JSONObject, heightTemplate: String) {
+internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false, onLongPress: (() -> Unit)? = null,
+    onShowSource: (() -> Unit)? = null, onRepair: (() -> Unit)? = null,
+    onLongPressAt: ((Offset) -> Unit)? = null) {
     val context = LocalContext.current
-    val encoded = remember(payload.toString()) {
-        android.util.Base64.encodeToString(payload.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
+    val dark = isSystemInDarkTheme()
+    val encoded = remember(payload.toString(), dark) {
+        val themed = JSONObject(payload.toString()).put("dark", dark)
+        android.util.Base64.encodeToString(themed.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
     }
-    val webView = remember(context) { createRestrictedResultWebView(context) }
+    val updateKey = if (payload.optString("kind") == "figure" && payload.optString("language").lowercase() == "svg") "figure/svg/$dark" else null
+    val renderRequest = remember(encoded, updateKey) { RenderRequest(encoded, updateKey) }
+    val presentation = remember { mutableStateOf(RendererPresentation()) }
+    val renderToken = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val webView = remember(context) {
+        createRestrictedResultWebView(context) { height, error, token ->
+            if (token == renderToken.get()) presentation.value = RendererPresentation(true, error, height)
+        }
+    }
     DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy() } }
-    val height = when (heightTemplate) { "geometry_3d", "whiteboard" -> 460.dp; "flowchart", "sequence", "state", "tree", "mindmap", "network", "concept_map" -> 360.dp; else -> 320.dp }
-    AndroidView(
-        factory = { webView },
-        modifier = Modifier.fillMaxWidth().height(height).testTag("socrates-rich-result"),
-        update = { view ->
-            if (view.tag != encoded) {
-                val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
-                    .replace("data-payload=\"\"", "data-payload=\"$encoded\"")
-                view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
-                view.tag = encoded
+    LaunchedEffect(encoded) {
+        kotlinx.coroutines.delay(10_000)
+        if (!presentation.value.ready) presentation.value = RendererPresentation(true, "timeout", 0)
+    }
+    val fallbackHeight = when {
+        expanded -> 640.dp
+        heightTemplate == "plot" -> 380.dp
+        heightTemplate in setOf("geometry_3d", "whiteboard") -> 460.dp
+        heightTemplate in setOf("flowchart", "sequence", "state", "tree", "mindmap", "network", "concept_map") -> 360.dp
+        else -> 320.dp
+    }
+    val measuredHeight = presentation.value.heightCss.takeIf { it > 0 }?.let { (it + 2).dp.coerceIn(140.dp, 720.dp) }
+    val targetHeight = if (expanded) 640.dp else (measuredHeight ?: fallbackHeight).coerceAtLeast(if (presentation.value.error.isBlank()) 0.dp else 180.dp)
+    val height by animateDpAsState(targetHeight, SocratesMotion.enter(), label = "rich result height")
+    val reveal by animateFloatAsState(if (presentation.value.ready) 1f else 0f, SocratesMotion.enter(), label = "rich result reveal")
+    val pressPoint = remember { floatArrayOf(0f, 0f) }
+    Box(Modifier.fillMaxWidth().height(height)) {
+        AndroidView(
+            factory = { webView },
+            modifier = Modifier.fillMaxSize().testTag("socrates-rich-result").graphicsLayer {
+                alpha = .45f + reveal * .55f
+                translationY = (1f - reveal) * 2.dp.toPx()
+            },
+            update = { view ->
+                view.setOnTouchListener { _, event ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                        pressPoint[0] = event.x; pressPoint[1] = event.y
+                    }
+                    false
+                }
+                view.setOnLongClickListener {
+                    when {
+                        onLongPressAt != null -> { onLongPressAt(Offset(pressPoint[0], pressPoint[1])); true }
+                        onLongPress != null -> { onLongPress(); true }
+                        else -> false
+                    }
+                }
+                val current = view.tag as? RenderRequest
+                if (current?.encoded != renderRequest.encoded) {
+                    renderToken.set(renderRequest.encoded)
+                    if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
+                        presentation.value = presentation.value.copy(error = "")
+                        view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})", null)
+                        view.tag = renderRequest
+                    } else {
+                        presentation.value = RendererPresentation()
+                        val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
+                            .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
+                        view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
+                        view.tag = renderRequest
+                    }
+                }
+            },
+        )
+        if (!presentation.value.ready) RichResultPending(Modifier.matchParentSize())
+        if (presentation.value.ready && presentation.value.error.isNotBlank()) {
+            Column(Modifier.matchParentSize().background(SocratesDesign.CardSurface).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("这个可视化无法渲染。", color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onShowSource != null) SocratesTextButton(onShowSource) { Text("查看源码") }
+                    if (onRepair != null) SocratesTextButton(onRepair) { Text("让 AI 修复") }
+                }
             }
-        },
-    )
+        }
+    }
 }
 
-internal fun createRestrictedResultWebView(context: android.content.Context): WebView {
+@Composable
+private fun RichResultPending(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "rich result pending")
+    val sweep by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1650, easing = LinearEasing)), label = "pending sweep")
+    val breathe by transition.animateFloat(.45f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "pending dot")
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val width = size.width
+            val sweepWidth = width * .72f
+            val startX = width * 1.2f - sweep * width * 2.4f
+            drawRect(Brush.linearGradient(
+                listOf(Color.Transparent, SocratesDesign.Ink.copy(alpha = .08f), Color.Transparent),
+                start = Offset(startX, 0f), end = Offset(startX + sweepWidth, size.height),
+            ))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).graphicsLayer { alpha = breathe }.background(SocratesDesign.Muted, androidx.compose.foundation.shape.CircleShape))
+            Spacer(Modifier.width(8.dp))
+            Text("正在渲染…", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
+        }
+    }
+}
+
+internal fun createRestrictedResultWebView(context: android.content.Context, onReady: (height: Int, error: String, token: String) -> Unit = { _, _, _ -> }): WebView {
     val loader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
         .build()
@@ -296,6 +451,7 @@ internal fun createRestrictedResultWebView(context: android.content.Context): We
     fun intercept(uri: Uri) = if (localAsset(uri)) loader.shouldInterceptRequest(uri) ?: blockedResponse() else blockedResponse()
 
     return WebView(context).apply {
+        setBackgroundColor(android.graphics.Color.TRANSPARENT)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
@@ -304,6 +460,13 @@ internal fun createRestrictedResultWebView(context: android.content.Context): We
         settings.setSupportMultipleWindows(false)
         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.safeBrowsingEnabled = true
+        val owner = this
+        addJavascriptInterface(object {
+            @JavascriptInterface
+            fun ready(height: Double, error: String?, token: String?) {
+                owner.post { onReady(height.toInt().coerceAtLeast(0), error.orEmpty(), token.orEmpty()) }
+            }
+        }, "SocratesAndroidRender")
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): WebResourceResponse = intercept(request.url)
             @Suppress("DEPRECATION")

@@ -1,7 +1,8 @@
 import { index, layout, route, type RouteConfig } from '@react-router/dev/routes';
 
 export default [
-  route('sign-in', 'features/auth/AuthPage.tsx'),
+  route('sign-in', 'features/auth/AuthPage.tsx', { id: 'sign-in' }),
+  route('auth/android/callback', 'features/auth/AuthPage.tsx', { id: 'android-callback' }),
   route('admin', 'features/admin/AdminPage.tsx'),
   route('a/:token', 'routes/shared.tsx'),
   layout('routes/workspace.tsx', [

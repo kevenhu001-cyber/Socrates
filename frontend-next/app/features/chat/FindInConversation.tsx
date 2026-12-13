@@ -101,6 +101,30 @@ function reveal(match: FindMatch | undefined) {
   match?.message.scrollIntoView({ block: 'center', behavior: shouldReduceMotion() ? 'instant' : 'smooth' });
 }
 
+function findMutationTargetInControl(mutation: MutationRecord) {
+  const target = mutation.target;
+  const element = target instanceof Element ? target : target.parentElement;
+  return Boolean(element?.closest('[data-find-control]'));
+}
+
+function mutationListHasFindMarkup(mutations: MutationRecord[]) {
+  return mutations.some((mutation) =>
+    [...mutation.addedNodes, ...mutation.removedNodes].some((node) =>
+      node instanceof HTMLElement && node.matches('mark[data-find-mark]')));
+}
+
+function transcriptMutations(mutations: MutationRecord[]) {
+  /* The mark fallback rewrites text nodes while installing highlights. Those
+     mutations are a consequence of the scan itself; without this filter a
+     Firefox/Safari scan would keep scheduling itself forever. */
+  const installingFallbackMarks = mutationListHasFindMarkup(mutations);
+  return mutations.some((mutation) => {
+    if (findMutationTargetInControl(mutation)) return false;
+    if (mutation.type === 'characterData') return true;
+    return !installingFallbackMarks;
+  });
+}
+
 export function FindInConversation({
   open,
   query,
@@ -134,10 +158,24 @@ export function FindInConversation({
   const [activeIndex, setActiveIndex] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
   const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'partial' | 'ready'>('idle');
+  const [transcriptRevision, setTranscriptRevision] = useState(0);
 
   useEffect(() => {
     setDraft(query);
   }, [query]);
+
+  /* assistant-ui can paint a streamed delta after the stored-message state
+     that carried it. Watching the transcript DOM catches that trailing paint;
+     scanning only on the React prop could otherwise leave the count stale. */
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!open || !query.trim() || !root) return;
+    const observer = new MutationObserver((mutations) => {
+      if (transcriptMutations(mutations)) setTranscriptRevision((revision) => revision + 1);
+    });
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, [open, query, rootRef]);
 
   useEffect(() => {
     if (!open) {
@@ -216,7 +254,7 @@ export function FindInConversation({
       installHighlights(found, index);
       if (firstScan) reveal(found[index]);
     }, 90);
-  }, [open, query, messages, hasEarlier, loadAllEarlier, historyStatus, rootRef]);
+  }, [open, query, messages, hasEarlier, loadAllEarlier, historyStatus, rootRef, transcriptRevision]);
 
   useEffect(() => () => {
     requestRevision.current += 1;

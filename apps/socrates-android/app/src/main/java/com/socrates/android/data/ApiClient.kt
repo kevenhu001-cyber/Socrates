@@ -196,7 +196,11 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             JSONObject(body)
         }
         synchronized(this) { if (generation != authGeneration || baseUrl != expectedBase || !BrowserLoginHandoff.productionBase(baseUrl)) throw ApiException(409, "服务器连接或登录状态已改变，请重新开始登录。"); requireTokens(result); saveTokens(result, newSession = true) }
-        return result.optJSONObject("user") ?: currentUser()
+        val user = result.optJSONObject("user")
+        if (user != null) return user
+        // The exchange has already persisted a fresh pair at this point. A profile
+        // read failure must not misreport the completed sign-in as a failure.
+        return try { currentUser() } catch (_: IOException) { JSONObject() }
     }
 
     fun login(email: String, password: String): JSONObject {

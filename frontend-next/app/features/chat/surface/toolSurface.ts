@@ -59,6 +59,19 @@ function savedNodes(call: RecordValue): IntelligentUiNode[] {
   return [];
 }
 
+export function streamingSurfaceIds(messages: StoredMessage[] | undefined): Set<string> {
+  const ids = new Set<string>();
+  for (const message of messages ?? []) {
+    if (message.state !== 'working') continue;
+    for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
+      if (surface?.toolCallId && surface.phase === 'streaming' && Array.isArray(surface.nodes) && surface.nodes.length) {
+        ids.add(surface.toolCallId);
+      }
+    }
+  }
+  return ids;
+}
+
 export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<string, unknown[]> {
   const index = new Map<string, unknown[]>();
   for (const message of messages ?? []) {

@@ -1,44 +1,51 @@
 package com.socrates.android
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
+import android.net.Uri
+import androidx.test.platform.app.InstrumentationRegistry
+import com.socrates.android.data.ApiClient
 import com.socrates.android.ui.BrowserLogin
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
-import androidx.test.platform.app.InstrumentationRegistry
 
-/** These tests inspect intents using an injected dispatcher, never opening a real browser. */
+/** Device-backed PKCE storage checks; no browser or production network is opened. */
 class BrowserLoginTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
-    @Test fun targetsOnlyChromeAndTheFixedHttpsOriginWithoutCredentials() {
-        val intent = BrowserLogin.intent()
-        assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertEquals("com.android.chrome", intent.`package`)
-        assertEquals("https://app.topodrive.top", intent.dataString)
-        assertTrue(intent.hasCategory(Intent.CATEGORY_BROWSABLE))
-        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
-        assertNull(intent.data?.query)
-        assertNull(intent.data?.fragment)
-        assertNull(intent.data?.userInfo)
-        assertNull(intent.extras)
+
+    @After fun clearPending() = BrowserLogin.clear(context)
+
+    @Test fun prepareCreatesAnEmbeddedLoginUrlWithoutLeakingTheVerifier() {
+        val url = BrowserLogin.prepare(context, ApiClient.DEFAULT_BASE_URL, now = 1_000L)
+        val uri = Uri.parse(url)
+        assertEquals("https", uri.scheme)
+        assertEquals("app.topodrive.top", uri.authority)
+        assertEquals("/", uri.path)
+        assertEquals("1", uri.getQueryParameter("native_login"))
+        assertEquals("1000", uri.getQueryParameter("created_at"))
+        assertTrue(uri.getQueryParameter("state").orEmpty().matches(Regex("[a-f0-9]{64}")))
+        assertTrue(uri.getQueryParameter("code_challenge").orEmpty().matches(Regex("[A-Za-z0-9_-]{43}")))
+        assertNull(uri.getQueryParameter("code_verifier"))
+        assertNull(uri.getQueryParameter("verifier"))
+        assertNull(uri.fragment)
+        assertNull(uri.userInfo)
     }
 
-    @Test fun dispatchedIntentMeansBrowserOpenedNotNativeAuthenticated() {
-        var dispatched: Intent? = null
-        val result = BrowserLogin.launch(context) { dispatched = it }
-        assertEquals(BrowserLogin.Result.Opened, result)
-        assertEquals(BrowserLogin.WEB_URL, dispatched?.dataString)
+    @Test fun preparedCallbackIsSingleUseAndReturnsOnlyTheExchangeMaterial() {
+        val url = BrowserLogin.prepare(context, ApiClient.DEFAULT_BASE_URL, now = 2_000L)
+        val state = Uri.parse(url).getQueryParameter("state").orEmpty()
+        val code = "a".repeat(64)
+        val callback = Uri.parse("https://app.topodrive.top/auth/android/callback#code=$code&state=$state")
+
+        val first = BrowserLogin.consume(context, callback, now = 3_000L)
+        assertNotNull(first)
+        assertEquals(code, first?.code)
+        assertTrue(first?.verifier.orEmpty().matches(Regex("[A-Za-z0-9_-]{43}")))
+        assertNull(BrowserLogin.consume(context, callback, now = 3_001L))
     }
 
-    @Test fun missingChromeDoesNotSilentlyFallBackToAnotherBrowser() {
-        var attempts = 0
-        val result = BrowserLogin.launch(context) { attempts++; throw ActivityNotFoundException() }
-        assertEquals(BrowserLogin.Result.ChromeUnavailable, result)
-        assertEquals(1, attempts)
-    }
-
-    @Test fun systemRestrictionIsReportedWithoutMarkingAnyAccountLoggedIn() {
-        val result = BrowserLogin.launch(context) { throw SecurityException("fixture restriction") }
-        assertEquals(BrowserLogin.Result.LaunchFailed, result)
+    @Test fun customServersCannotCreateAProductionBrowserHandoff() {
+        assertThrows(IllegalArgumentException::class.java) {
+            BrowserLogin.prepare(context, "http://10.0.2.2:3000/api/v2")
+        }
     }
 }

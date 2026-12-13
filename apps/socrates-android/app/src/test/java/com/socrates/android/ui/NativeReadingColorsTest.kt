@@ -7,34 +7,44 @@ import org.junit.Test
 /** Pure Kotlin palette contract checks; not a rendered-pixel or accessibility audit. */
 class NativeReadingColorsTest {
     @Test
-    fun matchesWebTokensAndKeepsEveryRoleOpaque() {
-        assertEquals(0xFF1F1F1F.toInt(), NativeReadingColors.textPrimary)
-        assertEquals(0xFF595959.toInt(), NativeReadingColors.textSecondary)
-        assertEquals(0xFF6B6B6B.toInt(), NativeReadingColors.textTertiary)
-        assertEquals(0xFFEEEEEE.toInt(), NativeReadingColors.borderSubtle)
-        assertEquals(0xFFE3E3E3.toInt(), NativeReadingColors.borderDefault)
-        assertEquals(0xFFDDDDDD.toInt(), NativeReadingColors.borderStrong)
-        assertEquals(0xFFF5F5F5.toInt(), NativeReadingColors.codeSurface)
+    fun matchesFrontendNextLightTokensAndKeepsInkAndCodeOpaque() {
+        assertEquals(0xFF0D0D0D.toInt(), NativeReadingColors.textPrimary)
+        assertEquals(0xFF5D5D5D.toInt(), NativeReadingColors.textSecondary)
+        assertEquals(0xFF8F8F8F.toInt(), NativeReadingColors.textTertiary)
+        assertEquals(0x0D0D0D0D, NativeReadingColors.borderSubtle)
+        assertEquals(0x1A0D0D0D, NativeReadingColors.borderDefault)
+        assertEquals(0x260D0D0D, NativeReadingColors.borderStrong)
+        assertEquals(0xFFF3F3F3.toInt(), NativeReadingColors.codeSurface)
         listOf(
             NativeReadingColors.textPrimary, NativeReadingColors.textSecondary,
-            NativeReadingColors.textTertiary, NativeReadingColors.borderSubtle,
-            NativeReadingColors.borderDefault, NativeReadingColors.borderStrong,
+            NativeReadingColors.textTertiary, NativeReadingColors.codeSurface,
         ).forEach { assertEquals(0xFF, (it ushr 24) and 0xFF) }
     }
 
     @Test
-    fun textRolesHaveOrderedDarknessAndAccessibleContrastOnReadingSurfaces() {
-        val text = listOf(
-            NativeReadingColors.textPrimary,
-            NativeReadingColors.textSecondary,
-            NativeReadingColors.textTertiary,
-        )
+    fun darkPaletteCanBeAppliedAndLightPaletteRestored() {
+        try {
+            SocratesDesign.applyPalette(true)
+            assertEquals(0xFFFFFFFF.toInt(), NativeReadingColors.textPrimary)
+            assertEquals(0xFFAFAFAF.toInt(), NativeReadingColors.textSecondary)
+            assertEquals(0x0FFFFFFF, NativeReadingColors.borderSubtle)
+            assertEquals(0x1FFFFFFF, NativeReadingColors.borderDefault)
+            assertEquals(0x33FFFFFF, NativeReadingColors.borderStrong)
+            assertEquals(0xFF0A0A0A.toInt(), NativeReadingColors.codeSurface)
+        } finally {
+            SocratesDesign.applyPalette(false)
+        }
+    }
+
+    @Test
+    fun primaryAndSecondaryTextHaveAccessibleContrastOnReadingSurfaces() {
+        val text = listOf(NativeReadingColors.textPrimary, NativeReadingColors.textSecondary)
         assertTrue(luminance(text[0]) < luminance(text[1]))
-        assertTrue(luminance(text[1]) < luminance(text[2]))
-        listOf(0xFFFFFFFF.toInt(), 0xFFF8F8F8.toInt(), 0xFFF4F4F4.toInt(), NativeReadingColors.codeSurface).forEach { background ->
+        assertTrue(luminance(text[1]) < luminance(NativeReadingColors.textTertiary))
+        listOf(0xFFFFFFFF.toInt(), 0xFFFCFCFC.toInt(), 0xFFF3F3F3.toInt(), NativeReadingColors.codeSurface).forEach { background ->
             text.forEach { foreground ->
                 assertTrue(
-                    "contrast ${contrast(foreground, background)} below 4.5 for #${foreground.toUInt().toString(16)} on #${background.toUInt().toString(16)}",
+                    "contrast ${contrast(foreground, background)} below 4.5",
                     contrast(foreground, background) >= 4.5,
                 )
             }

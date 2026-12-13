@@ -10,8 +10,10 @@ class NativeUiTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test fun homeShowsReferenceControls() {
-        compose.onNodeWithText("聊天").assertIsDisplayed()
-        compose.onNodeWithText("工作").assertIsDisplayed()
+        waitHome()
+        compose.onNodeWithContentDescription("主页").assertIsDisplayed()
+        compose.onNodeWithContentDescription("学习中心").assertIsDisplayed()
+        compose.onNodeWithContentDescription("更多").assertIsDisplayed()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
         compose.onNodeWithContentDescription("打开侧边栏").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
@@ -19,50 +21,101 @@ class NativeUiTest {
     }
 
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
-        fun actionRow() {
+        waitHome()
+        val min = 48f * compose.activity.resources.displayMetrics.density
+        fun collapsedRow() {
+            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+            val record = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
+            org.junit.Assert.assertTrue(editor.left >= tools.right - 1f)
+            org.junit.Assert.assertTrue(editor.right <= record.left + 1f)
+            org.junit.Assert.assertEquals(tools.center.y, record.center.y, 1f)
+            org.junit.Assert.assertTrue(tools.width >= min - 1f && tools.height >= min - 1f)
+        }
+        fun expandedRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
             val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
-            val min = 48f * compose.activity.resources.displayMetrics.density
             org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
             org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
-            org.junit.Assert.assertTrue(tools.width >= min - 1f && tools.height >= min - 1f)
             org.junit.Assert.assertTrue(tools.right <= effort.left + 1f)
         }
-        actionRow()
-        compose.onNodeWithContentDescription("消息输入框").performClick().performTextInput("验收两行输入框")
-        actionRow()
+        collapsedRow()
+        compose.onNodeWithContentDescription("消息输入框").performClick()
+        compose.waitUntil(1_000) {
+            val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
+            config.contains(androidx.compose.ui.semantics.SemanticsProperties.Focused) &&
+                config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
+        }
+        compose.mainClock.advanceTimeBy(350)
+        compose.waitForIdle()
+        expandedRow()
+        compose.onNodeWithContentDescription("消息输入框").performTextInput("验收两行输入框")
+        compose.mainClock.advanceTimeBy(350)
+        compose.waitForIdle()
+        expandedRow()
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithContentDescription("添加附件").assertCountEquals(1)
     }
 
+
+    @Test fun tappingTranscriptCollapsesTheEmptyComposer() {
+        waitHome()
+        val input = compose.onNodeWithContentDescription("消息输入框")
+        input.performClick()
+        compose.waitUntil(1_000) {
+            val config = input.fetchSemanticsNode().config
+            config.contains(androidx.compose.ui.semantics.SemanticsProperties.Focused) &&
+                config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
+        }
+        compose.mainClock.advanceTimeBy(350)
+        compose.waitForIdle()
+        val editor = input.fetchSemanticsNode().boundsInRoot
+        val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
+        compose.onNodeWithTag("chat-transcript").performClick()
+        compose.mainClock.advanceTimeBy(350)
+        compose.waitForIdle()
+        val collapsedEditor = input.fetchSemanticsNode().boundsInRoot
+        val collapsedTools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertTrue(collapsedEditor.left >= collapsedTools.right - 1f)
+        org.junit.Assert.assertEquals(collapsedEditor.center.y, collapsedTools.center.y, 1f)
+    }
+
     @Test fun drawerShowsNativeNavigation() {
+        waitHome()
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("Socrates").assertIsDisplayed()
-        compose.onNodeWithText("资料库").assertIsDisplayed()
-        compose.onNodeWithText("项目").assertIsDisplayed()
-        compose.onNodeWithText("定时任务").assertIsDisplayed()
+        compose.onNodeWithTag("sidebar-list").assertIsDisplayed()
+        compose.onNodeWithContentDescription("关闭导航").assertIsDisplayed()
+        compose.onNodeWithText("新建").assertIsDisplayed()
+        compose.onNodeWithContentDescription("账号").assertIsDisplayed()
+        compose.onNodeWithContentDescription("搜索对话").assertIsDisplayed()
+        compose.onNodeWithContentDescription("设置").assertIsDisplayed()
         capture("drawer")
-        compose.onNodeWithContentDescription("搜索会话").performClick()
+        compose.onNodeWithContentDescription("搜索对话").performClick()
         compose.onNodeWithText("搜索历史会话").assertIsDisplayed()
     }
 
     @Test fun workTabShowsActionableCards() {
-        compose.onNodeWithText("工作").performClick()
+        waitHome()
+        compose.onNodeWithContentDescription("更多").performClick()
         compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
         compose.onNodeWithText("继续对话").performClick()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
     }
 
     @Test fun sendingWithoutAccountOpensAuthAndPreservesDraft() {
+        waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
-        compose.onNodeWithText("通过 Chrome 继续").assertExists()
+        compose.onNodeWithText("安全登录").assertIsDisplayed()
+        compose.onNodeWithText("app.topodrive.top").assertExists()
+        compose.onNodeWithTag("embedded-login-viewport").assertExists()
         compose.onNodeWithText("邮箱").assertDoesNotExist()
         compose.onNodeWithText("密码").assertDoesNotExist()
     }
     @Test fun tappingEditorKeepsFocusAcrossExpansionAndAcceptsMoreText() {
+        waitHome()
         val input = compose.onNodeWithContentDescription("消息输入框")
         input.performClick()
         compose.waitForIdle()
@@ -75,26 +128,26 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("发送消息").assertIsDisplayed()
         capture("composer-editing")
     }
-    @Test fun attachmentPopupHasRealCameraPhotoAndDocumentActions() {
+    @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
+        waitHome()
         compose.onNodeWithContentDescription("添加附件").performClick()
-        listOf("拍照", "照片", "文件", "插件", "推理强度").forEach {
-            compose.onNodeWithText(it).assertIsDisplayed()
-        }
-        compose.onNodeWithText("文件").performClick()
-        compose.onNodeWithText("从设备选择").assertIsDisplayed()
-        compose.onNodeWithText("从资料库选择").assertIsDisplayed()
+        compose.onNodeWithText("安全登录").assertIsDisplayed()
+        compose.onNodeWithTag("embedded-login-viewport").assertExists()
     }
     @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
+        waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("app.topodrive.top").assertIsDisplayed()
-        compose.onNodeWithText("成功后安全返回应用", substring = true).assertExists()
+        compose.onNodeWithText("安全登录").assertIsDisplayed()
+        compose.onNodeWithText("app.topodrive.top").assertExists()
+        compose.onNodeWithTag("embedded-login-viewport").assertExists()
         compose.onNodeWithText("密码登录").assertDoesNotExist()
         compose.onNodeWithText("验证码登录").assertDoesNotExist()
         compose.onNodeWithContentDescription("关闭登录").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("保留草稿")
     }
     @Test fun closingLoginRetainsTheUnsentDraft() {
+        waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的内容")
         compose.onNodeWithContentDescription("发送消息").performClick()
         compose.onNodeWithContentDescription("关闭登录").performClick()
@@ -102,6 +155,7 @@ class NativeUiTest {
     }
 
     @Test fun reasoningPickerUsesRealSupportedValuesAndKeepsDraft() {
+        waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的草稿")
         compose.onNodeWithContentDescription("推理强度").performClick()
         listOf("不启用", "轻量", "标准", "深入").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
@@ -112,11 +166,18 @@ class NativeUiTest {
     }
 
     @Test fun drawerClosesWithoutMaterialDrawerAnchors() {
+        waitHome()
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("资料库").assertIsDisplayed()
+        compose.onNodeWithTag("sidebar-list").assertIsDisplayed()
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.onNodeWithContentDescription("打开侧边栏").assertIsDisplayed()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
+    }
+
+    private fun waitHome() {
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     private fun capture(name: String) {

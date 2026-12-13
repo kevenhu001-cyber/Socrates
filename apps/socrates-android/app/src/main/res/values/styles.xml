@@ -1,9 +1,9 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Socrates" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">@color/socrates_window_accent</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:statusBarColor">@color/socrates_window_surface</item>
         <item name="android:navigationBarColor">@color/socrates_window_surface</item>
         <item name="android:windowBackground">@color/socrates_window_surface</item>
@@ -14,7 +14,7 @@
         <item name="windowSplashScreenIconBackgroundColor">@color/socrates_launcher_background</item>
         <item name="postSplashScreenTheme">@style/Theme.Socrates</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:statusBarColor">@color/socrates_window_surface</item>
         <item name="android:navigationBarColor">@color/socrates_window_surface</item>
     </style>

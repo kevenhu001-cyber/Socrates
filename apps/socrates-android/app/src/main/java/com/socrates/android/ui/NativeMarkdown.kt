@@ -3,6 +3,8 @@ package com.socrates.android.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,16 +12,26 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.noties.markwon.AbstractMarkwonPlugin
@@ -32,11 +44,13 @@ import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
 import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.ext.tasklist.TaskListPlugin
 import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 // Bounded, process-wide pool: a long transcript must not create a thread pool per bubble.
 private val mathExecutor = Executors.newFixedThreadPool(2)
@@ -54,11 +68,11 @@ private data class PreparedMarkdown(
 
 /** Native TextView spans, not a WebView. No HTML or JavaScript execution; bounded public HTTPS/data images only. */
 @Composable
-fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false) {
+fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false, onPrompt: (String) -> Unit = {}) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
-    val markwon = remember(context, textPx) {
+    val markwon = remember(context, textPx, NativeReadingColors.textPrimary, NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link) {
         Markwon.builder(context)
             // Registered before JLatexMathPlugin adds its general-purpose $$ processor.
             .usePlugin(MarkwonInlineParserPlugin.create {
@@ -130,16 +144,182 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
     }
     val parts = painted?.takeIf { current.accepts(it.revision) }?.parts.orEmpty()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        parts.forEach { frame ->
+        parts.forEachIndexed { partIndex, frame ->
             val part = frame.part
-            if (part.language != null) CodePanel(part.source, part.language)
-            else {
-                if (frame.blocks.isNotEmpty()) NativeMarkdownBlocks(frame.blocks, markwon, Modifier.fillMaxWidth().semantics {
-                    this.text = AnnotatedString(part.source.removeSuffix(frame.pendingMath.orEmpty()))
-                })
+            if (part.language != null) {
+                val language = part.language.substringBefore(' ').trim().lowercase()
+                when {
+                    language in figureLanguages -> {
+                        if (streaming && !part.closed && !(language == "svg" && part.source.contains(Regex("<svg\\b", RegexOption.IGNORE_CASE)))) PendingFigurePanel(language)
+                        else FigurePanel(part.source, language, onPrompt)
+                    }
+                    language in surfaceLanguages -> {
+                        if (streaming && !part.closed) PendingFigurePanel(language)
+                        else if (language == "openui") UnsupportedSurfacePanel(part.source)
+                        else IntelligentUiSurface(part.source, onPrompt)
+                    }
+                    else -> CodePanel(part.source, part.language)
+                }
+            } else {
+                if (frame.blocks.isNotEmpty()) NativeMarkdownBlocks(
+                    frame.blocks,
+                    markwon,
+                    Modifier.fillMaxWidth().semantics {
+                        this.text = AnnotatedString(part.source.removeSuffix(frame.pendingMath.orEmpty()))
+                    },
+                    streamingCaret = streaming && partIndex == parts.lastIndex && frame.pendingMath == null,
+                    animateEntrances = streaming,
+                )
                 frame.pendingMath?.let { PendingMathSource(it, streaming) }
             }
         }
+    }
+}
+
+
+
+private fun highlightedCode(source: String, language: String, dark: Boolean): AnnotatedString {
+    val normalized = language.substringBefore(' ').lowercase()
+    val keywords = when (normalized) {
+        "kotlin", "kt", "java", "scala" -> "abstract|as|break|case|catch|class|const|continue|data|do|else|enum|extends|final|finally|for|fun|if|implements|import|interface|is|null|object|override|package|private|protected|public|return|sealed|static|super|suspend|this|throw|try|typealias|val|var|when|while"
+        "js", "javascript", "jsx", "ts", "typescript", "tsx" -> "async|await|break|case|catch|class|const|continue|default|delete|do|else|enum|export|extends|false|finally|for|from|function|if|implements|import|in|instanceof|interface|let|new|null|of|private|protected|public|readonly|return|static|super|switch|this|throw|true|try|type|typeof|undefined|var|void|while|yield"
+        "py", "python" -> "and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|nonlocal|not|or|pass|raise|return|True|try|while|with|yield"
+        "sql" -> "select|insert|update|delete|from|where|join|left|right|inner|outer|group|by|order|having|limit|offset|create|alter|drop|table|index|values|into|set|and|or|not|null|as|on|union|all|distinct"
+        "bash", "sh", "shell", "zsh" -> "if|then|else|elif|fi|for|while|do|done|case|esac|function|in|echo|cd|export|local|return|exit"
+        else -> "class|function|return|if|else|for|while|import|export|public|private|null|true|false"
+    }
+    val hashComment = if (normalized in setOf("py", "python", "bash", "sh", "shell", "zsh", "yaml", "yml", "toml")) "|#[^\\n]*" else ""
+    val pattern = Regex("""(/\*[\s\S]*?\*/|//[^\n]*|--[^\n]*$hashComment)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`)|\b($keywords)\b|\b(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b""")
+    val commentColor = Color(if (dark) 0xFF8F8F8F else 0xFF6E7781)
+    val stringColor = Color(if (dark) 0xFFA5D6A7 else 0xFF116D32)
+    val keywordColor = Color(if (dark) 0xFFFF8FB2 else 0xFFCF222E)
+    val numberColor = Color(if (dark) 0xFF79C0FF else 0xFF0550AE)
+    val result = AnnotatedString.Builder(source)
+    pattern.findAll(source).forEach { match ->
+        val start = match.range.first
+        val end = match.range.last + 1
+        when {
+            match.groupValues[1].isNotEmpty() -> result.addStyle(SpanStyle(color = commentColor, fontStyle = FontStyle.Italic), start, end)
+            match.groupValues[2].isNotEmpty() -> result.addStyle(SpanStyle(color = stringColor), start, end)
+            match.groupValues[3].isNotEmpty() -> result.addStyle(SpanStyle(color = keywordColor), start, end)
+            match.groupValues[4].isNotEmpty() -> result.addStyle(SpanStyle(color = numberColor), start, end)
+        }
+    }
+    return result.toAnnotatedString()
+}
+
+private val figureLanguages = setOf("plot", "html", "viz", "svg", "mermaid")
+private val surfaceLanguages = setOf("socrates-ui", "sui", "openui")
+
+private fun figureTitle(language: String) = when (language) {
+    "plot" -> "函数图像"
+    "mermaid" -> "Mermaid 图表"
+    "svg" -> "矢量图"
+    else -> "可视化"
+}
+
+
+@Composable
+private fun UnsupportedSurfacePanel(source: String) {
+    Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(SocratesDesign.PanelRadius))
+        .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.PanelRadius)).padding(14.dp)) {
+        Text("交互式 OpenUI 内容", fontSize = 13.sp, color = SocratesDesign.Muted)
+        Spacer(Modifier.height(8.dp))
+        SelectionContainer {
+            Text(source, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+        }
+    }
+}
+
+/** Assistant figure fences use the same restricted local renderer as tool output.
+ * The quiet frame mirrors frontend-next: actions live in the figure's context menu;
+ * on Android that menu is the native long-press interaction. */
+@Composable
+private fun FigurePanel(source: String, language: String, onPrompt: (String) -> Unit = {}) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    var showSource by remember(source, language) { mutableStateOf(false) }
+    var expanded by remember(source, language) { mutableStateOf(false) }
+    var renderRevision by remember(source, language) { mutableStateOf(0) }
+    var menu by remember(source, language) { mutableStateOf(false) }
+    var menuAnchor by remember(source, language) { mutableStateOf(Offset.Zero) }
+    val shape = RoundedCornerShape(SocratesDesign.FigureRadius)
+    fun openMenu(feedback: Boolean = true, anchor: Offset? = null) {
+        if (anchor != null) menuAnchor = anchor
+        if (feedback) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        menu = true
+    }
+    val repair = {
+        onPrompt("这个 $language 可视化无法渲染。请修复它，并返回一个完整、自包含的 `$language` 代码块：\n\n```$language\n${source.take(1500)}\n```")
+    }
+    Box(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, shape)
+            .border(1.dp, SocratesDesign.LineSubtle, shape)
+            .pointerInput(source, language) { detectTapGestures(onLongPress = { openMenu(anchor = it) }) }
+            .semantics {
+                customActions = listOfNotNull(
+                    CustomAccessibilityAction(if (showSource) "预览" else "源码") { showSource = !showSource; true },
+                    CustomAccessibilityAction("复制源码") { clipboard.setText(AnnotatedString(source)); true },
+                    if (showSource) null else CustomAccessibilityAction("重新加载") { renderRevision++; true },
+                    CustomAccessibilityAction("展开") { expanded = true; true },
+                )
+            }
+            .testTag("markdown-figure")) {
+            if (showSource) SelectionContainer {
+                Text(source, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(14.dp),
+                    fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+            } else key(renderRevision) {
+                RichResultView(
+                    JSONObject().put("kind", "figure").put("language", language).put("source", source),
+                    language,
+                    onLongPressAt = { openMenu(false, it) },
+                    onShowSource = { showSource = true }, onRepair = repair,
+                )
+            }
+        }
+        fun action(run: () -> Unit) {
+            menu = false
+            run()
+        }
+        Box(Modifier.offset { IntOffset(menuAnchor.x.roundToInt(), menuAnchor.y.roundToInt()) }) {
+            SocratesMenu(menu, { menu = false }, modifier = Modifier.width(230.dp), alignEnd = false, pointerAnchor = true) {
+            SocratesMenuItem({ Text(if (showSource) "预览" else "源码") }, { action { showSource = !showSource } },
+                leadingIcon = { ReferenceIcon(if (showSource) ReferenceGlyph.Eye else ReferenceGlyph.Document, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
+            SocratesMenuItem({ Text("复制源码") }, { action { clipboard.setText(AnnotatedString(source)) } },
+                leadingIcon = { ReferenceIcon(ReferenceGlyph.Copy, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
+            SocratesMenuItem({ Text("重新加载") }, { action { renderRevision++ } }, enabled = !showSource,
+                leadingIcon = { ReferenceIcon(ReferenceGlyph.Refresh, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
+            SocratesMenuItem({ Text("展开") }, { action { expanded = true } },
+                leadingIcon = { ReferenceIcon(ReferenceGlyph.Expand, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
+            }
+        }
+    }
+    if (expanded) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { expanded = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        NativeSurfaceEntrance(distance = 6.dp, duration = 180, initialScale = .98f) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(.86f).padding(horizontal = 12.dp)
+                .background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.DialogRadius)).padding(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(figureTitle(language), Modifier.weight(1f).padding(start = 10.dp), fontSize = 15.sp, color = SocratesDesign.Ink)
+                    SocratesIconButton(onClick = { expanded = false }) { ReferenceIcon(ReferenceGlyph.Close, "关闭图形") }
+                }
+                RichResultView(JSONObject().put("kind", "figure").put("language", language).put("source", source), language, expanded = true,
+                        onShowSource = { expanded = false; showSource = true }, onRepair = repair)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PendingFigurePanel(language: String) {
+    Row(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(SocratesDesign.PanelRadius))
+        .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.PanelRadius)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        BrandLoading(Modifier.size(24.dp), size = 20.dp, label = "正在渲染${figureTitle(language)}")
+        Spacer(Modifier.width(12.dp))
+        Text("正在渲染${figureTitle(language)}…", color = SocratesDesign.Muted, fontSize = 14.sp)
     }
 }
 
@@ -167,7 +347,10 @@ private fun CodePanel(source: String, language: String) {
         }
         SocratesDivider()
         SelectionContainer {
-            Text(source, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp), fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
+            val dark = isSystemInDarkTheme()
+            Text(remember(source, language, dark) { highlightedCode(source, language, dark) },
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
+                fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
         }
     }
 }
