@@ -27,7 +27,7 @@ class SessionExportUiTest {
             SessionExportSheet(state.value, { state.value = state.value.copy(format = it) }, { saves++ }, {})
         } }
         compose.onNodeWithText(TranscriptExportFormat.PLAIN_TEXT.label).performScrollTo().performClick()
-        compose.onNode(isSelected() and hasAnyDescendant(hasText(TranscriptExportFormat.PLAIN_TEXT.label))).assertExists()
+        compose.onNode(isSelected() and hasText(TranscriptExportFormat.PLAIN_TEXT.label)).assertExists()
         assertEquals(TranscriptExportFormat.PLAIN_TEXT, state.value.format)
         assertEquals(0, saves)
     }

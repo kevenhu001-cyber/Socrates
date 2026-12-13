@@ -100,8 +100,8 @@ class PdfPageViewportUiTest {
     @Test fun pinchChangesScaleWithoutPageNavigation() {
         content()
         viewport().performScrollTo().performTouchInput {
-            pinch(Offset(center.x - 25f, center.y), Offset(center.x + 25f, center.y),
-                Offset(center.x - 80f, center.y), Offset(center.x + 80f, center.y))
+            pinch(Offset(center.x - 25f, center.y), Offset(center.x - 80f, center.y),
+                Offset(center.x + 25f, center.y), Offset(center.x + 80f, center.y))
         }
         compose.onNodeWithText("缩小").assertIsEnabled()
         compose.onNodeWithText("适合页面").assertIsEnabled()
