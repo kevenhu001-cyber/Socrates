@@ -62,7 +62,7 @@ const TABS = [
 
 function categoryOf(entry: LibraryEntry): Category {
   if (entry.kind === STUDIO_TYPES.slides) return 'presentation';
-  if (entry.kind === STUDIO_TYPES.checklist) return 'document';
+  if (entry.kind === STUDIO_TYPES.checklist || entry.kind === STUDIO_TYPES.writing) return 'document';
   if (/^(pptx?|odp)$/.test(fileExtension(entry.name)) || entry.kind === 'pptx') return 'presentation';
   return libraryTypeBucket(entry);
 }

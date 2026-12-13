@@ -95,9 +95,10 @@ const dataBootstrap = `(() => {
     const lang = prefs && prefs.state && prefs.state.language;
     if (lang === 'zh' || lang === 'en') headers = { 'X-Socrates-Locale': lang };
   } catch (error) { /* storage blocked — the server default applies */ }
-  const get = (path) => fetch(path, { credentials: 'include', headers }).then((r) => r, () => undefined);
+  const get = (path, signal) => fetch(path, { credentials: 'include', headers, signal }).catch(() => undefined);
+  const account = new AbortController();
   window.__socratesBootstrap = {
-    me: get('/api/v2/auth/me'),
+    me: { controller: account, response: get('/api/v2/auth/me', account.signal) },
     config: get('/api/v2/config'),
     sessions: get('/api/v2/sessions?limit=40&cursorVersion=2'),
     apiKeys: get('/api/v2/api-keys'),
@@ -279,6 +280,9 @@ export function HydrateFallback() {
         stays up for hundreds of milliseconds while the bundles load, so the
         anti-flash delay only ever produced a blank first paint. */}
     <BrandLoading size={32} label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'} />
+    {/* The entry bundle itself may not arrive. A native link works before
+        hydration and retains the requested route and query string. */}
+    <a className="bootReload" href="">Reload · <span lang="zh-CN">重新加载</span></a>
   </div>;
 }
 

@@ -30,6 +30,12 @@ export function studioTemplates(t: Translate): StudioTemplate[] {
 
   return [
     {
+      id: 'writing',
+      title: copy('空白文稿', 'Blank document'),
+      description: copy('从零起草，选中段落改写', 'Start writing and revise selected passages'),
+      create: () => ({ kind: 'writing', title: copy('未命名文稿', 'Untitled document'), body: '' }),
+    },
+    {
       id: 'todo',
       title: todo,
       description: copy('按优先级安排今天的任务', 'Plan your day by priority'),

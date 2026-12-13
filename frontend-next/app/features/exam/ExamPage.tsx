@@ -12,13 +12,14 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, api, apiResponse } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { ModelSelector, useModels } from '../chat/models';
 import { createChatStream, type ChatStreamController } from '../chat/transport';
 import { ExamSheet } from './ExamSheet';
+import { readExamContext, type ExamContext } from './examContext';
 import { AlertIcon, ExamsIcon } from '../../ui/icons';
 import { BrandLoading } from '../../ui/BrandMark';
 import styles from './exam.module.css';
@@ -37,6 +38,7 @@ const labels = {
 
 export default function ExamPage() {
   const { examId } = useParams();
+  const location = useLocation();
   const t = useLanguage();
   const account = useAccount();
   if (account.isPending) return <Center p="xl"><BrandLoading size={28} label={t({ en: 'Loading account', zh: '正在加载账户' })} /></Center>;
@@ -45,7 +47,7 @@ export default function ExamPage() {
       {t({ en: 'Sign in to open exams', zh: '登录后访问考试' })}
     </Button>
   </Center>;
-  return examId ? <SavedExam key={examId} id={examId} userId={account.data.id} /> : <ExamSetup userId={account.data.id} />;
+  return examId ? <SavedExam key={examId} id={examId} userId={account.data.id} /> : <ExamSetup key={location.key} userId={account.data.id} context={readExamContext(location.state)} />;
 }
 
 function saveExam(examData: ExamData, signal?: AbortSignal, existing?: { id: string; mode: string }) {
@@ -100,13 +102,14 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
   return <ExamSheet exam={query.data.examData} onSave={save.mutate} saving={save.isPending} error={save.error?.message} />;
 }
 
-function ExamSetup({ userId }: { userId: string }) {
+function ExamSetup({ userId, context }: { userId: string; context?: ExamContext }) {
   const t = useLanguage();
   const { model } = useModels();
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [topic, setTopic] = useState('');
-  const [instructions, setInstructions] = useState('');
+  const [topic, setTopic] = useState(context?.topic ?? '');
+  const [instructions, setInstructions] = useState(context?.instructions ?? '');
+  const [showContext, setShowContext] = useState(Boolean(context));
   const [count, setCount] = useState<number | string>(5);
   const [difficulty, setDifficulty] = useState('intermediate');
   const [types, setTypes] = useState<string[]>(['multiple-choice', 'fill-blank']);
@@ -213,6 +216,23 @@ function ExamSetup({ userId }: { userId: string }) {
             zh: '选择考试内容与题型。Socrates 会逐题生成，并把完成的考卷保存到你的账户。',
           })}
         </p>
+        {showContext && context && <div className={styles.context}>
+          <div>
+            <Text size="sm" fw={600}>{context.source === 'draft' ? t({ en: 'From your chat draft', zh: '已带入对话草稿' })
+              : t({ en: 'From the latest reply', zh: '已带入最近的回答' })}</Text>
+            <Text size="xs" c="dimmed">{context.shortened
+              ? t({ en: 'Only the first 2,000 characters were copied. Review before generating.', zh: '仅带入前 2,000 字符。可编辑，确认后再生成。' })
+              : t({ en: 'Review and edit before generating.', zh: '可先编辑，再生成考卷。' })}</Text>
+          </div>
+          <SdkButton type="button" color="secondary" variant="ghost" size="sm" disabled={generating}
+            onClick={() => {
+              if (topic === context.topic) setTopic('');
+              if (instructions === context.instructions) setInstructions('');
+              setShowContext(false);
+            }}>
+            {t({ en: 'Clear imported text', zh: '清除带入内容' })}
+          </SdkButton>
+        </div>}
         {error && <Alert color="red" role="alert">{error}</Alert>}
         {!generating && partial && partial.length > 0 && (
           <Alert color="yellow" variant="light" role="status" title={t({ en: 'Partial exam ready', zh: '已有部分题目' })}>
@@ -238,7 +258,7 @@ function ExamSetup({ userId }: { userId: string }) {
             <TextInput placeholder={t({ en: 'For example, Fourier series', zh: '例如：傅里叶级数' })} label={t({ en: 'Topic', zh: '主题' })} required value={topic}
               maxLength={500} disabled={generating} onChange={(event) => setTopic(event.currentTarget.value)} />
             <Textarea label={t({ en: 'Instructions', zh: '要求' })} value={instructions}
-              maxLength={2000} disabled={generating} onChange={(event) => setInstructions(event.currentTarget.value)} />
+              autosize minRows={2} maxRows={6} maxLength={2000} disabled={generating} onChange={(event) => setInstructions(event.currentTarget.value)} />
           </section>
           <section className={styles.section}>
             <h2 className={styles.sectionTitle}>{t({ en: 'Format', zh: '考卷格式' })}</h2>
@@ -259,13 +279,14 @@ function ExamSetup({ userId }: { userId: string }) {
           </div>}
           {!model && <Text size="sm" c="dimmed" pt="sm">{t({ en: 'Choose a model to generate questions.', zh: '请选择用于生成题目的模型。' })}</Text>}
           <div className={styles.actions}>
-            {generating && <Button variant="default" onClick={() => {
+            {generating && <SdkButton type="button" color="secondary" variant="outline" size="lg" pill onClick={() => {
               run.current?.stream?.stop();
               run.current?.abort.abort();
-            }}>{t({ en: 'Stop', zh: '停止' })}</Button>}
-            <Button type="submit" loading={generating} disabled={!model || !types.length || typeof count !== 'number' || count < 1 || count > 20}>
+            }}>{t({ en: 'Stop', zh: '停止' })}</SdkButton>}
+            <SdkButton type="submit" color="primary" size="lg" pill loading={generating}
+              disabled={!model || !topic.trim() || !types.length || typeof count !== 'number' || count < 1 || count > 20}>
               {t({ en: 'Generate exam', zh: '生成考卷' })}
-            </Button>
+            </SdkButton>
           </div>
         </form>
       </div>

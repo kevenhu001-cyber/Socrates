@@ -13,6 +13,7 @@ import type { StudioDocument } from './studioTypes';
 import styles from './studio.module.css';
 
 const ChecklistEditor = lazy(() => import('./ChecklistEditor'));
+const WritingEditor = lazy(() => import('./WritingEditor'));
 const SlidesEditor = lazy(() => import('./SlidesEditor'));
 const studioKey = (id: string) => ['studio', id] as const;
 
@@ -25,6 +26,10 @@ function errorMessage(error: unknown, t: ReturnType<typeof useLanguage>) {
 }
 
 function promptFor(doc: StudioDocument, t: ReturnType<typeof useLanguage>) {
+  if (doc.kind === 'writing') return t({
+    en: 'Help me revise this draft. Keep the meaning and facts intact.\n\n',
+    zh: '请帮我修改这份文稿，保留原意和事实。\n\n',
+  }) + doc.body;
   if (doc.kind === 'checklist') {
     const text = doc.sections.map((section) => section.title + '\n' + section.items
       .map((item) => '- [' + (item.done ? 'x' : ' ') + '] ' + item.text).join('\n')).join('\n\n');
@@ -79,7 +84,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
     if (dirty && !isPending) mutate(draft);
   }]], []);
 
-  const fileType = draft.kind === 'checklist' ? 'Markdown' : 'PPTX';
+  const fileType = draft.kind === 'slides' ? 'PPTX' : 'Markdown';
   const title = draft.title.trim() || t({ en: 'Untitled', zh: '未命名' });
   const status = isError ? t({ en: 'Not saved', zh: '尚未保存' })
     : isPending ? t({ en: 'Saving…', zh: '正在保存…' })
@@ -92,7 +97,8 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
         <ArrowLeftIcon size={18} />
       </Link>
       <span className={styles.fileTitle} title={title}><FileTextIcon size={17} />
-        {draft.kind === 'slides' ? <input type="text" aria-label={t({ en: 'Presentation name', zh: '演示文稿名称' })}
+        {draft.kind !== 'checklist' ? <input type="text" aria-label={draft.kind === 'writing'
+          ? t({ en: 'Document name', zh: '文稿名称' }) : t({ en: 'Presentation name', zh: '演示文稿名称' })}
           maxLength={255} value={draft.title}
           onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
           : <strong>{title}</strong>}
@@ -120,7 +126,8 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
     <div className={styles.surface}>
       <Suspense fallback={<div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton height={180} /></div>}>
         {draft.kind === 'checklist' ? <ChecklistEditor value={draft} onChange={setDraft} />
-          : <SlidesEditor value={draft} onChange={setDraft} />}
+          : draft.kind === 'writing' ? <WritingEditor value={draft} onChange={setDraft} />
+            : <SlidesEditor value={draft} onChange={setDraft} />}
       </Suspense>
     </div>
 

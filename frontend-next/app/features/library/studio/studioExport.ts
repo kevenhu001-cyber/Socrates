@@ -74,10 +74,13 @@ async function powerPoint(doc: SlidesDocument) {
 }
 
 export async function downloadStudioDocument(doc: StudioDocument): Promise<void> {
-  const file = doc.kind === 'slides' ? await powerPoint(doc) : checklistMarkdown(doc);
+  const file = doc.kind === 'slides' ? await powerPoint(doc)
+    : doc.kind === 'writing' ? new Blob([doc.body], { type: 'text/markdown;charset=utf-8' })
+      : checklistMarkdown(doc);
   const name = doc.title.replace(/[<>:"/\\|?*]/g, '-').trim().slice(0, 120) || 'Socrates';
   const link = document.createElement('a');
-  link.download = name + (doc.kind === 'slides' ? '.pptx' : '.md');
+  const extension = doc.kind === 'slides' ? '.pptx' : '.md';
+  link.download = name.toLowerCase().endsWith(extension) ? name : name + extension;
   link.href = URL.createObjectURL(file);
   document.body.append(link);
   link.click();

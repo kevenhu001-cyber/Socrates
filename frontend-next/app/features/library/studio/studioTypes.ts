@@ -26,12 +26,18 @@ export interface SlidesDocument {
   slides: StudioSlide[];
 }
 
-export type StudioDocument = ChecklistDocument | SlidesDocument;
+export interface WritingDocument {
+  kind: 'writing';
+  title: string;
+  body: string;
+}
 
-export const STUDIO_TYPES = { checklist: 'studio-checklist', slides: 'studio-slides' } as const;
+export type StudioDocument = ChecklistDocument | SlidesDocument | WritingDocument;
+
+export const STUDIO_TYPES = { checklist: 'studio-checklist', slides: 'studio-slides', writing: 'studio-writing' } as const;
 
 export function isStudioType(type: string) {
-  return type === STUDIO_TYPES.checklist || type === STUDIO_TYPES.slides;
+  return type === STUDIO_TYPES.checklist || type === STUDIO_TYPES.slides || type === STUDIO_TYPES.writing;
 }
 
 export function studioPath(id: string) {

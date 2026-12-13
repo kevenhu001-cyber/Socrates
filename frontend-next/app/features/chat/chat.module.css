@@ -1190,6 +1190,7 @@
 
 .activityToggle > svg { flex-shrink: 0; }
 .activityToggle::-webkit-details-marker { display: none; }
+.activityToggle:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 .markdown + .activity { margin-block-start: .625rem; }
 .activity[data-visual-tool] > .toolBody { margin-block-start: .25rem; }
 .activity + .markdown > :is(h1, h2, h3):first-child { margin-block-start: 0; }
@@ -1224,6 +1225,7 @@
 .activity[open] > .activityToggle > .chevron { opacity: .8; transform: rotate(90deg); }
 .activityBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .5rem;
   min-width: 0;
   margin: .375rem 0 .75rem .35rem;
@@ -1289,7 +1291,25 @@
   .sourceList > li:nth-child(n+3) { animation-delay: 70ms; }
 }
 @keyframes activity-sheen { to { background-position-x: 0%; } }
-.toolStatus { flex: none; font-size: .75rem; }
+.toolStatus {
+  flex: none;
+  color: var(--sc-dimmed);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.searchStep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .375rem;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.searchStep + .searchStep { margin-block-start: .5rem; }
+.searchQuery { display: flex; align-items: baseline; gap: .625rem; }
+.searchQuery > span:first-child { min-width: 0; font-weight: 500; }
+:is(.searchStep, .toolBody) .stepNotes p { margin-block: 0; }
 .siteMark {
   display: inline-grid;
   place-items: center;
@@ -1389,7 +1409,7 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .sourceLink { height: var(--sc-control-touch); border-block-width: 8px; }
-  .toolBody:has(> .sourceList) { margin-block: -.25rem .25rem; }
+  .searchStep > .sourceList { margin-block: -.25rem; }
   .sourceList { row-gap: 0; }
 }
 
@@ -3939,7 +3959,8 @@
 .historySkeleton span:first-child { height: 2.6rem; margin: 0 0 1rem auto; }
 .proseSkeleton { width: min(18rem, 75%); height: .8em; margin-block: .35em; }
 .activity:not([open]) .toolLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.activity[data-error] :is(.toolStatus, .activityToggle > svg:first-child) { color: var(--mantine-color-error); }
+.activity[data-error] > .activityToggle > :is(.toolStatus, svg:first-child),
+.searchError { color: var(--mantine-color-error); }
 .reasoningBody { max-block-size: min(45dvh, 26rem); overflow: auto; }
 .activityToggle:hover { background-color: var(--sc-hover); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {

@@ -18,6 +18,8 @@ import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
+import { makeExamContext, type ExamContext } from '../exam/examContext';
+import { writingInstruction } from './writing';
 import { messageId, textOf, type SessionDetail, type StoredAttachment } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import { ChatModeSwitch, ComposerModelControls, ModelSelector, useChatOptions, useModels } from './models';
@@ -274,6 +276,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
      text, attachments and connector picks instead of being sent blindly. */
   const recallQueued = (item: QueuedPrompt) => {
     conversation.removeQueued(item.id);
+    useChatOptions.getState().setDirective(item.directive);
     const root = dock.current?.querySelector('[data-composer-root]') ?? null;
     setComposerText(root, item.text);
     for (const file of item.attachments) void conversation.addLibraryFile(file);
@@ -817,6 +820,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续提问' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
+  const examDraft = draft.trim();
+  const examReply = !examDraft && !incognito && !conversation.running
+    ? conversation.visibleMessages.slice().reverse().find((message) => message.role === 'assistant')
+    : undefined;
+  const examContext = incognito ? undefined : examDraft ? makeExamContext('draft', examDraft)
+    : examReply && !examReply.state && textOf(examReply).trim() ? makeExamContext('reply', textOf(examReply)) : undefined;
   const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
   let composerPlaceholder = placeholder;
   if (!incognito) {
@@ -841,7 +850,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
       <ComposerAttachmentList uploads={conversation.uploads} />
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} incognito={incognito} showIncognito={!followUp}
+        <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} examContext={examContext} incognito={incognito} showIncognito={!followUp}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
@@ -1054,11 +1063,8 @@ const MODE_PRESETS = [
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
-    sub: { en: 'Draft a polished document', zh: '起草润色文档' },
-    instruction: {
-      en: 'Write the response as a polished, self-contained document with clear headings. Prefer prose over bullet lists unless the content is genuinely list-shaped.',
-      zh: '请以结构清晰的标题写成一篇完整润色的文档，散文优先，不要把所有内容都拆成列表。',
-    },
+    sub: { en: 'Edit, rewrite and export a draft', zh: '编辑、局部改写和导出文稿' },
+    instruction: writingInstruction,
   },
   {
     id: 'explore',
@@ -1118,9 +1124,10 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, userId, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
+function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
   userId?: string;
+  examContext?: ExamContext;
   incognito: boolean;
   showIncognito: boolean;
   onOpenResearch: () => void;
@@ -1305,10 +1312,12 @@ function AttachmentMenu({ addLibraryFile, userId, incognito, showIncognito, onOp
         </Menu.CheckboxItem>}
         <Menu.Label>{t({ en: 'Study', zh: '学习' })}</Menu.Label>
         {preset('study')}
-        <Menu.Item component={Link} to="/exam" leftSection={<ExamsIcon size={20} />}>
+        <Menu.Item component={Link} to="/exam" state={examContext ? { examContext } : undefined} leftSection={<ExamsIcon size={20} />}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Practice exam', zh: '练习考试' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}</span>
+            <span className={styles.menuRowSub}>{examContext?.source === 'draft' ? t({ en: 'Start from your draft', zh: '用当前草稿出题' })
+              : examContext?.source === 'reply' ? t({ en: 'Practice from the latest reply', zh: '围绕刚才的回答出题' })
+                : t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}</span>
           </span>
         </Menu.Item>
         <Menu.Divider />

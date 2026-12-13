@@ -4,19 +4,22 @@
  *  resolves. Each entry is consumed at most once by the matching queryFn;
  *  entries nobody consumes are garbage-collected with the page. */
 
-export type BootstrapKey = 'me' | 'config' | 'sessions' | 'apiKeys';
+type Prefetch = Promise<Response | undefined>;
+type Bootstrap = Partial<Record<'config' | 'sessions' | 'apiKeys', Prefetch>> & {
+  me?: { controller: AbortController; response: Prefetch };
+};
 
 declare global {
   interface Window {
-    __socratesBootstrap?: Partial<Record<BootstrapKey, Promise<Response | undefined>>>;
-    __socratesBootstrapChat?: { id: string; response: Promise<Response | undefined> };
+    __socratesBootstrap?: Bootstrap;
+    __socratesBootstrapChat?: { id: string; response: Prefetch };
   }
 }
 
 /** Take the in-flight bootstrap response for `key` — at most once per page
  *  load. The promise never rejects: a network failure resolves `undefined`,
  *  and the caller falls back to a normal request. */
-export function consumeBootstrap(key: BootstrapKey): Promise<Response | undefined> | undefined {
+export function consumeBootstrap<K extends keyof Bootstrap>(key: K): Bootstrap[K] | undefined {
   if (typeof window === 'undefined') return undefined;
   const bag = window.__socratesBootstrap;
   if (!bag) return undefined;

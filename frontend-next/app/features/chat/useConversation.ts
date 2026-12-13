@@ -1,4 +1,5 @@
 import { openingSubject, refineTitle } from './sessionTitle';
+import { isWritingDirective, isWritingReply, writingInstruction } from './writing';
 import { drawingPreview } from './drawingPreview';
 import { MessageNotSentError, useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,7 +22,7 @@ export interface VariantInfo {
   total: number;
   parentKey: string;
 }
-export type QueuedPrompt = { id: string; text: string; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
+export type QueuedPrompt = { id: string; text: string; directive: string | null; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
 
 function pendingTurn(sessionId: string): Pending | null {
   try {
@@ -423,7 +424,7 @@ export function useConversation({
 
   const start = useCallback(async (history: StoredMessage[], options: {
     fork?: boolean; assistantId?: string; restoreDraft?: boolean; branchClientId?: string;
-    keepTranscript?: boolean; selectVariantFor?: string;
+    keepTranscript?: boolean; selectVariantFor?: string; directive?: string | null;
     connectors?: readonly ComposeConnector[]; onAccepted?: () => void;
   } = {}) => {
     if (!model || busy.current || !history.length) return;
@@ -433,7 +434,8 @@ export function useConversation({
     setRetryNotice(null);
     setApprovalWaiting(false);
     setSpeedFallback(false);
-    const assistantId = options.assistantId || crypto.randomUUID();
+    const turnDirective = options.directive === undefined ? directive : options.directive;
+    const assistantId = options.assistantId || (isWritingDirective(turnDirective) ? 'writing-' : '') + crypto.randomUUID();
     const lastUser = history.at(-1);
     let id = sessionId.current;
     const newId = crypto.randomUUID();
@@ -531,7 +533,7 @@ export function useConversation({
       options.onAccepted?.();
       stream = streamHandlers(assistantId);
       controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions, directive, options.connectors),
+        messages: applyTurnInstructions(history, customInstructions, turnDirective, options.connectors),
         webSearch: true,
         ...(incognito ? { ephemeral: true } : {}),
         response_speed: speed,
@@ -684,7 +686,7 @@ export function useConversation({
       /* Follow-ups while the model is streaming queue in order rather than
          dropping the stream or each other: the head leaves once the live
          turn finishes. */
-      const item: QueuedPrompt = { id: crypto.randomUUID(), text, attachments: attached, connectors };
+      const item: QueuedPrompt = { id: crypto.randomUUID(), text, directive, attachments: attached, connectors };
       queuedRef.current = [...queuedRef.current, item];
       setQueued(queuedRef.current);
       clearSelection();
@@ -699,7 +701,7 @@ export function useConversation({
       connectors,
       onAccepted: clearSelection,
     });
-  }, [visibleMessages, running, start, selectedConnectors, markFresh]);
+  }, [visibleMessages, running, start, selectedConnectors, markFresh, directive]);
 
   const removeQueued = useCallback((id: string) => {
     queuedRef.current = queuedRef.current.filter((item) => item.id !== id);
@@ -731,7 +733,7 @@ export function useConversation({
     setQueued(queuedRef.current);
     const id = crypto.randomUUID();
     markFresh([id]);
-    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors, keepTranscript: true });
+    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors, directive: next.directive, keepTranscript: true });
   }, [running, visibleMessages, start, markFresh]);
 
   const reload = useCallback(async (parentId: string | null) => {
@@ -747,8 +749,10 @@ export function useConversation({
       keepTranscript: latestReply,
       selectVariantFor: latestReply ? messageId(visibleMessages[index]!) : undefined,
       assistantId: continueFailed ? messageId(next) : undefined,
+      directive: next && isWritingReply(messageId(next)) ? t(writingInstruction)
+        : isWritingDirective(directive) ? null : directive,
     });
-  }, [visibleMessages, start]);
+  }, [visibleMessages, start, directive, t]);
 
   /* Branch from a message forks the conversation at that row into a new
      session — the legacy client's branchFromMessage contract. Re-explain
