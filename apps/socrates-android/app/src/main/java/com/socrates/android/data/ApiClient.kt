@@ -23,6 +23,8 @@ import java.net.URLEncoder
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class ChatMessage(
     val id: String = UUID.randomUUID().toString(), val role: String, val content: String,
@@ -146,11 +148,12 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     private val streamHttp = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS).readTimeout(0, TimeUnit.MILLISECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
     private val http = streamHttp.newBuilder().readTimeout(30, TimeUnit.SECONDS).build()
     @Volatile private var activeStream: okhttp3.Call? = null
+    private val streamCancelGeneration = AtomicLong(0)
     @Volatile var baseUrl: String = validateBaseUrl(prefs.getString(BASE_URL_KEY, initialBaseUrl) ?: initialBaseUrl)
         set(value) {
             val valid = validateBaseUrl(value)
             if (valid != field) synchronized(this) {
-                if (valid != field) { authGeneration++; activeStream?.cancel(); activeStream = null; prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); field = valid }
+                if (valid != field) { authGeneration++; cancelActiveStream(); prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); field = valid }
             }
         }
     val isLoggedIn: Boolean get() = try { tokens().optString("accessToken").isNotBlank() } catch (_: Exception) { false }
@@ -226,7 +229,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     fun logout() {
         val captured = synchronized(this) {
             val base = baseUrl; val refresh = tokens().optString("refreshToken")
-            authGeneration++; activeStream?.cancel(); activeStream = null; clearTokens()
+            authGeneration++; cancelActiveStream(); clearTokens()
             base to refresh
         }
         if (captured.second.isNotBlank()) try {
@@ -236,7 +239,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         } catch (_: IOException) { /* local logout already completed */ }
     }
     /** Immediately clears local credentials and closes any active stream without making a network request. */
-    @Synchronized fun invalidateSession() { authGeneration++; activeStream?.cancel(); activeStream = null; clearTokens(); onAuthLost?.invoke() }
+    @Synchronized fun invalidateSession() { authGeneration++; cancelActiveStream(); clearTokens(); onAuthLost?.invoke() }
 
     fun listSessions(includeArchived: Boolean = true): List<ChatSession> {
         val output = mutableListOf<ChatSession>()
@@ -282,18 +285,8 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         context?.optString("_systemPrompt")?.takeIf { it.isNotBlank() }?.let {
             wireMessages.put(JSONObject().put("role", "system").put("content", it))
         }
-        messages.takeLast(60).forEach { original ->
-            val attachmentWire = original.wire?.let { JSONObject(it.toString()) }
-            val attachments = attachmentWire?.optJSONArray("attachments")
-            if (attachments != null) for (index in 0 until attachments.length()) {
-                val attachment = attachments.optJSONObject(index) ?: continue
-                val fileId = attachment.optString("fileId")
-                if (attachment.optString("kind") == "image" && attachment.optString("dataUrl").isBlank() && fileId.isNotBlank()) {
-                    attachment.put("dataUrl", AttachmentImage.dataUrl(downloadFile(fileId)))
-                }
-            }
-            val msg = original.copy(wire = attachmentWire)
-            if (msg.role in setOf("user", "assistant", "system")) wireMessages.put(JSONObject().put("role", msg.role).put("content", ChatWire.content(msg)).apply {
+        messages.takeLast(60).forEach { msg ->
+            if (msg.role in setOf("user", "assistant", "system")) wireMessages.put(ChatWire.providerMessage(msg).apply {
                 if (msg.reasoning.isNotBlank()) put("reasoning_content", msg.reasoning)
             })
         }
@@ -304,7 +297,20 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             context?.optJSONObject("clientTurn")?.let { put("clientTurn", JSONObject(it.toString())) }
         }
         val request = authorizedRequest("POST", "/chat/stream?sessionId=${encode(sessionId)}", payload.toString().toRequestBody(JSON_MEDIA)).header("Accept", "text/event-stream").build()
-        val handle = ChatStream { activeStream?.cancel() }
+        val handle = ChatStream { cancelStream() }
+        val cancelGeneration = streamCancelGeneration.get()
+        val clientTurnId = context?.optJSONObject("clientTurn")?.optString("id")?.takeIf(String::isNotBlank)
+        var boundTurnId: String? = null
+        val visibleEmitted = AtomicInteger(0)
+        val reasoningEmitted = AtomicInteger(0)
+        val trackedDelta: (String) -> Unit = { delta -> visibleEmitted.addAndGet(delta.length); onDelta(delta) }
+        val trackedReasoning: (String) -> Unit = { delta -> reasoningEmitted.addAndGet(delta.length); onReasoning(delta) }
+        val trackedActivity: (ChatActivity) -> Unit = { activity ->
+            if (activity.event == "turn_bound") {
+                boundTurnId = activity.payload.optString("turnId").takeIf(String::isNotBlank)
+            }
+            onActivity(activity)
+        }
         var failure: Throwable? = null
         try {
             var call = streamHttp.newCall(request); activeStream = call
@@ -319,13 +325,155 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
                 if (it.code == 401 && !isAuthEndpoint(request)) { invalidateSession(); throw ApiException(401, "Session expired") }
                 if (!it.isSuccessful) throw apiException(it.code, it.body?.string().orEmpty())
                 val source = it.body?.source() ?: throw IOException("Empty SSE response")
-                consumeSse(source, onDelta, onReasoning, onActivity, onRawDelta)
+                consumeSse(source, trackedDelta, trackedReasoning, trackedActivity, onRawDelta)
             }
-        } catch (error: Throwable) { if (!handle.isCancelled) failure = error }
+        } catch (error: Throwable) {
+            if (!handle.isCancelled && streamCancelGeneration.get() == cancelGeneration) {
+                failure = if (boundTurnId != null || clientTurnId != null) {
+                    try {
+                        recoverDurableTurn(boundTurnId, clientTurnId, sessionId, visibleEmitted, reasoningEmitted, trackedDelta, onReasoning, onActivity, cancelGeneration)
+                        null
+                    } catch (recoveryError: Throwable) {
+                        android.util.Log.w("SocratesApi", "Durable turn recovery failed", recoveryError)
+                        error
+                    }
+                } else error
+            }
+        }
         finally { activeStream = null; onDone(failure) }
         return handle
     }
-    fun cancelStream() { activeStream?.cancel() }
+    fun cancelStream() { cancelActiveStream() }
+    private fun cancelActiveStream() { streamCancelGeneration.incrementAndGet(); activeStream?.cancel(); activeStream = null }
+
+    /** Explicit Stop is separate from closing the SSE socket: a durable turn keeps running otherwise. */
+    fun interruptChatTurn(turnId: String) {
+        require(turnId.isNotBlank() && turnId.length <= 200) { "Invalid chat turn id" }
+        jsonRequest("POST", "/chat-turns/${encodePath(turnId)}/interrupt", JSONObject())
+    }
+
+    /** Interrupt by the idempotency key when Stop happens before the turn_bound frame.
+     * Returns false when the server has not materialized the turn yet. */
+    fun interruptClientChatTurn(clientTurnId: String, sessionId: String): Boolean {
+        require(clientTurnId.isNotBlank() && clientTurnId.length <= 200) { "Invalid client turn id" }
+        repeat(30) {
+            val turnId = runCatching { findChatTurnId(clientTurnId, sessionId) }.getOrNull()
+            if (turnId != null) {
+                interruptChatTurn(turnId)
+                return true
+            }
+            Thread.sleep(300)
+        }
+        return false
+    }
+
+    private fun findChatTurnId(clientTurnId: String, sessionId: String): String? {
+        val payload = jsonRequest("GET", "/chat-turns?sessionId=${encode(sessionId)}&limit=10")
+        val turns = payload.optJSONArray("turns") ?: return null
+        for (index in 0 until turns.length()) {
+            val turn = turns.optJSONObject(index) ?: continue
+            if (turn.optString("clientTurnId") == clientTurnId) return turn.optString("id").takeIf(String::isNotBlank)
+        }
+        return null
+    }
+
+    /** Reattach through the durable-turn snapshot after the live socket drops. The full
+     * text is replayed through a fresh inline-think scanner and only the unseen visible
+     * suffix is emitted, so private reasoning cannot leak because a network failure split
+     * a `<think>` tag. */
+    private fun recoverDurableTurn(
+        initialTurnId: String?,
+        clientTurnId: String?,
+        sessionId: String,
+        visibleEmitted: AtomicInteger,
+        reasoningEmitted: AtomicInteger,
+        onDelta: (String) -> Unit,
+        onReasoning: (String) -> Unit,
+        onActivity: (ChatActivity) -> Unit,
+        cancelGeneration: Long,
+    ): Boolean {
+        var turnId = initialTurnId
+        var lastSequence = 0
+        var recoveredReasoningLength = 0
+        var terminalFailure: String? = null
+        repeat(90) {
+            if (streamCancelGeneration.get() != cancelGeneration) return true
+            try {
+                if (turnId == null && clientTurnId != null) turnId = findChatTurnId(clientTurnId, sessionId)
+                val currentTurnId = turnId
+                if (currentTurnId == null) {
+                    Thread.sleep(1000)
+                    return@repeat
+                }
+                val payload = jsonRequest("GET", "/chat-turns/${encodePath(currentTurnId)}")
+                val turn = payload.optJSONObject("turn") ?: throw IOException("Invalid chat turn response")
+                val events = payload.optJSONArray("events")
+                if (events != null) {
+                    for (index in 0 until events.length()) {
+                        val frame = events.optJSONObject(index) ?: continue
+                        val sequence = frame.optInt("sequence", 0)
+                        if (sequence <= lastSequence) continue
+                        lastSequence = maxOf(lastSequence, sequence)
+                        val event = frame.optString("event")
+                        if (event in setOf("content", "reasoning", "turn_bound")) continue
+                        val data = JSONObject((frame.optJSONObject("data") ?: JSONObject()).toString())
+                        if (!data.has("turnId")) data.put("turnId", currentTurnId)
+                        if (!data.has("sequence") && sequence > 0) data.put("sequence", sequence)
+                        val toolUses = if (event == "tool_use") data.optJSONArray("value") else null
+                        if (toolUses != null) {
+                            for (toolIndex in 0 until toolUses.length()) {
+                                val tool = toolUses.optJSONObject(toolIndex) ?: continue
+                                val copy = JSONObject(tool.toString())
+                                if (!copy.has("turnId")) copy.put("turnId", currentTurnId)
+                                if (!copy.has("sequence") && sequence > 0) copy.put("sequence", sequence)
+                                onActivity(ChatActivity(event, copy))
+                            }
+                        } else if (event.isNotBlank()) onActivity(ChatActivity(event, data))
+                    }
+                }
+
+                val fullText = turn.optString("fullText").takeIf { it != "null" }.orEmpty()
+                if (fullText.isNotEmpty()) {
+                    val visible = StringBuilder()
+                    val scanner = InlineThinkScanner({ visible.append(it) }, {})
+                    scanner.push(fullText)
+                    scanner.finish()
+                    val already = visibleEmitted.get().coerceAtMost(visible.length)
+                    if (visible.length > already) {
+                        val suffix = visible.substring(already)
+                        onDelta(suffix)
+                    }
+                }
+                val fullReasoning = turn.optString("fullReasoning").takeIf { it != "null" }.orEmpty()
+                val reasoningAlready = maxOf(reasoningEmitted.get(), recoveredReasoningLength).coerceAtMost(fullReasoning.length)
+                if (fullReasoning.length > reasoningAlready) {
+                    recoveredReasoningLength = fullReasoning.length
+                    onReasoning(fullReasoning.substring(reasoningAlready))
+                }
+                turn.optJSONArray("toolCalls")?.let { calls ->
+                    for (index in 0 until calls.length()) {
+                        val call = calls.optJSONObject(index) ?: continue
+                        val result = JSONObject(call.toString())
+                        if (!result.has("ok")) result.put("ok", !result.optBoolean("isError"))
+                        onActivity(ChatActivity("tool_result", result))
+                    }
+                }
+                turn.optJSONObject("turnRuntime")?.let { runtime ->
+                    onActivity(ChatActivity("turn_runtime_snapshot", JSONObject(runtime.toString())))
+                }
+                when (turn.optString("status")) {
+                    "completed", "interrupted" -> return true
+                    "failed" -> terminalFailure = turn.optString("error").ifBlank { "Turn failed" }
+                }
+            } catch (error: IOException) {
+                if (error is ApiException && error.statusCode in 400..499 && error.statusCode !in setOf(408, 409, 429)) throw error
+                // Network recovery is expected to cross offline intervals; keep polling until the bounded budget expires.
+            }
+            terminalFailure?.let { throw IOException(it) }
+            Thread.sleep(1000)
+        }
+        throw IOException("Turn recovery timed out")
+    }
     /** Diagnostic questions are local-only in the shared contract; scope encrypted drafts by server and verified account. */
     private fun learningDraftKey(owner: String, sessionId: String): String {
         require(owner.isNotBlank() && sessionId.isNotBlank())
@@ -408,7 +556,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             invalidate = {
                 val invalidated = synchronized(AUTH_SCOPE_LOCK) {
                     if (!isCurrent()) false else {
-                        authGeneration++; activeStream?.cancel(); activeStream = null; clearTokens(); true
+                        authGeneration++; cancelActiveStream(); clearTokens(); true
                     }
                 }
                 if (invalidated) onAuthLost?.invoke()

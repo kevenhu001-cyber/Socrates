@@ -59,23 +59,63 @@ object ChatWire {
         return row
     }
 
-    fun content(message: ChatMessage): Any {
+    private fun attachmentPointer(a: JSONObject): String? {
+        val fileId = a.optString("fileId").takeIf(String::isNotBlank) ?: return null
+        val name = a.optString("name").replace(Regex("[\\r\\n\"]"), " ")
+        return "[Attached file: \"$name\" (${a.optString("mime")}, ${a.optLong("size")} bytes) — fileId: $fileId. Call read_attachment with this fileId to read its contents.]"
+    }
+
+    private fun promptText(message: ChatMessage): String {
         val attachments = message.wire?.optJSONArray("attachments")
         var text = message.content
+        val pointers = mutableListOf<String>()
         if (attachments != null) for (i in 0 until attachments.length()) {
             val a = attachments.optJSONObject(i) ?: continue
             val extracted = a.optString("text").takeIf { it != "null" }.orEmpty()
             if (extracted.isNotBlank() && !text.contains(extracted)) text += "\n\n<资料 name=\"${a.optString("name")}\">\n$extracted\n</资料>"
+            // A present text field is user-controlled context (including an intentionally blank edit);
+            // do not re-expose the original file through read_attachment in that case.
+            if (!a.has("text")) attachmentPointer(a)?.let(pointers::add)
         }
-        val parts = JSONArray().put(JSONObject().put("type", "text").put("text", text.take(200_000)))
+        return listOf(text, *pointers.toTypedArray()).filter(String::isNotBlank).joinToString("\n\n")
+    }
+
+    fun providerAttachments(message: ChatMessage): JSONArray? {
+        val attachments = message.wire?.optJSONArray("attachments") ?: return null
+        val clean = JSONArray()
+        for (i in 0 until attachments.length()) {
+            val source = attachments.optJSONObject(i) ?: continue
+            clean.put(JSONObject(source.toString()).apply {
+                remove("text")
+                remove("dataUrl")
+            })
+        }
+        return clean.takeIf { it.length() > 0 }
+    }
+
+    fun providerMessage(message: ChatMessage): JSONObject {
+        val clientId = message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+        return JSONObject().put("role", message.role).put("clientId", clientId)
+            .put("rawText", message.content).put("content", content(message)).apply {
+                providerAttachments(message)?.let { put("attachments", it) }
+            }
+    }
+
+    fun content(message: ChatMessage): Any {
+        val attachments = message.wire?.optJSONArray("attachments")
+        val text = promptText(message).take(200_000)
+        val parts = JSONArray().put(JSONObject().put("type", "text").put("text", text))
         val images = mutableSetOf<String>()
-        message.imageDataUrl?.let(images::add)
+        val legacyImageIsDurable = attachments?.optJSONObject(0)?.optString("fileId")?.isNotBlank() == true
+        if (!legacyImageIsDurable) message.imageDataUrl?.let(images::add)
         if (attachments != null) for (i in 0 until attachments.length()) {
             val a = attachments.optJSONObject(i) ?: continue
-            a.optString("dataUrl").takeIf { a.optString("kind") == "image" && it.isNotBlank() }?.let(images::add)
+            // Uploaded images are read through read_attachment. Keeping them out of image_url
+            // avoids a hard failure when the active model is not marked multimodal.
+            a.optString("dataUrl").takeIf { a.optString("kind") == "image" && a.optString("fileId").isBlank() && it.isNotBlank() }?.let(images::add)
         }
         images.forEach { parts.put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", it))) }
-        return if (images.isEmpty()) text.take(200_000) else parts
+        return if (images.isEmpty()) text else parts
     }
 
     fun branch(session: ChatSession, anchorId: String): ChatSession {

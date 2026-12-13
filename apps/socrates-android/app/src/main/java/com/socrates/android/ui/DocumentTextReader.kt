@@ -30,7 +30,11 @@ import kotlinx.coroutines.withContext
 internal fun DocumentTextReader(id: String, preview: DocumentTextPreview) {
     // Resource and content identity scope every draft, result, position and text layout.
     key(id, preview.text) {
-        DocumentTextReaderContent(preview)
+        // PreviewEntrance hosts one layout child; this reader emits many controls and
+        // therefore must supply its own vertical layout rather than rely on the caller.
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DocumentTextReaderContent(preview)
+        }
     }
 }
 

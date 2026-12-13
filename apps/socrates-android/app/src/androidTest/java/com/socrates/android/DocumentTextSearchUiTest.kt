@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.socrates.android.data.FeatureItem
 import com.socrates.android.ui.DocumentPreview
@@ -24,6 +26,7 @@ class DocumentTextSearchUiTest {
     private fun file(id: String = "document-find") = FeatureItem(id, "notes.txt", "", JSONObject().put("mimeType", "text/plain"))
     private fun preview(text: String, truncated: Boolean = false) = DocumentPreviewState(text = DocumentTextPreview(text, truncated, emptyList()))
     private fun query() = compose.onNode(hasSetTextAction())
+    private fun assertQueryEmpty() = query().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
     private fun search(value: String) {
         query().performScrollTo().performTextReplacement(value)
         compose.onNodeWithText("查找文字").performScrollTo().performClick()
@@ -86,12 +89,12 @@ class DocumentTextSearchUiTest {
         search("needle")
         waitFor("第 1 / 1 处")
         compose.runOnIdle { item.value = file("different-file") }
-        query().assertTextEquals("")
+        assertQueryEmpty()
         compose.onNodeWithText("第 1 / 1 处").assertDoesNotExist()
         search("needle")
         waitFor("第 1 / 1 处")
         compose.runOnIdle { state.value = preview("replacement") }
-        query().assertTextEquals("")
+        assertQueryEmpty()
         compose.onNodeWithTag("document-text-segment").assertTextEquals("replacement")
     }
 

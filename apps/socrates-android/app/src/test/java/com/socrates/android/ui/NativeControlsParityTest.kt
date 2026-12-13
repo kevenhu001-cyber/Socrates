@@ -56,7 +56,7 @@ class NativeControlsParityTest {
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
             "val DialogRadius = 24.dp",
-            "val ComposerRadius = 28.dp",
+            "val ComposerRadius = 26.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
         assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
@@ -66,8 +66,7 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFF002B3B)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFE5F4FC)"))
+        assertTrue(Regex("UserBubble = Color\\(0xFF1E5CD9\\)").findAll(controls).count() >= 2)
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -96,18 +95,19 @@ class NativeControlsParityTest {
         assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
-        assertTrue(app.contains("heightIn(min = 26.dp, max = 216.dp)"))
+        assertTrue(app.contains("heightIn(min = 35.dp, max = 216.dp)"))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
-        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.Ink"))
+        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnAccent"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
-        assertTrue(app.contains("alignmentBias = -expansion.value"))
-        assertTrue(app.contains("val collapsedInputWidth = (width - attach.width - actions.width).coerceAtLeast(0)"))
-        assertTrue(app.contains("val inputX = mixed(attach.width, 0)"))
-        assertTrue(app.contains("val inputY = mixed((collapsedHeight - input.height) / 2, 0)"))
+        assertTrue(app.contains("alignmentBias = -1f"))
+        assertTrue(app.contains("minWidth = width, maxWidth = width"))
+        assertTrue(app.contains("input.placeRelative(0, 0)"))
+        assertTrue(app.contains("val reasoningMax = (width - attach.width - actions.width).coerceAtLeast(0)"))
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
-        assertTrue(app.contains("widthIn(min = 48.dp).heightIn(min = 48.dp)"))
+        assertFalse(app.contains("加粗所选文本"))
+        assertFalse(app.contains("将所选文本标记为代码"))
         assertTrue(app.contains("top = 14.dp, bottom = 64.dp"))
         assertTrue(app.contains("今天想学些什么？"))
         assertTrue(app.contains("delayMillis = 65"))
@@ -151,9 +151,9 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
         assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
-        assertTrue(app.contains("animateFloatAsState(if (expanded) 1f else 0f, SocratesMotion.enter(), label = \"composer expansion\")"))
+        assertTrue(app.contains("input on the first row, attachment/reasoning/send controls on the second"))
         assertTrue(app.contains("expandHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis))"))
-        assertTrue(app.contains("alpha = expansion.value"))
+        assertFalse(app.contains("val expansion = remember"))
         assertTrue(app.contains("focusManager.clearFocus()"))
         assertTrue(app.contains("keyboard?.hide()"))
         assertTrue(app.contains("HapticFeedbackConstants.KEYBOARD_TAP"))

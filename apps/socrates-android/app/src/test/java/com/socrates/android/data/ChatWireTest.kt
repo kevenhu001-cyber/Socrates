@@ -41,6 +41,38 @@ class ChatWireTest {
         val parts = ChatWire.content(ChatMessage(role = "user", content = "解释", wire = raw)) as JSONArray
         assertEquals("解释", parts.getJSONObject(0).getString("text")); assertEquals("image_url", parts.getJSONObject(1).getString("type"))
     }
+    @Test fun uploadedImageUsesReadAttachmentPointerWithoutInlineImage() {
+        val raw = JSONObject().put("attachments", JSONArray().put(
+            ChatWire.attachment("chart.png", "image/png", 42, fileId = "file-image", dataUrl = "data:image/png;base64,QQ==")
+        ))
+        val content = ChatWire.content(ChatMessage(role = "user", content = "解释这张图", wire = raw))
+        assertTrue(content is String)
+        val text = content as String
+        assertTrue(text.contains("[Attached file: \"chart.png\" (image/png, 42 bytes) — fileId: file-image. Call read_attachment"))
+        assertFalse(text.contains("data:image"))
+        val hydrated = ChatWire.hydrateMessage(JSONObject().put("role", "user").put("rawText", "解释这张图").put("attachments", raw.getJSONArray("attachments")))
+        assertTrue(ChatWire.content(hydrated) is String)
+    }
+
+    @Test fun providerMessageCarriesFrontendHistoryFieldsWithoutHeavyAttachmentPayloads() {
+        val attachment = ChatWire.attachment("notes.txt", "text/plain", 12, fileId = "file-doc", text = "controlled text")
+        val raw = JSONObject().put("clientId", "client-user").put("attachments", JSONArray().put(attachment))
+        val provider = ChatWire.providerMessage(ChatMessage(id = "local", role = "user", content = "总结", wire = raw))
+        assertEquals("client-user", provider.getString("clientId"))
+        assertEquals("总结", provider.getString("rawText"))
+        val clean = provider.getJSONArray("attachments").getJSONObject(0)
+        assertEquals("file-doc", clean.getString("fileId"))
+        assertFalse(clean.has("text"))
+        assertFalse(provider.getString("content").contains("read_attachment"))
+    }
+
+    @Test fun blankUserControlledExtractionDoesNotReexposeOriginalDocument() {
+        val attachment = ChatWire.attachment("secret.txt", "text/plain", 12, fileId = "file-secret").put("text", "")
+        val raw = JSONObject().put("attachments", JSONArray().put(attachment))
+        val content = ChatWire.content(ChatMessage(role = "user", content = "只看这句话", wire = raw))
+        assertEquals("只看这句话", content)
+    }
+
     @Test fun branchRekeysMessagesRetainsContextAndDoesNotModifySource() {
         val user = ChatMessage(id = "u", role = "user", content = "hello", wire = JSONObject().put("id", "u").put("clientId", "client").put("turnRuntime", JSONObject()))
         val answer = ChatMessage(id = "a", role = "assistant", content = "answer")

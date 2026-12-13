@@ -78,7 +78,7 @@ object SocratesDesign {
     var ComposerBorder = Color(0x1A0D0D0D); private set
     var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFE5F4FC); private set
+    var UserBubble = Color(0xFF1E5CD9); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
@@ -97,7 +97,7 @@ object SocratesDesign {
     val PanelRadius = 12.dp
     val DialogRadius = 24.dp
     val MenuRadius = 16.dp
-    val ComposerRadius = 28.dp
+    val ComposerRadius = 26.dp
     val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
@@ -109,7 +109,7 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x24FFFFFF); ComposerBorderFocus = Color(0x47FFFFFF)
-            UserBubble = Color(0xFF002B3B); SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
+            UserBubble = Color(0xFF1E5CD9); SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
@@ -123,7 +123,7 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x1A0D0D0D); ComposerBorderFocus = Color(0x260D0D0D)
-            UserBubble = Color(0xFFE5F4FC); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
+            UserBubble = Color(0xFF1E5CD9); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),

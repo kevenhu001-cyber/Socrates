@@ -78,12 +78,11 @@ internal fun completedToolCount(wire: JSONObject?): Int {
 
 @Composable
 fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}) {
-    // Match frontend-next: visual results and generated artifacts are product output,
-    // not implementation details hidden behind a collapsed activity row.
+    // Match frontend-next: only live surfaces/visualizations open by default. Generic
+    // artifacts stay behind the activity row so one tool result cannot push the answer
+    // and public reasoning summary off a phone screen.
     val defaultOpen = remember(call.toString()) {
-        surfaceNodes.isNotEmpty() ||
-            toolOutputs(call).any { it.optString("kind") in setOf("visualization", "artifact") } ||
-            (call.optJSONArray("artifacts")?.length() ?: 0) > 0
+        surfaceNodes.isNotEmpty() || toolOutputs(call).any { it.optString("kind") == "visualization" }
     }
     var expanded by remember(call.optString("id")) { mutableStateOf(defaultOpen) }
     val phase = toolActivityPhase(call)
