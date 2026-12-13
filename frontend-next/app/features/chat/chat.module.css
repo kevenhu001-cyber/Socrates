@@ -241,16 +241,18 @@
 }
 
 .attachmentList {
+  grid-area: files;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  padding: 4px 4px 7px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
 }
 
 .attachmentList:empty { display: none; }
-.composer > .attachmentList { grid-area: files; padding: 0 0 6px; }
-.message > .attachmentList { margin-block-end: .375rem; }
-.message[data-author='user'] > .attachmentList { justify-content: flex-end; }
 
 .input { grid-area: input; min-width: 0; align-self: center; }
 
@@ -453,7 +455,6 @@
   line-height: 1.4;
 }
 .menuAccentGlyph { flex: none; color: var(--sc-link); }
-.attachmentError { color: var(--mantine-color-red-text); font-size: .8125rem; }
 
 .shareTrigger {
   min-height: var(--sc-control);
@@ -829,52 +830,106 @@
 }
 .configureModel { display: block; text-align: center; margin-top: .5rem; }
 
-.chip {
-  max-width: 100%;
-  min-width: 0;
-  padding: 5px 9px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-md);
-  background: var(--sc-panel);
-  color: var(--sc-dimmed);
-}
-
-.chip > svg { flex: none; }
-.chip > :is(a, p) { min-width: 0; overflow-wrap: anywhere; }
-
-/* Image attachments read as a thumbnail; chat-demo caps the preview so a
-   tall upload never pushes the composer off screen. */
-.chipImage {
-  max-width: min(100%, 260px);
-  padding: 5px 9px 5px 5px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-md);
-  background: var(--sc-panel);
-  color: var(--sc-dimmed);
-}
-
-.chipThumb {
-  display: block;
+.attachmentCard {
+  position: relative;
+  display: flex;
   flex: none;
-  border-radius: 8px;
-  overflow: hidden;
-  line-height: 0;
+  width: min(100%, clamp(11rem, 56cqi, 14rem));
+  min-height: 64px;
+  border-radius: var(--sc-radius-menu);
+  background: color-mix(in srgb, var(--sc-composer-bg) 96%, var(--sc-text));
+  box-shadow: inset 0 0 0 1px var(--sc-line);
+  color: var(--sc-text);
 }
 
-.chipThumb img {
-  display: block;
-  width: auto;
-  max-width: 168px;
-  max-height: 120px;
-  object-fit: cover;
+.attachmentCard :is(button, .attachmentBody) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
 }
 
-.chipName {
+.attachmentCard .attachmentBody {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
   min-width: 0;
+  padding: 8px 36px 8px 11px;
+  text-align: start;
+}
+
+.attachmentCard span.attachmentBody { cursor: default; }
+.attachmentCard button.attachmentBody:hover { background: var(--sc-hover); }
+.attachmentMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 36px;
+  border-radius: var(--sc-radius-control);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.attachmentInfo { display: grid; min-width: 0; gap: 2px; }
+.attachmentName, .attachmentNote {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: .875rem;
+  line-height: 1.35;
+  font-weight: var(--sc-weight-medium);
 }
+
+.attachmentNote { color: var(--sc-dimmed); font-size: .75rem; font-weight: 400; }
+.attachmentCard[data-state='failed'] {
+  width: min(100%, 16rem);
+  box-shadow: inset 0 0 0 1px var(--mantine-color-red-text);
+}
+.attachmentCard[data-state='failed'] .attachmentNote {
+  color: var(--mantine-color-red-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.attachmentCard[data-attachment-image] { width: 64px; height: 64px; }
+.attachmentCard .attachmentThumb { width: 100%; overflow: hidden; cursor: zoom-in; }
+.attachmentThumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.attachmentThumb:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 1px; }
+.attachmentOverlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: rgb(0 0 0 / 42%);
+  border-radius: inherit;
+}
+
+.attachmentCard .attachmentRemove {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  display: grid;
+  place-items: center;
+  border-radius: var(--sc-radius-pill);
+  color: var(--sc-dimmed);
+}
+
+.attachmentRemove svg {
+  box-sizing: content-box;
+  border-radius: var(--sc-radius-pill);
+  padding: 3px;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.attachmentRemove:is(:focus-visible, :hover) svg { background: var(--sc-active); color: var(--sc-text); }
+.attachmentCard[data-attachment-image] .attachmentRemove svg { color: white; background: rgb(0 0 0 / 64%); }
+.attachmentCard[data-attachment-image] .attachmentRemove:hover svg { background: #000; }
 
 /* The assistant and composer share an edge. Only the author's own text is enclosed. */
 .transcript {
@@ -1860,7 +1915,15 @@
     }
   }
   :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-phone-editor-edge, var(--sc-phone-edge)); }
-  .composer:has(> .attachmentList:not(:empty)) { row-gap: 3px; }
+  .composer:has(.attachmentList:not(:empty)) { row-gap: 3px; }
+  .attachmentList { padding: 8px 8px 3px; scrollbar-width: none; }
+  .attachmentCard .attachmentRemove {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    top: -8px;
+    inset-inline-end: -8px;
+    clip-path: circle(50%);
+  }
   .input {
     display: grid;
     align-items: center;

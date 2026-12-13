@@ -8,7 +8,7 @@ import { api, apiResponse } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
-import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage } from './messages';
+import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage, type UploadProgress } from './messages';
 import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
 import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
@@ -200,7 +200,20 @@ export function useConversation({
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
   const uploadedFiles = useRef(new Map<string, StoredAttachment>());
-  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito), [incognito, session?.id]);
+  // assistant-ui owns the submission and caches successful siblings on retry.
+  // Only track results while a batch is pending, keyed by the local file ID.
+  const [progress, setProgress] = useState<ReadonlyMap<string, UploadProgress>>(() => new Map());
+  const reportUpload = useCallback((id: string, result?: UploadProgress) => {
+    setProgress((previous) => {
+      if (!result && !previous.has(id)) return previous;
+      const next = new Map(previous);
+      if (result) next.set(id, result);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito, t, reportUpload),
+    [incognito, session?.id, t, reportUpload]);
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
     setMessages((previous) => patchMessages(previous, id, change));
@@ -662,6 +675,7 @@ export function useConversation({
       const file = files.find((stored) => (stored.fileId || stored.id) === attachment.id);
       return file ? [file] : [];
     });
+    if (!editing && attached.length) setProgress(new Map());
     const connectors = editing ? [] : selectedConnectors;
     const clearSelection = () => {
       if (connectors.length) setSelectedConnectors((items) => items === connectors ? [] : items);
@@ -823,15 +837,22 @@ export function useConversation({
   });
 
   async function addLibraryFile(file: StoredAttachment) {
-    uploadedFiles.current.set(file.fileId || file.id, file);
+    const id = file.fileId || file.id;
+    if (incognito) return false;
+    const composer = runtime.thread.composer.getState();
+    if (composer.attachments.some((item) => item.id === id) || composer.submission?.attachments.some((item) => item.id === id)) return true;
+    uploadedFiles.current.set(id, file);
     try {
       await runtime.thread.composer.addAttachment(toAttachment(file));
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+      return false;
     }
   }
 
   return {
+    uploads: { progress, files: uploadedFiles.current },
     runtime, visibleMessages, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
     messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
     retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,

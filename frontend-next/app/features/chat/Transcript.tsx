@@ -1,5 +1,5 @@
 import {
-  ActionBarPrimitive, AttachmentPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
+  ActionBarPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
   ThreadPrimitive, useAuiState, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -10,9 +10,9 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, FileTextIcon, GlobeIcon,
+  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
-  WrenchIcon, XmarkIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
+  WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
 import { sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
@@ -773,47 +773,6 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
 }
 
 const parts = { Text: MarkdownPart, Reasoning, tools: { Fallback: Tool } };
-
-/** Message/composer attachment chip. Images render as a thumbnail (the row
- *  is what the reader recognises); every other kind stays an icon + name. */
-export function FileChip({ removable = false }: Readonly<{ removable?: boolean }>) {
-  const t = useLanguage();
-  const file = useAuiState((state) => state.attachment);
-  const imagePart = file.content?.find((part) => part.type === 'image');
-  const filePart = file.content?.find((part) => part.type === 'file');
-  const uri = filePart?.data;
-  const [brokenImage, setBrokenImage] = useState(false);
-  const image = imagePart && 'image' in imagePart ? String(imagePart.image) : '';
-  const href = uri?.startsWith('/api/v2/files/') ? uri : image || undefined;
-  const remove = removable && (
-    <AttachmentPrimitive.Remove asChild>
-      <Button {...turnAction} aria-label={t({ en: 'Remove file', zh: '移除附件' })}>
-        <XmarkIcon size={13} />
-      </Button>
-    </AttachmentPrimitive.Remove>
-  );
-  if (image && !brokenImage) return <Group gap={8} align="center" className={styles.chipImage}
-    wrap="nowrap" data-attachment-image>
-    <a href={href} target="_blank" rel="noopener noreferrer" className={styles.chipThumb}>
-      <img src={image} alt={file.name} loading="lazy" onError={() => setBrokenImage(true)} />
-    </a>
-    <Text size="xs" className={styles.chipName}>{file.name}</Text>
-    {remove}
-  </Group>;
-  return <Group gap={6} className={styles.chip} wrap="nowrap">
-    <FileTextIcon size={15} aria-hidden />
-    {uri?.startsWith('/api/v2/files/') ? <Anchor href={uri} target="_blank" rel="noopener noreferrer" size="xs">
-      <AttachmentPrimitive.Name />
-    </Anchor> : <Text size="xs"><AttachmentPrimitive.Name /></Text>}
-    {remove}
-  </Group>;
-}
-
-function ComposerFile() {
-  return <FileChip removable />;
-}
-
-export const composerAttachments = { Attachment: ComposerFile };
 
 type MessageRating = 'up' | 'down' | 'none';
 

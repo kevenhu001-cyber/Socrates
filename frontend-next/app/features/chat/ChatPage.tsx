@@ -19,9 +19,11 @@ import { IconButton } from '../../ui/IconButton';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import { textOf, type SessionDetail, type StoredAttachment } from './messages';
-import type { FilesResponse } from '../library/types';
+import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import { ChatModeSwitch, ComposerModelControls, ModelSelector, useChatOptions, useModels } from './models';
-import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
+import { ScrollToBottom, Transcript } from './Transcript';
+import { ComposerAttachmentList } from './ComposerAttachmentList';
+import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
@@ -730,7 +732,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
   const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
-  const voiceReady = !followUp && !draft && attachmentCount === 0;
+  const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
+  const rejectedAttachments = useAuiState((state) => state.composer.attachments.some(({ id }) => {
+    const result = conversation.uploads.progress.get(id);
+    return result?.state === 'failed' && !result.retryable;
+  }));
+  const voiceReady = !followUp && !preparingSend && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -814,20 +821,23 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   }
   return <div className={styles.composeArea}>
     {slash.menu}
+    {!incognito && userId && draftKey && <DraftAttachmentRecovery key={`${userId}:${draftKey}`}
+      scope={`${userId}:${draftKey}`} addLibraryFile={addLibraryFile} />}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
       data-inline-app={inlineApp || undefined}
       data-stacked={!mobile && ((!inlineApp && contextCount > 0) || multiline) || undefined}
       data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
       data-editing={(mobile && editing) || undefined} data-draft={draft.length > 0 || undefined}
+      onSubmit={(event) => { if (rejectedAttachments) event.preventDefault(); }}
       onBlur={(event) => {
         const next = event.relatedTarget as Node | null;
         if (!event.currentTarget.contains(next) && !(next instanceof Element && next.closest('[data-composer-popup]'))) setEditing(false);
       }}>
       <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
-      <div className={styles.attachmentList}><ComposerPrimitive.Attachments components={composerAttachments} /></div>
+      <ComposerAttachmentList uploads={conversation.uploads} />
       <div className={styles.addControl}>
-        <AttachmentMenu addLibraryFile={addLibraryFile} incognito={incognito} showIncognito={!followUp}
+        <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} incognito={incognito} showIncognito={!followUp}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
             researchDisclosure.open();
@@ -916,14 +926,14 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       </div>
       <div className={styles.sendControl}>
         {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
-        <AuiIf condition={(state) => state.thread.isRunning}>
+        <AuiIf condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}>
           <ComposerPrimitive.Cancel asChild>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
-              data-generating aria-label={t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={14} data-no-autosize /></SdkButton>
+              data-generating aria-label={preparingSend ? t({ en: 'Cancel upload', zh: '取消上传' }) : t({ en: 'Stop generating', zh: '停止生成' })}><StopIcon size={14} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Cancel>
         </AuiIf>
-        <AuiIf condition={(state) => !state.thread.isRunning}>
-          {!voiceReady && <ComposerPrimitive.Send asChild>
+        <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
+          {!voiceReady && <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
           </ComposerPrimitive.Send>}
@@ -1103,8 +1113,9 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
-  addLibraryFile: (file: StoredAttachment) => Promise<void>;
+function AttachmentMenu({ addLibraryFile, userId, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
+  addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
+  userId?: string;
   incognito: boolean;
   showIncognito: boolean;
   onOpenResearch: () => void;
@@ -1118,14 +1129,6 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   const setIncognito = useIncognito((state) => state.setIncognito);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
-  const [search, setSearch] = useState('');
-  const data = useQuery({
-    queryKey: ['attachment-picker'],
-    queryFn: ({ signal }) => api<FilesResponse>('/api/v2/files?limit=100', { signal }),
-    enabled: open,
-    staleTime: 0,
-  });
-  const files = data.data?.files.filter((file) => file.name.toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useMotionSuppressed();
   const aui = useAui();
@@ -1139,13 +1142,10 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   const [menuOffset, setMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const [attachmentError, setAttachmentError] = useState(false);
-  const addImages = async (event: ChangeEvent<HTMLInputElement>) => {
+  const addImages = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
-    setAttachmentError(false);
-    const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
-    setAttachmentError(results.some(({ status }) => status === 'rejected'));
+    void Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
   };
   /* Same picker ComposerPrimitive.AddAttachment builds on click, opened from
      the keyboard: the accept list must come from composer state so the hotkey
@@ -1158,13 +1158,10 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     const accept = aui.composer.getState().attachmentAccept;
     if (accept !== '*') input.accept = accept;
     document.body.appendChild(input);
-    input.onchange = async () => {
+    input.onchange = () => {
       const selected = Array.from(input.files ?? []);
       document.body.removeChild(input);
-      if (!selected.length) return;
-      setAttachmentError(false);
-      const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
-      setAttachmentError(results.some(({ status }) => status === 'rejected'));
+      void Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
     };
     input.oncancel = () => {
       if (!input.files?.length) document.body.removeChild(input);
@@ -1196,9 +1193,6 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
   return <>
     <input type="file" ref={images} hidden accept="image/*" multiple onChange={(event) => void addImages(event)} />
     <input type="file" ref={camera} hidden accept="image/*" capture="environment" onChange={(event) => void addImages(event)} />
-    {attachmentError && <span role="alert" className={styles.attachmentError}>
-      {t({ en: 'Could not attach an image.', zh: '无法添加图片。' })}
-    </span>}
     <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
       offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -8 }}
@@ -1340,20 +1334,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
         </Menu.Item>
       </Menu.Dropdown>
     </Menu>
-    <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料空间添加' })}>
-      <Stack>
-        <TextInput value={search} onChange={(event) => setSearch(event.currentTarget.value)} autoComplete="off"
-          leftSection={<SearchIcon size={16} />} label={t({ en: 'Search files', zh: '搜索文件' })} />
-        {data.isPending && <Loader size="sm" />}
-        {data.error && <Alert color="red">{data.error.message}</Alert>}
-        {data.data && !files.length && <Text c="dimmed">{t({ en: 'No files found', zh: '没有匹配的文件' })}</Text>}
-        {files.map((file) => <Button key={file.id} variant="subtle" justify="start" fullWidth
-          onClick={() => {
-            void addLibraryFile({ id: file.id, fileId: file.id, name: file.name, mime: file.mimeType, size: file.size, kind: file.kind });
-            close();
-          }}>{file.name}</Button>)}
-      </Stack>
-    </Modal>
+    <AttachmentLibraryPicker userId={userId} opened={open && !incognito} onClose={close} onAdd={addLibraryFile} />
   </>;
 }
 
