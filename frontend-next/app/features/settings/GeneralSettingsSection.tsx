@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Stack } from '@mantine/core';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { useAppearance, useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
@@ -112,9 +113,19 @@ export function GeneralSettingsSection() {
 
 export function DisplaySettingsSection() {
   const t = useLanguage();
-  const { fontScale, setFontScale, contentWidth, setContentWidth } = useDisplayPrefs();
+  const {
+    fontScale, setFontScale, contentWidth, setContentWidth,
+    backgroundDark, backgroundLight, setBackgroundDark, setBackgroundLight,
+    showGrid, setShowGrid,
+  } = useDisplayPrefs();
   const sizeLabel = t({ en: 'Text size', zh: '文字大小' });
   const widthLabel = t({ en: 'Reading width', zh: '阅读宽度' });
+  const canvasLabel = t({ en: 'Canvas color', zh: '画布颜色' });
+  const gridLabel = t({ en: 'Show grid', zh: '显示网格' });
+  const canvasPickers = [
+    { mode: 'dark' as const, value: backgroundDark, set: setBackgroundDark, fallback: '#0d0d0d', label: t({ en: 'Dark', zh: '深色' }) },
+    { mode: 'light' as const, value: backgroundLight, set: setBackgroundLight, fallback: '#ffffff', label: t({ en: 'Light', zh: '浅色' }) },
+  ];
   return (
     <Stack gap="lg">
       <figure className={styles.readingPreview}>
@@ -148,6 +159,33 @@ export function DisplaySettingsSection() {
               { value: 'normal', label: t({ en: 'Standard', zh: '标准' }) },
               { value: 'wide', label: t({ en: 'Wide', zh: '宽' }) },
             ]} onChange={setContentWidth} />
+          </PreferenceRow>
+          <PreferenceRow title={canvasLabel} description={t({
+            en: 'Custom background for each color mode on this device.',
+            zh: '自定义此设备在各颜色模式下的背景。',
+          })}>
+            <div className={styles.bgPickers}>
+              {canvasPickers.map((picker) => (
+                <label key={picker.mode} className={styles.bgPicker}>
+                  <input type="color" value={picker.value || picker.fallback}
+                    aria-label={`${canvasLabel} · ${picker.label}`}
+                    onChange={(event) => picker.set(event.currentTarget.value)} />
+                  <span>{picker.label}</span>
+                </label>
+              ))}
+              {(backgroundDark || backgroundLight) && (
+                <SdkButton size="xs" variant="ghost" color="secondary"
+                  onClick={() => { setBackgroundDark(''); setBackgroundLight(''); }}>
+                  {t({ en: 'Reset', zh: '重置' })}
+                </SdkButton>
+              )}
+            </div>
+          </PreferenceRow>
+          <PreferenceRow title={gridLabel} htmlFor="settings-grid" description={t({
+            en: 'A subtle dot grid behind the workspace.',
+            zh: '在工作区背景显示细密点阵。',
+          })}>
+            <Switch id="settings-grid" checked={showGrid} onCheckedChange={setShowGrid} />
           </PreferenceRow>
         </div>
       </SettingsSection>

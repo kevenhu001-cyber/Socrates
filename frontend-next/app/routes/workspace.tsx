@@ -670,6 +670,25 @@ function ConversationListOptions({ user, organization, organize }: Readonly<{
     getNextPageParam: (page) => page.nextCursor || undefined,
   });
   const archivedRows = archived.data?.pages.flatMap((page) => page.sessions);
+  const [deleteTarget, setDeleteTarget] = useState<SessionRow | null>(null);
+  const destroy = useMutation({
+    mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onMutate: async (id) => {
+      const archivedKey = ['sessions-archived', user] as const;
+      await client.cancelQueries({ queryKey: archivedKey });
+      const previousArchived = client.getQueryData<SessionsInfiniteData>(archivedKey);
+      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) => removeRow(old, id));
+      return { previousArchived };
+    },
+    onError: (error, _id, context) => {
+      restoreSessionSnapshot(client, ['sessions-archived', user], context?.previousArchived);
+      mutationErrorToast(error, t);
+    },
+    onSettled: () => {
+      setDeleteTarget(null);
+      void client.invalidateQueries({ queryKey: ['sessions-archived', user] });
+    },
+  });
   const restore = useMutation({
     mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
     onMutate: async (id) => {
@@ -734,11 +753,17 @@ function ConversationListOptions({ user, organization, organize }: Readonly<{
         {archivedRows?.map((row) => (
           <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
             <Text size="sm" truncate>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
-            <SdkButton color="secondary" variant="ghost" size="sm"
-              loading={restore.isPending && restore.variables === row.id}
-              onClick={() => restore.mutate(row.id)}>
-              <RestoreIcon size={16} />{t({ en: 'Restore', zh: '恢复' })}
-            </SdkButton>
+            <Group gap={4} wrap="nowrap">
+              <SdkButton color="secondary" variant="ghost" size="sm"
+                loading={restore.isPending && restore.variables === row.id}
+                onClick={() => restore.mutate(row.id)}>
+                <RestoreIcon size={16} />{t({ en: 'Restore', zh: '恢复' })}
+              </SdkButton>
+              <IconButton compact aria-label={t({ en: `Delete ${row.title || row.topic || 'conversation'} forever`, zh: `永久删除 ${row.title || row.topic || '对话'}` })}
+                onClick={() => setDeleteTarget(row)}>
+                <TrashIcon size={16} />
+              </IconButton>
+            </Group>
           </Group>
         ))}
         {archived.hasNextPage && <SdkButton color="secondary" variant="ghost"
@@ -746,6 +771,29 @@ function ConversationListOptions({ user, organization, organize }: Readonly<{
           {t({ en: 'Show more', zh: '加载更多' })}
         </SdkButton>}
       </Stack>
+      <Modal opened={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} centered
+        title={t({ en: 'Delete forever?', zh: '永久删除？' })}>
+        <Stack gap="md">
+          <Text size="sm">
+            {deleteTarget
+              ? t({
+                  en: `“${deleteTarget.title || deleteTarget.topic || 'Untitled conversation'}” and all of its messages will be permanently deleted. This cannot be undone.`,
+                  zh: `“${deleteTarget.title || deleteTarget.topic || '未命名对话'}”及其全部消息将被永久删除。此操作无法撤销。`,
+                })
+              : null}
+          </Text>
+          {destroy.isError && <Alert color="red" role="alert">{destroy.error.message}</Alert>}
+          <Group justify="flex-end" gap="sm">
+            <SdkButton color="secondary" variant="outline" onClick={() => setDeleteTarget(null)}>
+              {t({ en: 'Cancel', zh: '取消' })}
+            </SdkButton>
+            <SdkButton color="danger" loading={destroy.isPending}
+              onClick={() => { if (deleteTarget) destroy.mutate(deleteTarget.id); }}>
+              {t({ en: 'Delete forever', zh: '永久删除' })}
+            </SdkButton>
+          </Group>
+        </Stack>
+      </Modal>
     </Modal>
   </>;
 }

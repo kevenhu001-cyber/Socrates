@@ -41,12 +41,12 @@
   --sc-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   --sc-weight-medium: 500;
-  --sc-weight-bold: 700;
+  --sc-weight-bold: 600;
 
   --sc-content-width: 48rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
-  --sc-topbar-height: 52px;
+  --sc-topbar-height: 48px;
   --sc-control-small: 32px;
   --sc-control: 36px;
   --sc-control-touch: 44px;
@@ -54,10 +54,10 @@
   --sc-radius-control: 10px;
   --sc-radius-panel: 12px;
   --sc-radius-menu: 16px;
-  --sc-radius-dialog: 24px;
+  --sc-radius-dialog: 20px;
   --sc-radius-composer: 28px;
   --sc-radius-figure: 20px;
-  --sc-radius-bubble: 24px;
+  --sc-radius-bubble: 20px;
   --sc-radius-pill: 999px;
   --sc-motion-fast: 150ms;
   --sc-motion-standard: 220ms;
@@ -155,7 +155,7 @@
 }
 
 :root[data-mantine-color-scheme='light'] {
-  --sc-bubble: #e5f4fc;
+  --sc-bubble: #f3f3f3;
   --sc-chart-primary: #1874cc;
   --sc-code: #f3f3f3;
   --sc-avatar: #0f7f6b;
@@ -169,7 +169,7 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
-  --sc-bubble: #002b3b;
+  --sc-bubble: #303030;
   --sc-chart-primary: #60b5ff;
   --sc-code: #0a0a0a;
   --sc-group: #212121;
@@ -179,8 +179,6 @@
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
   --sc-shadow-composer-focus: inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%), 0 10px 32px rgb(0 0 0 / 24%);
-  --sc-weight-medium: 450;
-  --sc-weight-bold: 600;
 }
 
 /* The default dark stage is pinned to the measured reference values —
@@ -197,6 +195,9 @@
   --sc-phone-control: #303030;
   --sc-phone-card: #202020;
   --sc-phone-drawer: #111;
+  /* The composer fill lifts one step above the card plane, like the
+     reference's #303030 field on the black stage. */
+  --sc-composer-bg: var(--sc-float);
 }
 
 :root[data-theme-style='philosophy'] {

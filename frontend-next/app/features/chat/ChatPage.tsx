@@ -1,12 +1,12 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
   ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
-  Menu, Radio, Stack, Text, TextInput, Textarea, Title,
+  Menu, Popover, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { api } from '../../lib/api';
@@ -25,14 +25,14 @@ import { ScrollToBottom, Transcript, composerAttachments } from './Transcript';
 import { DictationButton, setComposerText } from './Dictation';
 import { ResearchPanel, TemplatesManager, useSlashTemplates } from './composerTools';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
-import { learningModes, useConversation } from './useConversation';
+import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
-import { ShareConversationContext } from './sessionContext';
+import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  MoreActionsIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, FileTextIcon, GlobeIcon, IncognitoIcon, LibraryIcon, NewChatIcon,
-  PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon,
-  PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, XmarkIcon,
+  MoreActionsIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LibraryIcon, LinkIcon, NewChatIcon,
+  PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
+  PlusIcon, ProjectsIcon, ResearchIcon, SearchIcon, SendIcon, ShareIcon, StackIcon, StopIcon, TrashIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
@@ -231,6 +231,65 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     if (initialPrompt) setPendingInitialPrompt({ text: initialPrompt, autoSend: initialAutoSend });
   }, [initialPrompt, initialAutoSend]);
   const consumeInitialPrompt = useCallback(() => setPendingInitialPrompt(undefined), []);
+  /* Edit-and-recall: a queued follow-up returns to the composer with its
+     text, attachments and connector picks instead of being sent blindly. */
+  const recallQueued = (item: QueuedPrompt) => {
+    conversation.removeQueued(item.id);
+    const root = dock.current?.querySelector('[data-composer-root]') ?? null;
+    setComposerText(root, item.text);
+    for (const file of item.attachments) void conversation.addLibraryFile(file);
+    if (item.connectors.length) conversation.mergeConnectors(item.connectors);
+    root?.querySelector('textarea')?.focus();
+  };
+  /* Message-level actions: branch/re-explain fork a durable session, so they
+     stay off in incognito where no session row exists to fork from. */
+  const { deleteMessage, branchAt } = conversation;
+  const messageActions = useMemo<MessageActionHandlers>(() => ({
+    remove: (id) => void deleteMessage(id),
+    ...(incognito ? {} : {
+      branch: (id) => void branchAt(id),
+      reExplain: (id) => void branchAt(id, { reExplain: true }),
+    }),
+  }), [deleteMessage, branchAt, incognito]);
+  /* Canvas: a per-conversation scratch document beside the chat. On desktop
+     it docks as a side panel that pushes the transcript; on phones it stays
+     a full-screen sheet. Text persists on-device; it can be handed to the
+     composer as context or saved into the library as a Markdown file. */
+  const [canvasOpened, canvasDisclosure] = useDisclosure(false);
+  const [canvasText, setCanvasText] = useState('');
+  const [canvasSaved, setCanvasSaved] = useState(false);
+  const canvasKey = !incognito && userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
+  const openCanvas = () => {
+    if (canvasKey) {
+      try { setCanvasText(localStorage.getItem(canvasKey) ?? ''); } catch { setCanvasText(''); }
+    }
+    setCanvasSaved(false);
+    canvasDisclosure.open();
+  };
+  const changeCanvas = (value: string) => {
+    setCanvasText(value);
+    setCanvasSaved(false);
+    if (canvasKey) {
+      try { localStorage.setItem(canvasKey, value); } catch { /* best-effort */ }
+    }
+  };
+  const saveCanvasToLibrary = useMutation({
+    mutationFn: async () => {
+      const form = new FormData();
+      form.append('file', new File([canvasText], 'canvas.md', { type: 'text/markdown' }));
+      if (sessionId) form.append('sessionId', sessionId);
+      return api('/api/v2/files', { method: 'POST', body: form });
+    },
+    onSuccess: () => setCanvasSaved(true),
+  });
+  const askAboutCanvas = () => {
+    const draft = canvasText.trim();
+    if (!draft) return;
+    const composerRoot = dock.current?.querySelector('[data-composer-root]') ?? null;
+    setComposerText(composerRoot, `${draft}\n\n---\n`);
+    canvasDisclosure.close();
+    composerRoot?.querySelector('textarea')?.focus();
+  };
   useLayoutEffect(() => {
     const element = dock.current;
     const scrollport = viewport.current;
@@ -283,7 +342,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     else openFind();
   }, { preventDefault: false }]], []);
 
-  return <>
+  return <div className={styles.chatFrame} data-canvas={canvasOpened || undefined}>
     <ConversationDraft storageKey={`socrates-next-draft:${userId}:${draftKey}`} persistent={!incognito} />
     <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
       <ThreadPrimitive.Root className={styles.thread}>
@@ -294,6 +353,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
             : <Transcript viewport={viewport} sessionId={sessionId}
               storedMessages={conversation.messages} freshIds={conversation.freshIds}
               variantInfo={conversation.variantInfo} onSwitchVariant={conversation.switchVariant}
+              messageActions={messageActions}
               findOpen={findOpen} onFindClose={closeFind} hasEarlier={conversation.hasEarlier}
               loadAllEarlier={conversation.loadAllEarlier} />}
           <ThreadPrimitive.ViewportFooter className={styles.footer} data-empty={isEmpty || undefined}>
@@ -301,18 +361,75 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
             <div ref={dock}>
               {conversation.error && <Alert color="red" role="alert" mb="sm">{conversation.error}</Alert>}
               <TurnNotices conversation={conversation} />
-              <QueueBanner queued={conversation.queued} onCancel={conversation.cancelQueued} />
+              <QueueBanner items={conversation.queued} onRecall={recallQueued}
+                onRemove={conversation.removeQueued} onClear={conversation.clearQueued} />
               <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
                 draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
-                onInitialPromptConsumed={consumeInitialPrompt} />
+                onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} />
             </div>
           </ThreadPrimitive.ViewportFooter>
         </ThreadPrimitive.Viewport>
       </ThreadPrimitive.Root>
+      <CanvasPanel opened={canvasOpened} onClose={canvasDisclosure.close}
+        text={canvasText} onChange={changeCanvas} saved={canvasSaved}
+        saving={saveCanvasToLibrary.isPending} saveError={saveCanvasToLibrary.error}
+        incognito={incognito} onAsk={askAboutCanvas}
+        onSave={() => saveCanvasToLibrary.mutate()} />
       {shareId && <ShareConversation id={shareId} open={shareOpen} close={closeShare} />}
     </ShareConversationContext.Provider>
-  </>;
+  </div>;
+}
+
+function CanvasPanel({ opened, onClose, text, onChange, saved, saving, saveError, incognito, onAsk, onSave }: Readonly<{
+  opened: boolean;
+  onClose: () => void;
+  text: string;
+  onChange: (value: string) => void;
+  saved: boolean;
+  saving: boolean;
+  saveError: Error | null;
+  incognito: boolean;
+  onAsk: () => void;
+  onSave: () => void;
+}>) {
+  const t = useLanguage();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
+  const body = <Stack gap="md" className={styles.canvasStack}>
+    <Textarea label={t({ en: 'Draft', zh: '草稿' })} autosize minRows={10} maxRows={30}
+      value={text} placeholder={t({ en: 'Write or paste a draft here…', zh: '在这里写作或粘贴草稿…' })}
+      onChange={(e) => onChange(e.currentTarget.value)} />
+    {saveError && <Alert color="red">{saveError.message}</Alert>}
+    {saved && (
+      <Text component="output" size="sm" c="teal">{t({ en: 'Saved to your library.', zh: '已存入资料库。' })}</Text>
+    )}
+    <Group grow>
+      <Button variant="light" disabled={!text.trim()} onClick={onAsk}>
+        {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
+      </Button>
+      <Button disabled={!text.trim() || incognito} loading={saving} onClick={onSave}>
+        {t({ en: 'Save to library', zh: '存入资料库' })}
+      </Button>
+    </Group>
+  </Stack>;
+  if (mobile) {
+    return <Drawer opened={opened} onClose={onClose} position="right" size="lg"
+      title={t({ en: 'Canvas', zh: '画布' })}>
+      {body}
+    </Drawer>;
+  }
+  return <div className={styles.canvasTrack}>
+    <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
+      <header className={styles.canvasHeader}>
+        <Text size="sm" fw={600}>{t({ en: 'Canvas', zh: '画布' })}</Text>
+        <IconButton compact onClick={onClose}
+          aria-label={t({ en: 'Close canvas', zh: '关闭画布' })}>
+          <XmarkIcon size={16} />
+        </IconButton>
+      </header>
+      <div className={styles.canvasBody}>{body}</div>
+    </aside>
+  </div>;
 }
 
 function ConversationDraft({ storageKey, persistent = true }: Readonly<{ storageKey: string; persistent?: boolean }>) {
@@ -390,22 +507,58 @@ function TurnNotices({ conversation }: Readonly<{ conversation: ReturnType<typeo
   </>;
 }
 
-function QueueBanner({ queued, onCancel }: Readonly<{ queued: { text: string } | null; onCancel: () => void }>) {
+function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
+  items: QueuedPrompt[];
+  onRecall: (item: QueuedPrompt) => void;
+  onRemove: (id: string) => void;
+  onClear: () => void;
+}>) {
   const t = useLanguage();
-  if (!queued) return null;
+  const [listOpened, list] = useDisclosure(false);
+  if (!items.length) return null;
+  const head = items[0]!;
+  const count = items.length;
   return <div className={styles.queueBanner}>
     <output className={styles.queueLabel}>
-      {t({ en: 'Queued', zh: '已排队' })}
-      <strong>{queued.text}</strong>
+      {count > 1
+        ? t({ en: `${count} queued`, zh: `${count} 条已排队` })
+        : t({ en: 'Queued', zh: '已排队' })}
+      <strong>{head.text}</strong>
     </output>
-    <IconButton compact onClick={onCancel}
-      aria-label={t({ en: 'Cancel queued message', zh: '取消排队消息' })}>
-      <XmarkIcon size={14} />
-    </IconButton>
+    <Group gap={4} wrap="nowrap" className={styles.queueActions}>
+      <Button size="compact-xs" variant="subtle" color="gray" onClick={() => onRecall(head)}>
+        {t({ en: 'Edit', zh: '编辑' })}
+      </Button>
+      {count > 1 && <Menu opened={listOpened}
+        onChange={(opened) => (opened ? list.open() : list.close())}
+        position="bottom-end" withinPortal>
+        <Menu.Target>
+          <IconButton compact aria-label={t({ en: 'Show queued messages', zh: '查看排队消息' })}>
+            <ChevronDownIcon size={14} />
+          </IconButton>
+        </Menu.Target>
+        <Menu.Dropdown>
+          {items.map((item, index) => (
+            <Menu.Item key={item.id} onClick={() => { list.close(); onRecall(item); }}>
+              <Text size="sm" lineClamp={1}>{index + 1}. {item.text}</Text>
+            </Menu.Item>
+          ))}
+          <Menu.Divider />
+          <Menu.Item color="red" leftSection={<TrashIcon size={16} />}
+            onClick={() => { list.close(); onClear(); }}>
+            {t({ en: 'Clear all', zh: '全部清除' })}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>}
+      <IconButton compact onClick={() => onRemove(head.id)}
+        aria-label={t({ en: 'Remove next queued message', zh: '移除下一条排队消息' })}>
+        <XmarkIcon size={14} />
+      </IconButton>
+    </Group>
   </div>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId }: Readonly<{
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -416,6 +569,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   userId?: string;
   sessionId?: string;
   projectId?: string;
+  onOpenCanvas: () => void;
 }>) {
   const t = useLanguage();
   const aui = useAui();
@@ -524,58 +678,36 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       setComposerText(root.current, template.body);
       root.current?.querySelector('textarea')?.focus();
     },
+    onPickConnector: (connector) => {
+      setComposerText(root.current, '');
+      conversation.toggleConnector(connector);
+      root.current?.querySelector('textarea')?.focus();
+    },
     onManage: templatesDisclosure.open,
   });
   /* Markdown micro-formatting: wrap the current selection (or insert an
      empty marker pair) without leaving the keyboard flow. */
-  /* Canvas: a per-conversation scratch document beside the chat. Text
-     persists on-device; it can be handed to the composer as context or
-     saved into the library as a Markdown file. */
-  const [canvasOpened, canvasDisclosure] = useDisclosure(false);
-  const [canvasText, setCanvasText] = useState('');
-  const [canvasSaved, setCanvasSaved] = useState(false);
-  const canvasKey = !incognito && userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
-  const openCanvas = () => {
-    if (canvasKey) {
-      try { setCanvasText(localStorage.getItem(canvasKey) ?? ''); } catch { setCanvasText(''); }
-    }
-    canvasDisclosure.open();
-  };
-  const changeCanvas = (value: string) => {
-    setCanvasText(value);
-    setCanvasSaved(false);
-    if (canvasKey) {
-      try { localStorage.setItem(canvasKey, value); } catch { /* best-effort */ }
-    }
-  };
-  const saveCanvasToLibrary = useMutation({
-    mutationFn: async () => {
-      const form = new FormData();
-      form.append('file', new File([canvasText], 'canvas.md', { type: 'text/markdown' }));
-      if (sessionId) form.append('sessionId', sessionId);
-      return api('/api/v2/files', { method: 'POST', body: form });
-    },
-    onSuccess: () => setCanvasSaved(true),
-  });
-  const askAboutCanvas = () => {
-    const draft = canvasText.trim();
-    if (!draft) return;
-    setComposerText(root.current, `${draft}\n\n---\n`);
-    canvasDisclosure.close();
-    root.current?.querySelector('textarea')?.focus();
-  };
-
   const [hasSelection, setHasSelection] = useState(false);
-  const wrapSelection = (marker: string) => {
+  const [linkEditorOpen, setLinkEditorOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const wrapSelection = (before: string, after: string = before) => {
     const textarea = root.current?.querySelector('textarea');
     if (!(textarea instanceof HTMLTextAreaElement)) return;
     const { selectionStart: start, selectionEnd: end, value } = textarea;
     if (start == null || end == null) return;
     const selected = value.slice(start, end) || 'text';
-    const next = `${value.slice(0, start)}${marker}${selected}${marker}${value.slice(end)}`;
+    const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
     setComposerText(root.current, next);
     textarea.focus();
-    textarea.setSelectionRange(start + marker.length, start + marker.length + selected.length);
+    textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
+  };
+  const applyLink = () => {
+    const raw = linkUrl.trim();
+    if (!raw || /^(javascript|data|vbscript):/i.test(raw)) return;
+    const url = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+    wrapSelection('[', `](${url})`);
+    setLinkEditorOpen(false);
+    setLinkUrl('');
   };
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
@@ -608,7 +740,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           }}
           onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
-          onOpenCanvas={openCanvas} />
+          onOpenCanvas={onOpenCanvas} />
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input {...slash.inputProps} minRows={1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
@@ -647,8 +779,42 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
             onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></SdkButton>
           <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
             onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Underline', zh: '下划线' })}
+            onClick={() => wrapSelection('__')}><Text td="underline" size="sm">U</Text></SdkButton>
+          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Strikethrough', zh: '删除线' })}
+            onClick={() => wrapSelection('~~')}><Text td="line-through" size="sm">S</Text></SdkButton>
           <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
             onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
+          <Popover opened={linkEditorOpen} onChange={setLinkEditorOpen} position="top-start" withinPortal>
+            <Popover.Target>
+              <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton}
+                aria-label={t({ en: 'Insert link', zh: '插入链接' })}
+                onClick={() => { setLinkUrl(''); setLinkEditorOpen((open) => !open); }}>
+                <LinkIcon size={14} />
+              </SdkButton>
+            </Popover.Target>
+            <Popover.Dropdown data-composer-popup p="xs">
+              <Stack gap={6}>
+                <TextInput size="xs" placeholder="https://…" aria-label={t({ en: 'Link URL', zh: '链接地址' })}
+                  value={linkUrl} autoFocus
+                  onChange={(event) => setLinkUrl(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
+                    if (event.key === 'Escape') setLinkEditorOpen(false);
+                  }} />
+                <Group gap={6} justify="flex-end">
+                  <SdkButton color="secondary" variant="ghost" size="xs"
+                    onClick={() => setLinkEditorOpen(false)}>
+                    {t({ en: 'Cancel', zh: '取消' })}
+                  </SdkButton>
+                  <SdkButton color="primary" variant="soft" size="xs" disabled={!linkUrl.trim()}
+                    onClick={applyLink}>
+                    {t({ en: 'Apply', zh: '应用' })}
+                  </SdkButton>
+                </Group>
+              </Stack>
+            </Popover.Dropdown>
+          </Popover>
         </>}
         {mobile && <MobileModelControls />}
         <DictationButton header={mobile ? headerSlot : null} composer={root} />
@@ -679,27 +845,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
       <ResearchPanel sessionId={sessionId} projectId={projectId} initialQuery={researchSeed} />
     </Modal>
-    <Drawer opened={canvasOpened} onClose={canvasDisclosure.close} position="right" size="lg"
-      title={t({ en: 'Canvas', zh: '画布' })}>
-      <Stack gap="md">
-        <Textarea label={t({ en: 'Draft', zh: '草稿' })} autosize minRows={12} maxRows={22}
-          value={canvasText} placeholder={t({ en: 'Write or paste a draft here…', zh: '在这里写作或粘贴草稿…' })}
-          onChange={(e) => changeCanvas(e.currentTarget.value)} />
-        {saveCanvasToLibrary.error && <Alert color="red">{saveCanvasToLibrary.error.message}</Alert>}
-        {canvasSaved && (
-          <Text component="output" size="sm" c="teal">{t({ en: 'Saved to your library.', zh: '已存入资料库。' })}</Text>
-        )}
-        <Group grow>
-          <Button variant="light" disabled={!canvasText.trim()} onClick={askAboutCanvas}>
-            {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
-          </Button>
-          <Button disabled={!canvasText.trim() || incognito} loading={saveCanvasToLibrary.isPending}
-            onClick={() => saveCanvasToLibrary.mutate()}>
-            {t({ en: 'Save to library', zh: '存入资料库' })}
-          </Button>
-        </Group>
-      </Stack>
-    </Drawer>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
     </Anchor>}
@@ -769,6 +914,26 @@ const MODE_PRESETS = [
       zh: '整理成学习提纲：前置知识优先，概念按依赖顺序排列，列出关键公式/定义，每节配一道练习题。',
     },
   },
+  {
+    id: 'image',
+    Icon: ImageIcon,
+    label: { en: 'Create image', zh: '生成图像' },
+    sub: { en: 'Describe an image to generate', zh: '描述要生成的图像' },
+    instruction: {
+      en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, use the image generation tool or connected app available in this environment; preserve the subject, style, composition, language, and constraints the user asked for. After submission, poll the matching task-result action until it is done, for at most 8 result checks; if it is still running after those checks, report that generation timed out and invite the user to retry. Never claim success or invent an image URL — when a completed result includes image URLs, show each generated image with Markdown image syntax, then briefly acknowledge. If no image tool is available, say so in one plain sentence and suggest connecting an image app from Plugins.',
+      zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，使用当前环境可用的图像生成工具或已连接应用，保留用户要求的主题、风格、构图、语言与约束。提交后轮询对应的任务结果，最多检查 8 次；仍在运行则告知超时并建议重试。绝不要声称成功或编造图片链接——完成后用 Markdown 图片语法逐个展示生成的图片，再简要确认。如果没有可用的图像工具，用一句话说明，并建议在插件页连接图像应用。',
+    },
+  },
+  {
+    id: 'site',
+    Icon: PreviewIcon,
+    label: { en: 'Create site', zh: '创建站点' },
+    sub: { en: 'Describe a page to build', zh: '描述要搭建的页面' },
+    instruction: {
+      en: 'You are in site creation mode. The user describes a page or small site they want to build. Build the request as ONE complete, self-contained HTML document: inline <style> in <head>, no JavaScript, no remote scripts, fonts, images, forms, or credentials. Keep it clean, responsive, and readable in both light and dark browser defaults (declare an explicit color scheme). Match the user\'s language for all copy. When the brief is clear enough to build, call create_site with a short title and the full HTML source. Save it privately unless the user asks to share or publish. Ask a focused question if the brief is missing an essential detail. Never claim success without a tool result. If a URL is returned, share it as a Markdown link. Otherwise tell the user the site was created. If the call fails, explain that creation failed.',
+      zh: '你处于站点创建模式。用户会描述想搭建的页面或小型网站。把需求构建为一个完整自包含的 HTML 文档：<style> 内联在 <head> 中，不使用 JavaScript、远程脚本、字体、图片、表单或凭据；保持简洁、响应式，并在明暗浏览器默认下都可读（声明 color-scheme）。文案使用用户的语言。需求足够明确时，调用 create_site 并给出简短标题和完整 HTML 源码；除非用户要求分享或发布，否则私密保存。若缺少关键信息，提出一个聚焦的问题。没有工具结果绝不声称成功；返回 URL 时以 Markdown 链接分享，否则告知站点已创建。调用失败时说明创建失败。',
+    },
+  },
 ] as const;
 
 const toolsTransition = {
@@ -815,6 +980,22 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
     setAttachmentError(false);
     const results = await Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
     setAttachmentError(results.some(({ status }) => status === 'rejected'));
+  };
+  /* Directive presets render as two-line radio rows; the active one carries
+     the check glyph like the model picker's selected row. */
+  const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
+    const item = MODE_PRESETS.find((entry) => entry.id === id)!;
+    const instruction = t(item.instruction);
+    const active = directive === instruction;
+    return <Menu.Item key={item.id} role="menuitemradio" aria-checked={active}
+      leftSection={<item.Icon size={20} />}
+      rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
+      onClick={() => setDirective(active ? null : instruction)}>
+      <span className={styles.menuRow}>
+        <span className={styles.menuRowTitle}>{t(item.label)}</span>
+        <span className={styles.menuRowSub}>{t(item.sub)}</span>
+      </span>
+    </Menu.Item>;
   };
   return <>
     <input type="file" ref={images} hidden accept="image/*" multiple onChange={(event) => void addImages(event)} />
@@ -878,6 +1059,7 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
             </span>}
           </span>
         </Menu.Item>
+        {preset('image')}
         <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
@@ -902,24 +1084,40 @@ function AttachmentMenu({ addLibraryFile, incognito, showIncognito, onOpenResear
           </span>
         </Menu.CheckboxItem>}
         <Menu.Divider />
+        <Menu.Label>{t({ en: 'Study', zh: '学习' })}</Menu.Label>
+        {preset('study')}
+        <Menu.Item component={Link} to="/exam" leftSection={<ExamsIcon size={20} />}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Practice exam', zh: '练习考试' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}</span>
+          </span>
+        </Menu.Item>
+        <Menu.Divider />
+        <Menu.Label>{t({ en: 'Create & analyze', zh: '创作与分析' })}</Menu.Label>
+        {preset('write')}
+        {preset('analyze')}
+        {preset('explore')}
+        {preset('site')}
+        {!mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}</span>
+          </span>
+        </Menu.Item>}
+        <Menu.Divider />
+        <Menu.Label>{t({ en: 'Extensions', zh: '扩展' })}</Menu.Label>
         <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
-          {t({ en: 'Connected apps', zh: '已连接的应用' })}
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Connected apps', zh: '已连接的应用' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Use apps from your account', zh: '使用账户中的应用' })}</span>
+          </span>
         </Menu.Item>
         <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
-          {t({ en: 'Prompt templates', zh: '提示词模板' })}
+          <span className={styles.menuRow}>
+            <span className={styles.menuRowTitle}>{t({ en: 'Prompt templates', zh: '提示词模板' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'Reusable instructions', zh: '可复用的提示词' })}</span>
+          </span>
         </Menu.Item>
-        {!mobile && <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={onOpenCanvas}>
-          {t({ en: 'Canvas', zh: '画布' })}
-        </Menu.Item>}
-        <Menu.Label>{t({ en: 'Writing mode', zh: '写作模式' })}</Menu.Label>
-        {MODE_PRESETS.map((preset) => {
-          const instruction = t(preset.instruction);
-          const active = directive === instruction;
-          return <Menu.Item key={preset.id} role="menuitemradio" aria-checked={active}
-            leftSection={<preset.Icon size={18} />}
-            rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
-            onClick={() => setDirective(active ? null : instruction)}>{t(preset.label)}</Menu.Item>;
-        })}
       </Menu.Dropdown>
     </Menu>
     <Modal opened={open} onClose={close} title={t({ en: 'Add from library', zh: '从资料库添加' })}>
@@ -963,6 +1161,18 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
     },
     onSuccess: (record) => client.setQueryData(queryKey, record),
   });
+  /* POST is an upsert that always mints a fresh token, so "replace" rotates
+     the link in one call — the previous URL stops working immediately. */
+  const replace = useMutation({
+    mutationFn: () => api<{ token: string; visibility: string }>(route, {
+      method: 'POST',
+      body: JSON.stringify({ visibility: share.data?.visibility === 'private' ? 'private' : 'unlisted' }),
+    }),
+    onSuccess: (record) => {
+      client.setQueryData(queryKey, record);
+      void copy(new URL(`/a/${encodeURIComponent(record.token)}`, window.location.href).href);
+    },
+  });
   const title = t({ en: 'Share conversation', zh: '分享对话' });
   const token = share.data?.token;
   const href = token ? `/a/${encodeURIComponent(token)}` : null;
@@ -986,9 +1196,13 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
           <Group justify="space-between" className={styles.shareActions}>
             <Button color="red" variant="subtle" size="compact-sm" loading={change.isPending}
               onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Button>
-            <Button size="compact-sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
-              {copyLabel}
-            </Button>
+            <Group gap="xs">
+              <Button variant="subtle" size="compact-sm" loading={replace.isPending}
+                onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</Button>
+              <Button size="compact-sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
+                {copyLabel}
+              </Button>
+            </Group>
           </Group>
         </> : share.data && <>
           <Radio.Group className={styles.shareVisibility} label={t({ en: 'Link access', zh: '链接访问权限' })} value={visibility}

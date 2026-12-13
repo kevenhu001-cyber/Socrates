@@ -33,6 +33,19 @@
   overflow: auto;
 }
 
+/* Optional dot grid behind the workspace surface (display pref "Show
+   grid"). Opt-in like the legacy frontend: the attribute is only 'true'
+   when enabled, so the default page — including pre-hydration — has no
+   grid. */
+html[data-show-grid='true'] .main {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--sc-line) 30%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 28px 28px;
+  background-attachment: fixed;
+}
+
 /* Conversation owns its desktop toolbar. A second, empty bar moves everything down. */
 .skipLink {
   position: absolute;

@@ -121,6 +121,18 @@
 .preferenceGroup .preference { min-height: 3.5rem; }
 .preferenceGroup .preference ~ .preference, .record + .record { border-block-start: 1px solid var(--sc-line-soft); }
 .preferenceCopy { flex: 1 1 8rem; min-inline-size: 0; font-size: .9375rem; line-height: 1.45; }
+.bgPickers { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; }
+.bgPicker { display: inline-flex; align-items: center; gap: .375rem; font-size: .8125rem; color: var(--sc-dimmed); cursor: pointer; }
+.bgPicker input[type='color'] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--sc-line);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.bgPicker input[type='color']:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 .preferenceControl { min-inline-size: 0; max-inline-size: 100%; }
 .preferenceControl > *, .segments { max-inline-size: 100%; }
 .record code { overflow-wrap: anywhere; }

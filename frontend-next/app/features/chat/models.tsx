@@ -1,4 +1,4 @@
-import { Avatar, Button, Group, Menu, Popover, Slider, Text, UnstyledButton } from '@mantine/core';
+import { Avatar, Button, Group, Menu, Popover, Slider, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ChevronDownIcon, ChevronRightIcon, CheckIcon, HelpIcon } from '../../ui/icons';
+import { ChevronDownIcon, ChevronRightIcon, CheckIcon, HelpIcon, SearchIcon } from '../../ui/icons';
 import styles from './chat.module.css';
 import { api, apiData } from '../../lib/api';
 import { consumeBootstrap } from '../../lib/bootstrap';
@@ -30,6 +30,20 @@ export const reasoningLevels = [
 ] as const;
 
 type ReasoningLevel = (typeof reasoningLevels)[number]['id'];
+
+/* One-line explanation of what each effort level does, shown under the
+   picker rows (legacy effortHint copy, extended to auto/none). */
+const effortHints: Record<ReasoningLevel, { en: string; zh: string }> = {
+  auto: { en: 'Balances speed and reasoning depth', zh: '自动平衡速度与推理深度' },
+  none: { en: 'Answers immediately, without extra reasoning', zh: '即时作答，不进行额外推理' },
+  low: { en: 'Quick reasoning for straightforward questions', zh: '快速推理，适合直接的问题' },
+  medium: { en: 'A balance of speed and reasoning depth', zh: '速度与推理深度的平衡' },
+  high: { en: 'Deeper reasoning for complex questions', zh: '更深入的推理，适合复杂问题' },
+};
+
+function modelMatches(item: Model, needle: string) {
+  return `${item.label} ${item.model ?? ''} ${item.providerId ?? ''}`.toLowerCase().includes(needle);
+}
 
 /* The persist middleware hydrates in an effect, so anything read from it —
    the selected model, the chat/tutor mode — used to flip one paint after
@@ -145,8 +159,11 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const effort = reasoningLevels.find((option) => option.id === reasoning) ?? reasoningLevels[0];
   const speedLabel = speed === 'fast' ? t({ en: 'Fast', zh: '快速' }) : t({ en: 'Standard', zh: '标准' });
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const visibleModels = needle ? models.filter((item) => modelMatches(item, needle)) : models;
   return (
-    <Menu width={280} position="bottom-start" offset={6} withinPortal>
+    <Menu width={280} position="bottom-start" offset={6} withinPortal onClose={() => setQuery('')}>
       <Menu.Target>
         <Button
           variant={chatHeader ? 'subtle' : 'default'}
@@ -161,7 +178,12 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
-        {models.map((item) => (
+        {models.length > 4 && <TextInput value={query} size="xs" mb="xs" autoFocus
+          onKeyDown={(event) => { if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation(); }}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={t({ en: 'Search models', zh: '搜索模型' })}
+          leftSection={<SearchIcon size={14} />} />}
+        {visibleModels.map((item) => (
           <Menu.Item
             key={item.id}
             leftSection={<ProviderMark providerId={item.providerId} size={17} />}
@@ -181,6 +203,11 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
             </Group>
           </Menu.Item>
         ))}
+        {needle && !visibleModels.length && (
+          <Menu.Label>
+            {t({ en: 'No matching models', zh: '没有匹配的模型' })}
+          </Menu.Label>
+        )}
         {!models.length && (
           <Menu.Label>
             {t({ en: 'No configured model is available', zh: '暂无可用模型' })}
@@ -188,7 +215,7 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
         )}
         {chatHeader && <>
           <Menu.Divider />
-          <Menu.Sub position="right-start" width={180}>
+          <Menu.Sub position="right-start" width={210}>
             <Menu.Sub.Target>
               <Menu.Sub.Item aria-label={t({ en: 'Reasoning effort', zh: '推理强度' })}
                 leftSection={<span className={styles.modelMenuValue}>{t(effort.label)}</span>}>
@@ -200,7 +227,14 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
                 const next = reasoningLevels.find((option) => option.id === value);
                 if (next) setReasoning(next.id);
               }}>
-                {reasoningLevels.map((option) => <Menu.RadioItem key={option.id} value={option.id}>{t(option.label)}</Menu.RadioItem>)}
+                {reasoningLevels.map((option) => (
+                  <Menu.RadioItem key={option.id} value={option.id}>
+                    <span className={styles.menuRow}>
+                      <span className={styles.modelMenuValue}>{t(option.label)}</span>
+                      <span className={styles.menuRowSub}>{t(effortHints[option.id])}</span>
+                    </span>
+                  </Menu.RadioItem>
+                ))}
               </Menu.RadioGroup>
             </Menu.Sub.Dropdown>
           </Menu.Sub>
@@ -238,16 +272,22 @@ export function MobileModelControls() {
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const [opened, setOpened] = useState(false);
   const [showModels, setShowModels] = useState(false);
+  const [query, setQuery] = useState('');
   const forward = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const index = Math.max(0, reasoningLevels.findIndex((level) => level.id === reasoning));
   const label = t(reasoningLevels[index]!.label);
   const effortLabel = t({ en: 'Reasoning effort', zh: '推理强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
+  const needle = query.trim().toLowerCase();
+  const visibleModels = needle ? models.filter((item) => modelMatches(item, needle)) : models;
   useEffect(() => {
     if (opened) (showModels ? back : forward).current?.focus({ preventScroll: true });
   }, [opened, showModels]);
-  return <Popover opened={opened} onChange={setOpened} onDismiss={() => setOpened(false)}
+  return <Popover opened={opened} onChange={(value) => {
+    setOpened(value);
+    if (!value) { setShowModels(false); setQuery(''); }
+  }} onDismiss={() => setOpened(false)}
     position="top-end" width={248} offset={4} floatingStrategy="fixed"
     middlewares={{ shift: { padding: 16 }, flip: true }} trapFocus returnFocus>
     <Popover.Target>
@@ -262,17 +302,25 @@ export function MobileModelControls() {
     <Popover.Dropdown className={styles.mobileSettingsPopover} data-composer-popup>
       {showModels ? <>
         <UnstyledButton type="button" ref={back} className={styles.mobileSettingsHeading}
-          aria-label={t({ en: 'Back to reasoning effort', zh: '返回推理强度' })} onClick={() => setShowModels(false)}>
+          aria-label={t({ en: 'Back to reasoning effort', zh: '返回推理强度' })}
+          onClick={() => { setShowModels(false); setQuery(''); }}>
           <ChevronRightIcon size={14} className={styles.settingsBack} />{modelLabel}
         </UnstyledButton>
+        {models.length > 4 && <TextInput value={query} size="xs" mb="xs" autoFocus
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={t({ en: 'Search models', zh: '搜索模型' })}
+          leftSection={<SearchIcon size={14} />} />}
         <div role="group" aria-label={modelLabel}>
-          {models.map((item) => (
+          {visibleModels.map((item) => (
             <UnstyledButton type="button" key={item.id} className={styles.mobileModelRow} aria-pressed={item.id === model?.id}
               onClick={() => { select(item.id); setOpened(false); }}>
               <span>{item.label}{item.model && item.model !== item.label && <small>{item.model}</small>}</span>
               {item.id === model?.id && <CheckIcon size={16} />}
             </UnstyledButton>
           ))}
+          {needle && !visibleModels.length && <Text size="sm" c="dimmed" p="xs" role="status">
+            {t({ en: 'No matching models', zh: '没有匹配的模型' })}
+          </Text>}
           {!models.length && <Text size="sm" c="dimmed" p="xs" role="status">{pending
             ? t({ en: 'Loading models…', zh: '正在加载模型…' })
             : t({ en: 'No configured model is available', zh: '暂无可用模型' })}</Text>}
@@ -290,6 +338,7 @@ export function MobileModelControls() {
           color="var(--sc-accent)" size={6} thumbSize={24} thumbLabel={effortLabel}
           label={(value) => t(reasoningLevels[value]!.label)}
           thumbValueText={(value) => t(reasoningLevels[value]!.label)} />
+        <Text size="xs" c="dimmed" px="xs">{t(effortHints[reasoning])}</Text>
         <div className={styles.mobileSpeedSetting}>
           <span>{t({ en: 'Response speed', zh: '响应速度' })}</span>
           <SegmentedControl pill size="sm" block value={speed}

@@ -73,6 +73,38 @@ const dataBootstrap = `(() => {
       const widths = { narrow: '40rem', normal: '48rem', wide: '60rem' };
       if (fontSizes[prefs.fontScale]) document.documentElement.style.fontSize = fontSizes[prefs.fontScale];
       if (widths[prefs.contentWidth]) document.documentElement.style.setProperty('--sc-content-width', widths[prefs.contentWidth]);
+      /* Custom canvas color + grid, mirroring customCanvasVars/applyDisplayPrefs
+         in lib/display.ts — keep the derivation in sync. Only lightness
+         survives; surfaces become neutral grayscale steps. */
+      if (prefs.showGrid === true) document.documentElement.dataset.showGrid = 'true';
+      var dark = document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark';
+      var bgHex = dark ? prefs.backgroundDark : prefs.backgroundLight;
+      if (typeof bgHex === 'string' && /^#?[0-9a-fA-F]{3,6}$/.test(bgHex.trim())) {
+        var h = bgHex.trim().replace('#', '');
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        var r = parseInt(h.substr(0, 2), 16) / 255, g = parseInt(h.substr(2, 2), 16) / 255, b = parseInt(h.substr(4, 2), 16) / 255;
+        var L = ((Math.max(r, g, b) + Math.min(r, g, b)) / 2) * 100;
+        var page, raised, surface, control;
+        if (!dark) {
+          page = L;
+          if (L >= 95) { raised = 96; surface = 88; control = 76; }
+          else { raised = Math.min(L + 4, 97); surface = Math.max(L - 6, 3); control = Math.max(L - 14, 0); }
+        } else {
+          page = L;
+          if (L <= 5) { raised = 8; surface = 14; control = 22; }
+          else { raised = Math.min(L + 3.5, 95); surface = Math.max(L - 2.7, 0); control = Math.max(L - 6.7, 0); }
+        }
+        var gy = function (v) { return 'hsl(0 0% ' + Math.round(v) + '%)'; };
+        var vars = {
+          '--sc-canvas': gy(page), '--sc-panel': gy(raised), '--sc-float': gy(raised),
+          '--sc-dialog': gy(raised), '--sc-composer-bg': gy(control), '--sc-soft': gy(surface),
+          '--sc-group': gy(surface), '--sc-sidebar': gy(surface), '--sc-phone-chat': gy(page),
+          '--sc-phone-sheet': gy(raised), '--sc-phone-control': gy(surface),
+          '--sc-phone-card': gy(raised), '--sc-phone-drawer': gy(surface),
+          '--sc-phone-backdrop': gy(surface),
+        };
+        for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
+      }
     }
   } catch (error) { /* storage blocked — the defaults apply */ }
 })();`;
@@ -105,9 +137,18 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const fontScale = useDisplayPrefs((state) => state.fontScale);
   const contentWidth = useDisplayPrefs((state) => state.contentWidth);
+  const backgroundDark = useDisplayPrefs((state) => state.backgroundDark);
+  const backgroundLight = useDisplayPrefs((state) => state.backgroundLight);
+  const showGrid = useDisplayPrefs((state) => state.showGrid);
   useEffect(() => {
-    applyDisplayPrefs(fontScale, contentWidth);
-  }, [fontScale, contentWidth]);
+    const apply = () => applyDisplayPrefs(fontScale, contentWidth, { backgroundDark, backgroundLight, showGrid });
+    apply();
+    /* Custom canvas vars are mode-scoped: re-derive them whenever Mantine
+       flips data-mantine-color-scheme (toggle, system change, auto). */
+    const observer = new MutationObserver(apply);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mantine-color-scheme'] });
+    return () => observer.disconnect();
+  }, [fontScale, contentWidth, backgroundDark, backgroundLight, showGrid]);
 
   return (
     <html {...mantineHtmlProps} data-theme="dark" data-mantine-color-scheme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'}>
