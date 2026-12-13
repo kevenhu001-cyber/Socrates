@@ -43,6 +43,11 @@ html, body {
   scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
 
+/* The html canvas is what composited border-radius clips and overscroll
+   edges sample — with no paint it renders UA white, which is what produced
+   white wedges at the phone sheet's rounded top corners. */
+html { background: var(--mantine-color-body, var(--sc-canvas)); }
+
 body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;

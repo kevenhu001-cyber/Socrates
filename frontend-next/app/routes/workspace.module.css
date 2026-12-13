@@ -536,6 +536,7 @@ html[data-show-grid='true'] .main {
   padding-inline: 9.5%;
   flex: none;
   height: var(--sc-tab-space, 72px);
+  border-block-start: 1px solid var(--sc-line-soft);
   background: var(--sc-phone-sheet);
   overflow: hidden;
 }
@@ -880,7 +881,7 @@ html[data-show-grid='true'] .main {
     height: var(--sc-control-touch);
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
-    background: var(--sc-phone-control);
+    background: var(--sc-phone-well);
   }
   .shell[data-phone-chat] {
     --sc-topbar-height: 64px;
@@ -917,7 +918,7 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot button[data-voice] { order: -1; }
   .shell[data-phone-chat] .headerSlot button[aria-pressed='true'] { color: var(--sc-accent); }
   .shell[data-tabbed] .header .chromeButton:active {
-    background: color-mix(in srgb, var(--sc-phone-control), var(--sc-text) 16%);
+    background: color-mix(in srgb, var(--sc-phone-well), var(--sc-text) 16%);
   }
   .shell[data-tabbed] .header .chromeButton[aria-pressed='true'] {
     --ai-color: var(--sc-phone-backdrop);

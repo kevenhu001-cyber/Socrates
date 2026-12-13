@@ -22,9 +22,19 @@ const connectorMarks = new Map([
   ['todoist', todoistMark],
 ]);
 
+function markKey(id: string) {
+  return id.toLowerCase().replace(/^oc_?/, '').replace(/[^a-z0-9]/g, '');
+}
+
 export function connectorMark(id: string) {
-  const key = id.toLowerCase().replace(/^oc_?/, '').replace(/[^a-z0-9]/g, '');
-  return connectorMarks.get(key);
+  return connectorMarks.get(markKey(id));
+}
+
+/* Marks drawn with fill="currentColor" ship black — on the dark sheet they
+   vanish, so rows flag them and CSS inverts the glyph (see .mark[data-mono]). */
+const monochromeMarks = new Set(['github', 'notion']);
+export function connectorMarkIsMono(id: string) {
+  return monochromeMarks.has(markKey(id));
 }
 
 export function toolMark(name: string) {

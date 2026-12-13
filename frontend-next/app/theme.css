@@ -123,6 +123,9 @@
   --sc-phone-sheet: var(--sc-panel);
   --sc-phone-control: var(--sc-group);
   --sc-phone-card: var(--sc-float);
+  /* Wells that sit on the backdrop stage (tabbed header buttons) default to
+     the control tone; light mode overrides them brighter than the stage. */
+  --sc-phone-well: var(--sc-phone-control);
   --sc-phone-drawer: var(--sc-panel);
 
   --sc-rail: var(--sc-sidebar);
@@ -157,6 +160,13 @@
 :root[data-mantine-color-scheme='light'] {
   --sc-bubble: #f3f3f3;
   --sc-chart-primary: #1874cc;
+  /* Phone chrome in light: the stage behind the white sheet needs a real
+     gray step (white-on-white reads flat), cards/indicators on the sheet
+     take the soft gray, and header wells pop white like raised buttons —
+     the same "lighter control on darker stage" order dark mode uses. */
+  --sc-phone-backdrop: var(--gray-100);
+  --sc-phone-card: var(--sc-soft);
+  --sc-phone-well: var(--gray-0);
   --sc-code: #f3f3f3;
   --sc-avatar: #0f7f6b;
   --sc-avatar-text: #ffffff;

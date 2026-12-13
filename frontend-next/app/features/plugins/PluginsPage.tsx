@@ -27,7 +27,7 @@ import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import { AlertIcon, EllipsisIcon, GearIcon, InfoIcon, LinkIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, UnlinkIcon } from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
-import { connectorMark } from './connectorMarks';
+import { connectorMark, connectorMarkIsMono } from './connectorMarks';
 import {
   CONNECTORS_QUERY_KEY,
   connectConnector,
@@ -106,7 +106,8 @@ function ConnectorRow({
   return (
     <li className={styles.row}>
       <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
-        <span className={styles.mark} data-connected={connected || undefined} aria-hidden>
+        <span className={styles.mark} data-connected={connected || undefined}
+          data-mono={(mark && connectorMarkIsMono(connector.service || connector.id)) || undefined} aria-hidden>
           {mark ? <img src={mark} width={22} height={22} loading="lazy" alt="" /> : connectorInitial(connector)}
         </span>
         <span className={styles.rowText}>

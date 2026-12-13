@@ -100,6 +100,9 @@
 
 .mark img { width: 1.375rem; height: 1.375rem; object-fit: contain; }
 
+/* github/notion ship black currentColor marks — invert them on dark. */
+:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] img { filter: invert(1); }
+
 .mark[data-connected]::after {
   position: absolute;
   inset-inline-end: -2px;
@@ -121,7 +124,8 @@
   .header { padding-inline: 2px 12px; }
   .title { font-size: 1.125rem; }
   .results { margin-block-start: 1.625rem; }
-  .row { padding-block: .25rem; border: 0; gap: .5rem; }
+  .row { padding-block: .25rem; border: 0; border-block-end: 1px solid var(--sc-line-soft); gap: .5rem; }
+  .row:last-child { border-block-end: 0; }
   .rowDetails { gap: .75rem; min-height: 64px; }
   .mark { flex-basis: var(--sc-control); height: var(--sc-control); background: transparent; }
 }
