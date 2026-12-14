@@ -821,6 +821,8 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     : touch || Boolean(actions?.branch || actions?.remove);
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
+  const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
+  const hasRevisionActions = !assistant || canRegenerate || Boolean(actions?.reExplain);
   const retry = lastInThread ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
@@ -865,23 +867,25 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     {!assistant && <ActionBarPrimitive.Edit asChild>
       <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 } }}>
       <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={styles.messageActionMenu}>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {canRegenerate && <ActionBarPrimitive.Reload asChild>
+          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
+        </ActionBarPrimitive.Reload>}
+        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
+          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
+
+        {hasRevisionActions && actions?.branch && <Menu.Divider />}
+        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
+          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
         {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
           leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
-        {assistant && !recovery && (!incognito || lastInThread) && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
-
-        {(actions?.branch || (assistant && actions?.reExplain)) && <>
-          <Menu.Divider />
-          {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
-          {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
-        </>}
         {actions?.remove && <>
-          <Menu.Divider />
+          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
           <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
         </>}
       </Menu.Dropdown>
