@@ -1,6 +1,6 @@
 import { normalizeTurnCitation, normalizeTurnClaim, normalizeTurnSource } from '@socrates/core/turnEvidence';
 import type { TurnRuntime } from '@socrates/contracts';
-import type { Root, RootContent } from 'mdast';
+import type { Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import type { Plugin } from 'unified';
 
 export type TurnEvidenceView = Pick<TurnRuntime, 'claims' | 'citations' | 'sources'>;
@@ -30,39 +30,70 @@ export function verifiedCitationRanges(evidence: TurnEvidenceView | null | undef
   });
 }
 
-/** Add links after the containing paragraph, not by splicing Markdown inside
- * a link, list, expression or code block. Only server-confirmed quote ranges
- * can create these links; numerical model markers never choose a URL. */
+type SourceLink = CitationPart['ranges'][number]['links'][number];
+
+function insertCitations(node: Paragraph, text: string, ranges: CitationPart['ranges'], className: string) {
+  const start = node.position?.start.offset;
+  const end = node.position?.end.offset;
+  if (start === undefined || end === undefined) return;
+  const insertions = new Map<number, Map<string, SourceLink>>();
+  for (const range of ranges) {
+    if (range.start < start || range.end > end || text.slice(range.start, range.end) !== range.quote) continue;
+    const child = node.children.find((item) => {
+      const from = item.position?.start.offset;
+      const to = item.position?.end.offset;
+      return from !== undefined && to !== undefined && range.end > from && range.end <= to;
+    });
+    if (!child) continue;
+    // Never split a link, code span or formatted node. Text can be split only
+    // when its raw Markdown offsets match the displayed characters.
+    if (child.position?.end.offset !== range.end &&
+      (child.type !== 'text' || text.slice(child.position?.start.offset, child.position?.end.offset) !== child.value)) continue;
+    const links = insertions.get(range.end) ?? new Map();
+    for (const link of range.links) links.set(link.url, link);
+    insertions.set(range.end, links);
+  }
+  if (!insertions.size) return;
+
+  const ordered = [...insertions].sort(([a], [b]) => a - b);
+  node.children = node.children.flatMap((child): PhrasingContent[] => {
+    const from = child.position?.start.offset;
+    const to = child.position?.end.offset;
+    if (from === undefined || to === undefined) return [child];
+    const points = ordered.filter(([offset]) => offset > from && offset <= to);
+    if (!points.length) return [child];
+    const result: PhrasingContent[] = [];
+    let cursor = from;
+    for (const [offset, links] of points) {
+      if (child.type === 'text' && offset < to) {
+        if (offset > cursor) result.push({ type: 'text', value: child.value.slice(cursor - from, offset - from) });
+      } else if (child.type !== 'text' || cursor === from) result.push(child);
+      else result.push({ type: 'text', value: child.value.slice(cursor - from) });
+      for (const source of links.values()) {
+        const title = source.title.replace(/\s+/g, ' ').trim() || source.host;
+        result.push({
+          type: 'link', url: source.url, title,
+          children: [{ type: 'text', value: source.host }],
+          data: { hProperties: { className: [className], target: '_blank', rel: ['noopener', 'noreferrer'],
+            ariaLabel: title === source.host ? source.host : `${title} · ${source.host}` } },
+        });
+      }
+      cursor = offset;
+    }
+    if (child.type === 'text' && cursor < to) result.push({ type: 'text', value: child.value.slice(cursor - from) });
+    return result;
+  });
+}
+
+/** Render only server-confirmed claims at their exact safe inline boundary.
+ * Unknown or unsafe placements leave the separate Sources list unchanged. */
 export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], Root> = (ranges, className) => (tree, file) => {
   const text = String(file.value);
   const visit = (node: Root | RootContent) => {
     if (node.type === 'link' || node.type === 'linkReference') return;
+    if (node.type === 'paragraph') insertCitations(node, text, ranges, className);
     if (node.type === 'text') node.value = stripCitationMarkers(node.value);
     if ('children' in node) for (const child of node.children) visit(child as RootContent);
-    if (node.type !== 'paragraph') return;
-    const start = node.position?.start.offset;
-    const end = node.position?.end.offset;
-    if (start === undefined || end === undefined) return;
-    const links = new Map(ranges.filter((range) => range.start >= start && range.end <= end
-      && text.slice(range.start, range.end) === range.quote)
-      .flatMap((range) => range.links.map((link) => [link.url, link] as const)));
-    if (!links.size) return;
-    node.children.push({ type: 'break' });
-    for (const source of links.values()) {
-      const url = new URL(source.url);
-      const title = source.title.replace(/\s+/g, ' ').trim();
-      const hasTitle = title && title.toLowerCase() !== url.hostname && title.toLowerCase() !== source.host
-        && !/^https?:\/\//i.test(title);
-      // Search often supplies only a hostname. Use its path in that case
-      // so two untitled articles on the same site are still distinguishable.
-      const label = hasTitle ? `${title} · ${source.host}`
-        : `${source.host}${url.pathname === '/' ? '' : url.pathname}`;
-      node.children.push({
-        type: 'link', url: source.url,
-        children: [{ type: 'text', value: label }],
-        data: { hProperties: { className: [className], target: '_blank', rel: ['noopener', 'noreferrer'] } },
-      });
-    }
   };
   visit(tree);
 };
