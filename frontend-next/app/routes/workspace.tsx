@@ -286,6 +286,7 @@ export default function Workspace() {
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
+  const morePage = location.pathname === '/more';
   const tasksPage = location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
@@ -316,6 +317,7 @@ export default function Workspace() {
 
   return (
     <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
+      data-flat-chrome={morePage || undefined}
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}

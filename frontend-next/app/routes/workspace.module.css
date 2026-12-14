@@ -963,6 +963,14 @@ html[data-show-grid='true'] .main {
   .shell[data-reference-chrome] .main { border-radius: 0; }
   .shell[data-reference-chrome] .header { gap: 4px; background: var(--sc-phone-chat); }
   .shell[data-reference-chrome] .header .chromeButton { color: var(--sc-dimmed); }
+  /* The More launcher drops the stage/sheet split: backdrop, header and
+     main share the sheet tone, so the header wells flip to the control
+     tone to stay visible on it. */
+  .shell[data-flat-chrome] {
+    --sc-phone-backdrop: var(--sc-phone-sheet);
+    --sc-phone-well: var(--sc-phone-control);
+  }
+  .shell[data-flat-chrome] .main { border-radius: 0; }
   .shell[data-phone-chat], .shell[data-phone-chat] .main { background: var(--sc-phone-chat); border-radius: 0; }
   .shell[data-phone-chat] .header:not([data-thread]) { backdrop-filter: none; }
   .shell:is([data-phone-chat], [data-reference-chrome]) .header {
