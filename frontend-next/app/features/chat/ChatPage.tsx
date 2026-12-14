@@ -43,6 +43,10 @@ import {
 } from '../../ui/icons';
 import styles from './chat.module.css';
 
+function hasVisibleModal() {
+  return Array.from(document.querySelectorAll('[aria-modal="true"]')).some((dialog) => dialog.getClientRects().length > 0);
+}
+
 const Workbench = lazy(() => import('./Workbench'));
 const RichBlock = lazy(() => import('./RichBlock'));
 
@@ -285,14 +289,15 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   };
   /* Message-level actions: branch/re-explain fork a durable session, so they
      stay off in incognito where no session row exists to fork from. */
-  const { deleteMessage, branchAt } = conversation;
+  const { deleteMessage, branchAt, saveFeedback } = conversation;
   const messageActions = useMemo<MessageActionHandlers>(() => ({
     remove: (id) => void deleteMessage(id),
     ...(incognito ? {} : {
+      saveFeedback,
       branch: (id) => void branchAt(id),
       reExplain: (id) => void branchAt(id, { reExplain: true }),
     }),
-  }), [deleteMessage, branchAt, incognito]);
+  }), [deleteMessage, branchAt, incognito, saveFeedback]);
   /* Canvas: a per-conversation scratch document beside the chat. On desktop
      it docks as a side panel that pushes the transcript; on phones it stays
      a full-screen sheet. Text persists on-device; it can be handed to the
@@ -412,7 +417,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     });
   };
   useHotkeys([['mod+F', (event) => {
-    if (isEmpty || !session || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
+    if (isEmpty || !session || event.isComposing || hasVisibleModal()) return;
     event.preventDefault();
     if (findOpen) viewport.current?.querySelector<HTMLInputElement>('[data-find-control] input')?.focus();
     else openFind();
@@ -1181,7 +1186,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
     input.click();
   }, [aui]);
   useHotkeys([['mod+U', (event) => {
-    if (incognito || event.isComposing || document.querySelector('[aria-modal="true"]')) return;
+    if (incognito || event.isComposing || hasVisibleModal()) return;
     event.preventDefault();
     openFilePicker();
   }, { preventDefault: false }]], []);

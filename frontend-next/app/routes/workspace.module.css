@@ -49,7 +49,7 @@ html[data-show-grid='true'] .main {
 /* Conversation owns its desktop toolbar. A second, empty bar moves everything down. */
 .skipLink {
   position: absolute;
-  z-index: 10;
+  z-index: calc(var(--app-shell-z-index, 100) + 1);
   inset-block-start: .5rem;
   inset-inline-start: .5rem;
   transform: translateY(-150%);
@@ -90,6 +90,9 @@ html[data-show-grid='true'] .main {
 }
 
 .rail {
+  /* Contrast against the rail itself, not the much darker chat canvas. */
+  --sc-nav-hover: color-mix(in srgb, var(--sc-text) 4%, transparent);
+  --sc-nav-active: color-mix(in srgb, var(--sc-text) 8%, transparent);
   background: var(--sc-sidebar, #fafafa);
   inset-block: 0;
   height: 100dvh;
@@ -141,7 +144,7 @@ html[data-show-grid='true'] .main {
   width: 100%;
   min-width: 0;
   color: var(--sc-nav-text, rgb(0 0 0 / 90%));
-  --sc-nav-outline-offset: -2px;
+  --sc-rail-edge: 8px;
 }
 
 .navHeader {
@@ -150,7 +153,7 @@ html[data-show-grid='true'] .main {
   justify-content: space-between;
   flex: none;
   height: 52px;
-  padding-inline: 16px 10px;
+  padding-inline: 16px var(--sc-rail-edge);
 }
 
 .navHeaderActions {
@@ -180,12 +183,12 @@ html[data-show-grid='true'] .main {
   display: grid;
   gap: 1px;
   flex: none;
-  padding: 2px 8px 0;
+  padding: 2px var(--sc-rail-edge) 0;
 }
 .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
   gap: 10px;
   padding-inline: 10px;
-  border-radius: 10px;
+  border-radius: var(--sc-radius-control);
 }
 
 /* Keep the same shell rhythm in the portalled side menu. */
@@ -197,14 +200,14 @@ html[data-show-grid='true'] .main {
   scrollbar-width: none;
   overscroll-behavior: contain;
   border: 1px solid var(--sc-line-soft);
-  border-radius: 16px;
+  border-radius: var(--sc-radius-menu);
   background: var(--sc-desktop-menu, var(--sc-float));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  box-shadow: var(--sc-shadow-float);
 }
 .sidebarMenu :global(.mantine-Menu-item) {
-  min-height: 32px;
+  min-height: var(--sc-control-small);
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   font-size: .875rem;
   line-height: 1.3;
 }
@@ -215,8 +218,8 @@ html[data-show-grid='true'] .main {
   margin-inline-end: 9px;
   color: var(--sc-dimmed);
 }
-.sidebarMenu :global(.mantine-Menu-item[data-hovered]),
-.sidebarMenu [aria-current='page'] { background: var(--sc-nav-hover); }
+.sidebarMenu :global(.mantine-Menu-item[data-hovered]) { background: var(--sc-nav-hover); }
+.sidebarMenu :is([aria-current='page'], [aria-checked='true']) { background: var(--sc-nav-active); }
 .sidebarMenu :global(.mantine-Menu-divider) {
   margin: 4px 0;
   border-color: var(--sc-line-soft);
@@ -284,7 +287,8 @@ html[data-show-grid='true'] .main {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px 10px 8px;
+  padding: 14px var(--sc-rail-edge) 8px;
+  scroll-padding-block: 8px;
   scrollbar-width: thin;
 }
 
@@ -293,7 +297,8 @@ html[data-show-grid='true'] .main {
   flex-direction: column;
   gap: 1px;
 }
-.recentFilter { border-radius: 10px; }
+.recentFilter { border-radius: var(--sc-radius-control); margin-bottom: 4px; }
+.filterTag { max-width: 100%; }
 .recentFilter input { border-radius: inherit; }
 .recents .chromeButton {
   --button-ring-offset: -1px;
@@ -337,7 +342,7 @@ html[data-show-grid='true'] .main {
   50% { opacity: .45; }
 }
 .recentGroup > p {
-  margin: 6px 8px 2px;
+  margin: 6px 10px 2px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -354,7 +359,7 @@ html[data-show-grid='true'] .main {
   gap: 4px;
   height: 36px;
   margin: 0;
-  padding-inline: 8px;
+  padding-inline: 10px;
   border: 0;
   background: transparent;
   color: var(--sc-sidebar-muted, rgb(0 0 0 / 50%));
@@ -378,7 +383,7 @@ html[data-show-grid='true'] .main {
   flex: 1;
   min-width: 0;
   min-height: var(--sc-control-small);
-  padding-inline: 8px 3px;
+  padding-inline: 10px 3px;
   border: 0 solid transparent;
   background-clip: padding-box;
   border-radius: var(--sc-radius-pill);
@@ -391,6 +396,23 @@ html[data-show-grid='true'] .main {
 
 .recentTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Let the link paint one continuous selection all the way behind More.
+   The label never moves when its independently focusable action appears. */
+.rail .recentRow {
+  --action-gutter: var(--sc-control-small);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--action-gutter);
+}
+.rail .recentLink,
+.rail .recentRename { grid-area: 1 / 1 / 2 / -1; }
+.rail .recentLink { padding-inline-end: calc(var(--action-gutter) + 4px); }
+.rail .recentAction { grid-area: 1 / 2; justify-self: center; }
+.nav .recentRename ~ .recentAction { display: none; }
+.rail .recentRow:has([aria-expanded='true']) .recentLink {
+  background-color: var(--sc-nav-active);
+  color: var(--sc-nav-active-text);
+}
+
 .recentRename {
   flex: 1;
   min-width: 0;
@@ -399,10 +421,10 @@ html[data-show-grid='true'] .main {
 .recentRename input {
   box-sizing: border-box;
   width: 100%;
-  height: 33px;
+  height: var(--sc-control-small);
   padding-inline: 4px;
   border: 1px solid var(--sc-focus);
-  border-radius: 6px;
+  border-radius: var(--sc-radius-row);
   background: var(--sc-panel);
   color: var(--sc-text);
   font: inherit;
@@ -517,14 +539,16 @@ html[data-show-grid='true'] .main {
   border-radius: 50%;
 }
 
-/* The wordmark and recent list fold away in the compact rail. */
+/* Pin the glyphs to the left edge as the shell width interpolates. Keep
+   the toggle anchored to the moving edge rather than jumping to center. */
+.navHeader [data-rail-toggle]:not(:hover, :active)::before { opacity: 0; }
 .nav[data-collapsed] .brand { display: none; }
-.nav[data-collapsed] .navHeader { justify-content: center; padding-inline: 0; }
-.nav[data-collapsed] .navHeaderActions { margin-inline: auto; }
+.nav[data-collapsed] .navHeader { justify-content: flex-end; padding-inline-start: 0; }
 .nav[data-collapsed] .navHeaderActions .chromeButton { width: 36px; height: 36px; border-radius: 50%; }
 .nav[data-collapsed] .navHeaderActions .chromeButton::before,
 .nav[data-collapsed] .navHeaderActions .chromeButton::after { border-radius: 50%; }
-.nav[data-collapsed] .navRows { gap: 2px; padding: 4px 0 0; }
+.nav[data-collapsed] :is(.navRows, .navFooter) { width: 52px; }
+.nav[data-collapsed] .navRows { padding-inline: 0; }
 .nav[data-collapsed] .navLink,
 .nav[data-collapsed] .newChat {
   width: 36px;
@@ -647,6 +671,7 @@ html[data-show-grid='true'] .main {
   .navLink:hover,
   .newChat:hover,
   .recentLink:hover,
+  .rail .recentRow:hover .recentLink:not([aria-current]),
   .accountTrigger:hover,
   .paletteResult:hover { background-color: var(--sc-nav-hover); }
 
@@ -701,7 +726,8 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):focus-visible::after {
     box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
   }
-  .recentAction { min-width: 44px; min-height: 44px; }
+  .rail .recentRow { --action-gutter: var(--sc-control-touch); }
+  .recentAction { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); }
   .recentAction::before,
   .recentAction::after { inset: 6px; }
 }
@@ -765,7 +791,6 @@ html[data-show-grid='true'] .main {
     padding: 9px 6px 8px;
     gap: 20px;
     scrollbar-width: none;
-    scroll-padding-block: 8px;
   }
   .navScroll > * { flex: none; }
   .phoneDirectory { display: grid; gap: 1px; }
@@ -788,6 +813,10 @@ html[data-show-grid='true'] .main {
     padding-inline-end: 4px;
   }
   .libraryRow .navLink { flex: 1; }
+  /* Only the compound row paints selection. The translucent light-theme
+     fill would otherwise darken under the title but not the trailing icons. */
+  .libraryRow .navLink[aria-current],
+  .recents .recentRow .recentLink[aria-current] { background: transparent; }
   .libraryRow:has([aria-current='page']) {
     background: var(--sc-nav-active);
     color: var(--sc-nav-active-text);
@@ -843,6 +872,7 @@ html[data-show-grid='true'] .main {
     border-radius: 8px;
   }
   .recents .recentLink > svg { flex: none; }
+  .recentRename input { height: var(--sc-control); font-size: 1rem; }
   .recents > .recentLink { flex: none; }
   .recents .showMore {
     display: flex;
@@ -995,7 +1025,4 @@ html[data-show-grid='true'] .main {
 :global([data-mantine-color-scheme='dark']) .sidebarMenu:is(.sidebarMenu) {
   background: color-mix(in srgb, var(--sc-canvas) 94%, var(--sc-text));
   border-color: color-mix(in srgb, var(--sc-text) 6%, transparent);
-}
-:global([data-mantine-color-scheme='dark']) .nav:not([data-collapsed]) .navRows .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']) {
-  background-color: color-mix(in srgb, var(--sc-canvas) 94%, var(--sc-text));
 }

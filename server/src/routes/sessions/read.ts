@@ -18,7 +18,7 @@ import type {
   SessionMessagePageDto,
 } from '@socrates/contracts';
 import type { Database } from '../../db/index.js';
-import { messages, sessions, sessionTags, tags } from '../../db/schema/index.js';
+import { feedback, messages, sessions, sessionTags, tags } from '../../db/schema/index.js';
 import { BadRequest } from '../../lib/errors.js';
 import { requireOwnedSession } from '../../lib/sessionOwnership.js';
 import { isUuid } from '../../lib/validate.js';
@@ -167,8 +167,15 @@ const messageDetailColumns = {
   createdAt: messages.createdAt,
 };
 
+// The existing unique message_id index makes this a one-to-one lookup. Do
+// not expose optional feedback reasons or join it into public share reads.
+const feedbackRating = sql<'up' | 'down' | null>`CASE
+  WHEN ${feedback.rating} IN ('up', 'down') THEN ${feedback.rating}
+  ELSE NULL
+END`;
+
 function messageDto(
-  row: Pick<typeof messages.$inferSelect, keyof typeof messageDetailColumns>,
+  row: Pick<typeof messages.$inferSelect, keyof typeof messageDetailColumns> & { feedback: 'up' | 'down' | null },
 ): SessionMessageDto {
   return {
     ...row,
@@ -193,9 +200,11 @@ function messageSlice(
   return db
     .select({
       ...messageDetailColumns,
+      feedback: feedbackRating,
       cursorAt: preciseTimestamp(messages.createdAt).as('cursor_at'),
     })
     .from(messages)
+    .leftJoin(feedback, eq(feedback.messageId, messages.id))
     .where(and(...conditions, ownership))
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(limit + 1);
@@ -239,8 +248,9 @@ export async function readSessionDetail(
 ): Promise<SessionDetailDto> {
   if (tailLimit === null) {
     const rows = await db
-      .select(messageDetailColumns)
+      .select({ ...messageDetailColumns, feedback: feedbackRating })
       .from(messages)
+      .leftJoin(feedback, eq(feedback.messageId, messages.id))
       .where(eq(messages.sessionId, session.id))
       .orderBy(messages.createdAt);
     return { ...session, messages: rows.map(messageDto) };

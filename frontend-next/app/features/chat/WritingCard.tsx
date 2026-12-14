@@ -6,23 +6,15 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
-import { IconButton } from '../../ui/IconButton';
-import { DownloadIcon, FileTextIcon } from '../../ui/icons';
+import { FileTextIcon } from '../../ui/icons';
 import { LIBRARY_QUERY_KEY } from '../library/api';
 import { createStudioDocument } from '../library/studio/studioApi';
-import { downloadStudioDocument } from '../library/studio/studioExport';
 import { studioPath, type WritingDocument } from '../library/studio/studioTypes';
 import WritingEditor from '../library/studio/WritingEditor';
 import editor from '../library/studio/WritingEditor.module.css';
 import { useIncognito } from './incognito';
-import styles from './researchExperience.module.css';
-
-function Download({ draft }: { draft: WritingDocument }) {
-  const t = useLanguage();
-  const label = t({ en: 'Download Markdown', zh: '下载 Markdown' });
-  return <IconButton aria-label={label} title={label} disabled={!draft.body.trim()}
-    onClick={() => void downloadStudioDocument(draft)}><DownloadIcon size={18} /></IconButton>;
-}
+import { MarkdownDownload, OutcomeHeading } from './Outcome';
+import styles from './outcome.module.css';
 
 // The chat response is an immutable snapshot. Only an explicit save makes
 // a private Studio copy; incognito drafts cannot be saved to Studio.
@@ -52,21 +44,21 @@ export default function WritingCard({ text }: { text: string }) {
     else setDraft(null);
   }
 
-  return <div className={styles.card} data-writing-result>
+  return <div className={styles.result} data-writing-result>
     <div className={styles.summary}>
-      <span className={styles.mark}><FileTextIcon size={18} /></span>
-      <span className={styles.headline}>
-        <strong>{title}</strong>
-        <span>{save.data
-          ? <Link to={studioPath(save.data.id)}>{t({ en: 'Open saved copy', zh: '打开已保存的副本' })}</Link>
+      <OutcomeHeading icon={FileTextIcon} title={title}>
+        <span role="status">{save.data
+          ? <Link to={studioPath(save.data.id)}>{t({ en: 'Open saved copy', zh: '打开已存副本' })}</Link>
           : t({ en: 'Draft · Markdown', zh: '文稿 · Markdown' })}</span>
-      </span>
-      <Button size="sm" color="secondary" variant="soft" pill onClick={() => {
-        if (save.isError) save.reset();
-        setDiscarding(false);
-        setDraft(original);
-      }}>{t({ en: 'Edit', zh: '编辑' })}</Button>
-      <Download draft={original} />
+      </OutcomeHeading>
+      <div className={styles.actions}>
+        <Button size="md" color="secondary" variant="soft" pill aria-haspopup="dialog" onClick={() => {
+          if (save.isError) save.reset();
+          setDiscarding(false);
+          setDraft(original);
+        }}>{t({ en: 'Edit', zh: '编辑' })}</Button>
+        <MarkdownDownload title={title} body={body} />
+      </div>
     </div>
     <Modal opened={Boolean(draft)} onClose={close} fullScreen={mobile} size="lg"
       title={t({ en: 'Edit draft', zh: '编辑文稿' })}>
@@ -76,8 +68,8 @@ export default function WritingCard({ text }: { text: string }) {
           onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
         <WritingEditor value={draft} onChange={setDraft} disabled={save.isPending || discarding}>
           {!discarding && <div className={editor.footer}>
-            <Download draft={draft} />
-            <Button color="secondary" variant="ghost" size="sm" pill disabled={!draft.body.trim()} onClick={() => void copy(draft.body)}>
+            <MarkdownDownload title={draft.title} body={draft.body} />
+            <Button color="secondary" variant="ghost" size="sm" pill aria-live="polite" disabled={!draft.body.trim()} onClick={() => void copy(draft.body)}>
               {status === 'copied' ? t({ en: 'Copied', zh: '已复制' }) : status === 'failed'
                 ? t({ en: 'Copy failed', zh: '复制失败' }) : t({ en: 'Copy', zh: '复制' })}
             </Button>

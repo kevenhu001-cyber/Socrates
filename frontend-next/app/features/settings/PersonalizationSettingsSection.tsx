@@ -185,14 +185,11 @@ export function PersonalizationSettingsSection() {
                   value={draft.about} onChange={(event) => changeDraft('about', event.currentTarget.value)}
                   onBlur={saveInstructions} />
               </div>
-              <MutationStatus
-                isPending={updateProfile.isPending}
-                isError={updateProfile.isError}
-                isSuccess={updateProfile.isSuccess}
-                error={updateProfile.error}
-                onRetry={() => updateProfile.mutate({ customInstructions: buildCustomInstructions(draftRef.current) })}
-                savedLabel={t({ en: 'Instructions saved.', zh: '指令已保存。' })}
-              />
+              {updateProfile.variables?.customInstructions === buildCustomInstructions(draft) && (
+                <MutationStatus {...updateProfile}
+                  onRetry={() => updateProfile.mutate({ customInstructions: buildCustomInstructions(draftRef.current) })}
+                  savedLabel={t({ en: 'Instructions saved.', zh: '指令已保存。' })} />
+              )}
             </Stack>
           ) : (
             <Text size="sm" c="dimmed">

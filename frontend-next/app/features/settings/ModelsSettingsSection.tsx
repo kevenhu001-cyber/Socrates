@@ -1,24 +1,24 @@
 import styles from './settings.module.css';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
-  Alert,
   Badge,
   Button,
   Divider,
   Group,
   Modal,
-  Select,
   Stack,
   Text,
-  TextInput,
-  Tooltip,
 } from '@mantine/core';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
+import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, CheckCircleIcon, ImageIcon, KeyIcon, MicIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons';
+import { CheckCircleIcon, ImageIcon, KeyIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons';
 import { ProviderMark } from '../../ui/ProviderMark';
-import { MutationStatus, QueryBoundary, SettingsSection } from './SettingsShared';
+import { MutationStatus, PreferenceRow, PreferenceSelect, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
   useApiKeysQuery,
@@ -63,7 +63,8 @@ export function ModelsSettingsSection() {
   const keysQuery = useApiKeysQuery();
   const updateKey = useUpdateApiKeyMutation();
   const deleteKey = useDeleteApiKeyMutation();
-  const patchPreferences = usePatchPreferencesMutation();
+  const saveImage = usePatchPreferencesMutation();
+  const saveVoice = usePatchPreferencesMutation();
   const [editor, setEditor] = useState<{
     mode: 'create' | 'edit';
     provider: ApiKeyRow | null;
@@ -72,20 +73,15 @@ export function ModelsSettingsSection() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [imageModel, setImageModel] = useState('');
-  const [imageInitialized, setImageInitialized] = useState(false);
-  const [imageNotice, setImageNotice] = useState<string | null>(null);
-
+  const [imageDraft, setImageDraft] = useState<string | null>(null);
   const preferences = account.data?.user.preferences;
+  const savedImage = preferenceString(preferences, 'imageModel', '');
+  const imageModel = imageDraft ?? savedImage;
+  const voice = preferences?.voiceLanguage;
+  const voiceLabel = t({ en: 'Recognition language', zh: '识别语言' });
   const providers = keysQuery.data?.providers ?? [];
   const presets = keysQuery.data?.presets ?? [];
   const activeProvider = providers.find((provider) => provider.isActive) ?? null;
-
-  useEffect(() => {
-    if (!account.data || imageInitialized) return;
-    setImageModel(preferenceString(account.data.user.preferences, 'imageModel', ''));
-    setImageInitialized(true);
-  }, [account.data, imageInitialized]);
 
   const closeEditor = () => setEditor(null);
 
@@ -169,22 +165,7 @@ export function ModelsSettingsSection() {
   };
 
   const saveImageModel = () => {
-    setImageNotice(null);
-    patchPreferences.mutate(
-      { imageModel: imageModel.trim() },
-      {
-        onError: (error) =>
-          setImageNotice(
-            readErrorMessage(
-              error,
-              t({
-                en: 'Could not save the image model.',
-                zh: '未能保存图片模型。',
-              }),
-            ),
-          ),
-      },
-    );
+    saveImage.mutate({ imageModel: imageModel.trim() }, { onSuccess: () => setImageDraft(null) });
   };
 
   const providerName = (provider: ApiKeyRow) =>
@@ -279,11 +260,9 @@ export function ModelsSettingsSection() {
         }
       >
         <Stack gap="md">
-          {actionError ? (
-            <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
-              {actionError}
-            </Alert>
-          ) : null}
+          {!confirmDelete && !confirmClear && actionError && (
+            <Alert color="danger" variant="soft" description={actionError} />
+          )}
 
           <QueryBoundary
             loading={keysQuery.isPending}
@@ -306,7 +285,7 @@ export function ModelsSettingsSection() {
                     justify="space-between"
                     align="flex-start"
                     wrap="nowrap"
-                    className={styles.record}
+                    className={`${styles.record} ${styles.providerRecord}`}
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
                       <Group gap="xs">
@@ -343,32 +322,32 @@ export function ModelsSettingsSection() {
                     </Stack>
                     <Group gap={4} wrap="nowrap">
                       {!provider.isActive ? (
-                        <Tooltip label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
+                        <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
                           <IconButton compact
                             aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
                             onClick={() => activate(provider)}
                           >
                             <CheckCircleIcon size={16} />
                           </IconButton>
-                        </Tooltip>
+                        </ActionHint>
                       ) : null}
-                      <Tooltip label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
+                      <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
                         <IconButton compact
                           aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
                           onClick={() => setEditor({ mode: 'edit', provider })}
                         >
                           <PencilIcon size={16} />
                         </IconButton>
-                      </Tooltip>
-                      <Tooltip label={t({ en: 'Delete provider', zh: '删除服务商' })}>
+                      </ActionHint>
+                      <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
                         <IconButton compact
                           color="red"
                           aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
-                          onClick={() => setConfirmDelete(provider)}
+                          onClick={() => { setActionError(null); setConfirmDelete(provider); }}
                         >
                           <TrashIcon size={16} />
                         </IconButton>
-                      </Tooltip>
+                      </ActionHint>
                     </Group>
                   </Group>
                 ))}
@@ -390,7 +369,7 @@ export function ModelsSettingsSection() {
                   size="xs"
                   color="red"
                   variant="subtle"
-                  onClick={() => setConfirmClear(true)}
+                  onClick={() => { setActionError(null); setConfirmClear(true); }}
                 >
                   {t({ en: 'Clear API settings', zh: '清除 API 设置' })}
                 </Button>
@@ -417,64 +396,40 @@ export function ModelsSettingsSection() {
           })}
         >
           {account.data ? (
-            <Stack gap="md">
-              <Group align="flex-end" wrap="nowrap">
-                <TextInput
-                  label={t({ en: 'Image model', zh: '图片模型' })}
-                  description={t({
-                    en: 'The model ID supported by the image provider.',
-                    zh: '图片服务支持的模型 ID。',
-                  })}
-                  leftSection={<ImageIcon size={16} />}
-                  placeholder="gpt-image-1"
-                  value={imageModel}
-                  style={{ flex: 1 }}
-                  onChange={(event) => setImageModel(event.currentTarget.value)}
-                />
-                <Button
-                  variant="light"
-                  loading={patchPreferences.isPending}
-                  onClick={saveImageModel}
-                >
-                  {t({ en: 'Save', zh: '保存' })}
-                </Button>
-              </Group>
-              {imageNotice ? (
-                <Text size="sm" c="red">
-                  {imageNotice}
-                </Text>
-              ) : null}
-              <Select
-                label={t({ en: 'Recognition language', zh: '识别语言' })}
-                description={t({
-                  en: 'Used by voice input.',
-                  zh: '用于语音输入。',
-                })}
-                leftSection={<MicIcon size={16} />}
-                value={preferenceString(preferences, 'voiceLanguage', 'auto')}
-                data={[
-                  { value: 'auto', label: t({ en: 'Automatic', zh: '自动' }) },
-                  { value: 'zh-CN', label: '中文' },
-                  { value: 'en-US', label: 'English' },
-                ]}
-                allowDeselect={false}
-                onChange={(value) =>
-                  patchPreferences.mutate({
-                    voiceLanguage: (value ?? 'auto') as 'auto' | 'zh-CN' | 'en-US',
-                  })
-                }
-              />
-              <MutationStatus
-                isPending={patchPreferences.isPending}
-                isError={patchPreferences.isError}
-                isSuccess={patchPreferences.isSuccess}
-                error={patchPreferences.error}
-                savedLabel={t({
-                  en: 'Image and voice preference saved.',
-                  zh: '图片与语音偏好已保存。',
-                })}
-              />
-            </Stack>
+            <div className={styles.preferenceGroup}>
+              <PreferenceRow title={t({ en: 'Image model', zh: '图片模型' })} htmlFor="settings-image-model"
+                description={t({ en: 'Model ID supported by your provider.', zh: '图片服务支持的模型 ID。' })}>
+                <form className={styles.modelForm} onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!saveImage.isPending && imageModel.trim() !== savedImage) saveImageModel();
+                }}>
+                  <Input id="settings-image-model" startAdornment={<ImageIcon size={16} />}
+                    placeholder="gpt-image-1" value={imageModel} disabled={saveImage.isPending}
+                    onChange={(event) => setImageDraft(event.currentTarget.value)} />
+                  <SdkButton color="secondary" variant="outline" type="submit" loading={saveImage.isPending}
+                    disabled={imageModel.trim() === savedImage}>
+                    {t({ en: 'Save', zh: '保存' })}
+                  </SdkButton>
+                </form>
+              </PreferenceRow>
+              {saveImage.variables?.imageModel === imageModel.trim() && (
+                <MutationStatus {...saveImage} onRetry={saveImageModel}
+                  savedLabel={t({ en: 'Image model saved.', zh: '图片模型已保存。' })} />
+              )}
+              <PreferenceRow title={voiceLabel} htmlFor="settings-voice-language"
+                description={t({ en: 'Used by voice input.', zh: '用于语音输入。' })}>
+                <PreferenceSelect id="settings-voice-language" label={voiceLabel}
+                  value={voice === 'zh-CN' || voice === 'en-US' ? voice : 'auto'}
+                  options={[
+                    { value: 'auto', label: t({ en: 'Automatic', zh: '自动' }) },
+                    { value: 'zh-CN', label: '中文' },
+                    { value: 'en-US', label: 'English' },
+                  ]}
+                  onChange={(voiceLanguage) => saveVoice.mutate({ voiceLanguage })} />
+              </PreferenceRow>
+              <MutationStatus {...saveVoice} onRetry={() => { if (saveVoice.variables) saveVoice.mutate(saveVoice.variables); }}
+                savedLabel={t({ en: 'Voice preference saved.', zh: '语音偏好已保存。' })} />
+            </div>
           ) : (
             <Text size="sm" c="dimmed">
               {t({
@@ -507,6 +462,7 @@ export function ModelsSettingsSection() {
               zh: '这会从账户中删除该服务商及其 API 密钥。',
             })}
           </Text>
+          {actionError && <Alert color="danger" variant="soft" description={actionError} />}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmDelete(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
@@ -531,6 +487,7 @@ export function ModelsSettingsSection() {
               zh: '所有个人服务商及已保存的 API 密钥都会被删除；内置模型仍然可用。',
             })}
           </Text>
+          {actionError && <Alert color="danger" variant="soft" description={actionError} />}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}

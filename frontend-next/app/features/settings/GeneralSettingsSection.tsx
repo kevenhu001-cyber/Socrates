@@ -50,7 +50,10 @@ export function GeneralSettingsSection() {
         <QueryBoundary loading={account.isPending} error={account.error} onRetry={() => void account.refetch()}
           loadingLabel={t({ en: 'Loading account preferences', zh: '正在加载账户偏好' })}>
           <div className={styles.preferenceGroup}>
-            <PreferenceRow title={colorLabel}>
+            <PreferenceRow title={colorLabel} feedback={
+              <MutationStatus {...themeSave} compact savedLabel={t({ en: 'Color mode saved.', zh: '颜色模式已保存。' })}
+                onRetry={() => { if (themeSave.variables) themeSave.mutate(themeSave.variables); }} />
+            }>
               <PreferenceSegments label={colorLabel} value={colorScheme === 'auto' ? 'system' : colorScheme}
                 options={[
                   { value: 'light', label: t({ en: 'Light', zh: '浅色' }) },
@@ -62,8 +65,10 @@ export function GeneralSettingsSection() {
                   if (account.data) themeSave.mutate({ theme });
                 }} />
             </PreferenceRow>
-            {themeSave.isError && <MutationStatus {...themeSave} savedLabel="" onRetry={() => themeSave.mutate(themeSave.variables)} />}
-            <PreferenceRow title={languageLabel}>
+            <PreferenceRow title={languageLabel} feedback={
+              <MutationStatus {...languageSave} compact savedLabel={t({ en: 'Language saved.', zh: '界面语言已保存。' })}
+                onRetry={() => { if (languageSave.variables) languageSave.mutate(languageSave.variables); }} />
+            }>
               <PreferenceSegments label={languageLabel} value={language}
                 options={[{ value: 'en', label: 'English' }, { value: 'zh', label: '中文' }]}
                 onChange={(next) => {
@@ -71,7 +76,6 @@ export function GeneralSettingsSection() {
                   if (account.data) languageSave.mutate({ language: next });
                 }} />
             </PreferenceRow>
-            {languageSave.isError && <MutationStatus {...languageSave} savedLabel="" onRetry={() => languageSave.mutate(languageSave.variables)} />}
           </div>
         </QueryBoundary>
       </SettingsSection>

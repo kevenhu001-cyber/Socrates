@@ -2,9 +2,9 @@ import type { Attachment } from '@assistant-ui/react';
 import { Loader, VisuallyHidden } from '@mantine/core';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
-import { CheckIcon, FilePresentationIcon, XmarkIcon } from '../../ui/icons';
+import { CheckIcon, XmarkIcon } from '../../ui/icons';
 import type { LibraryEntry } from '../library/types';
-import { fileExtension, formatBytes, getPreviewKind, inlineFileUrl, libraryEntryIcon, rawFileUrl } from '../library/utils';
+import { getPreviewKind, inlineFileUrl, rawFileUrl } from '../library/utils';
 import { filePresentation } from './conversationFiles';
 import { validFileId } from './executionResult';
 import SentImageLightbox from './SentImageLightbox';
@@ -54,13 +54,9 @@ export function ComposerAttachmentCard({ file, size, state, error, onRemove }: R
     : state === 'uploaded' ? t({ en: 'Uploaded', zh: '已上传' }) : undefined;
   const preview = t({ en: 'Preview ' + name, zh: '预览 ' + name });
   const remove = t({ en: 'Remove file ' + name, zh: '移除附件 ' + name });
-  const { color, label } = filePresentation(entry, t);
-  const Icon = libraryEntryIcon(entry);
-  const tint = kind === 'pdf' ? 'var(--mantine-color-red-6)' : Icon === FilePresentationIcon ? 'var(--mantine-color-orange-6)' : color;
-  const format = fileExtension(name).toUpperCase() || label;
-  const metadata = entry.size == null ? format : format + ' · ' + (entry.size ? formatBytes(entry.size) : '0 B');
+  const { Icon, color, metadata } = filePresentation(entry, t);
   const details = <>
-    <span className={styles.attachmentMark} style={{ color: tint }}>
+    <span className={styles.attachmentMark} style={{ color }}>
       {uploading ? <Loader size={18} color="currentColor" /> : <Icon size={21} />}
     </span>
     <span className={styles.attachmentInfo}>

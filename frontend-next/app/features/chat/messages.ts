@@ -84,6 +84,7 @@ export interface StoredMessage {
   createdAt?: string;
   state?: 'working' | 'failed' | 'cancelled';
   failure?: string;
+  feedback?: 'up' | 'down' | null;
 }
 
 export interface HistoryCursor {
@@ -325,6 +326,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1);
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
+  if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, textOf(message))) custom.html = message.html;
   return {

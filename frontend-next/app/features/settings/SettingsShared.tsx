@@ -5,7 +5,7 @@ import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedContro
 import { Select } from '@openai/apps-sdk-ui/components/Select';
 import type { ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
-import { ReloadIcon } from '../../ui/icons';
+import { CheckIcon, ReloadIcon } from '../../ui/icons';
 import { readErrorMessage } from './settings.utils';
 import styles from './settings.module.css';
 
@@ -28,13 +28,16 @@ export function SettingsSection({
   );
 }
 
-export function PreferenceRow({ title, description, htmlFor, children }: {
-  title: string; description?: string; htmlFor?: string; children: ReactNode;
+export function PreferenceRow({ title, description, htmlFor, feedback, children }: {
+  title: string; description?: string; htmlFor?: string; feedback?: ReactNode; children: ReactNode;
 }) {
   return (
     <div className={styles.preference}>
       <div className={styles.preferenceCopy}>
-        {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
+        <div className={styles.preferenceTitle}>
+          {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
+          {feedback}
+        </div>
         {description && <p>{description}</p>}
       </div>
       <div className={styles.preferenceControl}>{children}</div>
@@ -84,16 +87,18 @@ export function QueryBoundary({ loading, error, onRetry, children, loadingLabel 
   return <>{children}</>;
 }
 
-export function MutationStatus({ isPending, isError, isSuccess, error, savedLabel, onRetry }: {
-  isPending: boolean; isError: boolean; isSuccess: boolean; error: unknown; savedLabel: string; onRetry?: () => void;
+export function MutationStatus({ isPending, isError, isSuccess, error, savedLabel, onRetry, compact }: {
+  isPending: boolean; isError: boolean; isSuccess: boolean; error: unknown; savedLabel: string; onRetry?: () => void; compact?: boolean;
 }) {
   const t = useLanguage();
-  if (isPending) return <div className={styles.status} role="status">
-    <LoadingIndicator size={14} aria-hidden="true" />{t({ en: 'Saving…', zh: '正在保存…' })}
-  </div>;
   if (isError) return <div className={styles.status} data-error role="alert">
     {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
     {onRetry && <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>{t({ en: 'Retry', zh: '重试' })}</Button>}
   </div>;
-  return isSuccess ? <div className={styles.status} role="status">{savedLabel}</div> : null;
+  if (!isPending && !isSuccess) return null;
+  const text = isPending ? t({ en: 'Saving…', zh: '正在保存…' }) : savedLabel;
+  return <div className={styles.status} role="status" aria-atomic="true">
+    {isPending ? <LoadingIndicator size={14} aria-hidden="true" /> : <CheckIcon size={14} />}
+    <span className={compact ? styles.srOnly : undefined}>{text}</span>
+  </div>;
 }

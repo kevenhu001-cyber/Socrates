@@ -6,7 +6,9 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
+import { ActionHint } from '../../ui/ActionHint';
+import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
@@ -18,7 +20,6 @@ import { formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } fr
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
-import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { useMotionSuppressed } from '../../lib/motionPreference';
@@ -43,6 +44,12 @@ import { BrandLoading } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
 const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
+
+function TurnActionButton({ 'aria-label': label, ...props }: Omit<ButtonProps, keyof typeof turnAction> & { 'aria-label': string }) {
+  return <ActionHint label={label} disabled={props.disabled || props.loading || props['aria-expanded'] === true}>
+    <Button {...turnAction} {...props} aria-label={label} />
+  </ActionHint>;
+}
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
@@ -809,30 +816,28 @@ function useReadAloud(text: string) {
   return { available: supported && Boolean(text.trim()), playing, toggle, label };
 }
 
-function useMessageRating(messageId: string) {
-  const sessionId = useContext(SessionIdContext);
-  const [accepted, setAccepted] = useState<MessageRating>('none');
-  const acceptedRef = useRef(accepted);
-  acceptedRef.current = accepted;
-  const vote = (input: 'up' | 'down') => {
-    const previous = acceptedRef.current;
-    const next: MessageRating = previous === input ? 'none' : input;
-    acceptedRef.current = next;
-    setAccepted(next);
-    const session = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
-    void api(`/api/v2/messages/${encodeURIComponent(messageId)}/feedback${session}`, {
-      method: 'PUT',
-      body: JSON.stringify({ rating: next }),
-    }).catch(() => {
-      /* Roll back only when this vote is still the latest one; a failed
-         older request must not clobber a newer vote. */
-      if (acceptedRef.current === next) {
-        acceptedRef.current = previous;
-        setAccepted(previous);
-      }
-    });
+function useMessageRating(id: string, save: MessageActionHandlers['saveFeedback']) {
+  const persisted = useAuiState((state) => state.message.metadata.custom?.feedback);
+  const current: MessageRating = persisted === 'up' || persisted === 'down' ? persisted : 'none';
+  const [pending, setPending] = useState<MessageRating | null>(null);
+  const [failed, setFailed] = useState(false);
+  const inflight = useRef(false);
+  const vote = async (input: 'up' | 'down') => {
+    if (!save || inflight.current) return;
+    const next = current === input ? 'none' : input;
+    inflight.current = true;
+    setFailed(false);
+    setPending(next);
+    try {
+      await save(id, next);
+    } catch {
+      setFailed(true);
+    } finally {
+      inflight.current = false;
+      setPending(null);
+    }
   };
-  return { accepted, vote };
+  return { accepted: pending ?? current, pending: pending !== null, failed, vote };
 }
 
 function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
@@ -884,7 +889,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
   const speech = useReadAloud(text);
   const incognito = useIncognito((state) => state.on);
-  const rating = useMessageRating(id);
+  const rating = useMessageRating(id, actions?.saveFeedback);
   const { copy, status } = useCopyFeedback();
   let copyLabel = t({ en: 'Copy message', zh: '复制消息' });
   if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
@@ -909,27 +914,28 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
   const bar = { className: styles.bottom, 'data-turn-actions': true };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
-  return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined}>
-    {text && <Button {...turnAction} aria-label={copyLabel} title={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</Button>}
-    {!assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
+  return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined} data-feedback-error={rating.failed || undefined}>
+    {text && <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</TurnActionButton>}
+    {text && <output><VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden></output>}
+    {!assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
-    </Button>}
-    {assistant && !incognito && <>
-      <Button {...turnAction} aria-label={up} title={up} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => rating.vote('up')}><ThumbsUpIcon size={16} data-no-autosize /></Button>
-      <Button {...turnAction} aria-label={down} title={down} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => rating.vote('down')}><ThumbsDownIcon size={16} data-no-autosize /></Button>
+    </TurnActionButton>}
+    {assistant && !incognito && actions?.saveFeedback && <>
+      <TurnActionButton aria-label={up} aria-disabled={rating.pending} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
+        onClick={() => void rating.vote('up')}><ThumbsUpIcon size={16} data-no-autosize /></TurnActionButton>
+      <TurnActionButton aria-label={down} aria-disabled={rating.pending} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
+        onClick={() => void rating.vote('down')}><ThumbsDownIcon size={16} data-no-autosize /></TurnActionButton>
     </>}
-    {reading && <Button {...turnAction} selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label} title={speech.label}
-      onClick={speech.toggle}>{speechGlyph}</Button>}
-    {assistant && showShare && <Button {...turnAction} aria-label={share} title={share} onClick={showShare}>
+    {reading && <TurnActionButton selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label}
+      onClick={speech.toggle}>{speechGlyph}</TurnActionButton>}
+    {assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
-    </Button>}
+    </TurnActionButton>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
-      <Button {...turnAction} aria-label={edit} title={edit}><PencilIcon size={16} data-no-autosize /></Button>
+      <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
     {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
-      <Menu.Target><Button {...turnAction} aria-label={more} title={more}><EllipsisIcon size={16} data-no-autosize /></Button></Menu.Target>
+      <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
       <Menu.Dropdown>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
@@ -953,6 +959,9 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
       </Menu.Dropdown>
     </Menu>}
     {!touch && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
+    {rating.failed && <span role="alert" className={styles.feedbackError}>
+      {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}
+    </span>}
   </ActionBarPrimitive.Root>;
 }
 

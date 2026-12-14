@@ -1,6 +1,6 @@
-import { FileAudioIcon, FileCodeIcon, FileImageIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon } from '../../ui/icons';
+import { FilePresentationIcon } from '../../ui/icons';
 import type { LibraryEntry, Translate } from '../library/types';
-import { libraryEntryIcon, libraryTypeBucket } from '../library/utils';
+import { fileExtension, formatBytes, getPreviewKind, libraryEntryIcon, libraryTypeBucket } from '../library/utils';
 import { executionArtifactsOf, validFileId } from './executionResult';
 import type { StoredMessage } from './messages';
 
@@ -53,14 +53,24 @@ export function conversationOutputs(messages: readonly StoredMessage[]): Convers
   return [...outputs.values()];
 }
 
+const fileTypes = {
+  image: { en: 'Image', zh: '图像', color: 'var(--mantine-color-pink-6)' },
+  video: { en: 'Video', zh: '视频', color: 'var(--mantine-color-grape-6)' },
+  audio: { en: 'Audio', zh: '音频', color: 'var(--mantine-color-orange-6)' },
+  spreadsheet: { en: 'Spreadsheet', zh: '表格', color: 'var(--mantine-color-teal-6)' },
+  code: { en: 'Code', zh: '代码', color: 'var(--mantine-color-violet-6)' },
+  document: { en: 'Document', zh: '文档', color: 'var(--mantine-color-blue-6)' },
+  other: { en: 'File', zh: '文件', color: 'var(--sc-dimmed)' },
+};
+
+// Keep a file recognizable from the composer through the turn and output menu.
 export function filePresentation(entry: LibraryEntry, t: Translate) {
-  switch (libraryTypeBucket(entry)) {
-    case 'image': return { Icon: FileImageIcon, color: '#f34c94', label: t({ en: 'Image', zh: '图像' }) };
-    case 'video': return { Icon: FileVideoIcon, color: '#9857ed', label: t({ en: 'Video', zh: '视频' }) };
-    case 'audio': return { Icon: FileAudioIcon, color: '#db7832', label: t({ en: 'Audio', zh: '音频' }) };
-    case 'spreadsheet': return { Icon: FileSpreadsheetIcon, color: '#19a376', label: t({ en: 'Spreadsheet', zh: '表格' }) };
-    case 'code': return { Icon: FileCodeIcon, color: '#8b6ae2', label: t({ en: 'Code', zh: '代码' }) };
-    case 'document': return { Icon: FileTextIcon, color: '#168bf1', label: t({ en: 'Document', zh: '文档' }) };
-    default: return { Icon: libraryEntryIcon(entry), color: 'var(--sc-dimmed)', label: t({ en: 'File', zh: '文件' }) };
-  }
+  const type = fileTypes[libraryTypeBucket(entry)];
+  const Icon = libraryEntryIcon(entry);
+  const color = getPreviewKind(entry) === 'pdf' ? 'var(--mantine-color-red-6)'
+    : Icon === FilePresentationIcon ? 'var(--mantine-color-orange-6)' : type.color;
+  const extension = fileExtension(entry.name);
+  const label = /^[a-z0-9]{1,10}$/.test(extension) ? extension.toUpperCase() : t(type);
+  const metadata = entry.size == null ? label : label + ' · ' + (entry.size ? formatBytes(entry.size) : '0 B');
+  return { Icon, color, label, metadata };
 }
