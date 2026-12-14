@@ -13,21 +13,39 @@ class LoginLayoutContractTest {
     ).first { it.isDirectory }
     private fun source(name: String) = File(sourceDirectory, name).readText()
 
-    @Test fun loginUsesAnEmbeddedWebViewAndNeverLaunchesExternalChrome() {
+    @Test fun loginDefaultsToANativeEmailFirstFlow() {
         val login = source("LoginScreen.kt")
-        val browserLogin = source("BrowserLogin.kt")
-        assertTrue(login.contains("fun AuthFlowSheet("))
-        assertTrue(login.contains("AndroidView("))
-        assertTrue(login.contains("WebView(viewContext)"))
-        assertTrue(login.contains("webViewClient = object : WebViewClient()"))
-        assertFalse(login.contains("BrowserLogin.open("))
-        assertFalse(login.contains("BrowserLogin.start("))
-        assertFalse(login.contains("startActivity("))
-        assertFalse(browserLogin.contains("com.android.chrome"))
-        assertFalse(browserLogin.contains("Intent.ACTION_VIEW"))
+        listOf(
+            "mutableStateOf(AuthMode.Email)",
+            "欢迎使用 Socrates",
+            "auth-email-input",
+            "auth-password-input",
+            "authViewModel.login(email.trim(), password, onAuthenticated)",
+            "authViewModel.loginCode(email.trim(), code, onAuthenticated)",
+            "使用邮箱验证码",
+            "创建账户",
+            "找回密码",
+            "设置新密码",
+        ).forEach { assertTrue("Missing native-login contract: $it", login.contains(it)) }
+        assertTrue(login.contains("val authViewModel: AuthViewModel = viewModel()"))
+        assertTrue(login.contains("collectAsStateWithLifecycle()"))
     }
 
-    @Test fun embeddedBrowserIsHardenedAndInterceptsOnlyTheExactProductionCallback() {
+    @Test fun browserIsOnlyAnExplicitProductionLoginStateHandoff() {
+        val login = source("LoginScreen.kt")
+        listOf(
+            "使用浏览器登录状态",
+            "auth-browser-option",
+            "startBrowserHandoff()",
+            "BrowserLoginHandoff.productionBase(baseUrl)",
+            "AuthMode.Browser",
+            "正在读取浏览器登录状态…",
+        ).forEach { assertTrue("Missing browser-handoff boundary: $it", login.contains(it)) }
+        assertFalse(login.contains("startActivity("))
+        assertFalse(login.contains("Intent.ACTION_VIEW"))
+    }
+
+    @Test fun embeddedBrowserRemainsHardenedWhenUsedForLoginState() {
         val login = source("LoginScreen.kt")
         listOf(
             "settings.javaScriptEnabled = true",
@@ -47,35 +65,30 @@ class LoginLayoutContractTest {
         assertTrue(login.contains("exchangeBrowserLogin(accepted.code, accepted.verifier)"))
     }
 
-    @Test fun loginPreparationIsPkceEncryptedAndMovedOffTheMainThread() {
+    @Test fun credentialDraftsAreNotWrittenToInstanceState() {
         val login = source("LoginScreen.kt")
-        val browserLogin = source("BrowserLogin.kt")
-        assertTrue(login.contains("withContext(Dispatchers.IO) { BrowserLogin.prepare(context, baseUrl) }"))
-        assertTrue(browserLogin.contains("EncryptedSharedPreferences.create"))
-        assertTrue(browserLogin.contains("BrowserLoginHandoff.newVerifier()"))
-        assertTrue(browserLogin.contains("BrowserLoginHandoff.newState()"))
-        assertTrue(browserLogin.contains("native_login=1&state="))
-        assertTrue(browserLogin.contains("code_challenge="))
-        assertFalse(browserLogin.contains("code_verifier="))
+        listOf("password", "confirmPassword", "code", "resetInput").forEach { name ->
+            assertTrue("Missing in-memory credential draft: $name", login.contains("var $name by remember { mutableStateOf"))
+            assertFalse("Credential draft must not be saveable: $name", login.contains("var $name by rememberSaveable"))
+        }
+        assertTrue(login.contains("var email by rememberSaveable"))
     }
 
-    @Test fun loginHasNativeBrandProgressHostCloseAndAccessibleFailureStates() {
+    @Test fun loginHasAccessibleGeometryAndFailureStates() {
         val login = source("LoginScreen.kt")
         listOf(
-            "BrandMark(Modifier.size(28.dp).testTag(\"embedded-login-brand\")",
-            "testTag(\"embedded-login-progress\")",
-            "testTag(\"embedded-login-host\")",
-            "testTag(\"embedded-login-webview\")",
-            "安全登录",
-            "正在安全返回 Socrates…",
-            "关闭登录",
+            "testTag(\"auth-flow-viewport\")",
+            "testTag(\"auth-scroll-viewport\")",
+            "testTag(\"auth-content\")",
+            "testTag(\"auth-brand\")",
+            "testTag(\"auth-close\")",
             "LiveRegionMode.Assertive",
             "LiveRegionMode.Polite",
             "semantics { heading() }",
+            "windowInsetsPadding(WindowInsets.safeDrawing)",
         ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
-        assertTrue(login.contains("BackHandler(onBack = ::close)"))
+        assertTrue(login.contains("BackHandler { goBack() }"))
         assertFalse(login.contains("Dialog("))
-        assertTrue(login.contains("windowInsetsPadding(WindowInsets.safeDrawing)"))
     }
 
     @Test fun fullScreenContentAndSheetsAlsoAvoidHorizontalCutoutsAndIme() {

@@ -2,13 +2,15 @@ package com.socrates.android.ui
 
 import java.net.URI
 import java.net.URLDecoder
+import java.util.Locale
 
 internal object AuthValidation {
     fun validEmail(value: String): Boolean = value.trim().let {
         it.length <= 254 && Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(it)
     }
     fun validPassword(value: String): Boolean = value.length in 8..64
-    fun validCode(value: String): Boolean = Regex("[0-9]{6}").matches(value)
+    /** Server login codes are eight characters from an alphabet that excludes 0/O/1/I/l. */
+    fun validCode(value: String): Boolean = Regex("[A-HJ-KM-NP-Z2-9]{8}").matches(value.trim().uppercase(Locale.ROOT))
     fun resetToken(input: String): String {
         val value = input.trim()
         if (value.isEmpty()) return ""

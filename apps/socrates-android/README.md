@@ -12,7 +12,7 @@
 
 ## 已实现功能
 
-- 全屏应用内浏览器登录 UI，通过加固的 Android WebView 固定打开 `https://app.topodrive.top`，登录、注册和找回密码均在网页完成。网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码返回原生；应用在原场内直接拦截固定 HTTPS 回调并兑换独立 bearer/refresh 凭据。没有原生凭据输入框、外部浏览器跳转或隐式其他浏览器回退；交接过期、页面加载失败或系统限制时显示明确错误。发布前必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
+- 原生邮箱优先登录 UI：默认在应用内输入邮箱并以密码登录；也可在应用内使用 8 位邮箱验证码登录、创建账户、重新发送验证邮件、找回密码，以及粘贴重置链接/令牌设置新密码。密码、验证码和重置令牌只保存在当前 Compose 状态，不写入实例状态持久化。用户显式选择“使用浏览器登录状态”时，才通过加固的 Android WebView 固定打开 `https://app.topodrive.top`；网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码返回原生，应用直接拦截固定 HTTPS 回调并兑换独立 bearer/refresh 凭据。没有外部浏览器跳转或隐式其他浏览器回退；交接过期、页面加载失败或系统限制时显示明确错误。发布前仍必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
 - 加密令牌存储、401 刷新/重试、退出登录及切换服务器时清除凭据。
 - 后端历史会话分页读取、会话搜索、新建、打开、重命名、置顶、归档/恢复及确认后永久删除；侧栏支持查看已归档会话。
 - 输入框保持固定的两行结构：首行为真实编辑器，次行为附件、推理强度和发送/停止/语音控制；录音切换时不重建编辑器或关闭输入连接。支持多行输入、IME 避让、焦点保持和高度动画。
@@ -37,15 +37,15 @@
 - 学习：真实模型逐题生成测验/诊断、作答、规则评分与解析、历史重开、服务器 examData 保存；诊断题按项目契约保存在按服务器/账号/会话隔离的本机加密草稿，知识节点与教学计划同步服务器。导师聊天接入专用提示与实际阶段枚举，但仍缺少完整五方面知识建模、自适应教学、错题/重做/快照/练习分支。
 - 工具活动：真实调用/结果/进度合并，保留输入、结果、错误、来源与附件信息，提供通用展示；不把通用详情称为 Web 所有专用交互卡片已对齐。
 
-原生与 Web 不共享登录 Cookie；已有 Web 登录不会自动变成原生登录。现有会话/消息的未知 wire 字段在读写时保留。`POST /sessions` 的摘要响应合并到完整原始数据，避免丢失消息或学习载荷。详细功能基线、缺口与验收边界见 [PARITY.md](PARITY.md)；当前**尚未完整对齐项目全部功能**。
+原生与 Web 不共享登录 Cookie；已有 Web 登录不会自动变成原生登录，只有用户在登录页显式选择“使用浏览器登录状态”并完成确认后才通过 PKCE 交接生成独立原生凭据。现有会话/消息的未知 wire 字段在读写时保留。`POST /sessions` 的摘要响应合并到完整原始数据，避免丢失消息或学习载荷。详细功能基线、缺口与验收边界见 [PARITY.md](PARITY.md)；当前**尚未完整对齐项目全部功能**。
 
 ## 后端连接
 
 默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部头像 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
 
-应用内浏览器登录地址始终是指定的站点，不随 API 设置更换。WebView 的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。新增 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
+“使用浏览器登录状态”的地址始终是生产站点，不随 API 设置更换。WebView 的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。该显式交接继续使用 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据；但可以直接使用该自定义服务器的原生邮箱登录。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
 
-使用现有接口：`/auth/mobile/login`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
+使用现有接口：`/auth/mobile/login`、`/auth/mobile/login-with-code`、`/auth/send-code`、`/auth/register`、`/auth/resend-verification`、`/auth/forgot-password`、`/auth/reset-password`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。登录验证码为 8 位、限定字母数字混淆字符集，10 分钟过期。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
 
 ## 构建与测试
 

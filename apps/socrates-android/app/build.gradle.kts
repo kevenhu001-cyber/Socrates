@@ -23,7 +23,9 @@ val bundleToolRenderer by tasks.registering(Exec::class) {
     // Vite 8/Rolldown no longer guarantees a top-level frontend/.bin/esbuild.
     // Pin the renderer bundler explicitly so Android builds do not depend on
     // Vite's private dependency graph. npx reuses the npm cache on CI/local.
-    commandLine("npx", "--yes", "esbuild@0.25.12",
+    // npx is a .cmd shim on Windows; CreateProcess cannot resolve the bare name.
+    val npx = if (System.getProperty("os.name").startsWith("Windows")) "npx.cmd" else "npx"
+    commandLine(npx, "--yes", "esbuild@0.25.12",
         "apps/socrates-android/renderer/toolRendererEntry.ts",
         "--bundle", "--minify", "--format=esm", "--platform=browser", "--target=es2020",
         "--define:process.env.NODE_ENV=\"production\"",
