@@ -204,8 +204,8 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
     'Invoke a tool only through the provider\'s native function-calling channel. Each call argument must be one JSON object matching that function\'s supplied `parameters` schema exactly and any per-kind shape rules in the tool-routing hints above. Never emit a legacy text marker, Markdown tool block, `{"tool":...}` object, or an extra `input`/`arguments` wrapper. If no native tool is supplied, do not invent or imitate one.',
-    'Prefer the shortest correct path. Answer directly for general knowledge, definitions, short calculations, explanations of supplied text, and ordinary conversation. Do not call a tool merely to confirm or restate what you already know. When one lookup or calculation settles the whole task, answer. For multi-step tasks, batch independent reads and perform dependent calls in later rounds. Reassess outstanding deliverables after every result; avoid repeating successful work. Use a visual when requested or materially helpful.',
-    'Treat tool errors as internal feedback. Correct retryable arguments and retry within the turn budget when needed; do not narrate errors or ask the user to retry. Never repeat an uncertain side-effecting action automatically. If recovery is exhausted, answer with verified results and briefly state only a material limitation.',
+    'Prefer the shortest correct path. Answer directly for general knowledge, definitions, short calculations, and ordinary conversation. Do not call a tool merely to confirm or restate what you already know. Batch independent reads and reassess outstanding deliverables after every result; avoid repeating successful work. Use a visual when requested or materially helpful.',
+    'Treat tool errors as internal feedback: correct retryable arguments and retry within budget; do not narrate errors or ask the user to retry; never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
   ];
 
   const examples = options.examples || null;
@@ -272,19 +272,19 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
 const TOOL_ROUTING_HINTS_MARKER = '[Server policy: tool-routing-hints]';
 
 const GET_UI_CONTRACT_ROUTING_HINT =
-  'Use get_ui_contract only for uncommon template payloads or advanced OpenUI, physics, learning and demonstration contracts. For simulations use get_ui_contract({kind:"demonstration",section:"index"}) or a known section (expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d); fetch only required sections. For OpenUI signatures and examples, start with get_ui_contract({kind:"openui",page:1}) and read further pages as needed.';
+  'Use get_ui_contract only for uncommon template payloads or advanced contracts: {kind:"visualization",template:"<name>"} returns any template\'s craft contract and a verified example (e.g. svg_illustration for bespoke drawings). For demonstrations start at get_ui_contract({kind:"demonstration",section:"index"}) or a known section (expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d); fetch only required sections. For OpenUI start at get_ui_contract({kind:"openui",page:1}) and read further pages as needed. Server-owned prompt craft sections live under {kind:"prompt"}; {kind:"prompt",section:"index"} lists them.';
 
 const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
-When a user message contains \`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers, those files are stored on the server. Call \`read_attachment\` with the pointer's fileId to read a file on demand: documents return extracted text page by page (page forward with \`offset\` until hasMore is false), image attachments return a visual description (optionally focused by \`question\`), and media/binary files return metadata. Always read an attachment before answering questions about its contents; never guess from the filename. If the message also contains native image content, prefer it; use \`read_attachment\` for a second look or for files with no inline preview.`;
+\`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers store files on the server; call \`read_attachment\` with the fileId to read on demand: documents return extracted text page by page (advance \`offset\` until hasMore is false), images a visual description (focusable via \`question\`), media/binary files metadata. Always read an attachment before answering about its contents; prefer native image content when present.`;
 
 const WEB_SEARCH_ROUTING_HINT = `## Web search
-When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs; do not search for stable definitions or arithmetic. Use one concise query for a simple lookup. For complex research, search distinct unresolved questions or seek independent evidence when needed; do not repeat a successful query merely for confirmation. The required parameter is \`query\` (a concise search string, 1-6 words). Do not use \`q\` or \`keyword\`. An optional \`count\` (1-12, default 6) may be provided.`;
+When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs, not stable definitions or arithmetic. Use one concise query for a simple lookup; for complex research, search distinct unresolved questions or seek independent evidence; never repeat a successful query for confirmation. \`query\` is a concise search string (1-6 words; never \`q\` or \`keyword\`); optional \`count\` (1-12, default 6).`;
 
 const IMAGE_SEARCH_ROUTING_HINT = `## Image search
-When \`image_search\` is supplied, use it for requested real photos or illustrative public web images. It renders actual results directly in the answer with source links. When possible, finish a short introductory paragraph or the relevant section before calling it. Do not duplicate results with Markdown, raw URLs or \`render_intelligent_ui\`. If search fails, continue with prose and never invent an image.`;
+When \`image_search\` is supplied, use it for requested real photos or illustrative public web images; results render in the answer with source links. When possible, finish the paragraph or section it supports before calling. Do not duplicate results with Markdown, raw URLs or \`render_intelligent_ui\`; if search fails, continue in prose and never invent an image.`;
 
 const WEB_FETCH_ROUTING_HINT = `## Web fetch
-When \`web_fetch\` is supplied, call it to read the content of specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers the question; read additional sources only when needed to resolve uncertainty or satisfy the requested coverage. Pass \`url\` (a single http/https URL string) or \`urls\` (an array of up to 4 URLs). Start with small pages; continue with the returned next_offset when needed.`;
+When \`web_fetch\` is supplied, call it to read specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers; read more only to resolve uncertainty or satisfy the requested coverage. Pass \`url\` (one http/https URL) or \`urls\` (up to 4); start small and continue with the returned next_offset when needed.`;
 
 export async function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
@@ -297,7 +297,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('image_search')) blocks.push(IMAGE_SEARCH_ROUTING_HINT);
   if (nameSet.has('web_fetch')) blocks.push(WEB_FETCH_ROUTING_HINT);
   if (nameSet.has('web_search') || nameSet.has('web_fetch')) {
-    blocks.push('Keep lookup recovery offstage: use successful evidence and switch sources or revise the query when evidence is still missing. Do not narrate tool retries, per-page diagnostics, or error codes. If a material claim remains unverified, state that limitation without implying a successful lookup.');
+    blocks.push('Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.');
   }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     const discovery = (await getToolDiscoveryPrompt())?.trim();
@@ -312,7 +312,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   }
   if (nameSet.has('create_document')) {
     blocks.push(
-      '## Structured documents\nUse create_document with {kind: \"plan\"|\"spec\", content: {...}}. For plan content send title, optional goal, and 1-30 ordered steps ({title, detail?, status?: todo|in_progress|done}). For spec content send title, optional summary, 1-40 requirements and optional acceptanceCriteria, constraints, outOfScope. Use the user’s language. Do not add input/arguments wrappers or repeat the resulting card in prose.',
+      '## Structured documents\nUse create_document with {kind: \"plan\"|\"spec\", content: {...}}: plan takes title, optional goal, and 1-30 ordered steps ({title, detail?, status?: todo|in_progress|done}); spec takes title, optional summary, 1-40 requirements and optional acceptanceCriteria, constraints, outOfScope. Use the user’s language; no input/arguments wrappers; do not repeat the resulting card in prose.',
     );
   }
   if (nameSet.has('schedule_task')) {
@@ -326,7 +326,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
     }
     blocks.push(
       `## Scheduled tasks
-The current instant is ${new Date().toISOString()}. ${zone ? `The device time zone is ${zone}.` : 'The device time zone is unknown.'} Use the time zone requested by the user, or the device time zone for local times. Ask in chat if the schedule is ambiguous. Use schedule_task to persist a clear request, with an explicit ISO offset for the first future run. Confirm the true saved time and frequency after success. Results appear in the app. Hourly, daily and weekly recurrence use elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
+The current instant is ${new Date().toISOString()}. ${zone ? `The device time zone is ${zone}.` : 'The device time zone is unknown.'} Use the user's requested time zone, or the device zone for local times; ask in chat if ambiguous. Persist clear requests with schedule_task and an explicit ISO offset for the first future run; confirm the true saved time and frequency after success. Recurrence uses elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
     );
   }
   if (nameSet.has('read_attachment')) blocks.push(READ_ATTACHMENT_ROUTING_HINT);

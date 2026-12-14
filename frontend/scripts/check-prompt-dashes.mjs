@@ -49,6 +49,7 @@ const PROMPT_FILES = [
   'prompts/visualization.md',
   'prompts/learning-modes.md',
   'prompts/research.md',
+  'prompts/contracts.md',
   /* client-loaded prompts and the modules that compose them */
   'frontend/src/prompts/socratic.ts',
   'frontend/src/chat/socraticDirectives.ts',

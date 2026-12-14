@@ -364,7 +364,7 @@ test('every template has an on-demand valid example from the original contract',
   assert.match(properties.template.description, /get_ui_contract/);
   assert.match(properties.source.description, /get_ui_contract/);
   for (const [template, contract] of Object.entries(VISUALIZATION_TEMPLATE_CONTRACTS)) {
-    const focused = uiContractContent({ kind: 'visualization', template });
+    const focused = await uiContractContent({ kind: 'visualization', template });
     assert.equal(focused.ok, true, template);
     assert.match(focused.output, /Verified example arguments/);
     assert.ok(focused.output.includes(contract.guidance), template);

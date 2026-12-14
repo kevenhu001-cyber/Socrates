@@ -2,7 +2,7 @@ import { uiContractContent } from '../../../../services/uiContract.js';
 import type { ToolExecutor } from './types.js';
 
 export const executeGetUiContract: ToolExecutor = async (args, call, { emitter }) => {
-  const contract = uiContractContent(args);
+  const contract = await uiContractContent(args);
   const result = contract.ok
     ? { status: 'completed', output: contract.output, retryable: false }
     : {

@@ -178,6 +178,19 @@ export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }
 
+/* Lazy prompt contracts served through get_ui_contract({kind:"prompt"}).
+ * One `## <name>` section per contract in prompts/contracts.md; the index
+ * is derived from the headings so new sections need no schema change. */
+const PROMPT_CONTRACTS_PATH = path.resolve(REPO_ROOT, 'prompts/contracts.md');
+
+/** All lazy prompt-contract sections, or null when the file is unreadable. */
+export async function getPromptContractSections(): Promise<Record<string, string> | null> {
+  const raw = await loadPrompt(PROMPT_CONTRACTS_PATH);
+  if (!raw) return null;
+  const sections = splitTitledSections(raw);
+  return Object.keys(sections).length ? sections : null;
+}
+
 /**
  * Split a prompt file into its `## <heading>` sections. Anything before the
  * first heading is a preamble and is ignored, so a file can carry an

@@ -17,6 +17,7 @@ import { OPENUI_DASHBOARD_GUIDANCE } from './openUiDashboard.js';
 import { OPENUI_TOOL_GUIDANCE } from './openUiPrompt.generated.js';
 import { VISUALIZATION_TEMPLATES, VISUALIZATION_TEMPLATE_CONTRACTS } from './visualization.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
+import { getPromptContractSections } from '../lib/prompts.js';
 
 const PAGE_SIZE = 5000;
 const KINDS = [
@@ -26,6 +27,7 @@ const KINDS = [
   'demonstration',
   'openui',
   'controls',
+  'prompt',
 ] as const;
 
 export const GET_UI_CONTRACT_TOOL = {
@@ -33,7 +35,7 @@ export const GET_UI_CONTRACT_TOOL = {
   function: {
     name: TOOL_NAMES.getUiContract,
     description:
-      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
+      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Server-owned prompt contracts live under kind prompt (section index lists them, e.g. interactive-bindings). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -41,28 +43,28 @@ export const GET_UI_CONTRACT_TOOL = {
       properties: {
         kind: { type: 'string', enum: [...KINDS] },
         template: { type: 'string', enum: VISUALIZATION_TEMPLATES },
-        section: {
-          type: 'string',
-          enum: ['index', 'dashboard', ...Object.keys(DEMONSTRATION_SECTIONS)],
-        },
+        /* Free string, not an enum: prompt-contract sections are
+         * hot-reloadable, and the section index is the discovery surface. */
+        section: { type: 'string' },
         page: { type: 'integer', minimum: 1 },
       },
     },
   },
 };
 
-export function uiContractContent(
+export async function uiContractContent(
   args: Record<string, unknown>,
-): { ok: true; output: string; page: number; pages: number } | { ok: false; error: string } {
+): Promise<{ ok: true; output: string; page: number; pages: number } | { ok: false; error: string }> {
   const kind = args.kind;
   if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind))
     return { ok: false, error: 'Choose a kind from the get_ui_contract schema.' };
   if (
     args.section !== undefined &&
     kind !== 'demonstration' &&
+    kind !== 'prompt' &&
     !(kind === 'openui' && args.section === 'dashboard')
   )
-    return { ok: false, error: 'Use a demonstration section or the OpenUI dashboard section.' };
+    return { ok: false, error: 'Use a demonstration or prompt section, or the OpenUI dashboard section.' };
   let content: string;
   if (kind === 'visualization') {
     const template = args.template;
@@ -117,6 +119,19 @@ export function uiContractContent(
     else if (typeof section === 'string' && Object.hasOwn(DEMONSTRATION_SECTIONS, section))
       content = demonstrationSectionContent(section as DemonstrationSection);
     else return { ok: false, error: 'Unknown demonstration section; request section index.' };
+  } else if (kind === 'prompt') {
+    const sections = await getPromptContractSections();
+    if (!sections) return { ok: false, error: 'Prompt contract sections are unavailable.' };
+    const section = args.section;
+    if (section === undefined || section === 'index')
+      content =
+        'Available prompt contract sections: ' +
+        Object.entries(sections)
+          .map(([name, body]) => `${name}: ${body.split('\n')[0].slice(0, 120)}`)
+          .join('\n');
+    else if (typeof section === 'string' && Object.hasOwn(sections, section))
+      content = sections[section];
+    else return { ok: false, error: 'Unknown prompt contract section; request section index.' };
   } else if (kind === 'openui') {
     content = args.section === 'dashboard' ? OPENUI_DASHBOARD_GUIDANCE : OPENUI_TOOL_GUIDANCE;
   } else {

@@ -107,7 +107,7 @@ test('contract discovery is callable, routed to an executor and schema-valid', a
   assert.equal(events[0][1].name, 'get_ui_contract');
 });
 
-test('all advanced contracts are recoverable in bounded pages', () => {
+test('all advanced contracts are recoverable in bounded pages', async () => {
   const exact = {
     openui: OPENUI_TOOL_GUIDANCE,
     demonstration: DEMONSTRATION_GUIDANCE,
@@ -124,24 +124,24 @@ test('all advanced contracts are recoverable in bounded pages', () => {
     controls: INTELLIGENT_UI_CONTROL_GUIDANCE,
   };
   for (const kind of ['openui', 'demonstration', 'learning', 'physics', 'controls']) {
-    const first = uiContractContent({ kind });
+    const first = await uiContractContent({ kind });
     assert.equal(first.ok, true, kind);
     let joined = '';
     for (let page = 1; page <= first.pages; page++) {
-      const part = uiContractContent({ kind, page });
+      const part = await uiContractContent({ kind, page });
       assert.equal(part.ok, true);
       assert.ok(part.output.length <= 5160);
       joined += part.output.slice(part.output.indexOf('\n') + 1);
     }
     assert.equal(joined, exact[kind], kind + ': full advanced contract must round-trip exactly');
-    assert.equal(uiContractContent({ kind, page: first.pages + 1 }).ok, false);
+    assert.equal((await uiContractContent({ kind, page: first.pages + 1 })).ok, false);
   }
 });
 
-test('the dashboard recipe is discoverable in one page and passes render validation', () => {
+test('the dashboard recipe is discoverable in one page and passes render validation', async () => {
   const args = { kind: 'openui', section: 'dashboard' };
   assert.equal(validateToolArguments(args, GET_UI_CONTRACT_TOOL.function.parameters).ok, true);
-  const result = uiContractContent(args);
+  const result = await uiContractContent(args);
   assert.equal(result.ok, true);
   assert.equal(result.pages, 1);
   const example = JSON.parse(result.output.split('Example tool arguments: ')[1]);
@@ -149,22 +149,22 @@ test('the dashboard recipe is discoverable in one page and passes render validat
   assert.equal(validation.ok, true, JSON.stringify(validation));
 });
 
-test('unknown and inherited-property visualization template names fail closed', () => {
+test('unknown and inherited-property visualization template names fail closed', async () => {
   for (const template of ['not-a-template', '__proto__', 'constructor', 'toString']) {
-    assert.equal(uiContractContent({ kind: 'visualization', template }).ok, false, template);
+    assert.equal((await uiContractContent({ kind: 'visualization', template })).ok, false, template);
   }
-  assert.equal(uiContractContent({ kind: 'visualization', template: 'bar' }).ok, true);
+  assert.equal((await uiContractContent({ kind: 'visualization', template: 'bar' })).ok, true);
 });
 
-test('simulation section discovery is focused, bounded and exhaustive', () => {
+test('simulation section discovery is focused, bounded and exhaustive', async () => {
   const schema = GET_UI_CONTRACT_TOOL.function.parameters;
   assert.equal(validateToolArguments({ kind: 'demonstration', section: 'pde' }, schema).ok, true);
-  const index = uiContractContent({ kind: 'demonstration', section: 'index' });
+  const index = await uiContractContent({ kind: 'demonstration', section: 'index' });
   assert.equal(index.ok, true);
   assert.equal(index.pages, 1);
   for (const name of Object.keys(DEMONSTRATION_SECTIONS)) {
     assert.ok(index.output.includes(name + ':'));
-    const first = uiContractContent({ kind: 'demonstration', section: name });
+    const first = await uiContractContent({ kind: 'demonstration', section: name });
     assert.equal(first.ok, true, name);
     assert.equal(first.pages, 1, name);
     assert.equal(
@@ -173,25 +173,41 @@ test('simulation section discovery is focused, bounded and exhaustive', () => {
     );
   }
   assert.match(
-    uiContractContent({ kind: 'demonstration', section: 'pde' }).output,
+    (await uiContractContent({ kind: 'demonstration', section: 'pde' })).output,
     /finiteElement/,
   );
   assert.doesNotMatch(
-    uiContractContent({ kind: 'demonstration', section: 'pde' }).output,
+    (await uiContractContent({ kind: 'demonstration', section: 'pde' })).output,
     /Gillespie|fftAmplitude/,
   );
   assert.match(
-    uiContractContent({ kind: 'demonstration', section: 'geometry3d' }).output,
+    (await uiContractContent({ kind: 'demonstration', section: 'geometry3d' })).output,
     /isosurface/,
   );
   assert.match(
-    uiContractContent({ kind: 'demonstration', section: 'analysis' }).output,
+    (await uiContractContent({ kind: 'demonstration', section: 'analysis' })).output,
     /fftAmplitude/,
   );
   for (const section of ['__proto__', 'constructor', 'toString', 'unknown'])
-    assert.equal(uiContractContent({ kind: 'demonstration', section }).ok, false);
-  assert.equal(uiContractContent({ kind: 'physics', section: 'ode' }).ok, false);
-  assert.equal(uiContractContent({ kind: 'demonstration', section: 'ode', page: 2 }).ok, false);
+    assert.equal((await uiContractContent({ kind: 'demonstration', section })).ok, false);
+  assert.equal((await uiContractContent({ kind: 'physics', section: 'ode' })).ok, false);
+  assert.equal((await uiContractContent({ kind: 'demonstration', section: 'ode', page: 2 })).ok, false);
+});
+
+test('server-owned prompt contracts are discoverable on demand and fail closed', async () => {
+  const index = await uiContractContent({ kind: 'prompt' });
+  assert.equal(index.ok, true);
+  assert.match(index.output, /interactive-bindings/);
+  const indexed = await uiContractContent({ kind: 'prompt', section: 'index' });
+  assert.equal(indexed.ok, true);
+  const section = await uiContractContent({ kind: 'prompt', section: 'interactive-bindings' });
+  assert.equal(section.ok, true);
+  assert.equal(section.pages, 1);
+  assert.match(section.output, /bound controls/);
+  assert.match(section.output, /interactive tables/);
+  for (const section of ['__proto__', 'constructor', 'toString', 'unknown'])
+    assert.equal((await uiContractContent({ kind: 'prompt', section })).ok, false);
+  assert.equal((await uiContractContent({ kind: 'learning', section: 'interactive-bindings' })).ok, false);
 });
 test('compact provider schema preserves valid fixtures; full local schema still rejects bad inputs', () => {
   const compact = INTELLIGENT_UI_PROVIDER_TOOL.function.parameters,
