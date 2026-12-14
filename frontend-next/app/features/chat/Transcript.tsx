@@ -918,9 +918,6 @@ interface LinkPreviewResult {
   title?: string;
   content?: string;
   ok?: boolean;
-  truncated?: boolean;
-  chars?: number;
-  reason?: string;
 }
 
 function trimLinkEnd(url: string) {
@@ -933,10 +930,7 @@ function trimLinkEnd(url: string) {
  *  same fetch-batch endpoint the legacy client pre-reads for context.
  *  Capped at three links per message; failures degrade to the plain link. */
 function LinkPreviews({ text }: Readonly<{ text: string }>) {
-  const t = useLanguage();
-  const urls = [...new Set(text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? [])]
-    .map(trimLinkEnd)
-    .slice(0, 3);
+  const urls = [...new Set((text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? []).map(trimLinkEnd))].slice(0, 3);
   const preview = useQuery({
     queryKey: ['link-previews', urls.join('\n')],
     queryFn: ({ signal }) => api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
@@ -946,37 +940,29 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
     staleTime: Infinity,
     retry: false,
   });
-  if (!urls.length) return null;
   const byUrl = new Map((preview.data?.results ?? []).flatMap((entry) =>
-    entry?.url ? [[entry.url, entry] as const] : []));
+    entry?.ok && entry.url ? [[entry.url, entry] as const] : []));
+  const cards = urls.flatMap((url) => {
+    const fetched = byUrl.get(url);
+    const title = fetched?.title?.trim();
+    const content = fetched?.content?.trim();
+    if (!title && !content) return [];
+    let host: string;
+    try { host = new URL(url).hostname.replace(/^www\./, ''); }
+    catch { return []; }
+    return [{ url, title: title || host, content, host }];
+  });
+  // The original link in the message remains usable during loading or when
+  // preview metadata is missing. Do not render a duplicate error card.
+  if (!cards.length) return null;
   return <Stack gap="xs" mt="xs">
-    {urls.map((url) => {
-      const fetched = byUrl.get(url);
-      const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } })();
-      let excerpt = '';
-      if (fetched?.content) {
-        const suffix = fetched.content.length > 220 ? '…' : '';
-        excerpt = `${fetched.content.slice(0, 220)}${suffix}`;
-      }
-      let status = fetched?.reason || t({ en: 'Preview unavailable', zh: '预览不可用' });
-      if (fetched?.ok) {
-        const kind = fetched.truncated ? { en: 'excerpt', zh: '摘要' } : { en: 'full', zh: '全文' };
-        const chars = fetched.chars ?? fetched.content?.length ?? 0;
-        status = t({ en: `${t(kind)} · ${chars} chars`, zh: `${t(kind)} · ${chars} 字符` });
-      } else if (preview.isPending) {
-        status = t({ en: 'Loading preview…', zh: '正在加载预览…' });
-      }
-      return <div key={url} className={styles.linkCard} data-state={fetched?.ok ? 'ok' : 'err'}>
-        <Group gap={6} className={styles.linkCardHead}>
-          <Text size="xs" c="dimmed">{host}</Text>
-          <Text component="output" size="xs" c={fetched?.ok ? 'dimmed' : 'red'}>{status}</Text>
-        </Group>
-        <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>
-          {fetched?.title || url}
-        </Anchor>
-        {excerpt && <Text size="xs" c="dimmed" lineClamp={2}>{excerpt}</Text>}
-      </div>;
-    })}
+    {cards.map(({ url, title, content, host }) => <div key={url} className={styles.linkCard} data-slot="link-preview">
+      <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>{title}</Anchor>
+      {title !== host && <Text size="xs" c="dimmed">{host}</Text>}
+      {content && <Text size="xs" c="dimmed" lineClamp={2}>
+        {content.length > 220 ? content.slice(0, 220) + '…' : content}
+      </Text>}
+    </div>)}
   </Stack>;
 }
 
