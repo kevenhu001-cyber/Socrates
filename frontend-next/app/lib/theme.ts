@@ -1,3 +1,4 @@
+import '../ui/action-menu.css';
 import {
   createTheme, defaultVariantColorsResolver, type VariantColorsResolver,
 } from '@mantine/core';
@@ -82,6 +83,7 @@ export const theme = createTheme({
     },
     Input: { defaultProps: { radius: 'sm' } },
     Menu: {
+      classNames: { dropdown: 'scActionMenu' },
       defaultProps: { radius: 'lg', shadow: 'none', transitionProps: overlayTransition },
       styles: dropdownStyle,
     },

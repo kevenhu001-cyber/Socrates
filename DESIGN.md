@@ -12,6 +12,8 @@ release task, not permission to edit the legacy UI when implementing production 
   `frontend-next/package.json`; reusable controls, theme semantics, icons, accessibility.
 - [OpenAI UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines) — conversation
   surfaces, visual hierarchy, responsive layout, interaction and accessibility.
+- [OpenAI engineering notes on ChatGPT apps](https://developers.openai.com/blog/15-lessons-building-chatgpt-apps) — keep contextual UI state and pick each surface for its job.
+- [shadcn theming](https://ui.shadcn.com/docs/theming) — semantic roles over ad hoc values, not a second theme stack.
 - [OpenAI frontend guidance](https://developers.openai.com/api/docs/guides/frontend-prompt) —
   feature-complete states, stable geometry, restrained decoration, screenshot verification.
 - [ChatKit widgets](https://developers.openai.com/api/docs/guides/chatkit-widgets) and
