@@ -568,6 +568,7 @@ internal fun ChatHeader(
         CircleAction("打开侧边栏", onMenu, Modifier.align(Alignment.CenterStart), enabled = !recording) {
             ReferenceIcon(ReferenceGlyph.Menu, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
         }
+        val hasModelSlot = maxWidth >= 360.dp
         if (showWorkspaceTabs) {
             ChatWorkspaceTabs(work, !recording, onWorkChange, Modifier.align(Alignment.Center).width((maxWidth * .44f).coerceIn(116.dp, 218.dp)))
         } else session?.title?.takeIf { it.isNotBlank() }?.let {
@@ -576,7 +577,7 @@ internal fun ChatHeader(
         }
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (showWorkspaceTabs) {
-                if (maxWidth >= 360.dp) {
+                if (hasModelSlot) {
                     CircleAction("模型设置", { onConversationAction("models") }, enabled = !recording) {
                         ReferenceIcon(ReferenceGlyph.Reasoning, null, Modifier.size(20.dp), tint = SocratesDesign.Faint)
                     }
@@ -1085,6 +1086,7 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VoiceActions(
     onDismiss: () -> Unit, onRecord: () -> Unit, reading: Boolean, onRead: (() -> Unit)?, onSettings: () -> Unit,
