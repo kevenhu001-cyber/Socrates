@@ -1,6 +1,6 @@
 import {
   ActionBarPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
-  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps,
+  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ThreadMessage, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
@@ -267,21 +267,26 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedSource[]; showTitles?: boolean }>) {
+function SourceList({ sources, showTitles = false, activity = false, captions }: Readonly<{
+  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean; captions?: Map<string, string>;
+}>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
-  return <ul className={styles.sourceList}>
+  return <ul className={activity ? activityStyles.sourceList : styles.sourceList}>
     {sources.map((source) => {
+      const status = captions?.get(source.url);
       const fullLabel = `${source.title} — ${source.host}`;
+      const accessibleLabel = status ? `${fullLabel}, ${status}` : fullLabel;
       const repeatedHost = (counts.get(source.host) ?? 0) > 1;
       return <li key={source.url}>
         <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
-          title={fullLabel} aria-label={fullLabel}>
+          title={fullLabel} aria-label={accessibleLabel}>
           <SiteMark source={source} />
-          <span className={styles.sourceCopy}>
+          <span className={activity ? activityStyles.sourceCopy : styles.sourceCopy}>
             <span className={styles.sourceHost}>{source.host}</span>
-            {(showTitles || repeatedHost) && <span className={styles.sourceTitle}>{source.title}</span>}
+            {(showTitles || repeatedHost) && <span className={activity ? activityStyles.sourceTitle : styles.sourceTitle}>{source.title}</span>}
           </span>
+          {status && <span className={activityStyles.pageStatus}>{status}</span>}
         </a>
       </li>;
     })}
@@ -363,7 +368,9 @@ function toolTraceIndex(messages?: StoredMessage[]) {
 }
 
 function Tool(props: ToolCallMessagePartProps) {
-  if (isSearchTool(props.toolName)) return <SearchActivity toolCallId={props.toolCallId} />;
+  const kind = webActivityKind(props.toolName);
+  if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
+  if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
   return <ToolRow {...props} />;
 }
 
@@ -450,31 +457,42 @@ function searchDuration(steps: (ToolTrace | undefined)[]) {
   return end - start;
 }
 
+function webActivityKind(name: string) {
+  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
+}
+
+function webRun(content: ThreadMessage['content'], toolCallId: string, kind: 'search' | 'read') {
+  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+  const previous = content[first - 1];
+  if (first < 0 || (previous?.type === 'tool-call' && webActivityKind(previous.toolName) === kind)) return [];
+  const calls = [];
+  for (let i = first; i < content.length; i++) {
+    const part = content[i];
+    if (part.type !== 'tool-call' || webActivityKind(part.toolName) !== kind) break;
+    calls.push(part);
+  }
+  return calls;
+}
+
 function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
   const { showHistory } = useContext(ActivityVisibility);
 
-  // Keep the first row mounted as a run grows. Prose, summaries and other
-  // tools break a run, so the result always stays beside the operation.
-  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
-  const previous = content[first - 1];
-  if (first < 0 || (previous?.type === 'tool-call' && isSearchTool(previous.toolName))) return null;
-  const searches = [];
-  for (let i = first; i < content.length; i++) {
-    const part = content[i];
-    if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) break;
+  const run = webRun(content, toolCallId, 'search');
+  if (!run.length) return null;
+  const searches = run.map((part) => {
     const timing = steps.get(stepKey(id, part.toolCallId));
     const input = inputOf(part.args);
-    searches.push({
+    return {
       id: part.toolCallId, timing, sources: searchSources(part.result),
       query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
         || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
       state: toolState(part.result, part.isError, timing, status),
       error: part.isError && typeof part.result === 'string' ? part.result : '',
-    });
-  }
+    };
+  });
   const sites = uniqueHosts(searches.flatMap((search) => search.sources));
   const pending = searches.filter((search) => search.state === 'running').length;
   const failed = searches.some((search) => search.state === 'error');
@@ -501,7 +519,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const compactLive = status?.type === 'running' && !showHistory && !failed && !stopped && !missing;
   return <ActivityRow id={toolActivityId(toolCallId)} state={state}
     title={compactLive ? t({ en: 'Web search', zh: '搜索网页' }) : title} status={compactLive ? undefined : caption}
-    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} sites={compactLive ? [] : sites} Glyph={GlobeIcon} />}
+    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} Glyph={GlobeIcon} />}
     detail={<Trace>{searches.map((search) => {
       const caption = toolCaption(search.state, t) || elapsedLabel(search.timing?.durationMs, t);
       return <div key={search.id} className={styles.searchStep} data-status={search.state}>
@@ -509,12 +527,64 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
           <TraceTitle>{search.query}</TraceTitle>
           {caption && <TraceDescription>{caption}</TraceDescription>}
         </TraceLine>
-        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles />}
+        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles activity />}
         {search.error && <Text size="sm" className={styles.searchError}>{search.error}</Text>}
         {search.state === 'done' && !search.sources.length
           && <Text size="sm" c="dimmed">{t({ en: 'No source links available.', zh: '暂无可查看的来源。' })}</Text>}
       </div>;
     })}</Trace>} />;
+}
+
+function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+  const t = useLanguage();
+  const { id, content, status } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const { showHistory } = useContext(ActivityVisibility);
+  const run = webRun(content, toolCallId, 'read');
+  if (!run.length) return null;
+
+  const pages = new Map<string, { source: LinkedSource; state: ActivityState }>();
+  const callStates: ActivityState[] = [];
+  for (const part of run) {
+    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
+    const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
+    callStates.push(state);
+    const input = inputOf(part.args);
+    const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+    const metadata = Array.isArray(record?.pages) && record.pages.length
+      ? record.pages.map(inputOf)
+      : typeof record?.url === 'string' && state === 'done'
+        ? [record] : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
+    for (const page of metadata) {
+      // Reuse the search source projection for safe links and theme-aware favicons.
+      const [source] = searchSources(page ? [page] : []);
+      if (!source) continue;
+      const key = new URL(source.url);
+      key.hash = '';
+      pages.set(key.href, { source, state: page?.ok === false ? 'error' : state });
+    }
+  }
+  const items = [...pages.values()];
+  const pageStates = items.length ? items.map(({ state }) => state) : callStates;
+  const failed = pageStates.filter((state) => state === 'error').length;
+  const done = pageStates.filter((state) => state === 'done').length;
+  const state: ActivityState = callStates.includes('running') ? 'running' : done ? 'done'
+    : failed ? 'error' : pageStates.includes('stopped') ? 'stopped' : 'unreturned';
+  const partial = state === 'done' && pageStates.some((value) => value !== 'done');
+  const compactLive = status?.type === 'running' && !showHistory && !failed;
+  const title = state === 'done' && !compactLive
+    ? t({ en: `Read ${done} ${done === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${done} 个网页` })
+    : t({ en: 'Read pages', zh: '阅读网页' });
+  const caption = partial && failed ? t({ en: `${failed} unavailable`, zh: `${failed} 个未能读取` })
+    : partial ? t({ en: 'Partial results', zh: '部分结果' })
+      : compactLive ? undefined : toolCaption(state, t);
+  const captions = new Map(items.flatMap(({ source, state }) => state === 'done'
+    ? [] : [[source.url, toolCaption(state, t)] as const]));
+  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} status={caption}
+    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} Glyph={GlobeIcon} />}
+    detail={items.length > 0 && <SourceList sources={items.map(({ source }) => source)}
+      showTitles activity captions={captions} />} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -550,17 +620,13 @@ function ToolDrawing({ input, visualization, running }: Readonly<{
   </Suspense>;
 }
 
-function ToolSummaryIcon({ isError, running, sites, markUrl, Glyph }: Readonly<{
+function ToolSummaryIcon({ isError, running, markUrl, Glyph }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
-  sites?: LinkedSource[];
   markUrl?: string;
   Glyph: UiIcon;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (!running && sites?.length) {
-    return <span className={styles.siteStack}>{sites.slice(0, 3).map((site) => <SiteMark key={site.host} source={site} />)}</span>;
-  }
   if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
   return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
@@ -1013,18 +1079,21 @@ function AssistantParts() {
   const [focusWithin, setFocusWithin] = useState<string>();
   const steps = useContext(ToolTraceContext);
   const rows: { id: string; urgent: boolean }[] = [];
-  let precedingSearch: { id: string; urgent: boolean } | undefined;
+  let preceding: { kind: 'search' | 'read'; row: { id: string; urgent: boolean } } | undefined;
   for (const part of content) {
     if (part.type === 'tool-call') {
-      const search = isSearchTool(part.toolName);
+      const kind = webActivityKind(part.toolName);
       const phase = steps.get(stepKey(message, part.toolCallId))?.phase;
       const urgent = Boolean(part.isError) || phase === 'failed' || phase === 'stopped';
-      const row = search && precedingSearch ? precedingSearch : { id: toolActivityId(part.toolCallId), urgent };
-      if (!search || !precedingSearch) rows.push(row);
-      else row.urgent ||= urgent;
-      precedingSearch = search ? row : undefined;
+      if (preceding && preceding.kind === kind) {
+        preceding.row.urgent ||= urgent;
+      } else {
+        const row = { id: toolActivityId(part.toolCallId), urgent };
+        rows.push(row);
+        preceding = kind ? { kind, row } : undefined;
+      }
     } else {
-      precedingSearch = undefined;
+      preceding = undefined;
       if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
         const { phase } = part.data as TurnObservationPart['data'];
         rows.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped' });

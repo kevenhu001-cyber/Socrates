@@ -904,6 +904,49 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   expect(errors).toEqual([]);
 });
 
+test('web activity groups page reads and keeps partial failures in the source list', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  const calls = [
+    { id: 'search-one', name: 'web_search', status: 'completed', input: { query: 'Sources' },
+      results: [{ url: 'https://news.test/one', title: 'Research notes' }] },
+    { id: 'read-one', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/one' },
+      url: 'https://news.test/one', title: 'Research notes', output: 'Saved page text' },
+    { id: 'read-batch', name: 'web_fetch', status: 'completed', input: { urls: ['https://news.test/two', 'https://broken.test/'] },
+      pages: [{ url: 'https://news.test/two', title: 'Methodology', ok: true },
+        { url: 'https://broken.test/', ok: false, error: 'raw failure' }], output: 'Batch output' },
+    { id: 'read-retry', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/two#next' },
+      url: 'https://news.test/two#next', title: 'Methodology', output: 'More page text' },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Evidence review', messages: [
+      { id: 'evidence-question', role: 'user', rawText: 'Compare the evidence.' },
+      { id: 'evidence-answer', role: 'assistant', rawText: 'The sources agree.', toolCalls: calls },
+    ],
+  } }));
+  await page.goto(`/chat/${richId}`);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('The sources agree.')).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  const reads = answer.getByRole('button', { name: /Read 2 pages.*1 unavailable/ });
+  await expect(reads).toBeVisible();
+  await expect(reads.locator('img')).toHaveCount(0);
+  await expect(reads).toHaveAttribute('aria-expanded', 'false');
+  await reads.click();
+  await expect(answer.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
+  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toHaveCount(1);
+  const failedPage = answer.getByRole('link', { name: /broken\.test/ });
+  await expect(failedPage).toContainText('Failed');
+  await expect(answer.getByText('Batch output')).toHaveCount(0);
+  await expect(answer.getByText('raw failure')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await reads.click();
+  await expect(failedPage).toBeHidden();
+  await expect(reads).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
