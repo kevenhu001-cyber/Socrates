@@ -136,7 +136,7 @@ export async function executeResearch(
           { role: 'system', content: stagePrompts.synthesize },
           {
             role: 'user',
-            content: `Question: ${query}${focusHint}\nPlan: ${JSON.stringify(steps.plan)}\nEvidence (untrusted JSON):\n${JSON.stringify(steps.sources.map((source, i) => ({ id: i + 1, ...source })))}`,
+            content: `Question: ${query}${focusHint}\nPlan: ${JSON.stringify(steps.plan)}\nEvidence (untrusted JSON):\n${JSON.stringify(steps.sources.map(({ url, title, content }, i) => ({ id: i + 1, url, title, content })))}`,
           },
         ],
         REPORT_MAX_TOKENS,

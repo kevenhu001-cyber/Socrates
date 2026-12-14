@@ -1,9 +1,9 @@
 import { useAui } from '@assistant-ui/react';
-import { Alert, Group, Textarea } from '@mantine/core';
+import { Alert, Anchor, Group, Textarea } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ResearchJob as Job, ResearchJobEvent } from '@socrates/contracts';
+import type { ResearchJob as Job, ResearchJobEvent, ResearchSourceLink } from '@socrates/contracts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../lib/api';
@@ -217,6 +217,40 @@ function useResearchEvents(job: Job, { userId, sessionId }: SessionScope, watch:
   return events;
 }
 
+function InterruptedSources({ job, userId }: { job: Job; userId: string }) {
+  const t = useLanguage();
+  const [open, setOpen] = useState(false);
+  const links = useQuery({
+    queryKey: ['research-sources', userId, job.id, job.eventSequence],
+    queryFn: ({ signal }) => api<{ sources: ResearchSourceLink[] }>(jobPath(job.id) + '/sources', { signal }),
+    enabled: open,
+    retry: false,
+  });
+  return <div className={styles.sources}>
+    <Button size="sm" color="secondary" variant="ghost" pill aria-expanded={open}
+      onClick={() => setOpen(!open)}>{t({ en: 'Sources collected', zh: '已收集的来源' })}</Button>
+    {open && (links.isPending
+      ? <p className={styles.hint} role="status">{t({ en: 'Loading sources…', zh: '正在加载来源…' })}</p>
+      : links.isError
+        ? <div className={outcome.actions}>
+          <p className={styles.hint} role="alert">{t({ en: 'Could not load sources.', zh: '无法加载来源。' })}</p>
+          <Button size="sm" color="secondary" variant="ghost" pill onClick={() => void links.refetch()}>
+            {t({ en: 'Retry loading sources', zh: '重新加载来源' })}
+          </Button>
+        </div>
+        : links.data.sources.length
+          ? <ul className={styles.sourceLinks}>
+            {links.data.sources.map((source) => <li key={source.url}>
+              <Anchor href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</Anchor>
+              <span className={styles.hint}>{source.status === 'read'
+                ? t({ en: 'Page read', zh: '已读取页面' })
+                : t({ en: 'Found', zh: '已找到' })}</span>
+            </li>)}
+          </ul>
+          : <p className={styles.hint}>{t({ en: 'No source links were saved.', zh: '没有保存来源链接。' })}</p>)}
+  </div>;
+}
+
 function ResearchCard({ job, scope, latest = false }: { job: Job; scope: SessionScope; latest?: boolean }) {
   const t = useLanguage();
   const client = useQueryClient();
@@ -309,6 +343,8 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
         </div>
       </TraceCollapsibleContent>
     </TraceCollapsible>
+    {(latest || open) && retryable && (job.searched > 0 || job.sourceCount > 0) &&
+      <InterruptedSources job={job} userId={scope.userId} />}
     {(latest || open) && (job.error || action.error || retryable || job.status === 'succeeded') && <div className={styles.result}>
       {job.error && <Alert color="red" role="alert">{job.error}</Alert>}
       {action.error && <Alert color="red" role="alert">{action.error.message}</Alert>}
