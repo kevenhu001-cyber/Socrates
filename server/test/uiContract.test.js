@@ -138,6 +138,17 @@ test('all advanced contracts are recoverable in bounded pages', () => {
   }
 });
 
+test('the dashboard recipe is discoverable in one page and passes render validation', () => {
+  const args = { kind: 'openui', section: 'dashboard' };
+  assert.equal(validateToolArguments(args, GET_UI_CONTRACT_TOOL.function.parameters).ok, true);
+  const result = uiContractContent(args);
+  assert.equal(result.ok, true);
+  assert.equal(result.pages, 1);
+  const example = JSON.parse(result.output.split('Example tool arguments: ')[1]);
+  const validation = validateIntelligentUi(example);
+  assert.equal(validation.ok, true, JSON.stringify(validation));
+});
+
 test('unknown and inherited-property visualization template names fail closed', () => {
   for (const template of ['not-a-template', '__proto__', 'constructor', 'toString']) {
     assert.equal(uiContractContent({ kind: 'visualization', template }).ok, false, template);
