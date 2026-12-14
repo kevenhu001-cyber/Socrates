@@ -12,11 +12,6 @@
   flex-wrap: wrap;
   margin: max(1.5rem, env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
-.switcher { display: flex; align-items: center; }
-.switcherControl { flex: none; }
-@media (max-width: 47.999em), (pointer: coarse) {
-  .switcherControl.switcherControl { --segmented-control-size: calc(var(--sc-control-touch) + 2 * var(--segmented-control-gutter)); }
-}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -92,3 +87,35 @@
   .form { animation: auth-enter var(--sc-motion-standard) var(--sc-ease-out) both; }
   @keyframes auth-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
+
+.methodPage {
+  width: min(24rem, calc(100% - 2 * var(--sc-view-gutter)));
+  margin-inline: auto;
+  padding-block: clamp(3rem, 12svh, 7rem) var(--sc-page-bottom);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sc-space-6);
+}
+.methodIntro { text-align: center; }
+.methodIntro .title { font-family: var(--sc-font-ui); margin: 0; }
+.methodAgreement {
+  margin: var(--sc-space-6) auto 0;
+  max-inline-size: 32ch;
+  color: var(--sc-dimmed);
+  line-height: var(--sc-leading-normal);
+}
+.methodAgreement a { color: inherit; text-decoration: underline; text-underline-offset: .14em; }
+.methodList { margin-block-start: var(--sc-space-2); }
+.methodList .signInAction.signInAction {
+  background: transparent;
+  border-color: var(--sc-line);
+  font-size: var(--sc-font-size-ui);
+}
+.methodList .githubMark { inline-size: var(--sc-font-size-lg); block-size: var(--sc-font-size-lg); }
+.methodList .signInAction.signInAction:hover { background: var(--sc-hover); }
+.methodRegistration {
+  text-align: center;
+  color: var(--sc-dimmed);
+}
+.methodRegistration button { color: var(--sc-text); padding-inline: var(--sc-space-1); min-block-size: var(--sc-control-touch); }
