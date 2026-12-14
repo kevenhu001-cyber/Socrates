@@ -1,0 +1,77 @@
+/* Shared empty state: the shadcn `empty` composition (media, title,
+   description, action). The base rules are the directory-page density this app
+   already shipped; `data-size="panel"` is the compact form for a side panel or
+   a dialog body.
+   https://ui.shadcn.com/docs/components/radix/empty
+   Consumers: DirectoryFrame.DirectoryEmpty, scheduled-task starters, workbench
+   panels. Base rules stay single-class so an owning feature can still override
+   a page-level empty through the `data-slot` hooks. */
+
+.root {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--sc-space-2-5);
+  margin-inline: auto;
+  max-width: 25rem;
+  min-height: clamp(14rem, 40dvh, 36rem);
+  padding-block: var(--sc-space-8);
+  text-align: center;
+}
+
+.root[data-size='panel'] {
+  gap: var(--sc-space-2);
+  max-width: 20rem;
+  min-height: 0;
+  padding-block: var(--sc-space-5);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  margin-block-end: var(--sc-space-1);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-soft);
+  color: var(--sc-dimmed);
+}
+
+.root[data-size='panel'] > .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-block-end: 0;
+  border: 0;
+  border-radius: var(--sc-radius-row);
+}
+
+.title {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-weight-bold);
+  letter-spacing: -.018em;
+  text-wrap: balance;
+}
+
+.root[data-size='panel'] > .title {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-weight-medium);
+}
+
+.hint {
+  max-inline-size: 38ch;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-font-size-md);
+  line-height: var(--sc-leading-normal);
+  text-wrap: pretty;
+}
+
+.root[data-size='panel'] > .hint {
+  max-inline-size: 34ch;
+  font-size: var(--sc-font-size-sm);
+}
+
+.root > :is(button, a) {
+  margin-block-start: var(--sc-space-1-5);
+}

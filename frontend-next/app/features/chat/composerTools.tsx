@@ -1,4 +1,5 @@
-import { Select, Alert, Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Select, Alert, Button, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Spinner } from '../../ui/Spinner';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../../lib/api';
@@ -266,7 +267,7 @@ export function TemplatesManager({ currentUserId }: { currentUserId?: string | n
     </Stack>
     <Stack gap={4}>
       <Text size="sm" fw={600}>{t({ en: 'Your templates', zh: '我的模板' })}</Text>
-      {templates.isPending && <Loader size="sm" />}
+      {templates.isPending && <Spinner label={t({ en: 'Loading templates', zh: '正在加载模板' })} />}
       {!!mine.length && mine.map((entry) => (
         <Group key={entry.id} justify="space-between" gap="sm" wrap="nowrap">
           <Stack gap={0} style={{ minWidth: 0 }}>

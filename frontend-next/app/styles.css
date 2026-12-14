@@ -50,6 +50,12 @@ svg.lucide {
 @keyframes sc-skeleton-visible { to { opacity: 1; } }
 @keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
 
+/* Status ink for one-line outcomes ("saved", "correct", "not saved").
+   Semantic roles instead of Mantine `c="teal|red"`, whose text shades measure
+   2.5:1 and 3.2:1 on the light canvas. */
+.scTextSuccess { color: var(--sc-text-success); }
+.scTextDanger { color: var(--sc-text-danger); }
+
 html, body {
   margin: 0;
   min-width: 0;

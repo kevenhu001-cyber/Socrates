@@ -94,7 +94,7 @@
 .deckTitle:focus-within, .deckBack:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 .deckTitle:hover { background: var(--sc-hover); }
 .deckStatus { color: var(--sc-dimmed); font-size: .75rem; white-space: nowrap; }
-.deckStatus > svg { color: var(--sc-text-success, #2ab56d); display: block; }
+.deckStatus > svg { color: var(--sc-text-success); display: block; }
 .deckStatus[data-error] { color: var(--mantine-color-error); }
 @media (max-width: 42em) {
   .deckTitle { inline-size: auto; flex: 1; }

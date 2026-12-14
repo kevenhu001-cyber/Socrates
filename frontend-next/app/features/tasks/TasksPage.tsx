@@ -1,5 +1,5 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
+import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -10,12 +10,12 @@ import {
   Paper,
   Stack,
   Text,
-  Title,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
-import { AlertIcon, CalendarIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon } from '../../ui/icons';
+import { EmptyState } from '../../ui/EmptyState';
+import { AlertIcon, CalendarIcon, FileTextIcon, LearningIcon, PlusIcon, ProjectsIcon, ScheduledIcon, SearchIcon } from '../../ui/icons';
 import { TaskFormModal } from './TaskFormModal';
 import { TaskRow } from './TaskRow';
 import { TASK_TEMPLATES, type TaskTemplate } from './taskTemplates';
@@ -232,13 +232,17 @@ export default function TasksPage() {
           </Alert>
         ) : !hasTasks ? (
           <Stack gap={0} maw={560} w="100%" mx="auto">
-            <div className={directory.empty}>
-              <span className={directory.emptyIcon} aria-hidden="true">{showStarters ? <CalendarIcon size={46} /> : <ScheduledIcon size={24} />}</span>
-              <Title order={showStarters ? 1 : 2} className={directory.emptyTitle}>{t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}</Title>
-              <Text size="sm" c="dimmed" ta="center">
-                {showStarters ? t({ en: 'Socrates can handle recurring tasks for you.', zh: 'Socrates 可以帮你处理持续性任务，省去重复操作。' }) : t({ en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.', zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。' })}
-              </Text>
-            </div>
+            <EmptyState
+              headingLevel={showStarters ? 1 : 2}
+              icon={showStarters ? <CalendarIcon size={46} /> : <ScheduledIcon size={24} />}
+              title={t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}
+              description={showStarters
+                ? t({ en: 'Socrates can handle recurring tasks for you.', zh: 'Socrates 可以帮你处理持续性任务，省去重复操作。' })
+                : t({
+                    en: 'Choose a starter, or describe the task in conversation. Socrates will confirm the timing and create it for you.',
+                    zh: '选择一个示例，或在对话中描述任务。Socrates 会确认时间并为你创建。',
+                  })}
+            />
             {TASK_TEMPLATES.map((preset) => {
               const TemplateIcon = templateIcons[preset.icon];
               return <Paper key={preset.id} component="button" type="button" onClick={() => openCreate(preset)}
@@ -255,28 +259,28 @@ export default function TasksPage() {
             {showStarters && <Group justify="center" mt="lg">{createButton}</Group>}
           </Stack>
         ) : visibleTasks.length === 0 ? (
-          <Paper withBorder radius="md" p="lg">
-            <Stack align="center" gap="sm">
-              <Text size="sm" c="dimmed">
-                {searching
-                  ? t({ en: 'No tasks match this search.', zh: '没有匹配此搜索的任务。' })
-                  : t({
-                      en: 'No active tasks. Switch to All to see paused and completed tasks.',
-                      zh: '没有运行中的任务。切换到“全部”查看已暂停和已完成的任务。',
-                    })}
-              </Text>
-              <Button
-                variant="light"
-                size="xs"
-                onClick={() => {
-                  setQuery('');
-                  changeScope('all');
-                }}
-              >
-                {t({ en: 'Clear filters', zh: '清除筛选' })}
-              </Button>
-            </Stack>
-          </Paper>
+          <DirectoryEmpty
+            icon={searching ? <SearchIcon size={24} /> : <ScheduledIcon size={24} />}
+            title={searching
+              ? t({ en: 'No matching tasks', zh: '没有匹配的任务' })
+              : t({ en: 'No active tasks', zh: '没有运行中的任务' })}
+            description={searching
+              ? t({ en: 'Clear the search or switch to All to see the whole list.', zh: '清除搜索或切换到“全部”查看完整列表。' })
+              : t({
+                  en: 'Paused and completed tasks are hidden here. Switch to All to see them.',
+                  zh: '已暂停和已完成的任务不在此列出，切换到“全部”即可查看。',
+                })}
+            action={<Button
+              variant="light"
+              size="xs"
+              onClick={() => {
+                setQuery('');
+                changeScope('all');
+              }}
+            >
+              {t({ en: 'Clear filters', zh: '清除筛选' })}
+            </Button>}
+          />
         ) : (
           <Stack gap={0}>
             {visibleTasks.map((task) => (

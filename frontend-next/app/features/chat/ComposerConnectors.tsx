@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Checkbox, Group, Loader, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Button, Checkbox, Group, Modal, Stack, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useLanguage } from '../../lib/language';
@@ -7,6 +7,7 @@ import type { Connector } from '../plugins/types';
 import { dedupeConnectors, hasChatActions, isConnected } from '../plugins/utils';
 
 import { PluginsIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import styles from './workbench.module.css';
 import { connectorMark, connectorMarkIsMono } from '../plugins/connectorMarks';
 
@@ -33,7 +34,7 @@ export function ComposerConnectors({ opened, onClose, selected, onToggle }: {
         en: 'Ask Socrates to use these apps when relevant to your next message. This does not change app permissions.',
         zh: '让 Socrates 在回答下一条消息时参考相关应用。这不会更改应用权限。',
       })}</Text>
-      {query.isPending && <Loader size="sm" aria-label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />}
+      {query.isPending && <Spinner label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />}
       {query.isError && <Alert color="red">
         {t({ en: 'Could not load connected apps.', zh: '无法加载已连接的应用。' })}
         <Button variant="subtle" onClick={() => void query.refetch()}>{t({ en: 'Try again', zh: '重试' })}</Button>

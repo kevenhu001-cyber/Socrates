@@ -15,12 +15,12 @@
 | 守卫规则 | 初始 | 当前 / 新基线 | 消解 |
 |---|---:|---:|---:|
 | icon-provenance | 5 | 0 | 5 |
-| literal-color | 100 | 24 | 76 |
-| literal-font-size | 259 | 34 | 225 |
-| literal-font-weight | 61 | 3 | 58 |
+| literal-color | 100 | 19 | 81 |
+| literal-font-size | 259 | 30 | 229 |
+| literal-font-weight | 61 | 2 | 59 |
 | literal-motion | 35 | 3 | 32 |
 | literal-radius | 142 | 39 | 103 |
-| 合计 | 602 | 103 | 499 |
+| 合计 | 602 | 93 | 509 |
 
 复核：`cd frontend-next && npm run lint:design`。用
 `node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
@@ -31,10 +31,14 @@ CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 后续应先评估组件用途与视觉效果，再合并语义角色；不得机械地将所有值移入主题。
 本轮新守卫：literal-font-size / literal-font-weight 只标记裸 px/rem 字面量与三位数字
 字重；calc()/clamp() 等函数式流体式尺寸视为几何而非字阶，不纳入消解。
-`app/features/library/studio/**` 正处于并行开发，本轮不迁移，其余非工作室残留为
-1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
-既有规则只随实际减少而下调（literal-color 30→24、literal-radius 40→39），未为工作室并行改动新增的
-5 处颜色/圆角字面量提高基线；这些条目需由该改动自行收口后 `lint:design` 才能通过。
+`app/features/library/studio/**` 的文档纸面、封面与演示舞台使用固定媒体角色，
+不随明暗翻转；本轮只把演示舞台的固定色收进 `app/theme.css` 的
+`--sc-presenter-*`（舞台、墨色、控件、分隔线、弱化墨色），工作室 UI 铬件
+（页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-font-size-xs`
+字阶，选择手柄与色板圆点改用派生的紧凑圆角与 `--sc-radius-circle`。
+剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
+既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→30、
+literal-font-weight 3→2），未为提高基线消解任何一条。
 编辑器上下文 chips（LearningModeChip、directive/connector chips）仍用 Mantine
 Button，随 chip 重设计一并迁移到 SDK 按钮。
 三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，

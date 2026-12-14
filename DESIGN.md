@@ -83,6 +83,20 @@ choice, approved fallbacks stay in that file. Provider marks and data/educationa
   Gaps, padding and margins use the rem `--sc-space-*` rungs; px stays for
   hairlines and control geometry. Function-based fluid sizes (calc/clamp) are
   geometry, not ladder rungs.
+- Ink and fixed media roles added during the studio pass: `--sc-text-success`
+  is the confirmed-outcome green (SDK green steps, 4.6:1 light / 7.5:1 dark)
+  and `--sc-text-danger` the failure ink (SDK red steps, 6.0:1 light / 6.8:1
+  dark); both replace Mantine `c="teal|red"`, whose text shades measure 2.5:1
+  and 3.2:1 on the light canvas. One-line outcomes use the `scTextSuccess` /
+  `scTextDanger` utilities in `app/styles.css`; component variants keep their
+  own color props. `--sc-presenter-*` describe the
+  fullscreen slide presenter only — a fixed stage that never flips with the
+  appearance, because the slide paper behind it is already a fixed document
+  surface. Do not reuse the presenter roles for ordinary dark chrome.
+- `--sc-faint` is tertiary ink (timestamps, unit labels, the prose link rule,
+  small caps labels), so it must clear AA on the surface it sits on: the light
+  step is measured at 4.9:1 on the canvas and 4.5:1 on the user bubble. A
+  darker or lighter substitute has to keep both figures.
 - Historical occurrences and remaining review items are recorded in
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply

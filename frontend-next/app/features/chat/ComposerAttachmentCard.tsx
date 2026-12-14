@@ -1,8 +1,9 @@
 import type { Attachment } from '@assistant-ui/react';
-import { Loader, VisuallyHidden } from '@mantine/core';
+import { VisuallyHidden } from '@mantine/core';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
 import { CheckIcon, XmarkIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import type { LibraryEntry } from '../library/types';
 import { getPreviewKind, inlineFileUrl, rawFileUrl } from '../library/utils';
 import { filePresentation } from './conversationFiles';
@@ -60,7 +61,7 @@ export function ComposerAttachmentCard({ file, size, state, error, onRemove }: R
   const { Icon, color, metadata } = filePresentation(entry, t);
   const details = <>
     <span className={styles.attachmentMark} data-slot="attachment-media" style={{ color }}>
-      {uploading ? <Loader size={18} color="currentColor" /> : <Icon size={21} />}
+      {uploading ? <Spinner size={18} color="currentColor" /> : <Icon size={21} />}
     </span>
     <span className={styles.attachmentInfo} data-slot="attachment-content">
       <span className={styles.attachmentName} data-slot="attachment-title" dir="auto">{name}</span>
@@ -74,7 +75,7 @@ export function ComposerAttachmentCard({ file, size, state, error, onRemove }: R
       aria-label={preview} disabled={!src || uploading} onClick={() => setViewer('open')}>
       {src && <img src={src} alt={name} decoding="async" onError={() => setBroken(src)} />}
       {status && <span className={styles.attachmentOverlay} role="status">
-        {uploading ? <Loader size={19} color="white" /> : <CheckIcon size={18} />}
+        {uploading ? <Spinner size={19} color="white" /> : <CheckIcon size={18} />}
         <VisuallyHidden>{status}</VisuallyHidden>
       </span>}
     </button> : canView ? <button type="button" className={styles.attachmentBody} data-slot="attachment-body"

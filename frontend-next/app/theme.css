@@ -131,6 +131,15 @@
   --sc-shadow-slider-thumb: 0 1px 4px rgb(0 0 0 / 24%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
   --sc-picker-accent: #0085ff;
+  /* Fullscreen presenter stage in the slide editor: a fixed media surface that
+     never flips with the app's appearance, like the other paper/media roles.
+     Consumers: library/studio SlidesEditor presenter chrome only. */
+  --sc-presenter-stage: #111;
+  --sc-presenter-ink: #ffffff;
+  --sc-presenter-control: #252525;
+  --sc-presenter-muted: #999999;
+  --sc-presenter-line: rgb(255 255 255 / 13.3%);
+  --sc-presenter-line-strong: rgb(255 255 255 / 60%);
   --sc-file-video-ink: light-dark(#7d43cf, #ad74ff);
   --sc-file-presentation-ink: light-dark(#b94923, #ef9269);
   --sc-file-spreadsheet-ink: light-dark(#147d51, #5fd5a7);
@@ -245,6 +254,18 @@
   --sc-code: #f3f3f3;
   --sc-avatar: #0f7f6b;
   --sc-avatar-text: #ffffff;
+  /* Success ink for a confirmed outcome: the SDK green steps, not the Mantine
+     teal the older badges carry. Measured 4.6:1 on the light canvas.
+     Consumers: library/studio deck status; new confirmations use this role. */
+  --sc-text-success: var(--green-600);
+  /* Failure ink, same rule: Mantine's `c="red"` resolves to red-6 (3.2:1 on the
+     light canvas), so status text uses this role instead. 6.0:1 light. */
+  --sc-text-danger: var(--red-600);
+  /* Tertiary ink carries timestamps, unit labels and the prose link rule, so
+     it must clear AA on every surface: the SDK tertiary step measures 3.15:1
+     on the light canvas and 2.9:1 on the bubble. This step measures 4.9:1 /
+     4.5:1 and stays distinct from --sc-dimmed (6.4:1). */
+  --sc-faint: #6f6f6f;
   /* Layered paper shadows measured on the legacy surfaces: a tight contact
      edge plus a wide ambient bloom, instead of the SDK's single tight step. */
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
@@ -268,6 +289,10 @@
   --sc-group: #212121;
   --sc-avatar: #1fc7a8;
   --sc-avatar-text: #000000;
+  /* Dark tertiary ink already measures 6:1 on the canvas; only the green
+     needs its own step (7.5:1 on the raised panel). */
+  --sc-text-success: var(--green-300);
+  --sc-text-danger: var(--red-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
