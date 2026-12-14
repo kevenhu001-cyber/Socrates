@@ -15,6 +15,7 @@ export function BrandMark({ size = 20, animated = false, className }: {
   </svg>;
 }
 
+/** The app's Spinner: Socrates turns its own mark rather than a generic ring. */
 export function BrandLoading({ size = 28, label, delayed = false, className }: {
   size?: number;
   label: string;
@@ -22,7 +23,7 @@ export function BrandLoading({ size = 28, label, delayed = false, className }: {
   className?: string;
 }) {
   const classes = [styles.loading, className ?? ''].filter(Boolean).join(' ');
-  return <span className={classes} role="status" aria-label={label} data-delayed={delayed || undefined}>
+  return <span className={classes} data-slot="spinner" role="status" aria-label={label} data-delayed={delayed || undefined}>
     <BrandMark size={size} animated />
   </span>;
 }

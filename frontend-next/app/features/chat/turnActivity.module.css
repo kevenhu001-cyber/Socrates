@@ -4,14 +4,17 @@
   min-inline-size: 0;
   margin-block: .125rem;
 }
-.entry [data-slot='trace-trigger'] { inline-size: fit-content; }
-.entry [data-slot='trace-item'] { min-block-size: var(--sc-control-small, 32px); }
-.entry [data-slot='trace-status'] { white-space: nowrap; }
-.entry[data-status='error'] :is([data-slot='trace-status'], [data-slot='trace-item'] > svg:first-child, [data-slot='trace-trigger'] > svg:first-child) {
+.entry [data-slot='trace-collapsible-trigger'] { inline-size: fit-content; }
+/* The trigger already owns the hit target, so a line inside it adds no height. */
+.entry [data-slot='trace-line'] { min-block-size: var(--sc-control-small, 32px); }
+.entry [data-slot='trace-collapsible-trigger'] > [data-slot='trace-line'] { min-block-size: 0; }
+/* Only the trailing description carries the failure, not the target inside the title. */
+.entry[data-status='error'] :is([data-slot='trace-icon'],
+  :is([data-slot='trace-line'], [data-slot='trace-collapsible-trigger']) > [data-slot='trace-description']) {
   color: var(--mantine-color-error);
 }
-.entry [data-slot='trace-trigger'][aria-expanded='true'] { background-color: var(--sc-hover); }
-.entry [data-slot='trace-trigger']:focus-visible { background-color: var(--sc-hover); }
+.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] { background-color: var(--sc-hover); }
+.entry [data-slot='trace-collapsible-trigger']:focus-visible { background-color: var(--sc-hover); }
 .title {
   display: block;
   overflow: hidden;
@@ -19,7 +22,7 @@
   white-space: nowrap;
 }
 .target { font-weight: var(--sc-weight-regular); }
-.entry [data-slot='trace-trigger'][aria-expanded='true'] > .title { white-space: normal; }
+.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title { white-space: normal; }
 .details { max-inline-size: 100%; }
 .detailFlow { display: grid; gap: .625rem; min-inline-size: 0; }
 .history {

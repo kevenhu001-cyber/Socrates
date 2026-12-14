@@ -13,6 +13,7 @@ import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, u
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
@@ -186,7 +187,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
         <NewChatIcon size={20} />
       </IconButton>
       <Title order={1} className={styles.mobileThreadTitle}>
-        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
         <Menu.Target>
@@ -195,7 +196,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
           </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label><Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
+          <Menu.Label><Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
           <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
           {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
@@ -221,7 +222,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
     </Group>}
     {session && <>
       <Title order={1} className={styles.threadTitle}>
-        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}

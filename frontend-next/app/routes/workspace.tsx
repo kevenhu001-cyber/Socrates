@@ -20,6 +20,7 @@ import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
 import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
@@ -913,7 +914,7 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
       <Link className={styles.drawerAction} to="/projects?create=1" onClick={close}
         aria-label={t({ en: 'Create project', zh: '创建项目' })}><PlusIcon size={16} /></Link>
     </div>
-    {projects.isPending && <div className="scSkeletonGroup" aria-busy="true"><span className="scSkeletonLine" /></div>}
+    {projects.isPending && <SkeletonGroup aria-busy="true"><Skeleton /></SkeletonGroup>}
     {projects.isError && <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
       {t({ en: 'Retry projects', zh: '重新加载项目' })}
     </UnstyledButton>}
@@ -1026,6 +1027,13 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       })}
       {(tagFilter || needle) && !visible.length && (
         <Text size="xs" c="dimmed">{t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}</Text>
+      )}
+      {/* A signed-in account with no history yet is an ordinary state, not a
+          blank column: say what belongs here instead of rendering nothing. */}
+      {user && !sessions.isPending && !sessions.error && !rows.length && !tagFilter && !needle && (
+        <Text size="xs" c="dimmed" mt={6} className={styles.recentEmpty}>
+          {t({ en: 'Your conversations will appear here.', zh: '你的对话会显示在这里。' })}
+        </Text>
       )}
       {sessions.error && !rows.length ? (
         <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void sessions.refetch()}>

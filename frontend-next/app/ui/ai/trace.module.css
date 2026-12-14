@@ -1,6 +1,6 @@
 .trace, .disclosure { min-inline-size: 0; }
 .trace { display: grid; gap: .125rem; }
-.item, .trigger {
+.line, .trigger {
   display: flex;
   align-items: center;
   min-inline-size: 0;
@@ -11,7 +11,7 @@
   text-align: start;
   color: var(--sc-dimmed);
 }
-.item { padding-block: .25rem; }
+.line { padding-block: .25rem; }
 .trigger {
   min-block-size: var(--sc-control-small);
   padding: .25rem .5rem;
@@ -21,7 +21,11 @@
   border-radius: var(--sc-radius-pill);
   cursor: pointer;
 }
-.trigger > svg, .item > svg { flex: none; }
+.trigger > svg, .line > svg { flex: none; }
+/* The trigger is the row; its line takes the space the chevron leaves. */
+.trigger > .line { flex: 1; }
+.icon { display: inline-flex; flex: none; }
+.icon > svg { flex: none; }
 .trigger:is(:focus-visible, [aria-expanded='true']) { color: var(--sc-text); }
 .trigger:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 @media (hover: hover) {
@@ -29,8 +33,15 @@
 }
 .title { min-inline-size: 0; color: inherit; font-weight: var(--sc-weight-medium); overflow-wrap: anywhere; }
 .description { font-weight: var(--sc-weight-regular); color: var(--sc-dimmed); margin-inline-start: .35rem; }
-.status { flex: none; color: var(--sc-dimmed); font-size: var(--sc-font-size-xs); font-variant-numeric: tabular-nums; }
-.chevron { opacity: .55; }
+/* A description that trails the title reads as a count, a duration or a stage. */
+:is(.line, .trigger) > .description {
+  flex: none;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chevron { opacity: .55; flex: none; }
 [dir='rtl'] .chevron { rotate: 180deg; }
 .trigger[aria-expanded='true'] .chevron { rotate: 90deg; }
 .content {

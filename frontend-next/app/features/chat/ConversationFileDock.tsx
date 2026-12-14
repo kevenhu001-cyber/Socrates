@@ -1,7 +1,8 @@
-import { Menu, Skeleton } from '@mantine/core';
+import { Menu } from '@mantine/core';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
+import { Skeleton } from '../../ui/Skeleton';
 import { DownloadIcon, ExpandIcon, ExternalLinkIcon, LibraryIcon, SidebarIcon, XmarkIcon } from '../../ui/icons';
 import { canOpenOriginal, downloadLibraryEntry } from '../library/preview/download';
 import { inlineFileUrl } from '../library/utils';
@@ -59,7 +60,7 @@ export function ConversationFileDock({ file, docked, expanded, onExpand, onClose
 
   const preview = <Suspense fallback={docked ? <div className={styles.loading} role="status"
     aria-label={t({ en: 'Loading file preview', zh: '正在加载文件预览' })}>
-    <Skeleton height="100%" />
+    <Skeleton style={{ height: '100%' }} />
   </div> : null}>
     <Preview key={file.entry.key} opened entry={file.entry} t={t} generated={file.generated}
       embedded={docked} onClose={onClose} />

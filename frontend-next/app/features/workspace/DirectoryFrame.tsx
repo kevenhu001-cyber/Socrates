@@ -4,6 +4,7 @@ import { SegmentedControl, type SegmentedControlProps } from '@openai/apps-sdk-u
 import type { ReactNode } from 'react';
 import { EmptyState } from '../../ui/EmptyState';
 import { SearchIcon } from '../../ui/icons';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import styles from './directory.module.css';
 
 export function DirectoryHeader({ title, action }: { title: string; action?: ReactNode }) {
@@ -31,15 +32,15 @@ DirectorySegments.Option = SegmentedControl.Option;
 
 export function DirectoryRowsSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
   return (
-    <div className={`scSkeletonGroup ${styles.loadingList}`} role="status" aria-label={label}>
+    <SkeletonGroup className={styles.loadingList} role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, index) => (
         <div className={styles.loadingRow} aria-hidden="true" key={index}>
-          <span className={`scSkeletonLine ${styles.loadingTitle}`} />
-          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="86" />
-          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="58" />
+          <Skeleton className={styles.loadingTitle} />
+          <Skeleton className={styles.loadingLine} data-width="86" />
+          <Skeleton className={styles.loadingLine} data-width="58" />
         </div>
       ))}
-    </div>
+    </SkeletonGroup>
   );
 }
 

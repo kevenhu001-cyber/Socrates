@@ -5,12 +5,13 @@ import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  Alert, Checkbox, FileButton, Group, Menu, Modal, Skeleton, Stack, Text, Textarea, TextInput, UnstyledButton,
+  Alert, Checkbox, FileButton, Group, Menu, Modal, Stack, Text, Textarea, TextInput, UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
@@ -230,12 +231,12 @@ function EntryMenu({
 }
 
 function FileRowsSkeleton({ label, view, count = 4, append = false }: { label: string; view: ViewMode; count?: number; append?: boolean }) {
-  return <div className={`scSkeletonGroup ${styles.skeleton}`} data-view={view} data-append={append || undefined} role="status" aria-label={label}>
+  return <SkeletonGroup className={styles.skeleton} data-view={view} data-append={append || undefined} role="status" aria-label={label}>
     {Array.from({ length: count }, (_, i) => <div key={i} className={styles.placeholder} aria-hidden>
       <Skeleton className={styles.placeholderMark} />
-      <span><Skeleton width="min(14rem, 65%)" height={12} /><Skeleton width={76} height={9} /></span>
+      <span><Skeleton style={{ width: 'min(14rem, 65%)', height: 12 }} /><Skeleton style={{ width: 76, height: 9 }} /></span>
     </div>)}
-  </div>;
+  </SkeletonGroup>;
 }
 
 function EntryIcon({ entry }: { entry: LibraryEntry }) {

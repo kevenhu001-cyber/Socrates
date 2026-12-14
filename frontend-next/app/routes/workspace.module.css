@@ -318,6 +318,8 @@ html[data-show-grid='true'] .main {
   gap: 6px;
   padding: 6px 8px 12px;
 }
+/* The empty history line sits on the same rhythm as a group label. */
+.recentEmpty { padding-inline: 10px; }
 .recentSkeleton span {
   height: 26px;
   border-radius: var(--sc-radius-pill);

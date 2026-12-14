@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
 import { useLanguage } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
@@ -180,7 +181,7 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
     });
     return [...base, [remarkVerifiedCitations, ranges, styles.citationLink]];
   }, [part, mathReady, streaming, prepare]);
-  if (pending && !streaming) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
+  if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
@@ -211,7 +212,7 @@ export const RichText = memo(function RichText({ text, inline = false }: Readonl
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
-  if (pending) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
+  if (pending) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
   const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
     rehypePlugins={mathReady && katex ? katex : noRehypePlugins}

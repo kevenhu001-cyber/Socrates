@@ -1,4 +1,4 @@
-import { Alert, Center, Menu, Modal, Skeleton } from '@mantine/core';
+import { Alert, Center, Menu, Modal } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { useLanguage } from '../../../lib/language';
 import { warmRoute } from '../../../lib/routeWarmup';
 
 import { ArrowLeftIcon, ChatIcon, CheckCircleIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
+import { Skeleton } from '../../../ui/Skeleton';
 import { LIBRARY_QUERY_KEY } from '../api';
 import { parseStudioArtifact, readStudioArtifact, saveStudioDocument } from './studioApi';
 import type { StudioDocument } from './studioTypes';
@@ -131,7 +132,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
     </Alert>}
 
     <div className={styles.surface}>
-      <Suspense fallback={<div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton height={180} /></div>}>
+      <Suspense fallback={<div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton style={{ height: 180 }} /></div>}>
         {draft.kind === 'checklist' ? <ChecklistEditor value={draft} onChange={setDraft} />
           : draft.kind === 'writing' && draft.format === 'word' ? <WordEditor value={draft} onChange={setDraft} />
           : draft.kind === 'writing' ? <MarkdownEditor value={draft} onChange={setDraft} />

@@ -1,0 +1,10 @@
+/* Marker is a row, not a surface: the owning feature keeps its own color,
+   measure and spacing, and the marker only lays the icon beside the text. */
+.marker {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-inline-size: 0;
+}
+.icon { display: inline-flex; flex: none; }
+.content { min-inline-size: 0; }

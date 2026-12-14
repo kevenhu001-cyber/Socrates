@@ -22,6 +22,7 @@ import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
 import { isStaticDrawing } from './drawingPreview';
@@ -37,8 +38,9 @@ import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import fileStyles from './transcriptFiles.module.css';
 import { FindInConversation } from './FindInConversation';
-import { Trace, TraceChevron, TraceCollapsible, TraceContent, TraceDescription, TraceItem,
-  TraceStatus, TraceTitle, TraceTrigger } from '../../ui/ai/Trace';
+import { Trace, TraceChevron, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
+  TraceDescription, TraceIcon, TraceLine, TraceTitle, type TraceLineStatus } from '../../ui/ai/Trace';
+import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
 import { MessageActionsContext, emptyToolRecords, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
 import { useIncognito } from './incognito';
@@ -82,12 +84,12 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
      markup; split it into prose + native learning cards. */
   if (role === 'assistant' && hasScaffoldMarkup(text)) {
-    return <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}>
+    return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
       <ScaffoldText text={text} />
     </Suspense>;
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
-  return <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}>
+  return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
   </Suspense>;
 }
@@ -95,6 +97,13 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
 const ActivityVisibility = createContext<{ latest?: string; showHistory: boolean }>({ showHistory: true });
+
+/** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
+function lineStatus(state: ActivityState): TraceLineStatus | undefined {
+  if (state === 'running') return 'running';
+  if (state === 'error') return 'error';
+  return state === 'unreturned' ? 'pending' : undefined;
+}
 
 /** The same Trace line for a status, a summary and a tool. Only real details
  * add a trigger, so unfinished work doesn't expose an empty disclosure. */
@@ -111,20 +120,22 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   const { latest, showHistory } = useContext(ActivityVisibility);
   if (id && !showHistory && latest !== id) return null;
   const line = <>
-    {icon}
+    <TraceIcon>{icon}</TraceIcon>
     <TraceTitle className={activityStyles.title}>{title}
       {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
     </TraceTitle>
-    {status && <TraceStatus>{status}</TraceStatus>}
+    {status && <TraceDescription>{status}</TraceDescription>}
   </>;
   return <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
     {detail ? <TraceCollapsible defaultOpen={openWhenLatest && id === latest}>
-      <TraceTrigger aria-live="polite" aria-atomic="true">{line}<TraceChevron /></TraceTrigger>
-      <TraceContent className={activityStyles.details}>
+      <TraceCollapsibleTrigger aria-live="polite" aria-atomic="true">
+        <TraceLine status={lineStatus(state)}>{line}</TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className={activityStyles.details}>
         <div className={activityStyles.detailFlow}>{detail}</div>
-      </TraceContent>
+      </TraceCollapsibleContent>
     </TraceCollapsible>
-      : <TraceItem aria-live="polite" aria-atomic="true">{line}</TraceItem>}
+      : <TraceLine status={lineStatus(state)} aria-live="polite" aria-atomic="true">{line}</TraceLine>}
   </Trace>;
 }
 
@@ -145,7 +156,7 @@ function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPa
     icon={<BulbIcon size={16} className={state === 'running' ? styles.toolGlyphRunning : undefined} aria-hidden />}
     status={state === 'running' || state === 'done' ? undefined : toolCaption(state, t)}
     detail={summary && <div className={styles.reasoningBody}>
-      <Suspense fallback={<span className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock text={summary} /></Suspense>
+      <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}><RichBlock text={summary} /></Suspense>
     </div>} />;
 }
 
@@ -310,10 +321,10 @@ function ToolCardSkeleton({ label, chart = false, compact = false, waiting = fal
 }>) {
   return <output data-typesetting={!waiting || undefined} className={styles.toolSkeleton} data-compact={compact || undefined} aria-label={label}>
     <VisuallyHidden>{label}</VisuallyHidden>
-    <span className={`scSkeletonLine ${styles.toolSkeletonTitle}`} aria-hidden />
-    {chart ? <span className={`scSkeletonLine ${styles.toolSkeletonStage}`} aria-hidden /> : null}
-    <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="86" aria-hidden />
-    {!compact && <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="64" aria-hidden />}
+    <Skeleton className={styles.toolSkeletonTitle} aria-hidden />
+    {chart ? <Skeleton className={styles.toolSkeletonStage} aria-hidden /> : null}
+    <Skeleton className={styles.toolSkeletonLine} data-width="86" aria-hidden />
+    {!compact && <Skeleton className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
   </output>;
 }
 
@@ -486,10 +497,10 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
     detail={<Trace>{searches.map((search) => {
       const caption = toolCaption(search.state, t) || elapsedLabel(search.timing?.durationMs, t);
       return <div key={search.id} className={styles.searchStep} data-status={search.state}>
-        <TraceItem>
+        <TraceLine status={search.state === 'error' ? 'error' : search.state === 'running' ? 'running' : undefined}>
           <TraceTitle>{search.query}</TraceTitle>
-          {caption && <TraceStatus>{caption}</TraceStatus>}
-        </TraceItem>
+          {caption && <TraceDescription>{caption}</TraceDescription>}
+        </TraceLine>
         {search.sources.length > 0 && <SourceList sources={search.sources} showTitles />}
         {search.error && <Text size="sm" className={styles.searchError}>{search.error}</Text>}
         {search.state === 'done' && !search.sources.length
@@ -604,7 +615,7 @@ function ToolDetails({ args, argsText, input, result, execution, state, knowledg
   const language = hasCode ? (typeof input?.language === 'string' ? input.language : 'python') : 'json';
   const output = execution?.text ?? (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
   const error = state === 'error' && !execution;
-  return <Suspense fallback={<span className={`scSkeletonLine ${styles.proseSkeleton}`} />}>
+  return <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
     {inputText && <CodeBlock code={inputText} language={language}
       label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })} />}
     {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
@@ -759,7 +770,7 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     notice = typeof failure === 'string' && failure ? failure : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
   return <div className={styles.turnRecovery}>
-    {failed ? <span role="alert">{notice}</span> : <output>{notice}</output>}
+    <Marker tone={failed ? 'error' : 'status'}><MarkerContent>{notice}</MarkerContent></Marker>
     {!readOnly && <ActionBarPrimitive.Reload asChild>
       <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
         {t({ en: 'Try again', zh: '重试' })}
@@ -821,7 +832,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
   const reExplainLabel = t({ en: 'Re-explain from a different angle', zh: '换个角度重新解释' });
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
-  const bar = { className: styles.bottom, 'data-turn-actions': true, 'data-slot': 'message-actions' };
+  const bar = { className: styles.bottom, 'data-turn-actions': true, 'data-slot': 'message-footer' };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined} data-feedback-error={rating.failed || undefined}>
     {assistant && variant && <div className={styles.versionGroup} role="group" data-slot="message-branch"
@@ -1048,12 +1059,14 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   });
   return (
     <TurnFilesProvider id={id}>
-    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
+    <MessagePrimitive.Root className={styles.message} data-slot="message" data-align={role === 'user' ? 'end' : 'start'}
+      data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
       {divider && <div className={styles.dayDivider}><time dateTime={divider.toISOString()}>
         {formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), t({ en: 'Yesterday', zh: '昨天' }))}
       </time></div>}
       {role === 'user' && <MessageFiles id={id} />}
-      {(role !== 'user' || !pending) && <div className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
+      {(role !== 'user' || !pending) && <div data-slot="message-content" data-slot-surface={role === 'user' ? 'bubble' : 'plain'}
+        className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
         {role === 'assistant' ? <AssistantParts key={id} />
           : <MessagePrimitive.Parts components={parts} />}
         {/* A formatted-HTML answer has no text part; render it in the same
@@ -1064,9 +1077,10 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         </Suspense>}
 
         {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && !html && <div className={styles.waiting}>
-          <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
-        </div>}
+        {pending && running && !html && <Marker className={styles.waiting}
+          label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}>
+          <MarkerIcon><BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} /></MarkerIcon>
+        </Marker>}
       </div>}
       {role === 'assistant' && <ResponseSources />}
       {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) &&

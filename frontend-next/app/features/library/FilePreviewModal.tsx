@@ -1,4 +1,4 @@
-import { Modal, Skeleton, VisuallyHidden } from '@mantine/core';
+import { Modal, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { apiResponse } from '../../lib/api';
 import { IconButton } from '../../ui/IconButton';
 import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
 import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
 import { fetchExecutionText, getExecutionPreviewKind, isExecutionMarkup } from './preview/executionFile';
@@ -36,9 +37,9 @@ type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; local
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
   return <div className={styles.loading} role="status">
     <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
-    {media ? <Skeleton className={styles.placeholder} /> : <div className="scSkeletonGroup">
-      {[48, 94, 86, 76].map(width => <i key={width} className="scSkeletonLine" style={{ width: width + '%' }} />)}
-    </div>}
+    {media ? <Skeleton className={styles.placeholder} /> : <SkeletonGroup>
+      {[48, 94, 86, 76].map(width => <Skeleton key={width} style={{ width: width + '%' }} />)}
+    </SkeletonGroup>}
   </div>;
 }
 

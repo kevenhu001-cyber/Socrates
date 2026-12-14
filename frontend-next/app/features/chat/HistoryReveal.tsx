@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLanguage } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import styles from './chat.module.css';
 
 export function HistorySkeleton() {
@@ -8,7 +9,7 @@ export function HistorySkeleton() {
     aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })}>
     {[0, 1].map((turn) => <div key={turn} aria-hidden>
       {[42, 74, 96, 88, 58].map((width) =>
-        <span key={width} className="scSkeletonLine" style={{ width: width + '%' }} />)}
+        <Skeleton key={width} style={{ width: width + '%' }} />)}
     </div>)}
   </div>;
 }

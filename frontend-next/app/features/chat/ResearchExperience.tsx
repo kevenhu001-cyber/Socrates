@@ -9,7 +9,9 @@ import { useNavigate } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { ResearchIcon } from '../../ui/icons';
-import { Trace, TraceChevron, TraceCollapsible, TraceContent, TraceItem, TraceStatus, TraceTitle, TraceTrigger } from '../../ui/ai/Trace';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
+import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription,
+  TraceIcon, TraceLine, TraceTitle } from '../../ui/ai/Trace';
 import { MarkdownDownload } from './Outcome';
 import outcome from './outcome.module.css';
 import styles from './researchExperience.module.css';
@@ -127,12 +129,12 @@ export function ResearchReportActions({ text }: { text: string }) {
 
 function ReportLoading() {
   const t = useLanguage();
-  return <div className={`scSkeletonGroup ${styles.loading}`} role="status"
+  return <SkeletonGroup className={styles.loading} role="status"
     aria-label={t({ en: 'Loading report', zh: '正在加载报告' })}>
-    <span className="scSkeletonLine" />
-    <span className="scSkeletonLine" />
-    <span className="scSkeletonLine" />
-  </div>;
+    <Skeleton />
+    <Skeleton />
+    <Skeleton />
+  </SkeletonGroup>;
 }
 
 function Report({ job, userId }: { job: Job; userId: string }) {
@@ -249,27 +251,28 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
   const retryable = job.status === 'failed' || job.status === 'cancelled';
   return <Trace className={styles.job}>
     <TraceCollapsible open={open} onOpenChange={setOpen}>
-      <TraceTrigger className={styles.toggle}>
-        <ResearchIcon size={16} />
-        <TraceTitle className={styles.jobTitle}>{job.query.split('\n')[0]}</TraceTitle>
-        <TraceStatus role="status">{stage}</TraceStatus>
-        <TraceChevron />
-      </TraceTrigger>
-      <TraceContent className={styles.detail}>
+      <TraceCollapsibleTrigger className={styles.toggle}>
+        <TraceLine status={job.status === 'failed' ? 'error' : active(job) ? 'running' : undefined}>
+          <TraceIcon><ResearchIcon size={16} /></TraceIcon>
+          <TraceTitle className={styles.jobTitle}>{job.query.split('\n')[0]}</TraceTitle>
+          <TraceDescription role="status">{stage}</TraceDescription>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className={styles.detail}>
         <div className={styles.body}>
           {job.focus && <p className={styles.hint}>{t({ en: 'Focus: ', zh: '调整重点：' })}{job.focus}</p>}
           {/* Plan is the proposed sequence; Task is the recorded activity. */}
           {job.plan.length > 0 && <Trace>
             <strong className={styles.label}>{t({ en: 'Research plan', zh: '调研计划' })}</strong>
             <ol className={styles.steps}>
-              {job.plan.map((step, index) => <li key={index}><TraceItem>{step}</TraceItem></li>)}
+              {job.plan.map((step, index) => <li key={index}><TraceLine>{step}</TraceLine></li>)}
             </ol>
           </Trace>}
           {earlier.length > 0 && <Trace>
             <strong className={styles.label}>{t({ en: 'Earlier activity', zh: '此前活动' })}</strong>
             <ul className={styles.events}>
               {earlier.map((event) => <li key={event.sequence}>
-                <TraceItem>{t(stageLabels[event.stage] ?? jobLabels[event.status])}</TraceItem>
+                <TraceLine>{t(stageLabels[event.stage] ?? jobLabels[event.status])}</TraceLine>
               </li>)}
             </ul>
           </Trace>}
@@ -297,7 +300,7 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
             </Button>
           </form>}
         </div>
-      </TraceContent>
+      </TraceCollapsibleContent>
     </TraceCollapsible>
     {(latest || open) && (job.error || action.error || retryable || job.status === 'succeeded') && <div className={styles.result}>
       {job.error && <Alert color="red" role="alert">{job.error}</Alert>}
@@ -325,13 +328,14 @@ export function ResearchTimeline({ sessionId, userId, shownMessages }: SessionSc
     <ResearchCard key={latest.id} job={latest} scope={scope} latest />
     {older.length > 0 && <Trace className={styles.older}>
       <TraceCollapsible>
-        <TraceTrigger className={styles.toggle}>
-          <TraceTitle>{t({ en: `Earlier research (${older.length})`, zh: `之前的调研（${older.length}）` })}</TraceTitle>
-          <TraceChevron />
-        </TraceTrigger>
-        <TraceContent className={styles.olderList}>
+        <TraceCollapsibleTrigger className={styles.toggle}>
+          <TraceLine>
+            <TraceTitle>{t({ en: `Earlier research (${older.length})`, zh: `之前的调研（${older.length}）` })}</TraceTitle>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className={styles.olderList}>
           {older.map((job) => <ResearchCard key={job.id} job={job} scope={scope} />)}
-        </TraceContent>
+        </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>}
   </div>;
