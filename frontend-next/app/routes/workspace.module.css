@@ -1066,3 +1066,9 @@ html[data-show-grid='true'] .main {
     --app-shell-navbar-offset: var(--app-shell-navbar-width);
   }
 }
+.mobileSignIn.mobileSignIn {
+  min-block-size: var(--sc-control-touch);
+  padding-inline: var(--sc-space-4);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
