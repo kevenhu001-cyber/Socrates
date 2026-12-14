@@ -181,3 +181,6 @@ frontend/.snapshot/
 
 # Deployment-provided licensed Web fonts; never commit proprietary font files.
 /frontend/public/assets/fonts/pingfang-sc/
+.workbuddy/memory/2026-12-14.md
+.gitignore
+.workbuddy/memory/MEMORY.md
