@@ -66,7 +66,7 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFECF6FF); OnUserBubble = Color.White"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFECF6FF); OnUserBubble = Color(0xFF1A1C1F)"))
         assertTrue(controls.contains("UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)"))
     }
 
@@ -149,7 +149,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
         assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
-        assertTrue(app.contains("input on the first row, attachment/reasoning/send controls on the second"))
+        assertTrue(app.contains("if (compactConversation) input.placeRelative(attach.width"))
         assertFalse(app.contains("val expansion = remember"))
         assertTrue(app.contains("focusManager.clearFocus()"))
         assertTrue(app.contains("keyboard?.hide()"))
