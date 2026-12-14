@@ -130,6 +130,17 @@ Use conversation surfaces intentionally:
 Reuse the existing tool result protocol and renderer, preserve result identity on replay, and test
 actions with real state transitions. Do not replace a complete tool workflow with only a prompt chip.
 
+### Keep the conversation readable
+
+- While work runs, show the latest meaningful activity and a reachable stop control. Keep prior
+  activity, raw inputs and diagnostic detail in one disclosure.
+- Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
+  Do not repeat the same source list in a success card. Keep partial results and recovery visible
+  when an interruption or error changes what the user can trust.
+- A pasted URL stays clickable on its own. Show a small preview only when fetched metadata adds
+  something useful, such as a title or excerpt. Omit character counts, retrieval diagnostics and
+  empty preview placeholders. This rule does not hide failures of a user-requested tool or upload.
+
 ## Definition of done
 
 1. Read [frontend-next/AGENTS.md](frontend-next/AGENTS.md) and the registry; identify an existing

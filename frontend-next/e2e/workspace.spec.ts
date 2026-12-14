@@ -2594,6 +2594,32 @@ test('deep research can be stopped without opening its plan', async ({ page }) =
   await expect(timeline.getByRole('button', { name: 'Retry research' })).toBeVisible();
 });
 
+test('pasted links preview only useful metadata and keep original links usable', async ({ page }, testInfo) => {
+  const available = 'https://example.org/guide';
+  const unavailable = 'https://example.net/missing';
+  await fixture(page);
+  await page.route('**/api/v2/sessions/' + richId + '?*', (route) => route.fulfill({ json: {
+    id: richId, title: 'Link previews', messages: [
+      { id: 'link-message', role: 'user', rawText: `Compare ${available} and ${unavailable}.` },
+    ],
+  } }));
+  await page.route('**/api/v2/fetch-batch', (route) => route.fulfill({ json: { results: [
+    { url: available, title: 'Reference guide', content: 'A useful preview excerpt.', ok: true, chars: 24 },
+    { url: unavailable, ok: false, reason: 'Upstream blocked preview' },
+  ] } }));
+  await page.goto('/chat/' + richId);
+  const preview = page.locator('[data-slot="link-preview"]');
+  await expect(preview).toHaveCount(1);
+  await expect(preview.getByRole('link', { name: 'Reference guide' })).toHaveAttribute('href', available);
+  await expect(preview).toContainText('A useful preview excerpt.');
+  await expect(page.getByRole('link', { name: unavailable })).toHaveAttribute('href', unavailable);
+  await expect(page.getByText('Upstream blocked preview')).toBeHidden();
+  await page.locator('[data-message-id="link-message"]').screenshot({ path: testInfo.outputPath('link-preview-desktop.png') });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(preview).toBeVisible();
+  await page.locator('[data-message-id="link-message"]').screenshot({ path: testInfo.outputPath('link-preview-phone.png') });
+});
+
 test('shared appearance and chat controls follow the reference across desktop and phone', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 800 });
