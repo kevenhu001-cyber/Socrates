@@ -28,6 +28,7 @@ export const TOOL_NAMES = {
   createDocument: 'create_document',
   createSite: 'create_site',
   scheduleTask: 'schedule_task',
+  startDeepResearch: 'start_deep_research',
   searchConnectors: 'search_connectors',
   getConnectorSpec: 'get_connector_spec',
 } as const;

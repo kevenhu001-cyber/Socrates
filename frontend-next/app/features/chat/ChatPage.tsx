@@ -33,7 +33,8 @@ import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFil
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
-import { ResearchSetup, ResearchTimeline } from './ResearchExperience';
+import { ResearchTimeline } from './ResearchExperience';
+import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
@@ -463,7 +464,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
               <QueueBanner items={conversation.queued} onRecall={recallQueued}
                 onRemove={conversation.removeQueued} onClear={conversation.clearQueued} />
               <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
-                draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
+                draftKey={draftKey} userId={userId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
                 onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} onWorkspace={openWorkspace} />
             </div>
@@ -668,7 +669,7 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   </Collapsible.Root>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas, onWorkspace }: Readonly<{
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -677,8 +678,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
-  sessionId?: string;
-  projectId?: string;
   onWorkspace: () => void;
   onOpenCanvas: () => void;
 }>) {
@@ -820,8 +819,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
-  const [researchOpened, researchDisclosure] = useDisclosure(false);
-  const [researchSeed, setResearchSeed] = useState('');
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -872,6 +869,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   let composerPlaceholder = placeholder;
   if (!incognito) {
     if (conversation.running) composerPlaceholder = t({ en: 'Queue a follow-up', zh: '排队追问' });
+    else if (isResearchDirective(directive)) composerPlaceholder = t({
+      en: 'Describe what you want researched', zh: '说说你想调研的问题',
+    });
     else if (!mobile && followUp) composerPlaceholder = inputLabel;
   }
   return <div className={styles.composeArea}>
@@ -893,10 +893,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
       <div className={styles.addControl} data-slot="input-group-addon" data-align="inline-start">
         <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} examContext={examContext} incognito={incognito} showIncognito={!followUp}
-          onOpenResearch={() => {
-            setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
-            researchDisclosure.open();
-          }}
           onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
@@ -928,7 +924,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
         {directive && (
           <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.contextChip}`}
             rightSection={<XmarkIcon size={12} aria-hidden />}
-            aria-label={t({ en: 'Clear writing mode', zh: '清除写作模式' })}
+            aria-label={presetForDirective(directive)?.id === 'research'
+              ? t({ en: 'Clear deep research mode', zh: '清除深度调研模式' })
+              : t({ en: 'Clear mode', zh: '清除模式' })}
             onClick={() => setDirective(null)}>
             {t(presetForDirective(directive)?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
@@ -1011,11 +1009,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     <Modal opened={templatesOpened} onClose={templatesDisclosure.close}
       title={t({ en: 'Prompt templates', zh: '提示词模板' })} size="lg">
       <TemplatesManager currentUserId={userId} />
-    </Modal>
-    <Modal opened={researchOpened} onClose={researchDisclosure.close}
-      title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
-      {researchOpened && userId && <ResearchSetup sessionId={sessionId} projectId={projectId}
-        userId={userId} initialQuery={researchSeed} close={researchDisclosure.close} />}
     </Modal>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
@@ -1102,6 +1095,13 @@ function LearningModeChip({ value, onChange }: Readonly<{
 
 const MODE_PRESETS = [
   {
+    id: 'research',
+    Icon: ResearchIcon,
+    label: { en: 'Deep research', zh: '深度调研' },
+    sub: { en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' },
+    instruction: RESEARCH_MODE,
+  },
+  {
     id: 'web',
     Icon: GlobeIcon,
     label: { en: 'Web search', zh: '网页搜索' },
@@ -1183,13 +1183,12 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
+function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIncognito, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
   userId?: string;
   examContext?: ExamContext;
   incognito: boolean;
   showIncognito: boolean;
-  onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
@@ -1207,6 +1206,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   const tutor = useChatOptions((state) => state.mode === 'tutor');
   const setMode = useChatOptions((state) => state.setMode);
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
+  const research = presetForDirective(directive)?.id === 'research';
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -1334,12 +1334,18 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
             </span>
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<ResearchIcon size={20} className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
+        <Menu.CheckboxItem checked={research} closeMenuOnClick disabled={incognito}
+          onChange={(checked) => {
+            setDirective(checked ? t(RESEARCH_MODE) : null);
+            if (checked) window.requestAnimationFrame(() =>
+              document.querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')?.focus());
+          }}>
           <span className={styles.menuRow}>
+            <ResearchIcon size={20} className={styles.menuAccentGlyph} />
             <span className={styles.menuRowTitle}>{t({ en: 'Deep research', zh: '深度调研' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' })}</span>
           </span>
-        </Menu.Item>
+        </Menu.CheckboxItem>
         {mobile && <Menu.Item leftSection={<CameraIcon size={16} />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}

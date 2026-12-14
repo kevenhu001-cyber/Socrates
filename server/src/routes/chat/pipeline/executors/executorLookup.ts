@@ -25,6 +25,7 @@ import { executeUpdateKnowledgeMap } from './updateKnowledgeMap.js';
 import { executeDocumentTool } from './document.js';
 import { executeCreateSite } from './createSite.js';
 import { executeScheduleTask } from './scheduleTask.js';
+import { executeStartDeepResearch } from './startDeepResearch.js';
 import { executePersonalConnector, executeProjectConnector } from './connectors.js';
 import { executeOpenConnector } from './openConnector.js';
 import { executeGetConnectorSpec, executeSearchConnectors } from './connectorDiscovery.js';
@@ -55,6 +56,7 @@ export function createToolExecutorRegistry(): ToolExecutorRegistry {
     [TOOL_NAMES.createDocument, executeDocumentTool],
     [TOOL_NAMES.createSite, executeCreateSite],
     [TOOL_NAMES.scheduleTask, executeScheduleTask],
+    [TOOL_NAMES.startDeepResearch, executeStartDeepResearch],
     [TOOL_NAMES.searchConnectors, executeSearchConnectors],
     [TOOL_NAMES.getConnectorSpec, executeGetConnectorSpec],
   ]);

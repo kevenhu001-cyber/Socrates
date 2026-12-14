@@ -9,9 +9,9 @@ import {
   LinkDisabledBold, Logout, Mail, Mic, Minus, Moon, Nodes, NotebookCheck, NotificationOffBell, Expand, Pin, ShieldCheck,
   SoundOffSpeaker, SoundOnReadOutLoudSpeaker,
   Stack, Star, StarFilled, Storage, Sun, Tag, ThumbDown, ThumbUp, Unarchive, Unpin,
-  Video, Notebook, Text as TextGlyph, PinFilled, SettingsSlider,
+  Video, Notebook, Text as TextGlyph, PinFilled, SettingsSlider, ArrowUpRight, Filter, Branch, Lightbulb,
+  Spin, EnterLogin, ChatTemporary, Notepad, Plus,
 } from '@openai/apps-sdk-ui/components/Icon';
-import { ArrowUpRight, Funnel, GitBranch, HatGlasses, Lightbulb, LoaderCircle, LogIn, ZoomIn, ZoomOut, List, ListFilter } from 'lucide-react';
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'focusable'> & { size?: number };
 export type UiIcon = ComponentType<IconProps>;
@@ -79,7 +79,7 @@ export const ResearchIcon = icon(DeepSearchTelescope);
 export const DownloadIcon = icon(Download);
 export const ExternalLinkIcon = icon(ExternalLink);
 export const PreviewIcon = icon(Eye);
-export const IncognitoIcon = icon(HatGlasses);
+export const IncognitoIcon = icon(ChatTemporary);
 export const FileAudioIcon = icon(FileAudio);
 export const FileIcon = icon(FileBlank);
 export const FileCodeIcon = icon(FileCode);
@@ -95,7 +95,7 @@ export const PhotosIcon = icon(ImageSquarePictureLibrary);
 export const InfoIcon = icon(InfoCircle);
 export const KeyIcon = icon(Key);
 export const LanguageIcon = icon(Language);
-export const SignInIcon = icon(LogIn);
+export const SignInIcon = icon(EnterLogin);
 export const SignOutIcon = icon(Logout);
 export const MailIcon = icon(Mail);
 export const MicIcon = icon(Mic);
@@ -117,20 +117,20 @@ export const SunIcon = icon(Sun);
 export const TagIcon = icon(Tag);
 export const ThumbsUpIcon = icon(ThumbUp);
 export const ThumbsDownIcon = icon(ThumbDown);
-export const SpinnerIcon = icon(LoaderCircle);
-export const ZoomInIcon = icon(ZoomIn);
-export const ZoomOutIcon = icon(ZoomOut);
+export const SpinnerIcon = icon(Spin);
+export const ZoomInIcon = icon(Plus);
+export const ZoomOutIcon = icon(Minus);
 
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);
 export const MobileMenuIcon = icon(SidebarMenuMobile);
 export const VoiceIcon = icon(Voice4Bars);
 export const MoreActionsIcon = icon(DotsVertical);
-export const BranchIcon = icon(GitBranch);
+export const BranchIcon = icon(Branch);
 export const BulbIcon = icon(Lightbulb);
-export const FilterIcon = icon(Funnel);
-export const ListIcon = icon(List);
-export const ListFilterIcon = icon(ListFilter);
+export const FilterIcon = icon(Filter);
+export const ListIcon = icon(Notepad);
+export const ListFilterIcon = icon(SettingsSlider);
 export const VideoIcon = icon(Video);
 export const NotebookIcon = icon(Notebook);
 export const TextIcon = icon(TextGlyph);

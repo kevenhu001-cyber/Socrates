@@ -54,6 +54,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'create_document',
       'create_site',
       'schedule_task',
+      'start_deep_research',
       'arxiv_search',
     ],
   );
@@ -77,6 +78,7 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       'create_document',
       'create_site',
       'schedule_task',
+      'start_deep_research',
       'arxiv_search',
     ],
   );
@@ -106,6 +108,8 @@ test('tool registry exposes the same native search and visual tools in tutor mod
   assert.equal(chat.get('save_memory').sessionSerial, 'durable-writes');
   assert.equal(chat.get('create_site').sessionSerial, 'durable-writes');
   assert.equal(chat.get('schedule_task').sessionSerial, 'durable-writes');
+  assert.equal(chat.get('start_deep_research').pure, false);
+  assert.equal(chat.get('start_deep_research').sessionSerial, 'durable-writes');
 });
 
 test('a breaker-suppressed tool is not offered and reads as disabled', () => {

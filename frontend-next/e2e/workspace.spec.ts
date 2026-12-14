@@ -121,22 +121,33 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
         ] } });
       case '/api/v2/chat/stream': {
         const body = request.postDataJSON();
+        const researchTurn = /Deep research mode|深度调研模式/.test(JSON.stringify(body.messages));
         expect(body.sessionId).toBe(streamSessionId ?? undefined);
         expect(body.providerId).toBe('beagle-built-in');
-        expect(body.reasoning_effort).toBe('medium');
+        if (!researchTurn) expect(body.reasoning_effort).toBe('medium');
         expect(body.messages.at(-1).role).toBe('user');
         userText = body.messages.at(-1).content;
         lastRequest = body;
         sent = true;
+        if (researchTurn) {
+          runningResearch = true;
+          researchJob = { ...researchJob, query: userText, status: 'running' };
+        }
         await holdResponse;
         return route.fulfill({
           status: 200,
           contentType: 'text/event-stream',
           body: [
             ...(streamSessionId === null ? [] : [`event: turn_bound\ndata: ${JSON.stringify({ turnId })}`]),
-            `data: ${JSON.stringify({ delta: 'The slope is **2**. ' })}`,
-            'event: turn_summary\ndata: {"summary":"Applied the power rule."}',
-            `data: ${JSON.stringify({ delta: 'The derivative is $2x$.' })}`,
+            ...(researchTurn ? [
+              `event: tool_use\ndata: ${JSON.stringify([{ id: 'research-tool-fixture', name: 'start_deep_research', input: { query: userText, format: 'report' } }])}`,
+              `event: tool_result\ndata: ${JSON.stringify({ id: 'research-tool-fixture', name: 'start_deep_research', ok: true, status: 'completed', output: JSON.stringify({ id: researchJob.id, status: researchJob.status, query: userText }) })}`,
+              `data: ${JSON.stringify({ delta: 'Deep research has started.' })}`,
+            ] : [
+              `data: ${JSON.stringify({ delta: 'The slope is **2**. ' })}`,
+              'event: turn_summary\ndata: {"summary":"Applied the power rule."}',
+              `data: ${JSON.stringify({ delta: 'The derivative is $2x$.' })}`,
+            ]),
             'data: [DONE]',
           ].join('\n\n') + '\n\n',
         });
@@ -347,13 +358,14 @@ test('directory skeletons use a smooth shimmer while loading', async ({ page }) 
   const holdFiles = new Promise<void>((resolve) => { releaseFiles = resolve; });
   const { errors } = await fixture(page, undefined, newId, holdFiles);
   await page.goto('/library');
-  const skeleton = page.locator('[data-visible][data-animate]').first();
+  const skeleton = page.getByRole('status', { name: 'Loading library items' })
+    .locator('[data-slot="skeleton"]').first();
   await expect(skeleton).toBeVisible();
   const shimmer = await skeleton.evaluate((element) => {
     const style = getComputedStyle(element, '::after');
     return { name: style.animationName, duration: style.animationDuration, image: style.backgroundImage };
   });
-  expect(shimmer).toMatchObject({ name: 'sc-skeleton-shimmer', duration: '1.45s' });
+  expect(shimmer).toMatchObject({ name: 'sc-skeleton-shimmer-transform', duration: '1.45s' });
   expect(shimmer.image).toContain('linear-gradient');
   releaseFiles();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
@@ -972,7 +984,7 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   await composer.fill('Compare these sources');
   await page.getByRole('button', { name: 'Send message' }).click();
   const assistant = page.locator('[data-author="assistant"]').last();
-  await expect(assistant.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await expect(assistant.getByRole('button', { name: 'Searching the web', exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
   const toggle = assistant.getByRole('button', { name: /Show earlier activity/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -2855,13 +2867,16 @@ test('shared exam restores the submitted answers and grade', async ({ page }) =>
 
 test('deep research can be stopped without opening its plan', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await fixture(page);
+  await fixture(page, undefined, richId);
   await page.goto('/chat/' + richId);
+  await chooseMediumEffort(page);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'Deep research' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Deep research' });
-  await dialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
-  await dialog.getByRole('button', { name: 'Start research' }).click();
+  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Deep research' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Deep research started', { exact: true })).toBeVisible();
   const timeline = page.locator('[data-research-timeline]');
   const detail = timeline.getByRole('button', { name: /How should I learn calculus/ });
   const stop = timeline.getByRole('button', { name: 'Stop research' });
@@ -2910,7 +2925,7 @@ test('shared appearance and chat controls follow the reference across desktop an
     if (!localStorage.getItem('mantine-color-scheme-value')) localStorage.setItem('socrates-theme', 'dark');
     localStorage.setItem('socrates-cookie-consent', 'essential');
   });
-  const { errors, shareVisibility } = await fixture(page);
+  const { errors, shareVisibility } = await fixture(page, undefined, richId);
   await page.goto(`/chat/${richId}`);
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Today' }).getByRole('link', { name: 'Understanding derivatives' })).toBeVisible();
@@ -2939,11 +2954,11 @@ test('shared appearance and chat controls follow the reference across desktop an
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
-  await page.getByRole('menuitem', { name: 'Deep research' }).click();
-  const researchDialog = page.getByRole('dialog', { name: 'Deep research' });
-  await researchDialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
-  await researchDialog.getByRole('button', { name: 'Start research' }).click();
-  await expect(researchDialog).toBeHidden();
+  await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
+  await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Deep research started', { exact: true })).toBeVisible();
   const researchTimeline = page.locator('[data-research-timeline]');
   await expect(researchTimeline.getByText('Researching')).toBeVisible();
   const plan = researchTimeline.getByText('Review prerequisites', { exact: false });

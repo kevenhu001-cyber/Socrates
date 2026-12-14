@@ -3,10 +3,12 @@ import {
   ThreadPrimitive, useAuiState, type DataMessagePartProps, type ThreadMessage, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
+import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
+import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
@@ -14,7 +16,7 @@ import type { VariantInfo } from './useConversation';
 import {
   AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
-  WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
+  WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, ResearchIcon, type UiIcon,
 } from '../../ui/icons';
 import { formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
@@ -29,6 +31,8 @@ import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
+import { useChatOptions } from './models';
+import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
 import { isSearchTool, messageId, toolId, type StoredMessage, type TurnObservationPart } from './messages';
@@ -121,7 +125,9 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   const visible = !id || showHistory || latest === id;
   const line = <>
     <TraceIcon>{icon}</TraceIcon>
-    <TraceTitle className={activityStyles.title}><span className={activityStyles.label}>{title}</span>
+    <TraceTitle className={activityStyles.title}>
+      {state === 'running' ? <ShimmerText as="span" className={activityStyles.label}>{title}</ShimmerText>
+        : <span className={activityStyles.label}>{title}</span>}
       {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
     </TraceTitle>
     {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
@@ -174,6 +180,7 @@ const toolNames = {
   read_tool_result: { en: 'Read previous result', zh: '读取先前结果' },
   create_site: { en: 'Create website', zh: '创建网站' },
   schedule_task: { en: 'Schedule task', zh: '设置定时任务' },
+  start_deep_research: { en: 'Deep research', zh: '深度调研' },
   save_memory: { en: 'Save memory', zh: '保存记忆' },
   image_search: { en: 'Search images', zh: '搜索图片' },
   gitee_list_repos: { en: 'Search Gitee repositories', zh: '搜索 Gitee 仓库' },
@@ -310,7 +317,7 @@ function ResponseSources() {
     && !part.isError && isSearchTool(part.toolName) ? searchSources(part.result) : []));
   if (!pages.length) return null;
   return <ActivityRow title={t({ en: 'Search sources', zh: '检索来源' })} icon={<GlobeIcon size={16} aria-hidden />}
-    status={String(pages.length)} detail={<SourceList sources={pages} showTitles />} />;
+    status={String(uniqueHosts(pages).length)} detail={<SourceList sources={pages} showTitles />} />;
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -421,6 +428,7 @@ function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
 }
 
 function glyphForTool(toolName: string, web: boolean, visualTool: boolean): UiIcon {
+  if (toolName === 'start_deep_research') return ResearchIcon;
   if (web) return GlobeIcon;
   if (visualTool) return DiagramIcon;
   if (/code_interpreter|bash|terminal|shell|execute/.test(toolName)) return TerminalIcon;
@@ -517,7 +525,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
   const compactLive = status?.type === 'running' && !showHistory;
   const count = sites.length;
-  const title = compactLive || pending ? t({ en: 'Web search', zh: '搜索网页' })
+  const title = compactLive || pending ? t({ en: 'Searching the web', zh: '正在搜索网页' })
     : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
     : count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
     : t({ en: 'Search finished', zh: '搜索完成' });
@@ -571,7 +579,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const stopped = !pending && visibleStates.every((state) => state === 'stopped');
   const compactLive = status?.type === 'running' && !showHistory;
   const count = sources.length;
-  const title = compactLive || pending ? t({ en: 'Read pages', zh: '阅读网页' })
+  const title = compactLive || pending ? t({ en: 'Reading pages', zh: '正在阅读网页' })
     : stopped ? t({ en: 'Reading stopped', zh: '已停止阅读' })
     : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
     : t({ en: 'Read pages', zh: '阅读网页' });
@@ -734,6 +742,7 @@ function discoveryMatches(result: unknown) {
 
 function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
+  const queryClient = useQueryClient();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
   const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
@@ -748,6 +757,13 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
   const state = toolState(committedSurface ? null : result, isError, timing, status);
   const running = state === 'running';
+  const researchStart = toolName === 'start_deep_research';
+  useEffect(() => {
+    if (!researchStart || state !== 'done') return;
+    const options = useChatOptions.getState();
+    if (isResearchDirective(options.directive)) options.setDirective(null);
+    void queryClient.invalidateQueries({ queryKey: ['research-jobs'] });
+  }, [queryClient, researchStart, state, toolCallId]);
   const interrupted = state === 'error' || state === 'stopped' || state === 'unreturned';
   const visualization = toolVisualization({ nodes, isError: interrupted, visualTool, toolRecords, toolCallId, toolName, input });
   const site = ownsConversation && toolName === 'create_site' && state === 'done' ? siteArtifact(result) : null;
@@ -778,7 +794,9 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
   const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
   let title = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
-  if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
+  if (researchStart && state === 'running') title = t({ en: 'Starting deep research', zh: '正在启动深度调研' });
+  else if (researchStart && state === 'done') title = t({ en: 'Deep research started', zh: '深度调研已启动' });
+  else if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
   else if (matches) {
     title = matches.length
       ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
@@ -788,7 +806,9 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   else if (imageSearch && state === 'done') title = t({ en: 'Image search', zh: '图片搜索' });
   const fileCount = execution?.artifacts.length ?? 0;
   let target = '';
-  if (toolName === 'read_attachment' && typeof record?.fileName === 'string') {
+  if (researchStart && typeof input?.query === 'string') {
+    target = input.query.split('\n')[0]!.trim();
+  } else if (toolName === 'read_attachment' && typeof record?.fileName === 'string') {
     target = record.fileName;
   } else if (spec && typeof input?.tool === 'string') {
     target = toolTitle({ state, descriptiveName: knownTool(input.tool), toolName: input.tool, t });
@@ -800,7 +820,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   }
   const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
   const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
-  const hasDetails = knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && executionTool)));
+  const hasDetails = !researchStart && (knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && executionTool))));
   const note = rejection || (imageSearch && state === 'error'
     ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
     : state === 'error' && !hasOutput && typeof record?.userMessage === 'string' ? record.userMessage : '');
@@ -1203,8 +1223,8 @@ function AssistantParts() {
       <TraceChevron />
     </button>}
     {running && candidates.length > 0 && !latest && (!showHistory || rows.length === 0) && <Trace className={activityStyles.entry}>
-      <TraceLine status="running" role="status"><TraceIcon><BulbIcon size={16} /></TraceIcon>
-        <TraceTitle>{t({ en: 'Working', zh: '正在处理' })}</TraceTitle>
+      <TraceLine status="running" role="status"><TraceIcon><LoadingIndicator size={14} aria-hidden="true" /></TraceIcon>
+        <TraceTitle><ShimmerText as="span">{t({ en: 'Working', zh: '正在处理' })}</ShimmerText></TraceTitle>
       </TraceLine>
     </Trace>}
     <div className={activityStyles.parts} onFocus={(event) => {

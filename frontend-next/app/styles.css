@@ -1,12 +1,3 @@
-/* Lucide covers the glyphs the reference sprite sheet (ui/icons.tsx) has no
-   artwork for. Its library default stroke (2) reads heavier than the filled
-   sprite glyphs next to it, so pin every Lucide stroke to the same 1.7 rung
-   the explicit call sites already use. CSS wins over the presentation
-   attribute Lucide sets on the <svg>. */
-svg.lucide {
-  stroke-width: 1.7;
-}
-
 :root {
   --sc-skeleton-image: linear-gradient(90deg,
     var(--sc-soft) 25%,
@@ -30,25 +21,46 @@ svg.lucide {
 
 .scSkeletonLine {
   display: block;
+  position: relative;
+  overflow: hidden;
   border-radius: var(--sc-radius-pill);
+  background: var(--sc-soft);
 }
-.scSkeletonLine, .scSkeleton[data-visible][data-animate]::after {
+.scSkeleton[data-visible][data-animate]::after {
   background: var(--sc-skeleton-image);
   background-size: 220% 100%;
+}
+.scSkeletonLine::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,
+    transparent,
+    color-mix(in srgb, var(--sc-panel) 68%, transparent),
+    transparent);
+  content: '';
+  transform: translateX(-105%);
+  will-change: transform;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scSkeletonGroup {
     opacity: 0;
-    animation: sc-skeleton-visible var(--sc-motion-press) var(--sc-ease-out) var(--sc-motion-loading-in) forwards;
+    animation: sc-skeleton-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay) forwards;
   }
-  .scSkeletonLine,
+  .scSkeletonLine::after {
+    animation: sc-skeleton-shimmer-transform var(--sc-motion-shimmer) linear infinite;
+  }
   .scSkeleton[data-visible][data-animate]::after {
     animation: sc-skeleton-shimmer var(--sc-motion-shimmer) linear infinite;
   }
-  .scSkeletonGroup .scSkeletonLine { animation-delay: var(--sc-motion-loading-in); }
 }
 @keyframes sc-skeleton-visible { to { opacity: 1; } }
+@keyframes sc-skeleton-shimmer-transform {
+  to { transform: translateX(105%); }
+}
 @keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .scSkeletonLine::after { display: none; }
+}
 
 /* Status ink for one-line outcomes ("saved", "correct", "not saved").
    Semantic roles instead of Mantine `c="teal|red"`, whose text shades measure

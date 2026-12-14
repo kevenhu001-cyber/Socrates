@@ -224,6 +224,7 @@ export async function createStreamToolContext(
     unavailableTools.add(TOOL_NAMES.updateKnowledgeMap);
     unavailableTools.add(TOOL_NAMES.createSite);
     unavailableTools.add(TOOL_NAMES.scheduleTask);
+    unavailableTools.add(TOOL_NAMES.startDeepResearch);
     unavailableTools.add(TOOL_NAMES.codeInterpreter);
   }
   if (req.body?.webSearch === false) {
@@ -232,6 +233,7 @@ export async function createStreamToolContext(
     unavailableTools.add(TOOL_NAMES.webSearch);
     unavailableTools.add(TOOL_NAMES.webFetch);
     unavailableTools.add(TOOL_NAMES.imageSearch);
+    unavailableTools.add(TOOL_NAMES.startDeepResearch);
     unavailableTools.add(CONNECTOR_TOOL_NAMES.ARXIV);
   }
   const toolPolicy = createToolTurnPolicy({
@@ -308,6 +310,7 @@ export async function createStreamToolContext(
     TOOL_NAMES.patchIntelligentUi,
     TOOL_NAMES.citeSources,
     TOOL_NAMES.createDocument,
+    TOOL_NAMES.startDeepResearch,
   ]);
   const toolExamples: Record<string, string> = {};
   for (const name of toolNames) {

@@ -1,11 +1,9 @@
 import { useAui } from '@assistant-ui/react';
-import { Alert, Anchor, Group, Textarea } from '@mantine/core';
+import { Alert, Anchor, Textarea } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ResearchJob as Job, ResearchJobEvent, ResearchSourceLink } from '@socrates/contracts';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
 import { api } from '../../lib/api';
 import { useLanguage, type Localized } from '../../lib/language';
 import { ResearchIcon } from '../../ui/icons';
@@ -30,82 +28,6 @@ const reportMessage = (id: string) => 'research-' + id;
 function updateJobs(current: Jobs | undefined, data: JobResponse): Jobs {
   const remaining = current?.jobs.filter((job) => job.id !== data.job.id && job.id !== data.previous?.id) ?? [];
   return { jobs: [data.job, ...(data.previous ? [data.previous] : []), ...remaining] };
-}
-
-export function ResearchSetup({ sessionId, projectId, userId, initialQuery, close }: {
-  sessionId?: string; projectId?: string; userId: string; initialQuery: string; close: () => void;
-}) {
-  const t = useLanguage();
-  const navigate = useNavigate();
-  const client = useQueryClient();
-  const [goal, setGoal] = useState(initialQuery.slice(0, 1200));
-  const [scope, setScope] = useState('');
-  const [deliverable, setDeliverable] = useState<'report' | 'comparison' | 'brief'>('report');
-  const sessionRef = useRef<string | undefined>(sessionId);
-  const attempt = useRef<{ text: string; key: string }>(null);
-  const formats = [
-    { id: 'report', label: t({ en: 'Report', zh: '完整报告' }), instruction: '' },
-    { id: 'comparison', label: t({ en: 'Compare', zh: '方案对比' }),
-      instruction: t({ en: 'Compare the options against the same criteria; include a compact comparison table.', zh: '用同一组标准比较各个方案，附一张简洁的对照表。' }) },
-    { id: 'brief', label: t({ en: 'Brief', zh: '证据简报' }),
-      instruction: t({ en: 'Start with a brief summary, then separate the strongest evidence from open questions.', zh: '先给简短摘要，再区分最有力的证据与仍待回答的问题。' }) },
-  ] as const;
-  const format = formats.find((item) => item.id === deliverable);
-  const text = [goal.trim(), scope.trim() && t({ en: 'Scope: ', zh: '范围与重点：' }) + scope.trim(), format?.instruction]
-    .filter(Boolean).join('\n\n');
-  const tooLong = text.length > 1200;
-  const start = useMutation({
-    mutationFn: async () => {
-      if (!sessionRef.current) {
-        const title = Array.from(goal.trim().split('\n')[0]!).slice(0, 64).join('');
-        const created = await api<{ id: string }>('/api/v2/sessions', {
-          method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), title, kind: 'chat', mode: 'chat', phase: 'chat', projectId: projectId ?? null }),
-        });
-        sessionRef.current = created.id;
-        void client.invalidateQueries({ queryKey: ['sessions', userId] });
-      }
-      if (!attempt.current || attempt.current.text !== text) attempt.current = { text, key: crypto.randomUUID() };
-      const id = sessionRef.current;
-      const data = await api<JobResponse>(path, {
-        method: 'POST', body: JSON.stringify({ query: text, sessionId: id, projectId: projectId ?? null, idempotencyKey: attempt.current.key }),
-      });
-      const key = jobsKey({ userId, sessionId: id });
-      client.setQueryData<Jobs>(key, (current) => updateJobs(current, data));
-      void client.invalidateQueries({ queryKey: key });
-      return id;
-    },
-  });
-  return <form className={styles.setup} onSubmit={(event) => {
-    event.preventDefault();
-    if (!goal.trim() || tooLong || start.isPending) return;
-    start.mutate(undefined, { onSuccess: (id) => {
-      close();
-      if (!sessionId) void navigate('/chat/' + encodeURIComponent(id));
-    } });
-  }}>
-    <p className={styles.hint}>{t({
-      en: 'The plan, sources and report will appear in this chat.',
-      zh: '调研计划、来源和报告都会显示在当前对话中。',
-    })}</p>
-    <Textarea data-autofocus label={t({ en: 'Research goal', zh: '调研目标' })}
-      placeholder={t({ en: 'What question should the report answer?', zh: '这份报告要回答什么问题？' })}
-      value={goal} onChange={(event) => setGoal(event.currentTarget.value)} required autosize minRows={2} maxRows={5} maxLength={1200} />
-    <Textarea label={t({ en: 'Scope and priorities (optional)', zh: '范围与重点（选填）' })}
-      placeholder={t({ en: 'Time range, audience, region, or evidence to prioritize', zh: '例如时间范围、适用地区、优先参考的证据' })}
-      value={scope} onChange={(event) => setScope(event.currentTarget.value)} autosize minRows={2} maxRows={4} maxLength={600} />
-    <fieldset className={styles.formats}>
-      <legend>{t({ en: 'Deliverable', zh: '成果形式' })}</legend>
-      <SegmentedControl className={styles.selector} pill block size="lg" gutterSize="2xs"
-        aria-label={t({ en: 'Deliverable', zh: '成果形式' })} value={deliverable} onChange={setDeliverable}>
-        {formats.map(({ id, label }) => <SegmentedControl.Option key={id} value={id}>{label}</SegmentedControl.Option>)}
-      </SegmentedControl>
-    </fieldset>
-    {tooLong && <Alert color="red" role="alert">{t({ en: 'Keep the combined brief under 1,200 characters.', zh: '请把调研目标和范围合计缩短到 1200 字以内。' })}</Alert>}
-    {start.error && <Alert color="red" role="alert">{start.error.message}</Alert>}
-    <Group justify="flex-end"><Button type="submit" color="primary" pill loading={start.isPending} disabled={!goal.trim() || tooLong}>
-      {t({ en: 'Start research', zh: '开始调研' })}
-    </Button></Group>
-  </form>;
 }
 
 export function ResearchReportActions({ text }: { text: string }) {

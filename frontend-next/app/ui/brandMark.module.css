@@ -14,6 +14,7 @@
 .animated {
   animation: brand-orbit var(--sc-motion-brand-orbit) linear infinite;
   transform-origin: center;
+  will-change: transform;
 }
 
 @keyframes brand-orbit {
