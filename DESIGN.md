@@ -25,6 +25,19 @@ reproduce proprietary assets or an indistinguishable product interface. The actu
 theme source and accepted Socrates tests are authoritative for implementation; do not turn a
 measurement or generic prompt into an undocumented global token.
 
+### Interactive results inside an answer
+
+- Use an inline widget when the user can learn or act without leaving the answer: a chart with
+  controls, small comparison, or focused calculator. Do not repeat its content in a tool card.
+- Use an expanded workspace for long reports, multi-panel editing, and page-sized visualizations.
+  Keep contextual access to the conversation and preserve inputs when moving between views.
+- Load the renderer only for answers that use it. Show prose and the composer independently of
+  renderer loading, and keep a local source fallback if the renderer cannot load. An unfinished
+  generated program must not run actions. Render validated declarative components, not arbitrary
+  model-supplied scripts.
+- Track model/tool latency separately from browser readiness. A faster renderer is not evidence
+  that the provider generated tokens faster.
+
 ## Owners and component selection
 
 | Concern | Single owner |

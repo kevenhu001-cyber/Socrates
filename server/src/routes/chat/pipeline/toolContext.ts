@@ -131,6 +131,9 @@ const VISUAL_VERB =
 const VISUAL_NOUN =
   /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|chart|diagram|graph|plot|visual|simulation|animation)/i;
 
+const INTERACTIVE_NOUN =
+  /(?:计算器|小组件|交互(?:式)?(?:组件|界面|页面|仪表盘)|\b(?:calculator|widget|openui|interactive\s+(?:component|page|dashboard|form))\b)/i;
+
 const DOCUMENT_VERB =
   /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
 const DOCUMENT_NOUN = /(?:计划|方案|需求文档|文档|规格|spec|plan|document|proposal)/i;
@@ -181,7 +184,7 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
   /* Tutor mode used to prewarm the whole visualization stack for every
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
-  if (VISUAL_VERB.test(intent) && VISUAL_NOUN.test(intent)) {
+  if (VISUAL_VERB.test(intent) && (VISUAL_NOUN.test(intent) || (!definitional && INTERACTIVE_NOUN.test(intent)))) {
     enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
   }
   // Mentioning Python, CSV or numerical methods is not itself an execution

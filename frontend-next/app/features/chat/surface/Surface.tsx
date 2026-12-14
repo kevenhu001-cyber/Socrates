@@ -13,6 +13,7 @@ import styles from '../chat.module.css';
 import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
+import OpenUiView from './openui/OpenUiView';
 import {
   asNumber, asText, childMap, executeAction, isRecord, mergeDefaults, resolve, resolveVisible,
   setBoundValue, type RenderContext, type UiAction,
@@ -34,7 +35,6 @@ import { RichText } from '../Markdown';
  * explicit placeholder: a surface never silently disappears.
  */
 
-const OpenUiBlock = lazy(() => import('./openui/OpenUiBlock'));
 const Simulation = lazy(() => import('./simulation/Simulation'));
 
 
@@ -688,10 +688,8 @@ function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
-  const t = useLanguage();
   if (typeof node.source !== 'string') return <Unsupported node={node} />;
-  const fallback = <PendingOutput>{t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}</PendingOutput>;
-  return <Suspense fallback={fallback}><OpenUiBlock source={node.source} /></Suspense>;
+  return <OpenUiView source={node.source} />;
 }
 
 function simulationSource(node: IntelligentUiNode) {

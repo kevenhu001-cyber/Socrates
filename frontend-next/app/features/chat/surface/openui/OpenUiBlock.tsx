@@ -9,6 +9,7 @@ import { dispatchPrompt, openSafeUrl } from '../runtime';
 import { FigureStatus } from '../../viz/FigureCard';
 import styles from '../../chat.module.css';
 import { openUiLibrary, openUiSchema } from './library';
+import { OpenUiSource } from './OpenUiView';
 
 const parser = createParser(openUiSchema, 'Col');
 
@@ -20,12 +21,6 @@ function canRender(source: string) {
   } catch { return false; }
 }
 
-function Source({ source }: { source: string }) {
-  const t = useLanguage();
-  return <details className={styles.surfaceAccordionItem}><summary>{t({ en: 'OpenUI source', zh: 'OpenUI 源码' })}</summary>
-    <div className={styles.surfaceAccordionBody}><pre className={styles.vizFallback}><code>{source}</code></pre></div></details>;
-}
-
 function OpenUiFallback({ source }: { source: string }) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
@@ -35,7 +30,7 @@ function OpenUiFallback({ source }: { source: string }) {
       t({ en: 'Repair the latest interactive result in this conversation and show the corrected component.',
         zh: '修复当前对话中最近无法显示的交互结果，并展示修正后的组件。' }),
     )}>{t({ en: 'Fix with AI', zh: '让 AI 修复' })}</Button>}
-    <Source source={source} />
+    <OpenUiSource source={source} />
   </>;
 }
 
@@ -60,7 +55,7 @@ function Program({ source }: { source: string }) {
           if (prompt) dispatchPrompt(`${prompt}${form}`);
         }
       }} />
-    {hasErrors ? <OpenUiFallback source={source} /> : <Source source={source} />}
+    {hasErrors ? <OpenUiFallback source={source} /> : <OpenUiSource source={source} />}
   </section>;
 }
 

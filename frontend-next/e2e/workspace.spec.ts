@@ -1816,6 +1816,57 @@ test('library artifacts publish a read-only link from the row menu', async ({ pa
     .toHaveAttribute('href', '/a/artifact-token');
 });
 
+test('a slow or failed OpenUI viewer never blocks prose and the input bar', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const program = 'root = Col([Text("Ready widget")])';
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Interactive workspace', messages: [
+      { id: 'slow-openui-question', role: 'user', rawText: 'Show me a widget' },
+      { id: 'slow-openui-reply', role: 'assistant', rawText: ['The prose can be read immediately.', '', '```openui', program, '```'].join('\n'),
+        toolCalls: [{ id: 'slow-widget-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'slow-widget-surface', toolCallId: 'slow-widget-call', phase: 'committed',
+          nodes: [{ id: 'slow-widget', type: 'openui', source: 'root = Col([Text("Ready tool widget")])' }] }] } },
+    ],
+  } }));
+  let unblock = () => {};
+  const gate = new Promise<void>((resolve) => { unblock = resolve; });
+  let hits = 0;
+  const chunk = '**/assets/OpenUiBlock-*.js';
+  await page.route(chunk, async (route) => {
+    hits++;
+    await gate;
+    await route.abort();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+    expect(hits).toBe(0);
+    await page.goto('/chat/' + richId, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => hits).toBeGreaterThan(0);
+    await expect(page.getByText('The prose can be read immediately.')).toBeVisible();
+    const composer = page.getByRole('textbox', { name: 'Follow up' });
+    await composer.fill('My draft is still here.');
+    await expect(page.getByText('Preparing interactive result…').first()).toBeVisible();
+    unblock();
+    await expect(page.getByText('The interactive viewer could not load. You can still view the source.')).toHaveCount(2);
+    await expect(composer).toHaveValue('My draft is still here.');
+    await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
+    const source = page.locator('details').filter({ hasText: program });
+    await source.getByText('OpenUI source', { exact: true }).click();
+    await expect(source.getByText(program, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
+    await page.unroute(chunk);
+    await page.reload();
+    await expect(page.getByText('Ready widget', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ready tool widget', { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    unblock();
+  }
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
@@ -1849,9 +1900,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 
   const block = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
   await expect(block).toBeVisible();
-  const toolDetails = page.locator('details').filter({ hasText: 'Interactive component' });
-  await expect(toolDetails).toHaveCount(1);
-  await expect(toolDetails.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
