@@ -29,8 +29,9 @@ measurement or generic prompt into an undocumented global token.
 
 - Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
   or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
-- Use one function icon for each group and a favicon next to each source link. Report a mixed
-  read as partial; reserve failure styling for a group with no successful result.
+- Use one function icon for each group and a favicon next to each source link. Keep individual
+  lookup failures offstage, including in expanded activity. Show reliable results and state
+  remaining material limitations in the answer without technical diagnostics.
 
 ## Owners and component selection
 
