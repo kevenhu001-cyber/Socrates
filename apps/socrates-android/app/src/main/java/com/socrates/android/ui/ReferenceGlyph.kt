@@ -17,6 +17,8 @@ enum class ReferenceGlyph(@DrawableRes val resource: Int) {
     Plus(R.drawable.sdk_plus),
     Close(R.drawable.sdk_close),
     Mic(R.drawable.sdk_mic),
+    VoiceWave(R.drawable.sdk_voice_wave),
+    Mail(R.drawable.sdk_mail),
     Stop(R.drawable.sdk_stop),
     ArrowUp(R.drawable.sdk_arrow_up),
     ArrowDown(R.drawable.sdk_arrow_down),
@@ -60,6 +62,16 @@ enum class ReferenceGlyph(@DrawableRes val resource: Int) {
     NewChat(R.drawable.sdk_new_chat),
     ChevronLeft(R.drawable.sdk_chevron_left),
     Expand(R.drawable.sdk_expand),
+    Code(R.drawable.sdk_code),
+    Alert(R.drawable.sdk_alert),
+    SpeakerOff(R.drawable.sdk_speaker_off),
+    Branch(R.drawable.sdk_branch),
+    Edit(R.drawable.sdk_edit),
+    Info(R.drawable.sdk_info),
+    Terminal(R.drawable.sdk_terminal),
+    Play(R.drawable.sdk_play),
+    Tap(R.drawable.sdk_tap),
+    StuffTools(R.drawable.sdk_stuff_tools),
 }
 
 @Composable

@@ -6,16 +6,16 @@
 
 项目实际 Web/Expo 功能与服务端契约决定功能；参考图仅辅助布局和排版，不把图中的对话、答案、文件名、项目、插件、任务或图片嵌进正式应用。业务内容来自真实帐号接口，无数据时显示真实空态；测试公式和本地 HTTP 回复只放在测试源码中。布局和渲染应适应任意实际内容，不做截图式静态页面。品牌使用 Socrates。
 
-按钮、图标按钮、字段、标签、卡片、菜单、弹层、提示、开关、单选、进度和抽屉均采用自有 Foundation/Canvas 设计，不使用默认 Material 业务控件。统一中文字号、行高和字重，使用系统无衬线、等宽代码和数学字体。聊天页不占底部常驻标签栏；工作区与学习中心通过可手势关闭的侧栏进入。有消息时采用圆形菜单、新建/更多控件、饱和蓝色用户气泡和无卡片助手正文。底部输入栏保持输入行与操作行的固定两行结构，支持多行、IME 避让、焦点保持和长消息跳到底部。
+按钮、图标按钮、字段、标签、卡片、菜单、弹层、提示、开关、单选、进度和抽屉均采用自有 Foundation/Canvas 设计，不使用默认 Material 业务控件。统一中文字号、行高和字重，使用系统无衬线、等宽代码和数学字体。聊天页不占底部常驻标签栏；工作区与学习中心通过可手势关闭的侧栏进入。聊天历史使用圆形菜单与语音／更多胶囊、浅蓝用户气泡和无卡片助手正文。已有对话的空闲输入栏为紧凑单行胶囊；输入、添加文件或调节思考强度时展开，同一编辑器保留草稿和 IME。
 
 键盘由 Android 输入法提供，其按键、工具栏和语言切换外观取决于手机安装的输入法，不在应用里绘制假键盘。语音波形来自真实 RMS 音量；设备没有语音识别服务或拒绝权限时，会显示原因而不是模拟录音。
 
 ## 已实现功能
 
-- 原生邮箱优先登录 UI：默认在应用内输入邮箱并以密码登录；也可在应用内使用 8 位邮箱验证码登录、创建账户、重新发送验证邮件、找回密码，以及粘贴重置链接/令牌设置新密码。密码、验证码和重置令牌只保存在当前 Compose 状态，不写入实例状态持久化。用户显式选择“使用浏览器登录状态”时，才通过加固的 Android WebView 固定打开 `https://app.topodrive.top`；网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码返回原生，应用直接拦截固定 HTTPS 回调并兑换独立 bearer/refresh 凭据。没有外部浏览器跳转或隐式其他浏览器回退；交接过期、页面加载失败或系统限制时显示明确错误。发布前仍必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
+- 原生邮箱优先登录 UI：默认在应用内输入邮箱并以密码登录；也可在应用内使用 8 位邮箱验证码登录、创建账户、重新发送验证邮件、找回密码，以及粘贴重置链接/令牌设置新密码。密码、验证码和重置令牌只保存在当前 Compose 状态，不写入实例状态持久化。用户显式选择“使用浏览器登录状态”时，通过 AndroidX Custom Tabs 打开固定的 `https://app.topodrive.top`；浏览器可复用网页登录会话，但应用不能读写浏览器 Cookie。网页明确确认账号后，用短时、一次性、PKCE 绑定的代码通过已验证的 HTTPS App Link 返回原生并兑换独立 bearer/refresh 凭据。没有用于登录的 WebView 或普通外部浏览器回退；交接过期、标签关闭或系统限制时显示明确错误。发布前仍必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
 - 加密令牌存储、401 刷新/重试、退出登录及切换服务器时清除凭据。
 - 后端历史会话分页读取、会话搜索、新建、打开、重命名、置顶、归档/恢复及确认后永久删除；侧栏支持查看已归档会话。
-- 输入框保持固定的两行结构：首行为真实编辑器，次行为附件、推理强度和发送/停止/语音控制；录音切换时不重建编辑器或关闭输入连接。支持多行输入、IME 避让、焦点保持和高度动画。
+- 首页与编辑态使用两行输入框，已有对话的空闲态用单行胶囊。录音切换不重建编辑器或关闭输入连接；保留附件、推理强度、发送、停止、语音、多行输入和 IME 避让。
 - SSE 增量文本、公开思考摘要、canonical turnRuntime 活动/来源/交互面、复制回复；停止按钮显式调用服务端 interrupt，网络断开时按 durable turn 快照恢复，不重复已收到的正文。
 - 推理强度选择实际写入 reasoning_effort；设备 TTS 支持回复朗读/停止与离开前台释放。
 - 原生通用 CommonMark + 扩展 Markdown：标题、段落、粗体/斜体、嵌套有序/无序列表、引用、链接、表格、删除线、任务列表、可横向滚动与复制的代码面板。不是按特定示例文字匹配的渲染器。
@@ -41,9 +41,9 @@
 
 ## 后端连接
 
-默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部头像 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
+默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部设置 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
 
-“使用浏览器登录状态”的地址始终是生产站点，不随 API 设置更换。WebView 的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。该显式交接继续使用 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据；但可以直接使用该自定义服务器的原生邮箱登录。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
+“使用浏览器登录状态”的地址始终是生产站点，不随 API 设置更换。所选浏览器自己的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。该显式交接继续使用 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据；但可以直接使用该自定义服务器的原生邮箱登录。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
 
 使用现有接口：`/auth/mobile/login`、`/auth/mobile/login-with-code`、`/auth/send-code`、`/auth/register`、`/auth/resend-verification`、`/auth/forgot-password`、`/auth/reset-password`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。登录验证码为 8 位、限定字母数字混淆字符集，10 分钟过期。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
 

@@ -57,9 +57,10 @@ class FeatureScreensContractTest {
         assertTrue(learning.contains("Modifier.fillMaxSize().background(SocratesDesign.Page)"))
     }
 
-    @Test fun findSheetAndNativeSettingsScrollOnShortWindows() {
+    @Test fun inChatFindAndNativeSettingsScrollOnShortWindows() {
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp))"))
+        assertTrue(app.contains("chat-find-bar"))
+        assertFalse(app.contains("搜索当前会话"))
         assertTrue("Sheets own IME avoidance once", source("SocratesControls.kt").contains("windowInsetsPadding(AppSafeInsets).imePadding()"))
         assertTrue("The account entry must route to the native Settings dialog",
             app.contains("if (profile) NativeSettingsDialog("))
@@ -99,6 +100,23 @@ class FeatureScreensContractTest {
         assertTrue(project.contains("val visibleSessions = sessions.filter"))
         assertTrue(project.contains("if (visibleSessions.isEmpty())"))
         assertTrue(project.contains("items(visibleSessions, key = { it.id })"))
+    }
+
+    @Test fun workspaceKeepsCodexGatewayVisible() {
+        assertTrue(source("WorkSpace.kt").contains("destination(\"Codex\", ReferenceGlyph.Code)"))
+    }
+
+    @Test fun originalDownloadsAreStagedAndFailedDestinationsAreRemoved() {
+        val viewModel = source("FeatureViewModel.kt")
+        assertTrue(viewModel.contains("File.createTempFile(\"download-\", \".tmp\""))
+        assertTrue(viewModel.contains("deletePendingDocument(resolver, destination)"))
+        assertTrue(viewModel.contains("DocumentsContract.deleteDocument"))
+    }
+
+    @Test fun dictationDoesNotDependOnReplyGenerationFinishing() {
+        val record = source("SocratesApp.kt").substringAfter("fun record() {").substringBefore("fun openResource")
+        assertFalse(record.contains("ui.streaming"))
+        assertFalse(record.contains("ui.busy"))
     }
 
     @Test fun attachmentsAreLabeledOnceAndMissingRunDetailsAreExplained() {

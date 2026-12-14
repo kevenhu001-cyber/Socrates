@@ -1,0 +1,34 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <!-- 80 dp mark centered on the 288 dp unbadged splash canvas. -->
+        <vector android:width="288dp" android:height="288dp"
+            android:viewportWidth="360" android:viewportHeight="360">
+            <group android:translateX="130" android:translateY="130">
+                <group android:name="upper">
+                    <path android:fillColor="@color/socrates_splash_ink" android:pathData="@string/socrates_upper_lobe" />
+                </group>
+                <group android:name="lower">
+                    <path android:fillColor="@color/socrates_splash_ink" android:pathData="@string/socrates_lower_lobe" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <!-- One mirrored opening and closure. The first and last frames are the intact mark. -->
+    <target android:name="upper">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="@integer/socrates_splash_motion_ms"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyXName="translateX" android:propertyYName="translateY"
+                android:pathData="M0,0 C-7,0 -14,-4 -14,-9 C-14,-14 -7,-11 0,0" />
+        </aapt:attr>
+    </target>
+    <target android:name="lower">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="@integer/socrates_splash_motion_ms"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyXName="translateX" android:propertyYName="translateY"
+                android:pathData="M0,0 C7,0 14,4 14,9 C14,14 7,11 0,0" />
+        </aapt:attr>
+    </target>
+</animated-vector>

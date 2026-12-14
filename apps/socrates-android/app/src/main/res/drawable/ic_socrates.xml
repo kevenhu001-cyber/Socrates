@@ -5,6 +5,6 @@
             <solid android:color="@color/socrates_launcher_background" />
         </shape>
     </item>
-    <item android:width="48dp" android:height="48dp" android:gravity="center"
-        android:drawable="@drawable/ic_socrates_launcher_foreground" />
+    <item android:width="30dp" android:height="30dp" android:gravity="center"
+        android:drawable="@drawable/socrates_mark" />
 </layer-list>

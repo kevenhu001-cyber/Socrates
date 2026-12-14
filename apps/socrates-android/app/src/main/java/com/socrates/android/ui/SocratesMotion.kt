@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Native mapping of frontend/src/styles/foundations/tokens.generated.css and tokens.css. */
+/** Native timing roles. Compose scales the entire spec, including stagger, with animator duration. */
 internal object SocratesMotion {
     const val FastMillis = 150
     const val MediumMillis = 220
@@ -33,11 +33,13 @@ internal object SocratesMotion {
 
     private val drawerEasing = CubicBezierEasing(.3f, 0f, .2f, 1f)
     private val dockEasing = CubicBezierEasing(.4f, 0f, .2f, 1f)
-    fun <T> drawer(): FiniteAnimationSpec<T> = tween(DrawerMillis, easing = drawerEasing)
+    fun <T> drawer(remaining: Float): FiniteAnimationSpec<T> =
+        tween((DrawerMillis * remaining).toInt().coerceIn(90, DrawerMillis), easing = drawerEasing)
     fun <T> dock(): FiniteAnimationSpec<T> = tween(DockMillis, easing = dockEasing)
 
     fun platformEaseOut() = PathInterpolator(EnterX1, EnterY1, EnterX2, EnterY2)
-    fun <T> enter(duration: Int = MediumMillis): FiniteAnimationSpec<T> = tween(duration, easing = easeOut)
+    fun <T> enter(duration: Int = MediumMillis, delayMillis: Int = 0): FiniteAnimationSpec<T> =
+        tween(duration, delayMillis, easing = easeOut)
     fun <T> exit(): FiniteAnimationSpec<T> = tween(FastMillis, easing = easeExit)
 }
 
@@ -54,16 +56,13 @@ internal fun NativeSurfaceEntrance(
     content: @Composable () -> Unit,
 ) {
     val motion = ValueAnimator.areAnimatorsEnabled()
-    val fraction = remember(motion) { Animatable(if (motion) initialAlpha else 1f) }
+    val fraction = remember(motion) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(fraction) {
-        if (motion) {
-            if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
-            fraction.animateTo(1f, SocratesMotion.enter(duration))
-        }
+        if (motion) fraction.animateTo(1f, SocratesMotion.enter(duration, delayMillis))
     }
     Box(modifier.background(background), propagateMinConstraints = true) {
         Box(Modifier.graphicsLayer {
-            alpha = fraction.value
+            alpha = initialAlpha + (1f - initialAlpha) * fraction.value
             translationY = distance.toPx() * (1f - fraction.value)
             val scale = initialScale + (1f - initialScale) * fraction.value
             scaleX = scale

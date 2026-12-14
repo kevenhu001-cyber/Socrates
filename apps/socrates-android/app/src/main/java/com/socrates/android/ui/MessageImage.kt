@@ -2,16 +2,12 @@ package com.socrates.android.ui
 
 import android.graphics.BitmapFactory
 import android.util.Base64
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +16,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun MessageImage(dataUrl: String, description: String) {
     val bitmap by produceState<ImageBitmap?>(null, dataUrl) {
+        value = null
         value = withContext(Dispatchers.Default) {
             runCatching {
                 require(dataUrl.length <= 12 * 1024 * 1024)
@@ -37,6 +34,6 @@ internal fun MessageImage(dataUrl: String, description: String) {
         }
     }
     val image = bitmap
-    if (image != null) Image(image, description, Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Fit)
+    if (image != null) ExpandableImage(image, description)
     else Text("图片附件 · $description", Modifier.padding(vertical = 8.dp))
 }

@@ -1,10 +1,12 @@
 package com.socrates.android.ui
 
 import android.app.Application
+import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -211,9 +213,12 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
                     legacyPluginItems = legacyPlugins,
                     connectorConfigured = if (kind == "插件") result.optBoolean("configured") else _state.value.connectorConfigured,
                     openConnectorAvailable = if (kind == "插件") result.optJSONObject("openConnector")?.let { it.optBoolean("available") || it.optBoolean("cloud") } == true else _state.value.openConnectorAvailable,
-                    selected = _state.value.selected?.let { selected -> rows.firstOrNull {
-                        if (kind == "资料库") LibraryResourceKey.from(it) == LibraryResourceKey.from(selected) else it.id == selected.id
-                    } ?: selected },
+                    selected = _state.value.selected?.let { selected ->
+                        val source = if (kind == "插件" && selected.raw.optString("_recordType") != "connector") legacyPlugins else rows
+                        source.firstOrNull {
+                            if (kind == "资料库") LibraryResourceKey.from(it) == LibraryResourceKey.from(selected) else it.id == selected.id
+                        } ?: selected
+                    },
                     loading = false, error = null,
                     memoryCursor = result.optString("nextCursor").takeIf { kind == "记忆" && it.isNotBlank() && it != "null" },
                 )
@@ -291,7 +296,7 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
         artifactReader.clear()
         agentRunReader.clear()
         _state.value = _state.value.copy(documentPreview = DocumentPreviewState())
-        _state.value = _state.value.copy(selected = item, imageBytes = null, imageLoading = false, imageError = null, name = item?.title.orEmpty(), description = if (_state.value.kind == "助手") assistantConfig.instructions else if (_state.value.kind == "记忆") item?.raw?.optString("text").orEmpty() else item?.raw?.optString("description").orEmpty(), assistantDescription = assistantConfig.description, assistantStarter = assistantConfig.starter, systemPrompt = item?.raw?.optString("systemPrompt").orEmpty(), prompt = item?.raw?.optString("prompt").orEmpty(), frequency = item?.raw?.optString("frequency")?.takeIf { it.isNotBlank() } ?: "once", taskAt = item?.raw?.optString("nextRunAt")?.takeIf { it.isNotBlank() && it != "null" } ?: _state.value.taskAt)
+        _state.value = _state.value.copy(selected = item, notice = null, error = null, imageBytes = null, imageLoading = false, imageError = null, name = item?.title.orEmpty(), description = if (_state.value.kind == "助手") assistantConfig.instructions else if (_state.value.kind == "记忆") item?.raw?.optString("text").orEmpty() else item?.raw?.optString("description").orEmpty(), assistantDescription = assistantConfig.description, assistantStarter = assistantConfig.starter, systemPrompt = item?.raw?.optString("systemPrompt").orEmpty(), prompt = item?.raw?.optString("prompt").orEmpty(), frequency = item?.raw?.optString("frequency")?.takeIf { it.isNotBlank() } ?: "once", taskAt = item?.raw?.optString("nextRunAt")?.takeIf { it.isNotBlank() && it != "null" } ?: _state.value.taskAt)
         if (item != null && _state.value.kind == "资料库" && DocumentPreviewPolicy.canExtractText(item.raw)) loadDocumentText()
         if (item != null && (_state.value.kind == "图像" || (_state.value.kind == "资料库" && isLibraryImage(item)))) {
             val token = documentGeneration.get()
@@ -508,19 +513,61 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
         load()
     }
 
+    fun pickerUnavailable() {
+        _state.value = _state.value.copy(error = "无法打开系统文件选择器。")
+    }
+
+    fun saveOriginal(item: FeatureItem, destination: Uri) {
+        // Ignore a stale picker result after a selection or account change.
+        val current = _state.value
+        if (current.selected !== item || !api.isLoggedIn || current.kind !in setOf("资料库", "图像") ||
+            !DocumentPreviewPolicy.isFile(item.raw) || item.raw.optString("kind") == "folder") return
+        val token = documentGeneration.get()
+        val client = api
+        mutate {
+            _state.value = _state.value.copy(notice = "正在保存原文件…")
+            try {
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val staged = File.createTempFile("download-", ".tmp", getApplication<Application>().cacheDir)
+                    try {
+                        client.downloadFileTo(item.id, 25 * 1024 * 1024, open = { staged.outputStream() }, checkActive = {
+                            ensureActive()
+                            check(token == documentGeneration.get()) { "文件已关闭。" }
+                        })
+                        resolver.openOutputStream(destination, "wt")?.use { output ->
+                            staged.inputStream().use { input -> input.copyTo(output) }
+                            output.flush()
+                        } ?: error("无法打开所选文件。")
+                    } catch (e: Exception) {
+                        deletePendingDocument(resolver, destination)
+                        throw e
+                    } finally {
+                        staged.delete()
+                    }
+                }
+            } catch (e: Exception) {
+                if (token == documentGeneration.get()) _state.value = _state.value.copy(notice = null)
+                if (e is kotlinx.coroutines.CancellationException || e is com.socrates.android.data.ApiException) throw e
+                throw java.io.IOException("未能保存完整文件，请检查存储空间并重试。", e)
+            }
+            if (token == documentGeneration.get()) _state.value = _state.value.copy(notice = "原文件已保存。")
+        }
+    }
+
     fun upload(uri: Uri) = mutate {
         withContext(Dispatchers.IO) {
             val resolver = getApplication<Application>().contentResolver
             var fileName = "upload"
             resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) fileName = it.getString(0) ?: fileName }
             val mime = resolver.getType(uri) ?: "application/octet-stream"
-            val local = File(getApplication<Application>().cacheDir, "feature-${System.nanoTime()}-${fileName.replace(Regex("[^\\p{L}\\p{N}._-]"), "_").take(100)}")
+            val local = File.createTempFile("feature-", ".tmp", getApplication<Application>().cacheDir)
             try {
                 resolver.openInputStream(uri)?.use { input -> local.outputStream().use { output ->
                     val buffer = ByteArray(8192); var total = 0L
                     while (true) { val count = input.read(buffer); if (count < 0) break; total += count; require(total <= 25L * 1024 * 1024) { "文件不能超过 25 MB。" }; output.write(buffer, 0, count) }
                 } } ?: error("无法读取文件")
-                api.uploadFile(local, mimeType = mime)
+                api.uploadFile(local, mimeType = mime, displayName = fileName)
             } finally { local.delete() }
         }
         _state.value = _state.value.copy(notice = "上传成功。")
@@ -530,6 +577,11 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         agentRunReader.clear()
         super.onCleared()
+    }
+
+    private fun deletePendingDocument(resolver: ContentResolver, destination: Uri) {
+        val removed = runCatching { DocumentsContract.deleteDocument(resolver, destination) }.getOrDefault(false)
+        if (!removed) runCatching { resolver.delete(destination, null, null) }
     }
 
     private fun mutate(block: suspend () -> Unit) {

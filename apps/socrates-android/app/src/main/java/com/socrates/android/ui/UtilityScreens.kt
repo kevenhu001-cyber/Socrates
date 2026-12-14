@@ -36,29 +36,6 @@ fun ConnectionSheet(baseUrl: String, busy: Boolean, error: String?, onSave: (Str
     }
 }
 
-@Composable
-fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Unit, onFeature: (String) -> Unit = {}) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Spacer(Modifier.height(24.dp))
-        Text("把想法，变成进展。", style = MaterialTheme.typography.headlineMedium)
-        Text("与 Socrates 一起思考、整理和探索。", color = SocratesDesign.Muted)
-        Spacer(Modifier.height(12.dp))
-        listOf(Triple("继续对话", "连接你的 Socrates 会话", onOpenChat), Triple("添加资料", "从设备选择文件作为对话背景", onAttach), Triple("连接设置", "管理你的 Socrates API 服务", onSettings)).forEach { (title, subtitle, action) ->
-            SocratesCard(onClick = action, containerColor = SocratesDesign.CardSurface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
-        listOf("项目", "资料库", "助手", "定时任务", "图像", "记忆", "模型与服务商", "教学与测验", "插件", "Codex").forEach { feature ->
-            SocratesCard(onClick = { onFeature(feature) }, containerColor = SocratesDesign.CardSurface, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(24.dp)) { Text(feature, style = MaterialTheme.typography.titleMedium) }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountProfileSheet(onDismiss: () -> Unit) {

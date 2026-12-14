@@ -56,7 +56,7 @@ class NativeControlsParityTest {
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
             "val DialogRadius = 24.dp",
-            "val ComposerRadius = 26.dp",
+            "val ComposerRadius = 22.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
         assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
@@ -65,8 +65,9 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
-        assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
-        assertTrue(Regex("UserBubble = Color\\(0xFF1E5CD9\\)").findAll(controls).count() >= 2)
+        assertTrue(controls.contains("PhoneNew = Color(0xFF4AA2EA)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFEEF5FB); OnUserBubble = Color(0xFF1A1C1F)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -92,33 +93,35 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
+        assertTrue(app.contains("if (compactConversation) CircleShape else RoundedCornerShape(SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
-        assertTrue(app.contains("heightIn(min = 35.dp, max = 216.dp)"))
+        assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
-        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnAccent"))
+        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
-        assertTrue(app.contains("alignmentBias = -1f"))
-        assertTrue(app.contains("minWidth = width, maxWidth = width"))
+        assertTrue(app.contains("val compactConversation = ui.messages.isNotEmpty()"))
+        assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("input.placeRelative(0, 0)"))
-        assertTrue(app.contains("val reasoningMax = (width - attach.width - actions.width).coerceAtLeast(0)"))
+        assertTrue(app.contains("val remaining = (width - attach.width - actions.width).coerceAtLeast(0)"))
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
         assertFalse(app.contains("加粗所选文本"))
         assertFalse(app.contains("将所选文本标记为代码"))
         assertTrue(app.contains("top = 14.dp, bottom = 64.dp"))
-        assertTrue(app.contains("今天想学些什么？"))
-        assertTrue(app.contains("delayMillis = 65"))
-        assertTrue(app.contains("Spacer(Modifier.height(10.dp))"))
         assertTrue(app.contains("ui.composerDraft.currentText"))
         assertTrue(app.contains("vm.updateComposerDraft"))
         assertFalse(app.contains("val Blue ="))
         assertFalse(app.contains("0xFFF0F1FB"))
+        assertTrue(app.contains("chat-find-bar"))
+        assertTrue(app.contains("KeyboardOptions(imeAction = ImeAction.Search)"))
+        assertTrue(app.contains("jumpToFindMatch"))
+        assertTrue(app.contains("highlightId = if (find) findTarget else null"))
+        assertFalse(app.contains("搜索当前会话"))
     }
 
-    @Test fun sidebarChromeUsesTheFrontendRowAndAvatarRoles() {
+    @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
         assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew"))
@@ -126,7 +129,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("ReferenceGlyph.Home"))
         assertTrue(app.contains("Text(\"新建\""))
         assertTrue(app.contains("ReferenceGlyph.Settings"))
-        assertTrue(app.contains("SocratesDesign.Avatar"))
+        assertTrue(app.contains("ReferenceGlyph.Search"))
         assertFalse(app.contains("0xFF21B99F"))
         assertFalse(app.contains("Color(0xFF929292)"))
     }
@@ -151,8 +154,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
         assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
-        assertTrue(app.contains("input on the first row, attachment/reasoning/send controls on the second"))
-        assertTrue(app.contains("expandHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis))"))
+        assertTrue(app.contains("if (compactConversation) input.placeRelative(attach.width"))
         assertFalse(app.contains("val expansion = remember"))
         assertTrue(app.contains("focusManager.clearFocus()"))
         assertTrue(app.contains("keyboard?.hide()"))
@@ -169,6 +171,8 @@ class NativeControlsParityTest {
         assertTrue(containers.contains("initialAlpha = .55f"))
         assertTrue(containers.contains("distance = 0.dp"))
         assertTrue(table.contains("StreamingCaretTextView") && table.contains("canvas.drawCircle"))
+        assertTrue(markdown.contains("old.part == part"))
+        assertTrue(markdown.contains("prepareMarkdownFrame(version, markwon, { ensureActive() }, painted)"))
         assertTrue(app.contains("freshUserMessageId"))
         assertTrue(app.contains("initialAlpha = .65f"))
         assertTrue(app.contains("distance = 5.dp"))

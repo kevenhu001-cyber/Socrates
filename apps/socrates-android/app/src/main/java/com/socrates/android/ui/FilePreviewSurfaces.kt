@@ -43,10 +43,10 @@ private fun DrawScope.skeletonBrush(progress: Float): Brush {
 }
 
 @Composable
-internal fun LibraryListSkeleton() {
+internal fun DirectorySkeleton(kind: String) {
     val sweep = skeletonSweep()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("正在加载资料库…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
+        Text("正在加载$kind…", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
         Canvas(Modifier.fillMaxWidth().height(208.dp)) {
             val brush = skeletonBrush(sweep.value)
             val radius = CornerRadius(5.dp.toPx())

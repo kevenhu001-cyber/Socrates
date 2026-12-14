@@ -94,7 +94,7 @@ class FeatureDirectoryUiTest {
         openDirectory("资料库")
         compose.waitUntil(15_000) { compose.onAllNodesWithText("课程讲义.pdf").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("研究笔记").assertIsDisplayed()
-        listOf("推荐", "收藏", "文件夹", "图像", "全部").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("全部", "文件", "图像", "作品").forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("图像").performClick()
         compose.onNodeWithText("课程图.png").assertIsDisplayed()
         compose.onNodeWithText("课程讲义.pdf").assertDoesNotExist()
@@ -135,9 +135,9 @@ class FeatureDirectoryUiTest {
 
         openDirectory("插件")
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Gmail").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("热门").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("已安装").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("新品推荐").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("已连接应用").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("Gmail").assertCountEquals(1)
+        compose.onNodeWithText("应用目录").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("旧版插件").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("连接GitLab").performScrollTo().assertIsDisplayed()
         field("feature-search-插件").performTextInput("GitLab")

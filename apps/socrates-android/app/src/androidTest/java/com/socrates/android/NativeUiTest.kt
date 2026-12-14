@@ -73,9 +73,9 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
         compose.onNodeWithTag("sidebar-list").assertIsDisplayed()
-        compose.onNodeWithContentDescription("关闭导航").assertIsDisplayed()
+        compose.onNodeWithText("主页").assertIsDisplayed()
         compose.onNodeWithText("新建").assertIsDisplayed()
-        compose.onNodeWithContentDescription("账号").assertIsDisplayed()
+        compose.onNodeWithText("学习中心").assertIsDisplayed()
         compose.onNodeWithContentDescription("搜索对话").assertIsDisplayed()
         compose.onNodeWithContentDescription("设置").assertIsDisplayed()
         capture("drawer")
@@ -96,9 +96,9 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("安全登录").assertIsDisplayed()
-        compose.onNodeWithText("app.topodrive.top").assertExists()
-        compose.onNodeWithTag("embedded-login-viewport").assertExists()
+        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithTag("auth-browser-option").assertExists()
+        compose.onNodeWithTag("auth-flow-viewport").assertExists()
         compose.onNodeWithText("邮箱").assertDoesNotExist()
         compose.onNodeWithText("密码").assertDoesNotExist()
     }
@@ -119,16 +119,17 @@ class NativeUiTest {
     @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
         waitHome()
         compose.onNodeWithContentDescription("添加附件").performClick()
-        compose.onNodeWithText("安全登录").assertIsDisplayed()
-        compose.onNodeWithTag("embedded-login-viewport").assertExists()
+        compose.onNodeWithText("文件").performClick()
+        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
     @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("安全登录").assertIsDisplayed()
-        compose.onNodeWithText("app.topodrive.top").assertExists()
-        compose.onNodeWithTag("embedded-login-viewport").assertExists()
+        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithTag("auth-browser-option").assertExists()
+        compose.onNodeWithTag("auth-flow-viewport").assertExists()
         compose.onNodeWithText("密码登录").assertDoesNotExist()
         compose.onNodeWithText("验证码登录").assertDoesNotExist()
         compose.onNodeWithContentDescription("关闭登录").performClick()
@@ -146,11 +147,17 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的草稿")
         compose.onNodeWithContentDescription("推理强度").performClick()
-        listOf("不启用", "轻量", "标准", "深入").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        compose.onNodeWithText("深入").performClick()
+        compose.onNodeWithContentDescription("调节思考强度")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
+        compose.onNodeWithText("高").assertIsDisplayed()
+        compose.onNodeWithContentDescription("查看全部思考强度").performClick()
+        listOf("不启用", "低", "中", "高").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("不启用").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
         compose.onNodeWithContentDescription("推理强度").performClick()
         compose.onNodeWithContentDescription("已选择").assertExists()
+        compose.onNodeWithText("高").performClick()
+        compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
     }
 
     @Test fun drawerClosesWithoutMaterialDrawerAnchors() {

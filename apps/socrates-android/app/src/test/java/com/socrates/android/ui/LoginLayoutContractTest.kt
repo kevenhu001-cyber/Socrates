@@ -31,38 +31,50 @@ class LoginLayoutContractTest {
         assertTrue(login.contains("collectAsStateWithLifecycle()"))
     }
 
+    @Test fun loginCannotReadBrowserCookiesOrRenderTheHandoffInAnEmbeddedPage() {
+        val login = source("LoginScreen.kt")
+        val browserLogin = source("BrowserLogin.kt")
+        assertFalse(login.contains("android.webkit."))
+        assertFalse(login.contains("WebView("))
+        assertFalse(login.contains("AndroidView("))
+        assertFalse(login.contains("startActivity("))
+        assertFalse(login.contains("Intent.ACTION_VIEW"))
+        assertFalse(browserLogin.contains("com.android.chrome"))
+        assertFalse(browserLogin.contains("code_verifier="))
+        assertTrue(browserLogin.contains("CustomTabsIntent.Builder()"))
+        assertTrue(browserLogin.contains("CustomTabsClient.getPackageName"))
+    }
+
     @Test fun browserIsOnlyAnExplicitProductionLoginStateHandoff() {
         val login = source("LoginScreen.kt")
+        val app = source("SocratesApp.kt")
+        val viewModel = source("ChatViewModel.kt")
         listOf(
             "使用浏览器登录状态",
             "auth-browser-option",
             "startBrowserHandoff()",
             "BrowserLoginHandoff.productionBase(baseUrl)",
             "AuthMode.Browser",
-            "正在读取浏览器登录状态…",
+            "custom-tab-login-surface",
         ).forEach { assertTrue("Missing browser-handoff boundary: $it", login.contains(it)) }
-        assertFalse(login.contains("startActivity("))
-        assertFalse(login.contains("Intent.ACTION_VIEW"))
+        assertTrue(app.contains("vm.startBrowserLogin { tab.launch(it) }"))
+        assertTrue(viewModel.contains("BrowserLogin.customTab"))
+        assertTrue(viewModel.contains("BrowserLogin.consume"))
+        assertTrue(viewModel.contains("exchangeBrowserLogin(accepted.code, accepted.verifier)"))
     }
 
-    @Test fun embeddedBrowserRemainsHardenedWhenUsedForLoginState() {
-        val login = source("LoginScreen.kt")
+    @Test fun browserPreparationIsPkceEncryptedAndBrowserOwned() {
+        val browserLogin = source("BrowserLogin.kt")
         listOf(
-            "settings.javaScriptEnabled = true",
-            "settings.domStorageEnabled = true",
-            "settings.allowFileAccess = false",
-            "settings.allowContentAccess = false",
-            "settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW",
-            "settings.safeBrowsingEnabled = true",
-            "settings.setSupportMultipleWindows(false)",
-            "setAcceptThirdPartyCookies(this, false)",
-            "request.isForMainFrame && isAndroidLoginCallback(uri)",
-            "uri.scheme != \"https\"",
-            "uri.encodedAuthority == \"app.topodrive.top\"",
-            "uri.encodedPath == \"/auth/android/callback\"",
-        ).forEach { assertTrue("Missing embedded-login contract: $it", login.contains(it)) }
-        assertTrue(login.contains("BrowserLogin.consume(context, Uri.parse(raw))"))
-        assertTrue(login.contains("exchangeBrowserLogin(accepted.code, accepted.verifier)"))
+            "EncryptedSharedPreferences.create",
+            "BrowserLoginHandoff.newVerifier()",
+            "BrowserLoginHandoff.newState()",
+            "native_login=1&state=",
+            "code_challenge=",
+            "setPackage(provider)",
+        ).forEach { assertTrue("Missing browser-login contract: $it", browserLogin.contains(it)) }
+        assertFalse(browserLogin.contains("CookieManager"))
+        assertFalse(browserLogin.contains("code_verifier="))
     }
 
     @Test fun credentialDraftsAreNotWrittenToInstanceState() {

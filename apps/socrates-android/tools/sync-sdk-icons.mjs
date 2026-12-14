@@ -11,7 +11,7 @@ const { createElement } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const sdk = dirname(require.resolve('@openai/apps-sdk-ui/components/Icon'));
 const names = {
-  Menu: 'SidebarMenuMobile', Plus: 'Plus', Close: 'X', Mic: 'Mic', Stop: 'Stop',
+  Menu: 'SidebarMenuMobile', Plus: 'Plus', Close: 'X', Mic: 'Mic', VoiceWave: 'Voice4Bars', Mail: 'Mail', Stop: 'Stop',
   ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', Back: 'ArrowLeft', Search: 'Search',
   Compose: 'PencilSquare', More: 'DotsVertical', MoreHorizontal: 'DotsHorizontal',
   Copy: 'Copy', Share: 'Share', Folder: 'Folder', Image: 'ImageSquare', Camera: 'Camera',
@@ -23,6 +23,9 @@ const names = {
   Settings: 'Settings', SignOut: 'Logout', Eye: 'Eye', EyeOff: 'EyeOff', ChevronRight: 'ChevronRight',
   Home: 'Home', Learning: 'NotebookCheck', MoreApps: 'Grid', Memory: 'Brain',
   NewChat: 'ComposeEditSquare', ChevronLeft: 'ChevronLeft', Expand: 'Expand',
+  Code: 'Code', Alert: 'ExclamationMarkCircle', SpeakerOff: 'SoundOffSpeaker',
+  Branch: 'Branch', Edit: 'EditPencil', Info: 'InfoCircle',
+  Terminal: 'Terminal', Play: 'PlayOutline', Tap: 'Tap', StuffTools: 'StuffTools',
 };
 const version = JSON.parse(readFileSync(resolve(sdk, '../../../../package.json'), 'utf8')).version;
 const res = resolve(app, 'app/src/main/res/drawable');

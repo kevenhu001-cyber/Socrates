@@ -102,7 +102,9 @@ internal fun FileImageReader(title: String, bytes: ByteArray?, loading: Boolean,
     }
     when {
         loading || decoded.loading -> PreviewLoading("正在加载图片…")
-        decoded.bitmap != null -> PreviewEntrance { Image(decoded.bitmap!!.asImageBitmap(), title, Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(SocratesDesign.RowRadius)), contentScale = ContentScale.Fit) }
+        decoded.bitmap != null -> PreviewEntrance {
+            ExpandableImage(remember(decoded.bitmap) { decoded.bitmap!!.asImageBitmap() }, title)
+        }
         else -> PreviewError(error ?: "无法解码此图片。仍可在对话中附加原文件。", retry)
     }
 }

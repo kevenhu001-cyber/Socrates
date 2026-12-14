@@ -24,16 +24,18 @@ class BrowserLoginUiTest {
     }
 
     @Test fun browserLoginStateRequiresAnExplicitChoice() {
+        var launches = 0
         compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = {}) }
+            SocratesTheme { AuthFlowSheet(onDismiss = {}, onBrowserLogin = { launches++ }) }
         }
 
+        compose.runOnIdle { assertEquals(0, launches) }
         compose.onNodeWithTag("auth-browser-option").performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("embedded-login-webview").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("浏览器登录状态").assertExists()
+        compose.runOnIdle { assertEquals(1, launches) }
+        compose.onNodeWithTag("custom-tab-login-surface").assertIsDisplayed()
+        compose.onNodeWithText("浏览器 Cookie 不会进入应用", substring = true).assertExists()
         compose.onNodeWithTag("auth-email-input").assertDoesNotExist()
+        compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
     }
 
     @Test fun customServersUseNativeLoginAndExplainBrowserHandoffIsUnavailable() {
@@ -47,13 +49,19 @@ class BrowserLoginUiTest {
         compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
     }
 
-    @Test fun closeStillDismissesTheNativeFlow() {
+    @Test fun closeDismissesAndResetsTheNativeFlow() {
         var dismissed = 0
+        var resets = 0
         compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = { dismissed++ }) }
+            SocratesTheme {
+                AuthFlowSheet(onDismiss = { dismissed++ }, onReset = { resets++ })
+            }
         }
 
         compose.onNodeWithContentDescription("关闭登录").performClick()
-        compose.runOnIdle { assertEquals(1, dismissed) }
+        compose.runOnIdle {
+            assertEquals(1, dismissed)
+            assertEquals(1, resets)
+        }
     }
 }
