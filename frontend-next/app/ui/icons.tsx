@@ -9,8 +9,9 @@ import {
   LinkDisabledBold, Logout, Mail, Mic, Minus, Moon, Nodes, NotebookCheck, NotificationOffBell, Expand, Pin, ShieldCheck,
   SoundOffSpeaker, SoundOnReadOutLoudSpeaker,
   Stack, Star, StarFilled, Storage, Sun, Tag, ThumbDown, ThumbUp, Unarchive, Unpin,
+  Video, Notebook, Text as TextGlyph, PinFilled, SettingsSlider,
 } from '@openai/apps-sdk-ui/components/Icon';
-import { ArrowUpRight, Funnel, GitBranch, HatGlasses, Lightbulb, LoaderCircle, LogIn, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowUpRight, Funnel, GitBranch, HatGlasses, Lightbulb, LoaderCircle, LogIn, ZoomIn, ZoomOut, List, ListFilter } from 'lucide-react';
 
 type IconProps = Omit<SVGProps<SVGSVGElement>, 'role' | 'aria-label' | 'aria-labelledby' | 'focusable'> & { size?: number };
 export type UiIcon = ComponentType<IconProps>;
@@ -33,7 +34,8 @@ export const ExamsIcon = icon(GraduationCap);
 export const ScheduledIcon = icon(Clock);
 export const GearIcon = icon(Settings);
 export const PlusIcon = icon(PlusComposer);
-export const SendIcon = icon(ArrowUp);
+export const ArrowUpIcon = icon(ArrowUp);
+export const SendIcon = ArrowUpIcon;
 export const ChevronDownIcon = icon(ChevronDown);
 export const EllipsisIcon = icon(DotsHorizontal);
 export const PaperclipIcon = icon(Paperclip);
@@ -127,3 +129,10 @@ export const MoreActionsIcon = icon(DotsVertical);
 export const BranchIcon = icon(GitBranch);
 export const BulbIcon = icon(Lightbulb);
 export const FilterIcon = icon(Funnel);
+export const ListIcon = icon(List);
+export const ListFilterIcon = icon(ListFilter);
+export const VideoIcon = icon(Video);
+export const NotebookIcon = icon(Notebook);
+export const TextIcon = icon(TextGlyph);
+export const PinFilledIcon = icon(PinFilled);
+export const SlidersIcon = icon(SettingsSlider);

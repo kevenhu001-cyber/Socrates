@@ -1,12 +1,11 @@
 import { Menu } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { Text as TextIcon } from '@openai/apps-sdk-ui/components/Icon';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../../lib/language';
 import { IconButton } from '../../../ui/IconButton';
 import {
   ArrowDownIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, FileTextIcon,
-  ImageIcon, MoreAppsIcon, PlayIcon, PlusIcon, SendIcon, SidebarCollapseIcon, SidebarIcon, TrashIcon, XmarkIcon,
+  ImageIcon, MoreAppsIcon, PlayIcon, PlusIcon, SendIcon, SidebarCollapseIcon, SidebarIcon, TextIcon, TrashIcon, XmarkIcon,
 } from '../../../ui/icons';
 import type { SlidesDocument, StudioSlide } from './studioTypes';
 import styles from './SlidesEditor.module.css';
@@ -222,7 +221,7 @@ export default function SlidesEditor({ value, onChange }: Props) {
         <IconButton className={styles.editText} title={t({ en: 'Edit text', zh: '编辑正文' })}
           aria-label={t({ en: 'Edit text', zh: '编辑正文' })}
           onClick={() => viewport.current?.querySelector<HTMLTextAreaElement>('[data-field="body"]')?.focus()}>
-          <TextIcon width={20} height={20} aria-hidden />
+          <TextIcon size={20} />
         </IconButton>
         <IconButton title={picture} aria-label={picture} loading={reading} onClick={() => imageInput.current?.click()}>
           <ImageIcon />

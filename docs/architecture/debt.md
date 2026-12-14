@@ -4,7 +4,32 @@
 >
 > 数字以脚本输出为准。下表是 2026-12-05 的快照，刷新方式见每一节。
 >
-> **范围：仅 legacy `frontend/` 树。** 2026-12-08 起生产源为 `frontend-next/`（deploy.sh 默认 `SPA_SOURCE=frontend-next`），其质量门禁是自身 `package.json` 的 typecheck/lint/test/build/e2e 与 CI 的 `frontend-next` lane。本台账数字不代表当前生产前端状态；不要用 legacy 树的归零结论替代对 `frontend-next/` 的核查。
+> **原有双栈指标范围：仅 legacy `frontend/` 树。** 2026-12-08 起生产源为 `frontend-next/`（deploy.sh 默认 `SPA_SOURCE=frontend-next`），其质量门禁是自身 `package.json` 的 typecheck/lint/test/build/e2e 与 CI 的 `frontend-next` lane。原有双栈数字不代表当前生产前端状态；不要用 legacy 树的归零结论替代下方对 `frontend-next/` 的核查。
+
+## 生产前端 UI 设计债务（frontend-next）
+
+此表单独跟踪 [DESIGN.md](../../DESIGN.md) 的设计守卫，不能与下方 legacy 双栈指标相加。
+以 #353 已合并的 282 处为起点；本轮通过同值 token、语义颜色与共享图标收口，
+不改变已有布局或颜色方案。
+
+| 守卫规则 | 初始 | 当前 / 新基线 | 消解 |
+|---|---:|---:|---:|
+| icon-provenance | 5 | 0 | 5 |
+| literal-color | 100 | 30 | 70 |
+| literal-motion | 35 | 3 | 32 |
+| literal-radius | 142 | 40 | 102 |
+| 合计 | 282 | 73 | 209 |
+
+复核：`cd frontend-next && npm run lint:design`。用
+`node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
+CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
+
+剩余项不等于 73 个视觉缺陷：图片查看器固定深色、文档演示/封面/品牌标识的色彩，
+媒体相关几何、自适应与 rem 圆角保留原设计。非统一圆角中仍有普通 UI 变体，
+后续应先评估组件用途与视觉效果，再合并语义角色；不得机械地将所有值移入主题。
+三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，
+属于功能与无障碍边界，不应替换为正常交互动画 token。
+本轮未通过增加例外、修改守卫口径或提高基线消解债务。
 
 ## 为什么需要这个文件
 

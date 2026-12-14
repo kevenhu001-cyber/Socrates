@@ -24,7 +24,7 @@
 .panel > .bar { min-height: 44px; border-bottom: 1px solid var(--sc-line-soft); padding: 6px 8px; }
 .tabs { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
 .space { flex: 1; }
-.tab { flex: 1 0 94px; max-width: 210px; min-width: 0; border-radius: 10px; padding-left: 12px; }
+.tab { flex: 1 0 94px; max-width: 210px; min-width: 0; border-radius: var(--sc-radius-control); padding-left: 12px; }
 
 .tab > button:first-child, .tiles button, .search button, .row, .hit {
   border: 0;
@@ -76,7 +76,7 @@
   flex-direction: column;
   align-items: start;
   gap: 14px;
-  border-radius: 16px;
+  border-radius: var(--sc-radius-menu);
   padding: 16px 14px;
 }
 .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -84,7 +84,7 @@
 .tiles span { max-width: 100%; }
 .tiles button:hover, .tab:hover, .tab[data-active] { background: var(--sc-hover); }
 .tiles button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--sc-text); }
-.row, .hit { padding: 10px; border-radius: 10px; gap: 10px; }
+.row, .hit { padding: 10px; border-radius: var(--sc-radius-control); gap: 10px; }
 .hit { display: grid; overflow-wrap: anywhere; }
 .hit small, .directory a { color: var(--sc-dimmed); }
 .directory > a { align-self: start; }
@@ -122,7 +122,7 @@
   cursor: crosshair;
   aspect-ratio: 3 / 2;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   box-shadow: 0 0 0 1px var(--sc-line);
 }
 .screen img { display: block; width: 100%; height: 100%; user-select: none; }
@@ -131,7 +131,7 @@
   transform: translate(-50%, -50%);
   width: 18px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   border: 2px solid white;
   background: var(--mantine-color-blue-6);
   box-shadow: 0 0 0 6px var(--mantine-color-blue-light);

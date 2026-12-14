@@ -4,7 +4,6 @@ import {
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { PinFilled, SettingsSlider } from '@openai/apps-sdk-ui/components/Icon';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
@@ -26,9 +25,9 @@ import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
   AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, ExamsIcon, GearIcon,
-  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinIcon, PluginsIcon, PlusIcon,
+  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinFilledIcon, PinIcon, PluginsIcon, PlusIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
-  SignInIcon, SignOutIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
+  SignInIcon, SignOutIcon, SlidersIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
@@ -757,7 +756,7 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
       <Menu.Target>
         <SdkButton color="secondary" variant="ghost" uniform size="md" className={mobile ? styles.drawerAction : styles.chromeButton}
           aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
-          {mobile ? <SettingsSlider width={16} height={16} aria-hidden /> : <EllipsisIcon size={18} />}
+          {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
         </SdkButton>
       </Menu.Target>
       <Menu.Dropdown className={styles.sidebarMenu}>
@@ -877,7 +876,7 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
         <Menu.Target>
           <UnstyledButton className={styles.drawerAction}
             aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}>
-            <SettingsSlider width={16} height={16} aria-hidden />
+            <SlidersIcon size={16} />
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu}>
@@ -1183,7 +1182,7 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     {mobile && !renaming && <UnstyledButton className={styles.drawerAction}
       aria-label={row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
       aria-pressed={Boolean(row.pinned)} disabled={pin.isPending} onClick={() => pin.mutate()}>
-      {row.pinned ? <PinFilled width={15} height={15} aria-hidden /> : <PinIcon size={15} />}
+      {row.pinned ? <PinFilledIcon size={15} /> : <PinIcon size={15} />}
     </UnstyledButton>}
     <Menu opened={menuOpened} onChange={setMenuOpened} returnFocus={!renaming} position="bottom-end" width={190} shadow="md">
       <Menu.Target>

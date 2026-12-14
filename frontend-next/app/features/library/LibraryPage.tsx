@@ -2,8 +2,6 @@ import { DirectoryEmpty } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
-import { FilePresentation, Video } from '@openai/apps-sdk-ui/components/Icon';
-import { List, ListFilter } from 'lucide-react';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
@@ -17,8 +15,8 @@ import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EllipsisIcon, FileSpreadsheetIcon, FileTextIcon,
-  LibraryIcon, MoreAppsIcon, PencilIcon, PlusIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon, XmarkIcon,
+  AlertIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EllipsisIcon, FilePresentationIcon, FileSpreadsheetIcon, FileTextIcon,
+  LibraryIcon, ListIcon, ListFilterIcon, MoreAppsIcon, PencilIcon, PlusIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon, VideoIcon, XmarkIcon,
 } from '../../ui/icons';
 import { toast } from '../../ui/toast';
 import { LIBRARY_QUERY_KEY, deleteEntry, libraryQueryOptions, renameEntry, uploadFile } from './api';
@@ -200,7 +198,7 @@ function EntryMenu({
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        {onImportSlides && <Menu.Item leftSection={<FilePresentation width={16} height={16} aria-hidden />} onClick={onImportSlides}>
+        {onImportSlides && <Menu.Item leftSection={<FilePresentationIcon size={16} />} onClick={onImportSlides}>
           {t({ en: 'Import text as editable slides', zh: '导入文字为可编辑幻灯片' })}
         </Menu.Item>}
         {onShare ? (
@@ -245,7 +243,7 @@ function EntryIcon({ entry }: { entry: LibraryEntry }) {
   if (entry.sourceText && kind === 'document' && !isStudioType(entry.kind)) {
     return <span aria-hidden className={styles.pageThumb}>{entry.sourceText.slice(0, 350)}</span>;
   }
-  const Glyph = kind === 'presentation' ? FilePresentation : kind === 'video' ? Video : Icon;
+  const Glyph = kind === 'presentation' ? FilePresentationIcon : kind === 'video' ? VideoIcon : Icon;
   return <Glyph aria-hidden className={styles.glyph} data-kind={kind} />;
 }
 
@@ -519,7 +517,7 @@ export default function LibraryPage() {
                     kind: 'checklist', title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
                     sections: [{ id: crypto.randomUUID(), title: t({ en: 'Today', zh: '今天' }), items: [] }],
                   })}>{t({ en: 'New checklist', zh: '新建清单' })}</Menu.Item>
-                  <Menu.Item leftSection={<FilePresentation width={18} height={18} aria-hidden />} onClick={() => createProject.mutate({
+                  <Menu.Item leftSection={<FilePresentationIcon size={18} />} onClick={() => createProject.mutate({
                     kind: 'slides', title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
                     slides: [{ id: crypto.randomUUID(), title: t({ en: 'Title slide', zh: '封面' }), body: '', notes: '', layout: 'title' }],
                   })}>{t({ en: 'New slides', zh: '新建幻灯片' })}</Menu.Item>
@@ -574,7 +572,7 @@ export default function LibraryPage() {
               <Menu position="bottom-end" width={164} offset={6} withinPortal>
                 <Menu.Target>
                   <IconButton aria-label={t({ en: 'Filter library', zh: '筛选资料空间' })} aria-pressed={filtersActive}>
-                    <ListFilter size={20} aria-hidden />
+                    <ListFilterIcon size={20} />
                   </IconButton>
                 </Menu.Target>
                 <Menu.Dropdown className={styles.filters}>
@@ -602,7 +600,7 @@ export default function LibraryPage() {
                 <MoreAppsIcon size={21} />
               </IconButton>
               <IconButton aria-label={t({ en: 'List', zh: '列表' })} aria-pressed={view === 'list'} onClick={() => setView('list')}>
-                <List size={20} aria-hidden />
+                <ListIcon size={20} />
               </IconButton>
             </div>
           </div>

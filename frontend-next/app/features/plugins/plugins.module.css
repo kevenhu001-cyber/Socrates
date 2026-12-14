@@ -80,7 +80,7 @@
   width: 36px;
   height: 36px;
   border: 1px solid var(--sc-line-soft);
-  border-radius: 10px;
+  border-radius: var(--sc-radius-control);
   background: var(--sc-canvas);
   font-weight: var(--sc-weight-medium);
 }
@@ -159,7 +159,7 @@
   .promptList .promptRow:hover { background: var(--prompt-button-hover); }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .row, .promptRow { transition: background-color 140ms ease-out; }
+  .row, .promptRow { transition: background-color var(--sc-motion-quick) ease-out; }
   .detail { animation: reveal var(--sc-motion-standard) var(--sc-ease-out) both; }
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(4px); } }
@@ -198,7 +198,7 @@
   .description { font-size: .875rem; }
   .rowText { gap: 5px; }
   .rowName { font-size: 1rem; }
-  .mark { border-color: var(--sc-line); border-radius: 8px; }
+  .mark { border-color: var(--sc-line); border-radius: var(--sc-radius-row); }
   .mark img { width: 24px; height: 24px; }
   .detail { margin-top: 1.25rem; gap: 1.375rem; }
   .detailHead { flex-wrap: wrap; }

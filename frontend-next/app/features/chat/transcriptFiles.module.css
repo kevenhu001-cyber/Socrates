@@ -21,8 +21,8 @@
 }
 
 :global(:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .userBubble {
-  background: #183e73;
-  color: #f5f8ff;
+  background: var(--sc-sent-file-bubble);
+  color: var(--sc-sent-file-ink);
 }
 
 .tile {
@@ -84,9 +84,9 @@
   inset-block-start: .5rem;
   inset-inline-end: 0;
   color: white;
-  background: rgb(0 0 0 / 55%);
+  background: var(--sc-media-download);
 }
-.tile[data-attachment-image] .download:hover { background: rgb(0 0 0 / 75%); }
+.tile[data-attachment-image] .download:hover { background: var(--sc-media-download-hover); }
 .linkIcon { vertical-align: baseline; margin-inline-start: .3em; color: var(--sc-dimmed); }
 .localImage { display: block; margin: auto; max-width: 100%; max-height: 75dvh; }
 

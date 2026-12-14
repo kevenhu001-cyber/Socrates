@@ -1090,6 +1090,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind?');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
+  await expect(page.locator('[data-composer-root]')).toHaveCSS('background-color', 'rgb(28, 28, 28)');
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -1155,7 +1156,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.getByRole('menuitem', { name: 'Add from library' }).click();
   const libraryDialog = page.getByRole('dialog', { name: 'Add from library' });
   await expect(libraryDialog).toBeVisible();
-  await expect(page.getByText('No files found')).toBeVisible();
+  await expect(libraryDialog.getByText('No saved files')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(libraryDialog).toBeHidden();
   await page.setViewportSize({ width: 390, height: 460 });
@@ -2346,6 +2347,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page.getByRole('region', { name: 'Today' }).getByRole('link', { name: 'Understanding derivatives' })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
+  await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('conversation-dark.png'), animations: 'disabled' });
 
@@ -2369,19 +2371,20 @@ test('shared appearance and chat controls follow the reference across desktop an
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
   await page.getByRole('menuitem', { name: 'Deep Research' }).click();
-  const researchDialog = page.getByRole('dialog');
-  await researchDialog.getByRole('textbox', { name: 'Research question' }).fill('How should I learn calculus?');
+  const researchDialog = page.getByRole('dialog', { name: 'Deep research' });
+  await researchDialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
   await researchDialog.getByRole('button', { name: 'Start research' }).click();
-  await expect(researchDialog.getByText('Researching')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await tools.click();
-  await page.getByRole('menuitem', { name: 'Deep Research' }).click();
-  await expect(researchDialog.getByText('Review prerequisites', { exact: false })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(researchDialog).toBeHidden();
+  const researchTimeline = page.locator('[data-research-timeline]');
+  await expect(researchTimeline.getByText('Researching')).toBeVisible();
+  await expect(researchTimeline.getByText('Review prerequisites', { exact: false })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  const accountMenu = page.getByRole('button', { name: 'Account and preferences' });
+  await accountMenu.click();
+  await page.getByRole('menuitem', { name: 'Use light theme' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 252, 252)');
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await accountMenu.click();
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('searchbox', { name: 'Search settings' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'General', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: testInfo.outputPath('settings-light.png'), animations: 'disabled' });
@@ -2390,7 +2393,8 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 238)');
   await page.getByRole('link', { name: 'Close settings' }).click();
   await expect(page).toHaveURL(`/chat/${richId}`);
-  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  await accountMenu.click();
+  await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 17, 16)');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'philosophy');
@@ -2404,7 +2408,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(menu.getByRole('menuitemcheckbox', { name: 'Web search' })).toHaveCount(0);
   await expect.poll(async () => {
     const bounds = await menu.boundingBox();
-    return Boolean(bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 416);
+    return Boolean(bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 419);
   }).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();

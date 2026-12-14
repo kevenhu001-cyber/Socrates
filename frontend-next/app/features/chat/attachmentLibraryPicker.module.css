@@ -13,7 +13,7 @@
   min-height: 48px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: none;
   color: var(--mantine-color-text);
   cursor: pointer;

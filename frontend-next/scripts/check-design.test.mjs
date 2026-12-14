@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectCss, inspectImports, overages } from './check-design.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { inspectCss, inspectImports, overages, readPriorBaseline } from './check-design.mjs';
 
 test('semantic tokens pass; literal colors, radii and animation durations fail', () => {
   assert.deepEqual(inspectCss('app/feature.module.css', '.x{color:var(--sc-text);border-radius:var(--sc-radius-row);transition:color var(--sc-motion-fast)}'), {});
@@ -27,4 +31,29 @@ test('icon imports are AST-based and use the common entry', () => {
   assert.equal(overages(inspectImports('app/feature.tsx', 'import { Search } from "lucide-react";'), {}).length, 1);
   assert.equal(overages(inspectImports('app/feature.tsx', 'import("@openai/apps-sdk-ui/components/Icon")'), {}).length, 1);
   assert.deepEqual(inspectImports('app/ui/icons.tsx', 'import { Search } from "lucide-react";'), {});
+});
+
+test('base-ref ratchet reads the prior baseline from a package subdirectory', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'design-ratchet-'));
+  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  try {
+    git('init', '-q');
+    git('config', 'user.name', 'Design test');
+    git('config', 'user.email', 'design@example.invalid');
+    git('commit', '--allow-empty', '-qm', 'before baseline');
+    const fresh = git('rev-parse', 'HEAD');
+    const pkg = join(repo, 'frontend-next');
+    const old = inspectCss('app/f.css', '.x{color:#abc}');
+    mkdirSync(join(pkg, 'design'), { recursive: true });
+    writeFileSync(join(pkg, 'design/design-debt.baseline.json'), JSON.stringify(old));
+    git('add', 'frontend-next');
+    git('commit', '-qm', 'baseline');
+    const base = git('rev-parse', 'HEAD');
+    assert.equal(readPriorBaseline(fresh, pkg), null);
+    assert.deepEqual(readPriorBaseline(base, pkg), old);
+    assert.equal(overages(inspectCss('app/f.css', '.x{color:#def}'), readPriorBaseline(base, pkg)).length, 1);
+    assert.throws(() => readPriorBaseline('0'.repeat(40), pkg));
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

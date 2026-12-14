@@ -23,7 +23,7 @@
   aspect-ratio: 1.62;
   padding: 14px 14px 12px;
   border: 1px solid transparent;
-  border-radius: 20px;
+  border-radius: var(--sc-radius-dialog);
   background: var(--sc-phone-card, var(--sc-soft));
   color: var(--sc-text);
   text-decoration: none;

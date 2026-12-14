@@ -473,7 +473,7 @@
   background: var(--sc-desktop-menu, var(--sc-float));
   border: 1px solid var(--sc-line-soft);
   border-radius: 14px;
-  box-shadow: 0 10px 26px rgb(0 0 0 / 18%);
+  box-shadow: var(--sc-shadow-picker);
 }
 .learningMenu {
   max-block-size: var(--tool-menu-available, calc(100dvh - 2rem));
@@ -484,7 +484,7 @@
 .learningMenu [role='menuitem'] {
   min-height: 34px;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   font-size: .875rem;
 }
 .learningMenu [role='menuitem'][aria-current='true'] { background: var(--sc-soft); }
@@ -607,10 +607,10 @@
 .voiceBarSpinner {
   width: 18px;
   height: 18px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   border: 2px solid var(--sc-dimmed);
   border-top-color: transparent;
-  animation: voice-bar-spin .8s linear infinite;
+  animation: voice-bar-spin var(--sc-motion-voice-spin) linear infinite;
 }
 @keyframes voice-bar-spin {
   to { transform: rotate(1turn); }
@@ -649,7 +649,7 @@
   min-width: 0;
   min-height: 36px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   font-size: .875rem;
   font-weight: 400;
 }
@@ -734,15 +734,15 @@
 .effortSlider :global(.mantine-Slider-mark) { width: 4px; height: 4px; margin: 2px; border: none; opacity: .55; }
 .effortSlider :global(.mantine-Slider-thumb) {
   border: 0;
-  background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 24%);
+  background: var(--sc-slider-thumb);
+  box-shadow: var(--sc-shadow-slider-thumb);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .effortSlider :global(.mantine-Slider-thumb) {
-    transition: left 260ms cubic-bezier(.2, .72, .3, 1), right 260ms cubic-bezier(.2, .72, .3, 1), scale 200ms var(--sc-ease-out);
+    transition: left var(--sc-motion-slider) var(--sc-ease-slider), right var(--sc-motion-slider) var(--sc-ease-slider), scale var(--sc-motion-content-in) var(--sc-ease-out);
   }
-  .effortSlider :global(.mantine-Slider-bar) { transition: width 260ms cubic-bezier(.2, .72, .3, 1); }
-  .effortSlider :global(.mantine-Slider-thumb[data-dragging]) { scale: 1.17; transition: scale 100ms var(--sc-ease-out); }
+  .effortSlider :global(.mantine-Slider-bar) { transition: width var(--sc-motion-slider) var(--sc-ease-slider); }
+  .effortSlider :global(.mantine-Slider-thumb[data-dragging]) { scale: 1.17; transition: scale var(--sc-motion-press) var(--sc-ease-out); }
   .effortSlider:has(:global(.mantine-Slider-thumb[data-dragging])) :global(.mantine-Slider-bar) { transition: none; }
 }
 /* Keep the thumb centers on the true drag limits. The mobile rail is
@@ -874,7 +874,7 @@
   display: grid;
   place-items: center;
   color: white;
-  background: rgb(0 0 0 / 42%);
+  background: var(--sc-media-remove-backdrop);
   border-radius: inherit;
 }
 
@@ -897,8 +897,8 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .attachmentRemove:is(:focus-visible, :hover) svg { background: var(--sc-active); color: var(--sc-text); }
-.attachmentCard[data-attachment-image] .attachmentRemove svg { color: white; background: rgb(0 0 0 / 64%); }
-.attachmentCard[data-attachment-image] .attachmentRemove:hover svg { background: #000; }
+.attachmentCard[data-attachment-image] .attachmentRemove svg { color: white; background: var(--sc-media-remove); }
+.attachmentCard[data-attachment-image] .attachmentRemove:hover svg { background: var(--sc-media-matte); }
 
 /* The assistant and composer share an edge. Only the author's own text is enclosed. */
 .transcript {
@@ -1093,7 +1093,7 @@
   width: .4em;
   height: .4em;
   margin: .55em 0 0 .3em;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   background: currentColor;
   opacity: 0;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
@@ -1114,12 +1114,12 @@
   font-size: .8125rem;
   line-height: 1.6;
 }
-.markdown :not(pre) > code { padding: 0 .3em; border-radius: 6px; background: var(--sc-soft); font-size: .875em; }
+.markdown :not(pre) > code { padding: 0 .3em; border-radius: var(--sc-radius-compact); background: var(--sc-soft); font-size: .875em; }
 .markdown table { width: 100%; border-collapse: collapse; }
 .markdown :where(th, td) { min-width: 72px; padding: .75em 1em .75em 0; border-block-end: 1px solid var(--sc-line-soft); text-align: start; }
 .markdown th { font-weight: var(--sc-weight-bold); }
 .markdown tbody tr:last-child td { border-block-end: 0; }
-.markdown img { max-width: 100%; height: auto; border-radius: 12px; vertical-align: middle; }
+.markdown img { max-width: 100%; height: auto; border-radius: var(--sc-radius-panel); vertical-align: middle; }
 .verbatim, .reasoningBody { white-space: pre-wrap; }
 
 .edit {
@@ -1222,7 +1222,7 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .toolGlyphRunning {
-    animation: breathe 1.6s var(--sc-ease-out) 240ms infinite;
+    animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
   }
 }
 @keyframes breathe { 50% { opacity: .65; } }
@@ -1252,12 +1252,12 @@
         100% 0 / 240% 100%;
       background-clip: text;
       color: transparent;
-      animation: activity-sheen 2s ease-in-out infinite;
+      animation: activity-sheen var(--sc-motion-activity-sheen) ease-in-out infinite;
     }
   }
   .sourceList > li { animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out) backwards; }
-  .sourceList > li:nth-child(2) { animation-delay: 35ms; }
-  .sourceList > li:nth-child(n+3) { animation-delay: 70ms; }
+  .sourceList > li:nth-child(2) { animation-delay: var(--sc-motion-source-stagger); }
+  .sourceList > li:nth-child(n+3) { animation-delay: calc(2 * var(--sc-motion-source-stagger)); }
 }
 @keyframes activity-sheen { to { background-position-x: 0%; } }
 .toolStatus {
@@ -1288,7 +1288,7 @@
   block-size: 18px;
   background: var(--sc-panel);
   border: 1px solid var(--sc-line);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   color: var(--sc-dimmed);
   font-size: .625rem;
   font-weight: 600;
@@ -1338,7 +1338,7 @@
   height: 32px;
   padding: 0 .65rem 0 .45rem;
   border: 0 solid transparent;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   background-color: var(--sc-soft);
   background-clip: padding-box;
   color: var(--sc-dimmed);
@@ -1389,7 +1389,7 @@
   margin: 0;
   overflow: auto;
   padding: .75rem .875rem;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   color: var(--sc-dimmed);
   font-family: var(--mantine-font-family-monospace);
@@ -1401,7 +1401,7 @@
 /* The one sheet a tool row keeps: the code that ran, read as code. */
 .toolCodeSheet {
   padding: .75rem .875rem;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   color: var(--mantine-color-text);
 }
@@ -1426,7 +1426,7 @@
 .toolSkeletonLine[data-width='64'] { width: 64%; }
 .toolSkeletonStage {
   height: clamp(21rem, 65vw, 29rem);
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
 }
 /* Use the same baseline as the first line of answer prose. */
 .waiting {
@@ -1629,7 +1629,7 @@
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
     max-height: min(var(--tool-menu-available, 72dvh), 16.5rem);
-    border-radius: 16px;
+    border-radius: var(--sc-radius-menu);
     box-shadow: var(--sc-shadow-composer);
     scrollbar-color: var(--sc-active) transparent;
   }
@@ -1653,7 +1653,7 @@
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .toolsMenu .menuRow { gap: 8px; }
   .toolsMenu .menuRowSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
-  .toolsMenu .menuKbd { border: 0; padding: 0 6px; border-radius: 999px; }
+  .toolsMenu .menuKbd { border: 0; padding: 0 6px; border-radius: var(--sc-radius-pill); }
 }
 
 .footer[data-empty] {
@@ -1736,11 +1736,11 @@
 @media (max-width: 47.999em) {
   .threadHeader { display: none; }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
-    --sc-phone-chat: #000;
-    --sc-phone-editor: #1c1c1c;
-    --sc-phone-editor-edge: #292929;
-    --sc-composer-focus: #3c3c3c;
-    --sc-composer-action: #3065c7;
+    --sc-phone-chat: var(--sc-phone-black-stage);
+    --sc-phone-editor: var(--sc-dark-inset-surface);
+    --sc-phone-editor-edge: var(--sc-phone-stage-edge);
+    --sc-composer-focus: var(--sc-phone-input-focus);
+    --sc-composer-action: var(--sc-phone-send);
     --sc-on-composer-action: white;
   }
   .thread {
@@ -1758,13 +1758,13 @@
   .footer .scrollToBottom {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
     background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
     color: var(--sc-text);
   }
   .thread :is(.figureCard, .drawingFrame, .surfacePanelWidget) {
     background: var(--sc-phone-card);
-    border-radius: 16px;
+    border-radius: var(--sc-radius-menu);
     border-color: var(--sc-phone-edge);
   }
   .viewport { scrollbar-gutter: auto; scrollbar-width: none; }
@@ -1803,17 +1803,17 @@
   .homeMode.homeMode [role='radio'][data-state='off'] { color: var(--sc-dimmed); }
   .homeMode.homeMode [role='radio']:first-of-type { flex-grow: 1.2; }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .homeMode {
-    --segmented-control-background: #141414;
-    --segmented-control-thumb-background: #1c1c1c;
-    --sc-dimmed: #c1c1c1;
-    --sc-text: #fff;
+    --segmented-control-background: var(--sc-phone-mode-track);
+    --segmented-control-thumb-background: var(--sc-dark-inset-surface);
+    --sc-dimmed: var(--sc-phone-mode-muted);
+    --sc-text: var(--sc-on-saturated);
   }
   .thread:has(.composerIconButton[aria-expanded="true"]) .homeGreeting { visibility: hidden; }
   .voiceShortcut { display: flex; }
   .voiceShortcut button {
     width: 44px;
     height: 44px;
-    border-radius: 50%;
+    border-radius: var(--sc-radius-circle);
     background: var(--sc-composer-action) content-box;
     color: white;
     padding: 4px;
@@ -1823,7 +1823,7 @@
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 32px);
     max-height: min(var(--tool-menu-available, 60dvh), 26.125rem);
-    border-radius: 20px;
+    border-radius: var(--sc-radius-dialog);
     --chat-glass-filter: none;
     color: var(--sc-text);
     scrollbar-width: thin;
@@ -1832,7 +1832,7 @@
     min-height: 40px;
     padding: 6px 8px;
     font-size: .875rem;
-    border-radius: 12px;
+    border-radius: var(--sc-radius-panel);
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: 12px; }
   .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
@@ -1856,8 +1856,8 @@
     line-height: 1.5;
     padding: .75rem 1rem;
     border-radius: 22px;
-    background: var(--sc-accent-blue, #1e5cd9);
-    color: #fff;
+    background: var(--sc-accent-blue);
+    color: var(--sc-on-saturated);
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own
@@ -1906,8 +1906,8 @@
     border-radius: 26px;
   }
   :global([data-mantine-color-scheme='dark']) .composer {
-    --sc-shadow-composer: 0 2px 8px rgb(0 0 0 / 8%);
-    --sc-shadow-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
+    --sc-shadow-composer: var(--sc-shadow-phone-composer);
+    --sc-shadow-composer-focus: var(--sc-shadow-phone-composer-focus);
   }
   .composer[data-many-contexts] {
     grid-template-areas:
@@ -2080,19 +2080,8 @@
 }
 .expandedCode { max-height: 70dvh; overflow: auto; white-space: pre; }
 
-:global([data-mantine-color-scheme='light']) :is(.markdown, .expandedCode) {
-  --sc-code-keyword: #8839b3;
-  --sc-code-string: #176638;
-  --sc-code-number: #8a4708;
-  --sc-code-title: #005e9a;
-}
 :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
   --sc-code: var(--sc-float);
-  --sc-code-keyword: #c5a3ff;
-  --sc-code-string: #82cf99;
-  --sc-code-number: #f4d784;
-  --sc-code-title: #f4d784;
-  --sc-code-variable: #c5a3ff;
 }
 :is(.markdown, .expandedCode) :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula)) { color: var(--sc-code-keyword); }
 :is(.markdown, .expandedCode) :global(:is(.hljs-string, .hljs-regexp, .hljs-addition)) { color: var(--sc-code-string); }
@@ -2194,7 +2183,7 @@
       transparent 72%);
     background-size: 220% 100%;
     background-repeat: no-repeat;
-    animation: pending-sweep 1.65s ease-in-out infinite;
+    animation: pending-sweep var(--sc-motion-pending-sweep) ease-in-out infinite;
   }
 }
 @keyframes pending-sweep {
@@ -2202,7 +2191,7 @@
   to { background-position-x: -120%; }
 }
 .vizPending, .vizFail { position: absolute; inset: 0; min-block-size: 0; }
-.vizPendingDot { flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+.vizPendingDot { flex: none; width: .375rem; height: .375rem; border-radius: var(--sc-radius-circle); background: currentColor; }
 .vizFail { flex-wrap: wrap; align-content: center; text-align: center; padding: 1rem; }
 .vizFail .vizTab { min-block-size: var(--sc-control-touch); border: 1px solid var(--sc-line); }
 .vizSource, .markdown .vizSource {
@@ -2231,7 +2220,7 @@
   .surfaceChartStage:not([data-render-pending]), .figureData {
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
-  .vizPendingDot { animation: breathe 1.6s ease-in-out 3; }
+  .vizPendingDot { animation: breathe var(--sc-motion-activity-pulse) ease-in-out 3; }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .vizTab { transition: none; }
@@ -2293,7 +2282,7 @@
 
 .dictationRecording { color: var(--sc-brand-text); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .dictationRecording { animation: breathe 1.4s ease-in-out infinite; }
+  .dictationRecording { animation: breathe var(--sc-motion-voice-pulse) ease-in-out infinite; }
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
@@ -2375,7 +2364,7 @@
    words doing the work; tone lives in a small dot, not a coloured wash. */
 .surfaceUnsupported {
   padding: .625rem .875rem;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   color: var(--sc-dimmed);
   font-size: .8125rem;
@@ -2386,7 +2375,7 @@
   display: grid;
   gap: 2px;
   padding: .625rem .875rem;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
 
@@ -2404,7 +2393,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   background: var(--sc-faint);
 }
 
@@ -2433,7 +2422,7 @@
   max-width: 100%;
   padding: 3px 10px;
   border: 1px solid var(--sc-line);
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   color: var(--sc-dimmed);
   font-size: .75rem;
   font-weight: 500;
@@ -2579,7 +2568,7 @@
   height: 20px;
   background: var(--sc-panel);
   border: 1px solid var(--sc-line-strong);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+  box-shadow: var(--sc-shadow-compact-control);
 }
 
 .surfaceControl :global(.mantine-Slider-mark) {
@@ -2611,7 +2600,7 @@
   width: 100%;
   padding: 6px 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: inherit;
   text-align: start;
@@ -2629,7 +2618,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   border: 1px solid var(--sc-line);
   color: var(--sc-dimmed);
   font-size: .6875rem;
@@ -2710,7 +2699,7 @@
 
 .surfaceImage { margin: 0; }
 
-.surfaceImage img { display: block; max-width: 100%; border-radius: 16px; }
+.surfaceImage img { display: block; max-width: 100%; border-radius: var(--sc-radius-menu); }
 
 .surfaceImage figcaption {
   margin-block-start: 6px;
@@ -2733,7 +2722,7 @@
   width: max-content;
   max-width: 100%;
   padding: 2px;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   background: var(--sc-soft);
   overflow-x: auto;
   scrollbar-width: none;
@@ -2744,7 +2733,7 @@
   min-height: 36px;
   padding: 0 .875rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--sc-radius-pill);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
@@ -2778,7 +2767,7 @@
   min-width: 0;
   padding: .875rem;
   border: 1px solid var(--sc-line);
-  border-radius: 16px;
+  border-radius: var(--sc-radius-menu);
   background: transparent;
 }
 
@@ -2792,7 +2781,7 @@
   aspect-ratio: 1;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   overflow: hidden;
   cursor: zoom-in;
@@ -2933,7 +2922,7 @@
   max-width: 100%;
   max-height: 75vh;
   margin-inline: auto;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
 }
 
 /* Learning cards: one hairline card per node — the single framed thing in a
@@ -2976,7 +2965,7 @@
   inline-size: 100%;
   padding: .625rem .75rem;
   border: 1px solid var(--sc-line);
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -3010,11 +2999,11 @@
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter {
   background: var(--mantine-color-teal-6);
-  color: #fff;
+  color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
   background: var(--mantine-color-red-6);
-  color: #fff;
+  color: var(--sc-on-saturated);
 }
 
 .surfaceLearnLetter {
@@ -3023,7 +3012,7 @@
   flex: none;
   inline-size: 1.375rem;
   block-size: 1.375rem;
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   background: var(--sc-soft);
   font-size: .75rem;
   font-weight: 600;
@@ -3137,7 +3126,7 @@
   display: block;
   width: 100%;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--sc-radius-panel);
   background: transparent;
 }
 
@@ -3195,7 +3184,7 @@
 .surfaceVizThree {
   width: 100%;
   height: var(--figure-stage-height, clamp(21rem, 65vw, 29rem));
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   overflow: hidden;
   touch-action: none;
 }
@@ -3394,7 +3383,7 @@
   gap: 2px;
   padding: 8px 10px;
   border: 1px solid var(--sc-hairline, var(--mantine-color-gray-3));
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   max-width: 420px;
 }
 
@@ -3536,7 +3525,7 @@
   .pendingFigure i {
     background: linear-gradient(105deg, var(--sc-soft) 34%, var(--sc-active) 49%, var(--sc-soft) 64%);
     background-size: 260% 100%;
-    animation: sweepFigure 1.65s ease-in-out infinite;
+    animation: sweepFigure var(--sc-motion-pending-sweep) ease-in-out infinite;
   }
 }
 @keyframes sweepFigure { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -3786,7 +3775,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--sc-line-strong);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
   color: var(--mantine-color-text);
   background: var(--sc-panel);
   cursor: pointer;
@@ -3938,12 +3927,12 @@
 .reasoningBody { max-block-size: min(45dvh, 26rem); overflow: auto; }
 .activityToggle:hover { background-color: var(--sc-hover); }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .historyOverlay { transition: opacity 150ms ease-out, display 150ms allow-discrete; }
-  .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent { animation: history-in 180ms ease-out; }
+  .historyOverlay { transition: opacity var(--sc-motion-fast) ease-out, display var(--sc-motion-fast) allow-discrete; }
+  .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent { animation: history-in var(--sc-motion-overlay) ease-out; }
   .message[data-fresh] .markdown :global(.katex),
-  .message[data-fresh] .surface { animation: rich-content-in 200ms var(--sc-ease-out); }
+  .message[data-fresh] .surface { animation: rich-content-in var(--sc-motion-content-in) var(--sc-ease-out); }
   .message[data-running] .markdown > :where(pre, table, div) {
-    animation: stream-block-in 200ms var(--sc-ease-out);
+    animation: stream-block-in var(--sc-motion-content-in) var(--sc-ease-out);
     transform-origin: left top;
   }
 }

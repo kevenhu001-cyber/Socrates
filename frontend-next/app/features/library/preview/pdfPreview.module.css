@@ -25,6 +25,6 @@
 .srOnly { position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (pointer: coarse) { .group button { min-width: var(--sc-control-touch); min-height: var(--sc-control-touch); } }
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 36%, var(--sc-line-soft) 50%, transparent 64%); animation: sweep 1.8s ease-in-out infinite; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 36%, var(--sc-line-soft) 50%, transparent 64%); animation: sweep var(--sc-motion-pdf-sweep) ease-in-out infinite; }
   @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 }

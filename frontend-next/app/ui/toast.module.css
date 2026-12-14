@@ -43,7 +43,7 @@
   min-height: 32px;
   padding-inline: 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sc-radius-row);
   background: transparent;
   color: var(--sc-link);
   font: inherit;
