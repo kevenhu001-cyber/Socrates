@@ -1,9 +1,10 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
-  ActionIcon, Alert, Anchor, Button, Center, Drawer, Group, Loader, Modal,
+  Alert, Anchor, Button, Center, Drawer, Group, Modal,
   Menu, Popover, Radio, Stack, Text, TextInput, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Collapsible } from 'radix-ui';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -12,10 +13,12 @@ import { Link, Navigate, useLocation, useMatch, useNavigate, useOutletContext, u
 import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
 import { IconButton } from '../../ui/IconButton';
+import { BrandLoading } from '../../ui/BrandMark';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import { makeExamContext, type ExamContext } from '../exam/examContext';
@@ -37,11 +40,12 @@ import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  MoreActionsIcon, BulbIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LearningIcon, LibraryIcon, LinkIcon,
-  MemoryIcon, NewChatIcon, PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
-  PlusIcon, ProjectsIcon, ReloadIcon, ResearchIcon, SearchIcon, SendIcon, SidebarIcon, ShareIcon, StackIcon, StopIcon, TrashIcon, XmarkIcon,
+  MoreActionsIcon, BulbIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LearningIcon, LinkIcon,
+  ListIcon, MemoryIcon, MoreAppsIcon, NewChatIcon, NotebookIcon, PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
+  PlusIcon, ProjectsIcon, ReloadIcon, ResearchIcon, SearchIcon, SendIcon, SidebarIcon, ShareIcon, StackIcon, StopIcon, TextIcon, XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
+import composerUi from './composerUi.module.css';
 
 function hasVisibleModal() {
   return Array.from(document.querySelectorAll('[aria-modal="true"]')).some((dialog) => dialog.getClientRects().length > 0);
@@ -105,20 +109,26 @@ export default function ChatPage() {
     initialPrompt={initialPrompt} initialAutoSend={initialAutoSend} />;
 }
 
+// Remember the transition on the mounted node. Clearing the temporary root
+// marker must not restart its CSS entrance once the snapshot disappears.
+function markModeEntrance(node: HTMLElement | null) {
+  if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
+}
+
 function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const chat = useChatOptions((state) => state.mode === 'chat');
   let greeting: string;
   if (mobile) {
-    greeting = t({ en: 'What’s on your mind?', zh: chat ? '今天想聊点什么？' : '今天想学些什么？' });
+    greeting = t({ en: chat ? 'What’s on your mind?' : 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
   } else {
     greeting = name
-      ? t({ en: `What would you like to learn, ${name}?`, zh: chat ? '我们从哪里开始？' : `今天想学些什么，${name}？` })
-      : t({ en: 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
+      ? t({ en: chat ? `What’s on your mind, ${name}?` : `What would you like to learn, ${name}?`, zh: chat ? '我们从哪里开始？' : `今天想学些什么，${name}？` })
+      : t({ en: chat ? 'What’s on your mind?' : 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
   }
   return <div className={styles.homeGreeting}>
-    <Title order={1} className={styles.homeTitle}>{greeting}</Title>
+    <Title key={greeting} ref={markModeEntrance} order={1} className={styles.homeTitle}>{greeting}</Title>
   </div>;
 }
 
@@ -177,7 +187,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
         <NewChatIcon size={20} />
       </IconButton>
       <Title order={1} className={styles.mobileThreadTitle}>
-        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
         <Menu.Target>
@@ -186,10 +196,10 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
           </IconButton>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label><Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
+          <Menu.Label><Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
-          <Menu.Item leftSection={<SearchIcon />} onClick={onFind}>{findLabel}</Menu.Item>
-          {showShare && <Menu.Item leftSection={<ShareIcon />} onClick={showShare}>{shareLabel}</Menu.Item>}
+          <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
+          {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
         </Menu.Dropdown>
       </Menu>
       {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
@@ -202,28 +212,27 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
     {modeLocked && <div className={styles.headerLead}><ModelSelector chatHeader /></div>}
     {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
     {!session && <Group gap={6} wrap="nowrap" className={styles.threadActions}>
-      <ActionIcon variant={incognito ? 'filled' : 'subtle'} color="gray" radius="xl"
-        aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+      <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
         aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
         <IncognitoIcon size={20} />
-      </ActionIcon>
+      </IconButton>
       {workspaceButton}
       {outputsButton}
     </Group>}
     {session && <>
       <Title order={1} className={styles.threadTitle}>
-        <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock inline text={title} /></Suspense>
+        <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
       <Group gap={4} wrap="nowrap" className={styles.threadActions}>
         {parentPath && <Anchor component={Link} to={parentPath} size="xs">{parentLabel}</Anchor>}
         {workspaceButton}
         {findButton}
-        {showShare && <Button onClick={showShare} size="compact-sm" variant="subtle" color="gray"
-          className={styles.shareTrigger} leftSection={<ShareIcon size={16} />}
+        {showShare && <SdkButton onClick={showShare} color="secondary" variant="ghost" size="sm"
+          className={styles.shareTrigger}
           aria-label={shareLabel} title={shareLabel}>
-          {t({ en: 'Share', zh: '分享' })}
-        </Button>}
+          <ShareIcon size={16} />{t({ en: 'Share', zh: '分享' })}
+        </SdkButton>}
         {outputsButton}
       </Group>
     </>}
@@ -503,15 +512,15 @@ function CanvasPanel({ opened, onClose, text, onChange, saved, saving, saveError
       onChange={(e) => onChange(e.currentTarget.value)} />
     {saveError && <Alert color="red">{saveError.message}</Alert>}
     {saved && (
-      <Text component="output" size="sm" c="teal">{t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}</Text>
+      <Text component="output" size="sm" className="scTextSuccess">{t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}</Text>
     )}
     <Group gap="xs" justify="end">
-      <Button size="compact-sm" radius="xl" variant="subtle" disabled={!text.trim()} onClick={onAsk}>
+      <SdkButton color="secondary" variant="ghost" size="sm" disabled={!text.trim()} onClick={onAsk}>
         {t({ en: 'Ask AI about this', zh: '向 AI 提问' })}
-      </Button>
-      <Button size="compact-sm" radius="xl" disabled={!text.trim() || incognito} loading={saving} onClick={onSave}>
+      </SdkButton>
+      <SdkButton color="primary" size="sm" disabled={!text.trim() || incognito} loading={saving} onClick={onSave}>
         {t({ en: 'Save to library', zh: '存入资料空间' })}
-      </Button>
+      </SdkButton>
     </Group>
   </Stack>;
   if (mobile) {
@@ -616,48 +625,45 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   onClear: () => void;
 }>) {
   const t = useLanguage();
-  const [listOpened, list] = useDisclosure(false);
-  if (!items.length) return null;
-  const head = items[0]!;
+  const head = items[0];
+  if (!head) return null;
   const count = items.length;
-  return <div className={styles.queueBanner}>
-    <output className={styles.queueLabel}>
-      {count > 1
-        ? t({ en: `${count} queued`, zh: `${count} 条已排队` })
-        : t({ en: 'Queued', zh: '已排队' })}
-      <strong>{head.text}</strong>
-    </output>
-    <Group gap={4} wrap="nowrap" className={styles.queueActions}>
-      <Button size="compact-xs" variant="subtle" color="gray" onClick={() => onRecall(head)}>
-        {t({ en: 'Edit', zh: '编辑' })}
-      </Button>
-      {count > 1 && <Menu opened={listOpened}
-        onChange={(opened) => (opened ? list.open() : list.close())}
-        position="bottom-end" withinPortal>
-        <Menu.Target>
-          <IconButton compact aria-label={t({ en: 'Show queued messages', zh: '查看排队消息' })}>
-            <ChevronDownIcon size={14} />
-          </IconButton>
-        </Menu.Target>
-        <Menu.Dropdown>
-          {items.map((item, index) => (
-            <Menu.Item key={item.id} onClick={() => { list.close(); onRecall(item); }}>
-              <Text size="sm" lineClamp={1}>{index + 1}. {item.text}</Text>
-            </Menu.Item>
-          ))}
-          <Menu.Divider />
-          <Menu.Item color="red" leftSection={<TrashIcon size={16} />}
-            onClick={() => { list.close(); onClear(); }}>
-            {t({ en: 'Clear all', zh: '全部清除' })}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>}
-      <IconButton compact onClick={() => onRemove(head.id)}
+  const pendingText = (item: QueuedPrompt) => item.text.trim() || item.attachments[0]?.name || t({ en: 'Attachment', zh: '附件' });
+  return <Collapsible.Root className={`${styles.queueBanner} ${composerUi.queue}`} data-slot="queue">
+    <div className={composerUi.queueHead}>
+      <Collapsible.Trigger className={composerUi.queueTrigger}>
+        <StackIcon size={16} aria-hidden />
+        <output className={styles.queueLabel}>
+          <span>{t({ en: `${count} queued`, zh: `${count} 条排队` })}</span>
+          <strong dir="auto">{pendingText(head)}</strong>
+        </output>
+        <ChevronDownIcon size={14} className={composerUi.queueChevron} aria-hidden />
+      </Collapsible.Trigger>
+      <IconButton compact className={composerUi.queueQuickRemove} onClick={() => onRemove(head.id)}
         aria-label={t({ en: 'Remove next queued message', zh: '移除下一条排队消息' })}>
-        <XmarkIcon size={14} />
+        <XmarkIcon size={14} aria-hidden />
       </IconButton>
-    </Group>
-  </div>;
+    </div>
+    <Collapsible.Content className={composerUi.queueDetails}>
+      <ol className={composerUi.queueList} aria-label={t({ en: 'Queued messages', zh: '排队消息' })}>
+        {items.map((item) => (
+          <li key={item.id} className={composerUi.queueItem}>
+            <span className={composerUi.queueText} title={pendingText(item)} dir="auto">{pendingText(item)}</span>
+            <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => onRecall(item)}>
+              {t({ en: 'Edit', zh: '编辑' })}
+            </SdkButton>
+            <IconButton compact onClick={() => onRemove(item.id)}
+              aria-label={t({ en: 'Remove queued message', zh: '移除排队消息' })}>
+              <XmarkIcon size={14} aria-hidden />
+            </IconButton>
+          </li>
+        ))}
+      </ol>
+      {count > 1 && <SdkButton color="secondary" variant="ghost" size="sm" className={composerUi.queueClear} onClick={onClear}>
+        {t({ en: 'Clear all', zh: '全部清除' })}
+      </SdkButton>}
+    </Collapsible.Content>
+  </Collapsible.Root>;
 }
 
 function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas, onWorkspace }: Readonly<{
@@ -677,6 +683,26 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const t = useLanguage();
   const aui = useAui();
   const { mode, learningMode, setLearningMode, addLibraryFile, selectedConnectors, toggleConnector } = conversation;
+  const tutor = mode === 'tutor';
+  /* The chip collapses over one transition before unmounting; the composer
+     layout (stacked rows, context count) must keep counting it until then,
+     or the control row jumps while the chip is still shrinking. */
+  const [chipExiting, setChipExiting] = useState(false);
+  /* Adjust during render (not in an effect) so the slot never unmounts for a
+     frame: the same element receives data-hidden and its collapse transition
+     can play before the 220ms unmount timer below fires. */
+  const [prevTutor, setPrevTutor] = useState(tutor);
+  if (tutor !== prevTutor) {
+    setPrevTutor(tutor);
+    // Native transitions retain the outgoing chip in the old snapshot.
+    setChipExiting(!tutor && !document.documentElement.dataset.chatMotion);
+  }
+  useEffect(() => {
+    if (!chipExiting) return undefined;
+    const id = setTimeout(() => setChipExiting(false), 220);
+    return () => clearTimeout(id);
+  }, [chipExiting]);
+  const chipMounted = tutor || chipExiting;
   const root = useRef<HTMLFormElement | null>(null);
   const incognito = useIncognito((state) => state.on);
   const sendBlocked = useAuiState((state) => state.thread.isSendDisabled);
@@ -749,7 +775,16 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     const result = conversation.uploads.progress.get(id);
     return result?.state === 'failed' && !result.retryable;
   }));
-  const voiceReady = !followUp && !preparingSend && !draft && attachmentCount === 0;
+  const canSend = useAuiState((state) => state.composer.canSend && !state.thread.isDisabled);
+  const canQueueFollowUp = conversation.running && canSend && !preparingSend && !rejectedAttachments;
+  const queueFollowUp = () => {
+    if (!canQueueFollowUp) return;
+    // The runtime owns the queue; take the same attachment-aware send path
+    // that normally feeds onNew, without adding an assistant-ui queue adapter.
+    aui.composer.send();
+    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  };
+  const voiceReady = !followUp && !conversation.running && !preparingSend && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -771,7 +806,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     const observer = new ResizeObserver(measure);
     observer.observe(rootEl);
     return () => observer.disconnect();
-  }, [draft, mobile, inlineApp, selectedConnectors, attachmentCount]);
+  }, [draft, mobile, inlineApp, selectedConnectors, attachmentCount, canQueueFollowUp]);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -823,7 +858,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   };
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
-    : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
+    : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const inputLabel = followUp ? t({ en: 'Follow up', zh: '继续提问' }) : t({ en: 'Ask anything', zh: '有什么想问的？' });
   const examDraft = draft.trim();
   const examReply = !examDraft && !incognito && !conversation.running
@@ -831,10 +866,10 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     : undefined;
   const examContext = incognito ? undefined : examDraft ? makeExamContext('draft', examDraft)
     : examReply && !examReply.state && textOf(examReply).trim() ? makeExamContext('reply', textOf(examReply)) : undefined;
-  const contextCount = Number(mode === 'tutor') + Number(Boolean(directive)) + selectedConnectors.length;
+  const contextCount = Number(chipMounted) + Number(Boolean(directive)) + selectedConnectors.length;
   let composerPlaceholder = placeholder;
   if (!incognito) {
-    if (mobile && conversation.running) composerPlaceholder = t({ en: 'Follow up', zh: '继续跟进' });
+    if (conversation.running) composerPlaceholder = t({ en: 'Queue a follow-up', zh: '排队追问' });
     else if (!mobile && followUp) composerPlaceholder = inputLabel;
   }
   return <div className={styles.composeArea}>
@@ -842,7 +877,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     {!incognito && userId && draftKey && <DraftAttachmentRecovery key={`${userId}:${draftKey}`}
       scope={`${userId}:${draftKey}`} addLibraryFile={addLibraryFile} />}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
-    <ComposerPrimitive.Root className={styles.composer} data-composer-root ref={root}
+    <ComposerPrimitive.Root className={styles.composer} data-composer-root data-slot="input-group" ref={root}
       data-inline-app={inlineApp || undefined}
       data-stacked={!mobile && ((!inlineApp && contextCount > 0) || multiline) || undefined}
       data-has-context={contextCount > 0 || undefined} data-many-contexts={contextCount > 1 || undefined}
@@ -853,8 +888,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
         if (!event.currentTarget.contains(next) && !(next instanceof Element && next.closest('[data-composer-popup]'))) setEditing(false);
       }}>
       <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
-      <ComposerAttachmentList uploads={conversation.uploads} />
-      <div className={styles.addControl}>
+      <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
+      <div className={styles.addControl} data-slot="input-group-addon" data-align="inline-start">
         <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} examContext={examContext} incognito={incognito} showIncognito={!followUp}
           onOpenResearch={() => {
             setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
@@ -865,14 +900,20 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} minRows={mobile && !followUp ? 2 : 1} maxRows={8} placeholder={composerPlaceholder} aria-label={inputLabel}
+        <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={mobile && !followUp ? 2 : 1} maxRows={8}
+          placeholder={composerPlaceholder} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
           onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
           onKeyDown={(event) => {
             slash.inputProps.onKeyDown(event);
-            if (event.defaultPrevented || event.nativeEvent.isComposing || event.key !== 'ArrowUp'
-              || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || draft || !followUp) return;
+            if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (event.key === 'Enter' && !event.shiftKey && !event.altKey && (!mobile || event.ctrlKey || event.metaKey) && canQueueFollowUp) {
+              event.preventDefault();
+              queueFollowUp();
+              return;
+            }
+            if (event.key !== 'ArrowUp' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || draft || !followUp) return;
             const last = conversation.messages.slice().reverse().find((message) => message.role === 'user');
             if (!last) return;
             event.preventDefault();
@@ -880,13 +921,14 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           }} />
       </div>
       <div className={styles.composerContext}>
-        {mode === 'tutor' && <LearningModeChip value={learningMode} onChange={setLearningMode} />}
+        {chipMounted && <span ref={markModeEntrance} className={styles.chipSlot} data-hidden={!tutor || undefined} inert={!tutor}
+          aria-hidden={!tutor || undefined}><LearningModeChip value={learningMode} onChange={setLearningMode} /></span>}
         {directive && (
           <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.contextChip}`}
             rightSection={<XmarkIcon size={12} aria-hidden />}
             aria-label={t({ en: 'Clear writing mode', zh: '清除写作模式' })}
             onClick={() => setDirective(null)}>
-            {t(MODE_PRESETS.find((preset) => directive === t(preset.instruction))?.label ?? { en: 'Mode', zh: '模式' })}
+            {t(presetForDirective(directive)?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
         )}
         {selectedConnectors.map((connector) => <Button size="compact-sm" variant="subtle" key={connector.id}
@@ -942,8 +984,11 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
         {mobile && <ComposerModelControls mobile />}
         <DictationButton header={voiceReady ? voiceSlot : null} composer={root} />
       </div>
-      <div className={styles.sendControl}>
+      <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-slot="input-group-addon" data-align="inline-end">
         {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
+        {canQueueFollowUp && <SdkButton type="button" color="secondary" variant="ghost" size="sm" pill
+          className={composerUi.queueSend} aria-label={t({ en: 'Send after this reply', zh: '在这条回复结束后发送' })}
+          onClick={queueFollowUp}>{t({ en: 'Queue', zh: '排队' })}</SdkButton>}
         <AuiIf condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}>
           <ComposerPrimitive.Cancel asChild>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
@@ -1036,7 +1081,7 @@ function LearningModeChip({ value, onChange }: Readonly<{
       {value ? t(current.label) : t({ en: 'Learning mode', zh: '学习模式' })}
     </Button></Menu.Target>
     <Menu.Dropdown inert={!open} data-composer-popup
-      aria-label={t({ en: 'Learning mode', zh: '学习方式' })}>
+      aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
       {items.map((item) => {
         const active = item.id === value;
         return <Menu.Item key={item.id ?? 'default'} aria-current={active ? 'true' : undefined}
@@ -1073,7 +1118,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'explore',
-    Icon: GlobeIcon,
+    Icon: DiagramIcon,
     label: { en: 'Explore', zh: '探索' },
     sub: { en: 'Survey broadly before going deep', zh: '先全面梳理再深入' },
     instruction: {
@@ -1083,7 +1128,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'analyze',
-    Icon: DiagramIcon,
+    Icon: ListIcon,
     label: { en: 'Analyze', zh: '分析' },
     sub: { en: 'Step-by-step reasoning', zh: '分步骤推理' },
     instruction: {
@@ -1093,7 +1138,7 @@ const MODE_PRESETS = [
   },
   {
     id: 'study',
-    Icon: LibraryIcon,
+    Icon: NotebookIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
     sub: { en: 'A structured study outline', zh: '结构化学习提纲' },
     instruction: {
@@ -1122,6 +1167,13 @@ const MODE_PRESETS = [
     },
   },
 ] as const;
+
+/* Directives are stored in whichever language was active when picked, so a
+   preset matches when either locale's instruction is the stored directive. */
+function presetForDirective(directive: string | null) {
+  return MODE_PRESETS.find((preset) =>
+    directive === preset.instruction.en || directive === preset.instruction.zh);
+}
 
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
@@ -1196,7 +1248,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
-    const active = directive === instruction;
+    const active = presetForDirective(directive) === item;
     return <Menu.Item key={item.id} data-preset={item.id} role="menuitemradio" aria-checked={active}
       leftSection={<item.Icon size={20} />}
       rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
@@ -1254,7 +1306,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
       </SdkButton></Menu.Target>
       <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
         {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
-        {mobile && <Menu.Item leftSection={<PhotosIcon />} disabled={incognito} onClick={() => images.current?.click()}>
+        {mobile && <Menu.Item leftSection={<PhotosIcon size={16} />} disabled={incognito} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
         <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
@@ -1264,7 +1316,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
             <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
           </span>}
         </Menu.Item></ComposerPrimitive.AddAttachment>
-        <Menu.Item onClick={show} leftSection={<StackIcon />} disabled={incognito}>
+        <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料空间添加' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Browse saved files', zh: '查找已保存的文件' })}</span>
@@ -1280,16 +1332,16 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
             </span>
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<ResearchIcon className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
+        <Menu.Item leftSection={<ResearchIcon size={20} className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
           <span className={styles.menuRow}>
-            <span className={styles.menuRowTitle}>{t({ en: 'Deep Research', zh: '深度调研' })}</span>
+            <span className={styles.menuRowTitle}>{t({ en: 'Deep research', zh: '深度调研' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
           </span>
         </Menu.Item>
-        {mobile && <Menu.Item leftSection={<CameraIcon />} disabled={incognito} onClick={() => camera.current?.click()}>
+        {mobile && <Menu.Item leftSection={<CameraIcon size={16} />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
-        {mobile && <Menu.Item leftSection={<GlobeIcon size={20} />} onClick={onWorkspace}>
+        {mobile && <Menu.Item leftSection={<MoreAppsIcon size={16} />} onClick={onWorkspace}>
           {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
         </Menu.Item>}
         {mobile && <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
@@ -1310,7 +1362,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         {newChat && <Menu.CheckboxItem checked={tutor} closeMenuOnClick
           onChange={(checked) => setMode(checked ? 'tutor' : 'chat')}>
           <span className={styles.menuRow}>
-            <LibraryIcon size={18} />
+            <LearningIcon size={20} />
             <span className={styles.menuRowTitle}>{t({ en: 'Tutor mode', zh: '辅导模式' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Learn step by step', zh: '逐步引导学习' })}</span>
           </span>
@@ -1339,13 +1391,13 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         </Menu.Item>}
         <Menu.Divider />
         <Menu.Label>{t({ en: 'Extensions', zh: '扩展' })}</Menu.Label>
-        <Menu.Item leftSection={<PluginsIcon size={18} />} onClick={onOpenConnectors}>
+        <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Connected apps', zh: '已连接的应用' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Use apps from your account', zh: '使用账户中的应用' })}</span>
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<PlusIcon size={18} />} onClick={onOpenTemplates}>
+        <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Prompt templates', zh: '提示词模板' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Reusable instructions', zh: '可复用的提示词' })}</span>
@@ -1406,7 +1458,7 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
   return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
-        {share.isPending && <Loader size="sm" />}
+        {share.isPending && <BrandLoading size={18} label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })} />}
         {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
         {href ? <>
           <Text size="sm">{accessDescription}</Text>
@@ -1414,14 +1466,14 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
             {t({ en: 'Open share link', zh: '打开分享链接' })}
           </Anchor>
           <Group justify="space-between" className={styles.shareActions}>
-            <Button color="red" variant="subtle" size="compact-sm" loading={change.isPending}
-              onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Button>
+            <SdkButton color="danger" variant="ghost" size="sm" loading={change.isPending}
+              onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</SdkButton>
             <Group gap="xs">
-              <Button variant="subtle" size="compact-sm" loading={replace.isPending}
-                onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</Button>
-              <Button size="compact-sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
+              <SdkButton color="secondary" variant="ghost" size="sm" loading={replace.isPending}
+                onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</SdkButton>
+              <SdkButton color="primary" size="sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
                 {copyLabel}
-              </Button>
+              </SdkButton>
             </Group>
           </Group>
         </> : share.data && <>
@@ -1437,9 +1489,9 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
             </Stack>
           </Radio.Group>
           <Group justify="flex-end" mt="xs" className={styles.shareActions}>
-            <Button size="compact-sm" loading={change.isPending} onClick={() => change.mutate(true)}>
+            <SdkButton color="primary" size="sm" loading={change.isPending} onClick={() => change.mutate(true)}>
               {t({ en: 'Create share link', zh: '创建分享链接' })}
-            </Button>
+            </SdkButton>
           </Group>
         </>}
       </Stack>

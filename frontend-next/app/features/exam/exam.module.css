@@ -8,7 +8,7 @@
 .intro {
   margin: 0;
   color: var(--sc-dimmed);
-  font-size: .9375rem;
+  font-size: var(--sc-font-size-ui);
   line-height: 1.6;
 }
 
@@ -27,7 +27,7 @@
 .sectionTitle {
   margin: 0;
   color: var(--sc-dimmed);
-  font-size: .8125rem;
+  font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-weight-medium);
   line-height: 1.45;
 }

@@ -1,9 +1,9 @@
 import {
-  ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
+  Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
   Stack, Text, TextInput, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
-import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { Button as SdkButton, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
@@ -13,18 +13,20 @@ import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
   conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
 } from '../features/chat/sessionQueries';
+import { readStudioArtifact } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
 import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, ExamsIcon, FileTextIcon, GearIcon,
   HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinFilledIcon, PinIcon, PluginsIcon, PlusIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SlidersIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
@@ -127,15 +129,15 @@ function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHead
   const t = useLanguage();
   if (showSlot) return <div className={styles.headerSlot} ref={setMobileHeaderSlot} />;
   if (account) {
-    return <ActionIcon component={Link} to="/" variant="subtle" color="gray"
+    return <ButtonLink as={Link} to="/" color="secondary" variant="ghost" size="md"
       className={styles.chromeButton} aria-label={t({ en: 'New chat', zh: '新对话' })}>
       <NewChatIcon size={20} />
-    </ActionIcon>;
+    </ButtonLink>;
   }
   if (pending) return null;
-  return <Button component={Link} to={signIn} size="compact-sm" radius="xl">
+  return <ButtonLink as={Link} to={signIn} color="primary" size="sm">
     {t({ en: 'Sign in', zh: '登录' })}
-  </Button>;
+  </ButtonLink>;
 }
 
 function WorkspaceNavigationShell({ mobile, drawerOpened, close, reduceMotion, navLabel, rail }: Readonly<{
@@ -407,33 +409,34 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
         <button type="button" className={styles.navLink}
           aria-label={t({ en: 'More', zh: '更多' })}
           data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-          <MoreAppsIcon size={18} /><span>{t({ en: 'More', zh: '更多' })}</span>
+          <MoreAppsIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
         </button>
       </Menu.Target>
       <Menu.Dropdown className={styles.sidebarMenu}>
         {menuNavigation.map(({ path, title, Icon }) => (
-          <Menu.Item key={path} component={Link} to={path} prefetch="intent" leftSection={<Icon size={17} />} onClick={onNavigate}
+          <Menu.Item key={path} component={Link} to={path} prefetch="intent" leftSection={<Icon size={16} />} onClick={onNavigate}
             aria-current={location.pathname.startsWith(path) ? 'page' : undefined}>
             {t(title)}
           </Menu.Item>
         ))}
         <Menu.Divider />
         <Menu.Item component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate}
-          leftSection={<GearIcon size={17} />}>{settings}</Menu.Item>
+          leftSection={<GearIcon size={16} />}>{settings}</Menu.Item>
       </Menu.Dropdown>
     </Menu>
   </>;
   const accountRows = <>
     {account === null && rowTip(signInLabel,
       <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
-        <SignInIcon size={18} /><span>{signInLabel}</span>
+        <SignInIcon size={20} /><span>{signInLabel}</span>
       </Link>)}
     <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
   </>;
   const settingsAction = (
     <ActionHint label={settings}>
-      <ActionIcon component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
-        className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
+      <ButtonLink as={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate}
+        color="secondary" variant="ghost" size="md"
+        className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ButtonLink>
     </ActionHint>
   );
   return (
@@ -449,7 +452,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             <Menu.Dropdown className={styles.sidebarMenu}>
               {phoneTabs.map(({ path, title, Icon }) => (
                 <Menu.Item key={path} component={Link} to={path} prefetch="intent" onClick={onNavigate}
-                  leftSection={<Icon size={17} />}>{t(title)}</Menu.Item>
+                  leftSection={<Icon size={16} />}>{t(title)}</Menu.Item>
               ))}
             </Menu.Dropdown>
           </Menu>
@@ -484,7 +487,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             </Link>)}
           {collapsed && rowTip(search,
             <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search} aria-keyshortcuts="Control+K Meta+K">
-              <SearchIcon size={18} /><span>{search}</span>
+              <SearchIcon size={20} /><span>{search}</span>
             </button>)}
           {directoryRows}
         </div>
@@ -492,11 +495,11 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       <div className={styles.navScroll}>
         {mobile && <div className={styles.phoneDirectory}>
           <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
-            <NewChatIcon /><span>{t({ en: 'New chat', zh: '新聊天' })}</span>
+            <NewChatIcon /><span>{t({ en: 'New chat', zh: '新对话' })}</span>
           </NavLink>
           <div className={styles.libraryRow}>
             <NavLink to="/library" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-              <CopyIcon /><span>{t(libraryNavigation.title)}</span>
+              <LibraryIcon /><span>{t(libraryNavigation.title)}</span>
             </NavLink>
             {account && <Link to="/library?create=1" onClick={onNavigate} className={styles.drawerAction}
               aria-label={t({ en: 'Create in library', zh: '新建资料' })}><PlusIcon size={16} /></Link>}
@@ -508,6 +511,8 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             <MoreAppsIcon /><span>{t({ en: 'More', zh: '更多' })}</span>
           </NavLink>
         </div>}
+        {!mobile && !collapsed && location.pathname.startsWith('/library/studio/') &&
+          <ActiveStudioDocument id={location.pathname.split('/')[3]} />}
         {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
         {mobile && account && <DrawerProjects user={account.id} close={onNavigate} />}
       </div>
@@ -519,6 +524,18 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       </div>
     </div>
   );
+}
+
+function ActiveStudioDocument({ id }: { id: string }) {
+  const t = useLanguage();
+  const { data } = useQuery({
+    queryKey: ['studio', id], queryFn: ({ signal }) => readStudioArtifact(id, signal), enabled: Boolean(id), staleTime: 30_000,
+  });
+  if (data?.type !== 'studio-slides') return null;
+  return <div className={styles.activeStudio} aria-current="page" title={data.title}>
+    <span>{data.title || t({ en: 'Untitled presentation', zh: '未命名演示文稿' })}</span>
+    <FileTextIcon size={15} />
+  </div>;
 }
 
 interface SearchHit {
@@ -800,7 +817,7 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
         ))}
         {archived.hasNextPage && <SdkButton color="secondary" variant="ghost"
           loading={archived.isFetchingNextPage} onClick={() => void archived.fetchNextPage()}>
-          {t({ en: 'Show more', zh: '加载更多' })}
+          {t({ en: 'Show more', zh: '显示更多' })}
         </SdkButton>}
       </Stack>
       <Modal opened={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} centered
@@ -897,7 +914,7 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
       <Link className={styles.drawerAction} to="/projects?create=1" onClick={close}
         aria-label={t({ en: 'Create project', zh: '创建项目' })}><PlusIcon size={16} /></Link>
     </div>
-    {projects.isPending && <div className="scSkeletonGroup" aria-busy="true"><span className="scSkeletonLine" /></div>}
+    {projects.isPending && <SkeletonGroup aria-busy="true"><Skeleton /></SkeletonGroup>}
     {projects.isError && <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
       {t({ en: 'Retry projects', zh: '重新加载项目' })}
     </UnstyledButton>}
@@ -954,7 +971,7 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       : names.get(key) || t({ en: 'Project', zh: '项目' });
   };
   const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort((left, right) => left.localeCompare(right));
-  const label = mobile ? t({ en: 'Recent', zh: '最近' }) : t({ en: 'Chats', zh: '聊天' });
+  const label = t({ en: 'Chats', zh: '聊天' });
   const flatList = mobile && !byProject;
   const moreLoaded = flatList && visible.length > recentLimit;
   return (
@@ -966,12 +983,12 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
             <SdkButton ref={filterButton} color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
               aria-label={filterLabel} aria-expanded={filterOpen} selected={filterOpen}
               onClick={filterOpen ? closeFilter : filter.open}>
-              <SearchIcon size={17} />
+              <SearchIcon size={18} />
             </SdkButton>
           </ActionHint>}
           <ConversationListOptions user={user} organization={organization} organize={organize} mobile={mobile} />
           {mobile && <Link to="/" onClick={close} className={styles.drawerAction}
-            aria-label={t({ en: 'Start new chat', zh: '发起新对话' })}><NewChatIcon size={16} /></Link>}
+            aria-label={t({ en: 'New chat', zh: '新对话' })}><NewChatIcon size={16} /></Link>}
         </Group>}
       </Group>
       {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
@@ -1011,19 +1028,26 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       {(tagFilter || needle) && !visible.length && (
         <Text size="xs" c="dimmed">{t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}</Text>
       )}
+      {/* A signed-in account with no history yet is an ordinary state, not a
+          blank column: say what belongs here instead of rendering nothing. */}
+      {user && !sessions.isPending && !sessions.error && !rows.length && !tagFilter && !needle && (
+        <Text size="xs" c="dimmed" mt={6} className={styles.recentEmpty}>
+          {t({ en: 'Your conversations will appear here.', zh: '你的对话会显示在这里。' })}
+        </Text>
+      )}
       {sessions.error && !rows.length ? (
-        <Button variant="subtle" color="gray" size="compact-sm" onClick={() => void sessions.refetch()}>
+        <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void sessions.refetch()}>
           {t({ en: 'Retry conversations', zh: '重新加载对话' })}
-        </Button>
+        </SdkButton>
       ) : (moreLoaded || sessions.hasNextPage) && (
-        <Button variant="subtle" color="gray" size="compact-sm" loading={sessions.isFetchingNextPage}
+        <SdkButton color="secondary" variant="ghost" size="sm" loading={sessions.isFetchingNextPage}
           className={mobile ? styles.showMore : undefined}
           onClick={() => {
             if (flatList) setRecentLimit((limit) => limit + 10);
             if (!moreLoaded) void sessions.fetchNextPage();
           }}>
-          {mobile ? t({ en: 'Show more', zh: '展开显示' }) : t({ en: 'More conversations', zh: '更多对话' })}
-        </Button>
+          {t({ en: 'Show more', zh: '显示更多' })}
+        </SdkButton>
       )}
     </nav>
   );
@@ -1359,7 +1383,7 @@ function AccountMenu({ account, close, settingsLinkState, mobile = false }: Read
           <Menu.Item leftSection={<SignOutIcon size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
             onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
         </>}
-        {logout.error && <Menu.Label c="red" role="alert">{logout.error.message}</Menu.Label>}
+        {logout.error && <Menu.Label className="scTextDanger" role="alert">{logout.error.message}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );

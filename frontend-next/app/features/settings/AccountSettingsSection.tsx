@@ -4,7 +4,6 @@ import {
   Badge,
   Center,
   Group,
-  Loader,
   Progress,
   SimpleGrid,
   Stack,
@@ -14,6 +13,7 @@ import {
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ActionHint } from '../../ui/ActionHint';
 import { AlertIcon, PencilIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
 import { PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
@@ -77,7 +77,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
           <Button type="submit" color="primary" size="sm" disabled={!canSave} loading={updateProfile.isPending}>
             {t({ en: 'Save', zh: '保存' })}
           </Button>
-          {updateProfile.isError && <Text role="alert" size="sm" c="red">
+          {updateProfile.isError && <Text role="alert" size="sm" className="scTextDanger">
             {readErrorMessage(updateProfile.error, t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }))}
           </Text>}
         </form>
@@ -187,7 +187,7 @@ export function AccountSettingsSection() {
     return (
       <Center py="xl">
         <Stack align="center" gap="xs">
-          <Loader size="sm" />
+          <Spinner />
           <Text size="sm" c="dimmed">
             {t({ en: 'Loading account', zh: '正在加载账户' })}
           </Text>

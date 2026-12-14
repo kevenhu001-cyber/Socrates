@@ -5,12 +5,13 @@ import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  Alert, Checkbox, FileButton, Group, Menu, Modal, Skeleton, Stack, Text, Textarea, TextInput, UnstyledButton,
+  Alert, Checkbox, FileButton, Group, Menu, Modal, Stack, Text, Textarea, TextInput, UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
@@ -171,7 +172,7 @@ function EntryMenu({
   onPreview,
   onRename,
   onShare,
-  onImportSlides,
+  onImportCopy,
   onDelete,
 }: {
   entry: LibraryEntry;
@@ -179,11 +180,11 @@ function EntryMenu({
   onPreview: () => void;
   onRename: () => void;
   onShare?: () => void;
-  onImportSlides?: () => void;
+  onImportCopy?: () => void;
   onDelete: () => void;
 }) {
   return (
-    <Menu position="bottom-end" withinPortal>
+    <Menu position="bottom-end" offset={8} withinPortal>
       <Menu.Target>
         <IconButton compact
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
@@ -191,15 +192,20 @@ function EntryMenu({
           <EllipsisIcon size={18} />
         </IconButton>
       </Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={styles.entryMenu}>
         <Menu.Item leftSection={isStudioType(entry.kind) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />} onClick={onPreview}>
           {isStudioType(entry.kind) ? t({ en: 'Edit', zh: '编辑' }) : t({ en: 'Preview', zh: '预览' })}
         </Menu.Item>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        {onImportSlides && <Menu.Item leftSection={<FilePresentationIcon size={16} />} onClick={onImportSlides}>
-          {t({ en: 'Import text as editable slides', zh: '导入文字为可编辑幻灯片' })}
+        {onImportCopy && <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onImportCopy}>
+          {fileExtension(entry.name) === 'pptx' ? <>
+            {t({ en: 'Import editable PPTX copy', zh: '导入可编辑 PPTX 副本' })}
+            <Text component="span" display="block" size="xs" c="dimmed">
+              {t({ en: 'Text, pictures and notes. Layout may differ.', zh: '保留文字、图片和备注，部分版式可能不同。' })}
+            </Text>
+          </> : t({ en: 'Create editable text copy', zh: '创建可编辑文字副本' })}
         </Menu.Item>}
         {onShare ? (
           <Menu.Item leftSection={<ShareIcon size={16} />} onClick={onShare}>
@@ -225,12 +231,12 @@ function EntryMenu({
 }
 
 function FileRowsSkeleton({ label, view, count = 4, append = false }: { label: string; view: ViewMode; count?: number; append?: boolean }) {
-  return <div className={`scSkeletonGroup ${styles.skeleton}`} data-view={view} data-append={append || undefined} role="status" aria-label={label}>
+  return <SkeletonGroup className={styles.skeleton} data-view={view} data-append={append || undefined} role="status" aria-label={label}>
     {Array.from({ length: count }, (_, i) => <div key={i} className={styles.placeholder} aria-hidden>
       <Skeleton className={styles.placeholderMark} />
-      <span><Skeleton width="min(14rem, 65%)" height={12} /><Skeleton width={76} height={9} /></span>
+      <span><Skeleton style={{ width: 'min(14rem, 65%)', height: 12 }} /><Skeleton style={{ width: 76, height: 9 }} /></span>
     </div>)}
-  </div>;
+  </SkeletonGroup>;
 }
 
 function EntryIcon({ entry }: { entry: LibraryEntry }) {
@@ -291,18 +297,24 @@ export default function LibraryPage() {
     },
   });
 
-  const importSlides = useMutation({
+  const importCopy = useMutation({
     mutationFn: async (entry: LibraryEntry) => {
-      const { importPptxTextCopy } = await import('./studio/importPptx');
-      return createStudioDocument(await importPptxTextCopy(entry, t));
+      if (fileExtension(entry.name) !== 'pptx') {
+        const { importWriting } = await import('./studio/importWriting');
+        return { artifact: await createStudioDocument(await importWriting(entry, t)), notice: undefined };
+      }
+      const { importPptxCopy } = await import('./studio/importPptx');
+      const { presentation, notice } = await importPptxCopy(entry, t);
+      return { artifact: await createStudioDocument(presentation), notice };
     },
-    onSuccess: (artifact) => {
+    onSuccess: ({ artifact, notice }) => {
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
+      if (notice) toast({ message: notice });
       void navigate(studioPath(artifact.id));
     },
   });
-  const isStudioPending = createProject.isPending || importSlides.isPending;
-  const projectError = createProject.error || importSlides.error;
+  const isStudioPending = createProject.isPending || importCopy.isPending;
+  const projectError = createProject.error || importCopy.error;
 
   function openEntry(entry: LibraryEntry) {
     if (entry.source === 'artifact' && isStudioType(entry.kind)) void navigate(studioPath(entry.id));
@@ -311,7 +323,7 @@ export default function LibraryPage() {
 
   function startTemplate(template: StudioTemplate) {
     setBrowseOpen(false);
-    importSlides.reset();
+    importCopy.reset();
     createProject.mutate(template.create());
   }
 
@@ -509,6 +521,13 @@ export default function LibraryPage() {
                   <Menu.Item {...fileProps} leftSection={<UploadIcon size={18} />}>
                     {t({ en: 'Upload files', zh: '上传文件' })}
                   </Menu.Item>
+                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
+                    kind: 'writing', format: 'word', title: t({ en: 'Untitled document', zh: '未命名文档' }),
+                    body: '', content: { type: 'doc', content: [{ type: 'paragraph' }] },
+                  })}>{t({ en: 'Word document', zh: 'Word 文档' })}</Menu.Item>
+                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
+                    kind: 'writing', title: t({ en: 'Untitled note', zh: '未命名笔记' }), body: '',
+                  })}>{t({ en: 'Markdown note', zh: 'Markdown 笔记' })}</Menu.Item>
                   <Menu.Item leftSection={<FileTextIcon size={18} />}
                     onClick={() => editTemplate({ title: '', body: '', ext: 'md' })}>
                     {t({ en: 'New document', zh: '新建文档' })}
@@ -537,15 +556,16 @@ export default function LibraryPage() {
         <div className={`${directory.phoneSheet} ${styles.body}`}>
           {studioError}
           <div className={styles.toolbar}>
-            <Menu position="bottom-start" withinPortal>
+            <Menu position="bottom-start" width={144} offset={8} withinPortal>
               <Menu.Target>
                 <UnstyledButton className={styles.scope}>
                   {t(SCOPES.find((item) => item.value === scope)!)}<ChevronDownIcon size={13} />
                 </UnstyledButton>
               </Menu.Target>
-              <Menu.Dropdown>
+              <Menu.Dropdown className={styles.scopeMenu}>
                 {SCOPES.map((item) => (
-                  <Menu.Item key={item.value} onClick={() => setScope(item.value)}
+                  <Menu.Item key={item.value} data-current-scope={scope === item.value || undefined}
+                    onClick={() => setScope(item.value)}
                     rightSection={scope === item.value && <CheckIcon size={16} />}>
                     {t(item)}
                   </Menu.Item>
@@ -721,8 +741,8 @@ export default function LibraryPage() {
                         <EntryMenu entry={entry} t={t} onPreview={() => openEntry(entry)}
                           onRename={() => openRename(entry)}
                           onShare={entry.source === 'artifact' && !isStudioType(entry.kind) ? () => setShareTarget(entry) : undefined}
-                          onImportSlides={!isStudioPending && entry.source === 'file' && fileExtension(entry.name) === 'pptx'
-                            ? () => { createProject.reset(); importSlides.mutate(entry); } : undefined}
+                          onImportCopy={!isStudioPending && entry.source === 'file' && ['pptx', 'docx', 'md', 'markdown'].includes(fileExtension(entry.name))
+                            ? () => { createProject.reset(); importCopy.mutate(entry); } : undefined}
                           onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }} />
                       </td>
                     </tr>

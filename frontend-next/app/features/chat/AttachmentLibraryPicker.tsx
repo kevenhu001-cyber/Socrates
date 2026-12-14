@@ -1,4 +1,4 @@
-import { Alert, Group, Loader, Modal, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Group, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { SearchIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import type { FilesResponse, LibraryEntry } from '../library/types';
 import { entryTypeLabel, formatBytes, libraryEntryIcon } from '../library/utils';
 import type { StoredAttachment } from './messages';
@@ -54,7 +55,7 @@ export function AttachmentLibraryPicker({ opened, onClose, userId, onAdd }: Pick
         placeholder={t({ en: 'Search files', zh: '搜索文件' })} />
       {addFailed && <Alert color="red" role="alert">{t({ en: 'Could not add this file. Try again.', zh: '未能添加此文件，请重试。' })}</Alert>}
       <div className={styles.results} aria-busy={loading || results.isFetchingNextPage}>
-        {loading && <Group justify="center" p="sm"><Loader size="sm" aria-label={t({ en: 'Loading files', zh: '正在加载文件' })} /></Group>}
+        {loading && <Group justify="center" p="sm"><Spinner label={t({ en: 'Loading files', zh: '正在加载文件' })} /></Group>}
         {searchError && <Alert color="red" role="alert">
           {t({ en: 'Could not load files.', zh: '无法加载文件。' })}{' '}
           <Button size="xs" variant="ghost" color="secondary" onClick={() => void

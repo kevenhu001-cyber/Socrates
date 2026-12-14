@@ -32,7 +32,7 @@ export function parseXml(markup: string): Document {
   return doc;
 }
 
-function childrenByLocal(node: Element | Document, local: string): Element[] {
+export function childrenByLocal(node: Element | Document, local: string): Element[] {
   const out: Element[] = [];
   for (let child = node.firstElementChild; child; child = child.nextElementSibling) {
     if (child.localName === local) out.push(child);
@@ -40,11 +40,11 @@ function childrenByLocal(node: Element | Document, local: string): Element[] {
   return out;
 }
 
-function firstChildByLocal(node: Element | Document, local: string): Element | null {
+export function firstChildByLocal(node: Element | Document, local: string): Element | null {
   return childrenByLocal(node, local)[0] ?? null;
 }
 
-function descendantsByLocal(node: Element | Document, local: string): Element[] {
+export function descendantsByLocal(node: Element | Document, local: string): Element[] {
   return Array.from(node.getElementsByTagName('*')).filter((el) => el.localName === local);
 }
 
@@ -204,7 +204,7 @@ export interface PptxDocument {
   slides: PptxSlide[];
 }
 
-interface EmuBox {
+export interface EmuBox {
   x: number;
   y: number;
   w: number;
@@ -217,7 +217,7 @@ function numberAttr(node: Element | null, name: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-function xfrmOf(shapeEl: Element): EmuBox | null {
+export function xfrmOf(shapeEl: Element): EmuBox | null {
   /* Shapes keep their transform in p:spPr/p:grpSpPr; a graphicFrame (table)
      carries p:xfrm directly on the frame element. */
   const spPr = firstChildByLocal(shapeEl, 'spPr') ?? firstChildByLocal(shapeEl, 'grpSpPr');

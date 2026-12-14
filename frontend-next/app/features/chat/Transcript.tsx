@@ -1,10 +1,10 @@
 import {
   ActionBarPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
-  ThreadPrimitive, useAuiState, type ToolCallMessagePartProps,
+  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ThreadMessage, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { ActionHint } from '../../ui/ActionHint';
@@ -12,7 +12,7 @@ import { api } from '../../lib/api';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, GlobeIcon,
+  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, GlobeIcon,
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
   WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, type UiIcon,
 } from '../../ui/icons';
@@ -22,6 +22,7 @@ import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
+import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
 import { isStaticDrawing } from './drawingPreview';
@@ -30,13 +31,17 @@ import { stripCitationMarkers } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
-import { isSearchTool, messageId, toolId, type StoredMessage } from './messages';
+import { isSearchTool, messageId, toolId, type StoredMessage, type TurnObservationPart } from './messages';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import fileStyles from './transcriptFiles.module.css';
 import { FindInConversation } from './FindInConversation';
+import { Trace, TraceChevron, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
+  TraceDescription, TraceIcon, TraceLine, TraceTitle, type TraceLineStatus } from '../../ui/ai/Trace';
+import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
+import activityStyles from './turnActivity.module.css';
 import { MessageActionsContext, emptyToolRecords, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from './mathHint';
@@ -56,6 +61,7 @@ const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const WritingCard = lazy(() => import('./WritingCard'));
 const RichBlock = lazy(() => import('./RichBlock'));
+const CodeBlock = lazy(() => import('../../ui/ai/CodeBlock'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -78,52 +84,84 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
      markup; split it into prose + native learning cards. */
   if (role === 'assistant' && hasScaffoldMarkup(text)) {
-    return <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}>
+    return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
       <ScaffoldText text={text} />
     </Suspense>;
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
-  return <Suspense fallback={<span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />}>
+  return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
     <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
   </Suspense>;
 }
 
-function Reasoning({ text }: Readonly<{ text: string }>) {
-  const t = useLanguage();
-  const thinking = useAuiState((state) => state.message.status?.type === 'running'
-    && !state.message.content.some((part) => part.type === 'tool-call' || (part.type === 'text' && part.text.trim())));
-  const finished = useAuiState((state) => state.message.status?.type === 'complete');
-  const seconds = useAuiState((state) => state.message.metadata.custom?.reasoningDurationSec);
-  const settledSeconds = typeof seconds === 'number' && Number.isFinite(seconds)
-    ? Math.max(1, Math.round(seconds)) : 0;
-  const [expanded, setExpanded] = useState(false);
-  const wasThinking = useRef(false);
-  const [completed, setCompleted] = useState(false);
-  useEffect(() => {
-    if (thinking) wasThinking.current = true;
-    else if (wasThinking.current && finished) setCompleted(true);
-  }, [finished, thinking]);
-  let label = t({ en: 'Thoughts', zh: '思考' });
-  if (thinking) label = t({ en: 'Thinking', zh: '正在思考' });
-  else if (settledSeconds) {
-    const minutes = Math.floor(settledSeconds / 60);
-    const time = minutes ? `${minutes}m ${settledSeconds % 60}s` : `${settledSeconds}s`;
-    label = t({ en: `Thought for ${time}`, zh: `思考了 ${time}` });
-  }
-  return <>
-    <details className={styles.activity} onToggle={(event) => setExpanded(event.currentTarget.open)} data-running={thinking || undefined}>
-      <summary className={styles.activityToggle}>
-        <span className={styles.toolLabel}>{label}</span>
-        <ChevronRightIcon size={13} className={styles.chevron} aria-hidden />
-      </summary>
-      <div className={styles.activityBody}><div className={styles.reasoningBody}>
-        {expanded && <Suspense fallback={<span className={`scSkeletonLine ${styles.proseSkeleton}`} />}><RichBlock text={text} /></Suspense>}
-      </div></div>
-    </details>
-    <VisuallyHidden aria-live="polite">
-      {completed ? t({ en: 'Thinking finished', zh: '思考完成' }) : ''}
-    </VisuallyHidden>
+type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
+
+const ActivityVisibility = createContext<{ latest?: string; sourceOnlySearch?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
+
+/** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
+function lineStatus(state: ActivityState): TraceLineStatus | undefined {
+  if (state === 'running') return 'running';
+  if (state === 'error') return 'error';
+  return state === 'unreturned' ? 'pending' : undefined;
+}
+
+/** The same Trace line for a status, a summary and a tool. Only real details
+ * add a trigger, so unfinished work doesn't expose an empty disclosure. */
+function ActivityRow({ id, state = 'done', icon, title, target, status, detail, openWhenLatest = false }: Readonly<{
+  id?: string;
+  state?: ActivityState;
+  icon: ReactNode;
+  title: string;
+  target?: string;
+  status?: string;
+  detail?: ReactNode;
+  openWhenLatest?: boolean;
+}>) {
+  const { latest, showHistory, running } = useContext(ActivityVisibility);
+  const visible = !id || showHistory || latest === id;
+  const line = <>
+    <TraceIcon>{icon}</TraceIcon>
+    <TraceTitle className={activityStyles.title}>{title}
+      {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
+    </TraceTitle>
+    {status && <TraceDescription>{status}</TraceDescription>}
   </>;
+  const row = <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
+    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
+      <TraceCollapsibleTrigger>
+        <TraceLine status={lineStatus(state)}>{line}</TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent className={activityStyles.details}>
+        <div className={activityStyles.detailFlow}>{detail}</div>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
+      : <TraceLine status={lineStatus(state)}>{line}</TraceLine>}
+  </Trace>;
+  return id ? <div className={activityStyles.reveal} data-visible={visible}
+    aria-hidden={!visible || undefined} inert={!visible}>
+    <div className={activityStyles.revealInner}>{row}</div>
+  </div> : row;
+}
+
+function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPart['data']>>) {
+  const t = useLanguage();
+  const { phase, durationMs, summary, kind } = data;
+  const state = phase === 'failed' ? 'error' : phase === 'stopped' || phase === 'running' ? phase : 'done';
+  let label: string;
+  if (kind === 'synthesis') {
+    label = state === 'running' ? t({ en: 'Preparing the response', zh: '正在整理回复' })
+      : t({ en: 'Preparing the response', zh: '整理回复' });
+  } else {
+    label = state === 'running' ? t({ en: 'Thinking', zh: '正在思考' }) : t({ en: 'Thoughts', zh: '思考' });
+    const duration = elapsedLabel(durationMs, t);
+    if (state === 'done' && duration) label = t({ en: `Thought for ${duration}`, zh: `思考了 ${duration}` });
+  }
+  return <ActivityRow id={id} state={state} title={label} openWhenLatest
+    icon={<BulbIcon size={16} className={state === 'running' ? styles.toolGlyphRunning : undefined} aria-hidden />}
+    status={state === 'running' || state === 'done' ? undefined : toolCaption(state, t)}
+    detail={summary && <div className={styles.reasoningBody}>
+      <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}><RichBlock text={summary} /></Suspense>
+    </div>} />;
 }
 
 const toolNames = {
@@ -229,10 +267,12 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedSource[]; showTitles?: boolean }>) {
+function SourceList({ sources, showTitles = false, activity = false }: Readonly<{
+  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean;
+}>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
-  return <ul className={styles.sourceList}>
+  return <ul className={activity ? activityStyles.sourceList : styles.sourceList}>
     {sources.map((source) => {
       const fullLabel = `${source.title} — ${source.host}`;
       const repeatedHost = (counts.get(source.host) ?? 0) > 1;
@@ -240,9 +280,9 @@ function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedS
         <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
           title={fullLabel} aria-label={fullLabel}>
           <SiteMark source={source} />
-          <span className={styles.sourceCopy}>
+          <span className={activity ? activityStyles.sourceCopy : styles.sourceCopy}>
             <span className={styles.sourceHost}>{source.host}</span>
-            {(showTitles || repeatedHost) && <span className={styles.sourceTitle}>{source.title}</span>}
+            {(showTitles || repeatedHost) && <span className={activity ? activityStyles.sourceTitle : styles.sourceTitle}>{source.title}</span>}
           </span>
         </a>
       </li>;
@@ -258,15 +298,8 @@ function ResponseSources() {
   const pages = uniquePages(parts.flatMap((part) => part.type === 'tool-call'
     && !part.isError && isSearchTool(part.toolName) ? searchSources(part.result) : []));
   if (!pages.length) return null;
-  return <details className={styles.responseSources}>
-    <summary>
-      <GlobeIcon size={16} />
-      {t({ en: 'Search sources', zh: '检索来源' })}
-      <span>{pages.length}</span>
-      <ChevronDownIcon size={14} />
-    </summary>
-    <SourceList sources={pages} showTitles />
-  </details>;
+  return <ActivityRow title={t({ en: 'Search sources', zh: '检索来源' })} icon={<GlobeIcon size={16} aria-hidden />}
+    status={String(pages.length)} detail={<SourceList sources={pages} showTitles />} />;
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -294,56 +327,47 @@ function ToolCardSkeleton({ label, chart = false, compact = false, waiting = fal
 }>) {
   return <output data-typesetting={!waiting || undefined} className={styles.toolSkeleton} data-compact={compact || undefined} aria-label={label}>
     <VisuallyHidden>{label}</VisuallyHidden>
-    <span className={`scSkeletonLine ${styles.toolSkeletonTitle}`} aria-hidden />
-    {chart ? <span className={`scSkeletonLine ${styles.toolSkeletonStage}`} aria-hidden /> : null}
-    <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="86" aria-hidden />
-    {!compact && <span className={`scSkeletonLine ${styles.toolSkeletonLine}`} data-width="64" aria-hidden />}
+    <Skeleton className={styles.toolSkeletonTitle} aria-hidden />
+    {chart ? <Skeleton className={styles.toolSkeletonStage} aria-hidden /> : null}
+    <Skeleton className={styles.toolSkeletonLine} data-width="86" aria-hidden />
+    {!compact && <Skeleton className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
   </output>;
 }
 
-// Only model-provided public summaries belong in the timeline.
-type PublicStep = { notes: string[]; startedAt?: number; endedAt?: number; durationMs?: number };
-const StepContext = createContext(new Map<string, PublicStep>());
+type ToolTrace = { phase?: string; startedAt?: number; endedAt?: number; durationMs?: number };
+const ToolTraceContext = createContext(new Map<string, ToolTrace>());
+const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
+const toolActivityId = (toolCallId: string) => 'activity:tool:' + toolCallId;
 
-function collectPublicSteps(message: StoredMessage, steps: Map<string, PublicStep>) {
-  // Replayed tool records can retain their timing even without a full timeline.
-  for (const call of message.toolCalls ?? []) {
-    if (call && typeof call === 'object' && 'durationMs' in call && typeof call.durationMs === 'number') {
-      steps.set(JSON.stringify([messageId(message), toolId(call)]), { notes: [], durationMs: call.durationMs });
-    }
-  }
-  let pending: string[] = [];
-  for (const entry of message.turnRuntime?.activities ?? []) {
-    if (entry.kind === 'reasoning_summary' && entry.text?.trim()) pending.push(entry.text.trim());
-    if (entry.kind === 'tool' && entry.toolCallId) {
-      const { startedAt, endedAt } = entry;
-      const key = JSON.stringify([messageId(message), entry.toolCallId]);
-      const durationMs = startedAt != null && endedAt != null && endedAt > startedAt
-        ? endedAt - startedAt : steps.get(key)?.durationMs;
-      steps.set(key, { notes: pending, startedAt, endedAt, durationMs });
-      pending = [];
-    }
-  }
-  if (pending.length && message.state === 'working') steps.set(messageId(message), { notes: pending });
-}
-
-function publicSteps(messages?: StoredMessage[]) {
-  const steps = new Map<string, PublicStep>();
+function toolTraceIndex(messages?: StoredMessage[]) {
+  const steps = new Map<string, ToolTrace>();
   for (const message of messages ?? []) {
-    if (message.role === 'assistant') collectPublicSteps(message, steps);
+    if (message.role !== 'assistant') continue;
+    const id = messageId(message);
+    for (const call of message.toolCalls ?? []) {
+      const record = inputOf(call);
+      if (!record) continue;
+      const phase = record.status === 'cancelled' || record.status === 'stopped' ? 'stopped' : undefined;
+      const durationMs = typeof record.durationMs === 'number' ? record.durationMs : undefined;
+      if (phase || durationMs != null) steps.set(stepKey(id, toolId(call)), { phase, durationMs });
+    }
+    for (const entry of message.turnRuntime?.activities ?? []) {
+      if (entry.kind !== 'tool' || !entry.toolCallId) continue;
+      const { startedAt, endedAt } = entry;
+      const key = stepKey(id, entry.toolCallId);
+      const previous = steps.get(key);
+      const durationMs = startedAt != null && endedAt != null && endedAt > startedAt
+        ? endedAt - startedAt : previous?.durationMs;
+      steps.set(key, { phase: previous?.phase ?? entry.phase, startedAt, endedAt, durationMs });
+    }
   }
   return steps;
 }
 
-function StepNotes({ step, running }: Readonly<{ step: string; running?: boolean }>) {
-  const notes = useContext(StepContext).get(step)?.notes;
-  if (!notes?.length) return null;
-  const visible = running ? notes.slice(-1) : notes;
-  return <div className={styles.stepNotes} data-running={running}>{visible.map((note, i) => <p key={i}>{note}</p>)}</div>;
-}
-
 function Tool(props: ToolCallMessagePartProps) {
-  if (isSearchTool(props.toolName)) return <SearchActivity toolCallId={props.toolCallId} />;
+  const kind = webActivityKind(props.toolName);
+  if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
+  if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
   return <ToolRow {...props} />;
 }
 
@@ -365,18 +389,18 @@ function toolVisualization({ nodes, isError, visualTool, toolRecords, toolCallId
   return visualizationOf(input);
 }
 
-function toolTitle({ knowledgeMapUpdate, isError, running, descriptiveName, toolName, t }: Readonly<{
-  knowledgeMapUpdate: boolean;
-  isError: boolean | undefined;
-  running: boolean;
+function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
+  state: ActivityState;
   descriptiveName: { en: string; zh: string } | undefined;
   toolName: string;
   t: Translate;
 }>) {
-  if (knowledgeMapUpdate) {
-    if (isError) return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
-    if (running) return t({ en: 'Updating knowledge network', zh: '正在更新知识网络' });
-    return t({ en: 'Knowledge network updated', zh: '知识网络已更新' });
+  if (toolName === 'update_knowledge_map') {
+    if (state === 'error') return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
+    if (state === 'stopped') return t({ en: 'Knowledge network update stopped', zh: '已停止更新知识网络' });
+    if (state === 'running') return t({ en: 'Updating knowledge network', zh: '正在更新知识网络' });
+    if (state === 'done') return t({ en: 'Knowledge network updated', zh: '知识网络已更新' });
+    return t({ en: 'Knowledge network update', zh: '更新知识网络' });
   }
   if (descriptiveName) return t(descriptiveName);
   return toolLabel(toolName);
@@ -392,33 +416,33 @@ function glyphForTool(toolName: string, web: boolean, visualTool: boolean): UiIc
   return WrenchIcon;
 }
 
-function toolCaption(isError: boolean | undefined, stopped: boolean, t: Translate) {
-  if (isError) return t({ en: 'Failed', zh: '失败' });
-  if (stopped) return t({ en: 'Stopped', zh: '已停止' });
+function toolCaption(state: ActivityState, t: Translate) {
+  if (state === 'error') return t({ en: 'Failed', zh: '失败' });
+  if (state === 'stopped') return t({ en: 'Stopped', zh: '已停止' });
+  if (state === 'unreturned') return t({ en: 'No result', zh: '未返回结果' });
+  if (state === 'running') return t({ en: 'Running', zh: '执行中' });
   return '';
 }
 
-function rawToolOutput({ nodes, visualization, execution, showDetails, result }: Readonly<{
-  nodes: unknown[] | undefined;
-  visualization: unknown;
-  execution: ExecutionResult | undefined;
-  showDetails: boolean;
-  result: unknown;
-}>) {
-  if (nodes || visualization || execution || !showDetails || result == null) return '';
-  if (typeof result === 'string') return result;
-  return JSON.stringify(result, null, 2);
+function toolState(result: unknown, isError: boolean | undefined, step: ToolTrace | undefined,
+  turn?: { type: string; reason?: string }): ActivityState {
+  if (step?.phase === 'stopped') return 'stopped';
+  if (isError || step?.phase === 'failed') return 'error';
+  if (result !== undefined || step?.phase === 'done') return 'done';
+  if (turn?.type === 'running') return 'running';
+  if (turn?.type === 'incomplete') return turn.reason === 'cancelled' ? 'stopped' : 'unreturned';
+  return 'unreturned';
 }
 
 function elapsedLabel(ms: number | undefined, t: Translate) {
-  if (!ms || ms < 0) return '';
+  if (!ms || ms < 1000) return '';
   const time = formatDurationMs(ms);
   return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
 }
 
 // Adjacent requests may run concurrently. Show their wall-clock span, not a
 // sum or the duration of the entire answer. No complete ranges, no estimate.
-function searchDuration(steps: (PublicStep | undefined)[]) {
+function searchDuration(steps: (ToolTrace | undefined)[]) {
   if (steps.length === 1) return steps[0]?.durationMs;
   let start = Infinity;
   let end = -Infinity;
@@ -430,70 +454,116 @@ function searchDuration(steps: (PublicStep | undefined)[]) {
   return end - start;
 }
 
-function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
-  const t = useLanguage();
-  const steps = useContext(StepContext);
-  const { id, content, status } = useAuiState((state) => state.message);
-  const [expanded, setExpanded] = useState(false);
+function webActivityKind(name: string) {
+  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
+}
 
-  // Keep the first disclosure mounted as the run grows. Text, figures and
-  // other tools always break a run, preserving the order of the answer.
+function webRun(content: ThreadMessage['content'], toolCallId: string, kind: 'search' | 'read') {
   const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
   const previous = content[first - 1];
-  if (first < 0 || (previous?.type === 'tool-call' && isSearchTool(previous.toolName))) return null;
-  const searches = [];
+  if (first < 0 || (previous?.type === 'tool-call' && webActivityKind(previous.toolName) === kind)) return [];
+  const calls = [];
   for (let i = first; i < content.length; i++) {
     const part = content[i];
-    if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) break;
-    const step = JSON.stringify([id, part.toolCallId]);
+    if (part.type !== 'tool-call' || webActivityKind(part.toolName) !== kind) break;
+    calls.push(part);
+  }
+  return calls;
+}
+
+/** Web errors are inputs to recovery, not conversation history. A user-requested stop is not an error. */
+function visibleWebState(state: ActivityState) {
+  return state === 'done' || state === 'running' || state === 'stopped';
+}
+
+function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+  const t = useLanguage();
+  const steps = useContext(ToolTraceContext);
+  const { id, content, status } = useAuiState((state) => state.message);
+  const { sourceOnlySearch, showHistory } = useContext(ActivityVisibility);
+
+  if (toolCallId === sourceOnlySearch) return null;
+  const run = webRun(content, toolCallId, 'search');
+  if (!run.length) return null;
+  const searches = run.map((part) => {
+    const timing = steps.get(stepKey(id, part.toolCallId));
     const input = inputOf(part.args);
-    searches.push({
-      step, timing: steps.get(step), sources: searchSources(part.result),
+    return {
+      id: part.toolCallId, timing, sources: searchSources(part.result),
       query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
         || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
-      running: toolIsRunning(part.result, part.isError, status?.type),
-      stopped: toolStopped(part.result, part.isError, status?.type),
-      failed: part.isError,
-      error: part.isError && typeof part.result === 'string' ? part.result : '',
-    });
-  }
-  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
-  const pending = searches.filter((search) => search.running).length;
-  const failed = searches.some((search) => search.failed);
-  const stopped = searches.some((search) => search.stopped);
-  const count = sites.length;
-  let title = t({ en: 'Search finished', zh: '搜索完成' });
-  let caption = elapsedLabel(searchDuration(searches.map((search) => search.timing)), t);
-  if (pending) {
-    title = t({ en: 'Searching the web', zh: '正在搜索网页' });
-    caption = searches.length > 1 ? (searches.length - pending) + '/' + searches.length : '';
-  } else if (count) {
-    title = t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` });
-    if (failed || stopped) caption = t({ en: 'Partial results', zh: '部分结果' });
-  } else if (failed) title = t({ en: 'Search failed', zh: '搜索失败' });
-  else if (stopped) title = t({ en: 'Search stopped', zh: '搜索已停止' });
+      state: toolState(part.result, part.isError, timing, status),
+    };
+  }).filter(({ state }) => visibleWebState(state));
+  if (!searches.length) return null;
 
-  return <details className={styles.activity} data-running={pending > 0 || undefined} data-error={(!pending && failed) || undefined}
-    onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <ToolSummary isError={failed && !count && !pending} running={pending > 0} sites={sites} Glyph={GlobeIcon}
-      title={title} caption={caption} />
-    {expanded && <div className={styles.activityBody}>
-      {searches.map((search) => <div key={search.step} className={styles.searchStep}>
-        <StepNotes step={search.step} />
-        <div className={styles.searchQuery}>
-          <span>{search.query}</span>
-          {searches.length > 1 && <span className={styles.toolStatus}>{elapsedLabel(search.timing?.durationMs, t)}</span>}
-        </div>
-        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles />}
-        {search.running && <ToolCardSkeleton waiting compact label={title} />}
-        {(search.failed || search.stopped) && <Text size="sm" className={search.failed ? styles.searchError : undefined}>
-          {search.error || toolCaption(search.failed, search.stopped, t)}
-        </Text>}
-        {!search.running && !search.failed && !search.stopped && !search.sources.length
-          && <Text size="sm" c="dimmed">{t({ en: 'No source links available.', zh: '暂无可查看的来源。' })}</Text>}
-      </div>)}
-    </div>}
-  </details>;
+  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
+  const pending = searches.some(({ state }) => state === 'running');
+  const stopped = !pending && searches.every(({ state }) => state === 'stopped');
+  const state = pending ? 'running' : stopped ? 'stopped' : 'done';
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sites.length;
+  const title = compactLive || pending ? t({ en: 'Web search', zh: '搜索网页' })
+    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
+    : count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+    : t({ en: 'Search finished', zh: '搜索完成' });
+  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title}
+    status={!compactLive && state === 'done' ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t) : undefined}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={!stopped && <Trace>{searches.filter((search) => search.state !== 'stopped').map((search) =>
+      <div key={search.id} className={styles.searchStep}>
+        <TraceLine status={search.state === 'running' ? 'running' : undefined}>
+          <TraceTitle>{search.query}</TraceTitle>
+        </TraceLine>
+        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles activity />}
+      </div>)}</Trace>} />;
+}
+
+function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+  const t = useLanguage();
+  const { id, content, status } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const { showHistory } = useContext(ActivityVisibility);
+  const run = webRun(content, toolCallId, 'read');
+  if (!run.length) return null;
+
+  const pages = new Map<string, LinkedSource>();
+  const visibleStates: ActivityState[] = [];
+  for (const part of run) {
+    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
+    const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
+    if (!visibleWebState(state)) continue;
+    visibleStates.push(state);
+    if (state !== 'done') continue;
+    const input = inputOf(part.args);
+    const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+    const metadata = Array.isArray(record?.pages) && record.pages.length
+      ? record.pages.map(inputOf)
+      : typeof record?.url === 'string' && state === 'done'
+        ? [record] : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
+    for (const page of metadata) {
+      // Reuse the search source projection for safe links and theme-aware favicons.
+      const [source] = searchSources(page && page.ok !== false ? [page] : []);
+      if (!source) continue;
+      const key = new URL(source.url);
+      key.hash = '';
+      pages.set(key.href, source);
+    }
+  }
+  if (!visibleStates.length) return null;
+  const sources = [...pages.values()];
+  const pending = visibleStates.includes('running');
+  const stopped = !pending && visibleStates.every((state) => state === 'stopped');
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sources.length;
+  const title = compactLive || pending ? t({ en: 'Read pages', zh: '阅读网页' })
+    : stopped ? t({ en: 'Reading stopped', zh: '已停止阅读' })
+    : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
+    : t({ en: 'Read pages', zh: '阅读网页' });
+  return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -529,52 +599,25 @@ function ToolDrawing({ input, visualization, running }: Readonly<{
   </Suspense>;
 }
 
-function ToolSummaryIcon({ isError, running, sites, markUrl, Glyph }: Readonly<{
+function ToolSummaryIcon({ isError, running, markUrl, Glyph }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
-  sites?: LinkedSource[];
   markUrl?: string;
   Glyph: UiIcon;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (!running && sites?.length) {
-    return <span className={styles.siteStack}>{sites.slice(0, 3).map((site) => <SiteMark key={site.host} source={site} />)}</span>;
-  }
   if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
   return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
 
-function ToolSummary({ isError, running, sites, markUrl, Glyph, title, target, caption }: Readonly<{
-  isError: boolean | undefined;
-  running: boolean;
-  sites?: LinkedSource[];
-  markUrl?: string;
-  Glyph: UiIcon;
-  title: string;
-  target?: string;
-  caption: string;
-}>) {
-  return <summary className={styles.activityToggle} aria-live="polite" aria-atomic="true">
-    <ToolSummaryIcon isError={isError} running={running} sites={sites} markUrl={markUrl} Glyph={Glyph} />
-    <span className={styles.toolLabel}>
-      {title}
-      {target && <span title={target} className={styles.toolTarget}>{target}</span>}
-    </span>
-    {caption && <span className={styles.toolStatus}>{caption}</span>}
-    <ChevronRightIcon size={14} className={styles.chevron} aria-hidden />
-  </summary>;
-}
-
-function KnowledgeMapNote({ isError, stopped, running }: Readonly<{
-  isError: boolean | undefined;
-  stopped: boolean;
-  running: boolean;
-}>) {
+function KnowledgeMapNote({ state }: Readonly<{ state: ActivityState }>) {
   const t = useLanguage();
   let text: string;
-  if (isError || stopped) {
+  if (state === 'error' || state === 'stopped') {
     text = t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' });
-  } else if (running) {
+  } else if (state === 'unreturned') {
+    text = t({ en: 'No update was confirmed. The conversation is still available.', zh: '未确认知识网络已更新，对话内容仍然保留。' });
+  } else if (state === 'running') {
     text = t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' });
   } else {
     text = t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' });
@@ -607,54 +650,31 @@ function ToolVisualDetails({ nodes, toolRecords, visualization, t }: Readonly<{
   </>;
 }
 
-function ToolTextDetails({ showArgs, codeText, argsJson, execution, showOutput, output }: Readonly<{
-  showArgs: boolean;
-  codeText: string;
-  argsJson: string;
-  execution: ExecutionResult | undefined;
-  showOutput: boolean;
-  output: string;
-}>) {
-  const toolJsonClass = codeText ? `${styles.toolJson} ${styles.toolCodeSheet}` : styles.toolJson;
-  return <>
-    {showArgs && <pre className={toolJsonClass}>{codeText || argsJson}</pre>}
-    {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
-    {showOutput && <pre className={styles.toolJson}>{execution?.text || output}</pre>}
-  </>;
-}
-
-function ToolDetails({ open, step, nodes, toolRecords, visualization, knowledgeMapUpdate, isError, stopped, running,
-  codeText, argsJson, execution, output, t }: Readonly<{
-  open: boolean;
-  step: string;
-  nodes: unknown[] | undefined;
-  toolRecords: unknown[];
-  visualization: VisualizationData | null;
+function ToolDetails({ args, argsText, input, result, execution, state, knowledgeMapUpdate, executionTool }: Readonly<{
+  args: unknown;
+  argsText?: string;
+  input?: Record<string, JsonValue>;
+  result: unknown;
+  execution?: ExecutionResult;
+  state: ActivityState;
   knowledgeMapUpdate: boolean;
-  isError: boolean | undefined;
-  stopped: boolean;
-  running: boolean;
-  codeText: string;
-  argsJson: string;
-  execution: ExecutionResult | undefined;
-  output: string;
-  t: Translate;
+  executionTool: boolean;
 }>) {
-  // A committed surface is its own result; do not repeat its JSON envelope.
-  const plain = !nodes && !visualization && !knowledgeMapUpdate;
-  const showArgs = plain && Boolean(codeText || argsJson);
-  const showOutput = plain && Boolean(execution?.text || output);
-  const empty = plain && !showArgs && !showOutput && !execution?.message;
-  return <div className={styles.toolBody} inert={!open}>
-    <StepNotes step={step} />
-    <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
-    {knowledgeMapUpdate && <KnowledgeMapNote isError={isError} stopped={stopped} running={running} />}
-    <ToolTextDetails showArgs={showArgs} codeText={codeText} argsJson={argsJson} execution={execution}
-      showOutput={showOutput} output={output} />
-    {empty && (running
-      ? <ToolCardSkeleton waiting compact label={t({ en: 'Waiting for a result…', zh: '正在等待结果…' })} />
-      : <Text size="sm" c="dimmed">{t({ en: 'No further details.', zh: '没有更多详情。' })}</Text>)}
-  </div>;
+  const t = useLanguage();
+  if (knowledgeMapUpdate) return <KnowledgeMapNote state={state} />;
+  const code = executionTool ? input?.code : undefined;
+  const hasCode = typeof code === 'string' && Boolean(code);
+  const inputText = hasCode ? code : prettyArgs(input ?? args, argsText);
+  const language = hasCode ? (typeof input?.language === 'string' ? input.language : 'python') : 'json';
+  const output = execution?.text ?? (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
+  const error = state === 'error' && !execution;
+  return <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+    {inputText && <CodeBlock code={inputText} language={language}
+      label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })} />}
+    {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
+    {output && <CodeBlock code={output} language={typeof result === 'object' && !execution ? 'json' : undefined}
+      label={error ? t({ en: 'Error', zh: '错误' }) : t({ en: 'Output', zh: '输出' })} />}
+  </Suspense>;
 }
 
 type VisualizationData = NonNullable<ReturnType<typeof visualizationOf>>;
@@ -664,113 +684,65 @@ function staticSvgVisualization(visualization: VisualizationData | null, stopped
   return isStaticDrawing(visualization.payload.source) ? visualization : null;
 }
 
-function executionForTool(toolName: string, result: unknown) {
-  return toolName === 'code_interpreter' ? result as ExecutionResult | undefined : undefined;
-}
-
-function visualToolName(toolName: string) {
-  return toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
-}
-
-function toolIsRunning(result: unknown, isError: boolean | undefined, phase: string | undefined) {
-  return result === undefined && !isError && phase === 'running';
-}
-
-function toolStopped(result: unknown, isError: boolean | undefined, phase: string | undefined) {
-  return !isError && result === undefined && phase === 'incomplete';
-}
-
-function codeTextForTool(toolName: string, input: Record<string, JsonValue> | undefined) {
-  if (toolName !== 'code_interpreter') return '';
-  return typeof input?.code === 'string' ? input.code : '';
-}
-
-function booleanData(value: boolean) {
-  return value || undefined;
-}
-
-function updateToolOpen(event: { currentTarget: HTMLDetailsElement }, open: boolean,
-  setOpenOverride: (value: boolean) => void, setOpenedOnce: (value: boolean) => void) {
-  const expanded = event.currentTarget.open;
-  if (expanded !== open) setOpenOverride(expanded);
-  if (expanded) setOpenedOnce(true);
-}
-
 function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
   const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
-  const currentMessageId = useAuiState((state) => state.message.id);
-  const step = JSON.stringify([currentMessageId, toolCallId]);
-  const durationMs = useContext(StepContext).get(step)?.durationMs;
-  const notes = <StepNotes step={step} />;
-  const toolRecords = useContext(MessageToolRecordsContext).get(currentMessageId) ?? emptyToolRecords;
-  const execution = executionForTool(toolName, result);
+  const { id, status } = useAuiState((state) => state.message);
+  const timing = useContext(ToolTraceContext).get(stepKey(id, toolCallId));
+  const toolRecords = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const executionTool = toolName === 'code_interpreter';
+  const execution = executionTool ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
-  const visualTool = visualToolName(toolName);
-  const visualization = toolVisualization({ nodes, isError, visualTool, toolRecords, toolCallId, toolName, input });
-  const phase = useAuiState((state) => state.message.status?.type);
-  const running = toolIsRunning(result, isError, phase);
-  const stopped = toolStopped(result, isError, phase);
-  // Late visual output opens by default, but never overrides the reader's choice.
-  const [openOverride, setOpenOverride] = useState<boolean>();
-  const open = openOverride ?? Boolean(nodes?.length || visualization);
-  const [openedOnce, setOpenedOnce] = useState(open);
-  const showDetails = open || openedOnce;
-  const site = ownsConversation && toolName === 'create_site' && !running && !isError && !stopped ? siteArtifact(result) : null;
-  if (site) return <>{notes}<SiteResult site={site} /></>;
-  /* A visualization still streaming shows its drawing as it grows instead of
-     a skeleton; the committed card takes over as soon as its surface commits. */
-  if (streamingSurface && running && visualTool && nodes?.length) return <>{notes}<StreamingToolPreview nodes={nodes} toolRecords={toolRecords} /></>;
-  // Keep static SVG in the same responsive, scriptless frame after streaming.
-  // Rich embeds retain the dedicated visualization renderer.
-  const staticSvg = staticSvgVisualization(visualization, stopped);
-  const streamingDrawing = typeof input?.drawing === 'string';
-  if (staticSvg || (running && visualTool && streamingDrawing)) {
-    return <>{notes}<ToolDrawing input={input} visualization={staticSvg} running={running} /></>;
-  }
+  const visualTool = toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
+  const state = toolState(committedSurface ? null : result, isError, timing, status);
+  const running = state === 'running';
+  const interrupted = state === 'error' || state === 'stopped' || state === 'unreturned';
+  const visualization = toolVisualization({ nodes, isError: interrupted, visualTool, toolRecords, toolCallId, toolName, input });
+  const site = ownsConversation && toolName === 'create_site' && state === 'done' ? siteArtifact(result) : null;
+  const drawing = staticSvgVisualization(visualization, interrupted);
 
-  // A single visual is part of the answer at its text offset. Keep the
-  // disclosure for mixed tool output and for stopped or failed calls.
-  if (visualTool && !isError && !stopped && (visualization || (nodes?.length === 1 && nodesHaveChart(nodes)))) {
-    return <>{notes}<div className={styles.inlineResult}>
+  // Tool status participates in history; usable results never do. Keep the
+  // streaming and committed result on the original Markdown block boundary.
+  let resultView: ReactNode = null;
+  if (site) resultView = <SiteResult site={site} />;
+  else if (streamingSurface && running && visualTool && nodes?.length) {
+    resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
+  } else if (drawing || (running && visualTool && typeof input?.drawing === 'string')) {
+    resultView = <ToolDrawing input={input} visualization={drawing} running={running} />;
+  } else if (visualTool && !interrupted && (visualization || nodes?.length)) {
+    resultView = <div className={styles.inlineResult}>
       <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
-    </div></>;
+    </div>;
   }
 
-  const descriptiveName = toolNames[toolName as keyof typeof toolNames];
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const title = toolTitle({ knowledgeMapUpdate, isError, running, descriptiveName, toolName, t });
-  // Results belong in the headline, not the first line of a script or raw JSON.
+  const title = toolTitle({ state, descriptiveName: toolNames[toolName as keyof typeof toolNames], toolName, t });
   const fileCount = execution?.artifacts.length ?? 0;
   let target = '';
-  if (toolName === 'code_interpreter') {
-    if (fileCount) target = t({ en: `· ${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `· ${fileCount} 个文件` });
+  if (executionTool) {
+    if (fileCount) target = t({ en: `${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `${fileCount} 个文件` });
   } else if (!visualTool && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
-  const markUrl = toolMark(toolName);
-  const Glyph = glyphForTool(toolName, toolName === 'web_fetch', visualTool);
-  const caption = toolCaption(isError, stopped, t) || (running ? '' : elapsedLabel(durationMs, t));
-  const codeText = codeTextForTool(toolName, input);
-  const argsJson = showDetails && !codeText && !nodes && !visualization && !(visualTool && running)
-    ? prettyArgs(input, argsText) : '';
-  const output = rawToolOutput({ nodes, visualization, execution, showDetails, result });
-  return (
-    <details className={styles.activity} open={open} data-error={isError || undefined} data-running={booleanData(running)} data-visual-tool={booleanData(visualTool)}
-      onToggle={(event) => updateToolOpen(event, open, setOpenOverride, setOpenedOnce)}>
-      <ToolSummary isError={isError} running={running} markUrl={markUrl} Glyph={Glyph}
-        title={title} target={target} caption={caption} />
-      {showDetails && <ToolDetails open={open} step={step} nodes={nodes} toolRecords={toolRecords} visualization={visualization}
-        knowledgeMapUpdate={knowledgeMapUpdate} isError={isError} stopped={stopped} running={running}
-        codeText={codeText} argsJson={argsJson} execution={execution} output={output} t={t} />}
-    </details>
-  );
+  const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
+  const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
+  const hasDetails = knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && !(running && visualTool))));
+  return <>
+    <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} target={target}
+      status={toolCaption(state, t) || elapsedLabel(timing?.durationMs, t)}
+      icon={<ToolSummaryIcon isError={state === 'error'} running={running} markUrl={toolMark(toolName)}
+        Glyph={glyphForTool(toolName, toolName === 'web_fetch', visualTool)} />}
+      detail={hasDetails && <ToolDetails args={args} argsText={argsText} input={input} result={result}
+        execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />} />
+    {resultView}
+  </>;
 }
 
-const parts = { Text: MarkdownPart, Reasoning, tools: { Fallback: Tool } };
+const parts = { Text: MarkdownPart, data: { by_name: { 'turn-activity': Reasoning } }, tools: { Fallback: Tool } };
 
 type MessageRating = 'up' | 'down' | 'none';
 
@@ -851,7 +823,7 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     notice = typeof failure === 'string' && failure ? failure : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
   return <div className={styles.turnRecovery}>
-    {failed ? <span role="alert">{notice}</span> : <output>{notice}</output>}
+    <Marker tone={failed ? 'error' : 'status'}><MarkerContent>{notice}</MarkerContent></Marker>
     {!readOnly && <ActionBarPrimitive.Reload asChild>
       <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
         {t({ en: 'Try again', zh: '重试' })}
@@ -898,9 +870,12 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const speechGlyph = speech.playing ? <StopReadingIcon size={16} data-no-autosize /> : <ReadAloudIcon size={16} data-no-autosize />;
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
-  const hasMenu = assistant ? !recovery || Boolean(variant) : touch || Boolean(actions?.branch || actions?.remove);
+  const hasMenu = assistant ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
+    : touch || Boolean(actions?.branch || actions?.remove);
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
+  const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
+  const hasRevisionActions = !assistant || canRegenerate || Boolean(actions?.reExplain);
   const retry = lastInThread ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
@@ -912,48 +887,58 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
   const reExplainLabel = t({ en: 'Re-explain from a different angle', zh: '换个角度重新解释' });
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
-  const bar = { className: styles.bottom, 'data-turn-actions': true };
+  const bar = { className: styles.bottom, 'data-turn-actions': true, 'data-slot': 'message-footer' };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined} data-feedback-error={rating.failed || undefined}>
+    {assistant && variant && <div className={styles.versionGroup} role="group" data-slot="message-branch"
+      aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
+      <TurnActionButton aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}>
+        <ChevronLeftIcon size={16} data-no-autosize />
+      </TurnActionButton>
+      <span aria-live="polite">{variant.index}/{variant.total}</span>
+      <TurnActionButton aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}>
+        <ChevronRightIcon size={16} data-no-autosize />
+      </TurnActionButton>
+    </div>}
     {text && <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</TurnActionButton>}
     {text && <output><VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden></output>}
     {!assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
     </TurnActionButton>}
-    {assistant && !incognito && actions?.saveFeedback && <>
+    {assistant && !incognito && actions?.saveFeedback && <div className={styles.ratingGroup} role="group"
+      aria-label={t({ en: 'Response feedback', zh: '回复评价' })}>
       <TurnActionButton aria-label={up} aria-disabled={rating.pending} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
         onClick={() => void rating.vote('up')}><ThumbsUpIcon size={16} data-no-autosize /></TurnActionButton>
       <TurnActionButton aria-label={down} aria-disabled={rating.pending} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
         onClick={() => void rating.vote('down')}><ThumbsDownIcon size={16} data-no-autosize /></TurnActionButton>
-    </>}
+    </div>}
     {reading && <TurnActionButton selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label}
       onClick={speech.toggle}>{speechGlyph}</TurnActionButton>}
-    {assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
+    {assistant && showShare && <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
     </TurnActionButton>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
       <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 } }}>
       <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={styles.messageActionMenu}>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
-        {assistant && !recovery && (!incognito || lastInThread) && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
-        {assistant && variant && <>
-          <Menu.Divider />
-          <Menu.Label>{t({ en: 'Reply versions', zh: '回复版本' })} · {variant.index}/{variant.total}</Menu.Label>
-          <Menu.Item leftSection={<ChevronLeftIcon size={16} />} onClick={() => switchVariant(variant.parentKey, -1)}>{previous}</Menu.Item>
-          <Menu.Item leftSection={<ChevronRightIcon size={16} />} onClick={() => switchVariant(variant.parentKey, 1)}>{next}</Menu.Item>
-        </>}
-        {(actions?.branch || (assistant && actions?.reExplain)) && <>
-          <Menu.Divider />
-          {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
-          {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
-        </>}
+        {canRegenerate && <ActionBarPrimitive.Reload asChild>
+          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
+        </ActionBarPrimitive.Reload>}
+        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
+          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
+
+        {hasRevisionActions && actions?.branch && <Menu.Divider />}
+        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
+          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
+        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
+          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
         {actions?.remove && <>
-          <Menu.Divider />
+          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
           <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
         </>}
       </Menu.Dropdown>
@@ -992,9 +977,6 @@ interface LinkPreviewResult {
   title?: string;
   content?: string;
   ok?: boolean;
-  truncated?: boolean;
-  chars?: number;
-  reason?: string;
 }
 
 function trimLinkEnd(url: string) {
@@ -1007,10 +989,7 @@ function trimLinkEnd(url: string) {
  *  same fetch-batch endpoint the legacy client pre-reads for context.
  *  Capped at three links per message; failures degrade to the plain link. */
 function LinkPreviews({ text }: Readonly<{ text: string }>) {
-  const t = useLanguage();
-  const urls = [...new Set(text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? [])]
-    .map(trimLinkEnd)
-    .slice(0, 3);
+  const urls = [...new Set((text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? []).map(trimLinkEnd))].slice(0, 3);
   const preview = useQuery({
     queryKey: ['link-previews', urls.join('\n')],
     queryFn: ({ signal }) => api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
@@ -1020,37 +999,29 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
     staleTime: Infinity,
     retry: false,
   });
-  if (!urls.length) return null;
   const byUrl = new Map((preview.data?.results ?? []).flatMap((entry) =>
-    entry?.url ? [[entry.url, entry] as const] : []));
+    entry?.ok && entry.url ? [[entry.url, entry] as const] : []));
+  const cards = urls.flatMap((url) => {
+    const fetched = byUrl.get(url);
+    const title = fetched?.title?.trim();
+    const content = fetched?.content?.trim();
+    if (!title && !content) return [];
+    let host: string;
+    try { host = new URL(url).hostname.replace(/^www\./, ''); }
+    catch { return []; }
+    return [{ url, title: title || host, content, host }];
+  });
+  // The original link in the message remains usable during loading or when
+  // preview metadata is missing. Do not render a duplicate error card.
+  if (!cards.length) return null;
   return <Stack gap="xs" mt="xs">
-    {urls.map((url) => {
-      const fetched = byUrl.get(url);
-      const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } })();
-      let excerpt = '';
-      if (fetched?.content) {
-        const suffix = fetched.content.length > 220 ? '…' : '';
-        excerpt = `${fetched.content.slice(0, 220)}${suffix}`;
-      }
-      let status = fetched?.reason || t({ en: 'Preview unavailable', zh: '预览不可用' });
-      if (fetched?.ok) {
-        const kind = fetched.truncated ? { en: 'excerpt', zh: '摘要' } : { en: 'full', zh: '全文' };
-        const chars = fetched.chars ?? fetched.content?.length ?? 0;
-        status = t({ en: `${t(kind)} · ${chars} chars`, zh: `${t(kind)} · ${chars} 字符` });
-      } else if (preview.isPending) {
-        status = t({ en: 'Loading preview…', zh: '正在加载预览…' });
-      }
-      return <div key={url} className={styles.linkCard} data-state={fetched?.ok ? 'ok' : 'err'}>
-        <Group gap={6} className={styles.linkCardHead}>
-          <Text size="xs" c="dimmed">{host}</Text>
-          <Text component="output" size="xs" c={fetched?.ok ? 'dimmed' : 'red'}>{status}</Text>
-        </Group>
-        <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>
-          {fetched?.title || url}
-        </Anchor>
-        {excerpt && <Text size="xs" c="dimmed" lineClamp={2}>{excerpt}</Text>}
-      </div>;
-    })}
+    {cards.map(({ url, title, content, host }) => <div key={url} className={styles.linkCard} data-slot="link-preview">
+      <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>{title}</Anchor>
+      {title !== host && <Text size="xs" c="dimmed">{host}</Text>}
+      {content && <Text size="xs" c="dimmed" lineClamp={2}>
+        {content.length > 220 ? content.slice(0, 220) + '…' : content}
+      </Text>}
+    </div>)}
   </Stack>;
 }
 
@@ -1065,6 +1036,89 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   if (sameDay) return time;
   if (value.toDateString() === yesterdayDate.toDateString()) return `${yesterday} ${time}`;
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
+}
+
+// Ignore bursts of transient progress without holding back the answer or its results.
+const ACTIVITY_SETTLE_MS = 360;
+
+function AssistantParts() {
+  const t = useLanguage();
+  const { content, status, id: message } = useAuiState((state) => state.message);
+  const running = status?.type === 'running';
+  const [showHistory, setShowHistory] = useState(false);
+  const [settledLatest, setSettledLatest] = useState<string>();
+  const [focusWithin, setFocusWithin] = useState<string>();
+  const steps = useContext(ToolTraceContext);
+  const searches = content.filter((part) => part.type === 'tool-call' && isSearchTool(part.toolName));
+  const onlySearch = searches.length === 1 ? searches[0] : undefined;
+  // A completed quick lookup already has a Sources disclosure under its answer.
+  // Do not collapse a stopped turn or a lookup without actual links.
+  const sourceOnlySearch = status?.type === 'complete' && onlySearch?.type === 'tool-call'
+    && content.some((part) => part.type === 'text' && part.text.trim())
+    && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
+    && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
+  type Row = { id: string; urgent: boolean; visible: boolean };
+  const candidates: Row[] = [];
+  let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
+  for (const part of content) {
+    if (part.type === 'tool-call') {
+      if (part.toolCallId === sourceOnlySearch) continue;
+      const kind = webActivityKind(part.toolName);
+      const timing = steps.get(stepKey(message, part.toolCallId));
+      const state = toolState(part.result, part.isError, timing, status);
+      const visible = !kind || visibleWebState(state);
+      const urgent = state === 'stopped' || (!kind && state === 'error');
+      if (preceding && preceding.kind === kind) {
+        preceding.row.urgent ||= urgent;
+        preceding.row.visible ||= visible;
+      } else {
+        const row = { id: toolActivityId(part.toolCallId), urgent, visible };
+        candidates.push(row);
+        preceding = kind ? { kind, row } : undefined;
+      }
+    } else {
+      preceding = undefined;
+      if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
+        const { phase } = part.data as TurnObservationPart['data'];
+        candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
+      }
+    }
+  }
+  const rows = candidates.filter(({ visible }) => visible);
+  const candidate = rows.at(-1);
+  const candidateId = candidate?.id;
+  const candidateUrgent = candidate?.urgent;
+  useEffect(() => {
+    if (!running || !candidateId) return;
+    const timer = window.setTimeout(() => setSettledLatest(candidateId), ACTIVITY_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [candidateId, running]);
+
+  const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
+    !running || candidateUrgent ? candidateId : rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
+  const history = rows.length - 1;
+  return <ActivityVisibility.Provider value={{ latest, sourceOnlySearch, showHistory, running }}>
+    {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
+      onClick={() => setShowHistory(!showHistory)}>
+      <span>{showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
+        : t({ en: 'Show earlier activity', zh: '查看此前活动' })}</span>
+      {!running && <TraceDescription>{history}</TraceDescription>}
+      <TraceChevron />
+    </button>}
+    {running && candidates.length > 0 && !latest && (!showHistory || rows.length === 0) && <Trace className={activityStyles.entry}>
+      <TraceLine status="running" role="status"><TraceIcon><BulbIcon size={16} /></TraceIcon>
+        <TraceTitle>{t({ en: 'Working', zh: '正在处理' })}</TraceTitle>
+      </TraceLine>
+    </Trace>}
+    <div className={activityStyles.parts} onFocus={(event) => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>('[data-activity-id]');
+      setFocusWithin(row?.dataset.activityId);
+    }} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(undefined);
+    }}>
+      <MessagePrimitive.Parts components={parts} />
+    </div>
+  </ActivityVisibility.Provider>;
 }
 
 function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
@@ -1101,24 +1155,28 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   });
   return (
     <TurnFilesProvider id={id}>
-    <MessagePrimitive.Root className={styles.message} data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
+    <MessagePrimitive.Root className={styles.message} data-slot="message" data-align={role === 'user' ? 'end' : 'start'}
+      data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
       {divider && <div className={styles.dayDivider}><time dateTime={divider.toISOString()}>
         {formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), t({ en: 'Yesterday', zh: '昨天' }))}
       </time></div>}
       {role === 'user' && <MessageFiles id={id} />}
-      {(role !== 'user' || !pending) && <div className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
-        <MessagePrimitive.Parts components={parts} />
+      {(role !== 'user' || !pending) && <div data-slot="message-content" data-slot-surface={role === 'user' ? 'bubble' : 'plain'}
+        className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
+        {role === 'assistant' ? <AssistantParts key={id} />
+          : <MessagePrimitive.Parts components={parts} />}
         {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
         {html && role === 'assistant' && <Suspense fallback={<ToolCardSkeleton
           label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
           <VizCard language="html" source={html} />
         </Suspense>}
-        {role === 'assistant' && running && <StepNotes step={id} running />}
+
         {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && !html && <div className={styles.waiting}>
-          <BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} />
-        </div>}
+        {pending && running && !html && <Marker className={styles.waiting}
+          label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}>
+          <MarkerIcon><BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} /></MarkerIcon>
+        </Marker>}
       </div>}
       {role === 'assistant' && <ResponseSources />}
       {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) &&
@@ -1181,7 +1239,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const count = useAuiState((state) => state.thread.messages.length);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
-  const steps = useMemo(() => publicSteps(storedMessages), [storedMessages]);
+  const steps = useMemo(() => toolTraceIndex(storedMessages), [storedMessages]);
   const surfaces = useMemo(() => toolSurfaceIndex(storedMessages), [storedMessages]);
   const streamingSurfaces = useMemo(() => streamingSurfaceIds(storedMessages), [storedMessages]);
   const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
@@ -1201,7 +1259,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     <VariantContext.Provider value={variantContext}>
     <TouchActions.Provider value={Boolean(touch)}>
     <FreshMessagesContext.Provider value={freshMessages}>
-    <StepContext.Provider value={steps}>
+    <ToolTraceContext.Provider value={steps}>
     <SurfaceIndexContext.Provider value={surfaces}>
     <StreamingSurfaceContext.Provider value={streamingSurfaces}>
     <MessageToolRecordsContext.Provider value={toolRecords}>
@@ -1232,7 +1290,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     </MessageToolRecordsContext.Provider>
     </StreamingSurfaceContext.Provider>
     </SurfaceIndexContext.Provider>
-    </StepContext.Provider>
+    </ToolTraceContext.Provider>
     </FreshMessagesContext.Provider>
     </TouchActions.Provider>
     </VariantContext.Provider>

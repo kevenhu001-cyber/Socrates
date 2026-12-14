@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { inspectCss, inspectImports, overages, readPriorBaseline } from './check-design.mjs';
+import { baselineIncreases, inspectCss, inspectImports, overages, readPriorBaseline } from './check-design.mjs';
 
 test('semantic tokens pass; literal colors, radii and animation durations fail', () => {
   assert.deepEqual(inspectCss('app/feature.module.css', '.x{color:var(--sc-text);border-radius:var(--sc-radius-row);transition:color var(--sc-motion-fast)}'), {});
@@ -31,6 +31,31 @@ test('icon imports are AST-based and use the common entry', () => {
   assert.equal(overages(inspectImports('app/feature.tsx', 'import { Search } from "lucide-react";'), {}).length, 1);
   assert.equal(overages(inspectImports('app/feature.tsx', 'import("@openai/apps-sdk-ui/components/Icon")'), {}).length, 1);
   assert.deepEqual(inspectImports('app/ui/icons.tsx', 'import { Search } from "lucide-react";'), {});
+});
+
+test('bare font-size literals are debt; function, relative and token values are not', () => {
+  const flagged = inspectCss('app/f.css', '.x{font-size:13px}.y{font-size:.875rem}.z{font-weight:600}');
+  const rules = overages(flagged, {}).map((entry) => entry.key[0]).sort();
+  assert.deepEqual(rules, ['literal-font-size', 'literal-font-size', 'literal-font-weight']);
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:calc(var(--x) * 24px)}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:clamp(1rem, 4vw, 2rem)}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:1.5em}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:var(--sc-font-size-md)}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:inherit}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-weight:var(--sc-weight-bold)}'), {});
+});
+
+test('base-ref ratchet skips rules absent from the prior baseline', () => {
+  const prior = inspectCss('app/f.css', '.x{color:#abc}');
+  const grown = { ...prior, ...inspectCss('app/f.css', '.x{color:#abc}.x{color:#abc}') };
+  const withNewRule = { ...grown, ...inspectCss('app/f.css', '.x{font-size:13px}') };
+  const skipped = baselineIncreases(withNewRule, prior);
+  assert.deepEqual(skipped.newRules, ['literal-font-size']);
+  assert.equal(skipped.increases.length, 1);
+  assert.equal(skipped.increases[0].key[0], 'literal-color');
+  const noGrowth = baselineIncreases(inspectCss('app/f.css', '.x{font-size:13px}'), prior);
+  assert.equal(noGrowth.increases.length, 0);
+  assert.deepEqual(noGrowth.newRules, ['literal-font-size']);
 });
 
 test('base-ref ratchet reads the prior baseline from a package subdirectory', () => {

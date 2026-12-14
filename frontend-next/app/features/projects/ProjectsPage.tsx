@@ -8,7 +8,6 @@ import {
   Badge,
   Button,
   Group,
-  Loader,
   Menu,
   Modal,
   Paper,
@@ -27,6 +26,7 @@ import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon, ArrowLeftIcon, ChatIcon, EllipsisIcon, NewChatIcon, PencilIcon, PlusIcon, ProjectsIcon, SearchIcon, TrashIcon,
 } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
 import { ProjectFormModal } from './ProjectFormModal';
 import type { Project, SessionSummary, Translate } from './types';
@@ -538,7 +538,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           ) : null}
           {deleteMutation.isPending ? (
             <Group gap="xs">
-              <Loader size="xs" />
+              <Spinner size="xs" />
               <Text size="sm" c="dimmed">
                 {t({ en: 'Deleting project…', zh: '正在删除项目…' })}
               </Text>

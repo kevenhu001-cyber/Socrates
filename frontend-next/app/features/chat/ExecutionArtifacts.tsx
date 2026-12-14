@@ -5,6 +5,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { useLanguage } from '../../lib/language';
 import { ActionHint } from '../../ui/ActionHint';
+import { SKELETON_LINE } from '../../ui/Skeleton';
 import { DownloadIcon, ExternalLinkIcon } from '../../ui/icons';
 import { getExecutionPreviewKind } from '../library/preview/executionFile';
 import { getPreviewKind, inlineFileUrl, isImageEntry, rawFileUrl } from '../library/utils';
@@ -129,7 +130,7 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
   const download = t({ en: 'Download ' + entry.name, zh: '下载 ' + entry.name });
   const downloadProps = { href: rawFileUrl(entry.id), download: entry.name, 'aria-label': download };
   const contents = image ? <img src={inlineFileUrl(entry.id)} alt={alt || entry.name} loading="lazy" decoding="async"
-    className={status === 'loading' ? 'scSkeletonLine' : undefined}
+    className={status === 'loading' ? SKELETON_LINE : undefined}
     onLoad={() => setStatus('ready')} onError={() => setStatus('error')} /> :
     <OutcomeHeading icon={Icon} color={color} title={entry.name}>{metadata}</OutcomeHeading>;
   return <span className={`${outcome.card} ${styles.tile}`} data-attachment-image={image || undefined}>

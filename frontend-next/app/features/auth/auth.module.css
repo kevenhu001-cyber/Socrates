@@ -23,7 +23,7 @@
   min-height: 2.75rem;
   color: inherit;
   font-family: var(--sc-font-display);
-  font-size: 1.125rem;
+  font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-weight-bold);
   text-decoration: none;
 }
@@ -48,7 +48,7 @@
   align-self: center;
   color: inherit;
   min-height: 2.75rem;
-  font-size: .8125rem;
+  font-size: var(--sc-font-size-sm);
   text-underline-offset: .16em;
 }
 .recovery { margin-block: -.4rem; }

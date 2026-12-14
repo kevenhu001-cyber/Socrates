@@ -5,33 +5,25 @@ import { useAuiState } from '@assistant-ui/react';
 import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { Group, Modal, VisuallyHidden } from '@mantine/core';
-import { useDisclosure, useMediaQuery } from '@mantine/hooks';
-import { Button } from '@openai/apps-sdk-ui/components/Button';
-import hljs from 'highlight.js/lib/common';
-import powershell from 'highlight.js/lib/languages/powershell';
 import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
-import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
-import { useCopyFeedback } from '../../lib/clipboard';
+import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
+import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
 import { mathLabelSource } from './viz/latex';
 import { mathText } from './mathText';
 import { MATH_HINT, loadedKatex, preloadKatexPlugins } from './mathHint';
-import { faviconUrlOf } from '@socrates/core/toolCardModel';
+import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
+import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
-const OpenUiBlock = lazy(() => import('./surface/openui/OpenUiBlock'));
-
-hljs.registerLanguage('powershell', powershell);
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
@@ -62,60 +54,10 @@ const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg', 'mermaid', 'pendin
    the plain highlighted source. */
 const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui']);
 
-type CopyStatus = ReturnType<typeof useCopyFeedback>['status'];
-
-function copyLabelFor(status: CopyStatus, t: ReturnType<typeof useLanguage>) {
-  if (status === 'copied') return t({ en: 'Copied', zh: '已复制' });
-  if (status === 'failed') return t({ en: 'Copy failed', zh: '复制失败' });
-  return t({ en: 'Copy code', zh: '复制代码' });
-}
-
-function copyIconFor(status: CopyStatus) {
-  if (status === 'copied') return CheckIcon;
-  if (status === 'failed') return AlertIcon;
-  return CopyIcon;
-}
-
 function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
-  const t = useLanguage();
   const assistant = useAuiState((state) => state.message.role === 'assistant');
-  const [expanded, modal] = useDisclosure(false);
-  const mobile = useMediaQuery('(max-width: 47.999em)');
-  const { status, copy } = useCopyFeedback();
   if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language)))) return null;
-  const label = copyLabelFor(status, t);
-  const CopyStatusIcon = copyIconFor(status);
-  const expand = t({ en: 'Expand code', zh: '展开代码' });
-  return <div className={styles.codeHeader} data-language={language || undefined}>
-    <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{language || t({ en: 'Code', zh: '代码' })}</span>
-    <Group gap={2} wrap="nowrap">
-      <IconButton compact className={styles.codeAction}
-        aria-label={expand} title={expand} onClick={modal.open}>
-        <ExpandIcon size={16} />
-      </IconButton>
-      <IconButton compact className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
-        <CopyStatusIcon size={16} />
-      </IconButton>
-    </Group>
-    {!expanded && <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>}
-    <Modal opened={expanded} onClose={modal.close} size="lg" fullScreen={mobile}
-      title={language || t({ en: 'Code', zh: '代码' })} closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}>
-      <Group justify="flex-end" mb="sm">
-        <Button type="button" color="secondary" variant="soft" pill size="sm" onClick={() => void copy(code)}>
-          <CopyStatusIcon size={15} />{label}
-        </Button>
-        <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
-      </Group>
-      <pre className={styles.expandedCode}><HighlightedCode language={language ?? ''} code={code} /></pre>
-    </Modal>
-  </div>;
-}
-
-function HighlightedCode({ language, code }: Readonly<{ language: string; code: string }>) {
-  if (!language || !hljs.getLanguage(language)) return <code>{code}</code>;
-  // The highlighter escapes the source and supplies only token spans.
-  const html = hljs.highlight(code, { language, ignoreIllegals: true }).value;
-  return <code dangerouslySetInnerHTML={{ __html: html }} />;
+  return <CodeBlockHeader language={language} code={code} />;
 }
 
 function CodeSyntax({ components: { Pre }, language, code }: Readonly<SyntaxHighlighterProps>) {
@@ -131,14 +73,12 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const messageId = useAuiState((state) => state.message.id);
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
+  if (props.language === 'openui') return <OpenUiView source={props.code} streaming={streaming} />;
   const pending = <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
   </output>;
   if (streaming) return pending;
-  const rendered = props.language === 'openui'
-    ? <OpenUiBlock source={props.code} />
-    : <Surface source={props.code} tools={tools} />;
-  return <Suspense fallback={pending}>{rendered}</Suspense>;
+  return <Suspense fallback={pending}><Surface source={props.code} tools={tools} /></Suspense>;
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
@@ -153,11 +93,8 @@ function CitationAnchor({ className, href, children, node, ...rest }: ComponentP
     && typeof child.properties.src === 'string' && isFileReference(child.properties.src))) return <>{children}</>;
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
   if (!citation && isFileReference(href)) return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
-  const favicon = citation && href ? faviconUrlOf(href) : null;
-  return <a className={className} href={href} {...rest}>
-    {favicon && <img className={styles.citationFavicon} src={favicon} alt="" loading="lazy" decoding="async" />}
-    {children}
-  </a>;
+  if (citation && href) return <EvidenceCitation href={href} className={className} {...rest}>{children}</EvidenceCitation>;
+  return <a className={className} href={href} {...rest}>{children}</a>;
 }
 
 const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor, img: TranscriptImage };
@@ -242,7 +179,7 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
     });
     return [...base, [remarkVerifiedCitations, ranges, styles.citationLink]];
   }, [part, mathReady, streaming, prepare]);
-  if (pending && !streaming) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
+  if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   return <MarkdownTextPrimitive
     className={styles.markdown}
     containerProps={{ 'aria-busy': streaming || undefined }}
@@ -273,7 +210,7 @@ export const RichText = memo(function RichText({ text, inline = false }: Readonl
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
-  if (pending) return <span data-typesetting className={`scSkeletonLine ${styles.proseSkeleton}`} />;
+  if (pending) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
   const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
     rehypePlugins={mathReady && katex ? katex : noRehypePlugins}

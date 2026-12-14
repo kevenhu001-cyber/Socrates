@@ -1,6 +1,6 @@
 import { Button, Group, Menu, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Fragment, lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
@@ -19,6 +19,7 @@ import { useFrameParking } from './parking';
 import { dispatchPrompt } from '../surface/runtime';
 import { isStaticDrawing } from '../drawingPreview';
 import { RichText } from '../Markdown';
+import { InteractiveDialogContext } from '../sessionContext';
 import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
 
 const LiveFigure = lazy(() => import('../LiveFigure'));
@@ -778,6 +779,7 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
 
 export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Readonly<Props>) {
   const t = useLanguage();
+  const workspace = useContext(InteractiveDialogContext);
   const stage = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -857,9 +859,9 @@ export default function Visualization({ template, title, payload, caption, acces
       {canExport && <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={exportImage}>
         {t({ en: 'Download figure', zh: '下载图形' })}
       </Menu.Item>}
-      <Menu.Item leftSection={<ExpandIcon size={16} aria-hidden />} onClick={() => setExpanded(true)}>
+      {!workspace && <Menu.Item leftSection={<ExpandIcon size={16} aria-hidden />} onClick={() => setExpanded(true)}>
         {t({ en: 'Expand figure', zh: '放大图形' })}
-      </Menu.Item>
+      </Menu.Item>}
     </>}>
     {/* Keep the plot mounted at its measured size so data inspection preserves zoom and selection. */}
     <div className={styles.figureViews}>

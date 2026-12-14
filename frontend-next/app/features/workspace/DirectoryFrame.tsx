@@ -1,8 +1,10 @@
-import { Text, Title } from '@mantine/core';
+import { Title } from '@mantine/core';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { SegmentedControl, type SegmentedControlProps } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import type { ReactNode } from 'react';
+import { EmptyState } from '../../ui/EmptyState';
 import { SearchIcon } from '../../ui/icons';
+import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import styles from './directory.module.css';
 
 export function DirectoryHeader({ title, action }: { title: string; action?: ReactNode }) {
@@ -30,30 +32,25 @@ DirectorySegments.Option = SegmentedControl.Option;
 
 export function DirectoryRowsSkeleton({ label, rows = 4 }: { label: string; rows?: number }) {
   return (
-    <div className={`scSkeletonGroup ${styles.loadingList}`} role="status" aria-label={label}>
+    <SkeletonGroup className={styles.loadingList} role="status" aria-label={label}>
       {Array.from({ length: rows }, (_, index) => (
         <div className={styles.loadingRow} aria-hidden="true" key={index}>
-          <span className={`scSkeletonLine ${styles.loadingTitle}`} />
-          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="86" />
-          <span className={`scSkeletonLine ${styles.loadingLine}`} data-width="58" />
+          <Skeleton className={styles.loadingTitle} />
+          <Skeleton className={styles.loadingLine} data-width="86" />
+          <Skeleton className={styles.loadingLine} data-width="58" />
         </div>
       ))}
-    </div>
+    </SkeletonGroup>
   );
 }
 
+/* The directory pages use the shared empty composition at its page density;
+   their phone and task-starter overrides target the `data-slot` hook. */
 export function DirectoryEmpty({ icon, title, description, action }: {
   icon: ReactNode;
   title: string;
   description: string;
   action?: ReactNode;
 }) {
-  return (
-    <div className={styles.empty}>
-      <span aria-hidden="true" className={styles.emptyIcon}>{icon}</span>
-      <Title order={2} className={styles.emptyTitle}>{title}</Title>
-      <Text className={styles.emptyHint}>{description}</Text>
-      {action}
-    </div>
-  );
+  return <EmptyState icon={icon} title={title} description={description} action={action} />;
 }

@@ -45,8 +45,8 @@
   border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   font: inherit;
-  font-size: .75rem;
-  font-weight: 550;
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -84,7 +84,7 @@
 }
 @media (max-width: 40em) {
   .stage { height: 15.5rem; }
-  .graphNode { font-size: .6875rem; }
+  .graphNode { font-size: var(--sc-font-size-2xs); }
 }
 @media (prefers-reduced-motion: reduce) {
   .graphNode { transition: none; }

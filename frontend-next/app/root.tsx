@@ -55,6 +55,7 @@ import './styles.css';
 import {
   Center,
   ColorSchemeScript,
+  Group,
   MantineProvider,
   Stack,
   Text,
@@ -289,12 +290,20 @@ export function HydrateFallback() {
 export function ErrorBoundary() {
   const t = useLanguage();
   const error = useRouteError();
+  const detail = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}`.trim()
+    : error instanceof Error ? error.message : '';
   return (
     <Center mih="100dvh" p="xl">
-      <Stack align="center">
+      <Stack align="center" maw="32rem">
         <Text fw={600}>{t({ en: 'This page couldn’t open', zh: '无法打开此页面' })}</Text>
-        {isRouteErrorResponse(error) && <Text c="dimmed">{error.status} {error.statusText}</Text>}
-        <a href="/">{t({ en: 'Back to Socrates', zh: '返回 Socrates' })}</a>
+        {detail && <Text c="dimmed" size="sm" ta="center" style={{ overflowWrap: 'anywhere' }}>{detail}</Text>}
+        <Group gap="sm" mt="xs">
+          {/* Reloading keeps the requested route and the persisted composer draft. */}
+          <SdkButton color="primary" onClick={() => window.location.reload()}>
+            {t({ en: 'Try again', zh: '重试' })}
+          </SdkButton>
+          <a href="/">{t({ en: 'Back to Socrates', zh: '返回 Socrates' })}</a>
+        </Group>
       </Stack>
     </Center>
   );

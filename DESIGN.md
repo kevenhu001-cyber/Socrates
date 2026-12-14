@@ -25,6 +25,29 @@ reproduce proprietary assets or an indistinguishable product interface. The actu
 theme source and accepted Socrates tests are authoritative for implementation; do not turn a
 measurement or generic prompt into an undocumented global token.
 
+### Web activity in a conversation
+
+- Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
+  or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
+- Use one function icon for each group and a favicon next to each source link. Keep individual
+  lookup failures offstage, including in expanded activity. Show reliable results and state
+  remaining material limitations in the answer without technical diagnostics.
+
+### Interactive results inside an answer
+
+- Use an inline widget when the user can learn or act without leaving the answer: a chart with
+  controls, small comparison, or focused calculator. Do not repeat its content in a tool card.
+- Use an expanded workspace for long reports, multi-panel editing, and page-sized visualizations.
+  Keep contextual access to the conversation and preserve inputs when moving between views.
+- Load the renderer only for answers that use it. Show prose and the composer independently of
+  renderer loading, and keep a local source fallback if the renderer cannot load. An unfinished
+  generated program must not run actions. Render validated declarative components, not arbitrary
+  model-supplied scripts.
+- For dashboards, place one filter above the results. Derive metrics, chart and detail table from
+  the same filtered rows; keep units visible and show a clear empty state instead of a blank chart.
+- Track model/tool latency separately from browser readiness. A faster renderer is not evidence
+  that the provider generated tokens faster.
+
 ## Owners and component selection
 
 | Concern | Single owner |
@@ -77,6 +100,26 @@ choice, approved fallbacks stay in that file. Provider marks and data/educationa
   do not flip with appearance. Syntax and file-type accents remain scheme-aware.
   Default-dark mobile drawer, editor and attachment roles remain scoped to their
   original consumers; do not reuse these as a general palette.
+- Type and spacing: font sizes use the `--sc-font-size-*` ladder (2xs–2xl, with
+  `--sc-font-size-body` for transcript prose), line heights use `--sc-leading-*`
+  (tight/snug/normal/prose), and weights use `--sc-weight-regular|medium|bold|strong`.
+  Gaps, padding and margins use the rem `--sc-space-*` rungs; px stays for
+  hairlines and control geometry. Function-based fluid sizes (calc/clamp) are
+  geometry, not ladder rungs.
+- Ink and fixed media roles added during the studio pass: `--sc-text-success`
+  is the confirmed-outcome green (SDK green steps, 4.6:1 light / 7.5:1 dark)
+  and `--sc-text-danger` the failure ink (SDK red steps, 6.0:1 light / 6.8:1
+  dark); both replace Mantine `c="teal|red"`, whose text shades measure 2.5:1
+  and 3.2:1 on the light canvas. One-line outcomes use the `scTextSuccess` /
+  `scTextDanger` utilities in `app/styles.css`; component variants keep their
+  own color props. `--sc-presenter-*` describe the
+  fullscreen slide presenter only — a fixed stage that never flips with the
+  appearance, because the slide paper behind it is already a fixed document
+  surface. Do not reuse the presenter roles for ordinary dark chrome.
+- `--sc-faint` is tertiary ink (timestamps, unit labels, the prose link rule,
+  small caps labels), so it must clear AA on the surface it sits on: the light
+  step is measured at 4.9:1 on the canvas and 4.5:1 on the user bubble. A
+  darker or lighter substitute has to keep both figures.
 - Historical occurrences and remaining review items are recorded in
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply
@@ -101,6 +144,17 @@ Use conversation surfaces intentionally:
 
 Reuse the existing tool result protocol and renderer, preserve result identity on replay, and test
 actions with real state transitions. Do not replace a complete tool workflow with only a prompt chip.
+
+### Keep the conversation readable
+
+- While work runs, show the latest meaningful activity and a reachable stop control. Keep prior
+  activity, raw inputs and diagnostic detail in one disclosure.
+- Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
+  Do not repeat the same source list in a success card. Keep partial results and recovery visible
+  when an interruption or error changes what the user can trust.
+- A pasted URL stays clickable on its own. Show a small preview only when fetched metadata adds
+  something useful, such as a title or excerpt. Omit character counts, retrieval diagnostics and
+  empty preview placeholders. This rule does not hide failures of a user-requested tool or upload.
 
 ## Definition of done
 

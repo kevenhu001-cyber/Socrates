@@ -32,6 +32,7 @@ export interface UiSurface {
 }
 
 export interface TurnActivityView {
+  id?: string;
   toolCallId?: string;
   kind?: string;
   phase?: string;
@@ -46,23 +47,6 @@ export interface TurnRuntimeView extends TurnEvidenceView {
   durationMs?: number;
   activities?: TurnActivityView[];
   uiSurfaces?: UiSurface[];
-}
-
-/** Seconds spent in provider reasoning, from the durable activity ranges.
- *  A retry can overlap the previous range, so ranges are unioned, not summed. */
-export function reasoningSecondsOf(runtime: TurnRuntimeView | null | undefined): number | undefined {
-  const ranges = (runtime?.activities ?? [])
-    .filter((entry) => (entry.kind === 'reasoning' || entry.kind === 'reasoning_summary')
-      && typeof entry.startedAt === 'number' && typeof entry.endedAt === 'number')
-    .map((entry) => [entry.startedAt!, entry.endedAt!] as const)
-    .sort((a, b) => a[0] - b[0]);
-  let total = 0;
-  let end = 0;
-  for (const [start, finish] of ranges) {
-    total += Math.max(0, finish - Math.max(end, start));
-    end = Math.max(end, finish);
-  }
-  return total > 0 ? total / 1000 : undefined;
 }
 
 export interface StoredMessage {
@@ -233,6 +217,79 @@ function toolPlacement(text: string, calls: unknown[]) {
   return offsets.map((offset) => offset ? boundaries.find((start) => start >= offset) ?? text.length : 0);
 }
 
+export type TurnObservationPart = {
+  type: 'data';
+  name: 'turn-activity';
+  id: string;
+  data: { kind: 'reasoning' | 'synthesis'; phase: string; summary?: string; durationMs?: number };
+};
+
+/** Place each public observation before the next tool we can actually render.
+ * A trailing observation remains in the turn when generation finishes.
+ * Provider scratch work is only a presence signal for older streams. */
+function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
+  const beforeTool = new Map<string, TurnObservationPart[]>();
+  const activities = message.turnRuntime?.activities ?? [];
+  const initial: TurnObservationPart[] = [];
+  let pending: TurnObservationPart[] = [];
+  const settled = message.state === 'working' ? 'running'
+    : message.state === 'cancelled' ? 'stopped' : message.state === 'failed' ? 'failed' : 'done';
+  const activityId = (entry: TurnActivityView, index: number) => 'activity:' + (entry.id || index);
+  const knownReasoning = activities.some((entry) => entry.kind === 'reasoning'
+    || (entry.kind === 'reasoning_summary' && entry.text?.trim()));
+
+  if (!knownReasoning) {
+    const summary = message.summary?.trim();
+    if (summary || (!visibleTools.size && message.reasoningContent?.trim())) {
+      initial.push({
+        type: 'data', name: 'turn-activity', id: 'activity:reasoning',
+        data: {
+          kind: 'reasoning',
+          phase: settled === 'running' && (visibleTools.size || textOf(message).trim()) ? 'done' : settled,
+          summary,
+        },
+      });
+    }
+  }
+
+  activities.forEach((entry, index) => {
+    if (entry.kind === 'tool' && entry.toolCallId && visibleTools.has(entry.toolCallId)) {
+      if (pending.length) beforeTool.set(entry.toolCallId, pending);
+      pending = [];
+      return;
+    }
+    const summary = entry.kind === 'reasoning_summary' ? entry.text?.trim() : undefined;
+    if (entry.kind !== 'reasoning' && entry.kind !== 'synthesis' && !summary) return;
+    const next = activities[index + 1];
+    if (entry.kind === 'reasoning' && next?.kind === 'reasoning_summary' && next.text?.trim()) return;
+    const previous = activities[index - 1];
+    const timed = summary && previous?.kind === 'reasoning' ? previous : entry;
+    const duration = (timed.endedAt ?? 0) - (timed.startedAt ?? 0);
+    const phase = entry.phase === 'running' ? settled : entry.phase ?? 'done';
+    // Brief internal hand-offs convey nothing the answer or its tools don't show.
+    // Keep meaningful public summaries and explicit failed/stopped observations.
+    if (phase === 'done' && !summary &&
+      (entry.kind === 'synthesis' || duration < 1000)) return;
+    // A synthesis marker between tools is not a separate live stage worth flashing.
+    if (phase === 'running' && entry.kind === 'synthesis') return;
+    pending.push({
+      type: 'data', name: 'turn-activity', id: activityId(timed, timed === entry ? index : index - 1),
+      data: {
+        kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
+        phase,
+        summary,
+        durationMs: timed.startedAt != null && duration > 0 ? duration : undefined,
+      },
+    });
+  });
+
+  if (!visibleTools.size) {
+    initial.push(...pending);
+    pending = [];
+  }
+  return { initial, beforeTool, trailing: pending };
+}
+
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
   const text = textOf(message);
@@ -241,10 +298,6 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
   }
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
-  const reasoning = message.summary || message.reasoningContent;
-  if (reasoning) {
-    content.push({ type: 'reasoning', text: reasoning });
-  }
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
   const appendText = (start: number, end: number) => {
@@ -271,6 +324,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       calls.push({ id: surface.toolCallId, name: 'render_intelligent_ui', textOffset: surface.textOffset, draft: true });
     }
   }
+  const callIds = calls.map((item, index) => toolId(item) || `${id}-tool-${index}`);
+  const observations = turnObservations(message, new Set(callIds));
+  content.push(...observations.initial);
   const placements = toolPlacement(text, calls);
   const order = placements.map((offset, index) => ({ offset, index }))
     .sort((a, b) => a.offset - b.offset);
@@ -280,6 +336,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     cursor = offset;
     const item = calls[index];
     const tool = record(item);
+    const callId = callIds[index]!;
+    content.push(...(observations.beforeTool.get(callId) ?? []));
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
       : tool.input ?? tool.args;
@@ -290,7 +348,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     if (message.state === 'working' && (name === 'render_intelligent_ui' || name === 'render_visualization') && tool.drawing && !tool.ok && tool.status !== 'completed') {
       input = { drawing: tool.drawing };
     }
-    const isError = tool.isError === true || tool.ok === false || tool.status === 'failed';
+    const stopped = tool.status === 'cancelled' || tool.status === 'stopped';
+    const isError = !stopped && (tool.isError === true || tool.ok === false || tool.status === 'failed');
     let result = tool.output ?? tool.result;
     if (name === 'code_interpreter') result = executionResultOf(tool, result, isError);
     // Both the server's SSE and saved sessions put public page data in
@@ -303,7 +362,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
     content.push({
       type: 'tool-call',
-      toolCallId: toolId(item) || `${id}-tool-${index}`,
+      toolCallId: callId,
       toolName: typeof name === 'string' ? name : 'Tool',
       argsText: JSON.stringify(input ?? {}),
       result,
@@ -311,6 +370,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     });
   }
   if (cursor < text.length) appendText(cursor, text.length);
+  content.push(...observations.trailing);
   const status = message.state === 'working'
     ? { type: 'running' as const }
     : message.state === 'failed'
@@ -318,14 +378,10 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       : message.state === 'cancelled'
         ? { type: 'incomplete' as const, reason: 'cancelled' as const }
         : { type: 'complete' as const, reason: 'stop' as const };
-  /* A reopened turn keeps its timing in `turn_runtime`; carry it to the
-     "Thought for Ns" label without widening the message wire shape. */
-  const reasoningDurationSec = reasoningSecondsOf(message.turnRuntime);
   const custom: Record<string, unknown> = {};
   const unambiguous = citationParts.filter(({ text: part }) =>
     content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1);
   if (unambiguous.length) custom.citationParts = unambiguous;
-  if (reasoningDurationSec) custom.reasoningDurationSec = reasoningDurationSec;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, textOf(message))) custom.html = message.html;

@@ -1,3 +1,5 @@
+import type PowerPointDeck from 'pptxgenjs';
+import { palettes } from './studioTypes';
 import type { ChecklistDocument, SlidesDocument, StudioDocument } from './studioTypes';
 
 function checklistMarkdown(doc: ChecklistDocument) {
@@ -21,6 +23,37 @@ function box(left: number, top: number, width: number, height: number) {
   return { x: left / 7.5, y: top * 0.075, w: width / 7.5, h: height * 0.075 };
 }
 
+async function addPicture(slide: ReturnType<PowerPointDeck['addSlide']>, src: string, frame: ReturnType<typeof box>,
+  fit: 'cover' | 'contain', altText?: string) {
+  const photo = new Image();
+  photo.src = src;
+  await photo.decode();
+  const { naturalWidth: width, naturalHeight: height } = photo;
+  let data = src;
+  // PowerPoint cannot reliably open WebP. Keep alpha and embed a native PNG picture.
+  if (src.startsWith('data:image/webp;')) {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 2048 / Math.max(width, height));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not convert the WebP picture for PowerPoint.');
+    context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    data = canvas.toDataURL('image/png');
+  }
+  if (fit === 'cover') {
+    const edge = Math.max(width, height);
+    // PptxGenJS uses w/h for the source ratio and sizing for the editable crop.
+    slide.addImage({ data, altText, x: frame.x, y: frame.y, w: width / edge, h: height / edge,
+      sizing: { type: 'cover', w: frame.w, h: frame.h } });
+  } else {
+    const scale = Math.min(frame.w / width, frame.h / height);
+    const w = width * scale;
+    const h = height * scale;
+    slide.addImage({ data, altText, w, h, x: frame.x + (frame.w - w) / 2, y: frame.y + (frame.h - h) / 2 });
+  }
+}
+
 async function powerPoint(doc: SlidesDocument) {
   const { default: PowerPoint } = await import('pptxgenjs');
   const deck = new PowerPoint();
@@ -29,9 +62,27 @@ async function powerPoint(doc: SlidesDocument) {
   deck.author = 'Socrates';
   deck.subject = doc.title;
 
+  const palette = palettes[doc.theme ?? 'paper'];
   for (const page of doc.slides) {
     const slide = deck.addSlide();
-    slide.background = { color: 'FAF4F0' };
+    slide.background = { color: palette.background };
+    if (page.notes) slide.addNotes(page.notes);
+    if (page.elements !== undefined) {
+      for (const element of page.elements) {
+        const frame = box(element.x, element.y, element.w, element.h);
+        if (element.kind === 'image') {
+          await addPicture(slide, element.src, frame, element.fit ?? 'contain', element.alt);
+        } else {
+          // PptxGenJS writes custom font names directly into an XML attribute.
+          const fontFace = element.fontFace?.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;').replace(/>/g, '&gt;') || 'Noto Sans SC';
+          slide.addText(element.text, { ...frame, isTextBox: true, margin: 0, valign: 'top', fit: 'none',
+            fontFace, fontSize: element.fontSize, color: element.color ?? palette.ink, paraSpaceAfter: 0,
+            bold: element.bold, italic: element.italic, align: element.align ?? 'left' });
+        }
+      }
+      continue;
+    }
     const cover = page.layout === 'title';
     const split = page.layout === 'split';
     const image = page.image;
@@ -46,7 +97,7 @@ async function powerPoint(doc: SlidesDocument) {
     }
 
     const text = {
-      color: '312A28', margin: 0, align: cover ? 'center' : 'left',
+      color: palette.ink, margin: 0, align: cover ? 'center' : 'left',
       valign: 'top', fit: 'shrink', fontFace: 'Noto Sans SC', paraSpaceAfter: 0,
     } as const;
     if (page.title) slide.addText(page.title, {
@@ -56,16 +107,9 @@ async function powerPoint(doc: SlidesDocument) {
     if (page.body) slide.addText(page.body, {
       ...text, ...body, fontSize: cover ? (image ? 21 : 23.5) : 25,
     });
-    if (page.notes) slide.addNotes(page.notes);
     if (image) {
-      const photo = new Image();
-      photo.src = image;
-      await photo.decode();
       const frame = cover ? box(7, 35, 86, 59) : split ? box(50, 0, 50, 100) : box(53, 10, 41, 80);
-      slide.addImage({
-        data: image, x: frame.x, y: frame.y, w: photo.naturalWidth / 96, h: photo.naturalHeight / 96,
-        sizing: { type: split ? 'cover' : 'contain', w: frame.w, h: frame.h },
-      });
+      await addPicture(slide, image, frame, split ? 'cover' : 'contain');
     }
   }
 
@@ -75,11 +119,12 @@ async function powerPoint(doc: SlidesDocument) {
 
 export async function downloadStudioDocument(doc: StudioDocument): Promise<void> {
   const file = doc.kind === 'slides' ? await powerPoint(doc)
+    : doc.kind === 'writing' && doc.format === 'word' ? await (await import('./wordExport')).wordFile(doc)
     : doc.kind === 'writing' ? new Blob([doc.body], { type: 'text/markdown;charset=utf-8' })
       : checklistMarkdown(doc);
   const name = doc.title.replace(/[<>:"/\\|?*]/g, '-').trim().slice(0, 120) || 'Socrates';
   const link = document.createElement('a');
-  const extension = doc.kind === 'slides' ? '.pptx' : '.md';
+  const extension = doc.kind === 'slides' ? '.pptx' : doc.kind === 'writing' && doc.format === 'word' ? '.docx' : '.md';
   link.download = name.toLowerCase().endsWith(extension) ? name : name + extension;
   link.href = URL.createObjectURL(file);
   document.body.append(link);

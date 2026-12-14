@@ -1,9 +1,10 @@
-import { Button, Group, Loader, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Button, Group, Stack, Text, Textarea, TextInput } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import { ChevronLeftIcon, ChevronRightIcon, ReloadIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { useModels } from './models';
 import { browserCommand, runBrowserTask, watchBrowser, type Frame } from './browserAgent';
 import styles from './workbench.module.css';
@@ -154,7 +155,7 @@ export default function LiveBrowser({ initialUrl, exit }: { initialUrl: string; 
       <Button size="xs" type="submit" disabled={ai || !address.trim()} loading={opening}>{t({ en: 'Go', zh: '打开' })}</Button>
     </form>
     {status && <Text size="sm" role="status">{status}</Text>}
-    {session && !frame && <Loader size="sm" />}
+    {session && !frame && <Spinner label={t({ en: 'Loading the page', zh: '正在加载页面' })} />}
     {frame && <>
       <Text size="xs" c="dimmed" truncate="end" title={frame.url}>{frame.url}</Text>
       <div className={styles.screen} tabIndex={0} role="application" aria-label={t({ en: 'Live browser', zh: '实时浏览器' })}

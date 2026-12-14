@@ -37,7 +37,7 @@
 .card:active { transform: scale(.975); background: var(--sc-active, var(--sc-soft)); }
 
 .cardTitle {
-  font-size: .95rem;
+  font-size: var(--sc-font-size-ui);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -.01em;
 }
@@ -67,7 +67,7 @@
   background: var(--sc-phone-card, var(--sc-soft));
   color: var(--sc-dimmed);
   font: inherit;
-  font-size: .95rem;
+  font-size: var(--sc-font-size-ui);
   cursor: pointer;
 }
 

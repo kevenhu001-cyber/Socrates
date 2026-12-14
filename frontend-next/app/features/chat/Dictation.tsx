@@ -779,7 +779,7 @@ export function DictationButton({ header, composer }: Readonly<{
   else if (processing) headerGlyph = <XmarkIcon />;
   return <>
     {header && createPortal(
-      <Button data-voice variant="ghost" color="secondary" size="lg" uniform pill
+      <Button type="button" data-voice variant="ghost" color="secondary" size="lg" uniform pill
         aria-pressed={phase !== 'idle'}
         aria-label={phase === 'idle' ? t({ en: 'Voice input', zh: '语音听写' }) : label} onClick={toggle}>
         {headerGlyph}
@@ -790,7 +790,7 @@ export function DictationButton({ header, composer }: Readonly<{
         : processing
           ? t({ en: 'Processing voice input', zh: '正在处理语音' })
           : t({ en: 'Recording voice input', zh: '正在录音' })}>
-      <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
+      <Button type="button" variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
         className={styles.voiceBarButton}
         aria-label={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
         title={t({ en: 'Cancel voice input', zh: '取消语音输入' })}
@@ -802,7 +802,7 @@ export function DictationButton({ header, composer }: Readonly<{
       </span> : <VoiceWaveform stream={liveStream} processing={processing} />}
       {processing
         ? <span className={styles.voiceBarPending} aria-hidden><span className={styles.voiceBarSpinner} /></span>
-        : <Button color="primary" size="md" iconSize="sm" uniform pill
+        : <Button type="button" color="primary" size="md" iconSize="sm" uniform pill
             className={styles.voiceBarConfirm}
             aria-label={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
             title={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
@@ -812,7 +812,7 @@ export function DictationButton({ header, composer }: Readonly<{
     </div>}
     {/* Unavailable states stay clickable: the toast explains what is wrong,
         which a disabled control never can. */}
-    <Button variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
+    <Button type="button" variant="ghost" color="secondary" size="md" iconSize="sm" uniform pill
       selected={recording}
       className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
       aria-pressed={phase !== 'idle'} aria-label={label} title={label}

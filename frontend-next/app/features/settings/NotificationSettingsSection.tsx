@@ -224,7 +224,7 @@ export function NotificationSettingsSection() {
                 </Text>
               )}
               {pushState === 'subscribed' && (
-                <Text size="xs" c="teal">
+                <Text size="xs" className="scTextSuccess">
                   {t({ en: 'This browser is subscribed to push notifications.', zh: '此浏览器已订阅推送通知。' })}
                 </Text>
               )}

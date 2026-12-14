@@ -1,3 +1,4 @@
+import type { ResearchSourceLink } from '@socrates/contracts';
 import { randomUUID } from 'node:crypto';
 import { and, eq, gt, inArray, sql, asc, desc } from 'drizzle-orm';
 import { z } from 'zod';
@@ -125,6 +126,30 @@ export async function getResearchJob(userId: string, id: string) {
     .where(and(eq(researchJobs.id, id), eq(researchJobs.userId, userId)));
   if (!job) throw new NotFound('Research job not found');
   return job;
+}
+
+export function researchSourceLinks(steps: ResearchSteps): ResearchSourceLink[] {
+  const links = new Map<string, ResearchSourceLink>();
+  for (const source of [...(steps.sources ?? []), ...(steps.searches ?? []).flat()]) {
+    if (source.url.length > 4096) continue;
+    const url = URL.parse(source.url);
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password)
+      continue;
+    url.hash = '';
+    if (!links.has(url.href)) {
+      links.set(url.href, {
+        url: url.href,
+        title: source.title.trim().slice(0, 500) || url.hostname,
+        // Older checkpoints don't distinguish a page read from a search snippet.
+        status: source.read === true ? 'read' : 'found',
+      });
+    }
+  }
+  return [...links.values()];
+}
+
+export async function getResearchSources(userId: string, id: string) {
+  return researchSourceLinks((await getResearchJob(userId, id)).steps);
 }
 
 export async function listResearchJobs(userId: string, sessionId?: string) {

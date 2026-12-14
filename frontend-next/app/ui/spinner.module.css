@@ -1,0 +1,10 @@
+/* Local adaptation of the shadcn Spinner contract: one control-sized busy
+   indicator with a status role and a name. https://ui.shadcn.com/docs/components/radix/spinner
+   Consumers import this instead of the Mantine Loader directly. */
+
+.spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}

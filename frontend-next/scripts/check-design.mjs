@@ -11,6 +11,10 @@ const repoBaselinePath = 'frontend-next/' + baselinePath;
 const normalize = (value) => value.trim().replace(/\s+/g, ' ');
 const color = /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(|\b(?:oklch|oklab|lch|lab|hwb)\s*\(/i;
 const literalLength = /(?:^|[\s/,])(?:\d*\.)?\d+(?:px|rem|em|%)(?=$|[\s/,)])/i;
+// A bare literal rung off the type ladder. Function-based values (calc/clamp/var)
+// and relative units are fluid or scaled geometry, not ladder rungs.
+const bareFontSize = /^(?:\d*\.)?\d+(?:px|rem)$/i;
+const bareFontWeight = /^\d{3}$/;
 const time = /(?:^|[\s,])(?:\d*\.)?\d+(?:ms|s)\b/i;
 const legacyIconSource = /^(?:lucide-react(?:\/|$)|@openai\/apps-sdk-ui\/components\/Icon(?:\/|$)|@(?:heroicons|tabler)\/|react-icons(?:\/|$))/;
 const owners = new Set(['app/theme.css', 'app/sdk-ui.css']);
@@ -33,6 +37,10 @@ export function inspectCss(path, source, result = {}) {
     const withoutUrls = value.replace(/url\([^)]*\)/gi, '');
     const detail = prop + ': ' + value;
     if (color.test(withoutUrls)) add(result, 'literal-color', path, detail);
+    if (prop === 'font-size' && bareFontSize.test(withoutUrls))
+      add(result, 'literal-font-size', path, detail);
+    if (prop === 'font-weight' && bareFontWeight.test(withoutUrls))
+      add(result, 'literal-font-weight', path, detail);
     if (/^border(?:-[a-z]+){0,3}-radius$/.test(prop) && literalLength.test(withoutUrls))
       add(result, 'literal-radius', path, detail);
     if (/^(?:transition|animation)(?:-duration|-delay)?$/.test(prop) && time.test(withoutUrls))
@@ -68,6 +76,19 @@ export function inspectImports(path, source, result = {}) {
 export function overages(actual, ceiling) {
   return Object.entries(actual).filter(([key, count]) => count > (ceiling[key] ?? 0))
     .map(([key, count]) => ({ key: JSON.parse(key), count, ceiling: ceiling[key] ?? 0 }));
+}
+
+// Baseline-increase comparison against a prior ref. A rule absent from the
+// prior baseline is newly introduced; its keys are reported, not failures.
+export function baselineIncreases(baseline, prior) {
+  const priorRules = new Set(Object.keys(prior).map((key) => JSON.parse(key)[0]));
+  const newRules = new Set();
+  const increases = overages(baseline, prior).filter((failure) => {
+    if (priorRules.has(failure.key[0])) return true;
+    newRules.add(failure.key[0]);
+    return false;
+  });
+  return { increases, newRules: [...newRules].sort() };
 }
 
 function scan() {
@@ -114,8 +135,11 @@ function main() {
   if (index !== -1) {
     const prior = readPriorBaseline(process.argv[index + 1]);
     if (prior !== null) {
-      for (const failure of overages(baseline, prior))
+      const { increases, newRules } = baselineIncreases(baseline, prior);
+      for (const failure of increases)
         failures.push({ ...failure, key: ['baseline-increase', ...failure.key] });
+      for (const rule of newRules)
+        console.log('Design ratchet: initial baseline for rule ' + rule + '.');
     } else {
       console.log('Design ratchet: initial baseline (no previous file at base commit).');
     }

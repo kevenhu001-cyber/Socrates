@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toThreadMessage } from './messages';
 
 describe('toThreadMessage reasoning', () => {
-  it('shows live reasoning while a turn is running', () => {
+  it('signals live reasoning without passing private text to the UI', () => {
     const message = toThreadMessage({
       id: 'assistant-live',
       role: 'assistant',
@@ -12,7 +12,8 @@ describe('toThreadMessage reasoning', () => {
     });
 
     expect(message.content).toEqual([
-      { type: 'reasoning', text: 'Comparing the two approaches.' },
+      { type: 'data', name: 'turn-activity', id: 'activity:reasoning',
+        data: { kind: 'reasoning', phase: 'running' } },
     ]);
   });
 
@@ -26,7 +27,8 @@ describe('toThreadMessage reasoning', () => {
     });
 
     expect(message.content).toEqual([
-      { type: 'reasoning', text: 'Compared the two approaches.' },
+      { type: 'data', name: 'turn-activity', id: 'activity:reasoning',
+        data: { kind: 'reasoning', phase: 'done', summary: 'Compared the two approaches.' } },
       { type: 'text', text: 'Done.' },
     ]);
   });

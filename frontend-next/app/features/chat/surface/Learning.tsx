@@ -1,6 +1,6 @@
 import { Box, Button, Group, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useContext, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
 import { learningUiIssues, normalizeLearningUiNode, type LearningUiNode } from '@socrates/core/learningUi';
 import type { ScaffoldBlock } from '@socrates/core/learn';
@@ -98,6 +98,25 @@ function Quiz({ card }: { card: LearningUiNode }) {
       dispatch({ type: 'resolve', verdict: 'recorded', feedback: '' });
     }
   };
+  /* Letter and number shortcuts while focus is inside the option group, the
+     affordance shadcn's questionnaire exposes as ChoiceShortcut. Keys are read
+     from the group only, so typing in the composer or an editor never reaches
+     a card; modifiers and IME composition are ignored. */
+  const pickByKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (answered || event.nativeEvent.isComposing) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const typed = event.key.toLowerCase();
+    const index = /^[1-9]$/.test(typed) ? Number(typed) - 1 : -1;
+    const option = index >= 0 ? options[index]
+      : options.find((item) => item.letter.toLowerCase() === typed);
+    if (!option) return;
+    event.preventDefault();
+    pick(option.letter);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-letter]');
+    for (const button of buttons) {
+      if (button.dataset.letter === option.letter) { button.focus(); break; }
+    }
+  };
   function tSaveLabel(kind: 'saving' | 'saved' | 'failed' | 'retry') {
     return ({
       saving: t({ en: 'Saving to Mistake Book…', zh: '正在保存到错题本…' }),
@@ -109,11 +128,14 @@ function Quiz({ card }: { card: LearningUiNode }) {
   return <Frame kind="quiz" label={strings.label.quiz}>
     {card.q && <div className={styles.surfaceLearnBody}><RichText text={card.q} /></div>}
     {multi && <Text size="xs" c="dimmed">{strings.quizMulti}</Text>}
-    <div className={styles.surfaceLearnOptions}>
+    <div className={styles.surfaceLearnOptions} role="group"
+      aria-label={t({ en: 'Answer choices', zh: '选项' })} onKeyDown={pickByKey}>
       {options.map((option) => {
         const mark = quizOptionMark(option.letter, state, key);
         return <button key={option.letter} type="button" className={styles.surfaceLearnOption}
-          data-mark={mark} aria-pressed={state.selected.includes(option.letter)}
+          data-mark={mark} data-letter={option.letter}
+          aria-pressed={state.selected.includes(option.letter)}
+          aria-keyshortcuts={option.letter}
           onClick={() => pick(option.letter)}>
           <span className={styles.surfaceLearnLetter}>{option.letter}</span>
           <span className={styles.surfaceLearnOptionText}><RichText text={option.text} inline /></span>
@@ -126,8 +148,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
       </Button>
     </Group>}
     {answered && <div className={styles.surfaceLearnFeedback}>
-      {state.verdict === 'correct' && <Text size="sm" c="teal" role="status">{strings.quizCorrect}</Text>}
-      {state.verdict === 'incorrect' && <Text size="sm" c="red" role="status">{strings.quizIncorrect}</Text>}
+      {state.verdict === 'correct' && <Text size="sm" className="scTextSuccess" role="status">{strings.quizCorrect}</Text>}
+      {state.verdict === 'incorrect' && <Text size="sm" className="scTextDanger" role="status">{strings.quizIncorrect}</Text>}
       {key.length > 0 && <Text size="sm">{strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}</Text>}
       {picked.map((option) => option.explanation
         ? <div key={option.letter} className={styles.surfaceLearnNote}>

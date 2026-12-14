@@ -16,6 +16,7 @@ export interface ResearchSource {
   url: string;
   title: string;
   content: string;
+  read?: boolean;
 }
 export interface ResearchSteps {
   focus?: string;

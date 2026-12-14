@@ -48,7 +48,7 @@
   background: transparent;
 }
 .open[download] > svg { flex: none; color: var(--sc-dimmed); margin-inline: .5rem; }
-.filename { overflow-wrap: anywhere; font-size: .9375rem; color: var(--sc-dimmed); }
+.filename { overflow-wrap: anywhere; font-size: var(--sc-font-size-ui); color: var(--sc-dimmed); }
 
 .tile .download {
   display: grid;
