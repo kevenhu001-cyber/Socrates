@@ -859,7 +859,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     </div>}
     {reading && <TurnActionButton selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label}
       onClick={speech.toggle}>{speechGlyph}</TurnActionButton>}
-    {assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
+    {assistant && showShare && <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
     </TurnActionButton>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
@@ -871,6 +871,8 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
+          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
         {assistant && !recovery && (!incognito || lastInThread) && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
 
         {(actions?.branch || (assistant && actions?.reExplain)) && <>

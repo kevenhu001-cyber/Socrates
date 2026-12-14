@@ -1324,6 +1324,15 @@
 }
 .message[data-author='assistant'] .bottom > output { position: absolute; }
 .message[data-author='assistant'] .bottom button { --button-size: var(--turn-action-size); }
+.bottom .inlineTurnShare { display: inline-flex; }
+.menuTurnShare.menuTurnShare { display: none; }
+@media (max-width: 47.999em) {
+  .bottom .inlineTurnShare { display: none; }
+  .menuTurnShare.menuTurnShare { display: flex; }
+  .message[data-author='assistant'] .bottom .ratingGroup {
+    margin-inline: var(--sc-space-1);
+  }
+}
 .ratingGroup { display: inline-flex; flex: none; align-items: center; }
 .bottom button {
   min-width: var(--turn-action-size);
@@ -1915,6 +1924,7 @@
 }
 .codeLanguage { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .codeLanguage svg { flex: none; }
+.codeLanguage { color: var(--sc-dimmed); }
 
 .codeAction {
   display: inline-flex;
@@ -1946,7 +1956,7 @@
 .expandedCode { max-height: 70dvh; overflow: auto; white-space: pre; }
 
 :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
-  --sc-code: var(--sc-float);
+  --sc-code: var(--sc-group);
 }
 
 @media (max-width: 47.999em) {
