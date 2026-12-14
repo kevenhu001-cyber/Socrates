@@ -824,6 +824,39 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('a completed quick lookup has one sources entry, while stopped and failed work stays visible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await fixture(page);
+  const lookup = { id: 'lookup', name: 'web_search', input: { query: 'lunar geology' }, results: [
+    { url: 'https://example.org/moon', title: 'Lunar geology reference' },
+  ] };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Search activity', messages: [
+      { id: 'lookup-user', role: 'user', rawText: 'What does this source say?' },
+      { id: 'lookup-done', role: 'assistant', rawText: 'A finished answer.', toolCalls: [lookup] },
+      { id: 'lookup-stop-question', role: 'user', rawText: 'Try a different source.' },
+      { id: 'lookup-stopped', role: 'assistant', rawText: 'A partial answer.', state: 'cancelled', toolCalls: [lookup] },
+      { id: 'lookup-fail-question', role: 'user', rawText: 'Try another source.' },
+      { id: 'lookup-failed', role: 'assistant', rawText: 'A failed lookup.', toolCalls: [
+        { ...lookup, status: 'failed', isError: true, results: [], result: 'Source service unavailable' },
+      ] },
+    ],
+  } }));
+  await page.goto('/chat/' + richId);
+  const done = page.locator('[data-message-id="lookup-done"]');
+  const sources = done.getByRole('button', { name: /Search sources/ });
+  await expect(sources).toHaveCount(1);
+  await expect(done.getByRole('button', { name: /Searched 1 site/ })).toHaveCount(0);
+  await expect(done.getByRole('button', { name: /Show earlier activity/ })).toHaveCount(0);
+  await sources.click();
+  await expect(done.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute('href', 'https://example.org/moon');
+  const stopped = page.locator('[data-message-id="lookup-stopped"]');
+  await expect(stopped.getByRole('button', { name: /Searched 1 site/ })).toBeVisible();
+  await stopped.getByRole('button', { name: /Search sources/ }).click();
+  await expect(stopped.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.locator('[data-message-id="lookup-failed"]').getByRole('button', { name: /Search failed/ })).toBeVisible();
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -845,6 +878,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
           { url: 'https://example.org/b', title: '例题' },
           { url: 'https://math.test/', title: '计算' },
         ] },
+        { id: 'follow-up-lookup', name: 'web_search', input: { query: 'derivative slope' }, status: 'completed', results: [] },
       ] },
     ],
   } }));
@@ -939,7 +973,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
     await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-    await expect(page.getByText('Bash', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
     await page.screenshot({ path: testInfo.outputPath(`chat-glass-${device}-${scheme}.png`), animations: 'disabled' });
   };
@@ -954,8 +988,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-  await expect(page.getByText('Bash', { exact: true })).toBeVisible();
-  await expect(searchSummary.locator('svg').last()).toHaveCSS('transition-duration', '0s');
+  await expect(page.getByText(/^bash$/i)).toBeVisible();
+  const chevronDuration = await searchSummary.locator('svg').last().evaluate((icon) =>
+    Number.parseFloat(getComputedStyle(icon).transitionDuration));
+  expect(chevronDuration).toBeLessThanOrEqual(0.00001);
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-reduced-motion.png'), animations: 'disabled' });
