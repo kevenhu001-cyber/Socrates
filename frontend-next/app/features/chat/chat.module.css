@@ -1862,7 +1862,9 @@
   .message[data-author='user'] { max-width: 78%; }
   .waiting { min-height: var(--sc-control-touch); }
   /* Phone composer: the input always owns its row above the control row —
-     the shape never depends on focus, so the caret never jumps. */
+     the shape never depends on focus, so the caret never jumps. Mode chips
+     stay inside the single control row and scroll sideways when they
+     outgrow the flexible middle cell; a dedicated row detaches the actions. */
   .composer {
     grid-template-areas:
       "files files files files"
@@ -1876,22 +1878,6 @@
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
     --sc-shadow-composer-focus: var(--sc-shadow-phone-composer-focus);
-  }
-  .composer[data-many-contexts] {
-    grid-template-areas:
-      "files files files files"
-      "input input input input"
-      "context context context context"
-      "add options options send";
-  }
-  @container compose (max-width: 20rem) {
-    .composer[data-has-context] {
-      grid-template-areas:
-        "files files files files"
-        "input input input input"
-        "context context context context"
-        "add options options send";
-    }
   }
   :global([data-mantine-color-scheme='dark']) .composer { --composer-edge: var(--sc-phone-editor-edge, var(--sc-phone-edge)); }
   .composer:has(.attachmentList:not(:empty)) { row-gap: 3px; }
@@ -1936,7 +1922,17 @@
     font-size: var(--sc-font-size-md);
   }
   .composerContext > button { max-width: 100%; }
-  :is(.composer[data-many-contexts], .composer[data-has-context]) .composerContext { padding-inline-start: var(--sc-space-0-5); }
+  /* Chips absorb overflow through their own ellipsis and horizontal scroll;
+     wrapping or a dedicated row would grow the composer mid-control. */
+  .composerContext {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-inline-start: var(--sc-space-1);
+  }
+  /* Keep every chip at natural width: overflow belongs to the strip's
+     scroll, not to squished siblings clipped to a sliver. */
+  .composerContext > * { flex: none; }
   .composer .formatButton { display: none; }
   .composerOptions {
     gap: 4px;
@@ -1976,7 +1972,10 @@
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .mobileSettingsTrigger > span {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
+    gap: var(--sc-space-1);
     min-height: 36px;
     min-width: 0;
     padding-inline: 12px;

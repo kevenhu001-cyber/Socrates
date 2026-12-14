@@ -325,7 +325,7 @@ function ModelPicker({ entry, mobile = false }: { entry: 'header' | 'composer' |
       {composer ? <UnstyledButton {...triggerProps} type="button"
         className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
         title={`${modelTitle} · ${triggerLabel}`}>
-        {mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span></span> : effort}
+        {mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span><ChevronDownIcon size={14} aria-hidden /></span> : effort}
       </UnstyledButton> : <Button {...triggerProps} variant={header ? 'subtle' : 'default'} size="sm"
         className={header ? styles.headerModel : undefined}
         leftSection={!header && model && <ProviderMark providerId={model.providerId} size={17} />}
