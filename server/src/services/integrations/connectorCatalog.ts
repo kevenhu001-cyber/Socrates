@@ -231,11 +231,35 @@ export function addDeferredCoreTools(
   const groups: Record<string, { service: string; aliases: string[] }> = {
     code_interpreter: {
       service: 'computation',
-      aliases: ['python', 'calculate', '计算', '数据分析', 'export'],
+      aliases: [
+        'python',
+        'calculate',
+        '计算',
+        '数据分析',
+        'export',
+        '运行代码',
+        '执行代码',
+        '导出',
+        'run code',
+      ],
     },
     render_intelligent_ui: {
       service: 'visualization',
-      aliases: ['chart', 'diagram', 'graph', 'visual', '图表', '示意图', '交互', '仿真'],
+      aliases: [
+        'chart',
+        'diagram',
+        'graph',
+        'visual',
+        '图表',
+        '示意图',
+        '交互',
+        '仿真',
+        '绘图',
+        '画图',
+        '可视化',
+        '动画',
+        'widget',
+      ],
     },
     get_ui_contract: {
       service: 'visualization',
@@ -245,7 +269,10 @@ export function addDeferredCoreTools(
       service: 'visualization',
       aliases: ['update chart', 'patch', '修改图表'],
     },
-    image_search: { service: 'images', aliases: ['image', 'photo', '图片', '照片'] },
+    image_search: {
+      service: 'images',
+      aliases: ['image', 'photo', '图片', '照片', '搜图', '配图'],
+    },
     create_document: {
       service: 'documents',
       aliases: ['plan', 'spec', 'document', '计划', '文档', '需求'],
@@ -253,7 +280,7 @@ export function addDeferredCoreTools(
     create_site: { service: 'sites', aliases: ['website', 'html', '网页', '网站'] },
     schedule_task: {
       service: 'scheduled tasks',
-      aliases: ['reminder', 'schedule', '定时任务', '提醒'],
+      aliases: ['reminder', 'schedule', '定时任务', '提醒', '定时', '日程'],
     },
     arxiv_search: { service: 'papers', aliases: ['arxiv', 'paper', 'research', '论文', '文献'] },
   };
@@ -401,6 +428,7 @@ export function searchConnectorCatalog(
       if (entry.searchText.includes(token)) score += 1;
     }
     if (tokens.includes(service)) score += 10;
+    if (phrase === tool) score += 100;
     if (score > 0) {
       matches.push({
         tool: entry.tool,

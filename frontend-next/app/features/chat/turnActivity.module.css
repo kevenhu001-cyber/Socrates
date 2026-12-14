@@ -4,16 +4,25 @@
   min-inline-size: 0;
   margin-block: .125rem;
 }
-.entry [data-slot='trace-collapsible-trigger'] { inline-size: fit-content; }
+.entry [data-slot='trace-collapsible-trigger'] {
+  inline-size: fit-content;
+  min-block-size: var(--sc-control-small);
+  border-radius: var(--sc-radius-compact);
+  padding-inline: var(--sc-space-1) var(--sc-space-1-5);
+  margin-inline-start: calc(-1 * var(--sc-space-1));
+  gap: var(--sc-space-1-5);
+}
 /* The trigger already owns the hit target, so a line inside it adds no height. */
-.entry [data-slot='trace-line'] { min-block-size: var(--sc-control-small, 32px); }
+.entry [data-slot='trace-line'] { min-block-size: var(--sc-control-small, 32px); padding-block: 0; }
 .entry [data-slot='trace-collapsible-trigger'] > [data-slot='trace-line'] { min-block-size: 0; }
 /* Only the trailing description carries the failure, not the target inside the title. */
 .entry[data-status='error'] :is([data-slot='trace-icon'],
   :is([data-slot='trace-line'], [data-slot='trace-collapsible-trigger']) > [data-slot='trace-description']) {
-  color: var(--mantine-color-error);
+  color: var(--sc-text-danger);
 }
-.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] { background-color: var(--sc-hover); }
+.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] {
+  background-color: var(--sc-hover);
+}
 .entry [data-slot='trace-collapsible-trigger']:focus-visible { background-color: var(--sc-hover); }
 .title {
   display: block;
@@ -22,6 +31,32 @@
   white-space: nowrap;
 }
 .target { font-weight: var(--sc-weight-regular); }
+.outcome { white-space: pre-wrap; overflow-wrap: anywhere; }
+.matches {
+  display: grid;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+.matches li {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+.matches svg { flex: none; color: var(--sc-dimmed); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .entry[data-status='running'] .label {
+    background: linear-gradient(105deg, var(--sc-dimmed) 36%, var(--sc-text) 50%, var(--sc-dimmed) 64%) 100% 0 / 260% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: activitySheen var(--sc-motion-activity-sheen) linear var(--sc-motion-activity-delay) infinite;
+  }
+  .entry[data-status='running'] [data-slot='trace-icon'] { color: var(--sc-text); }
+}
+@keyframes activitySheen { to { background-position: 0 0; } }
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title { white-space: normal; }
 .entry .details { max-inline-size: 100%; margin-block: 0; }
 .detailFlow {
@@ -38,7 +73,7 @@
   margin-inline-start: -.5rem;
   padding: .25rem .5rem;
   border: 0;
-  border-radius: var(--sc-radius-pill);
+  border-radius: var(--sc-radius-compact);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
@@ -53,9 +88,6 @@
 .history:focus-visible { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
 @media (hover: hover) {
   .history:hover { background: var(--sc-hover); color: var(--sc-text); }
-}
-@media (pointer: coarse) {
-  .history { min-block-size: var(--sc-control-touch); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .history > svg { transition: transform var(--sc-motion-fast) var(--sc-ease-out); }

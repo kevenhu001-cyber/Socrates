@@ -121,10 +121,10 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   const visible = !id || showHistory || latest === id;
   const line = <>
     <TraceIcon>{icon}</TraceIcon>
-    <TraceTitle className={activityStyles.title}>{title}
+    <TraceTitle className={activityStyles.title}><span className={activityStyles.label}>{title}</span>
       {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
     </TraceTitle>
-    {status && <TraceDescription>{status}</TraceDescription>}
+    {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
   </>;
   const row = <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
     {detail ? <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
@@ -168,8 +168,15 @@ const toolNames = {
   github_list_repos: { en: 'Search GitHub repositories', zh: '搜索 GitHub 仓库' },
   notion_search_pages: { en: 'Search Notion pages', zh: '搜索 Notion 页面' },
   zotero_search: { en: 'Search Zotero library', zh: '检索 Zotero 文献库' },
-  search_connectors: { en: 'Find connected apps', zh: '查找已连接的应用' },
-  get_connector_spec: { en: 'Read app capabilities', zh: '读取应用功能' },
+  search_connectors: { en: 'Find available tools', zh: '查找可用工具' },
+  get_connector_spec: { en: 'Read tool instructions', zh: '读取工具说明' },
+  get_ui_contract: { en: 'Read component requirements', zh: '读取组件规范' },
+  read_tool_result: { en: 'Read previous result', zh: '读取先前结果' },
+  create_site: { en: 'Create website', zh: '创建网站' },
+  schedule_task: { en: 'Schedule task', zh: '设置定时任务' },
+  save_memory: { en: 'Save memory', zh: '保存记忆' },
+  image_search: { en: 'Search images', zh: '搜索图片' },
+  gitee_list_repos: { en: 'Search Gitee repositories', zh: '搜索 Gitee 仓库' },
   web_search: { en: 'Web search', zh: '搜索网页' }, web_fetch: { en: 'Read page', zh: '阅读网页' },
   read_attachment: { en: 'Read file', zh: '读取文件' }, code_interpreter: { en: 'Run code', zh: '运行代码' },
   create_document: { en: 'Draft document', zh: '创建文档' }, arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
@@ -178,6 +185,10 @@ const toolNames = {
   render_visualization: { en: 'Visualization', zh: '可视化' },
   update_knowledge_map: { en: 'Updating knowledge network', zh: '更新知识网络' },
 } as const;
+
+function knownTool(name: string) {
+  return Object.hasOwn(toolNames, name) ? toolNames[name as keyof typeof toolNames] : undefined;
+}
 
 /** Older rows kept the argument snapshot as `{ __raw: "<json>" }` instead of
  *  a parsed object. The legacy client reads the same field, so a rejected
@@ -403,6 +414,9 @@ function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
     return t({ en: 'Knowledge network update', zh: '更新知识网络' });
   }
   if (descriptiveName) return t(descriptiveName);
+  if (!toolName || toolName === 'Tool' || toolName === 'unknown_tool' || Object.hasOwn(Object.prototype, toolName)) {
+    return t({ en: 'Tool request', zh: '工具请求' });
+  }
   return toolLabel(toolName);
 }
 
@@ -664,10 +678,13 @@ function ToolDetails({ args, argsText, input, result, execution, state, knowledg
   if (knowledgeMapUpdate) return <KnowledgeMapNote state={state} />;
   const code = executionTool ? input?.code : undefined;
   const hasCode = typeof code === 'string' && Boolean(code);
-  const inputText = hasCode ? code : prettyArgs(input ?? args, argsText);
+  const inputText = hasCode ? code : executionTool ? prettyArgs(input ?? args, argsText) : '';
   const language = hasCode ? (typeof input?.language === 'string' ? input.language : 'python') : 'json';
   const output = execution?.text ?? (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
   const error = state === 'error' && !execution;
+  if (!executionTool && typeof result === 'string' && result.length <= 1200 && !/^\s*[[{]/.test(result)) {
+    return <Text size="sm" className={activityStyles.outcome}>{result}</Text>;
+  }
   return <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
     {inputText && <CodeBlock code={inputText} language={language}
       label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })} />}
@@ -684,6 +701,37 @@ function staticSvgVisualization(visualization: VisualizationData | null, stopped
   return isStaticDrawing(visualization.payload.source) ? visualization : null;
 }
 
+function rejectionNote(record: Record<string, JsonValue> | undefined, t: Translate) {
+  const code = record?.errorCode || record?.error;
+  switch (code) {
+    case 'unknown_tool':
+    case 'unknown_connector_tool':
+      return t({ en: 'No available tool matched this name. Nothing ran.', zh: '没有匹配此名称的可用工具，本次请求未执行。' });
+    case 'tool_not_available':
+      return record?.retryable
+        ? t({ en: 'This tool needs its instructions loaded first.', zh: '需要先读取工具说明，才能执行这一步。' })
+        : t({ en: 'This tool is unavailable for this request.', zh: '当前请求无法使用此工具。' });
+    case 'arguments_schema_failed':
+    case 'arguments_parse_failed':
+    case 'arguments_too_large':
+      return t({ en: 'The input did not meet the tool requirements. Nothing ran.', zh: '输入不符合工具要求，本次请求未执行。' });
+    case 'duplicate_tool_call':
+      return t({ en: 'This request was already made. The duplicate was skipped.', zh: '已跳过重复请求。' });
+    default:
+      return '';
+  }
+}
+
+// Older sessions only carry the discovery executor's text. Project names
+// from its numbered header lines without rendering model-facing instructions.
+function discoveryMatches(result: unknown) {
+  if (typeof result !== 'string') return;
+  if (result.startsWith('No connector matched ')) return [];
+  if (!result.startsWith('Matching connector tools (')) return;
+  const names = Array.from(result.matchAll(/^\d+\. ([\w-]+) \(/gm), (match) => match[1]!);
+  return names.length ? names : undefined;
+}
+
 function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
@@ -695,7 +743,8 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const executionTool = toolName === 'code_interpreter';
   const execution = executionTool ? result as ExecutionResult | undefined : undefined;
   const input = inputOf(args);
-  const visualTool = toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  const imageSearch = toolName === 'image_search';
+  const visualTool = imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
   const state = toolState(committedSurface ? null : result, isError, timing, status);
   const running = state === 'running';
@@ -707,7 +756,9 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   // Tool status participates in history; usable results never do. Keep the
   // streaming and committed result on the original Markdown block boundary.
   let resultView: ReactNode = null;
-  if (site) resultView = <SiteResult site={site} />;
+  if (imageSearch && state === 'done' && !nodes?.length) {
+    resultView = <Text size="sm" c="dimmed">{t({ en: 'No images to display.', zh: '没有可展示的图片。' })}</Text>;
+  } else if (site) resultView = <SiteResult site={site} />;
   else if (streamingSurface && running && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
   } else if (drawing || (running && visualTool && typeof input?.drawing === 'string')) {
@@ -719,25 +770,64 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   }
 
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const title = toolTitle({ state, descriptiveName: toolNames[toolName as keyof typeof toolNames], toolName, t });
+  const record = state === 'error' || toolName === 'read_attachment'
+    ? inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId)) : undefined;
+  const rejection = state === 'error' && rejectionNote(record, t);
+  const spec = toolName === 'get_connector_spec';
+  const discovery = toolName === 'search_connectors';
+  const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
+  const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
+  let title = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
+  if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
+  else if (matches) {
+    title = matches.length
+      ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
+      : t({ en: 'No matching tools', zh: '未找到匹配的工具' });
+  } else if (spec && state === 'done') title = t({ en: 'Tool instructions loaded', zh: '已读取工具说明' });
+  else if (toolName === 'read_attachment' && state === 'done') title = t({ en: 'Read file', zh: '已读取文件' });
+  else if (imageSearch && state === 'done') title = t({ en: 'Image search', zh: '图片搜索' });
   const fileCount = execution?.artifacts.length ?? 0;
   let target = '';
-  if (executionTool) {
+  if (toolName === 'read_attachment' && typeof record?.fileName === 'string') {
+    target = record.fileName;
+  } else if (spec && typeof input?.tool === 'string') {
+    target = toolTitle({ state, descriptiveName: knownTool(input.tool), toolName: input.tool, t });
+  } else if (executionTool) {
     if (fileCount) target = t({ en: `${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `${fileCount} 个文件` });
-  } else if (!visualTool && !knowledgeMapUpdate) {
+  } else if (!unknown && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
   const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
   const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
-  const hasDetails = knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && !(running && visualTool))));
+  const hasDetails = knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && executionTool)));
+  const note = rejection || (imageSearch && state === 'error'
+    ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
+    : state === 'error' && !hasOutput && typeof record?.userMessage === 'string' ? record.userMessage : '');
+  const caption = rejection ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(state, t);
+  let detail: ReactNode;
+  if (note) detail = <>
+    <Text size="sm">{note}</Text>
+    {unknown && toolName !== 'unknown_tool' && <Text size="xs" c="dimmed" className={activityStyles.outcome}>
+      {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
+    </Text>}
+  </>;
+  else if (matches?.length) detail = <ul className={activityStyles.matches}>{matches.map((name) => {
+    const Glyph = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
+    return <li key={name}><Glyph size={16} aria-hidden />
+      {toolTitle({ state, descriptiveName: knownTool(name), toolName: name, t })}
+    </li>;
+  })}</ul>;
+  else if (hasDetails && !spec && !discovery) {
+    detail = <ToolDetails args={args} argsText={argsText} input={input} result={result}
+      execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />;
+  }
   return <>
     <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} target={target}
-      status={toolCaption(state, t) || elapsedLabel(timing?.durationMs, t)}
+      status={caption || elapsedLabel(timing?.durationMs, t)}
       icon={<ToolSummaryIcon isError={state === 'error'} running={running} markUrl={toolMark(toolName)}
         Glyph={glyphForTool(toolName, toolName === 'web_fetch', visualTool)} />}
-      detail={hasDetails && <ToolDetails args={args} argsText={argsText} input={input} result={result}
-        execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />} />
+      detail={detail} />
     {resultView}
   </>;
 }
@@ -922,7 +1012,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     </ActionBarPrimitive.Edit>}
     {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 } }}>
       <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
-      <Menu.Dropdown className={styles.messageActionMenu}>
+      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
@@ -1057,7 +1147,7 @@ function AssistantParts() {
     && content.some((part) => part.type === 'text' && part.text.trim())
     && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
     && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
-  type Row = { id: string; urgent: boolean; visible: boolean };
+  type Row = { id: string; urgent: boolean; visible: boolean; completedTool?: boolean };
   const candidates: Row[] = [];
   let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
   for (const part of content) {
@@ -1072,7 +1162,7 @@ function AssistantParts() {
         preceding.row.urgent ||= urgent;
         preceding.row.visible ||= visible;
       } else {
-        const row = { id: toolActivityId(part.toolCallId), urgent, visible };
+        const row = { id: toolActivityId(part.toolCallId), urgent, visible, completedTool: !kind && state === 'done' };
         candidates.push(row);
         preceding = kind ? { kind, row } : undefined;
       }
@@ -1094,14 +1184,21 @@ function AssistantParts() {
     return () => window.clearTimeout(timer);
   }, [candidateId, running]);
 
+  // A completed series has one disclosure. Results remain at their original
+  // message offsets. Never hide a focused row when streaming ends.
+  const summarized = status?.type === 'complete' && rows.length > 1 && candidate?.completedTool
+    && content.some((part) => part.type === 'text' && part.text.trim());
   const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
-    !running || candidateUrgent ? candidateId : rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
-  const history = rows.length - 1;
+    summarized ? undefined : !running || candidateUrgent ? candidateId :
+      rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
+  const history = rows.length - (summarized ? 0 : 1);
+  const historyLabel = summarized
+    ? (showHistory ? t({ en: 'Hide activity', zh: '收起活动记录' }) : t({ en: 'View activity', zh: '查看活动记录' }))
+    : (showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' }) : t({ en: 'Show earlier activity', zh: '查看此前活动' }));
   return <ActivityVisibility.Provider value={{ latest, sourceOnlySearch, showHistory, running }}>
     {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
       onClick={() => setShowHistory(!showHistory)}>
-      <span>{showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
-        : t({ en: 'Show earlier activity', zh: '查看此前活动' })}</span>
+      <span>{historyLabel}</span>
       {!running && <TraceDescription>{history}</TraceDescription>}
       <TraceChevron />
     </button>}
@@ -1126,6 +1223,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const completed = useAuiState((state) => state.message.status?.type === 'complete');
+  const filteredMarkup = useAuiState((state) => state.message.metadata?.custom?.filteredToolMarkup === true);
   /* First message of the thread, or the first turn after an hour of quiet —
      mirroring the phone client's centered group stamps. */
   const divider = useAuiState((state) => {
@@ -1165,6 +1263,10 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
         {role === 'assistant' ? <AssistantParts key={id} />
           : <MessagePrimitive.Parts components={parts} />}
+        {completed && filteredMarkup && <Text size="sm" c="dimmed">
+          {t({ en: 'This reply contained an invalid tool request. No answer was returned.',
+            zh: '这条回复中的工具请求格式异常，未返回正文。' })}
+        </Text>}
         {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
         {html && role === 'assistant' && <Suspense fallback={<ToolCardSkeleton

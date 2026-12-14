@@ -127,9 +127,9 @@ async function loadConnectorSnapshots(userId?: string): Promise<{
 const DEFINITION_QUESTION = /(?:什么是|是什么意思|是什么|what\s+is|what\s+does|meaning\s+of)/i;
 
 const VISUAL_VERB =
-  /(?:画|绘制|画出|生成|制作|创建|做个|做一个|呈现|展示|更新|修改|调整|render|draw|plot|chart|diagram|visuali[sz]e|create|make|build|show|update|edit|patch|refresh)/i;
+  /(?:画|绘制|画出|生成|制作|创建|做个|做一个|呈现|展示|更新|修改|调整|渲染|render|draw|plot|chart|diagram|visuali[sz]e|create|make|build|show|update|edit|patch|refresh)/i;
 const VISUAL_NOUN =
-  /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|chart|diagram|graph|plot|visual|simulation|animation)/i;
+  /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|\bsvg\b|chart|diagram|graph|plot|visual|simulation|animation)/i;
 
 const INTERACTIVE_NOUN =
   /(?:计算器|小组件|交互(?:式)?(?:组件|界面|页面|仪表盘)|\b(?:calculator|widget|openui|interactive\s+(?:component|page|dashboard|form))\b)/i;

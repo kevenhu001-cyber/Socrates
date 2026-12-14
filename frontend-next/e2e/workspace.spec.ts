@@ -829,6 +829,93 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('empty mobile composer uses one line and shrinks after clearing', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 539, height: 728 });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const composer = page.locator('[data-composer-root]');
+  await expect(input).toBeVisible();
+  const height = async () => (await composer.boundingBox())!.height;
+  await expect.poll(height).toBeLessThan(100);
+  const empty = await height();
+  await input.fill('第一行');
+  await expect.poll(height).toBe(empty);
+  await input.fill('第一行\n第二行\n第三行');
+  await expect.poll(height).toBeGreaterThan(empty);
+  await input.fill('');
+  await expect.poll(height).toBe(empty);
+});
+
+test('image search renders saved proxy images with sources inline', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/v2/intelligent-ui/image?*', (route) =>
+    route.fulfill({ path: '../frontend/public/logo.png', contentType: 'image/png' }));
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Images', messages: [
+      { id: 'question', role: 'user', rawText: 'Find a logo.' },
+      { id: 'reply', role: 'assistant', rawText: 'Here is the logo.', toolCalls: [
+        { id: 'spec', name: 'get_connector_spec', status: 'completed', input: { tool: 'image_search' } },
+        { id: 'images', name: 'image_search', status: 'completed', input: { query: 'Logo' },
+          output: 'Model-facing text', results: [
+            { url: '/api/v2/intelligent-ui/image?url=logo', title: 'Logo preview', sourceUrl: 'https://example.org/source' },
+            { url: 'https://example.org/unproxied', title: 'Unproxied' },
+          ] },
+      ] },
+    ],
+  } }));
+  await page.goto(`/chat/${richId}`);
+  const history = page.getByRole('button', { name: /View activity/ });
+  await expect(history).toHaveAttribute('aria-expanded', 'false', { timeout: 15000 });
+  await expect(page.getByRole('link', { name: 'Image source' })).toHaveAttribute('href', 'https://example.org/source');
+  await expect(page.getByRole('img', { name: 'Unproxied' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Logo preview' }).click();
+  await expect(page.getByRole('dialog').getByRole('img', { name: 'Logo preview' })).toBeVisible();
+});
+
+test('tool discovery shows useful matches and explains a rejected call', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Analysis', messages: [
+      { id: 'question', role: 'user', rawText: 'Plot the monthly totals.' },
+      { id: 'response', role: 'assistant', rawText: 'I could not generate the chart.', toolCalls: [
+        { id: 'lookup', name: 'search_connectors', status: 'completed', durationMs: 1250,
+          input: { query: '计算与数据可视化' },
+          output: 'Matching connector tools (2):\n1. code_interpreter (computation) - Python\n2. render_intelligent_ui (visualization) - Chart' },
+        { id: 'spec', name: 'get_connector_spec', status: 'completed',
+          input: { tool: 'code_interpreter' }, output: 'Internal schema instructions' },
+        { id: 'missing', name: 'plot_monthly_totals', status: 'failed', errorCode: 'unknown_tool', output: '' },
+      ] },
+    ],
+  } }));
+  await page.goto(`/chat/${richId}`);
+  const turn = page.locator('[data-author="assistant"]').last();
+  const request = turn.getByRole('button', { name: /Tool not found.*Skipped/ });
+  await expect(turn.getByText('I could not generate the chart.')).toBeVisible();
+  await request.focus();
+  await expect(request).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(turn.getByText(/No available tool matched/)).toBeVisible();
+  await turn.getByRole('button', { name: /Show earlier activity/ }).click();
+  await turn.getByRole('button', { name: /Found 2 tools/ }).click();
+  await expect(turn.getByRole('listitem').filter({ hasText: 'Run code' })).toBeVisible();
+  await expect(turn.getByText('Tool instructions loaded')).toBeVisible();
+  await expect(turn).not.toContainText('Internal schema instructions');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme, reducedMotion: width === 390 ? 'reduce' : 'no-preference' });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(request).toBeVisible();
+      await turn.screenshot({ path: testInfo.outputPath(`tools-${width}-${colorScheme}.png`), animations: 'disabled' });
+    }
+  }
+  await request.press('Space');
+  await expect(request).toHaveAttribute('aria-expanded', 'false');
+  expect(errors).toEqual([]);
+});
+
 test('short tool bursts keep one stable activity and do not collapse open history', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1118,7 +1205,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await moreAction.click();
   const replyMenu = page.getByRole('menu');
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS('min-block-size', '44px');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS('min-block-size', '36px');
   await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();

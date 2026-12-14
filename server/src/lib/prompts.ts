@@ -166,6 +166,14 @@ export function getBrowserPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/browser.md'));
 }
 
+export function getToolProtocolRecoveryPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-protocol-recovery.md'));
+}
+
+export function getToolDiscoveryPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-discovery.md'));
+}
+
 export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }

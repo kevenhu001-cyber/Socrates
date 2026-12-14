@@ -80,10 +80,19 @@ export function formatConnectorSearchResult(
   matches: ConnectorMatch[],
 ): string {
   const services = catalog.services.length ? catalog.services.join(', ') : 'none';
+  const native = [
+    ...new Set(
+      catalog.entries.filter((entry) => entry.family === 'core').map((entry) => entry.service),
+    ),
+  ];
+  const inventory = [
+    `Connected services: ${services}.`,
+    ...(native.length ? [`Deferred capabilities: ${native.join(', ')}.`] : []),
+  ];
   if (!matches.length) {
     return [
       `No connector matched "${query}".`,
-      `Connected services: ${services}.`,
+      ...inventory,
       'A broader query with the app name and the action may match, for example "gmail search", "calendar events", "github repos", or "notion pages".',
     ].join('\n');
   }
@@ -96,7 +105,7 @@ export function formatConnectorSearchResult(
     ...lines,
     '',
     'Specs for these tools are available via get_connector_spec; the selected tool becomes callable on the next step.',
-    `Connected services: ${services}.`,
+    ...inventory,
   ].join('\n');
 }
 

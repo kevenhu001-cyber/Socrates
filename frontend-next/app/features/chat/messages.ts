@@ -1,4 +1,5 @@
 import type { ExamData } from '@socrates/contracts';
+import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
 import type { AttachmentAdapter, CompleteAttachment, ThreadMessageLike } from '@assistant-ui/react';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -91,7 +92,10 @@ export interface SessionDetail {
 }
 
 export function textOf(message: StoredMessage) {
-  return message.rawText ?? message.content ?? '';
+  const text = message.rawText ?? message.content ?? '';
+  if (message.role !== 'assistant' || !/dsml/i.test(text)) return text;
+  const filter = createToolMarkupFilter();
+  return filter.push(text) + filter.finish();
 }
 
 export function messageId(message: StoredMessage) {
@@ -292,7 +296,9 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
-  const text = textOf(message);
+  // Stored tool and citation offsets refer to the original text. Filter
+  // after slicing, sharing state across tool boundaries.
+  const text = message.rawText ?? message.content ?? '';
   const createdAt = message.createdAt ? new Date(message.createdAt) : undefined;
   if (message.role === 'user') {
     return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
@@ -300,11 +306,13 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
   const verified = verifiedCitationRanges(message.turnRuntime);
   const citationParts: CitationPart[] = [];
+  const filter = /dsml/i.test(text) ? createToolMarkupFilter() : undefined;
   const appendText = (start: number, end: number) => {
-    const part = text.slice(start, end);
+    const raw = text.slice(start, end);
+    const part = filter ? filter.push(raw) + (end === text.length ? filter.finish() : '') : raw;
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
-    if (verified.length) {
+    if (verified.length && raw === part) {
       const ranges = verified.filter((claim) => claim.start >= start && claim.end <= end)
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
@@ -384,7 +392,9 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
-  if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, textOf(message))) custom.html = message.html;
+  if (filter?.detected) {
+    custom.filteredToolMarkup = !content.some((entry) => entry.type === 'text' && entry.text.trim());
+  } else if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, text)) custom.html = message.html;
   return {
     id, role: 'assistant', createdAt, content, status,
     ...(Object.keys(custom).length ? { metadata: { custom } } : {}),
@@ -433,7 +443,7 @@ function htmlToText(html: string) {
 
 export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMessage[] {
   return messages.filter(isVisibleMessage).slice(-100).map((message) => {
-    const rawText = textOf(message) || (typeof message.html === 'string' ? htmlToText(message.html) : '');
+    const rawText = textOf(message) || (!message.rawText && !message.content && typeof message.html === 'string' ? htmlToText(message.html) : '');
     const pointers = (message.attachments ?? []).flatMap((file) => file.fileId
       ? [`[Attached file: "${file.name.replace(/[\r\n"]/g, ' ')}" (${file.mime}, ${file.size} bytes) — fileId: ${file.fileId}. Call read_attachment with this fileId to read its contents.]`]
       : []);
@@ -444,5 +454,5 @@ export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMess
       content: [rawText, ...pointers].filter(Boolean).join('\n\n'),
       attachments: message.attachments,
     };
-  });
+  }).filter((entry) => entry.role !== 'assistant' || entry.content.trim() || entry.attachments?.length);
 }

@@ -40,6 +40,7 @@ import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
+  CopyIcon, ExternalLinkIcon, TrashIcon,
   MoreActionsIcon, BulbIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LearningIcon, LinkIcon,
   ListIcon, MemoryIcon, MoreAppsIcon, NewChatIcon, NotebookIcon, PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
   PlusIcon, ProjectsIcon, ReloadIcon, ResearchIcon, SearchIcon, SendIcon, SidebarIcon, ShareIcon, StackIcon, StopIcon, TextIcon, XmarkIcon,
@@ -189,14 +190,15 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
       <Title order={1} className={styles.mobileThreadTitle}>
         <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
-      <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
+      <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
         <Menu.Target>
           <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
             <MoreActionsIcon size={24} />
           </IconButton>
         </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Label><Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
+        <Menu.Dropdown className={styles.messageActionMenu}>
+          <Menu.Label className={styles.threadMenuTitle}><Text size="sm" lineClamp={2}>{title}</Text></Menu.Label>
+          <Menu.Divider />
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
           <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
           {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
@@ -900,7 +902,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={mobile && !followUp ? 2 : 1} maxRows={8}
+        <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={1} maxRows={8}
           placeholder={composerPlaceholder} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
@@ -1455,27 +1457,40 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
   if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
   const chooseVisibility = (value: string) => setVisibility(value === 'private' ? 'private' : 'unlisted');
+  const busy = change.isPending || replace.isPending;
   return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
+      styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-space-3)' } }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
         {share.isPending && <BrandLoading size={18} label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })} />}
-        {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
+        {(share.error || change.error || replace.error) && <Alert color="red">{share.error?.message ?? change.error?.message ?? replace.error?.message}</Alert>}
         {href ? <>
-          <Text size="sm">{accessDescription}</Text>
-          <Anchor href={href} target="_blank" rel="noopener noreferrer">
-            {t({ en: 'Open share link', zh: '打开分享链接' })}
-          </Anchor>
-          <Group justify="space-between" className={styles.shareActions}>
-            <SdkButton color="danger" variant="ghost" size="sm" loading={change.isPending}
-              onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</SdkButton>
-            <Group gap="xs">
-              <SdkButton color="secondary" variant="ghost" size="sm" loading={replace.isPending}
-                onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</SdkButton>
-              <SdkButton color="primary" size="sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
-                {copyLabel}
-              </SdkButton>
-            </Group>
+          <Text size="sm" c="dimmed">{accessDescription}</Text>
+          <Group justify="space-between" wrap="nowrap" gap="xs" className={styles.shareLinkRow}>
+            <Anchor href={href} target="_blank" rel="noopener noreferrer" className={styles.openShare}>
+              <LinkIcon size={18} aria-hidden />
+              {t({ en: 'Open share link', zh: '打开分享链接' })}
+              <ExternalLinkIcon size={14} aria-hidden />
+            </Anchor>
+            <Menu position="bottom-end" width={192}>
+              <Menu.Target>
+                <IconButton aria-label={t({ en: 'Manage link', zh: '管理链接' })} loading={busy}>
+                  <MoreActionsIcon size={20} />
+                </IconButton>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.messageActionMenu}>
+                <Menu.Item leftSection={<ReloadIcon size={16} />} disabled={busy}
+                  onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</Menu.Item>
+                <Menu.Divider />
+                <Menu.Item leftSection={<TrashIcon size={16} />} disabled={busy} className="scTextDanger"
+                  onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
           </Group>
+          <SdkButton color="primary" size="lg" block disabled={busy} onClick={() => void copy(new URL(href, window.location.href).href)}>
+            {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+            <span aria-live="polite">{copyLabel}</span>
+          </SdkButton>
         </> : share.data && <>
           <Radio.Group className={styles.shareVisibility} label={t({ en: 'Link access', zh: '链接访问权限' })} value={visibility}
             onChange={(value) => chooseVisibility(value)}>

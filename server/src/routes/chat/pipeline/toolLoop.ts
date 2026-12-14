@@ -9,6 +9,8 @@
  */
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeTurnSource } from '@socrates/core/turnEvidence';
+import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
+import { getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -210,6 +212,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
      * length-continue retry uses. Bounded to a single attempt. */
     const MAX_EMPTY_ANSWER_REPAIRS = process.env.CHAT_EMPTY_ANSWER_REPAIR === '0' ? 0 : 1;
     let emptyAnswerRepairs = 0;
+    let markupRepairHop = -1;
 
     for (
       let iter = 0;
@@ -224,6 +227,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         roundCallLimit,
         limits,
       } = planToolHop(toolCtx, iter, continuingAnswer);
+      const proseOnly = continuingAnswer;
       continuingAnswer = false;
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
@@ -254,6 +258,17 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          assistant tool-call turn as a protocol violation or silently
          degrade the next hop into re-asking the question. */
       let iterContent = '';
+      const markup = createToolMarkupFilter();
+      const publish = (chunk: string) => {
+        if (!chunk) return;
+        turnEvents.generation();
+        fullText += chunk;
+        state.fullText = fullText;
+        iterContent += chunk;
+        completionTokens = estimateTokens(fullText);
+        reportTtfb('content');
+        emitter.content(chunk);
+      };
       let iterReasoning = '';
       let iterReasoningDetails: Record<string, unknown>[] | undefined;
 
@@ -307,14 +322,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             } as Parameters<typeof streamChatCompletion>[0],
             // onChunk
             (chunk: string) => {
-              turnEvents.generation();
               watchdog.touch();
-              fullText += chunk;
-              state.fullText = fullText;
-              iterContent += chunk;
-              completionTokens = estimateTokens(fullText);
-              reportTtfb('content');
-              emitter.content(chunk);
+              publish(markup.push(chunk));
             },
             // onDone — capture finish_reason so the loop can dispatch, and the
             // provider's `usage` object when it sent one. The tool loop can run
@@ -368,6 +377,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ),
       );
 
+      if (!abortController.signal.aborted && !upstreamErr) publish(markup.finish());
       /* Recorded after the call so a slow turn can be attributed without
          correlating logs: whether the provider reported real token counts is
          itself diagnostic, since a missing usage frame means the stream ended
@@ -377,6 +387,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         'llm.response_chars': fullText.length,
         'llm.usage_reported': sawProviderUsage,
         'llm.tool_calls': toolCallsThisTurn.length,
+        'llm.tool_markup_filtered': markup.detected,
       });
 
       if (upstreamErr && !abortController.signal.aborted) {
@@ -435,6 +446,18 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       // streaming into the same assistant bubble. Bounded by
       // CHAT_LENGTH_CONTINUE_MAX (default 2).
       if (boundedToolCalls.length === 0) {
+        // Never manufacture calls from text. Mixed responses with a native
+        // call take the ordinary dispatch path and must not be replayed.
+        if (markup.detected) {
+          if (markupRepairHop >= 0 || proseOnly || toolCallsThisTurn.length) break;
+          const prompt = await getToolProtocolRecoveryPrompt();
+          if (!prompt?.trim()) break;
+          markupRepairHop = iter + 1;
+          continuingAnswer = !toolsAllowed;
+          if (iterContent.trim()) workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
+          workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
+          continue;
+        }
         if (
           iterFinishReason === 'length' &&
           iterContent &&
@@ -457,6 +480,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          * no answer to persist yet. Ask once more, with tools withdrawn so the
          * model has to write prose, before the turn is allowed to fail. */
         if (
+          iter !== markupRepairHop &&
           emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
           !abortController.signal.aborted &&
           !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })

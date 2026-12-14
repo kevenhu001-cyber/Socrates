@@ -186,6 +186,8 @@ test('plan and algorithm wording never enables a code-execution tool by itself',
 test('explicit artifact requests prewarm the matching tool', () => {
   const cases = [
     ['画一个函数图像', 'render_intelligent_ui'],
+    ['画一个鹈鹕汽车的SVG，渲染出来', 'render_intelligent_ui'],
+    ['渲染 SVG', 'get_ui_contract'],
     ['做一个交互演示', 'render_intelligent_ui'],
     ['update a visual with the latest result', 'render_intelligent_ui'],
     ['写一份实现计划', 'create_document'],

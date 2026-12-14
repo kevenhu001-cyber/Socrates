@@ -69,6 +69,8 @@
   justify-self: center;
   min-width: 9rem;
 }
+:is(.headerMode, .homeMode) { --segmented-control-gutter: 0px; }
+:is(.headerMode, .homeMode) [role='radio']:focus-visible { outline-offset: -2px; }
 /* The reference keeps the resting segment dimmed against the track and the
    selected one white; the track/thumb differ by only a few points. */
 :is(.headerMode, .homeMode) :is([role='radio'][data-state='off']) {
@@ -516,6 +518,20 @@
 .shareVisibility :global(.mantine-RadioGroup-label) { font-weight: var(--sc-weight-medium); }
 .shareVisibility :global(:is(.mantine-Radio-label, .mantine-Radio-description)) { font-size: var(--sc-font-size-md); line-height: var(--sc-leading-normal); }
 .shareActions button { min-height: var(--sc-control-small); }
+.shareLinkRow {
+  padding: var(--sc-space-1) var(--sc-space-1) var(--sc-space-1) var(--sc-space-3);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-panel);
+}
+.shareLinkRow .openShare {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-block-size: var(--sc-control);
+  color: var(--sc-text);
+  font-size: var(--sc-font-size-sm);
+}
+.openShare svg { flex: none; color: var(--sc-dimmed); }
 
 @media (max-width: 47.999em) {
   .composerMenu {
@@ -1305,24 +1321,17 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-size: var(--sc-control-small);
   --turn-action-ink: color-mix(in srgb, var(--sc-dimmed) 87%, var(--sc-canvas));
   position: relative;
-  flex-wrap: wrap;
-  gap: 0 2px;
   margin-inline-start: calc((20px - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
 }
 .message[data-author='assistant'] .bottom > output { position: absolute; }
-.message[data-author='assistant'] .bottom button { --button-size: var(--turn-action-size); }
 .bottom .inlineTurnShare { display: inline-flex; }
 .menuTurnShare.menuTurnShare { display: none; }
 @media (max-width: 47.999em) {
   .bottom .inlineTurnShare { display: none; }
   .menuTurnShare.menuTurnShare { display: flex; }
-  .message[data-author='assistant'] .bottom .ratingGroup {
-    margin-inline: var(--sc-space-1);
-  }
 }
 
 .messageActionMenu {
@@ -1339,6 +1348,11 @@
   padding: var(--sc-space-1-5) var(--sc-space-2-5);
   border-radius: var(--sc-radius-row);
 }
+.messageActionMenu .threadMenuTitle {
+  padding: var(--sc-space-2) var(--sc-space-2-5);
+  color: var(--sc-dimmed);
+  overflow-wrap: anywhere;
+}
 .messageActionMenu :global(.mantine-Menu-itemLabel) {
   min-inline-size: 0;
   white-space: normal;
@@ -1351,10 +1365,14 @@
   margin: var(--sc-space-1) var(--sc-space-2);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .messageActionMenu { --message-menu-row: var(--sc-control-touch); }
+  .messageActionMenu:not(.turnMenu) { --message-menu-row: var(--sc-control-touch); }
+}
+.turnMenu :global(.mantine-Menu-divider) {
+  margin-block: var(--sc-space-0-5);
 }
 .ratingGroup { display: inline-flex; flex: none; align-items: center; }
 .bottom button {
+  --button-size: var(--turn-action-size);
   min-width: var(--turn-action-size);
   min-height: var(--turn-action-size);
   --color-text-secondary-ghost: var(--turn-action-ink, var(--sc-dimmed));
@@ -1384,12 +1402,6 @@
 .feedbackError { flex: 1 0 100%; padding: 2px 8px; color: var(--mantine-color-red-text); font-size: var(--sc-font-size-xs); }
 
 .message[data-author='user'] .bottom { justify-content: end; padding-block: 6px 0; }
-
-@media (max-width: 47.999em), (pointer: coarse) {
-  .bottom { --turn-action-size: var(--sc-control-touch); }
-  .message[data-author='assistant'] .bottom { --turn-action-size: var(--sc-control-touch); column-gap: 0; }
-  .bottom button::before, .bottom button::after { inset: 4px; }
-}
 
 @media (hover: hover) and (pointer: fine) {
   .message .bottom { opacity: 0; }
@@ -1682,19 +1694,16 @@
     --segmented-control-background: var(--sc-phone-track, var(--sc-group));
     --segmented-control-thumb-background: var(--sc-phone-editor, var(--sc-panel));
     --segmented-control-thumb-shadow: none;
-    --segmented-control-gutter: 0px;
     margin: 4px auto;
     flex: 0 1 min(48vw, 13.25rem);
-    overflow: visible;
     min-width: 0;
-    height: 36px;
+    height: var(--sc-control);
     padding: 0;
     white-space: nowrap;
   }
   .homeMode.homeMode [role='radio'] {
     flex: 1;
     padding-inline: 0;
-    margin-block: -4px;
     font-weight: var(--sc-weight-medium);
     font-size: var(--sc-font-size-md);
   }
@@ -1836,7 +1845,7 @@
     min-height: 35px;
     padding-top: 4px;
   }
-  .footer[data-empty] .input { padding-block: 11px 12px; }
+  .footer[data-empty] .input { padding-block: var(--sc-space-2) var(--sc-space-1); }
   .composer .input textarea {
     padding: 0 14px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * .4), 216px);
@@ -1847,8 +1856,6 @@
     --color-background-primary-solid: var(--sc-phone-new);
     --color-text-primary-solid: white;
   }
-  .bottom { --turn-action-size: var(--sc-control-touch); }
-  .bottom button::before, .bottom button::after { inset: 4px; }
   .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
   .addControl button, .sendControl .sendButton, .dictationButton {
     width: var(--sc-control-touch);
@@ -1946,7 +1953,8 @@
 .codeLanguage svg { flex: none; }
 .codeLanguage { color: var(--sc-dimmed); }
 
-.codeAction {
+.codeHeader .codeAction[data-compact] {
+  --sc-icon-target: var(--sc-control-small);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1955,14 +1963,14 @@
   min-block-size: var(--sc-control-small);
   padding-inline: .4rem;
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-compact);
   background: transparent;
   color: var(--sc-text);
   font: inherit;
   cursor: pointer;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.codeAction:hover { background: var(--sc-hover); }
+.codeHeader .codeAction[data-compact]:hover { background: var(--sc-hover); }
 .markdown .codeHeader + pre {
   margin-block-start: 0;
   padding-block-start: .35rem;
@@ -1979,9 +1987,6 @@
   --sc-code: var(--sc-group);
 }
 
-@media (max-width: 47.999em) {
-  .codeAction { min-inline-size: var(--sc-control-touch); min-block-size: var(--sc-control-touch); }
-}
 
 .mermaidHost {
   display: flex;

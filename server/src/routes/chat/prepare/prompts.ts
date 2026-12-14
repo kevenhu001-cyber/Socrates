@@ -20,7 +20,11 @@ import {
   MEMORY_CONTEXT_MARKER,
   type splitPromptContext,
 } from '../../../lib/chatPromptContext.js';
-import { getCodeInterpreterPrompt, getVisualizationPrompt } from '../../../lib/prompts.js';
+import {
+  getCodeInterpreterPrompt,
+  getToolDiscoveryPrompt,
+  getVisualizationPrompt,
+} from '../../../lib/prompts.js';
 import {
   classifyClientSystemMessages,
   hasClientSystemPrefix,
@@ -282,9 +286,6 @@ When \`image_search\` is supplied, use it for requested real photos or illustrat
 const WEB_FETCH_ROUTING_HINT = `## Web fetch
 When \`web_fetch\` is supplied, call it to read the content of specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers the question; read additional sources only when needed to resolve uncertainty or satisfy the requested coverage. Pass \`url\` (a single http/https URL string) or \`urls\` (an array of up to 4 URLs). Start with small pages; continue with the returned next_offset when needed.`;
 
-const CONNECTOR_DISCOVERY_ROUTING_HINT = `## Connected app connectors
-When a request needs connected apps or a native capability not currently listed (computation, visuals, images, documents, sites, papers), call \`search_connectors\` with a short English query. Then call \`get_connector_spec\` with the exact tool name to read its arguments; that tool becomes callable on the next step. Never guess a connector tool name or call a deferred tool before reading its spec. If no match appears, use the connected services list in the result to refine the query.`;
-
 export async function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
   toolNames: string[],
@@ -299,7 +300,8 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
     blocks.push('Keep lookup recovery offstage: use successful evidence and switch sources or revise the query when evidence is still missing. Do not narrate tool retries, per-page diagnostics, or error codes. If a material claim remains unverified, state that limitation without implying a successful lookup.');
   }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
-    blocks.push(CONNECTOR_DISCOVERY_ROUTING_HINT);
+    const discovery = (await getToolDiscoveryPrompt())?.trim();
+    if (discovery) blocks.push(discovery);
   }
   if (nameSet.has('render_intelligent_ui')) {
     const visual = (await getVisualizationPrompt())?.trim();
