@@ -895,7 +895,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
   await moreAction.click();
-  await page.getByRole('menuitem', { name: 'Share conversation' }).click();
+  const replyMenu = page.getByRole('menu');
+  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS('min-block-size', '44px');
+  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
@@ -933,6 +936,14 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(moreAction).toBeVisible();
   expect(await bottom.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await moreAction.press('Enter');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Delete message' })).toBeVisible();
+  const menuBounds = (await replyMenu.boundingBox())!;
+  expect(menuBounds.x).toBeGreaterThanOrEqual(11);
+  expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(309);
+  await page.screenshot({ path: testInfo.outputPath('reply-menu-320.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(moreAction).toBeFocused();
 
   const capture = async (device: string, width: number, height: number, scheme: 'light' | 'dark') => {
     await page.setViewportSize({ width, height });
