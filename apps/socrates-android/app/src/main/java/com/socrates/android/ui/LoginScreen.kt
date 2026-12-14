@@ -217,7 +217,11 @@ fun AuthFlowSheet(
                                         onDone = { authViewModel.login(email.trim(), password, onAuthenticated) },
                                     )
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        SocratesTextButton(onClick = { showMode(AuthMode.Forgot) }, enabled = !authState.busy) {
+                                        SocratesTextButton(onClick = {
+                                            password = ""
+                                            confirmPassword = ""
+                                            showMode(AuthMode.Forgot)
+                                        }, enabled = !authState.busy) {
                                             Text("忘记密码？", color = SocratesDesign.Link)
                                         }
                                     }
@@ -234,6 +238,7 @@ fun AuthFlowSheet(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                         Text("还没有账户？", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
                                         SocratesTextButton(onClick = {
+                                            password = ""
                                             confirmPassword = ""
                                             showMode(AuthMode.Register)
                                         }, enabled = !authState.busy) { Text("创建账户", color = SocratesDesign.Link) }
@@ -318,7 +323,11 @@ fun AuthFlowSheet(
                                         authViewModel.forgotPassword(email.trim())
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    SocratesTextButton(onClick = { showMode(AuthMode.Reset) }, modifier = Modifier.fillMaxWidth(), enabled = !authState.busy) {
+                                    SocratesTextButton(onClick = {
+                                        password = ""
+                                        confirmPassword = ""
+                                        showMode(AuthMode.Reset)
+                                    }, modifier = Modifier.fillMaxWidth(), enabled = !authState.busy) {
                                         Text("已有重置链接？粘贴并设置新密码", color = SocratesDesign.Link, textAlign = TextAlign.Center)
                                     }
                                 }

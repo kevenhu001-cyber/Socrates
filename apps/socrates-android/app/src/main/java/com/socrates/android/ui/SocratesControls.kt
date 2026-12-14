@@ -85,12 +85,12 @@ object SocratesDesign {
     var ComposerBorder = Color(0xFFEFEFEF); private set
     var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFECF6FF); private set
+    var UserBubble = Color(0xFFEEF5FB); private set
     var OnUserBubble = Color(0xFF1A1C1F); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
-    var PhoneNew = Color(0xFF0AA5ED); private set
+    var PhoneNew = Color(0xFF4AA2EA); private set
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
@@ -121,7 +121,7 @@ object SocratesDesign {
             // Match frontend-next's dark transcript override rather than reusing the send accent.
             UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)
             SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
-            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x24FFFFFF)
+            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
                 0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
@@ -135,9 +135,9 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0xFFEFEFEF); ComposerBorderFocus = Color(0xFFDADADA)
-            UserBubble = Color(0xFFECF6FF); OnUserBubble = Color(0xFF1A1C1F)
+            UserBubble = Color(0xFFEEF5FB); OnUserBubble = Color(0xFF1A1C1F)
             SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
-            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x240D0D0D)
+            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
                 0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),

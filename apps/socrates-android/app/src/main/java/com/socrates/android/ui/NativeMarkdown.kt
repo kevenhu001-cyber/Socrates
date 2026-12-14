@@ -82,11 +82,17 @@ private data class PreparedMarkdown(
 )
 
 
-private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markwon, checkpoint: () -> Unit): PreparedMarkdown {
+private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markwon, checkpoint: () -> Unit, previous: PreparedMarkdown? = null): PreparedMarkdown {
     val parts = MarkdownFences.parts(version.source)
     return PreparedMarkdown(version, parts.mapIndexed { index, part ->
         checkpoint()
-        if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
+        // Streaming reparses the tail continuously. Completed fenced/prose partitions are exact
+        // immutable render products, so reuse them instead of resetting every native TextView span.
+        val reusable = previous?.parts?.getOrNull(index)?.takeIf { old ->
+            old.part == part && index < parts.lastIndex && index < previous.parts.lastIndex
+        }
+        if (reusable != null) reusable
+        else if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
         else {
             val token = MarkdownTables.pipeToken(part.source)
             val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
@@ -176,14 +182,14 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
     var painted by remember(markwon) {
         // Small first frames are cheap enough to render synchronously; this avoids a blank
         // bubble or a missing pending-formula status before the background pipeline runs.
-        mutableStateOf(if (text.length <= 4096) prepareMarkdownFrame(MarkdownRenderRevision(text, streaming), markwon) {} else null)
+        mutableStateOf(if (text.length <= 4096) prepareMarkdownFrame(MarkdownRenderRevision(text, streaming), markwon, {}) else null)
     }
     LaunchedEffect(markwon, current.lineage) {
         // Conflate instead of cancelling every append. Large streams still get a complete frame.
         snapshotFlow { queued }.conflate().collect { version ->
             if (version.lineage != current.lineage) return@collect
             val rendered = withContext(Dispatchers.Default) {
-                prepareMarkdownFrame(version, markwon) { ensureActive() }
+                prepareMarkdownFrame(version, markwon, { ensureActive() }, painted)
             }
             if (queued.accepts(rendered.revision)) painted = rendered
         }

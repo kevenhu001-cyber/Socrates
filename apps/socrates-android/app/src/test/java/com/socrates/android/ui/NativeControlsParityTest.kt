@@ -65,8 +65,8 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
-        assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFECF6FF); OnUserBubble = Color(0xFF1A1C1F)"))
+        assertTrue(controls.contains("PhoneNew = Color(0xFF4AA2EA)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFEEF5FB); OnUserBubble = Color(0xFF1A1C1F)"))
         assertTrue(controls.contains("UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)"))
     }
 
@@ -114,6 +114,11 @@ class NativeControlsParityTest {
         assertTrue(app.contains("vm.updateComposerDraft"))
         assertFalse(app.contains("val Blue ="))
         assertFalse(app.contains("0xFFF0F1FB"))
+        assertTrue(app.contains("chat-find-bar"))
+        assertTrue(app.contains("KeyboardOptions(imeAction = ImeAction.Search)"))
+        assertTrue(app.contains("jumpToFindMatch"))
+        assertTrue(app.contains("highlightId = if (find) findTarget else null"))
+        assertFalse(app.contains("搜索当前会话"))
     }
 
     @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
@@ -166,6 +171,8 @@ class NativeControlsParityTest {
         assertTrue(containers.contains("initialAlpha = .55f"))
         assertTrue(containers.contains("distance = 0.dp"))
         assertTrue(table.contains("StreamingCaretTextView") && table.contains("canvas.drawCircle"))
+        assertTrue(markdown.contains("old.part == part"))
+        assertTrue(markdown.contains("prepareMarkdownFrame(version, markwon, { ensureActive() }, painted)"))
         assertTrue(app.contains("freshUserMessageId"))
         assertTrue(app.contains("initialAlpha = .65f"))
         assertTrue(app.contains("distance = 5.dp"))
