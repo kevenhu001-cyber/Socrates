@@ -1375,7 +1375,7 @@ function AccountMenu({ account, close, settingsLinkState, mobile = false }: Read
           <Menu.Item leftSection={<SignOutIcon size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
             onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
         </>}
-        {logout.error && <Menu.Label c="red" role="alert">{logout.error.message}</Menu.Label>}
+        {logout.error && <Menu.Label className="scTextDanger" role="alert">{logout.error.message}</Menu.Label>}
       </Menu.Dropdown>
     </Menu>
   );

@@ -1,4 +1,4 @@
-import { Alert, Center, Loader, Menu, Modal, Skeleton } from '@mantine/core';
+import { Alert, Center, Menu, Modal, Skeleton } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { LIBRARY_QUERY_KEY } from '../api';
 import { parseStudioArtifact, readStudioArtifact, saveStudioDocument } from './studioApi';
 import type { StudioDocument } from './studioTypes';
 import styles from './studio.module.css';
+import { Spinner } from '../../../ui/Spinner';
 
 const ChecklistEditor = lazy(() => import('./ChecklistEditor'));
 const WordEditor = lazy(() => import('./WordEditor'));
@@ -203,7 +204,7 @@ export default function StudioPage() {
     queryFn: ({ signal }) => readStudioArtifact(documentId, signal),
     enabled: Boolean(documentId),
   });
-  if (query.isLoading) return <Center className={styles.state}><Loader aria-label={t({ en: 'Loading your project', zh: '正在加载项目' })} /></Center>;
+  if (query.isLoading) return <Center className={styles.state}><Spinner size="md" label={t({ en: 'Loading your project', zh: '正在加载项目' })} /></Center>;
   const document = query.data ? parseStudioArtifact(query.data) : null;
   if (!document) return <Center className={styles.state}><Alert color="red" title={t({ en: 'Could not open this project', zh: '无法打开这个项目' })}>
     {query.error && <p>{errorMessage(query.error, t)}</p>}

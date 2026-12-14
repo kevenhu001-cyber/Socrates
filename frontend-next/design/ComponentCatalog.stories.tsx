@@ -7,6 +7,8 @@ import { ActionHint } from '../app/ui/ActionHint';
 import { MarkdownDownload, OutcomeHeading } from '../app/features/chat/Outcome';
 import { SearchIcon, CopyIcon, FileTextIcon } from '../app/ui/icons';
 import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySearch } from '../app/features/workspace/DirectoryFrame';
+import { Spinner } from '../app/ui/Spinner';
+import { EmptyState } from '../app/ui/EmptyState';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
 export default meta;
@@ -39,6 +41,28 @@ function DirectoryStatesExample() {
 
 export const DirectoryStates: Story = { render: () => <DirectoryStatesExample /> };
 
+
+export const EmptyStates: Story = {
+  render: () => (
+    <Stack>
+      <EmptyState icon={<SearchIcon />} title="No matching files"
+        description="Clear the search to see every file in your library."
+        action={<Button color="primary">Clear search</Button>} />
+      <EmptyState size="panel" icon={<SearchIcon />} title="No results"
+        description="Try another search term, or open the original page in a new tab." />
+    </Stack>
+  ),
+};
+
+export const Loading: Story = {
+  render: () => (
+    <Group align="center" gap="lg">
+      <Spinner label="Loading your library" />
+      <Spinner size="xs" label="Loading the page" />
+      <Group gap="xs"><Spinner size="xs" /><span>Deleting project…</span></Group>
+    </Group>
+  ),
+};
 
 export const ActionHints: Story = {
   render: () => (

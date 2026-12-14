@@ -25,31 +25,6 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.empty {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: .625rem;
-  margin-inline: auto;
-  max-width: 25rem;
-  min-height: clamp(14rem, 40dvh, 36rem);
-  padding-block: 2rem;
-  text-align: center;
-}
-.emptyIcon {
-  display: grid;
-  place-items: center;
-  width: 3rem;
-  height: 3rem;
-  margin-block-end: .25rem;
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-soft);
-  color: var(--sc-dimmed);
-}
-.emptyTitle { font-size: var(--sc-font-size-lg); font-weight: var(--sc-weight-bold); letter-spacing: -.018em; }
-.emptyHint { max-inline-size: 38ch; color: var(--sc-dimmed); font-size: var(--sc-font-size-md); line-height: 1.55; text-wrap: pretty; }
-.empty > :is(button, a) { margin-block-start: .375rem; }
 
 .loadingList {
   display: grid;
@@ -167,9 +142,9 @@
     padding: 0 12px var(--sc-page-bottom);
     background: var(--sc-phone-chat);
   }
-  [data-task-starters] .empty { min-height: 177px; gap: 4px; padding: 12px 0 28px; }
-  [data-task-starters] .emptyIcon { background: transparent; border: 0; margin-bottom: 8px; }
-  [data-task-starters] .emptyTitle { font-weight: var(--sc-weight-medium); }
+  [data-task-starters] [data-slot='empty'] { min-height: 177px; gap: 4px; padding: 12px 0 28px; }
+  [data-task-starters] [data-slot='empty-media'] { background: transparent; border: 0; margin-bottom: 8px; }
+  [data-task-starters] [data-slot='empty-title'] { font-weight: var(--sc-weight-medium); }
   [data-task-starters] .starter {
     min-height: 108px;
     padding: 18px;
@@ -217,8 +192,8 @@
     border-radius: var(--sc-radius-composer) var(--sc-radius-composer) 0 0;
     background: var(--sc-phone-sheet, var(--sc-canvas));
   }
-  .page[data-phone-directory] .empty { flex: 1; min-height: 0; }
-  .page[data-phone-directory] .emptyIcon {
+  .page[data-phone-directory] [data-slot='empty'] { flex: 1; min-height: 0; }
+  .page[data-phone-directory] [data-slot='empty-media'] {
     width: 48px;
     height: 48px;
     border-radius: var(--sc-radius-circle);

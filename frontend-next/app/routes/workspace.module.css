@@ -1052,7 +1052,7 @@ html[data-show-grid='true'] .main {
   border-radius: var(--sc-radius-row);
   background: var(--sc-nav-active);
   color: var(--sc-text);
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
 }
 .activeStudio span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .activeStudio svg { flex: none; }

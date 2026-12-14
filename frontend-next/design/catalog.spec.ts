@@ -6,7 +6,7 @@ for (const theme of ['light', 'dark'] as const) {
     test(`shared actions and directory states: ${theme}, ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
-      for (const story of ['actions', 'directory-states']) {
+      for (const story of ['actions', 'directory-states', 'loading', 'empty-states']) {
         await page.goto(`/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         if (story === 'actions') {
@@ -21,6 +21,13 @@ for (const theme of ['light', 'dark'] as const) {
           const bounds = await copy.boundingBox();
           expect(bounds?.width).toBeGreaterThanOrEqual(size);
           expect(bounds?.height).toBeGreaterThanOrEqual(size);
+        } else if (story === 'empty-states') {
+          await expect(page.getByRole('heading', { name: 'No matching files' })).toBeVisible();
+          await expect(page.getByRole('heading', { name: 'No results' })).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
+        } else if (story === 'loading') {
+          await expect(page.getByRole('status', { name: 'Loading your library' })).toBeVisible();
+          await expect(page.getByRole('status', { name: 'Loading the page' })).toBeVisible();
         } else {
           const search = page.getByRole('searchbox', { name: 'Search files' });
           await search.fill('notes');

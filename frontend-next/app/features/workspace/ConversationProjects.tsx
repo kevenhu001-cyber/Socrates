@@ -1,4 +1,4 @@
-import { Alert, Group, Loader, Modal, Stack, Text } from '@mantine/core';
+import { Alert, Group, Modal, Stack, Text } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { RadioGroup } from '@openai/apps-sdk-ui/components/RadioGroup';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import type { SessionRow } from '../chat/sessionQueries';
 import { fetchProjects } from '../projects/api';
+import { Spinner } from '../../ui/Spinner';
 
 export const sidebarProjects = (user: string) => queryOptions({
   queryKey: ['projects', user, 'sidebar'],
@@ -38,7 +39,7 @@ export function MoveConversation({ row, user, close }: {
   return <Modal opened onClose={close} size="sm" title={t({ en: 'Move to project', zh: '移至项目' })}>
     <Stack gap="sm">
       <Text size="sm" c="dimmed" truncate>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
-      {projects.isPending ? <Loader size="sm" aria-label={t({ en: 'Loading projects', zh: '正在加载项目' })} />
+      {projects.isPending ? <Spinner label={t({ en: 'Loading projects', zh: '正在加载项目' })} />
         : projects.error ? <Alert color="red">
           {t({ en: 'Could not load projects.', zh: '项目加载失败。' })}{' '}
           <Button color="secondary" size="sm" variant="ghost" onClick={() => void projects.refetch()}>{t({ en: 'Retry', zh: '重试' })}</Button>

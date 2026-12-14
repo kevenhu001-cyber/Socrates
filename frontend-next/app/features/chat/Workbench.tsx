@@ -1,4 +1,4 @@
-import { Button, Drawer, Loader, Text } from '@mantine/core';
+import { Button, Drawer, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -10,6 +10,8 @@ import {
   ChevronLeftIcon, ChevronRightIcon, DownloadIcon, ExpandIcon, ExternalLinkIcon, FileTextIcon, GlobeIcon,
   LibraryIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, SidebarIcon, XmarkIcon,
 } from '../../ui/icons';
+import { EmptyState } from '../../ui/EmptyState';
+import { Spinner } from '../../ui/Spinner';
 import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, fetchLibraryPage } from '../library/api';
 import { toArtifactEntry, toFileEntry } from '../library/entries';
 import { FilePreviewModal } from '../library/FilePreviewModal';
@@ -209,7 +211,7 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
     </>}
     {(page.kind === 'plugins' || (home && connected.length > 0)) && <>
       <div className={styles.heading}>{t({ en: 'Use in next message', zh: '下一条消息使用' })}</div>
-      {apps.isPending && <Loader size="sm" />}
+      {apps.isPending && <Spinner label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />}
       {apps.isError && <Button onClick={() => void apps.refetch()}>{retry}</Button>}
       {apps.isSuccess && !connected.length && <Text size="sm">{t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}</Text>}
       <div className={styles.tiles}>
@@ -222,7 +224,7 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
       <Link to="/plugins">{t({ en: 'Manage plugins', zh: '管理插件' })}</Link>
     </>}
     {showFiles && <>
-      {library.isPending && <Loader size="sm" />}
+      {library.isPending && <Spinner label={t({ en: 'Loading your library', zh: '正在加载资料空间' })} />}
       {library.isError && <Button onClick={() => void library.refetch()}>{retry}</Button>}
       {entries?.map((entry) => {
         const Icon = libraryEntryIcon(entry);
@@ -230,7 +232,13 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
           <Icon size={18} /><span>{entry.name}</span>
         </button>;
       })}
-      {entries?.length === 0 && <Text c="dimmed" size="sm">{t({ en: 'No matching files', zh: '没有匹配的文件' })}</Text>}
+      {entries?.length === 0 && (term
+        ? <EmptyState size="panel" icon={<SearchIcon size={24} />}
+          title={t({ en: 'No matching files', zh: '没有匹配的文件' })}
+          description={t({ en: 'Clear the search to see every file in your library.', zh: '清除搜索即可查看资料空间里的全部文件。' })} />
+        : <EmptyState size="panel" icon={<LibraryIcon size={24} />}
+          title={t({ en: 'No files yet', zh: '还没有文件' })}
+          description={t({ en: 'Files you upload or create in a chat appear here.', zh: '在对话里上传或生成的文件会出现在这里。' })} />)}
       {library.hasNextPage && <Button variant="subtle" loading={library.isFetchingNextPage}
         onClick={() => void library.fetchNextPage()}>{t({ en: 'Load more', zh: '加载更多' })}</Button>}
     </>}
@@ -243,7 +251,7 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
           {t({ en: 'Live browser', zh: '实时浏览器' })}
         </Button>}
         {!page.search && <a href={page.address} target="_blank" rel="noopener noreferrer">{t({ en: 'Open original', zh: '打开原网页' })} <ExternalLinkIcon size={15} /></a>}
-        {web.isFetching && <Loader size="xs" />}
+        {web.isFetching && <Spinner size="xs" label={t({ en: 'Loading the page', zh: '正在加载页面' })} />}
       </div>
       {web.isError && <Text role="alert">{t({ en: 'Request failed. Try reloading.', zh: '请求失败，请刷新重试。' })}</Text>}
       {web.isSuccess && (page.search ? web.data.length ? web.data.map((hit, i) => {
@@ -251,13 +259,17 @@ function Directory({ page, browse, go, canvas, selected, toggle, cite, returnToC
         return address && <button key={i} className={styles.hit} onClick={() => go({ kind: 'web', address, search: false })}>
           <strong>{hit.title || address}</strong><small>{address}</small>{hit.snippet}
         </button>;
-      }) : <Text>{t({ en: 'No results', zh: '没有搜索结果' })}</Text>
+      }) : <EmptyState size="panel" icon={<SearchIcon size={24} />}
+        title={t({ en: 'No results', zh: '没有搜索结果' })}
+        description={t({ en: 'Try another search term, or open the original page in a new tab.', zh: '换个搜索词，或在新标签页打开原网页。' })} />
         : article?.content ? <>
           <strong>{article.title}</strong>
           <Button variant="light" onClick={() => { cite(page.address); returnToChat(); }}>{t({ en: 'Add link to draft', zh: '将链接加入草稿' })}</Button>
           <article>{article.content}</article>
           {article.truncated && <Text size="sm">{t({ en: 'Partial preview', zh: '仅显示部分正文' })}</Text>}
-        </> : <Text>{t({ en: 'No readable text. Open the original page.', zh: '未能提取正文，请打开原网页。' })}</Text>)}
+        </> : <EmptyState size="panel" icon={<FileTextIcon size={24} />}
+          title={t({ en: 'No readable text', zh: '未能提取正文' })}
+          description={t({ en: 'Open the original page to read it in place.', zh: '打开原网页即可直接阅读。' })} />)}
     </>)}
   </div>;
 }

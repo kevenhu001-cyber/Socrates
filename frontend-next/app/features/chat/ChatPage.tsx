@@ -511,7 +511,7 @@ function CanvasPanel({ opened, onClose, text, onChange, saved, saving, saveError
       onChange={(e) => onChange(e.currentTarget.value)} />
     {saveError && <Alert color="red">{saveError.message}</Alert>}
     {saved && (
-      <Text component="output" size="sm" c="teal">{t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}</Text>
+      <Text component="output" size="sm" className="scTextSuccess">{t({ en: 'Saved to your library.', zh: '已存入资料空间。' })}</Text>
     )}
     <Group gap="xs" justify="end">
       <SdkButton color="secondary" variant="ghost" size="sm" disabled={!text.trim()} onClick={onAsk}>

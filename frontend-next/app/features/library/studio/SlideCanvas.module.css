@@ -101,7 +101,9 @@ button.object:active { cursor: grabbing; }
   width: 8px;
   height: 8px;
   border: 1.5px solid var(--selection-ink);
-  border-radius: 2px;
+  /* An 8px selection handle keeps a near-square corner: one third of the
+     compact rung rather than a control radius. */
+  border-radius: calc(var(--sc-radius-compact) / 3);
   background: var(--sc-panel);
 }
 
@@ -286,7 +288,7 @@ button.object:active { cursor: grabbing; }
   inline-size: 15px;
   block-size: 15px;
   box-shadow: inset 0 0 0 1px var(--sc-line);
-  border-radius: 50%;
+  border-radius: var(--sc-radius-circle);
 }
 
 .swatch[aria-pressed='true'] span { outline: 1.5px solid var(--sc-focus); outline-offset: 1px; }
