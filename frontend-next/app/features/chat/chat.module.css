@@ -3671,6 +3671,58 @@
   background: var(--sc-brand-fill);
 }
 
+/* One mounted widget moves into the top layer, then back into the answer. */
+.openUiWorkspace {
+  position: static;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+.openUiWorkspaceHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+.openUiWorkspaceHeader > button { margin-inline-start: auto; }
+.openUiWorkspace:modal {
+  position: fixed;
+  inset: 0;
+  inline-size: min(72rem, calc(100% - 2 * var(--sc-space-5)));
+  max-block-size: calc(100dvh - 2 * var(--sc-space-5));
+  margin: auto;
+  padding: 0 var(--sc-space-5) var(--sc-space-5);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-dialog);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-dialog);
+  overscroll-behavior: contain;
+}
+.openUiWorkspace:modal .openUiWorkspaceHeader {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: var(--sc-space-2);
+  background: var(--sc-panel);
+  border-block-end: 1px solid var(--sc-line);
+}
+@media (max-width: 47.999em) {
+  .openUiWorkspace:modal {
+    inline-size: 100%;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-inline: var(--sc-space-4);
+  }
+}
+
 .surface[data-openui] {
   --iui-ink: var(--mantine-color-text);
   --iui-muted: var(--sc-dimmed);

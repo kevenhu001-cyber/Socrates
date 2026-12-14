@@ -13,6 +13,7 @@ import {
   demonstrationSectionIndex,
   type DemonstrationSection,
 } from './demonstrationSections.js';
+import { OPENUI_DASHBOARD_GUIDANCE } from './openUiDashboard.js';
 import { OPENUI_TOOL_GUIDANCE } from './openUiPrompt.generated.js';
 import { VISUALIZATION_TEMPLATES, VISUALIZATION_TEMPLATE_CONTRACTS } from './visualization.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
@@ -32,7 +33,7 @@ export const GET_UI_CONTRACT_TOOL = {
   function: {
     name: TOOL_NAMES.getUiContract,
     description:
-      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
+      'Get the exact advanced Intelligent UI contract only when render_intelligent_ui compact schema is insufficient. Use kind; for a visualization also provide its template for a validated example. For demonstration, use section (index lists available sections; basics, expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes, examples). For a linked dashboard request kind openui, section dashboard for a compact runnable recipe. Long contracts are paginated: request page 2, 3, etc as needed. Common bar/line/pie/function charts do not need this lookup.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -40,7 +41,10 @@ export const GET_UI_CONTRACT_TOOL = {
       properties: {
         kind: { type: 'string', enum: [...KINDS] },
         template: { type: 'string', enum: VISUALIZATION_TEMPLATES },
-        section: { type: 'string', enum: ['index', ...Object.keys(DEMONSTRATION_SECTIONS)] },
+        section: {
+          type: 'string',
+          enum: ['index', 'dashboard', ...Object.keys(DEMONSTRATION_SECTIONS)],
+        },
         page: { type: 'integer', minimum: 1 },
       },
     },
@@ -53,8 +57,12 @@ export function uiContractContent(
   const kind = args.kind;
   if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind))
     return { ok: false, error: 'Choose a kind from the get_ui_contract schema.' };
-  if (args.section !== undefined && kind !== 'demonstration')
-    return { ok: false, error: 'section is only supported for demonstration contracts.' };
+  if (
+    args.section !== undefined &&
+    kind !== 'demonstration' &&
+    !(kind === 'openui' && args.section === 'dashboard')
+  )
+    return { ok: false, error: 'Use a demonstration section or the OpenUI dashboard section.' };
   let content: string;
   if (kind === 'visualization') {
     const template = args.template;
@@ -110,7 +118,7 @@ export function uiContractContent(
       content = demonstrationSectionContent(section as DemonstrationSection);
     else return { ok: false, error: 'Unknown demonstration section; request section index.' };
   } else if (kind === 'openui') {
-    content = OPENUI_TOOL_GUIDANCE;
+    content = args.section === 'dashboard' ? OPENUI_DASHBOARD_GUIDANCE : OPENUI_TOOL_GUIDANCE;
   } else {
     content = INTELLIGENT_UI_CONTROL_GUIDANCE;
   }

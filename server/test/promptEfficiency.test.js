@@ -202,6 +202,18 @@ test('explicit artifact requests prewarm the matching tool', () => {
   }
 });
 
+test('explicit interactive widgets prewarm visual tools without warming definitions', () => {
+  const select = (content) => selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
+  for (const content of ['做一个可调利率的计算器', '创建一个交互式仪表盘', 'Build a small interactive dashboard']) {
+    const deferred = select(content);
+    for (const name of ['render_intelligent_ui', 'get_ui_contract', 'patch_intelligent_ui'])
+      assert.ok(!deferred.has(name), name + ' should be available on the first hop: ' + content);
+  }
+  for (const content of ['交互式页面是什么？', 'What is an interactive component?']) {
+    assert.ok(select(content).has('render_intelligent_ui'));
+  }
+});
+
 test('routine questions keep Python deferred while execution-heavy requests prewarm it', () => {
   for (const content of [
     '计算 2 + 3',

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
 
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate((element, options) => new Promise<string | null>((resolve, reject) => {
@@ -1974,6 +1975,100 @@ test('library artifacts publish a read-only link from the row menu', async ({ pa
     .toHaveAttribute('href', '/a/artifact-token');
 });
 
+test('a slow or failed OpenUI viewer never blocks prose and the input bar', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const program = 'root = Col([Text("Ready widget")])';
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Interactive workspace', messages: [
+      { id: 'slow-openui-question', role: 'user', rawText: 'Show me a widget' },
+      { id: 'slow-openui-reply', role: 'assistant', rawText: ['The prose can be read immediately.', '', '```openui', program, '```'].join('\n'),
+        toolCalls: [{ id: 'slow-widget-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'slow-widget-surface', toolCallId: 'slow-widget-call', phase: 'committed',
+          nodes: [{ id: 'slow-widget', type: 'openui', source: 'root = Col([Text("Ready tool widget")])' }] }] } },
+    ],
+  } }));
+  let unblock = () => {};
+  const gate = new Promise<void>((resolve) => { unblock = resolve; });
+  let hits = 0;
+  const chunk = '**/assets/OpenUiBlock-*.js';
+  await page.route(chunk, async (route) => {
+    hits++;
+    await gate;
+    await route.abort();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+    expect(hits).toBe(0);
+    await page.goto('/chat/' + richId, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => hits).toBeGreaterThan(0);
+    await expect(page.getByText('The prose can be read immediately.')).toBeVisible();
+    const composer = page.getByRole('textbox', { name: 'Follow up' });
+    await composer.fill('My draft is still here.');
+    await expect(page.getByText('Preparing interactive result…').first()).toBeVisible();
+    unblock();
+    await expect(page.getByText('The interactive viewer could not load. You can still view the source.')).toHaveCount(2);
+    await expect(composer).toHaveValue('My draft is still here.');
+    await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
+    const source = page.locator('details').filter({ hasText: program });
+    await source.getByText('OpenUI source', { exact: true }).click();
+    await expect(source.getByText(program, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
+    await page.unroute(chunk);
+    await page.reload();
+    await expect(page.getByText('Ready widget', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ready tool widget', { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    unblock();
+  }
+});
+
+test('OpenUI dashboard filters the summary, chart and table together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Study dashboard', messages: [
+      {
+        id: 'dashboard-reply', role: 'assistant', rawText: 'Explore these study hours.',
+        toolCalls: [{ id: 'dashboard-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'dashboard-surface', toolCallId: 'dashboard-call', phase: 'committed',
+          nodes: [{ id: 'dashboard-node', type: 'openui', source: OPENUI_DASHBOARD_EXAMPLE }] }] },
+      },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const hours = page.getByText('Study hours total', { exact: true }).locator('xpath=..');
+  const subject = page.getByLabel('Subject', { exact: true });
+  const chart = page.getByRole('region', { name: 'Hours by topic' });
+  const table = page.getByRole('table', { name: 'Study sessions' });
+  await expect(hours).toContainText('11');
+  await expect(table.getByRole('row')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Expand interactive result', exact: true }).click();
+  await subject.selectOption('Physics');
+  await expect(hours).toContainText('6');
+  await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
+  await expect(chart.locator('[role="img"] svg')).not.toContainText('RLC');
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await table.getByRole('button', { name: 'Hours' }).click();
+  await expect(table.getByRole('cell').first()).toHaveText('Optics');
+
+  await subject.selectOption('Mathematics');
+  await expect(hours).toContainText('0');
+  await expect(page.getByText('No sessions match this subject.', { exact: true })).toBeVisible();
+  await expect(chart).toHaveCount(0);
+  await expect(table).toHaveCount(0);
+  await subject.selectOption('Circuits');
+  await page.keyboard.press('Escape');
+  await expect(subject).toHaveValue('Circuits');
+  await expect(hours).toContainText('5');
+  await expect(table.getByRole('cell').first()).toHaveText('RLC');
+  expect(wasSent()).toBe(false);
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
@@ -2007,9 +2102,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 
   const block = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
   await expect(block).toBeVisible();
-  const toolDetails = page.locator('details').filter({ hasText: 'Interactive component' });
-  await expect(toolDetails).toHaveCount(1);
-  await expect(toolDetails.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
@@ -2056,9 +2149,36 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
+  const openWorkspace = page.getByRole('button', { name: 'Expand interactive result', exact: true });
+  await expect(openWorkspace).toHaveCount(1);
+  await openWorkspace.click();
+  const workspace = page.getByRole('dialog', { name: 'Interactive OpenUI result', exact: true });
+  await expect(workspace).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Close expanded result' })).toBeFocused();
+  await expect(modeMetric).toContainText('Cosine');
+  await slider.press('ArrowRight');
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  await chartStage.press('Shift+F10');
+  await workspace.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await chartStage.press('Shift+F10');
+  await workspace.getByRole('menuitem', { name: 'Show chart' }).click();
+  await workspace.evaluate((element) => { element.scrollTop = 0; });
+  await workspace.screenshot({ path: testInfo.outputPath('openui-expanded-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(workspace).toHaveCSS('width', '390px');
+  await workspace.evaluate((element) => { element.scrollTop = 0; });
+  await workspace.screenshot({ path: testInfo.outputPath('openui-expanded-phone.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(workspace).toHaveCount(0);
+  await expect(openWorkspace).toBeFocused();
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  await expect(modeMetric).toContainText('Cosine');
+  await openWorkspace.click();
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":1,"$mode":"Cosine"}');
+  await expect(workspace).toHaveCount(0);
+  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":2,"$mode":"Cosine"}');
   expect(wasSent()).toBe(false);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
