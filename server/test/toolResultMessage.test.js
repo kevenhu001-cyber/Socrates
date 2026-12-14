@@ -100,13 +100,14 @@ test('search, fetch and connector failures explain the next action', () => {
     retryable: false,
     detail: 'try later',
   });
-  assert.match(search, /answer from your own knowledge/);
+  assert.match(search, /Recover silently.*one meaningfully revised query/);
+  assert.match(search, /Never quote diagnostics/);
 
   for (const [errorCode, expected] of [
     ['offset_out_of_range', /previous next_offset/],
     ['page_cache_miss', /fresh page snapshot/],
     ['invalid_paging_arguments', /max_chars from 1 to 30000/],
-    ['network_failed', /web_search and rely on the snippets/],
+    ['network_failed', /prefer an equivalent public source/],
   ]) {
     const fetch = formatToolResultContent('web_fetch', {
       status: 'failed',

@@ -295,6 +295,9 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('web_search')) blocks.push(WEB_SEARCH_ROUTING_HINT);
   if (nameSet.has('image_search')) blocks.push(IMAGE_SEARCH_ROUTING_HINT);
   if (nameSet.has('web_fetch')) blocks.push(WEB_FETCH_ROUTING_HINT);
+  if (nameSet.has('web_search') || nameSet.has('web_fetch')) {
+    blocks.push('Keep lookup recovery offstage: use successful evidence and switch sources or revise the query when evidence is still missing. Do not narrate tool retries, per-page diagnostics, or error codes. If a material claim remains unverified, state that limitation without implying a successful lookup.');
+  }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     blocks.push(CONNECTOR_DISCOVERY_ROUTING_HINT);
   }

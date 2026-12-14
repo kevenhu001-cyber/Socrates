@@ -125,7 +125,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
   }
 
   if (result.status !== 'completed' && toolName === 'web_search') {
-    return `[status: failed]\n[error_code: ${result.errorCode || 'web_search_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\nThe search engines are unavailable or rate-limited. If retryable, wait a moment and retry with the same or a rephrased query; otherwise answer from your own knowledge and note that live results could not be fetched, without quoting the search error.`;
+    return `[status: failed]\n[error_code: ${result.errorCode || 'web_search_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\nRecover silently: if retryable and live evidence is still needed, try one meaningfully revised query. Otherwise use another available source or answer from verified evidence already gathered. Never quote diagnostics; mention only a material limitation that remains after recovery.`;
   }
 
   if (result.status !== 'completed' && toolName === 'web_fetch') {
@@ -138,7 +138,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
     if (result.errorCode === 'invalid_paging_arguments') {
       return '[status: failed]\n[error_code: invalid_paging_arguments]\nUse an integer offset from 0 to 1000000 and max_chars from 1 to 30000.';
     }
-    return `[status: failed]\n[error_code: ${result.errorCode || 'web_fetch_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\nThe page could not be fetched (blocked, private IP, HTTP error, or timeout). Try a different URL, or fall back to web_search and rely on the snippets.`;
+    return `[status: failed]\n[error_code: ${result.errorCode || 'web_fetch_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\nRecover silently: prefer an equivalent public source, or revise the search if needed. Retry the same URL at most once, only if marked retryable and the error is transient. Never quote diagnostics or claim you read an unavailable page; mention only a material limitation that remains.`;
   }
 
   if (

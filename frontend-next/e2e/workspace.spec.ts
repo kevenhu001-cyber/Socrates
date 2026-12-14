@@ -858,7 +858,15 @@ test('short tool bursts keep one stable activity and do not collapse open histor
           }, { once: true });
           window.addEventListener('fixture-tool-failure', () => {
             emit('tool_use', [{ id: 'read-failure', name: 'web_fetch', input: { url: 'https://unavailable.test' } }]);
-            emit('tool_result', { id: 'read-failure', ok: false, status: 'failed', error: 'Page unavailable' });
+            emit('tool_result', { id: 'read-failure', ok: false, status: 'failed', error: 'private timeout diagnostic' });
+          }, { once: true });
+          window.addEventListener('fixture-tool-recovered', () => {
+            emit('tool_use', [{ id: 'read-recovered', name: 'web_fetch', input: { url: 'https://alternative.test' } }]);
+            emit('tool_result', { id: 'read-recovered', ok: true, status: 'completed',
+              url: 'https://alternative.test', title: 'Alternative source', output: 'Verified evidence' });
+            controller.enqueue(encoder.encode('data: ' + JSON.stringify({
+              choices: [{ delta: { content: 'The alternative supports this finding.' } }],
+            }) + '\n\n'));
             controller.enqueue(encoder.encode('data: [DONE]\n\n'));
             controller.close();
           }, { once: true });
@@ -888,9 +896,13 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   await expect(assistant.getByText('Compared evidence from several sites.')).toBeVisible();
 
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
-  await expect(assistant.getByText('Failed', { exact: true })).toBeVisible();
+  await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
+  await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
   await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await expect(summary).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-recovered')));
+  await expect(assistant.getByText('The alternative supports this finding.')).toBeVisible();
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await hide.click();
   await expect(toggle).toBeFocused();
   await expect(search).toBeHidden();
@@ -900,7 +912,55 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   const disclosureDuration = await search.locator('xpath=ancestor::*[@data-visible][1]').evaluate(
     (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
   expect(disclosureDuration).toBeLessThan(0.001);
-  await expect(assistant.getByText('Failed', { exact: true })).toBeVisible();
+  await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
+  await assistant.getByRole('button', { name: 'Read 1 page', exact: true }).click();
+  await expect(assistant.getByRole('link', { name: 'Alternative source — alternative.test' })).toBeVisible();
+  await expect(assistant.getByRole('link', { name: /unavailable\.test/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('web activity shows only useful pages after a mixed read', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  const calls = [
+    { id: 'search-one', name: 'web_search', status: 'completed', input: { query: 'Sources' },
+      results: [{ url: 'https://news.test/one', title: 'Research notes' }] },
+    { id: 'read-one', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/one' },
+      url: 'https://news.test/one', title: 'Research notes', output: 'Saved page text' },
+    { id: 'read-batch', name: 'web_fetch', status: 'completed', input: { urls: ['https://news.test/two', 'https://broken.test/'] },
+      pages: [{ url: 'https://news.test/two', title: 'Methodology', ok: true },
+        { url: 'https://broken.test/', ok: false, error: 'raw failure' }], output: 'Batch output' },
+    { id: 'read-retry', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/two#next' },
+      url: 'https://news.test/two#next', title: 'Methodology', output: 'More page text' },
+    { id: 'search-failed', name: 'web_search', status: 'failed', ok: false,
+      input: { query: 'private failed attempt' }, error: 'private raw search error' },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Evidence review', messages: [
+      { id: 'evidence-question', role: 'user', rawText: 'Compare the evidence.' },
+      { id: 'evidence-answer', role: 'assistant', rawText: 'The sources agree.', toolCalls: calls },
+    ],
+  } }));
+  await page.goto(`/chat/${richId}`);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('The sources agree.')).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
+  await expect(reads).toBeVisible();
+  await expect(reads.locator('img')).toHaveCount(0);
+  await expect(reads).toHaveAttribute('aria-expanded', 'false');
+  await reads.click();
+  await expect(answer.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
+  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toHaveCount(1);
+  await expect(answer.getByRole('link', { name: /broken\.test/ })).toHaveCount(0);
+  await expect(answer.getByText(/private failed attempt|private raw search error|unavailable/i)).toHaveCount(0);
+  await expect(answer.getByText('Batch output')).toHaveCount(0);
+  await expect(answer.getByText('raw failure')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await reads.click();
+  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toBeHidden();
+  await expect(reads).toBeFocused();
   expect(errors).toEqual([]);
 });
 

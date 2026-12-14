@@ -80,3 +80,27 @@
   .reveal[data-visible='true'] { transition-timing-function: var(--sc-ease-out), var(--sc-ease-out), step-start; }
   .entry .details[data-state] { animation-duration: var(--sc-motion-standard); }
 }
+
+.sourceList { list-style: none; padding: 0; margin: 0; min-inline-size: 0; }
+.sourceList a {
+  inline-size: 100%;
+  height: auto;
+  min-block-size: var(--sc-control-small);
+  padding-block: var(--sc-space-1);
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+}
+.sourceCopy { display: grid; flex: 1; min-inline-size: 0; }
+.sourceTitle {
+  order: -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sc-text);
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-weight-medium);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .sourceList a { min-block-size: var(--sc-control-touch); }
+}
