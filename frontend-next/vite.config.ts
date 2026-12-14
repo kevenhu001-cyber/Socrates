@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
@@ -99,11 +99,8 @@ function pdfRuntimeAssets(): Plugin {
       for (const dir of directories) {
         cpSync(resolve(source, dir), resolve(destination, dir), { recursive: true });
       }
-      // Every browser modern enough for this React/Mantine app already supports
-      // WebAssembly, so pdf.js never needs its no-WASM decoder fallbacks.
-      for (const file of ['openjpeg_nowasm_fallback.js', 'jbig2_nowasm_fallback.js']) {
-        rmSync(resolve(destination, 'wasm', file), { force: true });
-      }
+      // Keep the nowasm fallback decoders: they are fetched only when wasm
+      // instantiation fails, so they cost nothing until they rescue a render.
     },
   };
 }

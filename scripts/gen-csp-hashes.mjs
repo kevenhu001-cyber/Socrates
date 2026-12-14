@@ -120,7 +120,12 @@ const DIRECTIVES = {
   // script and an iframe by the visualization renderer.
   // 'unsafe-eval' is an explicit opt-in for Vite HMR and is added by app.ts at
   // runtime under ALLOW_DEV_EVAL=1 only — deliberately absent here.
-  'script-src': ["'self'", SCRIPT_SRC_INLINE, 'https://www.geogebra.org'],
+  'script-src': ["'self'", SCRIPT_SRC_INLINE, 'https://www.geogebra.org',
+    // pdf.js decodes JBIG2/JPEG2000/ICC images through WebAssembly modules
+    // served from /assets/pdfjs/wasm/. Without 'wasm-unsafe-eval' Chrome
+    // refuses WebAssembly.instantiate and pdf.js falls back to its no-WASM
+    // JS decoders — far slower and easy to miss in packaging.
+    "'wasm-unsafe-eval'"],
   // 'unsafe-inline' covers the small inline style block Vite emits.
   'style-src': ["'self'", "'unsafe-inline'"],
   'font-src': ["'self'", 'data:'],

@@ -127,12 +127,44 @@ export function toAttachment(file: StoredAttachment): CompleteAttachment {
   };
 }
 
-export type UploadProgress = { state: 'uploaded' } | { state: 'failed'; error: string; retryable: boolean };
+export type UploadProgress = { state: 'uploading' } | { state: 'uploaded' } | { state: 'failed'; error: string; retryable: boolean };
 
 export function createAttachmentAdapter(
   files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral: boolean,
   t: (text: Localized) => string, report: (id: string, result?: UploadProgress) => void,
 ): AttachmentAdapter {
+  /* Picked files upload immediately, matching the chat-demo reference: the
+     card shows a live uploading state from selection instead of going quiet
+     until send. send() reuses the in-flight upload rather than posting twice. */
+  const pendingUploads = new Map<string, { controller: AbortController; state: 'running' | 'failed' | 'done'; upload: Promise<CompleteAttachment> }>();
+  const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
+    const form = new FormData();
+    form.append('file', pending.file);
+    if (sessionId) form.append('sessionId', sessionId);
+    return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
+      '/api/v2/files', { method: 'POST', body: form, signal },
+    ).then((result) => {
+      const file = {
+        id: result.id, fileId: result.id, name: result.name, kind: result.kind,
+        mime: result.mimeType, size: result.size,
+      };
+      files.set(file.id, file);
+      report(pending.id, { state: 'uploaded' });
+      return toAttachment(file);
+    }, (cause: unknown) => {
+      if (signal?.aborted) throw cause;
+      const status = cause instanceof ApiError ? cause.status : 0;
+      let error = t({ en: 'Upload failed', zh: '上传失败' });
+      if (status === 413) error = t({ en: 'Upload limit exceeded', zh: '超出上传限制' });
+      else if (status === 400 || status === 415 || status === 422) error = t({ en: 'File not accepted', zh: '不支持此文件' });
+      else if (status === 429) error = t({ en: 'Try again later', zh: '操作频繁，请稍后重试' });
+      else if (status === 401 || status === 403) error = t({ en: 'Sign in again to upload', zh: '请重新登录后上传' });
+      else if (status >= 500) error = t({ en: 'Server unavailable', zh: '服务器暂时不可用' });
+      else if (cause instanceof TypeError) error = t({ en: 'Network error', zh: '网络连接失败' });
+      report(pending.id, { state: 'failed', error, retryable: ![400, 413, 415, 422].includes(status) });
+      throw new Error(error);
+    });
+  };
   return {
     // assistant-ui uses a single star for all MIME types, including library attachments.
     accept: '*',
@@ -144,8 +176,19 @@ export function createAttachmentAdapter(
       if (['text/html', 'application/xhtml+xml', 'image/svg+xml'].includes(file.type)) {
         throw new Error(t({ en: 'Unsupported file type: ' + file.name, zh: '不支持此文件格式：' + file.name }));
       }
+      const pending = { id: crypto.randomUUID(), file };
+      const controller = new AbortController();
+      const entry: { controller: AbortController; state: 'running' | 'failed' | 'done'; upload: Promise<CompleteAttachment> } = {
+        controller, state: 'running', upload: upload(pending, controller.signal),
+      };
+      entry.upload.then(
+        () => { entry.state = 'done'; },
+        () => { entry.state = 'failed'; },
+      );
+      pendingUploads.set(pending.id, entry);
+      report(pending.id, { state: 'uploading' });
       return {
-        id: crypto.randomUUID(),
+        id: pending.id,
         file,
         type: file.type.startsWith('image/') ? 'image' : 'file',
         name: file.name,
@@ -153,37 +196,23 @@ export function createAttachmentAdapter(
       };
     },
     send: async (pending, options) => {
-      const form = new FormData();
-      form.append('file', pending.file);
-      if (sessionId) form.append('sessionId', sessionId);
-      report(pending.id);
-      const result = await api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
-        '/api/v2/files', { method: 'POST', body: form, signal: options?.signal },
-      ).catch((cause: unknown) => {
-        if (options?.signal?.aborted) throw cause;
-        const status = cause instanceof ApiError ? cause.status : 0;
-        let error = t({ en: 'Upload failed', zh: '上传失败' });
-        if (status === 413) error = t({ en: 'Upload limit exceeded', zh: '超出上传限制' });
-        else if (status === 400 || status === 415 || status === 422) error = t({ en: 'File not accepted', zh: '不支持此文件' });
-        else if (status === 429) error = t({ en: 'Try again later', zh: '操作频繁，请稍后重试' });
-        else if (status === 401 || status === 403) error = t({ en: 'Sign in again to upload', zh: '请重新登录后上传' });
-        else if (status >= 500) error = t({ en: 'Server unavailable', zh: '服务器暂时不可用' });
-        else if (cause instanceof TypeError) error = t({ en: 'Network error', zh: '网络连接失败' });
-        report(pending.id, { state: 'failed', error, retryable: ![400, 413, 415, 422].includes(status) });
-        throw new Error(error);
-      });
-      options?.signal?.throwIfAborted();
-      const file = {
-        id: result.id, fileId: result.id, name: result.name, kind: result.kind,
-        mime: result.mimeType, size: result.size,
-      };
-      files.set(file.id, file);
-      report(pending.id, { state: 'uploaded' });
-      return toAttachment(file);
+      const running = pendingUploads.get(pending.id);
+      if (running) {
+        if (running.state === 'running' || running.state === 'done') return running.upload;
+        pendingUploads.delete(pending.id); // earlier pick-time upload failed: send retries it
+      }
+      const controller = new AbortController();
+      options?.signal?.addEventListener('abort', () => controller.abort());
+      return upload(pending, controller.signal);
     },
     // A completed upload also belongs to the Library. Removing its composer chip
-    // must not delete that durable resource.
-    remove: async (pending) => report(pending.id),
+    // must not delete that durable resource, but an in-flight upload can stop.
+    remove: async (pending) => {
+      const running = pendingUploads.get(pending.id);
+      if (running?.state === 'running') running.controller.abort();
+      pendingUploads.delete(pending.id);
+      report(pending.id);
+    },
   };
 }
 

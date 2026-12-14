@@ -106,7 +106,10 @@ app.disable('x-powered-by');
 // document's CSP, and the viz cards render model-authored inline scripts. See
 // the long note in scripts/gen-csp-hashes.mjs for the measurement (23 failing
 // specs without it) and the route to removing it.
-const CSP_SCRIPT_SOURCES = ["'self'", "'unsafe-inline'"];
+// 'wasm-unsafe-eval' permits WebAssembly compilation only — pdf.js decodes
+// JBIG2/JPEG2000/ICC images through wasm modules; without it Chrome blocks
+// them and degrades to the no-WASM JS fallback path.
+const CSP_SCRIPT_SOURCES = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
 const CSP_STYLE_SOURCES = [
   "'self'",
   "'unsafe-inline'", // Vite emits a small inline style block
