@@ -874,35 +874,39 @@ test('chat glass and settled actions stay aligned through quick changes', async 
 
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
-  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  const moreAction = bottom.getByRole('button', { name: 'More actions' });
+  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
   const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
-  await expect(shareAction).toBeVisible();
+  await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   const before = await bottom.boundingBox();
-  const shareX = (await shareAction.boundingBox())!.x;
+  const moreX = (await moreAction.boundingBox())!.x;
   const speechX = await speechAction.count() ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
   const down = bottom.getByRole('button', { name: 'Poor response' });
   await up.click();
   await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute('aria-pressed', 'true');
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await down.click();
   await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute('aria-pressed', 'true');
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await bottom.getByRole('button', { name: 'Remove negative feedback' }).click();
   await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute('aria-pressed', 'false');
   await expect(bottom.getByRole('button', { name: 'Good response' })).toBeVisible();
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
-  await shareAction.click();
+  await moreAction.click();
+  const replyMenu = page.getByRole('menu');
+  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS('min-block-size', '44px');
+  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
-  const moreAction = bottom.getByRole('button', { name: 'More actions' });
   await moreAction.click();
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -934,8 +938,16 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-dark-scroll.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(shareAction).toBeVisible();
+  await expect(moreAction).toBeVisible();
   expect(await bottom.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await moreAction.press('Enter');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Delete message' })).toBeVisible();
+  const menuBounds = (await replyMenu.boundingBox())!;
+  expect(menuBounds.x).toBeGreaterThanOrEqual(11);
+  expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(309);
+  await page.screenshot({ path: testInfo.outputPath('reply-menu-320.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(moreAction).toBeFocused();
 
   const capture = async (device: string, width: number, height: number, scheme: 'light' | 'dark') => {
     await page.setViewportSize({ width, height });
@@ -943,7 +955,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
     await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-    await expect(page.getByText('Bash', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
     await page.screenshot({ path: testInfo.outputPath(`chat-glass-${device}-${scheme}.png`), animations: 'disabled' });
   };
@@ -958,8 +970,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-  await expect(page.getByText('Bash', { exact: true })).toBeVisible();
-  await expect(searchSummary.locator('svg').last()).toHaveCSS('transition-duration', '0s');
+  await expect(page.getByText(/^bash$/i)).toBeVisible();
+  const chevronDuration = await searchSummary.locator('svg').last().evaluate(
+    (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
+  expect(chevronDuration).toBeLessThan(0.001);
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-reduced-motion.png'), animations: 'disabled' });

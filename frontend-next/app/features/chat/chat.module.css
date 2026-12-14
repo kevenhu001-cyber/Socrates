@@ -1324,6 +1324,44 @@
 }
 .message[data-author='assistant'] .bottom > output { position: absolute; }
 .message[data-author='assistant'] .bottom button { --button-size: var(--turn-action-size); }
+.bottom .inlineTurnShare { display: inline-flex; }
+.menuTurnShare.menuTurnShare { display: none; }
+@media (max-width: 47.999em) {
+  .bottom .inlineTurnShare { display: none; }
+  .menuTurnShare.menuTurnShare { display: flex; }
+  .message[data-author='assistant'] .bottom .ratingGroup {
+    margin-inline: var(--sc-space-1);
+  }
+}
+
+.messageActionMenu {
+  --message-menu-row: var(--sc-control);
+  max-inline-size: min(18rem, calc(100dvw - 2 * var(--sc-view-gutter)));
+  max-block-size: 70dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sc-space-1-5);
+  border-radius: var(--sc-radius-panel);
+}
+.messageActionMenu [role='menuitem'] {
+  min-block-size: var(--message-menu-row);
+  padding: var(--sc-space-1-5) var(--sc-space-2-5);
+  border-radius: var(--sc-radius-row);
+}
+.messageActionMenu :global(.mantine-Menu-itemLabel) {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.messageActionMenu :global(.mantine-Menu-itemSection[data-position='left']) {
+  margin-inline-end: var(--sc-space-2-5);
+}
+.messageActionMenu :global(.mantine-Menu-divider) {
+  margin: var(--sc-space-1) var(--sc-space-2);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .messageActionMenu { --message-menu-row: var(--sc-control-touch); }
+}
 .ratingGroup { display: inline-flex; flex: none; align-items: center; }
 .bottom button {
   min-width: var(--turn-action-size);
@@ -1915,6 +1953,7 @@
 }
 .codeLanguage { display: inline-flex; align-items: center; gap: .45rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .codeLanguage svg { flex: none; }
+.codeLanguage { color: var(--sc-dimmed); }
 
 .codeAction {
   display: inline-flex;
@@ -1946,7 +1985,7 @@
 .expandedCode { max-height: 70dvh; overflow: auto; white-space: pre; }
 
 :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
-  --sc-code: var(--sc-float);
+  --sc-code: var(--sc-group);
 }
 
 @media (max-width: 47.999em) {
