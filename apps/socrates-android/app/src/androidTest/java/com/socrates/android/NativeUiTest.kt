@@ -73,9 +73,9 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
         compose.onNodeWithTag("sidebar-list").assertIsDisplayed()
-        compose.onNodeWithContentDescription("关闭导航").assertIsDisplayed()
+        compose.onNodeWithText("主页").assertIsDisplayed()
         compose.onNodeWithText("新建").assertIsDisplayed()
-        compose.onNodeWithContentDescription("账号").assertIsDisplayed()
+        compose.onNodeWithText("学习中心").assertIsDisplayed()
         compose.onNodeWithContentDescription("搜索对话").assertIsDisplayed()
         compose.onNodeWithContentDescription("设置").assertIsDisplayed()
         capture("drawer")
@@ -119,6 +119,7 @@ class NativeUiTest {
     @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
         waitHome()
         compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onNodeWithText("文件").performClick()
         compose.onNodeWithText("登录或注册").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }

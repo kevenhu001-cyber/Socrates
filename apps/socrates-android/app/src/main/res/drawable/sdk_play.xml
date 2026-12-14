@@ -1,0 +1,9 @@
+<!-- @openai/apps-sdk-ui 0.2.2: PlayOutline. MIT; see THIRD_PARTY_APPS_SDK_UI.txt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM2 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10S2 17.523 2 12Z" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="nonZero"
+        android:pathData="M9.5 14.668V9.332a1 1 0 0 1 1.54-.842l4.152 2.669a1 1 0 0 1 0 1.682L11.04 15.51a1 1 0 0 1-1.541-.84Z" />
+</vector>

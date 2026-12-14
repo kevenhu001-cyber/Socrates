@@ -66,7 +66,7 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF0AA5ED)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFF1E5CD9); OnUserBubble = Color.White"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFECF6FF); OnUserBubble = Color.White"))
         assertTrue(controls.contains("UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)"))
     }
 
@@ -93,7 +93,7 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
+        assertTrue(app.contains("if (compactConversation) CircleShape else RoundedCornerShape(SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
         assertTrue(app.contains("ReasoningControl("))
@@ -101,10 +101,10 @@ class NativeControlsParityTest {
         assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
-        assertTrue(app.contains("alignmentBias = -1f"))
-        assertTrue(app.contains("minWidth = width, maxWidth = width"))
+        assertTrue(app.contains("val compactConversation = ui.messages.isNotEmpty()"))
+        assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("input.placeRelative(0, 0)"))
-        assertTrue(app.contains("val reasoningMax = (width - attach.width - actions.width).coerceAtLeast(0)"))
+        assertTrue(app.contains("val remaining = (width - attach.width - actions.width).coerceAtLeast(0)"))
         assertTrue(app.contains("onFocusChanged { editing = it.isFocused }"))
         assertTrue(app.contains("width - attach.width - actions.width"))
         assertFalse(app.contains("加粗所选文本"))
@@ -116,7 +116,7 @@ class NativeControlsParityTest {
         assertFalse(app.contains("0xFFF0F1FB"))
     }
 
-    @Test fun sidebarChromeUsesTheFrontendRowAndAvatarRoles() {
+    @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
         assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew"))
@@ -124,7 +124,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("ReferenceGlyph.Home"))
         assertTrue(app.contains("Text(\"新建\""))
         assertTrue(app.contains("ReferenceGlyph.Settings"))
-        assertTrue(app.contains("SocratesDesign.Avatar"))
+        assertTrue(app.contains("ReferenceGlyph.Search"))
         assertFalse(app.contains("0xFF21B99F"))
         assertFalse(app.contains("Color(0xFF929292)"))
     }

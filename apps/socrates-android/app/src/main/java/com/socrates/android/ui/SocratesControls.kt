@@ -66,6 +66,7 @@ object SocratesDesign {
     var Danger = Color(0xFF911E1B); private set
     var Page = Color(0xFFFCFCFC); private set
     var ChatPage = Color.White; private set
+    var ConversationPage = Color(0xFFF9F9F9); private set
     var ChatInk = Color(0xFF1A1C1F); private set
     var Selected = Color(0x1F0D0D0D); private set
     var PillSelected = Color(0x1F0D0D0D); private set
@@ -84,12 +85,12 @@ object SocratesDesign {
     var ComposerBorder = Color(0xFFEFEFEF); private set
     var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFF1E5CD9); private set
-    var OnUserBubble = Color.White; private set
+    var UserBubble = Color(0xFFECF6FF); private set
+    var OnUserBubble = Color(0xFF1A1C1F); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
-    var PhoneNew = Color(0xFF007BC4); private set
+    var PhoneNew = Color(0xFF0AA5ED); private set
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
@@ -111,7 +112,7 @@ object SocratesDesign {
         if (dark) {
             Ink = Color(0xFFFFFFFF); Muted = Color(0xFFAFAFAF); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
-            ChatPage = Color(0xFF181819); ChatInk = Color.White
+            ChatPage = Color(0xFF181819); ConversationPage = ChatPage; ChatInk = Color.White
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
@@ -128,15 +129,15 @@ object SocratesDesign {
         } else {
             Ink = Color(0xFF0D0D0D); Muted = Color(0xFF5D5D5D); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
-            ChatPage = Color.White; ChatInk = Color(0xFF1A1C1F)
+            ChatPage = Color.White; ConversationPage = Color(0xFFF9F9F9); ChatInk = Color(0xFF1A1C1F)
             Page = Color(0xFFFCFCFC); Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0xFFEFEFEF); ComposerBorderFocus = Color(0xFFDADADA)
-            UserBubble = Color(0xFF1E5CD9); OnUserBubble = Color.White
+            UserBubble = Color(0xFFECF6FF); OnUserBubble = Color(0xFF1A1C1F)
             SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
-            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x240D0D0D)
+            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
                 0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),
@@ -211,7 +212,7 @@ fun SocratesIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabl
 
 /** Feedback occupies exactly the same target as the copy icon, including while streaming. */
 @Composable
-internal fun TranscriptCopyButton(value: String, label: String, tint: Color = SocratesDesign.Muted) {
+internal fun TranscriptCopyButton(value: String, label: String, tint: Color = SocratesDesign.Muted, iconSize: Dp = 18.dp) {
     val clipboard = LocalClipboardManager.current
     var copied by remember(value) { mutableStateOf<Boolean?>(null) }
     val state = copied
@@ -232,9 +233,9 @@ internal fun TranscriptCopyButton(value: String, label: String, tint: Color = So
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         when (state) {
-            true -> ReferenceIcon(ReferenceGlyph.Check, "已复制", Modifier.size(18.dp), SocratesDesign.Ink)
-            false -> ReferenceIcon(ReferenceGlyph.Alert, "复制失败，请重试", Modifier.size(18.dp), MaterialTheme.colorScheme.error)
-            null -> ReferenceIcon(ReferenceGlyph.Copy, label, Modifier.size(18.dp), tint)
+            true -> ReferenceIcon(ReferenceGlyph.Check, "已复制", Modifier.size(iconSize), SocratesDesign.Ink)
+            false -> ReferenceIcon(ReferenceGlyph.Alert, "复制失败，请重试", Modifier.size(iconSize), MaterialTheme.colorScheme.error)
+            null -> ReferenceIcon(ReferenceGlyph.Copy, label, Modifier.size(iconSize), tint)
         }
     }
 }
@@ -583,7 +584,7 @@ fun SocratesNavigationDrawer(drawerState: SocratesDrawerState, gesturesEnabled: 
 }
 
 // Claim otherwise empty panel space without turning it into a clickable/accessible element.
-private fun Modifier.blockPointerFallthrough() = pointerInput(Unit) {
+internal fun Modifier.blockPointerFallthrough() = pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent() }
 }
 

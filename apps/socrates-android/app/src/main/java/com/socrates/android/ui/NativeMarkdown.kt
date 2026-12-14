@@ -1,5 +1,6 @@
 package com.socrates.android.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -7,12 +8,18 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +46,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.noties.markwon.AbstractMarkwonPlugin
+import io.noties.markwon.BlockHandlerDef
 import io.noties.markwon.Markwon
 import io.noties.markwon.MarkwonConfiguration
 import io.noties.markwon.MarkwonVisitor
@@ -49,6 +57,8 @@ import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
 import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.ext.tasklist.TaskListPlugin
 import io.noties.markwon.inlineparser.MarkwonInlineParserPlugin
+import org.commonmark.node.Node
+import org.commonmark.node.Paragraph
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -131,6 +141,16 @@ internal fun createNativeMarkdownMarkwon(context: android.content.Context, densi
                     .isLinkUnderlined(false)
             }
             override fun configureVisitor(builder: MarkwonVisitor.Builder) {
+                // Keep both paragraph breaks for selection, but give the blank separator
+                // less height than a line of prose. Headings retain their wider lead-in.
+                builder.blockHandler(object : BlockHandlerDef() {
+                    override fun blockEnd(visitor: MarkwonVisitor, node: Node) {
+                        super.blockEnd(visitor, node)
+                        if (node is Paragraph && node.next is Paragraph) {
+                            visitor.setSpans(visitor.length() - 1, android.text.style.RelativeSizeSpan(.55f))
+                        }
+                    }
+                })
                 // Markwon's stock inline-code visitor inserts two NBSPs into the selectable text
                 // to fake CSS padding. Web padding is visual-only, so keep the text faithful.
                 builder.on(org.commonmark.node.Code::class.java) { visitor, code ->
@@ -175,6 +195,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
             if (part.language != null) {
                 val language = part.language.substringBefore(' ').trim().lowercase()
                 when {
+                    language == "mermaid" -> FigurePanel(part.source, language, onPrompt, canPreview = !streaming || part.closed)
                     language in figureLanguages -> {
                         if (streaming && !part.closed && !(language == "svg" && part.source.contains(Regex("<svg\\b", RegexOption.IGNORE_CASE)))) PendingFigurePanel(language)
                         else FigurePanel(part.source, language, onPrompt)
@@ -203,6 +224,10 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
 }
 
 
+// Mermaid arrows begin with "--"; they must not be treated as SQL comments.
+private val mermaidTokens = Regex(
+    """(%%[^\r\n]*)|(\[[^\[\]\r\n]*\]|\([^()\r\n]*\)|\{[^{}\r\n]*\})|\b(flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|mindmap|timeline|subgraph|end|participant|actor|direction)\b|(-->>|->>|-->|---|-\.->|==>|===|->)"""
+)
 
 private fun highlightedCode(source: String, language: String, dark: Boolean): AnnotatedString {
     val normalized = language.substringBefore(' ').lowercase()
@@ -215,11 +240,12 @@ private fun highlightedCode(source: String, language: String, dark: Boolean): An
         else -> "class|function|return|if|else|for|while|import|export|public|private|null|true|false"
     }
     val hashComment = if (normalized in setOf("py", "python", "bash", "sh", "shell", "zsh", "yaml", "yml", "toml")) "|#[^\\n]*" else ""
-    val pattern = Regex("""(/\*[\s\S]*?\*/|//[^\n]*|--[^\n]*$hashComment)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`)|\b($keywords)\b|\b(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b""")
+    val mermaid = normalized == "mermaid"
+    val pattern = if (mermaid) mermaidTokens else Regex("""(/\*[\s\S]*?\*/|//[^\n]*|--[^\n]*$hashComment)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`)|\b($keywords)\b|\b(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b""")
     val commentColor = SocratesDesign.Muted
-    val stringColor = Color(if (dark) 0xFF82CF99 else 0xFF176638)
-    val keywordColor = Color(if (dark) 0xFFC5A3FF else 0xFF8839B3)
-    val numberColor = Color(if (dark) 0xFFF4D784 else 0xFF8A4708)
+    val stringColor = if (mermaid) Color(if (dark) 0xFFBBD581 else 0xFF5A6A22) else Color(if (dark) 0xFF82CF99 else 0xFF176638)
+    val keywordColor = if (mermaid) Color(if (dark) 0xFF8ED1ED else 0xFF1E5E77) else Color(if (dark) 0xFFC5A3FF else 0xFF8839B3)
+    val numberColor = Color(if (dark) 0xFFF4D784 else if (mermaid) 0xFF684F14 else 0xFF8A4708)
     val result = AnnotatedString.Builder(source)
     pattern.findAll(source).forEach { match ->
         val start = match.range.first
@@ -234,7 +260,7 @@ private fun highlightedCode(source: String, language: String, dark: Boolean): An
     return result.toAnnotatedString()
 }
 
-private val figureLanguages = setOf("plot", "html", "viz", "svg", "mermaid")
+private val figureLanguages = setOf("plot", "html", "viz", "svg")
 private val surfaceLanguages = setOf("socrates-ui", "sui", "openui")
 
 private fun figureTitle(language: String) = when (language) {
@@ -257,14 +283,53 @@ private fun UnsupportedSurfacePanel(source: String) {
     }
 }
 
-/** Assistant figure fences use the same restricted local renderer as tool output.
- * The quiet frame mirrors frontend-next: actions live in the figure's context menu;
- * on Android that menu is the native long-press interaction. */
+/** A compact 76dp track inside independent full-size touch targets. */
 @Composable
-private fun FigurePanel(source: String, language: String, onPrompt: (String) -> Unit = {}) {
+private fun MermaidHeader(source: String, showSource: Boolean, canPreview: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(ReferenceGlyph.Tap, null, Modifier.size(24.dp), SocratesDesign.Muted)
+        Text("Mermaid", Modifier.weight(1f).padding(start = 4.dp), fontSize = 13.sp,
+            color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        TranscriptCopyButton(source, "复制源码", SocratesDesign.Ink, iconSize = 24.dp)
+        val thumb = animateDpAsState(if (showSource) 2.dp else 35.dp,
+            SocratesMotion.enter(SocratesMotion.FastMillis), label = "mermaid tab")
+        Box(Modifier.size(SocratesDesign.Touch * 2, SocratesDesign.Touch).selectableGroup(),
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.size(76.dp, 36.dp).background(SocratesDesign.LineSubtle, CircleShape),
+                contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.offset { IntOffset(thumb.value.roundToPx(), 0) }.size(39.dp, 32.dp)
+                    .background(SocratesDesign.FloatSurface, CircleShape))
+            }
+            Row {
+                listOf(true, false).forEach { code ->
+                    val enabled = code || canPreview
+                    val selected = code == showSource
+                    Box(Modifier.size(SocratesDesign.Touch).clip(CircleShape)
+                        .selectable(selected, enabled = enabled, role = Role.Tab) { onSelect(code) },
+                        contentAlignment = Alignment.Center) {
+                        ReferenceIcon(if (code) ReferenceGlyph.Terminal else ReferenceGlyph.Play,
+                            if (code) "源码" else "预览", Modifier.offset(x = if (code) 5.dp else (-5).dp).size(16.dp),
+                            when {
+                                !enabled -> SocratesDesign.Disabled
+                                selected -> SocratesDesign.Ink
+                                else -> SocratesDesign.Muted
+                            })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Source and preview share one frame. Only the selected preview creates a restricted renderer. */
+@Composable
+private fun FigurePanel(source: String, language: String, onPrompt: (String) -> Unit = {}, canPreview: Boolean = true) {
+    val mermaid = language == "mermaid"
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
-    var showSource by remember(source, language) { mutableStateOf(false) }
+    var showSource by rememberSaveable(source, language) { mutableStateOf(mermaid) }
+    val sourceScroll = rememberScrollState()
     var expanded by remember(source, language) { mutableStateOf(false) }
     var renderRevision by remember(source, language) { mutableStateOf(0) }
     var menu by remember(source, language) { mutableStateOf(false) }
@@ -279,21 +344,34 @@ private fun FigurePanel(source: String, language: String, onPrompt: (String) -> 
         onPrompt("这个 $language 可视化无法渲染。请修复它，并返回一个完整、自包含的 `$language` 代码块：\n\n```$language\n${source.take(1500)}\n```")
     }
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, shape)
+        Column(Modifier.fillMaxWidth().clip(shape)
+            .background(if (mermaid) SocratesDesign.CodeSurface else SocratesDesign.CardSurface)
             .border(1.dp, SocratesDesign.LineSubtle, shape)
             .pointerInput(source, language) { detectTapGestures(onLongPress = { openMenu(anchor = it) }) }
             .semantics {
                 customActions = listOfNotNull(
-                    CustomAccessibilityAction(if (showSource) "预览" else "源码") { showSource = !showSource; true },
-                    CustomAccessibilityAction("复制源码") { clipboard.setText(AnnotatedString(source)); true },
+                    if (mermaid) null else CustomAccessibilityAction(if (showSource) "预览" else "源码") { showSource = !showSource; true },
+                    if (mermaid) null else CustomAccessibilityAction("复制源码") { clipboard.setText(AnnotatedString(source)); true },
                     if (showSource) null else CustomAccessibilityAction("重新加载") { renderRevision++; true },
-                    CustomAccessibilityAction("展开") { expanded = true; true },
+                    if (!canPreview) null else CustomAccessibilityAction("展开") { expanded = true; true },
                 )
             }
             .testTag("markdown-figure")) {
-            if (showSource) SelectionContainer {
-                Text(source, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(14.dp),
-                    fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+            if (mermaid) MermaidHeader(source, showSource, canPreview) { showSource = it }
+            if (showSource) {
+                val dark = isSystemInDarkTheme()
+                val displayed = remember(source, language, dark) {
+                    if (mermaid) highlightedCode(source, language, dark) else AnnotatedString(source)
+                }
+                // Fenced source usually ends in a newline. It already supplies the final
+                // line of padding; keep the newline itself for native selection and copy.
+                val inset = if (!mermaid) Modifier.padding(14.dp) else Modifier.padding(
+                    start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (source.endsWith('\n')) 0.dp else 16.dp)
+                SelectionContainer {
+                    Text(displayed, Modifier.fillMaxWidth().horizontalScroll(sourceScroll).then(inset),
+                        fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = if (mermaid) 18.sp else 20.sp,
+                        color = SocratesDesign.Ink)
+                }
             } else key(renderRevision) {
                 RichResultView(
                     JSONObject().put("kind", "figure").put("language", language).put("source", source),
@@ -309,13 +387,13 @@ private fun FigurePanel(source: String, language: String, onPrompt: (String) -> 
         }
         Box(Modifier.offset { IntOffset(menuAnchor.x.roundToInt(), menuAnchor.y.roundToInt()) }) {
             SocratesMenu(menu, { menu = false }, modifier = Modifier.width(230.dp), alignEnd = false, pointerAnchor = true) {
-            SocratesMenuItem({ Text(if (showSource) "预览" else "源码") }, { action { showSource = !showSource } },
+            SocratesMenuItem({ Text(if (showSource) "预览" else "源码") }, { action { showSource = !showSource } }, enabled = canPreview,
                 leadingIcon = { ReferenceIcon(if (showSource) ReferenceGlyph.Eye else ReferenceGlyph.Document, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
             SocratesMenuItem({ Text("复制源码") }, { action { clipboard.setText(AnnotatedString(source)) } },
                 leadingIcon = { ReferenceIcon(ReferenceGlyph.Copy, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
             SocratesMenuItem({ Text("重新加载") }, { action { renderRevision++ } }, enabled = !showSource,
                 leadingIcon = { ReferenceIcon(ReferenceGlyph.Refresh, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
-            SocratesMenuItem({ Text("展开") }, { action { expanded = true } },
+            SocratesMenuItem({ Text("展开") }, { action { expanded = true } }, enabled = canPreview,
                 leadingIcon = { ReferenceIcon(ReferenceGlyph.Expand, null, Modifier.size(18.dp), tint = SocratesDesign.Muted) })
             }
         }

@@ -150,7 +150,7 @@ data: [DONE]
         compose.onNodeWithText("这是", substring = true).assertIsDisplayed()
         compose.onNodeWithText("真实 HTTP 流测试回复", substring = true).assertIsDisplayed()
         compose.onNodeWithText("私密思考", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("思考了 1 秒", substring = true).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("思考了 1s", substring = true).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("公开摘要内容", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("检索网页", substring = true).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("web_search").assertIsDisplayed()
@@ -202,7 +202,7 @@ data: [DONE]
         compose.onNodeWithText("检索网页", substring = true).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("\"query\": \"恢复查询\"", substring = true).assertExists()
         compose.onNodeWithText("恢复工具结果", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("思考了 1 秒", substring = true).performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("思考了 1s", substring = true).performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("恢复摘要", substring = true).performScrollTo().assertIsDisplayed()
         compose.waitUntil(15_000) {
             requests.any { it.method == "GET" && it.requestUrl?.encodedPath?.endsWith("/chat-turns/turn-fixture") == true }

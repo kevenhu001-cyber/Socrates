@@ -67,6 +67,11 @@ enum class ReferenceGlyph(@DrawableRes val resource: Int) {
     SpeakerOff(R.drawable.sdk_speaker_off),
     Branch(R.drawable.sdk_branch),
     Edit(R.drawable.sdk_edit),
+    Info(R.drawable.sdk_info),
+    Terminal(R.drawable.sdk_terminal),
+    Play(R.drawable.sdk_play),
+    Tap(R.drawable.sdk_tap),
+    StuffTools(R.drawable.sdk_stuff_tools),
 }
 
 @Composable

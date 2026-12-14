@@ -9,6 +9,8 @@ features.
 | Surface | Native direction |
 | --- | --- |
 | Home | Quiet canvas, one centered prompt, a centered Chat / Work switch, and a fixed two-row composer that lifts above the IME. |
+| Ongoing chat | Circular drawer control, shared voice / overflow pill, soft blue user bubble on the light canvas, quiet reasoning disclosure, and code/preview controls on diagram cards. The idle composer is a single line; the same editor expands while focused or when tools need more room. |
+| Drawer and settings | Text-led history with a fixed two-pill dock; settings use rounded grouped rows, a compact header, and a persistent search field that clears independently from navigation. Preserve working Socrates destinations and never reproduce private sample data. |
 | Composer | Visible controls use the small visual scale; their touch targets do not shrink. Speaking/dictation must never send a chat message implicitly. The blue voice entry is not a claim of a real-time voice call. |
 | Effort | Put the popover next to the responsible control. Use the existing effort values sent to the backend, and show the selected value while changing it. |
 | Sign-in | A narrow action rail, concise intro, outlined options, neutral separators and one primary CTA. Keep only working methods; preserve validation, credentials, and browser handoff. |
