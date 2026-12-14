@@ -35,6 +35,7 @@ describe('durable research (PostgreSQL)', { skip: !process.env.TEST_DATABASE_URL
   const userId = randomUUID();
   const otherUserId = randomUUID();
   const sid = randomBytes(32).toString('hex');
+  const otherSid = randomBytes(32).toString('hex');
   let server;
   const submit = (extra = {}) =>
     createResearchJob(userId, {
@@ -55,7 +56,10 @@ describe('durable research (PostgreSQL)', { skip: !process.env.TEST_DATABASE_URL
       );
     await getDb()
       .insert(authSessions)
-      .values({ userId, token: sid, expiresAt: new Date(Date.now() + 60_000) });
+      .values([
+        { userId, token: sid, expiresAt: new Date(Date.now() + 60_000) },
+        { userId: otherUserId, token: otherSid, expiresAt: new Date(Date.now() + 60_000) },
+      ]);
     const app = express();
     app.use(express.json(), cookieParser());
     app.use('/jobs', researchRouter);
@@ -265,6 +269,49 @@ describe('durable research (PostgreSQL)', { skip: !process.env.TEST_DATABASE_URL
       (await httpRequest(`${server.url}/jobs/${id}/events?after=99`, { cookies })).status,
       400,
     );
+  });
+
+  test('interrupted research returns saved links only to the owner, without source text', async () => {
+    const submitted = await submit();
+    const job = await claimResearchJob();
+    assert.equal(job.id, submitted.id);
+    const discovered = {
+      url: 'https://example.com/found#note',
+      title: 'Found article',
+      content: 'private excerpt',
+    };
+    const opened = {
+      url: 'https://example.com/read#page',
+      title: 'Read article',
+      content: 'page contents',
+    };
+    const searches = [[discovered, opened, { ...discovered, url: 'javascript:alert(1)' }]];
+    const url = `${server.url}/jobs/${job.id}/sources`;
+    await saveResearchCheckpoint(job, { searches }, 'searching');
+    const beforeReading = await httpRequest(url, { cookies: { sid } });
+    assert.deepEqual(beforeReading.body, {
+      sources: [
+        { url: 'https://example.com/found', title: 'Found article', status: 'found' },
+        { url: 'https://example.com/read', title: 'Read article', status: 'found' },
+      ],
+    });
+    await saveResearchCheckpoint(
+      job,
+      { searches, sources: [{ ...opened, read: true }] },
+      'reading',
+    );
+    await controlResearchJob(userId, job.id, 'cancel');
+    assert.equal((await httpRequest(url)).status, 401);
+    assert.equal((await httpRequest(url, { cookies: { sid: otherSid } })).status, 404);
+    const result = await httpRequest(url, { cookies: { sid } });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(result.body, {
+      sources: [
+        { url: 'https://example.com/read', title: 'Read article', status: 'read' },
+        { url: 'https://example.com/found', title: 'Found article', status: 'found' },
+      ],
+    });
   });
 
   test('repeated lease loss stops recovery at the attempt budget', async () => {

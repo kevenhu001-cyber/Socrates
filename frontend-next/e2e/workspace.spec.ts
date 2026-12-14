@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
 
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate((element, options) => new Promise<string | null>((resolve, reject) => {
@@ -54,9 +55,9 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
   let visibility: string | null = null;
   let sessionCreates = 0;
   let runningResearch = false;
-  const researchJob = {
+  let researchJob = {
     id: 'job-fixture', query: 'How should I learn calculus?', status: 'running',
-    plan: ['Review prerequisites'], searched: 0, sourceCount: 0,
+    plan: ['Review prerequisites'], searched: 2, sourceCount: 3, eventSequence: 1,
   };
   await page.route('**/api/v2/**', async (route) => {
     const request = route.request();
@@ -94,6 +95,10 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
           return route.fulfill({ json: { job: researchJob }, status: 201 });
         }
         return route.fulfill({ json: { jobs: runningResearch ? [researchJob] : [] } });
+      case '/api/v2/research-jobs/job-fixture/cancel':
+        expect(request.method()).toBe('POST');
+        researchJob = { ...researchJob, status: 'cancelled', eventSequence: 2 };
+        return route.fulfill({ json: { job: researchJob } });
       case '/api/v2/research-jobs/job-fixture':
         return route.fulfill({ json: { job: researchJob } });
       case '/api/v2/users/me/preferences':
@@ -824,6 +829,221 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('short tool bursts keep one stable activity and do not collapse open history', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      let seq = 0;
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const emit = (name: string, value: unknown) => controller.enqueue(
+            encoder.encode('event: ' + name + '\ndata: ' + JSON.stringify(value) + '\n\n'));
+          const note = (id: string, kind: string, duration: number, text?: string) => emit('turn_event', {
+            version: 1, turnId: 'calm-turn', at: 5, seq: ++seq, type: 'activity.upsert',
+            activity: { id, kind, phase: 'done', startedAt: 10, endedAt: 10 + duration, text },
+          });
+          const search = (id: string, host: string) => {
+            emit('tool_use', [{ id, name: 'web_search', input: { query: host } }]);
+            emit('tool_result', { id, ok: true, status: 'completed',
+              results: [{ url: 'https://' + host, title: host }] });
+          };
+          search('search-one', 'first.test');
+          window.addEventListener('fixture-tool-burst', () => {
+            for (let index = 0; index < 6; index += 1) {
+              note('synthesis-' + index, 'synthesis', 80);
+              note('reasoning-' + index, 'reasoning', 400);
+              search('search-' + index, 'site' + index + '.test');
+            }
+            note('public-summary', 'reasoning_summary', 0, 'Compared evidence from several sites.');
+          }, { once: true });
+          window.addEventListener('fixture-tool-failure', () => {
+            emit('tool_use', [{ id: 'read-failure', name: 'web_fetch', input: { url: 'https://unavailable.test' } }]);
+            emit('tool_result', { id: 'read-failure', ok: false, status: 'failed', error: 'private timeout diagnostic' });
+          }, { once: true });
+          window.addEventListener('fixture-tool-recovered', () => {
+            emit('tool_use', [{ id: 'read-recovered', name: 'web_fetch', input: { url: 'https://alternative.test' } }]);
+            emit('tool_result', { id: 'read-recovered', ok: true, status: 'completed',
+              url: 'https://alternative.test', title: 'Alternative source', output: 'Verified evidence' });
+            controller.enqueue(encoder.encode('data: ' + JSON.stringify({
+              choices: [{ delta: { content: 'The alternative supports this finding.' } }],
+            }) + '\n\n'));
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Compare these sources');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const assistant = page.locator('[data-author="assistant"]').last();
+  await expect(assistant.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
+  const toggle = assistant.getByRole('button', { name: /Show earlier activity/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  const hide = assistant.getByRole('button', { name: /Hide earlier activity/ });
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await expect(assistant.locator('[data-activity-id]')).toHaveCount(2);
+  const search = assistant.getByRole('button', { name: /Searched 7 sites/ });
+  await expect(search).toBeVisible();
+  await expect(assistant.getByText('Preparing the response')).toHaveCount(0);
+  const summary = assistant.getByRole('button', { name: 'Thoughts', exact: true });
+  await summary.click();
+  await expect(assistant.getByText('Compared evidence from several sites.')).toBeVisible();
+
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
+  await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
+  await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await expect(summary).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-recovered')));
+  await expect(assistant.getByText('The alternative supports this finding.')).toBeVisible();
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await hide.click();
+  await expect(toggle).toBeFocused();
+  await expect(search).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await toggle.click();
+  await expect(search).toBeVisible();
+  const disclosureDuration = await search.locator('xpath=ancestor::*[@data-visible][1]').evaluate(
+    (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
+  expect(disclosureDuration).toBeLessThan(0.001);
+  await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
+  await assistant.getByRole('button', { name: 'Read 1 page', exact: true }).click();
+  await expect(assistant.getByRole('link', { name: 'Alternative source — alternative.test' })).toBeVisible();
+  await expect(assistant.getByRole('link', { name: /unavailable\.test/ })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('web activity shows only useful pages after a mixed read', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  const calls = [
+    { id: 'search-one', name: 'web_search', status: 'completed', input: { query: 'Sources' },
+      results: [{ url: 'https://news.test/one', title: 'Research notes' }] },
+    { id: 'read-one', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/one' },
+      url: 'https://news.test/one', title: 'Research notes', output: 'Saved page text' },
+    { id: 'read-batch', name: 'web_fetch', status: 'completed', input: { urls: ['https://news.test/two', 'https://broken.test/'] },
+      pages: [{ url: 'https://news.test/two', title: 'Methodology', ok: true },
+        { url: 'https://broken.test/', ok: false, error: 'raw failure' }], output: 'Batch output' },
+    { id: 'read-retry', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/two#next' },
+      url: 'https://news.test/two#next', title: 'Methodology', output: 'More page text' },
+    { id: 'search-failed', name: 'web_search', status: 'failed', ok: false,
+      input: { query: 'private failed attempt' }, error: 'private raw search error' },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Evidence review', messages: [
+      { id: 'evidence-question', role: 'user', rawText: 'Compare the evidence.' },
+      { id: 'evidence-answer', role: 'assistant', rawText: 'The sources agree.', toolCalls: calls },
+    ],
+  } }));
+  await page.goto(`/chat/${richId}`);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('The sources agree.')).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
+  await expect(reads).toBeVisible();
+  await expect(reads.locator('img')).toHaveCount(0);
+  await expect(reads).toHaveAttribute('aria-expanded', 'false');
+  await reads.click();
+  await expect(answer.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
+  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toHaveCount(1);
+  await expect(answer.getByRole('link', { name: /broken\.test/ })).toHaveCount(0);
+  await expect(answer.getByText(/private failed attempt|private raw search error|unavailable/i)).toHaveCount(0);
+  await expect(answer.getByText('Batch output')).toHaveCount(0);
+  await expect(answer.getByText('raw failure')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await reads.click();
+  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toBeHidden();
+  await expect(reads).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test('verified source appears beside its claim, while unmatched links stay in Sources', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fixture(page);
+  const quote = 'The Moon is an average of **384,400 kilometers** from Earth.';
+  const first = { id: 'source-1', url: 'https://science.nasa.gov/moon/facts/', title: 'NASA Moon Facts' };
+  const extra = { id: 'source-2', url: 'https://example.org/background', title: 'Other result' };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Verified inline citation', messages: [
+      { id: 'citation-user', role: 'user', rawText: 'How far is the Moon?' },
+      { id: 'citation-answer', role: 'assistant', rawText: quote + ' Other distances vary. [9]', toolCalls: [
+        { id: 'moon-lookup', name: 'web_search', input: { query: 'moon distance' }, results: [first, extra] },
+      ], turnRuntime: {
+        sources: [first, extra],
+        citations: [{ id: 'citation-1', sourceId: first.id }, { id: 'citation-2', sourceId: extra.id }],
+        claims: [
+          { id: 'claim-1', start: 0, end: quote.length, quote, citationIds: ['citation-1'] },
+          { id: 'claim-2', start: quote.length + 1, end: quote.length + 4, quote: 'Bad', citationIds: ['citation-2'] },
+        ],
+      } },
+    ],
+  } }));
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="citation-answer"]');
+  const paragraph = answer.locator('p').filter({ hasText: 'Other distances vary.' });
+  const cite = paragraph.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
+  await expect(cite).toHaveAttribute('href', first.url);
+  const neighbors = await cite.evaluate((link) => ({
+    before: link.previousSibling?.textContent,
+    after: link.nextSibling?.textContent,
+  }));
+  expect(neighbors.before).toMatch(/from Earth\.$/);
+  expect(neighbors.after?.trim()).toBe('Other distances vary.');
+  await expect(paragraph.locator('br')).toHaveCount(0);
+  await expect(paragraph.getByRole('link')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('inline-citation-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cite).toBeVisible();
+  await answer.getByRole('button', { name: /Search sources/ }).click();
+  await expect(answer.getByRole('link', { name: /Other result/ })).toHaveAttribute('href', extra.url);
+  await page.screenshot({ path: testInfo.outputPath('inline-citation-phone.png') });
+});
+
+test('a completed quick lookup has one sources entry, while stopped sources stay available', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await fixture(page);
+  const lookup = { id: 'lookup', name: 'web_search', input: { query: 'lunar geology' }, results: [
+    { url: 'https://example.org/moon', title: 'Lunar geology reference' },
+  ] };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Search activity', messages: [
+      { id: 'lookup-user', role: 'user', rawText: 'What does this source say?' },
+      { id: 'lookup-done', role: 'assistant', rawText: 'A finished answer.', toolCalls: [lookup] },
+      { id: 'lookup-stop-question', role: 'user', rawText: 'Try a different source.' },
+      { id: 'lookup-stopped', role: 'assistant', rawText: 'A partial answer.', state: 'cancelled', toolCalls: [lookup] },
+      { id: 'lookup-fail-question', role: 'user', rawText: 'Try another source.' },
+      { id: 'lookup-failed', role: 'assistant', rawText: 'A failed lookup.', toolCalls: [
+        { ...lookup, status: 'failed', isError: true, results: [], result: 'Source service unavailable' },
+      ] },
+    ],
+  } }));
+  await page.goto('/chat/' + richId);
+  const done = page.locator('[data-message-id="lookup-done"]');
+  const sources = done.getByRole('button', { name: /Search sources/ });
+  await expect(sources).toHaveCount(1);
+  await expect(done.getByRole('button', { name: /Searched 1 site/ })).toHaveCount(0);
+  await expect(done.getByRole('button', { name: /Show earlier activity/ })).toHaveCount(0);
+  await sources.click();
+  await expect(done.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute('href', 'https://example.org/moon');
+  const stopped = page.locator('[data-message-id="lookup-stopped"]');
+  await expect(stopped.getByRole('button', { name: /Searched 1 site/ })).toBeVisible();
+  await stopped.getByRole('button', { name: /Search sources/ }).click();
+  await expect(stopped.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.locator('[data-message-id="lookup-failed"]').getByRole('button', { name: /Search failed|Search sources/ })).toHaveCount(0);
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -845,6 +1065,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
           { url: 'https://example.org/b', title: '例题' },
           { url: 'https://math.test/', title: '计算' },
         ] },
+        { id: 'follow-up-lookup', name: 'web_search', input: { query: 'derivative slope' }, status: 'completed', results: [] },
       ] },
     ],
   } }));
@@ -870,35 +1091,39 @@ test('chat glass and settled actions stay aligned through quick changes', async 
 
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
-  const shareAction = bottom.getByRole('button', { name: 'Share conversation' });
+  const moreAction = bottom.getByRole('button', { name: 'More actions' });
+  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
   const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
-  await expect(shareAction).toBeVisible();
+  await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   const before = await bottom.boundingBox();
-  const shareX = (await shareAction.boundingBox())!.x;
+  const moreX = (await moreAction.boundingBox())!.x;
   const speechX = await speechAction.count() ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
   const down = bottom.getByRole('button', { name: 'Poor response' });
   await up.click();
   await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute('aria-pressed', 'true');
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await down.click();
   await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute('aria-pressed', 'true');
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   await bottom.getByRole('button', { name: 'Remove negative feedback' }).click();
   await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute('aria-pressed', 'false');
   await expect(bottom.getByRole('button', { name: 'Good response' })).toBeVisible();
   expect((await bottom.boundingBox())!.y).toBe(before!.y);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
-  expect((await shareAction.boundingBox())!.x).toBe(shareX);
+  expect((await moreAction.boundingBox())!.x).toBe(moreX);
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
-  await shareAction.click();
+  await moreAction.click();
+  const replyMenu = page.getByRole('menu');
+  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS('min-block-size', '44px');
+  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
-  const moreAction = bottom.getByRole('button', { name: 'More actions' });
   await moreAction.click();
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -930,8 +1155,16 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-dark-scroll.png'), animations: 'disabled' });
 
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(shareAction).toBeVisible();
+  await expect(moreAction).toBeVisible();
   expect(await bottom.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+  await moreAction.press('Enter');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Delete message' })).toBeVisible();
+  const menuBounds = (await replyMenu.boundingBox())!;
+  expect(menuBounds.x).toBeGreaterThanOrEqual(11);
+  expect(menuBounds.x + menuBounds.width).toBeLessThanOrEqual(309);
+  await page.screenshot({ path: testInfo.outputPath('reply-menu-320.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(moreAction).toBeFocused();
 
   const capture = async (device: string, width: number, height: number, scheme: 'light' | 'dark') => {
     await page.setViewportSize({ width, height });
@@ -939,7 +1172,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
     await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-    await expect(page.getByText('Bash', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
     await page.screenshot({ path: testInfo.outputPath(`chat-glass-${device}-${scheme}.png`), animations: 'disabled' });
   };
@@ -954,8 +1187,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
-  await expect(page.getByText('Bash', { exact: true })).toBeVisible();
-  await expect(searchSummary.locator('svg').last()).toHaveCSS('transition-duration', '0s');
+  await expect(page.getByText(/^bash$/i)).toBeVisible();
+  const chevronDuration = await searchSummary.locator('svg').last().evaluate(
+    (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
+  expect(chevronDuration).toBeLessThan(0.001);
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-reduced-motion.png'), animations: 'disabled' });
@@ -1816,6 +2051,100 @@ test('library artifacts publish a read-only link from the row menu', async ({ pa
     .toHaveAttribute('href', '/a/artifact-token');
 });
 
+test('a slow or failed OpenUI viewer never blocks prose and the input bar', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const program = 'root = Col([Text("Ready widget")])';
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Interactive workspace', messages: [
+      { id: 'slow-openui-question', role: 'user', rawText: 'Show me a widget' },
+      { id: 'slow-openui-reply', role: 'assistant', rawText: ['The prose can be read immediately.', '', '```openui', program, '```'].join('\n'),
+        toolCalls: [{ id: 'slow-widget-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'slow-widget-surface', toolCallId: 'slow-widget-call', phase: 'committed',
+          nodes: [{ id: 'slow-widget', type: 'openui', source: 'root = Col([Text("Ready tool widget")])' }] }] } },
+    ],
+  } }));
+  let unblock = () => {};
+  const gate = new Promise<void>((resolve) => { unblock = resolve; });
+  let hits = 0;
+  const chunk = '**/assets/OpenUiBlock-*.js';
+  await page.route(chunk, async (route) => {
+    hits++;
+    await gate;
+    await route.abort();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+    expect(hits).toBe(0);
+    await page.goto('/chat/' + richId, { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => hits).toBeGreaterThan(0);
+    await expect(page.getByText('The prose can be read immediately.')).toBeVisible();
+    const composer = page.getByRole('textbox', { name: 'Follow up' });
+    await composer.fill('My draft is still here.');
+    await expect(page.getByText('Preparing interactive result…').first()).toBeVisible();
+    unblock();
+    await expect(page.getByText('The interactive viewer could not load. You can still view the source.')).toHaveCount(2);
+    await expect(composer).toHaveValue('My draft is still here.');
+    await expect(page.getByRole('button', { name: 'Fix with AI' })).toHaveCount(0);
+    const source = page.locator('details').filter({ hasText: program });
+    await source.getByText('OpenUI source', { exact: true }).click();
+    await expect(source.getByText(program, { exact: true })).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('local-widget-fallback.png') });
+    await page.unroute(chunk);
+    await page.reload();
+    await expect(page.getByText('Ready widget', { exact: true })).toBeVisible();
+    await expect(page.getByText('Ready tool widget', { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    unblock();
+  }
+});
+
+test('OpenUI dashboard filters the summary, chart and table together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Study dashboard', messages: [
+      {
+        id: 'dashboard-reply', role: 'assistant', rawText: 'Explore these study hours.',
+        toolCalls: [{ id: 'dashboard-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'dashboard-surface', toolCallId: 'dashboard-call', phase: 'committed',
+          nodes: [{ id: 'dashboard-node', type: 'openui', source: OPENUI_DASHBOARD_EXAMPLE }] }] },
+      },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const hours = page.getByText('Study hours total', { exact: true }).locator('xpath=..');
+  const subject = page.getByLabel('Subject', { exact: true });
+  const chart = page.getByRole('region', { name: 'Hours by topic' });
+  const table = page.getByRole('table', { name: 'Study sessions' });
+  await expect(hours).toContainText('11');
+  await expect(table.getByRole('row')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Expand interactive result', exact: true }).click();
+  await subject.selectOption('Physics');
+  await expect(hours).toContainText('6');
+  await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
+  await expect(chart.locator('[role="img"] svg')).not.toContainText('RLC');
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await table.getByRole('button', { name: 'Hours' }).click();
+  await expect(table.getByRole('cell').first()).toHaveText('Optics');
+
+  await subject.selectOption('Mathematics');
+  await expect(hours).toContainText('0');
+  await expect(page.getByText('No sessions match this subject.', { exact: true })).toBeVisible();
+  await expect(chart).toHaveCount(0);
+  await expect(table).toHaveCount(0);
+  await subject.selectOption('Circuits');
+  await page.keyboard.press('Escape');
+  await expect(subject).toHaveValue('Circuits');
+  await expect(hours).toContainText('5');
+  await expect(table.getByRole('cell').first()).toHaveText('RLC');
+  expect(wasSent()).toBe(false);
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
@@ -1849,9 +2178,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 
   const block = page.locator('[data-openui]').filter({ has: page.getByRole('region', { name: 'OpenUI sine curve' }) });
   await expect(block).toBeVisible();
-  const toolDetails = page.locator('details').filter({ hasText: 'Interactive component' });
-  await expect(toolDetails).toHaveCount(1);
-  await expect(toolDetails.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true })).toBeVisible();
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
@@ -1898,9 +2225,36 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
+  const openWorkspace = page.getByRole('button', { name: 'Expand interactive result', exact: true });
+  await expect(openWorkspace).toHaveCount(1);
+  await openWorkspace.click();
+  const workspace = page.getByRole('dialog', { name: 'Interactive OpenUI result', exact: true });
+  await expect(workspace).toBeVisible();
+  await expect(workspace.getByRole('button', { name: 'Close expanded result' })).toBeFocused();
+  await expect(modeMetric).toContainText('Cosine');
+  await slider.press('ArrowRight');
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  await chartStage.press('Shift+F10');
+  await workspace.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await chartStage.press('Shift+F10');
+  await workspace.getByRole('menuitem', { name: 'Show chart' }).click();
+  await workspace.evaluate((element) => { element.scrollTop = 0; });
+  await workspace.screenshot({ path: testInfo.outputPath('openui-expanded-desktop.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(workspace).toHaveCSS('width', '390px');
+  await workspace.evaluate((element) => { element.scrollTop = 0; });
+  await workspace.screenshot({ path: testInfo.outputPath('openui-expanded-phone.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(workspace).toHaveCount(0);
+  await expect(openWorkspace).toBeFocused();
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  await expect(modeMetric).toContainText('Cosine');
+  await openWorkspace.click();
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":1,"$mode":"Cosine"}');
+  await expect(workspace).toHaveCount(0);
+  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":2,"$mode":"Cosine"}');
   expect(wasSent()).toBe(false);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
@@ -2412,6 +2766,56 @@ test('shared exam restores the submitted answers and grade', async ({ page }) =>
 });
 
 
+test('deep research can be stopped without opening its plan', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await fixture(page);
+  await page.goto('/chat/' + richId);
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.getByRole('menuitem', { name: 'Deep research' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deep research' });
+  await dialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
+  await dialog.getByRole('button', { name: 'Start research' }).click();
+  const timeline = page.locator('[data-research-timeline]');
+  const detail = timeline.getByRole('button', { name: /How should I learn calculus/ });
+  const stop = timeline.getByRole('button', { name: 'Stop research' });
+  await expect(detail).toHaveAttribute('aria-expanded', 'false');
+  await expect(stop).toBeInViewport();
+  await stop.focus();
+  await stop.press('Enter');
+  await expect(timeline.getByText('Stopped', { exact: true })).toBeVisible();
+  await expect(stop).toBeHidden();
+  await expect(detail).toBeFocused();
+  await detail.press('Enter');
+  await expect(timeline.getByText('2 searches · 3 sources')).toBeVisible();
+  await expect(timeline.getByRole('button', { name: 'Retry research' })).toBeVisible();
+});
+
+test('pasted links preview only useful metadata and keep original links usable', async ({ page }, testInfo) => {
+  const available = 'https://example.org/guide';
+  const unavailable = 'https://example.net/missing';
+  await fixture(page);
+  await page.route('**/api/v2/sessions/' + richId + '?*', (route) => route.fulfill({ json: {
+    id: richId, title: 'Link previews', messages: [
+      { id: 'link-message', role: 'user', rawText: `Compare ${available} and ${unavailable}.` },
+    ],
+  } }));
+  await page.route('**/api/v2/fetch-batch', (route) => route.fulfill({ json: { results: [
+    { url: available, title: 'Reference guide', content: 'A useful preview excerpt.', ok: true, chars: 24 },
+    { url: unavailable, ok: false, reason: 'Upstream blocked preview' },
+  ] } }));
+  await page.goto('/chat/' + richId);
+  const preview = page.locator('[data-slot="link-preview"]');
+  await expect(preview).toHaveCount(1);
+  await expect(preview.getByRole('link', { name: 'Reference guide' })).toHaveAttribute('href', available);
+  await expect(preview).toContainText('A useful preview excerpt.');
+  await expect(page.getByRole('link', { name: unavailable })).toHaveAttribute('href', unavailable);
+  await expect(page.getByText('Upstream blocked preview')).toBeHidden();
+  await page.locator('[data-message-id="link-message"]').screenshot({ path: testInfo.outputPath('link-preview-desktop.png') });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(preview).toBeVisible();
+  await page.locator('[data-message-id="link-message"]').screenshot({ path: testInfo.outputPath('link-preview-phone.png') });
+});
+
 test('shared appearance and chat controls follow the reference across desktop and phone', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -2504,6 +2908,45 @@ test('shared appearance and chat controls follow the reference across desktop an
   await page.getByRole('link', { name: 'Back to settings' }).click();
   await expect(displayLink).toBeFocused();
   expect(errors).toEqual([]);
+});
+
+test('stopped research keeps collected links available on demand after reload', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let fetches = 0;
+  let firstLoadFails = true;
+  const job = {
+    id: 'stopped-research', sessionId: richId, status: 'cancelled', query: 'Interrupted evidence review',
+    plan: ['Search sources'], searched: 1, sourceCount: 0, eventSequence: 3, error: null,
+  };
+  await page.route('**/api/v2/research-jobs?sessionId=*', (route) =>
+    route.fulfill({ json: { jobs: [job] } }));
+  await page.route('**/api/v2/research-jobs/stopped-research/sources', (route) => {
+    fetches += 1;
+    if (firstLoadFails) {
+      firstLoadFails = false;
+      return route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } });
+    }
+    return route.fulfill({ json: { sources: [
+      { url: 'https://example.com/found', title: 'Found article', status: 'found' },
+      { url: 'https://example.com/read', title: 'Read article', status: 'read' },
+    ] } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const disclosure = page.getByRole('button', { name: 'Sources collected' });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(fetches).toBe(0);
+  await disclosure.click();
+  await expect(page.getByText('Could not load sources.')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry loading sources' }).click();
+  await expect(page.getByRole('link', { name: 'Found article' })).toHaveAttribute('href', 'https://example.com/found');
+  await expect(page.getByText('Page read', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(fetches).toBe(2);
+  await disclosure.click();
+  await expect(page.getByRole('link', { name: 'Read article' })).toBeVisible();
+  expect(fetches).toBe(3);
 });
 
 test('science answer renders formulas, isolated SVG and linked controls inline', async ({ page }, testInfo) => {

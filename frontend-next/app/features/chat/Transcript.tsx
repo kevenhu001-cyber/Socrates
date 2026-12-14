@@ -1,6 +1,6 @@
 import {
   ActionBarPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
-  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ToolCallMessagePartProps,
+  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ThreadMessage, type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery } from '@tanstack/react-query';
@@ -96,7 +96,7 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
-const ActivityVisibility = createContext<{ latest?: string; showHistory: boolean }>({ showHistory: true });
+const ActivityVisibility = createContext<{ latest?: string; sourceOnlySearch?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
 
 /** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
 function lineStatus(state: ActivityState): TraceLineStatus | undefined {
@@ -117,8 +117,8 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   detail?: ReactNode;
   openWhenLatest?: boolean;
 }>) {
-  const { latest, showHistory } = useContext(ActivityVisibility);
-  if (id && !showHistory && latest !== id) return null;
+  const { latest, showHistory, running } = useContext(ActivityVisibility);
+  const visible = !id || showHistory || latest === id;
   const line = <>
     <TraceIcon>{icon}</TraceIcon>
     <TraceTitle className={activityStyles.title}>{title}
@@ -126,17 +126,21 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
     </TraceTitle>
     {status && <TraceDescription>{status}</TraceDescription>}
   </>;
-  return <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
-    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && id === latest}>
-      <TraceCollapsibleTrigger aria-live="polite" aria-atomic="true">
+  const row = <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
+    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
+      <TraceCollapsibleTrigger>
         <TraceLine status={lineStatus(state)}>{line}</TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className={activityStyles.details}>
         <div className={activityStyles.detailFlow}>{detail}</div>
       </TraceCollapsibleContent>
     </TraceCollapsible>
-      : <TraceLine status={lineStatus(state)} aria-live="polite" aria-atomic="true">{line}</TraceLine>}
+      : <TraceLine status={lineStatus(state)}>{line}</TraceLine>}
   </Trace>;
+  return id ? <div className={activityStyles.reveal} data-visible={visible}
+    aria-hidden={!visible || undefined} inert={!visible}>
+    <div className={activityStyles.revealInner}>{row}</div>
+  </div> : row;
 }
 
 function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPart['data']>>) {
@@ -263,10 +267,12 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedSource[]; showTitles?: boolean }>) {
+function SourceList({ sources, showTitles = false, activity = false }: Readonly<{
+  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean;
+}>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
-  return <ul className={styles.sourceList}>
+  return <ul className={activity ? activityStyles.sourceList : styles.sourceList}>
     {sources.map((source) => {
       const fullLabel = `${source.title} — ${source.host}`;
       const repeatedHost = (counts.get(source.host) ?? 0) > 1;
@@ -274,9 +280,9 @@ function SourceList({ sources, showTitles = false }: Readonly<{ sources: LinkedS
         <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
           title={fullLabel} aria-label={fullLabel}>
           <SiteMark source={source} />
-          <span className={styles.sourceCopy}>
+          <span className={activity ? activityStyles.sourceCopy : styles.sourceCopy}>
             <span className={styles.sourceHost}>{source.host}</span>
-            {(showTitles || repeatedHost) && <span className={styles.sourceTitle}>{source.title}</span>}
+            {(showTitles || repeatedHost) && <span className={activity ? activityStyles.sourceTitle : styles.sourceTitle}>{source.title}</span>}
           </span>
         </a>
       </li>;
@@ -359,7 +365,9 @@ function toolTraceIndex(messages?: StoredMessage[]) {
 }
 
 function Tool(props: ToolCallMessagePartProps) {
-  if (isSearchTool(props.toolName)) return <SearchActivity toolCallId={props.toolCallId} />;
+  const kind = webActivityKind(props.toolName);
+  if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
+  if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
   return <ToolRow {...props} />;
 }
 
@@ -427,7 +435,7 @@ function toolState(result: unknown, isError: boolean | undefined, step: ToolTrac
 }
 
 function elapsedLabel(ms: number | undefined, t: Translate) {
-  if (!ms || ms < 0) return '';
+  if (!ms || ms < 1000) return '';
   const time = formatDurationMs(ms);
   return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
 }
@@ -446,67 +454,116 @@ function searchDuration(steps: (ToolTrace | undefined)[]) {
   return end - start;
 }
 
+function webActivityKind(name: string) {
+  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
+}
+
+function webRun(content: ThreadMessage['content'], toolCallId: string, kind: 'search' | 'read') {
+  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+  const previous = content[first - 1];
+  if (first < 0 || (previous?.type === 'tool-call' && webActivityKind(previous.toolName) === kind)) return [];
+  const calls = [];
+  for (let i = first; i < content.length; i++) {
+    const part = content[i];
+    if (part.type !== 'tool-call' || webActivityKind(part.toolName) !== kind) break;
+    calls.push(part);
+  }
+  return calls;
+}
+
+/** Web errors are inputs to recovery, not conversation history. A user-requested stop is not an error. */
+function visibleWebState(state: ActivityState) {
+  return state === 'done' || state === 'running' || state === 'stopped';
+}
+
 function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
+  const { sourceOnlySearch, showHistory } = useContext(ActivityVisibility);
 
-  // Keep the first row mounted as a run grows. Prose, summaries and other
-  // tools break a run, so the result always stays beside the operation.
-  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
-  const previous = content[first - 1];
-  if (first < 0 || (previous?.type === 'tool-call' && isSearchTool(previous.toolName))) return null;
-  const searches = [];
-  for (let i = first; i < content.length; i++) {
-    const part = content[i];
-    if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) break;
+  if (toolCallId === sourceOnlySearch) return null;
+  const run = webRun(content, toolCallId, 'search');
+  if (!run.length) return null;
+  const searches = run.map((part) => {
     const timing = steps.get(stepKey(id, part.toolCallId));
     const input = inputOf(part.args);
-    searches.push({
+    return {
       id: part.toolCallId, timing, sources: searchSources(part.result),
       query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
         || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
       state: toolState(part.result, part.isError, timing, status),
-      error: part.isError && typeof part.result === 'string' ? part.result : '',
-    });
-  }
-  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
-  const pending = searches.filter((search) => search.state === 'running').length;
-  const failed = searches.some((search) => search.state === 'error');
-  const stopped = searches.some((search) => search.state === 'stopped');
-  const missing = searches.some((search) => search.state === 'unreturned');
-  const count = sites.length;
-  let state: ActivityState = 'done';
-  let title = t({ en: 'Search finished', zh: '搜索完成' });
-  let caption = elapsedLabel(searchDuration(searches.map((search) => search.timing)), t);
-  if (pending) {
-    state = 'running';
-    title = t({ en: 'Searching the web', zh: '正在搜索网页' });
-    caption = searches.length > 1 ? (searches.length - pending) + '/' + searches.length : '';
-  } else if (count) {
-    title = t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` });
-    if (failed || stopped || missing) caption = t({ en: 'Partial results', zh: '部分结果' });
-  } else if (failed || stopped || missing) {
-    state = failed ? 'error' : stopped ? 'stopped' : 'unreturned';
-    title = failed ? t({ en: 'Search failed', zh: '搜索失败' })
-      : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' }) : t({ en: 'No search result', zh: '未返回搜索结果' });
-  }
+    };
+  }).filter(({ state }) => visibleWebState(state));
+  if (!searches.length) return null;
 
-  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} status={caption}
-    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} sites={sites} Glyph={GlobeIcon} />}
-    detail={<Trace>{searches.map((search) => {
-      const caption = toolCaption(search.state, t) || elapsedLabel(search.timing?.durationMs, t);
-      return <div key={search.id} className={styles.searchStep} data-status={search.state}>
-        <TraceLine status={search.state === 'error' ? 'error' : search.state === 'running' ? 'running' : undefined}>
+  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
+  const pending = searches.some(({ state }) => state === 'running');
+  const stopped = !pending && searches.every(({ state }) => state === 'stopped');
+  const state = pending ? 'running' : stopped ? 'stopped' : 'done';
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sites.length;
+  const title = compactLive || pending ? t({ en: 'Web search', zh: '搜索网页' })
+    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
+    : count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+    : t({ en: 'Search finished', zh: '搜索完成' });
+  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title}
+    status={!compactLive && state === 'done' ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t) : undefined}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={!stopped && <Trace>{searches.filter((search) => search.state !== 'stopped').map((search) =>
+      <div key={search.id} className={styles.searchStep}>
+        <TraceLine status={search.state === 'running' ? 'running' : undefined}>
           <TraceTitle>{search.query}</TraceTitle>
-          {caption && <TraceDescription>{caption}</TraceDescription>}
         </TraceLine>
-        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles />}
-        {search.error && <Text size="sm" className={styles.searchError}>{search.error}</Text>}
-        {search.state === 'done' && !search.sources.length
-          && <Text size="sm" c="dimmed">{t({ en: 'No source links available.', zh: '暂无可查看的来源。' })}</Text>}
-      </div>;
-    })}</Trace>} />;
+        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles activity />}
+      </div>)}</Trace>} />;
+}
+
+function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+  const t = useLanguage();
+  const { id, content, status } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const { showHistory } = useContext(ActivityVisibility);
+  const run = webRun(content, toolCallId, 'read');
+  if (!run.length) return null;
+
+  const pages = new Map<string, LinkedSource>();
+  const visibleStates: ActivityState[] = [];
+  for (const part of run) {
+    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
+    const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
+    if (!visibleWebState(state)) continue;
+    visibleStates.push(state);
+    if (state !== 'done') continue;
+    const input = inputOf(part.args);
+    const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+    const metadata = Array.isArray(record?.pages) && record.pages.length
+      ? record.pages.map(inputOf)
+      : typeof record?.url === 'string' && state === 'done'
+        ? [record] : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
+    for (const page of metadata) {
+      // Reuse the search source projection for safe links and theme-aware favicons.
+      const [source] = searchSources(page && page.ok !== false ? [page] : []);
+      if (!source) continue;
+      const key = new URL(source.url);
+      key.hash = '';
+      pages.set(key.href, source);
+    }
+  }
+  if (!visibleStates.length) return null;
+  const sources = [...pages.values()];
+  const pending = visibleStates.includes('running');
+  const stopped = !pending && visibleStates.every((state) => state === 'stopped');
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sources.length;
+  const title = compactLive || pending ? t({ en: 'Read pages', zh: '阅读网页' })
+    : stopped ? t({ en: 'Reading stopped', zh: '已停止阅读' })
+    : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
+    : t({ en: 'Read pages', zh: '阅读网页' });
+  return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -542,17 +599,13 @@ function ToolDrawing({ input, visualization, running }: Readonly<{
   </Suspense>;
 }
 
-function ToolSummaryIcon({ isError, running, sites, markUrl, Glyph }: Readonly<{
+function ToolSummaryIcon({ isError, running, markUrl, Glyph }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
-  sites?: LinkedSource[];
   markUrl?: string;
   Glyph: UiIcon;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (!running && sites?.length) {
-    return <span className={styles.siteStack}>{sites.slice(0, 3).map((site) => <SiteMark key={site.host} source={site} />)}</span>;
-  }
   if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
   return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
@@ -821,6 +874,8 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     : touch || Boolean(actions?.branch || actions?.remove);
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
+  const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
+  const hasRevisionActions = !assistant || canRegenerate || Boolean(actions?.reExplain);
   const retry = lastInThread ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
   const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
@@ -859,27 +914,31 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     </div>}
     {reading && <TurnActionButton selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label}
       onClick={speech.toggle}>{speechGlyph}</TurnActionButton>}
-    {assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
+    {assistant && showShare && <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
       <ShareIcon size={16} data-no-autosize />
     </TurnActionButton>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
       <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal>
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 } }}>
       <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
-      <Menu.Dropdown>
+      <Menu.Dropdown className={styles.messageActionMenu}>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
         {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
         {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
-        {assistant && !recovery && (!incognito || lastInThread) && <ActionBarPrimitive.Reload asChild><Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item></ActionBarPrimitive.Reload>}
+        {canRegenerate && <ActionBarPrimitive.Reload asChild>
+          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
+        </ActionBarPrimitive.Reload>}
+        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
+          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
 
-        {(actions?.branch || (assistant && actions?.reExplain)) && <>
-          <Menu.Divider />
-          {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
-          {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
-        </>}
+        {hasRevisionActions && actions?.branch && <Menu.Divider />}
+        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
+          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
+        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
+          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
         {actions?.remove && <>
-          <Menu.Divider />
+          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
           <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
         </>}
       </Menu.Dropdown>
@@ -918,9 +977,6 @@ interface LinkPreviewResult {
   title?: string;
   content?: string;
   ok?: boolean;
-  truncated?: boolean;
-  chars?: number;
-  reason?: string;
 }
 
 function trimLinkEnd(url: string) {
@@ -933,10 +989,7 @@ function trimLinkEnd(url: string) {
  *  same fetch-batch endpoint the legacy client pre-reads for context.
  *  Capped at three links per message; failures degrade to the plain link. */
 function LinkPreviews({ text }: Readonly<{ text: string }>) {
-  const t = useLanguage();
-  const urls = [...new Set(text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? [])]
-    .map(trimLinkEnd)
-    .slice(0, 3);
+  const urls = [...new Set((text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? []).map(trimLinkEnd))].slice(0, 3);
   const preview = useQuery({
     queryKey: ['link-previews', urls.join('\n')],
     queryFn: ({ signal }) => api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
@@ -946,37 +999,29 @@ function LinkPreviews({ text }: Readonly<{ text: string }>) {
     staleTime: Infinity,
     retry: false,
   });
-  if (!urls.length) return null;
   const byUrl = new Map((preview.data?.results ?? []).flatMap((entry) =>
-    entry?.url ? [[entry.url, entry] as const] : []));
+    entry?.ok && entry.url ? [[entry.url, entry] as const] : []));
+  const cards = urls.flatMap((url) => {
+    const fetched = byUrl.get(url);
+    const title = fetched?.title?.trim();
+    const content = fetched?.content?.trim();
+    if (!title && !content) return [];
+    let host: string;
+    try { host = new URL(url).hostname.replace(/^www\./, ''); }
+    catch { return []; }
+    return [{ url, title: title || host, content, host }];
+  });
+  // The original link in the message remains usable during loading or when
+  // preview metadata is missing. Do not render a duplicate error card.
+  if (!cards.length) return null;
   return <Stack gap="xs" mt="xs">
-    {urls.map((url) => {
-      const fetched = byUrl.get(url);
-      const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } })();
-      let excerpt = '';
-      if (fetched?.content) {
-        const suffix = fetched.content.length > 220 ? '…' : '';
-        excerpt = `${fetched.content.slice(0, 220)}${suffix}`;
-      }
-      let status = fetched?.reason || t({ en: 'Preview unavailable', zh: '预览不可用' });
-      if (fetched?.ok) {
-        const kind = fetched.truncated ? { en: 'excerpt', zh: '摘要' } : { en: 'full', zh: '全文' };
-        const chars = fetched.chars ?? fetched.content?.length ?? 0;
-        status = t({ en: `${t(kind)} · ${chars} chars`, zh: `${t(kind)} · ${chars} 字符` });
-      } else if (preview.isPending) {
-        status = t({ en: 'Loading preview…', zh: '正在加载预览…' });
-      }
-      return <div key={url} className={styles.linkCard} data-state={fetched?.ok ? 'ok' : 'err'}>
-        <Group gap={6} className={styles.linkCardHead}>
-          <Text size="xs" c="dimmed">{host}</Text>
-          <Text component="output" size="xs" c={fetched?.ok ? 'dimmed' : 'red'}>{status}</Text>
-        </Group>
-        <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>
-          {fetched?.title || url}
-        </Anchor>
-        {excerpt && <Text size="xs" c="dimmed" lineClamp={2}>{excerpt}</Text>}
-      </div>;
-    })}
+    {cards.map(({ url, title, content, host }) => <div key={url} className={styles.linkCard} data-slot="link-preview">
+      <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>{title}</Anchor>
+      {title !== host && <Text size="xs" c="dimmed">{host}</Text>}
+      {content && <Text size="xs" c="dimmed" lineClamp={2}>
+        {content.length > 220 ? content.slice(0, 220) + '…' : content}
+      </Text>}
+    </div>)}
   </Stack>;
 }
 
@@ -993,35 +1038,86 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
 
+// Ignore bursts of transient progress without holding back the answer or its results.
+const ACTIVITY_SETTLE_MS = 360;
+
 function AssistantParts() {
   const t = useLanguage();
-  const content = useAuiState((state) => state.message.content);
-  const [historyAt, setHistoryAt] = useState<string>();
-  const rows: string[] = [];
-  let previousSearch = false;
+  const { content, status, id: message } = useAuiState((state) => state.message);
+  const running = status?.type === 'running';
+  const [showHistory, setShowHistory] = useState(false);
+  const [settledLatest, setSettledLatest] = useState<string>();
+  const [focusWithin, setFocusWithin] = useState<string>();
+  const steps = useContext(ToolTraceContext);
+  const searches = content.filter((part) => part.type === 'tool-call' && isSearchTool(part.toolName));
+  const onlySearch = searches.length === 1 ? searches[0] : undefined;
+  // A completed quick lookup already has a Sources disclosure under its answer.
+  // Do not collapse a stopped turn or a lookup without actual links.
+  const sourceOnlySearch = status?.type === 'complete' && onlySearch?.type === 'tool-call'
+    && content.some((part) => part.type === 'text' && part.text.trim())
+    && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
+    && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
+  type Row = { id: string; urgent: boolean; visible: boolean };
+  const candidates: Row[] = [];
+  let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
   for (const part of content) {
     if (part.type === 'tool-call') {
-      const search = isSearchTool(part.toolName);
-      if (!search || !previousSearch) rows.push(toolActivityId(part.toolCallId));
-      previousSearch = search;
+      if (part.toolCallId === sourceOnlySearch) continue;
+      const kind = webActivityKind(part.toolName);
+      const timing = steps.get(stepKey(message, part.toolCallId));
+      const state = toolState(part.result, part.isError, timing, status);
+      const visible = !kind || visibleWebState(state);
+      const urgent = state === 'stopped' || (!kind && state === 'error');
+      if (preceding && preceding.kind === kind) {
+        preceding.row.urgent ||= urgent;
+        preceding.row.visible ||= visible;
+      } else {
+        const row = { id: toolActivityId(part.toolCallId), urgent, visible };
+        candidates.push(row);
+        preceding = kind ? { kind, row } : undefined;
+      }
     } else {
-      previousSearch = false;
-      if (part.type === 'data' && part.name === 'turn-activity' && part.id) rows.push(part.id);
+      preceding = undefined;
+      if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
+        const { phase } = part.data as TurnObservationPart['data'];
+        candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
+      }
     }
   }
-  const latest = rows.at(-1);
-  const showHistory = latest !== undefined && historyAt === latest;
-  const history = rows.length - 1;
+  const rows = candidates.filter(({ visible }) => visible);
+  const candidate = rows.at(-1);
+  const candidateId = candidate?.id;
+  const candidateUrgent = candidate?.urgent;
+  useEffect(() => {
+    if (!running || !candidateId) return;
+    const timer = window.setTimeout(() => setSettledLatest(candidateId), ACTIVITY_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [candidateId, running]);
 
-  return <ActivityVisibility.Provider value={{ latest, showHistory }}>
+  const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
+    !running || candidateUrgent ? candidateId : rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
+  const history = rows.length - 1;
+  return <ActivityVisibility.Provider value={{ latest, sourceOnlySearch, showHistory, running }}>
     {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
-      onClick={() => setHistoryAt(showHistory ? undefined : latest)}>
+      onClick={() => setShowHistory(!showHistory)}>
       <span>{showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
         : t({ en: 'Show earlier activity', zh: '查看此前活动' })}</span>
-      <TraceDescription>{history}</TraceDescription>
+      {!running && <TraceDescription>{history}</TraceDescription>}
       <TraceChevron />
     </button>}
-    <MessagePrimitive.Parts components={parts} />
+    {running && candidates.length > 0 && !latest && (!showHistory || rows.length === 0) && <Trace className={activityStyles.entry}>
+      <TraceLine status="running" role="status"><TraceIcon><BulbIcon size={16} /></TraceIcon>
+        <TraceTitle>{t({ en: 'Working', zh: '正在处理' })}</TraceTitle>
+      </TraceLine>
+    </Trace>}
+    <div className={activityStyles.parts} onFocus={(event) => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>('[data-activity-id]');
+      setFocusWithin(row?.dataset.activityId);
+    }} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(undefined);
+    }}>
+      <MessagePrimitive.Parts components={parts} />
+    </div>
   </ActivityVisibility.Provider>;
 }
 

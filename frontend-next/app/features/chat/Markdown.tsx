@@ -18,12 +18,12 @@ import { MATH_HINT, loadedKatex, preloadKatexPlugins } from './mathHint';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
 import { PendingFigure } from './PendingFigure';
+import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
 const LiveFigure = lazy(() => import('./LiveFigure'));
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
-const OpenUiBlock = lazy(() => import('./surface/openui/OpenUiBlock'));
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
@@ -73,14 +73,12 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const messageId = useAuiState((state) => state.message.id);
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
+  if (props.language === 'openui') return <OpenUiView source={props.code} streaming={streaming} />;
   const pending = <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
   </output>;
   if (streaming) return pending;
-  const rendered = props.language === 'openui'
-    ? <OpenUiBlock source={props.code} />
-    : <Surface source={props.code} tools={tools} />;
-  return <Suspense fallback={pending}>{rendered}</Suspense>;
+  return <Suspense fallback={pending}><Surface source={props.code} tools={tools} /></Suspense>;
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {

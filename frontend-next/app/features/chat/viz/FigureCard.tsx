@@ -1,5 +1,6 @@
 import { Menu, Text } from '@mantine/core';
-import type { ReactNode, Ref } from 'react';
+import { useContext, type ReactNode, type Ref } from 'react';
+import { InteractiveDialogContext } from '../sessionContext';
 import { RichText } from '../Markdown';
 import styles from '../chat.module.css';
 
@@ -26,6 +27,7 @@ export function FigureCard({ title, label = title, caption, actions, language, s
   stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
+  const workspace = useContext(InteractiveDialogContext);
   const stage = <div ref={stageRef} className={styles.figureStage} tabIndex={actions ? 0 : undefined}
     role={actions ? 'group' : undefined} aria-haspopup={actions ? 'menu' : undefined} aria-label={actions ? label : undefined}
     aria-keyshortcuts={actions ? 'Shift+F10' : undefined}
@@ -44,7 +46,7 @@ export function FigureCard({ title, label = title, caption, actions, language, s
     {title && <Text className={styles.figureTitle} fw={600}><RichText inline text={title} /></Text>}
     {/* The virtual anchor is outside the key event path. Let Menu handle
         Escape without treating the opening shortcut as an outside click. */}
-    {actions ? <Menu withinPortal position="bottom-start" clickOutsideEvents={['mousedown', 'touchstart']}>
+    {actions ? <Menu withinPortal portalProps={workspace ? { target: workspace } : undefined} position="bottom-start" clickOutsideEvents={['mousedown', 'touchstart']}>
       <Menu.ContextMenu>{stage}</Menu.ContextMenu>
       <Menu.Dropdown>{actions}</Menu.Dropdown>
     </Menu> : stage}

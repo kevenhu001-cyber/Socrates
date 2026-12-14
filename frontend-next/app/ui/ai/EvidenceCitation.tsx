@@ -20,14 +20,14 @@ export function CitationMark({ href, className }: Readonly<{ href: string; class
 // shadcn Inline Citation composition: Hover Card on fine pointers, the same
 // source preview opened explicitly on touch. Source URLs are verified by the
 // caller; this component never fetches page contents or parses answer citations.
-export function EvidenceCitation({ href, children, className, ...anchor }: CitationProps) {
+export function EvidenceCitation({ href, children, className, title, ...anchor }: CitationProps) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const domain = new URL(href).hostname.replace(/^www\./, '');
   const preview = <>
     <div className={styles.sourceHeading}>
       <CitationMark key={href} href={href} />
-      <div><div className={styles.domain}>{domain}</div><div className={styles.label}>{children}</div></div>
+      <div><div className={styles.domain}>{domain}</div><div className={styles.label}>{title || children}</div></div>
     </div>
     <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
       {t({ en: 'Open source', zh: '打开来源' })}
@@ -36,12 +36,12 @@ export function EvidenceCitation({ href, children, className, ...anchor }: Citat
   const previewProps = { className: styles.preview, sideOffset: 7, collisionPadding: 12, align: 'start' as const };
   const chip = <><CitationMark key={href} href={href} />{children}</>;
   return touch ? <Popover.Root>
-    <Popover.Trigger asChild><button type="button" className={className} data-slot="citation-trigger">{chip}</button></Popover.Trigger>
+    <Popover.Trigger asChild><button type="button" className={className} aria-label={anchor['aria-label']} data-slot="citation-trigger">{chip}</button></Popover.Trigger>
     <Popover.Portal><Popover.Content {...previewProps} aria-label={t({ en: 'Source preview', zh: '来源预览' })}>
       {preview}
     </Popover.Content></Popover.Portal>
   </Popover.Root> : <HoverCard.Root openDelay={220} closeDelay={160}>
-    <HoverCard.Trigger asChild><a {...anchor} href={href} className={className} data-slot="citation-trigger">{chip}</a></HoverCard.Trigger>
+    <HoverCard.Trigger asChild><a {...anchor} href={href} title={title} className={className} data-slot="citation-trigger">{chip}</a></HoverCard.Trigger>
     <HoverCard.Portal><HoverCard.Content {...previewProps}>{preview}</HoverCard.Content></HoverCard.Portal>
   </HoverCard.Root>;
 }
