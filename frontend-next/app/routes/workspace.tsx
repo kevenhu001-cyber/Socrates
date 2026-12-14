@@ -1,6 +1,6 @@
 import {
   ActionIcon, Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
-  Stack, Text, TextInput, Tooltip, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
+  Stack, Text, TextInput, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
@@ -19,11 +19,12 @@ import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
+import { ActionHint } from '../ui/ActionHint';
 import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, CalendarIcon, ChatIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, ExamsIcon, GearIcon,
+  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CopyIcon, EllipsisIcon, ExamsIcon, GearIcon,
   HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinFilledIcon, PinIcon, PluginsIcon, PlusIcon,
   ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
   SignInIcon, SignOutIcon, SlidersIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
@@ -137,12 +138,10 @@ function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHead
   </Button>;
 }
 
-function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, escapeHandled, reduceMotion, navLabel, rail }: Readonly<{
+function WorkspaceNavigationShell({ mobile, drawerOpened, close, reduceMotion, navLabel, rail }: Readonly<{
   mobile: boolean;
   drawerOpened: boolean;
   close: () => void;
-  searchOpened: boolean;
-  escapeHandled: WeakSet<globalThis.KeyboardEvent>;
   reduceMotion: boolean;
   navLabel: string;
   rail: ReactElement;
@@ -151,10 +150,10 @@ function WorkspaceNavigationShell({ mobile, drawerOpened, close, searchOpened, e
     return <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>;
   }
   return <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="clamp(min(232px, 86vw), 65vw, 260px)"
-    closeOnEscape={!searchOpened} trapFocus={!searchOpened} __handledEscapeEvents={escapeHandled}
+    keepMounted closeOnEscape={false}
     transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
     <Drawer.Overlay backgroundOpacity={0.6} />
-    <Drawer.Content aria-label={navLabel} classNames={{ content: styles.drawer }}>
+    <Drawer.Content data-workspace-drawer aria-label={navLabel} classNames={{ content: styles.drawer }}>
       <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
     </Drawer.Content>
   </Drawer.Root>;
@@ -190,25 +189,49 @@ function useAccountColorScheme(accountTheme: string | undefined, setColorScheme:
   }, [accountTheme, setColorScheme]);
 }
 
-function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, toggleRail, signedIn, navigate }: Readonly<{
+// Native keydown reaches Mantine's window capture listener before an inline
+// editor can cancel Escape. Handle the drawer at bubble time instead; a
+// portalled menu, dialog, or search sheet consumes only its own shortcut.
+function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
+  return !event.defaultPrevented && !composingKey(event) && !event.composedPath().some((node) =>
+    node instanceof Element && node.matches('[role="menu"], [role="dialog"]:not([data-workspace-drawer])'));
+}
+
+function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, openSearch, toggleRail, signedIn, navigate }: Readonly<{
   settingsPage: boolean;
   mobile: boolean;
   drawerOpened: boolean;
   close: () => void;
   open: () => void;
+  openSearch: () => void;
   toggleRail: () => void;
   signedIn: boolean;
   navigate: ReturnType<typeof useNavigate>;
 }>) {
   useHotkeys([
+    ['Escape', (event) => {
+      if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
+      event.preventDefault();
+      close();
+    }, { preventDefault: false }],
+    ['mod+k', (event) => {
+      if (settingsPage || !ownsWorkspaceShortcut(event)) return;
+      event.preventDefault();
+      openSearch();
+    }, { preventDefault: false }],
     ['mod+\\', (event) => {
-      if (settingsPage || composingKey(event)) return;
+      if (settingsPage || !ownsWorkspaceShortcut(event)) return;
       event.preventDefault();
       if (mobile) { if (drawerOpened) close(); else open(); }
-      else toggleRail();
+      else {
+        if (event.target instanceof Element) {
+          event.target.closest('[data-workspace-rail]')?.querySelector<HTMLButtonElement>('[data-rail-toggle]')?.focus({ preventScroll: true });
+        }
+        toggleRail();
+      }
     }, { preventDefault: false }],
     ['mod+shift+O', (event) => {
-      if (!signedIn || composingKey(event)) return;
+      if (!signedIn || !ownsWorkspaceShortcut(event)) return;
       event.preventDefault();
       void navigate('/');
     }, { preventDefault: false }],
@@ -253,9 +276,6 @@ export default function Workspace() {
   const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
-  /* Shared with the drawer so only the topmost overlay consumes an Escape —
-     the same WeakSet mechanism Mantine's own ModalStack hands out. */
-  const [escapeHandled] = useState(() => new WeakSet<globalThis.KeyboardEvent>());
   const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
@@ -282,13 +302,13 @@ export default function Workspace() {
 
   const toggleRail = () => setRailCollapsed((previous) => !previous);
   useWorkspaceHotkeys({
-    settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, toggleRail,
+    settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, openSearch, toggleRail,
     signedIn: Boolean(account.data), navigate,
   });
 
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
-    <Navigation account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
+    <Navigation key={mobile ? account.data?.id : undefined} account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
       loading={account.isPending} onToggle={toggleRail} onNavigate={close} onOpenSearch={openSearch} />
   );
 
@@ -311,13 +331,13 @@ export default function Workspace() {
       </AppShell.Header>}
 
       {!settingsPage && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
-        searchOpened={searchOpened} escapeHandled={escapeHandled} reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
+        reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
 
       <AppShell.Main ref={pageScroll} className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
         <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
       </AppShell.Main>
       <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
-        account={account.data} showTutor={mode === 'tutor'} escapeHandled={escapeHandled} />
+        account={account.data} showTutor={mode === 'tutor'} />
       <BootOverlay pending={account.isPending}
         label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} />
       <Toaster />
@@ -368,8 +388,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   // The rail keeps only the glyph, so the row's name moves into a hover tip.
   const rowTip = (label: string, node: ReactElement) => (
-    <Tooltip key={label} label={label} position="right" withArrow={false} disabled={!collapsed}
-      events={{ hover: true, focus: true, touch: false }}>{node}</Tooltip>
+    <ActionHint key={label} label={label} side="right" disabled={!collapsed}>{node}</ActionHint>
   );
   const directoryRows = <>
     {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
@@ -412,14 +431,13 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
     <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
   </>;
   const settingsAction = (
-    <Tooltip label={settings} position="top" withArrow={false}
-      events={{ hover: true, focus: true, touch: false }}>
+    <ActionHint label={settings}>
       <ActionIcon component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate} variant="subtle" color="gray"
         className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ActionIcon>
-    </Tooltip>
+    </ActionHint>
   );
   return (
-    <div className={styles.nav} data-collapsed={collapsed || undefined}>
+    <div className={styles.nav} data-workspace-rail data-collapsed={collapsed || undefined}>
       <div className={styles.navHeader}>
         {mobile ? (
           <Menu position="bottom-start" withinPortal={false}>
@@ -441,22 +459,20 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           </Link>
         )}
         <div className={styles.navHeaderActions}>
-          {!collapsed && <Tooltip label={search} position="bottom" withArrow={false}
-            events={{ hover: true, focus: true, touch: false }}>
+          {!collapsed && <ActionHint label={search} side="bottom" disabled={mobile}>
             <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-              onClick={onOpenSearch} aria-label={search} data-autofocus={mobile || undefined}><SearchIcon size={mobile ? 20 : 18} /></SdkButton>
-          </Tooltip>}
+              onClick={onOpenSearch} aria-label={search} aria-keyshortcuts="Control+K Meta+K" data-autofocus={mobile || undefined}><SearchIcon size={mobile ? 20 : 18} /></SdkButton>
+          </ActionHint>}
           {mobile ? (
             <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
               onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><SidebarIcon size={20} /></SdkButton>
           ) : (
-            <Tooltip label={collapseLabel} position="bottom" withArrow={false}
-              events={{ hover: true, focus: true, touch: false }}>
+            <ActionHint label={collapseLabel} side="bottom">
               <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-                onClick={onToggle} aria-label={collapseLabel} aria-expanded={!collapsed}>
+                data-rail-toggle onClick={onToggle} aria-label={collapseLabel} aria-expanded={!collapsed}>
                 <SidebarIcon size={20} />
               </SdkButton>
-            </Tooltip>
+            </ActionHint>
           )}
         </div>
       </div>
@@ -467,7 +483,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
               <NewChatIcon size={20} /><span>{newChat}</span>
             </Link>)}
           {collapsed && rowTip(search,
-            <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search}>
+            <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search} aria-keyshortcuts="Control+K Meta+K">
               <SearchIcon size={18} /><span>{search}</span>
             </button>)}
           {directoryRows}
@@ -527,9 +543,9 @@ function Highlighted({ snippet }: Readonly<{ snippet: string }>) {
   })}</>;
 }
 
-function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escapeHandled }: Readonly<{
+function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Readonly<{
   opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
-  showTutor: boolean; escapeHandled: WeakSet<globalThis.KeyboardEvent>;
+  showTutor: boolean;
 }>) {
   const t = useLanguage();
   const navigate = useNavigate();
@@ -596,6 +612,10 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
     })),
   ];
   const resultsId = useId();
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (resultsRef.current) resultsRef.current.scrollTop = 0;
+  }, [needle]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const activeIndex = options.findIndex(({ key }) => key === activeKey);
   const activeId = activeIndex < 0 ? undefined : `${resultsId}-${activeIndex}`;
@@ -620,7 +640,6 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
   };
   return (
     <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
-      __handledEscapeEvents={escapeHandled}
       title={t({ en: 'Search', zh: '搜索' })}
       classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}>
       <div className={styles.paletteHeader}>
@@ -635,7 +654,7 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor, escape
         <SdkButton uniform size="lg" color="secondary" variant="ghost" aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
           className={styles.paletteClose} onClick={onClose}><XmarkIcon /></SdkButton>
       </div>
-      <div className={styles.paletteResults}>
+      <div ref={resultsRef} className={styles.paletteResults}>
         <Stack gap={2} id={resultsId} role="listbox" aria-label={t({ en: 'Search results', zh: '搜索结果' })}>
           {options.map((option, index) => (
             <Fragment key={option.key}>
@@ -733,26 +752,22 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
     },
   });
   return <>
-    <Menu position="bottom-end" withinPortal={mobile}>
+    <Menu position="bottom-end" withinPortal>
       <Menu.Target>
         <SdkButton color="secondary" variant="ghost" uniform size="md" className={mobile ? styles.drawerAction : styles.chromeButton}
           aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
           {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
         </SdkButton>
       </Menu.Target>
-      <Menu.Dropdown className={mobile ? styles.sidebarMenu : undefined}>
-        <Menu.Item aria-checked={organization === 'list'}
-          leftSection={<CalendarIcon size={16} />}
-          rightSection={organization === 'list' ? <CheckIcon size={16} /> : undefined}
-          onClick={() => organize('list')}>
+      <Menu.Dropdown className={styles.sidebarMenu}>
+        <Menu.RadioItem value="list" checked={organization === 'list'} checkIcon={<CheckIcon size={16} />}
+          closeMenuOnClick onChange={() => organize('list')}>
           {t({ en: 'By date', zh: '按时间排列' })}
-        </Menu.Item>
-        <Menu.Item aria-checked={organization === 'projects'}
-          leftSection={<ProjectsIcon size={16} />}
-          rightSection={organization === 'projects' ? <CheckIcon size={16} /> : undefined}
-          onClick={() => organize('projects')}>
+        </Menu.RadioItem>
+        <Menu.RadioItem value="projects" checked={organization === 'projects'} checkIcon={<CheckIcon size={16} />}
+          closeMenuOnClick onChange={() => organize('projects')}>
           {t({ en: 'Group by project', zh: '按项目分组' })}
-        </Menu.Item>
+        </Menu.RadioItem>
         <Menu.Divider />
         <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={open}>
           {t({ en: 'Archived conversations', zh: '已归档的对话' })}
@@ -769,7 +784,7 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
         )}
         {archivedRows?.map((row) => (
           <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
-            <Text size="sm" truncate>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
+            <Text size="sm" truncate title={row.title || row.topic || undefined}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
             <Group gap={4} wrap="nowrap">
               <SdkButton color="secondary" variant="ghost" size="sm"
                 loading={restore.isPending && restore.variables === row.id}
@@ -865,12 +880,14 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
           </UnstyledButton>
         </Menu.Target>
         <Menu.Dropdown className={styles.sidebarMenu}>
-          <Menu.Item rightSection={!byName && <CheckIcon size={16} />} onClick={() => setByName(false)}>
+          <Menu.RadioItem value="default" checked={!byName} checkIcon={<CheckIcon size={16} />}
+            closeMenuOnClick onChange={() => setByName(false)}>
             {t({ en: 'Default order', zh: '默认排序' })}
-          </Menu.Item>
-          <Menu.Item rightSection={byName && <CheckIcon size={16} />} onClick={() => setByName(true)}>
+          </Menu.RadioItem>
+          <Menu.RadioItem value="name" checked={byName} checkIcon={<CheckIcon size={16} />}
+            closeMenuOnClick onChange={() => setByName(true)}>
             {t({ en: 'By name', zh: '按名称排列' })}
-          </Menu.Item>
+          </Menu.RadioItem>
           <Menu.Divider />
           <Menu.Item component={Link} to="/projects" onClick={close}>
             {t({ en: 'Manage projects', zh: '管理项目' })}
@@ -887,7 +904,7 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
     {ordered.map((project) => (
       <NavLink key={project.id} className={styles.recentLink} to={`/projects/${encodeURIComponent(project.id)}`}
         prefetch="intent" onClick={close}>
-        <ProjectsIcon size={16} /><span className={styles.recentTitle}>{project.name}</span>
+        <ProjectsIcon size={16} /><span title={project.name} className={styles.recentTitle}>{project.name}</span>
       </NavLink>
     ))}
   </nav>;
@@ -900,6 +917,14 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
   const [recentLimit, setRecentLimit] = useState(10);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [filterOpen, filter] = useDisclosure(false);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const filterLabel = t({ en: 'Filter recent conversations', zh: '筛选最近对话' });
+  const closeFilter = () => {
+    setQuery('');
+    setTagFilter(null);
+    filter.close();
+    filterButton.current?.focus({ preventScroll: true });
+  };
   const [query, setQuery] = useState('');
   const needle = query.trim().toLocaleLowerCase();
   const visible = rows.filter((row) =>
@@ -937,25 +962,35 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
       <Group justify="space-between" gap="xs" className={mobile ? styles.drawerHeading : undefined}>
         <p className={styles.sectionLabel}>{label}</p>
         {user && <Group gap={mobile ? 0 : 2}>
-          {!mobile && <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-            aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })} aria-expanded={filterOpen}
-            onClick={() => { if (filterOpen) { setQuery(''); setTagFilter(null); } filter.toggle(); }}>
-            <SearchIcon size={17} />
-          </SdkButton>}
+          {!mobile && <ActionHint label={filterLabel}>
+            <SdkButton ref={filterButton} color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
+              aria-label={filterLabel} aria-expanded={filterOpen} selected={filterOpen}
+              onClick={filterOpen ? closeFilter : filter.open}>
+              <SearchIcon size={17} />
+            </SdkButton>
+          </ActionHint>}
           <ConversationListOptions user={user} organization={organization} organize={organize} mobile={mobile} />
           {mobile && <Link to="/" onClick={close} className={styles.drawerAction}
             aria-label={t({ en: 'Start new chat', zh: '发起新对话' })}><NewChatIcon size={16} /></Link>}
         </Group>}
       </Group>
       {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
-        aria-label={t({ en: 'Filter recent conversations', zh: '筛选最近对话' })}
+        aria-label={filterLabel}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
+            event.preventDefault();
+            closeFilter();
+          }
+        }}
         placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
       {!mobile && filterOpen && allTags.length > 0 && (
         <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
           {allTags.map((tag) => (
             <SdkButton key={tag} color="secondary" variant="ghost" size="sm" selected={tagFilter === tag}
-              aria-pressed={tagFilter === tag}
-              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}>{tag}</SdkButton>
+              className={styles.filterTag} aria-pressed={tagFilter === tag}
+              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}>
+              <span className={styles.recentTitle} title={tag}>{tag}</span>
+            </SdkButton>
           ))}
         </Group>
       )}
@@ -969,7 +1004,7 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
         const items = groups.get(group);
         if (!items?.length) return null;
         return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
-          <p>{groupLabel(group)}</p>
+          <p title={groupLabel(group)}>{groupLabel(group)}</p>
           {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />)}
         </section>;
       })}
@@ -1010,7 +1045,7 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
   const [title, setTitle] = useState(row.title || row.topic || '');
   const linkRef = useRef<HTMLAnchorElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
-  const wasRenaming = useRef(false);
+  const returnToRow = useRef(false);
   const renameDone = useRef(false);
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
@@ -1023,12 +1058,11 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
   };
   useEffect(() => {
     if (renaming) {
-      wasRenaming.current = true;
       renameDone.current = false;
       renameInputRef.current?.focus();
       renameInputRef.current?.select();
-    } else if (wasRenaming.current) {
-      wasRenaming.current = false;
+    } else if (returnToRow.current) {
+      returnToRow.current = false;
       linkRef.current?.focus({ preventScroll: true });
     }
   }, [renaming]);
@@ -1112,27 +1146,28 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     },
     onSettled: invalidate,
   });
-  const finishRename = (save: boolean) => {
+  const finishRename = (action: 'submit' | 'blur' | 'cancel') => {
     if (!renaming || renameDone.current) return;
     renameDone.current = true;
+    returnToRow.current = action !== 'blur';
     const next = title.trim();
     setRenaming(false);
-    if (save && next && next !== (row.title || row.topic || '')) rename.mutate(next);
+    if (action !== 'cancel' && next && next !== (row.title || row.topic || '')) rename.mutate(next);
   };
   return <div className={styles.recentRow}>
     {renaming ? (
       <form className={styles.recentRename} onSubmit={(event) => {
         event.preventDefault();
-        finishRename(true);
+        finishRename('submit');
       }}>
         <input ref={renameInputRef} value={title} maxLength={200}
           aria-label={t({ en: 'Conversation name', zh: '对话名称' })}
           onChange={(event) => setTitle(event.currentTarget.value)}
-          onBlur={() => finishRename(true)}
+          onBlur={() => finishRename('blur')}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
               event.preventDefault();
-              finishRename(false);
+              finishRename('cancel');
             }
           }} />
       </form>
@@ -1149,17 +1184,17 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
       aria-pressed={Boolean(row.pinned)} disabled={pin.isPending} onClick={() => pin.mutate()}>
       {row.pinned ? <PinFilledIcon size={15} /> : <PinIcon size={15} />}
     </UnstyledButton>}
-    <Menu opened={menuOpened} onChange={setMenuOpened} position="bottom-end" width={190} shadow="md">
+    <Menu opened={menuOpened} onChange={setMenuOpened} returnFocus={!renaming} position="bottom-end" width={190} shadow="md">
       <Menu.Target>
         <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
-          aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
+          aria-label={t({ en: 'Conversation actions', zh: '对话操作' })} aria-description={baseTitle}
           aria-expanded={menuOpened} aria-haspopup="menu">
           <EllipsisIcon size={16} />
         </SdkButton>
       </Menu.Target>
-      <Menu.Dropdown className={mobile ? styles.sidebarMenu : undefined}>
+      <Menu.Dropdown className={styles.sidebarMenu}>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
-          setTitle(row.title || row.topic || '');
+          if (!rename.isError) setTitle(row.title || row.topic || '');
           rename.reset();
           setRenaming(true);
           setMenuOpened(false);
@@ -1178,9 +1213,9 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
         <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
           {t({ en: 'Move to project', zh: '移至项目' })}
         </Menu.Item>
-        <Menu.Item leftSection={<TagIcon size={16} />} onClick={openTagging}>
+        <Menu.Item leftSection={<TagIcon size={16} />} onClick={openTagging}
+          rightSection={row.tags?.length ? <span className={styles.accountMenuValue}>{row.tags.length}</span> : undefined}>
           {t({ en: 'Tags', zh: '标签' })}
-          {row.tags?.length ? ` · ${row.tags.join(', ')}` : ''}
         </Menu.Item>
         <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={() => archive.mutate()}>
           {t({ en: 'Archive', zh: '归档' })}

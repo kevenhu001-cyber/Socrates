@@ -4,11 +4,14 @@ import type { RootContent } from 'mdast';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import { useLanguage } from '../../lib/language';
+import { ActionHint } from '../../ui/ActionHint';
 import { DownloadIcon, ExternalLinkIcon } from '../../ui/icons';
 import { getExecutionPreviewKind } from '../library/preview/executionFile';
 import { getPreviewKind, inlineFileUrl, isImageEntry, rawFileUrl } from '../library/utils';
 import { filePresentation, messageFiles, type ConversationFile, type PreviewConversationFile } from './conversationFiles';
 import { messageId, textOf, type StoredAttachment, type StoredMessage } from './messages';
+import { OutcomeHeading } from './Outcome';
+import outcome from './outcome.module.css';
 import SentImageLightbox, { type SentImage } from './SentImageLightbox';
 import styles from './transcriptFiles.module.css';
 
@@ -119,27 +122,26 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
   const onOpen = useOpenFile(file);
   const { entry } = file;
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const { Icon, label, color } = filePresentation(entry, t);
+  const { Icon, metadata, color } = filePresentation(entry, t);
   const image = isImageEntry(entry) && status !== 'error';
   const previewable = (file.generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry)) !== 'unsupported';
   const open = t({ en: 'Preview ' + entry.name, zh: '预览 ' + entry.name });
   const download = t({ en: 'Download ' + entry.name, zh: '下载 ' + entry.name });
-  const downloadProps = { href: rawFileUrl(entry.id), download: entry.name, 'aria-label': download, title: download };
+  const downloadProps = { href: rawFileUrl(entry.id), download: entry.name, 'aria-label': download };
   const contents = image ? <img src={inlineFileUrl(entry.id)} alt={alt || entry.name} loading="lazy" decoding="async"
     className={status === 'loading' ? 'scSkeletonLine' : undefined}
-    onLoad={() => setStatus('ready')} onError={() => setStatus('error')} /> : <>
-    <Icon size={22} style={{ color }} />
-    <span className={styles.info}>
-      <span className={styles.filename} dir="auto">{entry.name}</span>
-      <span className={styles.kind}>{label}</span>
-    </span>
-  </>;
-  return <span className={styles.tile} data-attachment-image={image || undefined}>
+    onLoad={() => setStatus('ready')} onError={() => setStatus('error')} /> :
+    <OutcomeHeading icon={Icon} color={color} title={entry.name}>{metadata}</OutcomeHeading>;
+  return <span className={`${outcome.card} ${styles.tile}`} data-attachment-image={image || undefined}>
     {previewable && onOpen ? <>
-      <button type="button" className={styles.open} title={entry.name} aria-label={open}
+      <button type="button" className={`${outcome.summary} ${styles.open}`} aria-label={open}
         onClick={(event) => onOpen(event.currentTarget)}>{contents}</button>
-      <a className={styles.download} {...downloadProps}><DownloadIcon size={17} /></a>
-    </> : <a className={styles.open} {...downloadProps}>{contents}<DownloadIcon size={17} /></a>}
+      <ActionHint label={download}>
+        <a className={styles.download} {...downloadProps}><DownloadIcon size={18} /></a>
+      </ActionHint>
+    </> : <a className={`${outcome.summary} ${styles.open}`} {...downloadProps}>
+      {contents}<DownloadIcon size={18} />
+    </a>}
   </span>;
 }
 
@@ -177,14 +179,16 @@ function LocalAttachment({ attachment }: { attachment: StoredAttachment }) {
   const src = localImageSrc(attachment);
   if (!src) return <span className={styles.filename}>{name}</span>;
   const download = t({ en: 'Download ' + name, zh: '下载 ' + name });
-  return <span className={styles.tile} data-attachment-image>
-    <button type="button" className={styles.open} aria-label={t({ en: 'Preview ' + name, zh: '预览 ' + name })}
+  return <span className={`${outcome.card} ${styles.tile}`} data-attachment-image>
+    <button type="button" className={`${outcome.summary} ${styles.open}`} aria-label={t({ en: 'Preview ' + name, zh: '预览 ' + name })}
       onClick={event => gallery ? gallery(event.currentTarget) : setOpen(true)}>
       <img src={src} alt={name} loading="lazy" decoding="async" />
     </button>
-    <a className={styles.download} href={src} download={name} aria-label={download} title={download}>
-      <DownloadIcon size={17} />
-    </a>
+    <ActionHint label={download}>
+      <a className={styles.download} href={src} download={name} aria-label={download}>
+        <DownloadIcon size={18} />
+      </a>
+    </ActionHint>
     {!gallery && <Modal opened={open} onClose={() => setOpen(false)} size="xl" title={name} centered>
       <img className={styles.localImage} src={src} alt={name} />
     </Modal>}

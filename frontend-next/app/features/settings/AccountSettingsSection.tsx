@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   Badge,
@@ -12,6 +12,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { ActionHint } from '../../ui/ActionHint';
 import { AlertIcon, PencilIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
@@ -30,6 +31,12 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
   const updateProfile = useUpdateProfileMutation();
   const [draft, setDraft] = useState<string | null>(null);
   const label = t({ en: 'Display name', zh: '显示名称' });
+  const editLabel = t({ en: 'Edit display name', zh: '编辑显示名称' });
+  const editButton = useRef<HTMLButtonElement>(null);
+  const finishEditing = () => {
+    setDraft(null);
+    requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
+  };
   const trimmed = draft?.trim();
   const canSave = Boolean(trimmed && trimmed !== user.displayName && !updateProfile.isPending);
 
@@ -38,31 +45,33 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
       {draft === null ? (
         <div className={styles.nameDisplay}>
           <span className={styles.detailValue}>{user.displayName || '—'}</span>
-          <Button color="secondary" variant="ghost" size="sm"
-            aria-label={t({ en: 'Edit display name', zh: '编辑显示名称' })}
-            onClick={() => {
-              updateProfile.reset();
-              setDraft(user.displayName ?? '');
-            }}>
-            <PencilIcon size={16} />
-          </Button>
+          <ActionHint label={editLabel}>
+            <Button ref={editButton} color="secondary" variant="ghost" size="md" uniform
+              aria-label={editLabel}
+              onClick={() => {
+                updateProfile.reset();
+                setDraft(user.displayName ?? '');
+              }}>
+              <PencilIcon size={16} />
+            </Button>
+          </ActionHint>
         </div>
       ) : (
         <form className={styles.nameEdit}
           onSubmit={(event) => {
             event.preventDefault();
             if (canSave && trimmed) {
-              updateProfile.mutate({ displayName: trimmed }, { onSuccess: () => setDraft(null) });
+              updateProfile.mutate({ displayName: trimmed }, { onSuccess: finishEditing });
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing && !updateProfile.isPending) setDraft(null);
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing && !updateProfile.isPending) finishEditing();
           }}>
           <TextInput autoFocus aria-label={label} placeholder={t({ en: 'Your name', zh: '你的名字' })}
             value={draft} maxLength={50} disabled={updateProfile.isPending}
             onChange={(event) => setDraft(event.currentTarget.value)} />
           <Button type="button" color="secondary" variant="ghost" size="sm"
-            disabled={updateProfile.isPending} onClick={() => setDraft(null)}>
+            disabled={updateProfile.isPending} onClick={finishEditing}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button type="submit" color="primary" size="sm" disabled={!canSave} loading={updateProfile.isPending}>

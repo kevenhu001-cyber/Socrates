@@ -1,14 +1,13 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { useRef } from 'react';
 import { api } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { GlobeIcon } from '../../ui/icons';
 import { toArtifactEntry } from '../library/entries';
-import type { ArtifactItem, LibraryEntry } from '../library/types';
-import styles from './researchExperience.module.css';
-
-const FilePreview = lazy(() => import('../library/FilePreviewModal').then((mod) => ({ default: mod.FilePreviewModal })));
+import type { ArtifactItem } from '../library/types';
+import { OutcomeHeading } from './Outcome';
+import styles from './outcome.module.css';
 
 export function siteArtifact(result: unknown) {
   let value = result;
@@ -24,33 +23,39 @@ export function siteArtifact(result: unknown) {
 
 export function SiteResult({ site }: { site: NonNullable<ReturnType<typeof siteArtifact>> }) {
   const t = useLanguage();
-  const [entry, setEntry] = useState<LibraryEntry | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const preview = useMutation({
+    gcTime: 0,
     mutationFn: async () => {
       // Fetch the owned artifact on demand. Never render markup or use a
       // preview URL supplied in the tool's display payload.
-      const artifact = await api<ArtifactItem>('/api/v2/artifacts/' + encodeURIComponent(site.id));
+      const [artifact, { FilePreviewModal }] = await Promise.all([
+        api<ArtifactItem>('/api/v2/artifacts/' + encodeURIComponent(site.id)),
+        import('../library/FilePreviewModal'),
+      ]);
       if (artifact.id !== site.id || artifact.type !== 'site' || artifact.language !== 'html') {
         throw new Error('Unexpected site artifact');
       }
-      return toArtifactEntry(artifact, t);
+      return { entry: toArtifactEntry(artifact, t), FilePreviewModal };
     },
-    onSuccess: setEntry,
   });
-  return <div className={styles.card} data-site-result>
+  return <div className={styles.result} data-site-result>
     <div className={styles.summary}>
-      <span className={styles.mark}><GlobeIcon size={18} /></span>
-      <span className={styles.headline}>
-        <strong>{site.title}</strong>
-        <span>{t({ en: 'Website · Saved to Library', zh: '站点 · 已存入资料空间' })}</span>
-      </span>
-      <Button size="sm" color="secondary" variant="soft" pill loading={preview.isPending} onClick={() => preview.mutate()}>
-        {t({ en: 'Preview', zh: '预览' })}
-      </Button>
+      <OutcomeHeading icon={GlobeIcon} title={site.title}>
+        {preview.isError ? <span role="alert">{t({ en: 'Could not open preview', zh: '无法打开预览' })}</span>
+          : <span role="status">{preview.isPending ? t({ en: 'Opening preview…', zh: '正在打开预览…' })
+            : t({ en: 'Website · Saved to Library', zh: '站点 · 已存入资料空间' })}</span>}
+      </OutcomeHeading>
+      <div className={styles.actions}>
+        <Button ref={trigger} size="md" color="secondary" variant="soft" pill loading={preview.isPending}
+          aria-haspopup="dialog" aria-busy={preview.isPending} onClick={() => preview.mutate()}>
+          {preview.isError ? t({ en: 'Retry', zh: '重试' }) : t({ en: 'Preview', zh: '预览' })}
+        </Button>
+      </div>
     </div>
-    {preview.isError && <p className={styles.body} role="alert">
-      {t({ en: 'Could not open the preview. Try again.', zh: '无法打开预览，请重试。' })}
-    </p>}
-    {entry && <Suspense fallback={null}><FilePreview entry={entry} opened t={t} onClose={() => setEntry(null)} /></Suspense>}
+    {preview.data && <preview.data.FilePreviewModal entry={preview.data.entry} opened t={t} onClose={() => {
+      preview.reset();
+      trigger.current?.focus({ preventScroll: true });
+    }} />}
   </div>;
 }

@@ -20,5 +20,6 @@ export interface MessageActionHandlers {
   branch?: (messageId: string) => void;
   reExplain?: (messageId: string) => void;
   remove?: (messageId: string) => void;
+  saveFeedback?: (messageId: string, rating: 'up' | 'down' | 'none') => Promise<void>;
 }
 export const MessageActionsContext = createContext<MessageActionHandlers | null>(null);
