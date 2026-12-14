@@ -497,30 +497,46 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
 
     /** Read an owned file without exposing tokens in URLs or loading an unbounded response. */
     fun downloadFile(id: String, maxBytes: Int = 8 * 1024 * 1024): ByteArray {
-        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "无效的文件 ID" }
         require(maxBytes in 1..(20 * 1024 * 1024))
-        return execute(authorizedRequest("GET", "/files/$id/raw").build()).use { response ->
+        val output = java.io.ByteArrayOutputStream()
+        downloadFileTo(id, maxBytes, { output })
+        return output.toByteArray()
+    }
+
+    /** Originals stream to a user-selected document; previews retain their smaller in-memory ceilings. */
+    internal fun downloadFileTo(
+        id: String, maxBytes: Int, open: () -> java.io.OutputStream, checkActive: () -> Unit = {},
+    ) {
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { "无效的文件 ID" }
+        require(maxBytes in 1..(25 * 1024 * 1024))
+        execute(authorizedRequest("GET", "/files/$id/raw").build()).use { response ->
             if (!response.isSuccessful) throw apiException(response.code, response.body?.string().orEmpty())
             val body = response.body ?: throw IOException("文件内容为空")
             require(body.contentLength() <= maxBytes) { "文件超过本次读取上限（$maxBytes 字节）" }
-            body.byteStream().use { input ->
-                val output = java.io.ByteArrayOutputStream()
+            checkActive()
+            open().use { output ->
+                val input = body.byteStream()
                 val buffer = ByteArray(8192)
+                var total = 0
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    require(output.size() + count <= maxBytes) { "文件超过本次读取上限（$maxBytes 字节）" }
+                    checkActive()
+                    total += count
+                    require(total <= maxBytes) { "文件超过本次读取上限（$maxBytes 字节）" }
                     output.write(buffer, 0, count)
                 }
-                output.toByteArray()
+                output.flush()
             }
         }
     }
-    fun uploadFile(file: File, sessionId: String? = null, mimeType: String = "application/octet-stream"): UploadedFile {
+
+    fun uploadFile(file: File, sessionId: String? = null, mimeType: String = "application/octet-stream", displayName: String = file.name): UploadedFile {
         require(file.isFile) { "File does not exist: ${file.path}" }
-        val multipart = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", file.name, file.asRequestBody(mimeType.toMediaType())).apply { sessionId?.let { addFormDataPart("sessionId", it) } }.build()
+        val safeName = displayName.replace(Regex("[\\\\/\\p{Cc}\\p{Cf}]"), "_").trim().takeUnless { it.isBlank() || it == "." || it == ".." } ?: "upload"
+        val multipart = MultipartBody.Builder().setType(MultipartBody.FORM).addFormDataPart("file", safeName, file.asRequestBody(mimeType.toMediaType())).apply { sessionId?.let { addFormDataPart("sessionId", it) } }.build()
         val json = parseJson(execute(authorizedRequest("POST", "/files", multipart).build())); val f = json.optJSONObject("file") ?: json
-        return UploadedFile(f.optString("id"), f.optString("name", file.name), f.optString("mimeType", mimeType), f.optLong("size", file.length()))
+        return UploadedFile(f.optString("id"), f.optString("name", safeName), f.optString("mimeType", mimeType), f.optLong("size", file.length()))
     }
     fun extractFile(file: File, mimeType: String = "application/octet-stream"): JSONObject {
         require(file.isFile) { "File does not exist: ${file.path}" }

@@ -24,7 +24,8 @@ class FeatureDirectoryModelsTest {
 
     @Test fun libraryImageFilterUsesMimeNotFilenameOrInventedFolderTags() {
         val items = FeatureModels.items(JSONObject("""{"files":[{"id":"a","name":"document","mimeType":"image/png"},{"id":"b","name":"photo.png","mimeType":"application/pdf"},{"id":"c","name":"photo","mime":"image/jpeg"}]}"""), "files", listOf("name"))
-        assertEquals(listOf("a", "b", "c"), FeatureDirectoryModels.filter(items, "", "资料库", "", "图像").map { it.id })
+        assertEquals(listOf("a", "c"), FeatureDirectoryModels.filter(items, "", "资料库", "", "图像").map { it.id })
+        assertEquals(listOf("b"), FeatureDirectoryModels.filter(items, "", "资料库", "", "文件").map { it.id })
     }
 
     @Test fun projectsClassifyOnlyExplicitShareMarkers() {

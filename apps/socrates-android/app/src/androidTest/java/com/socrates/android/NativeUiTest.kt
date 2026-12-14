@@ -146,11 +146,17 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的草稿")
         compose.onNodeWithContentDescription("推理强度").performClick()
-        listOf("不启用", "轻量", "标准", "深入").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        compose.onNodeWithText("深入").performClick()
+        compose.onNodeWithContentDescription("调节思考强度")
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
+        compose.onNodeWithText("高").assertIsDisplayed()
+        compose.onNodeWithContentDescription("查看全部思考强度").performClick()
+        listOf("不启用", "低", "中", "高").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithText("不启用").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
         compose.onNodeWithContentDescription("推理强度").performClick()
         compose.onNodeWithContentDescription("已选择").assertExists()
+        compose.onNodeWithText("高").performClick()
+        compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
     }
 
     @Test fun drawerClosesWithoutMaterialDrawerAnchors() {

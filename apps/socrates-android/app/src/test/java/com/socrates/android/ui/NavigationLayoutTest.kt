@@ -38,19 +38,14 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerUsesPlainFloatingControlsAndTheRealThreadTitle() {
-        val app = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
-        assertFalse(app.contains("ChatModeSwitch"))
-        assertTrue(app.contains("CircleAction(\"打开侧边栏\", onMenu"))
-        assertFalse(app.contains("well = true"))
-        assertTrue(app.contains("padding(horizontal = 4.dp).heightIn(min = 50.dp)"))
-        assertTrue(app.contains("if (hasMessages) session?.title"))
-        assertTrue(app.contains("fontWeight = FontWeight.Medium"))
-        assertTrue(app.contains("onConversationAction(\"models\")"))
-        assertTrue(app.contains("if (hasMessages) onNew"))
-        assertTrue(app.contains("if (hasMessages && !work)"))
-        assertTrue(app.contains("Modifier.align(Alignment.CenterEnd)"))
-        assertFalse(app.contains("height(SocratesDesign.HeaderHeight)"))
+    @Test fun headerOffersWorkOnHomeAndKeepsThreadActions() {
+        val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
+        assertTrue(header.contains("val showWorkspaceTabs = work || !hasMessages"))
+        assertTrue(header.contains("ChatWorkspaceTabs(work"))
+        assertTrue(header.contains("session?.title?.takeIf"))
+        assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
+        assertTrue(header.contains("CircleAction(\"新建对话\", onNew"))
+        assertTrue(header.contains("CircleAction(\"对话菜单\""))
     }
 
     @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {

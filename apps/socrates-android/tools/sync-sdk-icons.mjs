@@ -11,7 +11,7 @@ const { createElement } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const sdk = dirname(require.resolve('@openai/apps-sdk-ui/components/Icon'));
 const names = {
-  Menu: 'SidebarMenuMobile', Plus: 'Plus', Close: 'X', Mic: 'Mic', Stop: 'Stop',
+  Menu: 'SidebarMenuMobile', Plus: 'Plus', Close: 'X', Mic: 'Mic', VoiceWave: 'Voice4Bars', Mail: 'Mail', Stop: 'Stop',
   ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', Back: 'ArrowLeft', Search: 'Search',
   Compose: 'PencilSquare', More: 'DotsVertical', MoreHorizontal: 'DotsHorizontal',
   Copy: 'Copy', Share: 'Share', Folder: 'Folder', Image: 'ImageSquare', Camera: 'Camera',

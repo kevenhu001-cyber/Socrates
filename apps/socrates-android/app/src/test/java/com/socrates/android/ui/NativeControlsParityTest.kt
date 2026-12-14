@@ -56,7 +56,7 @@ class NativeControlsParityTest {
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
             "val DialogRadius = 24.dp",
-            "val ComposerRadius = 26.dp",
+            "val ComposerRadius = 22.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
         assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
@@ -95,7 +95,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
-        assertTrue(app.contains("heightIn(min = 35.dp, max = 216.dp)"))
+        assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
         assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnAccent"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
@@ -109,9 +109,6 @@ class NativeControlsParityTest {
         assertFalse(app.contains("加粗所选文本"))
         assertFalse(app.contains("将所选文本标记为代码"))
         assertTrue(app.contains("top = 14.dp, bottom = 64.dp"))
-        assertTrue(app.contains("今天想学些什么？"))
-        assertTrue(app.contains("delayMillis = 65"))
-        assertTrue(app.contains("Spacer(Modifier.height(10.dp))"))
         assertTrue(app.contains("ui.composerDraft.currentText"))
         assertTrue(app.contains("vm.updateComposerDraft"))
         assertFalse(app.contains("val Blue ="))
@@ -152,7 +149,6 @@ class NativeControlsParityTest {
         assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
         assertTrue(app.contains("input on the first row, attachment/reasoning/send controls on the second"))
-        assertTrue(app.contains("expandHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis))"))
         assertFalse(app.contains("val expansion = remember"))
         assertTrue(app.contains("focusManager.clearFocus()"))
         assertTrue(app.contains("keyboard?.hide()"))

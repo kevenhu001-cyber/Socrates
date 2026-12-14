@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -38,8 +37,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import com.socrates.android.BuildConfig
 
 /** Scoped to these screens: chat and existing settings editors keep their colors. */
@@ -48,12 +45,12 @@ private data class SettingsPaint(
 )
 
 private fun settingsPaint(dark: Boolean) = SettingsPaint(
-    SocratesDesign.Page, SocratesDesign.PhoneControl, SocratesDesign.LineStrong,
+    SocratesDesign.Page, SocratesDesign.PhoneControl, SocratesDesign.Line,
     SocratesDesign.Ink, SocratesDesign.Muted,
     if (dark) Color(0xFFFF9C95) else Color(0xFFB02D1C),
 )
 
-private data class SettingsEntry(
+internal data class SettingsEntry(
     val title: String,
     val icon: ReferenceGlyph? = null,
     val value: String? = null,
@@ -85,10 +82,12 @@ internal fun NativeSettingsDialog(
 ) {
     var general by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    val indexScroll = rememberLazyListState()
+    val browseScroll = rememberLazyListState()
+    val searchScroll = rememberLazyListState()
+    val indexScroll = if (query.isBlank()) browseScroll else searchScroll
+    var confirmLogout by remember(signedIn) { mutableStateOf(false) }
     val generalScroll = rememberLazyListState()
-    val dark = isSystemInDarkTheme()
-    val paint = settingsPaint(dark)
+    val paint = settingsPaint(isSystemInDarkTheme())
     val back = {
         when {
             general -> general = false
@@ -100,15 +99,7 @@ internal fun NativeSettingsDialog(
     Dialog(onDismissRequest = back, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false,
     )) {
-        val view = LocalView.current
-        SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let { window ->
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !dark
-                    isAppearanceLightNavigationBars = !dark
-                }
-            }
-        }
+        SyncDialogSystemBars()
         val focus = LocalFocusManager.current
         Box(Modifier.fillMaxSize().background(paint.page).windowInsetsPadding(AppSafeInsets).imePadding(),
             contentAlignment = Alignment.TopCenter) {
@@ -119,7 +110,15 @@ internal fun NativeSettingsDialog(
                     SettingsHeader(if (general) "常规" else "设置", paint) { focus.clearFocus(); back() }
                     val details = generalSections(baseUrl) { focus.clearFocus(); onConnection() }
                     val index = indexSections(
-                        signedIn, accountName, onAccount, onProviders, onMemory, onVoice, onAuth,
+                        signedIn, accountName,
+                        onAccount = { focus.clearFocus(); onAccount() },
+                        onProviders = { focus.clearFocus(); onProviders() },
+                        onMemory = { focus.clearFocus(); onMemory() },
+                        onVoice = { focus.clearFocus(); onVoice() },
+                        onAuth = {
+                            focus.clearFocus()
+                            if (signedIn) confirmLogout = true else onAuth()
+                        },
                         onGeneral = { focus.clearFocus(); general = true },
                     )
                     val visible = when {
@@ -137,11 +136,25 @@ internal fun NativeSettingsDialog(
                     }
                     // Keep the index scroll and search query when a user returns from General.
                     SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
-                    if (!general) SettingsSearch(query, { query = it }, paint)
+                    if (!general) DirectorySearch(query, {
+                        query = it
+                        searchScroll.requestScrollToItem(0)
+                    }, "搜索设置", Modifier.fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
+                        .testTag("native-settings-search"))
                 }
             }
         }
     }
+    if (confirmLogout) SocratesAlert(
+        onDismissRequest = { confirmLogout = false },
+        title = { Text("退出登录？") },
+        text = { Text(accountName.ifBlank { "当前账号" }, color = paint.muted) },
+        dismissButton = { SocratesTextButton({ confirmLogout = false }) { Text("取消") } },
+        confirmButton = {
+            SocratesTextButton({ confirmLogout = false; onAuth() }) { Text("退出登录", color = paint.danger) }
+        },
+    )
 }
 
 private fun indexSections(
@@ -161,12 +174,12 @@ private fun indexSections(
     add(SettingsSection("preferences", "偏好设置", buildList {
         add(SettingsEntry("常规", ReferenceGlyph.Settings, keywords = "通用 general", open = onGeneral))
         if (signedIn) {
-            add(SettingsEntry("记忆", ReferenceGlyph.Reasoning, keywords = "个性化 memory memories", open = onMemory))
+            add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories", open = onMemory))
             add(SettingsEntry("语音输入偏好", ReferenceGlyph.Mic, keywords = "录音 麦克风 听写 识别语言 voice dictation microphone", open = onVoice))
         }
     }))
     if (signedIn) add(SettingsSection("models", "模型与服务", listOf(
-        SettingsEntry("模型与服务商", ReferenceGlyph.Plugin, keywords = "供应商 提供商 密钥 model provider api key", open = onProviders),
+        SettingsEntry("模型与服务商", ReferenceGlyph.MoreApps, keywords = "供应商 提供商 密钥 model provider api key", open = onProviders),
     )))
     add(SettingsSection("login", rows = listOf(
         SettingsEntry(
@@ -217,23 +230,29 @@ private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, 
             }
         }
         items(sections, key = { it.id }) { section ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                section.heading?.let {
-                    Text(it, Modifier.padding(horizontal = 12.dp).semantics { heading() },
-                        color = paint.muted, style = MaterialTheme.typography.labelMedium)
-                }
-                val shape = RoundedCornerShape(22.dp)
-                Column(Modifier.fillMaxWidth().clip(shape).background(paint.group)) {
-                    section.rows.forEachIndexed { index, row ->
-                        if (index > 0) SocratesDivider(Modifier.padding(start = if (row.icon == null) 16.dp else 48.dp, end = 1.dp), paint.line)
-                        SettingsRow(row, paint)
-                    }
-                }
-                section.note?.let {
-                    Text(it, Modifier.padding(horizontal = 12.dp), color = paint.muted,
-                        style = MaterialTheme.typography.bodySmall)
-                }
+            DirectoryGroup(section.heading, section.rows, section.note)
+        }
+    }
+}
+
+@Composable
+internal fun DirectoryGroup(headingText: String?, rows: List<SettingsEntry>, note: String? = null) {
+    val paint = settingsPaint(isSystemInDarkTheme())
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        headingText?.let {
+            Text(it, Modifier.padding(horizontal = 12.dp).semantics { heading() },
+                color = paint.muted, style = MaterialTheme.typography.labelMedium)
+        }
+        val shape = RoundedCornerShape(22.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(paint.group)) {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) SocratesDivider(Modifier.padding(start = if (row.icon == null) 16.dp else 48.dp, end = 1.dp), paint.line)
+                SettingsRow(row, paint)
             }
+        }
+        note?.let {
+            Text(it, Modifier.padding(horizontal = 12.dp), color = paint.muted,
+                style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -276,25 +295,24 @@ internal fun SettingsValueLabels(title: String, value: String, ink: Color, muted
 }
 
 @Composable
-private fun SettingsSearch(query: String, onChange: (String) -> Unit, paint: SettingsPaint) {
+internal fun DirectorySearch(query: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
-    BasicTextField(query, onChange, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
-        .testTag("native-settings-search").semantics { contentDescription = "搜索设置" },
-        singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = paint.ink),
+    BasicTextField(query, onChange, modifier.semantics { contentDescription = label },
+        singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = SocratesDesign.Ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }), cursorBrush = SolidColor(paint.ink),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }), cursorBrush = SolidColor(SocratesDesign.Ink),
         decorationBox = { field ->
-            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(paint.group).padding(start = 14.dp, end = 4.dp),
+            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(SocratesDesign.PhoneControl).padding(start = 14.dp, end = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ReferenceIcon(ReferenceGlyph.Search, null, Modifier.size(18.dp), tint = paint.muted)
+                ReferenceIcon(ReferenceGlyph.Search, null, Modifier.size(18.dp), tint = SocratesDesign.Muted)
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("搜索设置", color = paint.muted, style = MaterialTheme.typography.bodyMedium)
+                    if (query.isEmpty()) Text(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
                     field()
                 }
                 if (query.isNotEmpty()) Box(Modifier.size(48.dp).clip(CircleShape)
                     .clickable(role = Role.Button) { onChange("") }.semantics { contentDescription = "清除搜索" },
                     contentAlignment = Alignment.Center) {
-                    ReferenceIcon(ReferenceGlyph.Close, null, Modifier.size(16.dp), tint = paint.muted)
+                    ReferenceIcon(ReferenceGlyph.Close, null, Modifier.size(16.dp), tint = SocratesDesign.Muted)
                 }
             }
         })

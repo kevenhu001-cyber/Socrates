@@ -4,7 +4,20 @@ package com.socrates.android.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,12 +25,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import com.socrates.android.ui.ReferenceIcon
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.PopupPositionProvider
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -83,18 +112,148 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
     }
 }
 
+private val effortLevels = listOf("low" to "低", "medium" to "中", "high" to "高")
+private val effortOptions = listOf("none" to "不启用") + effortLevels
+
+/** A popup follows the actual trigger across IME insets, multiline edits and RTL. */
+private class EffortPosition(val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.right - popupContentSize.width else anchorBounds.left
+        val y = anchorBounds.top - popupContentSize.height + gap
+        return IntOffset(x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            y.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)))
+    }
+}
+
 @Composable
-internal fun ReasoningPicker(value: String, enabled: Boolean, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
-    SocratesSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("推理强度", style = MaterialTheme.typography.headlineSmall)
-            Text("应用于下一次回复；实际支持程度取决于当前模型。", Modifier.padding(top = 8.dp, bottom = 14.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
-            listOf("none" to "不启用", "low" to "轻量", "medium" to "标准", "high" to "深入").forEach { (key, label) ->
-                SocratesMenuItem(text = { Text(label) }, onClick = { onSelect(key) }, enabled = enabled,
-                    leadingIcon = { ReferenceIcon(ReferenceGlyph.Reasoning, tint = if (key == value) SocratesDesign.Accent else SocratesDesign.Muted) },
-                    trailingIcon = if (key == value) ({ ReferenceIcon(ReferenceGlyph.Check, "已选择", tint = SocratesDesign.Accent) }) else null)
-            }
-            SocratesTextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("关闭") }
+internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean,
+    onExpanded: (Boolean) -> Unit, onSelect: (String) -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val open = expanded && enabled
+    val transition = remember { MutableTransitionState(false) }
+    transition.targetState = open
+    val active = effortLevels.indexOfFirst { it.first == value }
+    val label = effortLevels.getOrNull(active)?.second ?: "关"
+    val muted = if (dark) Color(0xFF999A9D) else Color(0xFF888A8E)
+    Box(contentAlignment = Alignment.CenterEnd) {
+        SocratesTextButton(onClick = { onExpanded(!open) }, enabled = enabled,
+            modifier = Modifier.widthIn(min = 44.dp)
+                .semantics { contentDescription = "推理强度"; stateDescription = label },
+            contentPadding = PaddingValues(0.dp)) {
+            Text(if (open) "思考强度" else label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, color = muted,
+                modifier = Modifier.background(if (open) SocratesDesign.LineSubtle else Color.Transparent, CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 5.dp))
         }
+        if (transition.targetState || transition.currentState || !transition.isIdle) {
+            val gap = with(LocalDensity.current) { 8.dp.roundToPx() }
+            val position = remember(gap) { EffortPosition(gap) }
+            Popup(popupPositionProvider = position, onDismissRequest = { onExpanded(false) },
+                properties = PopupProperties(focusable = true)) {
+                AnimatedVisibility(visibleState = transition,
+                    enter = fadeIn(SocratesMotion.enter(150)) + scaleIn(initialScale = .96f, animationSpec = SocratesMotion.enter(150)),
+                    exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .97f, animationSpec = SocratesMotion.exit())) {
+                    var details by remember { mutableStateOf(active < 0) }
+                    val shape = RoundedCornerShape(SocratesDesign.MenuRadius)
+                    Column(Modifier.padding(8.dp).width(255.dp).shadow(9.dp, shape).clip(shape)
+                        .background(if (dark) Color(0xFF2A2A2C) else SocratesDesign.FloatSurface)
+                        .border(1.dp, SocratesDesign.Line, shape)
+                        .animateContentSize(SocratesMotion.enter(180))
+                        .verticalScroll(rememberScrollState())) {
+                        if (details || active < 0) {
+                            effortOptions.forEach { (key, title) ->
+                                SocratesMenuItem({ Text(title) }, { onSelect(key); onExpanded(false) }, enabled = open,
+                                    trailingIcon = if (key == value) ({ ReferenceIcon(ReferenceGlyph.Check, "已选择") }) else null)
+                            }
+                        } else {
+                            EffortSlider(active, open, { details = true }) { onSelect(effortLevels[it].first) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit, onSelect: (Int) -> Unit) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val haptics = LocalHapticFeedback.current
+    val select by rememberUpdatedState(onSelect)
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val preview = drag?.roundToInt() ?: selected
+    val thumb by animateFloatAsState(drag ?: selected.toFloat(),
+        if (drag == null) spring(dampingRatio = .84f, stiffness = 470f) else snap(), label = "effort detent")
+    val end = effortLevels.lastIndex
+    val label = effortLevels[preview].second
+    val current by rememberUpdatedState(selected)
+    fun commit(index: Int) {
+        if (enabled && index != current) select(index)
+    }
+    fun level(x: Float, width: Int, inset: Float): Float {
+        val fraction = ((x - inset) / (width - inset * 2f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        return (if (rtl) 1f - fraction else fraction) * end
+    }
+    SocratesTextButton(onClick = onDetails, enabled = enabled,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "查看全部思考强度" },
+        contentPadding = PaddingValues(0.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = SocratesDesign.ChatInk)
+        Spacer(Modifier.width(3.dp))
+        ReferenceIcon(ReferenceGlyph.ChevronRight, modifier = Modifier.size(12.dp), tint = SocratesDesign.Faint)
+    }
+    var focused by remember { mutableStateOf(false) }
+    Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(44.dp)
+        .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, CircleShape)
+        .semantics {
+            contentDescription = "调节思考强度"
+            stateDescription = label
+            progressBarRangeInfo = ProgressBarRangeInfo(preview.toFloat(), 0f..end.toFloat(), end - 1)
+            if (enabled) setProgress { target ->
+                val next = target.roundToInt().coerceIn(0, end)
+                commit(next)
+                next != selected
+            }
+        }
+        .onFocusChanged { focused = it.isFocused }
+        .onKeyEvent { event ->
+            if (!enabled || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+            val delta = when (event.key) {
+                Key.DirectionLeft -> if (rtl) 1 else -1
+                Key.DirectionRight -> if (rtl) -1 else 1
+                else -> return@onKeyEvent false
+            }
+            commit((selected + delta).coerceIn(0, end))
+            true
+        }.focusable(enabled)
+        .pointerInput(enabled, rtl) {
+            if (enabled) detectTapGestures { commit(level(it.x, size.width, 14.dp.toPx()).roundToInt()) }
+        }
+        .pointerInput(enabled, rtl) {
+            if (!enabled) return@pointerInput
+            fun update(x: Float) {
+                val next = level(x, size.width, 14.dp.toPx())
+                if (next.roundToInt() != (drag?.roundToInt() ?: current)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                drag = next
+            }
+            detectDragGestures(
+                onDragStart = { update(it.x) },
+                onDragEnd = { drag?.let { commit(it.roundToInt()) }; drag = null },
+                onDragCancel = { drag = null },
+            ) { change, _ -> change.consume(); update(change.position.x) }
+        }) {
+        val radius = 14.dp.toPx()
+        fun center(index: Float): Offset {
+            val fraction = (index / end).coerceIn(0f, 1f)
+            val x = radius + (size.width - 2 * radius) * if (rtl) 1f - fraction else fraction
+            return Offset(x, size.height / 2)
+        }
+        val start = center(0f)
+        val knob = center(thumb)
+        val accent = Color(0xFF0285FF)
+        drawLine(SocratesDesign.LineStrong, start, center(end.toFloat()), 24.dp.toPx(), StrokeCap.Round)
+        drawLine(accent, start, knob, 24.dp.toPx(), StrokeCap.Round)
+        for (i in 0..end) drawCircle(if (i <= thumb) Color.White.copy(alpha = .33f) else SocratesDesign.Faint, 2.dp.toPx(), center(i.toFloat()))
+        drawCircle(Color.Black.copy(alpha = .08f), radius + 1.dp.toPx(), knob.copy(y = knob.y + 1.dp.toPx()))
+        drawCircle(Color.White, radius, knob)
     }
 }

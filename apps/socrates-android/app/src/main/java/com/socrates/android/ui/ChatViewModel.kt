@@ -724,7 +724,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val dataUrl = AttachmentImage.dataUrl(bytes)
                 AttachmentDraft.append(staged, PendingAttachment(name, imageDataUrl = dataUrl))
                 requireAttachmentScope(scope)
-                val uploaded = api.uploadFile(local, mimeType = mime)
+                val uploaded = api.uploadFile(local, mimeType = mime, displayName = name)
                 requireAttachmentScope(scope)
                 PendingAttachment(name, imageDataUrl = dataUrl, wire = ChatWire.attachment(name, mime, bytes.size.toLong(), uploaded.id, dataUrl = dataUrl))
             } else {
@@ -736,7 +736,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 require(text.isNotBlank()) { "该文件没有可提取的文本，请尝试其他格式。" }
                 AttachmentDraft.append(staged, PendingAttachment(name, text = text))
                 requireAttachmentScope(scope)
-                val uploaded = api.uploadFile(local, mimeType = mime)
+                val uploaded = api.uploadFile(local, mimeType = mime, displayName = name)
                 requireAttachmentScope(scope)
                 PendingAttachment(name, text = text, wire = ChatWire.attachment(name, mime, bytes.size.toLong(), uploaded.id, text))
             }

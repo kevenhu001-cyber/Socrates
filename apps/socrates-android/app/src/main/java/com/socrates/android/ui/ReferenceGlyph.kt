@@ -17,6 +17,8 @@ enum class ReferenceGlyph(@DrawableRes val resource: Int) {
     Plus(R.drawable.sdk_plus),
     Close(R.drawable.sdk_close),
     Mic(R.drawable.sdk_mic),
+    VoiceWave(R.drawable.sdk_voice_wave),
+    Mail(R.drawable.sdk_mail),
     Stop(R.drawable.sdk_stop),
     ArrowUp(R.drawable.sdk_arrow_up),
     ArrowDown(R.drawable.sdk_arrow_down),

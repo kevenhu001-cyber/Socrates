@@ -77,21 +77,21 @@ class NavigationLayoutUiTest {
     @Test fun narrowLargeTypeHeaderKeepsFloatingActionsSeparate() {
         var density = 1f
         var menu = 0
-        var models = 0
+        var work = false
         compose.setContent {
             val base = LocalDensity.current
             density = base.density
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
                 SocratesTheme {
                     Box(Modifier.requiredSize(320.dp, 180.dp)) {
-                        ChatHeader(false, false, false, null, { if (it == "models") models++ }, { menu++ }, {})
+                        ChatHeader(false, false, false, null, {}, { menu++ }, {}, { work = it })
                     }
                 }
             }
         }
         val header = compose.onNodeWithTag("chat-header").fetchSemanticsNode().boundsInRoot
         val left = compose.onNodeWithContentDescription("打开侧边栏").fetchSemanticsNode().boundsInRoot
-        val right = compose.onNodeWithContentDescription("模型设置").fetchSemanticsNode().boundsInRoot
+        val right = compose.onNodeWithContentDescription("打开工作区").fetchSemanticsNode().boundsInRoot
         assertTrue(left.left >= header.left)
         assertTrue(right.right <= header.right)
         assertTrue(left.right <= right.left)
@@ -100,8 +100,8 @@ class NavigationLayoutUiTest {
             assertTrue(bounds.height >= 44f * density - 1f)
         }
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithContentDescription("模型设置").performClick()
-        compose.runOnIdle { assertEquals(1, menu); assertEquals(1, models) }
+        compose.onNodeWithContentDescription("打开工作区").performClick()
+        compose.runOnIdle { assertEquals(1, menu); assertTrue(work) }
     }
 
     @Test fun conversationHeaderKeepsNewChatAndMenuInsteadOfInventingRoutes() {
