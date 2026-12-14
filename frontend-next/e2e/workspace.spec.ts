@@ -969,6 +969,81 @@ test('web activity shows only useful pages after a mixed read', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('verified source appears beside its claim, while unmatched links stay in Sources', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fixture(page);
+  const quote = 'The Moon is an average of **384,400 kilometers** from Earth.';
+  const first = { id: 'source-1', url: 'https://science.nasa.gov/moon/facts/', title: 'NASA Moon Facts' };
+  const extra = { id: 'source-2', url: 'https://example.org/background', title: 'Other result' };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Verified inline citation', messages: [
+      { id: 'citation-user', role: 'user', rawText: 'How far is the Moon?' },
+      { id: 'citation-answer', role: 'assistant', rawText: quote + ' Other distances vary. [9]', toolCalls: [
+        { id: 'moon-lookup', name: 'web_search', input: { query: 'moon distance' }, results: [first, extra] },
+      ], turnRuntime: {
+        sources: [first, extra],
+        citations: [{ id: 'citation-1', sourceId: first.id }, { id: 'citation-2', sourceId: extra.id }],
+        claims: [
+          { id: 'claim-1', start: 0, end: quote.length, quote, citationIds: ['citation-1'] },
+          { id: 'claim-2', start: quote.length + 1, end: quote.length + 4, quote: 'Bad', citationIds: ['citation-2'] },
+        ],
+      } },
+    ],
+  } }));
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-message-id="citation-answer"]');
+  const paragraph = answer.locator('p').filter({ hasText: 'Other distances vary.' });
+  const cite = paragraph.getByRole('link', { name: 'NASA Moon Facts · science.nasa.gov' });
+  await expect(cite).toHaveAttribute('href', first.url);
+  const neighbors = await cite.evaluate((link) => ({
+    before: link.previousSibling?.textContent,
+    after: link.nextSibling?.textContent,
+  }));
+  expect(neighbors.before).toMatch(/from Earth\.$/);
+  expect(neighbors.after?.trim()).toBe('Other distances vary.');
+  await expect(paragraph.locator('br')).toHaveCount(0);
+  await expect(paragraph.getByRole('link')).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('inline-citation-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cite).toBeVisible();
+  await answer.getByRole('button', { name: /Search sources/ }).click();
+  await expect(answer.getByRole('link', { name: /Other result/ })).toHaveAttribute('href', extra.url);
+  await page.screenshot({ path: testInfo.outputPath('inline-citation-phone.png') });
+});
+
+test('a completed quick lookup has one sources entry, while stopped sources stay available', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await fixture(page);
+  const lookup = { id: 'lookup', name: 'web_search', input: { query: 'lunar geology' }, results: [
+    { url: 'https://example.org/moon', title: 'Lunar geology reference' },
+  ] };
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
+    id: richId, title: 'Search activity', messages: [
+      { id: 'lookup-user', role: 'user', rawText: 'What does this source say?' },
+      { id: 'lookup-done', role: 'assistant', rawText: 'A finished answer.', toolCalls: [lookup] },
+      { id: 'lookup-stop-question', role: 'user', rawText: 'Try a different source.' },
+      { id: 'lookup-stopped', role: 'assistant', rawText: 'A partial answer.', state: 'cancelled', toolCalls: [lookup] },
+      { id: 'lookup-fail-question', role: 'user', rawText: 'Try another source.' },
+      { id: 'lookup-failed', role: 'assistant', rawText: 'A failed lookup.', toolCalls: [
+        { ...lookup, status: 'failed', isError: true, results: [], result: 'Source service unavailable' },
+      ] },
+    ],
+  } }));
+  await page.goto('/chat/' + richId);
+  const done = page.locator('[data-message-id="lookup-done"]');
+  const sources = done.getByRole('button', { name: /Search sources/ });
+  await expect(sources).toHaveCount(1);
+  await expect(done.getByRole('button', { name: /Searched 1 site/ })).toHaveCount(0);
+  await expect(done.getByRole('button', { name: /Show earlier activity/ })).toHaveCount(0);
+  await sources.click();
+  await expect(done.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute('href', 'https://example.org/moon');
+  const stopped = page.locator('[data-message-id="lookup-stopped"]');
+  await expect(stopped.getByRole('button', { name: /Searched 1 site/ })).toBeVisible();
+  await stopped.getByRole('button', { name: /Search sources/ }).click();
+  await expect(stopped.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.locator('[data-message-id="lookup-failed"]').getByRole('button', { name: /Search failed|Search sources/ })).toHaveCount(0);
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -990,6 +1065,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
           { url: 'https://example.org/b', title: '例题' },
           { url: 'https://math.test/', title: '计算' },
         ] },
+        { id: 'follow-up-lookup', name: 'web_search', input: { query: 'derivative slope' }, status: 'completed', results: [] },
       ] },
     ],
   } }));

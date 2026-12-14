@@ -96,7 +96,7 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
-const ActivityVisibility = createContext<{ latest?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
+const ActivityVisibility = createContext<{ latest?: string; sourceOnlySearch?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
 
 /** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
 function lineStatus(state: ActivityState): TraceLineStatus | undefined {
@@ -480,8 +480,9 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
-  const { showHistory } = useContext(ActivityVisibility);
+  const { sourceOnlySearch, showHistory } = useContext(ActivityVisibility);
 
+  if (toolCallId === sourceOnlySearch) return null;
   const run = webRun(content, toolCallId, 'search');
   if (!run.length) return null;
   const searches = run.map((part) => {
@@ -1048,11 +1049,20 @@ function AssistantParts() {
   const [settledLatest, setSettledLatest] = useState<string>();
   const [focusWithin, setFocusWithin] = useState<string>();
   const steps = useContext(ToolTraceContext);
+  const searches = content.filter((part) => part.type === 'tool-call' && isSearchTool(part.toolName));
+  const onlySearch = searches.length === 1 ? searches[0] : undefined;
+  // A completed quick lookup already has a Sources disclosure under its answer.
+  // Do not collapse a stopped turn or a lookup without actual links.
+  const sourceOnlySearch = status?.type === 'complete' && onlySearch?.type === 'tool-call'
+    && content.some((part) => part.type === 'text' && part.text.trim())
+    && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
+    && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
   type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
   let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
   for (const part of content) {
     if (part.type === 'tool-call') {
+      if (part.toolCallId === sourceOnlySearch) continue;
       const kind = webActivityKind(part.toolName);
       const timing = steps.get(stepKey(message, part.toolCallId));
       const state = toolState(part.result, part.isError, timing, status);
@@ -1087,7 +1097,7 @@ function AssistantParts() {
   const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
     !running || candidateUrgent ? candidateId : rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
   const history = rows.length - 1;
-  return <ActivityVisibility.Provider value={{ latest, showHistory, running }}>
+  return <ActivityVisibility.Provider value={{ latest, sourceOnlySearch, showHistory, running }}>
     {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
       onClick={() => setShowHistory(!showHistory)}>
       <span>{showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })

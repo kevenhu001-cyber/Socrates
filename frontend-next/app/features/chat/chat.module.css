@@ -1007,10 +1007,9 @@
   box-sizing: border-box;
   max-inline-size: calc(100% - .35rem);
   min-block-size: 24px;
-  margin-block: .22rem .12rem;
-  margin-inline-end: .35rem;
-  padding: .24rem .55rem;
-  vertical-align: top;
+  margin-inline: var(--sc-space-1);
+  padding-inline: var(--sc-space-1-5);
+  vertical-align: baseline;
   border-radius: .625rem;
   background: var(--sc-soft);
   color: var(--sc-dimmed);
