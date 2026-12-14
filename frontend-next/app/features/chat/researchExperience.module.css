@@ -12,8 +12,14 @@
   padding-block: .5rem 1rem;
   gap: .375rem;
 }
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+.header .stop { min-block-size: var(--sc-control-touch); }
 .job .toggle {
-  inline-size: 100%;
+  flex: 1;
   min-block-size: var(--sc-control-touch);
   margin-inline: 0;
   padding-inline: .625rem;

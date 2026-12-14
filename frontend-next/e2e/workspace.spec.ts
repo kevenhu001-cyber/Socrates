@@ -54,9 +54,9 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
   let visibility: string | null = null;
   let sessionCreates = 0;
   let runningResearch = false;
-  const researchJob = {
+  let researchJob = {
     id: 'job-fixture', query: 'How should I learn calculus?', status: 'running',
-    plan: ['Review prerequisites'], searched: 0, sourceCount: 0,
+    plan: ['Review prerequisites'], searched: 2, sourceCount: 3, eventSequence: 1,
   };
   await page.route('**/api/v2/**', async (route) => {
     const request = route.request();
@@ -94,6 +94,10 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
           return route.fulfill({ json: { job: researchJob }, status: 201 });
         }
         return route.fulfill({ json: { jobs: runningResearch ? [researchJob] : [] } });
+      case '/api/v2/research-jobs/job-fixture/cancel':
+        expect(request.method()).toBe('POST');
+        researchJob = { ...researchJob, status: 'cancelled', eventSequence: 2 };
+        return route.fulfill({ json: { job: researchJob } });
       case '/api/v2/research-jobs/job-fixture':
         return route.fulfill({ json: { job: researchJob } });
       case '/api/v2/users/me/preferences':
@@ -2411,6 +2415,30 @@ test('shared exam restores the submitted answers and grade', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+
+test('deep research can be stopped without opening its plan', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await fixture(page);
+  await page.goto('/chat/' + richId);
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  await page.getByRole('menuitem', { name: 'Deep research' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deep research' });
+  await dialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
+  await dialog.getByRole('button', { name: 'Start research' }).click();
+  const timeline = page.locator('[data-research-timeline]');
+  const detail = timeline.getByRole('button', { name: /How should I learn calculus/ });
+  const stop = timeline.getByRole('button', { name: 'Stop research' });
+  await expect(detail).toHaveAttribute('aria-expanded', 'false');
+  await expect(stop).toBeInViewport();
+  await stop.focus();
+  await stop.press('Enter');
+  await expect(timeline.getByText('Stopped', { exact: true })).toBeVisible();
+  await expect(stop).toBeHidden();
+  await expect(detail).toBeFocused();
+  await detail.press('Enter');
+  await expect(timeline.getByText('2 searches · 3 sources')).toBeVisible();
+  await expect(timeline.getByRole('button', { name: 'Retry research' })).toBeVisible();
+});
 
 test('shared appearance and chat controls follow the reference across desktop and phone', async ({ page }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

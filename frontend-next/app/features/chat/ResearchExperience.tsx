@@ -223,6 +223,8 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
   const [open, setOpen] = useState(false);
   const [focus, setFocus] = useState('');
   const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
   const live = active(job);
   const events = useResearchEvents(job, scope, open || (latest && live));
   const action = useMutation({
@@ -230,7 +232,8 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
       method: 'POST',
       ...(mode === 'refine' && { body: JSON.stringify({ instruction: focus.trim() }) }),
     }),
-    onSuccess: (data) => {
+    onSuccess: (data, mode) => {
+      if (mode === 'cancel' && document.activeElement === stop.current) trigger.current?.focus();
       const key = jobsKey(scope);
       client.setQueryData<Jobs>(key, (current) => updateJobs(current, data));
       void client.invalidateQueries({ queryKey: key });
@@ -251,13 +254,21 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
   const retryable = job.status === 'failed' || job.status === 'cancelled';
   return <Trace className={styles.job}>
     <TraceCollapsible open={open} onOpenChange={setOpen}>
-      <TraceCollapsibleTrigger className={styles.toggle}>
-        <TraceLine status={job.status === 'failed' ? 'error' : active(job) ? 'running' : undefined}>
-          <TraceIcon><ResearchIcon size={16} /></TraceIcon>
-          <TraceTitle className={styles.jobTitle}>{job.query.split('\n')[0]}</TraceTitle>
-          <TraceDescription role="status">{stage}</TraceDescription>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
+      <div className={styles.header}>
+        <TraceCollapsibleTrigger className={styles.toggle} ref={trigger}>
+          <TraceLine status={job.status === 'failed' ? 'error' : active(job) ? 'running' : undefined}>
+            <TraceIcon><ResearchIcon size={16} /></TraceIcon>
+            <TraceTitle className={styles.jobTitle}>{job.query.split('\n')[0]}</TraceTitle>
+            <TraceDescription role="status">{stage}</TraceDescription>
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        {live && (latest || open) && <Button ref={stop} className={styles.stop} size="md"
+          color="secondary" variant="ghost" pill aria-label={t({ en: 'Stop research', zh: '停止调研' })}
+          aria-disabled={action.isPending} inert={false} loading={action.isPending && action.variables === 'cancel'}
+          onClick={() => { if (!action.isPending) action.mutate('cancel'); }}>
+          {t({ en: 'Stop', zh: '停止' })}
+        </Button>}
+      </div>
       <TraceCollapsibleContent className={styles.detail}>
         <div className={styles.body}>
           {job.focus && <p className={styles.hint}>{t({ en: 'Focus: ', zh: '调整重点：' })}{job.focus}</p>}
@@ -281,10 +292,6 @@ function ResearchCard({ job, scope, latest = false }: { job: Job; scope: Session
             <Button size="md" color="secondary" variant="soft" pill aria-expanded={editing}
               onClick={() => setEditing(!editing)} disabled={action.isPending}>
               {t({ en: 'Adjust focus', zh: '调整重点' })}
-            </Button>
-            <Button size="md" color="secondary" variant="ghost" pill disabled={action.isPending}
-              loading={action.isPending && action.variables === 'cancel'} onClick={() => action.mutate('cancel')}>
-              {t({ en: 'Stop research', zh: '停止调研' })}
             </Button>
           </div>}
           {live && editing && <form className={styles.setup} onSubmit={(event) => {
