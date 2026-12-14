@@ -53,6 +53,7 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
     </Group>
     {!expanded && <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>}
     <Modal opened={expanded} onClose={modal.close} size="lg" fullScreen={mobile}
+      classNames={{ content: block.preview, header: block.previewHeader, close: block.previewClose }}
       title={heading} closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}>
       <Group justify="flex-end" mb="sm">
         <Button type="button" color="secondary" variant="soft" pill size="sm" onClick={() => void copy(code)}>

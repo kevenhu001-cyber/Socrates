@@ -123,6 +123,11 @@
 .modelCapabilities:empty { display: none; }
 .modelFooter { display: flex; justify-content: flex-end; padding-block-start: .375rem; }
 .preferenceOption.preferenceOption { min-block-size: var(--sc-control); }
+/* Keep the SDK popup's keyboard focus ring aligned with its rounded surface. */
+[tabindex='0']:has(.preferenceOption):focus-visible {
+  border-radius: var(--menu-radius, var(--sc-radius-panel));
+}
+
 @media (pointer: coarse) {
   .preferenceOption.preferenceOption { min-block-size: var(--sc-control-touch); }
 }

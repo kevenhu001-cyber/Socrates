@@ -25,6 +25,14 @@ reproduce proprietary assets or an indistinguishable product interface. The actu
 theme source and accepted Socrates tests are authoritative for implementation; do not turn a
 measurement or generic prompt into an undocumented global token.
 
+### Web activity in a conversation
+
+- Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
+  or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
+- Use one function icon for each group and a favicon next to each source link. Keep individual
+  lookup failures offstage, including in expanded activity. Show reliable results and state
+  remaining material limitations in the answer without technical diagnostics.
+
 ## Owners and component selection
 
 | Concern | Single owner |

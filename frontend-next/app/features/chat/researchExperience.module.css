@@ -12,8 +12,14 @@
   padding-block: .5rem 1rem;
   gap: .375rem;
 }
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+.header .stop { min-block-size: var(--sc-control-touch); }
 .job .toggle {
-  inline-size: 100%;
+  flex: 1;
   min-block-size: var(--sc-control-touch);
   margin-inline: 0;
   padding-inline: .625rem;
@@ -32,6 +38,10 @@
   gap: .625rem;
   overflow-wrap: anywhere;
 }
+.sources { padding-inline: .625rem; }
+.sourceLinks { display: grid; gap: .375rem; margin: .375rem 0; padding: 0; list-style: none; }
+.sourceLinks li { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .625rem; overflow-wrap: anywhere; }
+.sourceLinks li a { min-inline-size: 0; }
 .result { padding-inline: .625rem; }
 .result > button, .setup > button { justify-self: start; }
 .label { font-size: var(--sc-font-size-md); font-weight: var(--sc-weight-medium); }

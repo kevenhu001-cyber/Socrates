@@ -240,7 +240,7 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
 
   if (!knownReasoning) {
     const summary = message.summary?.trim();
-    if (summary || message.reasoningContent?.trim()) {
+    if (summary || (!visibleTools.size && message.reasoningContent?.trim())) {
       initial.push({
         type: 'data', name: 'turn-activity', id: 'activity:reasoning',
         data: {
@@ -265,11 +265,18 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
     const previous = activities[index - 1];
     const timed = summary && previous?.kind === 'reasoning' ? previous : entry;
     const duration = (timed.endedAt ?? 0) - (timed.startedAt ?? 0);
+    const phase = entry.phase === 'running' ? settled : entry.phase ?? 'done';
+    // Brief internal hand-offs convey nothing the answer or its tools don't show.
+    // Keep meaningful public summaries and explicit failed/stopped observations.
+    if (phase === 'done' && !summary &&
+      (entry.kind === 'synthesis' || duration < 1000)) return;
+    // A synthesis marker between tools is not a separate live stage worth flashing.
+    if (phase === 'running' && entry.kind === 'synthesis') return;
     pending.push({
       type: 'data', name: 'turn-activity', id: activityId(timed, timed === entry ? index : index - 1),
       data: {
         kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
-        phase: entry.phase === 'running' ? settled : entry.phase ?? 'done',
+        phase,
         summary,
         durationMs: timed.startedAt != null && duration > 0 ? duration : undefined,
       },
