@@ -38,6 +38,7 @@ fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Un
                 destination("教学与测验", ReferenceGlyph.Learning),
                 destination("定时任务", ReferenceGlyph.Clock),
                 destination("插件", ReferenceGlyph.Plugin),
+                destination("Codex", ReferenceGlyph.Code),
             ))
             DirectoryGroup("管理", listOf(
                 destination("记忆", ReferenceGlyph.Memory),

@@ -202,7 +202,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     fun beginRecording() {
         val current = vm.state.value
         val preference = vm.voicePreferences.state.value
-        if (current.streaming || current.busy) return
         if (current.loggedIn && !preference.canRecord) {
             vm.error("请在语音输入偏好中重新读取并确认账号语言后再录音。")
             voiceSettings = true
@@ -245,7 +244,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     fun attach() { if (!ui.busy && !ui.streaming && !voice.active) attachmentMenu = true }
     fun record() {
-        if (ui.streaming || ui.busy) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) beginRecording() else {
             microphoneTicket = ui.composerDraft.key
             audioPermission.launch(Manifest.permission.RECORD_AUDIO)

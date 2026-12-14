@@ -1,10 +1,12 @@
 package com.socrates.android.ui
 
 import android.app.Application
+import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -527,12 +529,22 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
             try {
                 withContext(Dispatchers.IO) {
                     val resolver = getApplication<Application>().contentResolver
-                    client.downloadFileTo(item.id, 25 * 1024 * 1024, open = {
-                        resolver.openOutputStream(destination, "wt") ?: error("无法打开所选文件。")
-                    }, checkActive = {
-                        ensureActive()
-                        check(token == documentGeneration.get()) { "文件已关闭。" }
-                    })
+                    val staged = File.createTempFile("download-", ".tmp", getApplication<Application>().cacheDir)
+                    try {
+                        client.downloadFileTo(item.id, 25 * 1024 * 1024, open = { staged.outputStream() }, checkActive = {
+                            ensureActive()
+                            check(token == documentGeneration.get()) { "文件已关闭。" }
+                        })
+                        resolver.openOutputStream(destination, "wt")?.use { output ->
+                            staged.inputStream().use { input -> input.copyTo(output) }
+                            output.flush()
+                        } ?: error("无法打开所选文件。")
+                    } catch (e: Exception) {
+                        deletePendingDocument(resolver, destination)
+                        throw e
+                    } finally {
+                        staged.delete()
+                    }
                 }
             } catch (e: Exception) {
                 if (token == documentGeneration.get()) _state.value = _state.value.copy(notice = null)
@@ -565,6 +577,11 @@ class FeatureViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         agentRunReader.clear()
         super.onCleared()
+    }
+
+    private fun deletePendingDocument(resolver: ContentResolver, destination: Uri) {
+        val removed = runCatching { DocumentsContract.deleteDocument(resolver, destination) }.getOrDefault(false)
+        if (!removed) runCatching { resolver.delete(destination, null, null) }
     }
 
     private fun mutate(block: suspend () -> Unit) {
