@@ -1136,14 +1136,6 @@
 @keyframes breathe { 50% { opacity: .65; } }
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: var(--sc-font-size-ui); line-height: 1.6; overflow-wrap: anywhere; }
 .toolMark { flex: none; border-radius: 4px; background: white; }
-.siteStack { display: inline-flex; flex: none; }
-.siteStack .siteMark {
-  inline-size: 20px;
-  block-size: 20px;
-  background: var(--sc-soft);
-  box-shadow: 0 0 0 2px var(--sc-canvas);
-}
-.siteStack > .siteMark + .siteMark { margin-inline-start: -3px; }
 .surfacePreview { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .sourceList > li { animation: rich-content-in var(--sc-motion-overlay) var(--sc-ease-out) backwards; }
@@ -3819,7 +3811,6 @@
 .historySkeleton span { height: .8rem; }
 .historySkeleton span:first-child { height: 2.6rem; margin: 0 0 var(--sc-space-4) auto; }
 .proseSkeleton { width: min(18rem, 75%); height: .8em; margin-block: .35em; }
-.searchError { color: var(--mantine-color-error); }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .historyOverlay { transition: opacity var(--sc-motion-fast) ease-out, display var(--sc-motion-fast) allow-discrete; }
