@@ -7,6 +7,7 @@ import {
   createResearchJob,
   getResearchJob,
   getResearchResult,
+  getResearchSources,
   listResearchJobs,
   listResearchEvents,
   controlResearchJob,
@@ -50,6 +51,14 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     res.json({ job: publicResearchJob(await getResearchJob(req.userId!, String(req.params.id))) });
+  } catch (error) {
+    next(error);
+  }
+});
+router.get('/:id/sources', async (req, res, next) => {
+  try {
+    const sources = await getResearchSources(req.userId!, String(req.params.id));
+    res.set('Cache-Control', 'private, no-store').json({ sources });
   } catch (error) {
     next(error);
   }

@@ -25,6 +25,14 @@ reproduce proprietary assets or an indistinguishable product interface. The actu
 theme source and accepted Socrates tests are authoritative for implementation; do not turn a
 measurement or generic prompt into an undocumented global token.
 
+### Web activity in a conversation
+
+- Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
+  or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
+- Use one function icon for each group and a favicon next to each source link. Keep individual
+  lookup failures offstage, including in expanded activity. Show reliable results and state
+  remaining material limitations in the answer without technical diagnostics.
+
 ### Interactive results inside an answer
 
 - Use an inline widget when the user can learn or act without leaving the answer: a chart with
@@ -136,6 +144,17 @@ Use conversation surfaces intentionally:
 
 Reuse the existing tool result protocol and renderer, preserve result identity on replay, and test
 actions with real state transitions. Do not replace a complete tool workflow with only a prompt chip.
+
+### Keep the conversation readable
+
+- While work runs, show the latest meaningful activity and a reachable stop control. Keep prior
+  activity, raw inputs and diagnostic detail in one disclosure.
+- Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
+  Do not repeat the same source list in a success card. Keep partial results and recovery visible
+  when an interruption or error changes what the user can trust.
+- A pasted URL stays clickable on its own. Show a small preview only when fetched metadata adds
+  something useful, such as a title or excerpt. Omit character counts, retrieval diagnostics and
+  empty preview placeholders. This rule does not hide failures of a user-requested tool or upload.
 
 ## Definition of done
 
