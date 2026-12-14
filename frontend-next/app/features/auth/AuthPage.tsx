@@ -12,7 +12,7 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandMark } from '../../ui/BrandMark';
-import { ArrowLeftIcon, MailIcon } from '../../ui/icons';
+import { ArrowLeftIcon, KeyIcon, MailIcon } from '../../ui/icons';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 
@@ -273,8 +273,12 @@ export default function AuthPage() {
                 {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
               </Button>
               <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
-                leftSection={<MailIcon size={18} />} onClick={() => changeMode('password')}>
-                {t({ en: 'Continue with email', zh: '使用邮箱登录' })}
+                leftSection={<MailIcon size={18} />} onClick={() => changeMode('code')}>
+                {headings.code}
+              </Button>
+              <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
+                leftSection={<KeyIcon size={18} />} onClick={() => changeMode('password')}>
+                {t({ en: 'Sign in with a password', zh: '使用密码登录' })}
               </Button>
               {clerkPublishableKey && (
                 <Suspense fallback={null}>
@@ -328,7 +332,8 @@ export default function AuthPage() {
                     </Group>}
                     {mode === 'code' && (
                       <Group align="end" wrap="nowrap">
-                        <TextInput flex={1} name="code" label={t({ en: 'Email code', zh: '邮箱验证码' })} required inputMode="numeric" autoComplete="one-time-code" />
+                        <TextInput flex={1} name="code" label={t({ en: 'Email code', zh: '邮箱验证码' })} required inputMode="text" autoCapitalize="characters" spellCheck={false}
+                          maxLength={8} autoComplete="one-time-code" />
                         <Button variant="light" type="button" loading={action.isPending} onClick={(event) => {
                           const email = event.currentTarget.form?.elements.namedItem('email');
                           if (email instanceof HTMLInputElement && email.reportValidity()) {
