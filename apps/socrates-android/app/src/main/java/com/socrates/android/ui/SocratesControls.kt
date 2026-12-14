@@ -37,11 +37,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
@@ -82,6 +85,7 @@ object SocratesDesign {
     var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
     var UserBubble = Color(0xFF1E5CD9); private set
+    var OnUserBubble = Color.White; private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
@@ -113,7 +117,9 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF363637); ComposerBorder = Color(0xFF424243); ComposerBorderFocus = Color(0xFF555556)
-            UserBubble = Color(0xFF1E5CD9); SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
+            // Match frontend-next's dark transcript override rather than reusing the send accent.
+            UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)
+            SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF0AA5ED); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
@@ -128,7 +134,8 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0xFFEFEFEF); ComposerBorderFocus = Color(0xFFDADADA)
-            UserBubble = Color(0xFF1E5CD9); SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
+            UserBubble = Color(0xFF1E5CD9); OnUserBubble = Color.White
+            SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF007BC4); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
@@ -199,6 +206,36 @@ fun SocratesIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabl
         .semantics { if (!enabled) this.disabled() },
         contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalContentColor provides if (enabled) LocalContentColor.current else SocratesDesign.Disabled) { content() }
+    }
+}
+
+/** Feedback occupies exactly the same target as the copy icon, including while streaming. */
+@Composable
+internal fun TranscriptCopyButton(value: String, label: String, tint: Color = SocratesDesign.Muted) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember(value) { mutableStateOf<Boolean?>(null) }
+    val state = copied
+    if (state != null) LaunchedEffect(state) {
+        kotlinx.coroutines.delay(1600)
+        copied = null
+    }
+    SocratesIconButton(
+        onClick = {
+            copied = try {
+                clipboard.setText(AnnotatedString(value))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        },
+        enabled = value.isNotEmpty(),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        when (state) {
+            true -> ReferenceIcon(ReferenceGlyph.Check, "已复制", Modifier.size(18.dp), SocratesDesign.Ink)
+            false -> ReferenceIcon(ReferenceGlyph.Alert, "复制失败，请重试", Modifier.size(18.dp), MaterialTheme.colorScheme.error)
+            null -> ReferenceIcon(ReferenceGlyph.Copy, label, Modifier.size(18.dp), tint)
+        }
     }
 }
 
@@ -637,20 +674,24 @@ fun SocratesTab(selected: Boolean, onClick: () -> Unit, text: @Composable () -> 
 @Composable
 fun SocratesSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     val data = hostState.currentSnackbarData
-    LaunchedEffect(data) {
+    val accessibility = LocalAccessibilityManager.current
+    LaunchedEffect(data, accessibility) {
         if (data != null && data.visuals.duration != SnackbarDuration.Indefinite) {
             val duration = when (data.visuals.duration) {
                 SnackbarDuration.Short -> 4000L
                 SnackbarDuration.Long -> 10000L
                 SnackbarDuration.Indefinite -> null
             }
-            if (duration != null) kotlinx.coroutines.delay(duration)
+            if (duration != null) kotlinx.coroutines.delay(
+                accessibility?.calculateRecommendedTimeoutMillis(duration, containsIcons = true, containsText = true, containsControls = true)
+                    ?: duration,
+            )
             data.dismiss()
         }
     }
     if (data != null) Row(modifier.widthIn(max = 520.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(SocratesDesign.DialogRadius))
         .clip(RoundedCornerShape(SocratesDesign.DialogRadius)).background(MaterialTheme.colorScheme.inverseSurface).padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(data.visuals.message, Modifier.weight(1f), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
+        Text(data.visuals.message, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
         val actionLabel = data.visuals.actionLabel
         if (actionLabel != null) {
             SocratesTextButton(onClick = data::performAction) {

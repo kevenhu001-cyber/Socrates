@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +32,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -212,10 +216,10 @@ private fun highlightedCode(source: String, language: String, dark: Boolean): An
     }
     val hashComment = if (normalized in setOf("py", "python", "bash", "sh", "shell", "zsh", "yaml", "yml", "toml")) "|#[^\\n]*" else ""
     val pattern = Regex("""(/\*[\s\S]*?\*/|//[^\n]*|--[^\n]*$hashComment)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\\n])*`)|\b($keywords)\b|\b(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\b""")
-    val commentColor = Color(if (dark) 0xFF8F8F8F else 0xFF6E7781)
-    val stringColor = Color(if (dark) 0xFFA5D6A7 else 0xFF116D32)
-    val keywordColor = Color(if (dark) 0xFFFF8FB2 else 0xFFCF222E)
-    val numberColor = Color(if (dark) 0xFF79C0FF else 0xFF0550AE)
+    val commentColor = SocratesDesign.Muted
+    val stringColor = Color(if (dark) 0xFF82CF99 else 0xFF176638)
+    val keywordColor = Color(if (dark) 0xFFC5A3FF else 0xFF8839B3)
+    val numberColor = Color(if (dark) 0xFFF4D784 else 0xFF8A4708)
     val result = AnnotatedString.Builder(source)
     pattern.findAll(source).forEach { match ->
         val start = match.range.first
@@ -359,20 +363,52 @@ private fun PendingMathSource(source: String, streaming: Boolean) {
 
 @Composable
 private fun CodePanel(source: String, language: String) {
-    val clipboard = LocalClipboardManager.current
-    val shape = RoundedCornerShape(SocratesDesign.DialogRadius)
+    // A streaming append must neither close the reader nor reset either viewport.
+    var expanded by remember(language) { mutableStateOf(false) }
+    val dark = isSystemInDarkTheme()
+    val code = remember(source, language, dark) { highlightedCode(source, language, dark) }
+    val title = language.substringBefore(' ').ifBlank { "代码" }
+    val shape = RoundedCornerShape(SocratesDesign.FigureRadius)
     Column(Modifier.fillMaxWidth().background(SocratesDesign.CodeSurface, shape)
         .border(1.dp, SocratesDesign.LineSubtle, shape)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(language.ifBlank { "代码" }, Modifier.weight(1f), fontSize = 12.sp, color = SocratesDesign.Muted)
-            SocratesIconButton(onClick = { clipboard.setText(AnnotatedString(source)) }) { ReferenceIcon(ReferenceGlyph.Copy, "复制代码", Modifier.size(16.dp), SocratesDesign.Muted) }
+            ReferenceIcon(ReferenceGlyph.Code, null, Modifier.size(18.dp), SocratesDesign.Ink)
+            Text(title, Modifier.weight(1f).padding(start = 7.dp), style = MaterialTheme.typography.labelMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = SocratesDesign.Ink)
+            SocratesIconButton(onClick = { expanded = true }) {
+                ReferenceIcon(ReferenceGlyph.Expand, "展开代码", Modifier.size(17.dp), SocratesDesign.Ink)
+            }
+            TranscriptCopyButton(source, "复制代码", SocratesDesign.Ink)
         }
-        SocratesDivider()
-        SelectionContainer {
-            val dark = isSystemInDarkTheme()
-            Text(remember(source, language, dark) { highlightedCode(source, language, dark) },
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
-                fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
+        CodeBody(code)
+    }
+    if (expanded) Dialog(
+        onDismissRequest = { expanded = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        SyncDialogSystemBars()
+        NativeSurfaceEntrance(Modifier.fillMaxSize(), background = SocratesDesign.CodeSurface, initialScale = .98f) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = SocratesDesign.Ink)
+                    TranscriptCopyButton(source, "复制代码", SocratesDesign.Ink)
+                    SocratesIconButton(onClick = { expanded = false }) {
+                        ReferenceIcon(ReferenceGlyph.Close, "关闭代码预览", Modifier.size(20.dp), SocratesDesign.Ink)
+                    }
+                }
+                Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) { CodeBody(code) }
+            }
         }
+    }
+}
+
+@Composable
+private fun CodeBody(code: AnnotatedString) {
+    SelectionContainer {
+        Text(code, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
     }
 }

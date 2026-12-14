@@ -2,7 +2,10 @@ package com.socrates.android
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.drawable.Animatable
+import android.os.Build
 import android.os.Bundle
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -10,18 +13,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
-import com.socrates.android.data.ApiClient
-import com.socrates.android.ui.BrowserLogin
 import com.socrates.android.ui.ChatViewModel
 import com.socrates.android.ui.HybridWorkspace
 import com.socrates.android.ui.SocratesApp
 import com.socrates.android.ui.SocratesTheme
 import com.socrates.android.ui.SocratesMotion
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private var nativeWorkspace = true
@@ -29,10 +25,25 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (ValueAnimator.areAnimatorsEnabled()) {
+        if (savedInstanceState == null && ValueAnimator.areAnimatorsEnabled()) {
             // The first ready frame is the only gate; never wait for login, network or a timer.
             splash.setOnExitAnimationListener { screen ->
+                val markDuration = resources.getInteger(R.integer.socrates_splash_motion_ms).toLong()
+                // Keep only the unplayed portion of the system mark. A slow start
+                // must not replay it, and a fast first frame must not cut it off.
+                val remaining = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val elapsed = (System.currentTimeMillis() - screen.iconAnimationStartMillis).coerceAtLeast(0L)
+                    (screen.iconAnimationDurationMillis - elapsed).coerceIn(0L, markDuration)
+                } else {
+                    val icon = screen.iconView as? ImageView
+                    icon?.setImageResource(R.drawable.socrates_splash)
+                    (icon?.drawable as? Animatable)?.let { drawable ->
+                        drawable.start()
+                        markDuration
+                    } ?: 0L
+                }
                 screen.view.animate().alpha(0f)
+                    .setStartDelay(remaining)
                     .setDuration(SocratesMotion.FastMillis.toLong())
                     .setInterpolator(SocratesMotion.platformEaseOut())
                     .withEndAction { screen.remove() }
@@ -119,25 +130,7 @@ class MainActivity : ComponentActivity() {
         val uri = callbackIntent.data
         // Do not retain a code-bearing Intent through Activity recreation.
         callbackIntent.data = null
-        val vm = ViewModelProvider(this)[ChatViewModel::class.java]
-        val accepted = BrowserLogin.consume(this, uri)
-        if (accepted == null) {
-            vm.error("浏览器登录链接无效、已使用或已过期，请从应用重新发起登录。")
-            return
-        }
-        lifecycleScope.launch {
-            try {
-                val user = withContext(Dispatchers.IO) {
-                    ApiClient(applicationContext).exchangeBrowserLogin(accepted.code, accepted.verifier)
-                }
-                vm.authenticated(user)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Never log codes, verifiers, token responses or credential-bearing URLs.
-                vm.error("浏览器登录未完成，请从应用重新尝试。")
-            }
-        }
+        ViewModelProvider(this)[ChatViewModel::class.java].finishBrowserLogin(uri)
     }
 
     companion object {

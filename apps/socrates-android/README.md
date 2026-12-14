@@ -12,7 +12,7 @@
 
 ## 已实现功能
 
-- 全屏应用内浏览器登录 UI，通过加固的 Android WebView 固定打开 `https://app.topodrive.top`，登录、注册和找回密码均在网页完成。网页显示账号并经明确确认后，通过短时、一次性、PKCE 绑定的代码返回原生；应用在原场内直接拦截固定 HTTPS 回调并兑换独立 bearer/refresh 凭据。没有原生凭据输入框、外部浏览器跳转或隐式其他浏览器回退；交接过期、页面加载失败或系统限制时显示明确错误。发布前必须完成真实签名指纹和域名关联配置，不能把本地通过等同于线上已可用。
+- 浏览器登录通过 AndroidX Custom Tabs 打开固定的 `https://app.topodrive.top`。优先选支持 Custom Tabs 的系统默认浏览器；若它不支持，有其他可用浏览器时才使用其 Custom Tab。不会打开普通外部浏览器页面，也没有用于登录的 WebView。浏览器可以复用已经登录的会话，但应用不能读写浏览器 Cookie。网页明确确认账号后，用短时一次性 PKCE 代码通过已验证的 HTTPS App Link 回到原生应用。注册和找回密码在同一个浏览器标签内完成。浏览器不可用、回跳未完成或连接自定义服务器时，可以显式改用原生邮箱和密码登录。
 - 加密令牌存储、401 刷新/重试、退出登录及切换服务器时清除凭据。
 - 后端历史会话分页读取、会话搜索、新建、打开、重命名、置顶、归档/恢复及确认后永久删除；侧栏支持查看已归档会话。
 - 输入框保持固定的两行结构：首行为真实编辑器，次行为附件、推理强度和发送/停止/语音控制；录音切换时不重建编辑器或关闭输入连接。支持多行输入、IME 避让、焦点保持和高度动画。
@@ -43,7 +43,7 @@
 
 默认 API：`https://app.topodrive.top/api/v2`，与现有 Universal App 一致。打开原生 Compose 侧栏 → 底部头像 → **常规 → 连接设置** 可修改地址，须保留 `/api/v2` 路径。切换地址会退出当前帐号；应用不会把原服务器凭据带到新服务器。
 
-应用内浏览器登录地址始终是指定的站点，不随 API 设置更换。WebView 的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。新增 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
+应用内浏览器登录地址始终是指定的站点，不随 API 设置更换。所选浏览器自己的 HttpOnly `sid` Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。交接继续使用 `/auth/mobile/browser/authorize` 与 `/auth/mobile/browser/exchange`：前者强制浏览器 sid、同源 Origin 和完整 CSRF 配对，后者只接受一次性代码和匹配 verifier。代码五分钟过期、仅存散列并在数据库事务中原子消费；原生 pending 十分钟过期且保存于加密存储。固定返回地址为 `https://app.topodrive.top/auth/android/callback`，不接受自定义回调或 scheme 降级。自定义 API 连接不能使用生产浏览器交接，不会收到生产代码、verifier 或凭据。部署要求见 [browser-login-deployment.md](docs/browser-login-deployment.md)。
 
 使用现有接口：`/auth/mobile/login`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
 

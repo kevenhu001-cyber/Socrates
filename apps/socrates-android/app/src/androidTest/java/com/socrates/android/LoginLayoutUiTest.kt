@@ -9,37 +9,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Embedded-login geometry only; it does not depend on the remote page loading. */
 class LoginLayoutUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun nativeBrowserChromeKeepsBrandLeadingCloseTrailingAndProgressFullWidth() {
+    @Test fun browserAndEmailButtonsShareTheBrandAxisAndNeverOverlap() {
         compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = {}) }
+            SocratesTheme { AuthFlowSheet(onDismiss = {}, onBrowserLogin = {}, onEmailLogin = { _, _ -> }) }
         }
-
-        val viewport = compose.onNodeWithTag("embedded-login-viewport").fetchSemanticsNode().boundsInRoot
-        val brand = compose.onNodeWithTag("embedded-login-brand").fetchSemanticsNode().boundsInRoot
-        val close = compose.onNodeWithContentDescription("关闭登录").fetchSemanticsNode().boundsInRoot
-        val progress = compose.onNodeWithTag("embedded-login-progress").fetchSemanticsNode().boundsInRoot
-        assertTrue(brand.left < close.left)
-        assertEquals(viewport.width, progress.width, 1f)
-        assertTrue(progress.top >= brand.bottom - 1f)
-    }
-
-    @Test fun browserHostStartsBelowTheNativeChromeAndFillsTheRemainingWidth() {
-        compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = {}) }
-        }
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithTag("embedded-login-webview").fetchSemanticsNodes().isNotEmpty()
-        }
-
-        val viewport = compose.onNodeWithTag("embedded-login-viewport").fetchSemanticsNode().boundsInRoot
-        val close = compose.onNodeWithContentDescription("关闭登录").fetchSemanticsNode().boundsInRoot
-        val host = compose.onNodeWithTag("embedded-login-host").fetchSemanticsNode().boundsInRoot
-        assertEquals(viewport.width, host.width, 1f)
-        assertTrue(host.top >= close.bottom - 1f)
-        assertTrue(host.bottom <= viewport.bottom + 1f)
+        val mark = compose.onNodeWithTag("auth-brand").fetchSemanticsNode().boundsInRoot
+        val primary = compose.onNodeWithTag("auth-browser-option").fetchSemanticsNode().boundsInRoot
+        val email = compose.onNodeWithTag("auth-change-method").fetchSemanticsNode().boundsInRoot
+        assertEquals(mark.center.x, primary.center.x, 1f)
+        assertEquals(primary.left, email.left, 1f)
+        assertEquals(primary.width, email.width, 1f)
+        assertTrue(mark.bottom < primary.top && primary.bottom < email.top)
     }
 }

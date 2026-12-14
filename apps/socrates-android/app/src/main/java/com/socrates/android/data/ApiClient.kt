@@ -187,6 +187,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     /** Browser handoff is deliberately pinned to production, independent of the configurable API base URL. */
     fun exchangeBrowserLogin(code: String, verifier: String): JSONObject {
         val generation = authGeneration
+        val sessionEpoch = authSessionEpoch.get()
         val expectedBase = synchronized(this) { baseUrl.also { if (!BrowserLoginHandoff.productionBase(it)) throw ApiException(400, "浏览器登录仅支持生产服务器；自定义服务器帐号保持不变。") } }
         require(code.matches(Regex("[0-9a-f]{64}")) && verifier.matches(Regex("[A-Za-z0-9_-]{43,128}"))) { "浏览器登录回调无效。" }
         val request = Request.Builder().url("https://app.topodrive.top/api/v2/auth/mobile/browser/exchange")
@@ -198,12 +199,18 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             if (!response.isSuccessful) throw ApiException(response.code, "浏览器登录交换失败。")
             JSONObject(body)
         }
-        synchronized(this) { if (generation != authGeneration || baseUrl != expectedBase || !BrowserLoginHandoff.productionBase(baseUrl)) throw ApiException(409, "服务器连接或登录状态已改变，请重新开始登录。"); requireTokens(result); saveTokens(result, newSession = true) }
-        val user = result.optJSONObject("user")
-        if (user != null) return user
-        // The exchange has already persisted a fresh pair at this point. A profile
-        // read failure must not misreport the completed sign-in as a failure.
-        return try { currentUser() } catch (_: IOException) { JSONObject() }
+        synchronized(this) {
+            synchronized(AUTH_SCOPE_LOCK) {
+                if (generation != authGeneration || sessionEpoch != authSessionEpoch.get() ||
+                    baseUrl != expectedBase || !BrowserLoginHandoff.productionBase(baseUrl)) {
+                    throw ApiException(409, "服务器连接或登录状态已改变，请重新开始登录。")
+                }
+                requireTokens(result)
+                saveTokens(result, newSession = true)
+            }
+        }
+        // A successful exchange need not include a profile. The normal chat refresh loads it.
+        return result.optJSONObject("user") ?: JSONObject()
     }
 
     fun login(email: String, password: String): JSONObject {

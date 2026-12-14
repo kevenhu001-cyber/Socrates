@@ -23,6 +23,8 @@ const names = {
   Settings: 'Settings', SignOut: 'Logout', Eye: 'Eye', EyeOff: 'EyeOff', ChevronRight: 'ChevronRight',
   Home: 'Home', Learning: 'NotebookCheck', MoreApps: 'Grid', Memory: 'Brain',
   NewChat: 'ComposeEditSquare', ChevronLeft: 'ChevronLeft', Expand: 'Expand',
+  Code: 'Code', Alert: 'ExclamationMarkCircle', SpeakerOff: 'SoundOffSpeaker',
+  Branch: 'Branch', Edit: 'EditPencil',
 };
 const version = JSON.parse(readFileSync(resolve(sdk, '../../../../package.json'), 'utf8')).version;
 const res = resolve(app, 'app/src/main/res/drawable');

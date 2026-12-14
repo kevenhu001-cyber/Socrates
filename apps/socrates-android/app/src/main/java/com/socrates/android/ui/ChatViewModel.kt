@@ -1,6 +1,7 @@
 package com.socrates.android.ui
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
@@ -112,17 +113,99 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun error(message: String) { _state.update { it.copy(error = message) } }
     fun clearError() { _state.update { it.copy(error = null) } }
-    fun showAuth(show: Boolean) { _state.update { it.copy(showAuth = show, sheetError = null) } }
+    private var browserState: String? = null
+    private var canRestoreBrowserLogin = true
+
+    fun showAuth(show: Boolean) {
+        if (!show) {
+            if (_state.value.authBusy) return
+            clearLoginAttempt()
+        }
+        _state.update { it.copy(showAuth = show, sheetError = null) }
+    }
+
+    fun clearLoginAttempt() {
+        // Reject late returns immediately, before the encrypted-store cleanup runs.
+        canRestoreBrowserLogin = false
+        val pending = browserState
+        browserState = null
+        if (pending != null) viewModelScope.launch(Dispatchers.IO) { BrowserLogin.clear(getApplication(), pending) }
+        _state.update { it.copy(sheetError = null) }
+    }
+
+    fun startBrowserLogin(launchTab: (Intent) -> Unit) {
+        val before = _state.value
+        if (!before.showAuth || before.authBusy || before.loggedIn ||
+            !BrowserLoginHandoff.productionBase(before.baseUrl)) return
+        clearLoginAttempt()
+        _state.update { it.copy(authBusy = true) }
+        viewModelScope.launch {
+            try {
+                val tab = withContext(Dispatchers.IO) { BrowserLogin.customTab(getApplication(), before.baseUrl) }
+                if (tab == null) {
+                    _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器，或使用邮箱登录。") }
+                    return@launch
+                }
+                browserState = tab.data?.getQueryParameter("state")
+                launchTab(tab)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                clearLoginAttempt()
+                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试或使用邮箱登录。") }
+            }
+        }
+    }
+
+    fun browserTabClosed() {
+        // A tab result is not authentication. It can precede the App Link in onNewIntent;
+        // keep the pending verifier until that callback, explicit dismissal, retry or expiry.
+        if (browserState != null) _state.update {
+            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置，或使用邮箱登录。")
+        }
+    }
+
+    fun finishBrowserLogin(uri: Uri?) {
+        val before = _state.value
+        if (before.loggedIn) return
+        val pending = browserState
+        if (pending == null) {
+            // Only a fresh ViewModel may recover a tab after process death.
+            if (before.authBusy || !canRestoreBrowserLogin) return
+        } else if (!BrowserLogin.targetsRequest(uri, pending)) return
+        canRestoreBrowserLogin = false
+        browserState = null
+        _state.update { it.copy(showAuth = true, authBusy = true, sheetError = null) }
+        viewModelScope.launch {
+            try {
+                val accepted = withContext(Dispatchers.IO) { BrowserLogin.consume(getApplication(), uri) }
+                if (accepted == null) {
+                    _state.update { it.copy(authBusy = false, sheetError = "登录链接无效或已过期，请重新登录。") }
+                    return@launch
+                }
+                val user = withContext(Dispatchers.IO) { api.exchangeBrowserLogin(accepted.code, accepted.verifier) }
+                authenticated(user)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = "未能完成登录，请重新尝试。") }
+            }
+        }
+    }
+
     fun login(email: String, password: String) {
         if (_state.value.authBusy) return
+        clearLoginAttempt()
         _state.update { it.copy(authBusy = true, sheetError = null) }
         viewModelScope.launch {
             try {
                 val user = withContext(Dispatchers.IO) { api.login(email, password) }
-                _state.update { it.copy(authBusy = false, loggedIn = true, showAuth = false, accountName = user.optString("displayName").takeIf { n -> n.isNotBlank() && n != "null" } ?: email.substringBefore('@')) }
-                voicePreferences.clear(); voicePreferences.load()
-                refresh()
-            } catch (e: Exception) { _state.update { it.copy(authBusy = false, sheetError = e.message ?: "登录失败") } }
+                authenticated(user)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = "登录失败，请检查邮箱、密码或网络。") }
+            }
         }
     }
     /** Called only after the shared ApiClient has persisted a successful token pair. */
@@ -131,9 +214,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         globalSearch.clear()
         transcriptExport.clear()
         voicePreferences.clear()
-        _state.update { ChatUiState(baseUrl = api.baseUrl, loggedIn = true,
-            accountName = user.optString("displayName").takeIf { n -> n.isNotBlank() && n != "null" }
-                ?: user.optString("email").substringBefore('@').ifBlank { "我的帐号" }) }
+        _state.update { before ->
+            val guestText = before.composerDraft.currentText.takeIf {
+                !before.loggedIn && before.current == null && before.attachments.isEmpty() && before.messages.isEmpty()
+            }.orEmpty()
+            ChatUiState(
+                baseUrl = api.baseUrl,
+                loggedIn = true,
+                composerDraft = ComposerDraft(guestText),
+                accountName = user.optString("displayName").takeIf { n -> n.isNotBlank() && n != "null" }
+                    ?: user.optString("email").substringBefore('@').ifBlank { "我的帐号" },
+            )
+        }
         voicePreferences.load()
         refresh()
     }
@@ -233,6 +325,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     fun logout() {
+        if (_state.value.authBusy) return
+        clearLoginAttempt()
         stop(); turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
         transcriptExport.clear()
@@ -245,6 +339,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun configure(url: String, onSaved: () -> Unit) {
         if (_state.value.authBusy) return
+        clearLoginAttempt()
         if (_state.value.streaming) { _state.update { it.copy(sheetError = "请先停止当前回复，再切换服务器。") }; return }
         _state.update { it.copy(authBusy = true, sheetError = null) }
         viewModelScope.launch {

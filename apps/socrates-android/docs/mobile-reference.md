@@ -13,6 +13,7 @@ features.
 | Effort | Put the popover next to the responsible control. Use the existing effort values sent to the backend, and show the selected value while changing it. |
 | Sign-in | A narrow action rail, concise intro, outlined options, neutral separators and one primary CTA. Keep only working methods; preserve validation, credentials, and browser handoff. |
 | Work and Library | Group actual destinations. Preserve an unfinished draft before replacing its conversation. Download the original file with Android's document picker. |
+| Launcher and splash | Scale the original mark inside the adaptive mask. A black-on-white or white-on-black two-piece vector settles in 260 ms, then the system splash fades in 150 ms. Do not replay the mark, wait on network or hold a ready screen after motion. |
 | Motion | Anchor movement to its trigger, follow the drag instead of jumping to the destination, and respect the Android animation-duration setting. Static screenshots are not timing measurements. |
 
 Public references: [OpenAI plugin UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines),

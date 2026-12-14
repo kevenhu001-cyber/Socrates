@@ -14,7 +14,7 @@ class BrowserLoginTest {
 
     @After fun clearPending() = BrowserLogin.clear(context)
 
-    @Test fun prepareCreatesAnEmbeddedLoginUrlWithoutLeakingTheVerifier() {
+    @Test fun prepareCreatesALoginUrlWithoutLeakingTheVerifier() {
         val url = BrowserLogin.prepare(context, ApiClient.DEFAULT_BASE_URL, now = 1_000L)
         val uri = Uri.parse(url)
         assertEquals("https", uri.scheme)
@@ -41,6 +41,20 @@ class BrowserLoginTest {
         assertEquals(code, first?.code)
         assertTrue(first?.verifier.orEmpty().matches(Regex("[A-Za-z0-9_-]{43}")))
         assertNull(BrowserLogin.consume(context, callback, now = 3_001L))
+    }
+
+    @Test fun dismissingAnOldTabCannotInvalidateItsReplacement() {
+        fun prepare() = Uri.parse(BrowserLogin.prepare(context, ApiClient.DEFAULT_BASE_URL, now = 1_000L))
+            .getQueryParameter("state")!!
+        fun callback(state: String) = Uri.parse("https://app.topodrive.top/auth/android/callback#code=${"a".repeat(64)}&state=$state")
+        val first = prepare()
+        val retry = prepare()
+        BrowserLogin.clear(context, first)
+        assertNull(BrowserLogin.consume(context, callback(first), now = 2_000L))
+        assertNotNull(BrowserLogin.consume(context, callback(retry), now = 2_000L))
+        val cancelled = prepare()
+        BrowserLogin.clear(context, cancelled)
+        assertNull(BrowserLogin.consume(context, callback(cancelled), now = 2_000L))
     }
 
     @Test fun customServersCannotCreateAProductionBrowserHandoff() {

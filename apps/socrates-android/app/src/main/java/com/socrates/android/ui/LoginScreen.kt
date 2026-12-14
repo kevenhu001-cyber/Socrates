@@ -1,263 +1,159 @@
 package com.socrates.android.ui
 
-import android.graphics.Bitmap
-import android.net.Uri
-import android.view.ViewGroup
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.socrates.android.data.ApiClient
 import com.socrates.android.data.BrowserLoginHandoff
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
-/** Embedded first-party sign-in. The WebView owns the browser session; Android receives only the PKCE handoff. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthFlowSheet(
     onDismiss: () -> Unit,
-    onAuthenticated: (JSONObject) -> Unit = {},
+    onBrowserLogin: () -> Unit,
+    onEmailLogin: (String, String) -> Unit,
+    onReset: () -> Unit = {},
     baseUrl: String = ApiClient.DEFAULT_BASE_URL,
+    busy: Boolean = false,
+    error: String? = null,
 ) {
-    val context = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    var loginUrl by rememberSaveable(baseUrl) { mutableStateOf("") }
-    var error by rememberSaveable(baseUrl) { mutableStateOf<String?>(null) }
-    var currentHost by remember { mutableStateOf("app.topodrive.top") }
-    var progress by remember { mutableIntStateOf(0) }
-    var exchanging by remember { mutableStateOf(false) }
-    var completed by remember { mutableStateOf(false) }
-
-    fun close() {
-        if (!completed) BrowserLogin.clear(context)
-        onDismiss()
+    val supportsBrowser = BrowserLoginHandoff.productionBase(baseUrl)
+    var emailMode by rememberSaveable(baseUrl) { mutableStateOf(!supportsBrowser) }
+    var email by rememberSaveable(baseUrl) { mutableStateOf("") }
+    var password by remember(baseUrl) { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val canSubmit = AuthValidation.validEmail(email) && password.isNotBlank()
+    fun changeMode(value: Boolean) {
+        focus.clearFocus()
+        password = ""
+        onReset()
+        emailMode = value
+    }
+    fun dismiss() {
+        if (busy) return
+        if (emailMode && supportsBrowser) changeMode(false) else onDismiss()
+    }
+    fun submit() {
+        if (busy || !canSubmit) return
+        focus.clearFocus()
+        onEmailLogin(email.trim(), password)
     }
 
-    fun acceptCallback(raw: String) {
-        if (exchanging || completed) return
-        val accepted = BrowserLogin.consume(context, Uri.parse(raw))
-        if (accepted == null) {
-            error = "登录回调无效、已使用或已过期，请重新发起登录。"
-            return
-        }
-        exchanging = true
-        error = null
-        scope.launch {
-            try {
-                val user = withContext(Dispatchers.IO) {
-                    ApiClient(context).exchangeBrowserLogin(accepted.code, accepted.verifier)
-                }
-                completed = true
-                onAuthenticated(user)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                exchanging = false
-                error = "登录凭据交换失败。请关闭登录页，从应用重新发起登录。"
-            }
-        }
-    }
-
-    LaunchedEffect(baseUrl) {
-        if (!BrowserLoginHandoff.productionBase(baseUrl)) {
-            error = "应用内浏览器登录仅支持生产服务器；自定义服务器帐号保持不变，请在连接设置切回生产服务器。"
-            return@LaunchedEffect
-        }
-        try {
-            if (loginUrl.isBlank()) {
-                val prepared = withContext(Dispatchers.IO) { BrowserLogin.prepare(context, baseUrl) }
-                loginUrl = prepared
-            }
-            error = null
-        } catch (_: Exception) {
-            error = "无法安全创建登录请求，请重试。"
-        }
-    }
-
-    Box(
-        Modifier.fillMaxSize().background(SocratesDesign.Page).testTag("embedded-login-viewport"),
-    ) {
-        BackHandler(onBack = ::close)
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Box(
-                Modifier.fillMaxSize().padding(top = 66.dp).testTag("embedded-login-host"),
+    SocratesSheet(onDismissRequest = ::dismiss, containerColor = SocratesDesign.Surface) {
+        Box(Modifier.fillMaxWidth().testTag("auth-flow-viewport"), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 360.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                when {
-                    loginUrl.isBlank() -> LoginLoading(error != null)
-                    else -> AndroidView(
-                        factory = { viewContext ->
-                            WebView(viewContext).apply {
-                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                                settings.javaScriptEnabled = true
-                                settings.domStorageEnabled = true
-                                settings.cacheMode = WebSettings.LOAD_DEFAULT
-                                settings.allowFileAccess = false
-                                settings.allowContentAccess = false
-                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                                settings.mediaPlaybackRequiresUserGesture = true
-                                settings.safeBrowsingEnabled = true
-                                settings.useWideViewPort = true
-                                settings.loadWithOverviewMode = true
-                                settings.setSupportMultipleWindows(false)
-                                CookieManager.getInstance().setAcceptCookie(true)
-                                CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
-                                webViewClient = object : WebViewClient() {
-                                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                        val uri = request.url
-                                        if (request.isForMainFrame && isAndroidLoginCallback(uri)) {
-                                            view.stopLoading()
-                                            acceptCallback(uri.toString())
-                                            return true
-                                        }
-                                        return uri.scheme != "https"
-                                    }
-
-                                    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                                        val uri = Uri.parse(url)
-                                        if (isAndroidLoginCallback(uri)) {
-                                            view.stopLoading()
-                                            acceptCallback(url)
-                                            return
-                                        }
-                                        currentHost = uri.host?.takeIf { it.isNotBlank() } ?: currentHost
-                                        progress = 8
-                                    }
-
-                                    override fun onPageFinished(view: WebView, url: String) {
-                                        progress = 100
-                                        Uri.parse(url).host?.takeIf { it.isNotBlank() }?.let { currentHost = it }
-                                    }
-
-                                    override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: WebResourceError) {
-                                        if (request.isForMainFrame) {
-                                            error = "登录页面加载失败，请检查网络后重试。"
-                                        }
-                                    }
-                                }
-                                webChromeClient = object : WebChromeClient() {
-                                    override fun onProgressChanged(view: WebView, newProgress: Int) {
-                                        progress = newProgress.coerceIn(0, 100)
-                                    }
-                                }
-                                // Let Compose finish sizing the embedded view before Chromium lays
-                                // out its document; loading in the factory can race the first frame
-                                // and leave the WebView compositing over the native chrome.
-                                post { loadUrl(loginUrl) }
-                            }
+                BrandMark(Modifier.size(36.dp).testTag("auth-brand"), tint = SocratesDesign.Ink)
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    if (emailMode) "邮箱登录" else "登录或注册",
+                    modifier = Modifier.testTag("auth-title").semantics { heading() },
+                    color = SocratesDesign.Ink,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 32.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    android.net.Uri.parse(baseUrl).host.orEmpty(),
+                    modifier = Modifier.padding(top = 4.dp, bottom = 22.dp),
+                    color = SocratesDesign.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+                if (emailMode) {
+                    SocratesField(
+                        email, { email = it; if (error != null) onReset() },
+                        Modifier.fillMaxWidth().testTag("auth-email-input").semantics { contentDescription = "电子邮件地址" },
+                        placeholder = { Text("电子邮件地址") }, enabled = !busy, shape = CircleShape, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SocratesField(
+                        password, { password = it; if (error != null) onReset() },
+                        Modifier.fillMaxWidth().testTag("auth-password-input").semantics { contentDescription = "密码" },
+                        placeholder = { Text("密码") }, enabled = !busy, shape = CircleShape, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
+                if (error != null) Text(
+                    error, modifier = Modifier.padding(bottom = 14.dp).semantics { liveRegion = LiveRegionMode.Assertive },
+                    color = SocratesDesign.Danger, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                )
+                SocratesButton(
+                    onClick = { if (emailMode) submit() else onBrowserLogin() },
+                    modifier = Modifier.fillMaxWidth().testTag(if (emailMode) "auth-email-submit" else "auth-browser-option"),
+                    enabled = !busy && (!emailMode || canSubmit), shape = CircleShape,
+                    containerColor = SocratesDesign.Ink, contentColor = SocratesDesign.Surface,
+                    disabledContainerColor = if (busy) SocratesDesign.Ink else SocratesDesign.PhoneControl,
+                    disabledContentColor = if (busy) SocratesDesign.Surface else SocratesDesign.Muted,
+                ) {
+                    if (busy) {
+                        SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.Surface)
+                        Spacer(Modifier.width(8.dp))
+                    } else if (!emailMode) {
+                        ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        when {
+                            busy -> "正在登录…"
+                            emailMode -> "登录"
+                            error != null -> "重试浏览器登录"
+                            else -> "使用浏览器继续"
                         },
-                        modifier = Modifier.fillMaxSize().testTag("embedded-login-webview"),
-                        onRelease = { it.destroy() },
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (exchanging) {
-                    Column(
-                        Modifier.fillMaxSize().background(SocratesDesign.Page.copy(alpha = .82f)),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                if (supportsBrowser) {
+                    Spacer(Modifier.height(10.dp))
+                    SocratesButton(
+                        onClick = { changeMode(!emailMode) },
+                        modifier = Modifier.fillMaxWidth().border(1.dp, SocratesDesign.LineStrong, CircleShape)
+                            .testTag("auth-change-method"),
+                        enabled = !busy, shape = CircleShape, containerColor = Color.Transparent, contentColor = SocratesDesign.Ink,
                     ) {
-                        BrandLoading(size = 44.dp)
-                        Spacer(Modifier.height(14.dp))
-                        Text("正在安全返回 Socrates…", color = SocratesDesign.Ink, style = MaterialTheme.typography.bodyMedium)
+                        ReferenceIcon(if (emailMode) ReferenceGlyph.Globe else ReferenceGlyph.Mail, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (emailMode) "返回登录选项" else "使用邮箱登录", style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
-
-            // Native chrome is composed after the WebView deliberately. Android
-            // web content can overdraw its first frame during a load/error race;
-            // the close control must remain visually and interactively on top.
-            Column(Modifier.fillMaxWidth().align(Alignment.TopCenter).background(SocratesDesign.Page)) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    BrandMark(Modifier.size(28.dp).testTag("embedded-login-brand"), tint = SocratesDesign.Ink)
-                    Spacer(Modifier.width(9.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "安全登录",
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                            fontSize = 18.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SocratesDesign.Ink,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                        Text(
-                            if (exchanging) "正在完成登录" else currentHost,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SocratesDesign.Muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                    SocratesIconButton(onClick = ::close, enabled = !exchanging) {
-                        ReferenceIcon(ReferenceGlyph.Close, "关闭登录", tint = SocratesDesign.Ink)
-                    }
-                }
-                val shownProgress = if (exchanging || completed) 1f else progress / 100f
-                val animatedProgress by animateFloatAsState(shownProgress, SocratesMotion.enter(SocratesMotion.MediumMillis), label = "login progress")
-                Box(Modifier.fillMaxWidth().height(2.dp).background(SocratesDesign.LineSubtle).testTag("embedded-login-progress")) {
-                    Box(Modifier.fillMaxWidth(animatedProgress.coerceIn(0f, 1f)).fillMaxHeight().background(SocratesDesign.Accent))
-                }
-                error?.let {
-                    Text(
-                        it,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)
-                            .semantics { liveRegion = LiveRegionMode.Assertive },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+            SocratesIconButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp)) {
+                ReferenceIcon(ReferenceGlyph.Close, "关闭登录", Modifier.size(20.dp), tint = SocratesDesign.Ink)
             }
         }
     }
 }
-
-@Composable
-private fun LoginLoading(hasError: Boolean) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        BrandLoading(size = 44.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(
-            if (hasError) "无法打开登录页" else "正在打开安全登录页…",
-            color = if (hasError) SocratesDesign.Muted else SocratesDesign.Ink,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-private fun isAndroidLoginCallback(uri: Uri): Boolean =
-    uri.scheme == "https" && uri.encodedAuthority == "app.topodrive.top" &&
-        uri.encodedPath == "/auth/android/callback"

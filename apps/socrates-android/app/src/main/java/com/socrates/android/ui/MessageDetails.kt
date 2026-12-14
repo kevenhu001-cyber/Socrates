@@ -34,6 +34,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -112,7 +115,11 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     }.orEmpty().replace(Regex("\\s+"), " ").take(72)
     val label = listOf(action, target).filter { it.isNotBlank() }.joinToString(" · ")
     val running = phase == "running"
-    val ink = if (failed) MaterialTheme.colorScheme.error else SocratesDesign.Muted
+    val ink = when {
+        !failed -> SocratesDesign.Muted
+        isSystemInDarkTheme() -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.error
+    }
     val sheenTransition = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) rememberInfiniteTransition(label = "tool activity") else null
     val runningAlpha = sheenTransition?.animateFloat(
         .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
@@ -123,7 +130,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     val labelStyle = if (running && sheenTransition != null) {
         val sweep = 360f
         val x = -sweep + sheenProgress * sweep * 2.2f
-        MaterialTheme.typography.bodyMedium.copy(
+        MaterialTheme.typography.bodyLarge.copy(
             brush = Brush.linearGradient(
                 0f to SocratesDesign.Muted,
                 .5f to SocratesDesign.Ink,
@@ -132,19 +139,22 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 end = Offset(x + sweep, 0f),
             ),
         )
-    } else MaterialTheme.typography.bodyMedium
+    } else MaterialTheme.typography.bodyLarge
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         SocratesTextButton(
             onClick = { expanded = !expanded },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics {
+                stateDescription = if (expanded) "已展开" else "已折叠"
+                if (failed) liveRegion = LiveRegionMode.Polite
+            },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
         ) {
-            ReferenceIcon(glyph, null, Modifier.size(16.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
-            Spacer(Modifier.width(8.dp))
-            Text(label, Modifier.weight(1f), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
+            Spacer(Modifier.width(10.dp))
+            Text(label, Modifier.weight(1f, fill = false), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
-                Text(state, style = MaterialTheme.typography.labelSmall, color = ink)
+                Text(state, style = MaterialTheme.typography.labelMedium, color = ink)
             }
             Spacer(Modifier.width(6.dp))
             val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "tool disclosure")
@@ -152,10 +162,10 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
         }
         if (failed || phase in setOf("awaiting", "awaiting_approval")) {
             call.optString("userMessage").takeIf { it.isNotBlank() }?.let {
-                Text(it.take(160), Modifier.padding(start = 24.dp), style = MaterialTheme.typography.bodySmall, color = ink)
+                Text(it.take(160), Modifier.padding(start = 30.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = ink)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 30.dp)) {
             AnimatedVisibility(expanded,
                 enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
                 exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
@@ -483,15 +493,41 @@ fun MessageDetails(wire: JSONObject?) {
     val canonical = wire?.optJSONObject("turnRuntime")?.takeIf { it.optInt("version") == 1 }
         ?.optJSONArray("sources")?.takeIf { it.length() > 0 }
     val sources = canonical ?: wire?.optJSONArray("sources") ?: return
-    if (sources.length() == 0) return
+    // Keep distinct pages on one host; a repeated result must not fill the transcript.
+    val pages = remember(sources) {
+        (0 until sources.length()).mapNotNull { index ->
+            val source = sources.optJSONObject(index) ?: return@mapNotNull null
+            val title = source.optString("title").ifBlank { source.optString("name") }.take(180)
+            val target = sourceLink(source.optString("url"))
+            if (title.isBlank() && target == null) null else title to target
+        }.distinctBy { (title, target) -> target?.url ?: "title:$title" }
+    }
+    if (pages.isEmpty()) return
+    var expanded by remember(sources) { mutableStateOf(false) }
+    SocratesTextButton(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.semantics { stateDescription = if (expanded) "已展开" else "已折叠" },
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(16.dp), SocratesDesign.Muted)
+        Spacer(Modifier.width(8.dp))
+        Text("检索来源 · ${pages.size}", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+        Spacer(Modifier.width(6.dp))
+        val angle by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "sources disclosure")
+        ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = angle }, SocratesDesign.Muted)
+    }
+    AnimatedVisibility(expanded,
+        enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
+        exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
+        Column { SourceRows(pages) }
+    }
+}
+
+@Composable
+private fun SourceRows(pages: List<Pair<String, com.socrates.android.data.SourceLink?>>) {
     val context = LocalContext.current
-    var openFailed by remember(wire) { mutableStateOf(false) }
-    Text("来源", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 10.dp))
-    for (i in 0 until sources.length()) {
-        val source = sources.optJSONObject(i) ?: continue
-        val title = source.optString("title").ifBlank { source.optString("name") }.take(180)
-        val rawUrl = source.optString("url")
-        val target = sourceLink(rawUrl)
+    var openFailed by remember(pages) { mutableStateOf(false) }
+    for ((title, target) in pages) {
         if (target == null) {
             if (title.isNotBlank()) SelectionContainer { Text(title, style = MaterialTheme.typography.bodySmall) }
             continue
@@ -520,6 +556,7 @@ fun MessageDetails(wire: JSONObject?) {
     }
     if (openFailed) Text(
         "没有可用的浏览器，无法打开来源。",
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
     )
