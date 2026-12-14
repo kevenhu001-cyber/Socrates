@@ -128,6 +128,15 @@ mark[data-find-mark][data-find-active='1'] {
   text-decoration-thickness: 2px;
 }
 
+/* The UA tap flash paints the tapped element's whole border box — a plain
+   rectangle that ignores border-radius and, when the listener sits on an
+   ancestor, an area larger than the control itself. Suppress it globally
+   (inherited from <html>): the :active styles and the focus ring below
+   already give confined press feedback. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Inset double ring: it hugs the control's own box, so no ancestor's
    overflow can clip it and focus never changes the control's size. */
 :focus-visible {
