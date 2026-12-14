@@ -164,7 +164,7 @@ export const INTELLIGENT_UI_TOOL = {
                 type: 'string',
                 maxLength: 50000,
                 description:
-                  'Declarative OpenUI source with root = Col([...]). Use StepPlayer for local staged playback, ViewSwitcher for alternate views, Table with sortable=true for local sorting, and NumberField or Slider for bound inputs. For exact signatures and examples call get_ui_contract({kind:"openui",page:1}) when supplied, then read further pages as needed.',
+                  'Declarative OpenUI source with root = Col([...]). Use StepPlayer for local staged playback, ViewSwitcher for alternate views, Table with sortable=true for local sorting, and NumberField or Slider for bound inputs. For linked metrics, charts and tables use get_ui_contract({kind:"openui",section:"dashboard"}). For other signatures request kind openui with page:1, then read further pages as needed.',
               },
               title: { description: 'Plain text or local value expression.' },
               description: { description: 'Plain text or local value expression.' },

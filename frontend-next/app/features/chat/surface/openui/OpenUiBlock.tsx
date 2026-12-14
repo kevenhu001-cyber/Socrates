@@ -24,6 +24,9 @@ function needsWorkspace(root: unknown): boolean {
     const value = stack.pop();
     if (!value || typeof value !== 'object') continue;
     if ('typeName' in value && typeof value.typeName === 'string' && spaciousComponents.has(value.typeName)) return true;
+    // Conditional branches retain component calls as expressions until state is evaluated.
+    if ('k' in value && value.k === 'Comp' && 'name' in value &&
+        typeof value.name === 'string' && spaciousComponents.has(value.name)) return true;
     for (const child of Object.values(value)) if (child && typeof child === 'object') stack.push(child);
   }
   return false;

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
 
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate((element, options) => new Promise<string | null>((resolve, reject) => {
@@ -1865,6 +1866,49 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   } finally {
     unblock();
   }
+});
+
+test('OpenUI dashboard filters the summary, chart and table together', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
+    json: { id: richId, title: 'Study dashboard', messages: [
+      {
+        id: 'dashboard-reply', role: 'assistant', rawText: 'Explore these study hours.',
+        toolCalls: [{ id: 'dashboard-call', name: 'render_intelligent_ui', input: {} }],
+        turnRuntime: { uiSurfaces: [{ id: 'dashboard-surface', toolCallId: 'dashboard-call', phase: 'committed',
+          nodes: [{ id: 'dashboard-node', type: 'openui', source: OPENUI_DASHBOARD_EXAMPLE }] }] },
+      },
+    ] },
+  }));
+  await page.goto(`/chat/${richId}`);
+  const hours = page.getByText('Study hours total', { exact: true }).locator('xpath=..');
+  const subject = page.getByLabel('Subject', { exact: true });
+  const chart = page.getByRole('region', { name: 'Hours by topic' });
+  const table = page.getByRole('table', { name: 'Study sessions' });
+  await expect(hours).toContainText('11');
+  await expect(table.getByRole('row')).toHaveCount(4);
+
+  await page.getByRole('button', { name: 'Expand interactive result', exact: true }).click();
+  await subject.selectOption('Physics');
+  await expect(hours).toContainText('6');
+  await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
+  await expect(chart.locator('[role="img"] svg')).not.toContainText('RLC');
+  await expect(table.getByRole('row')).toHaveCount(3);
+  await table.getByRole('button', { name: 'Hours' }).click();
+  await expect(table.getByRole('cell').first()).toHaveText('Optics');
+
+  await subject.selectOption('Mathematics');
+  await expect(hours).toContainText('0');
+  await expect(page.getByText('No sessions match this subject.', { exact: true })).toBeVisible();
+  await expect(chart).toHaveCount(0);
+  await expect(table).toHaveCount(0);
+  await subject.selectOption('Circuits');
+  await page.keyboard.press('Escape');
+  await expect(subject).toHaveValue('Circuits');
+  await expect(hours).toContainText('5');
+  await expect(table.getByRole('cell').first()).toHaveText('RLC');
+  expect(wasSent()).toBe(false);
 });
 
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({ page }, testInfo) => {

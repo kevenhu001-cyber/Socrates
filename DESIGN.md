@@ -35,6 +35,8 @@ measurement or generic prompt into an undocumented global token.
   renderer loading, and keep a local source fallback if the renderer cannot load. An unfinished
   generated program must not run actions. Render validated declarative components, not arbitrary
   model-supplied scripts.
+- For dashboards, place one filter above the results. Derive metrics, chart and detail table from
+  the same filtered rows; keep units visible and show a clear empty state instead of a blank chart.
 - Track model/tool latency separately from browser readiness. A faster renderer is not evidence
   that the provider generated tokens faster.
 
