@@ -38,7 +38,7 @@ class FeatureApiIntegrationTest {
         server.enqueue(json(tokenPair("code-access", "code-refresh")))
         server.enqueue(json("""{"feature":true}"""))
 
-        AuthOperations(client).loginWithCode("person@example.com", "123456")
+        AuthOperations(client).loginWithCode("person@example.com", "ABCD2345")
         assertTrue(client.isLoggedIn)
         assertEquals("feature", client.requestResource("GET", "feature", authenticated = true).keys().asSequence().single())
 
@@ -46,24 +46,34 @@ class FeatureApiIntegrationTest {
         assertEquals("/api/v2/auth/mobile/login-with-code", login.path)
         assertEquals("POST", login.method)
         assertNull(login.getHeader("Authorization"))
-        assertEquals("person@example.com", JSONObject(login.body.readUtf8()).getString("email"))
+        val loginBody = JSONObject(login.body.readUtf8())
+        assertEquals("person@example.com", loginBody.getString("email"))
+        assertEquals("ABCD2345", loginBody.getString("code"))
         val followup = server.takeRequest()
         assertEquals("/api/v2/feature", followup.path)
         assertEquals("Bearer code-access", followup.getHeader("Authorization"))
     }
 
-    @Test fun registrationForgotAndResetPasswordRequestsDoNotSendBearer() {
+    @Test fun registrationVerificationForgotAndResetPasswordRequestsDoNotSendBearer() {
         val auth = AuthOperations(client)
         server.enqueue(json(tokenPair("existing-access", "existing-refresh")))
         auth.login("person@example.com", "pw")
-        server.enqueue(json("{}")); server.enqueue(json("{}")); server.enqueue(json("{}"))
+        server.enqueue(json("{}")); server.enqueue(json("{}")); server.enqueue(json("{}")); server.enqueue(json("{}")); server.enqueue(json("{}"))
         auth.register("new@example.com", "new-pw")
+        auth.resendVerification("new@example.com")
+        auth.sendCode("person@example.com")
         auth.forgotPassword("person@example.com")
         auth.resetPassword("reset-token", "new-pw")
 
         val login = server.takeRequest()
         assertEquals("/api/v2/auth/mobile/login", login.path)
-        val expected = listOf("/api/v2/auth/register", "/api/v2/auth/forgot-password", "/api/v2/auth/reset-password")
+        val expected = listOf(
+            "/api/v2/auth/register",
+            "/api/v2/auth/resend-verification",
+            "/api/v2/auth/send-code",
+            "/api/v2/auth/forgot-password",
+            "/api/v2/auth/reset-password",
+        )
         expected.forEach { path ->
             val request = server.takeRequest()
             assertEquals(path, request.path)

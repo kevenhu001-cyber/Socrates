@@ -14,9 +14,11 @@ class AuthValidationTest {
         assertTrue(AuthValidation.validPassword("a".repeat(64)))
         assertFalse(AuthValidation.validPassword("a".repeat(65)))
     }
-    @Test fun codeIsExactlySixAsciiDigits() {
-        assertTrue(AuthValidation.validCode("012345"))
-        listOf("12345", "1234567", "abcdef", " 123456", "１２３４５６").forEach { assertFalse(AuthValidation.validCode(it)) }
+    @Test fun codeMatchesTheServerEightCharacterAlphabet() {
+        assertTrue(AuthValidation.validCode("ABCD2345"))
+        assertTrue(AuthValidation.validCode("abcd2345"))
+        assertTrue(AuthValidation.validCode("HJKMNPQ9"))
+        listOf("123456", "12345678", "ABCD234", "ABCD23456", "ABC12345", "ABCO2345", "ABCI2345", "ABCL2345", " 123456", "１２３４５６７８").forEach { assertFalse(it, AuthValidation.validCode(it)) }
     }
     @Test fun resetAcceptsTokenAndQueryOrFragmentLinks() {
         assertEquals("abc", AuthValidation.resetToken(" abc "))

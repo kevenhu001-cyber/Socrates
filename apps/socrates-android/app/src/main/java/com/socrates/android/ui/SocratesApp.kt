@@ -427,7 +427,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         }
         AuthFlowSheet(
             onDismiss = { vm.showAuth(false) },
-            onEmailLogin = vm::login,
+            onAuthenticated = vm::authenticated,
             onBrowserLogin = { vm.startBrowserLogin { tab.launch(it) } },
             onReset = vm::clearLoginAttempt,
             baseUrl = ui.baseUrl,

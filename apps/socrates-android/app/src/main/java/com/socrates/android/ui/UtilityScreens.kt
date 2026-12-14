@@ -27,7 +27,7 @@ fun ConnectionSheet(baseUrl: String, busy: Boolean, error: String?, onSave: (Str
     SocratesSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("连接 Socrates", style = MaterialTheme.typography.headlineSmall)
-            Text("切换服务器会退出当前原生帐号，避免凭据被发送到其他服务器。浏览器登录仅支持生产服务器，不会把生产帐号保存到自定义服务器。", color = SocratesDesign.Muted)
+            Text("切换服务器会退出当前原生帐号，避免凭据被发送到其他服务器。原生邮箱登录可用于自定义服务器；“使用浏览器登录状态”仅支持生产服务器，且不会把生产凭据保存到自定义服务器。", color = SocratesDesign.Muted)
             SocratesField(address, { address = it }, Modifier.fillMaxWidth(), enabled = !busy, label = { Text("API 地址（包含 /api/v2）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             Text("生产环境仅支持 HTTPS；调试版本允许连接本机开发服务。", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
