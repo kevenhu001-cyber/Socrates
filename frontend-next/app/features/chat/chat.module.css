@@ -699,8 +699,8 @@
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-weight-regular);
-  /* Compact chip: the double-class selector also beats the phone-media
-     touch-size bump on .composerChip, keeping the hit area tight. */
+  /* Compact chip on roomier layouts; the phone block below restores the
+     shared touch rung and row type size. */
   min-height: 32px;
   padding-inline: var(--sc-space-2);
 }
@@ -716,7 +716,7 @@
   min-height: var(--sc-control-touch);
   border-radius: var(--sc-radius-pill);
   color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  font-size: var(--sc-font-size-base);
+  font-size: var(--sc-font-size-md);
   white-space: nowrap;
 }
 .mobileSettingsTrigger > span {
@@ -1928,6 +1928,13 @@
     flex-shrink: 0;
   }
   .composerChip { min-height: var(--sc-control-touch); font-size: var(--sc-font-size-md); }
+  /* One rung and one type size across the phone control row: the compact
+     desktop learning chip joins the same 44px/14px standard. */
+  .composerChip.learningChip {
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-space-3);
+    font-size: var(--sc-font-size-md);
+  }
   .composerContext > button { max-width: 100%; }
   :is(.composer[data-many-contexts], .composer[data-has-context]) .composerContext { padding-inline-start: var(--sc-space-0-5); }
   .composer .formatButton { display: none; }
@@ -1948,7 +1955,7 @@
     --button-icon-size: 24px;
     color: var(--sc-text);
   }
-  .composer :is(.composerIconButton, .dictationButton) svg { width: 24px; height: 24px; }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) svg { width: 24px; height: 24px; }
   /* Dictation leaves a fixed slot on desktop so options never reflow; on the
      phone a missing control must not reserve space at all. */
   .composer .dictationSlot { display: none; }

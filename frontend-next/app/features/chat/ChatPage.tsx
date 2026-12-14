@@ -1072,7 +1072,7 @@ function LearningModeChip({ value, onChange }: Readonly<{
     classNames={{ dropdown: styles.learningMenu }}>
     <Menu.Target><Button size="compact-sm" variant="subtle" color="gray"
       className={`${styles.composerChip} ${styles.learningChip}`} data-active={value ? true : undefined}
-      rightSection={<ChevronDownIcon size={13} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
+      rightSection={<ChevronDownIcon size={14} />} aria-label={t({ en: 'Learning mode', zh: '学习模式' })}>
       {value ? t(current.label) : t({ en: 'Learning mode', zh: '学习模式' })}
     </Button></Menu.Target>
     <Menu.Dropdown inert={!open} data-composer-popup
