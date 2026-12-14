@@ -267,26 +267,23 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, showTitles = false, activity = false, captions }: Readonly<{
-  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean; captions?: Map<string, string>;
+function SourceList({ sources, showTitles = false, activity = false }: Readonly<{
+  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean;
 }>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
   return <ul className={activity ? activityStyles.sourceList : styles.sourceList}>
     {sources.map((source) => {
-      const status = captions?.get(source.url);
       const fullLabel = `${source.title} — ${source.host}`;
-      const accessibleLabel = status ? `${fullLabel}, ${status}` : fullLabel;
       const repeatedHost = (counts.get(source.host) ?? 0) > 1;
       return <li key={source.url}>
         <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
-          title={fullLabel} aria-label={accessibleLabel}>
+          title={fullLabel} aria-label={fullLabel}>
           <SiteMark source={source} />
           <span className={activity ? activityStyles.sourceCopy : styles.sourceCopy}>
             <span className={styles.sourceHost}>{source.host}</span>
             {(showTitles || repeatedHost) && <span className={activity ? activityStyles.sourceTitle : styles.sourceTitle}>{source.title}</span>}
           </span>
-          {status && <span className={activityStyles.pageStatus}>{status}</span>}
         </a>
       </li>;
     })}
@@ -474,6 +471,11 @@ function webRun(content: ThreadMessage['content'], toolCallId: string, kind: 'se
   return calls;
 }
 
+/** Web errors are inputs to recovery, not conversation history. A user-requested stop is not an error. */
+function visibleWebState(state: ActivityState) {
+  return state === 'done' || state === 'running' || state === 'stopped';
+}
+
 function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
@@ -490,49 +492,30 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
         || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
       state: toolState(part.result, part.isError, timing, status),
-      error: part.isError && typeof part.result === 'string' ? part.result : '',
     };
-  });
-  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
-  const pending = searches.filter((search) => search.state === 'running').length;
-  const failed = searches.some((search) => search.state === 'error');
-  const stopped = searches.some((search) => search.state === 'stopped');
-  const missing = searches.some((search) => search.state === 'unreturned');
-  const count = sites.length;
-  let state: ActivityState = 'done';
-  let title = t({ en: 'Search finished', zh: '搜索完成' });
-  let caption = elapsedLabel(searchDuration(searches.map((search) => search.timing)), t);
-  if (pending) {
-    state = 'running';
-    title = t({ en: 'Searching the web', zh: '正在搜索网页' });
-    caption = searches.length > 1 ? (searches.length - pending) + '/' + searches.length : '';
-  } else if (count) {
-    title = t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` });
-    if (failed || stopped || missing) caption = t({ en: 'Partial results', zh: '部分结果' });
-  } else if (failed || stopped || missing) {
-    state = failed ? 'error' : stopped ? 'stopped' : 'unreturned';
-    title = failed ? t({ en: 'Search failed', zh: '搜索失败' })
-      : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' }) : t({ en: 'No search result', zh: '未返回搜索结果' });
-  }
+  }).filter(({ state }) => visibleWebState(state));
+  if (!searches.length) return null;
 
-  // Counts and favicons settle at the end of the turn; the details still update live.
-  const compactLive = status?.type === 'running' && !showHistory && !failed && !stopped && !missing;
-  return <ActivityRow id={toolActivityId(toolCallId)} state={state}
-    title={compactLive ? t({ en: 'Web search', zh: '搜索网页' }) : title} status={compactLive ? undefined : caption}
-    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} Glyph={GlobeIcon} />}
-    detail={<Trace>{searches.map((search) => {
-      const caption = toolCaption(search.state, t) || elapsedLabel(search.timing?.durationMs, t);
-      return <div key={search.id} className={styles.searchStep} data-status={search.state}>
-        <TraceLine status={search.state === 'error' ? 'error' : search.state === 'running' ? 'running' : undefined}>
+  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
+  const pending = searches.some(({ state }) => state === 'running');
+  const stopped = !pending && searches.every(({ state }) => state === 'stopped');
+  const state = pending ? 'running' : stopped ? 'stopped' : 'done';
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sites.length;
+  const title = compactLive || pending ? t({ en: 'Web search', zh: '搜索网页' })
+    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
+    : count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+    : t({ en: 'Search finished', zh: '搜索完成' });
+  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title}
+    status={!compactLive && state === 'done' ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t) : undefined}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={!stopped && <Trace>{searches.filter((search) => search.state !== 'stopped').map((search) =>
+      <div key={search.id} className={styles.searchStep}>
+        <TraceLine status={search.state === 'running' ? 'running' : undefined}>
           <TraceTitle>{search.query}</TraceTitle>
-          {caption && <TraceDescription>{caption}</TraceDescription>}
         </TraceLine>
         {search.sources.length > 0 && <SourceList sources={search.sources} showTitles activity />}
-        {search.error && <Text size="sm" className={styles.searchError}>{search.error}</Text>}
-        {search.state === 'done' && !search.sources.length
-          && <Text size="sm" c="dimmed">{t({ en: 'No source links available.', zh: '暂无可查看的来源。' })}</Text>}
-      </div>;
-    })}</Trace>} />;
+      </div>)}</Trace>} />;
 }
 
 function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
@@ -544,12 +527,14 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const run = webRun(content, toolCallId, 'read');
   if (!run.length) return null;
 
-  const pages = new Map<string, { source: LinkedSource; state: ActivityState }>();
-  const callStates: ActivityState[] = [];
+  const pages = new Map<string, LinkedSource>();
+  const visibleStates: ActivityState[] = [];
   for (const part of run) {
     const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
     const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
-    callStates.push(state);
+    if (!visibleWebState(state)) continue;
+    visibleStates.push(state);
+    if (state !== 'done') continue;
     const input = inputOf(part.args);
     const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
     const metadata = Array.isArray(record?.pages) && record.pages.length
@@ -558,33 +543,26 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
         ? [record] : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
     for (const page of metadata) {
       // Reuse the search source projection for safe links and theme-aware favicons.
-      const [source] = searchSources(page ? [page] : []);
+      const [source] = searchSources(page && page.ok !== false ? [page] : []);
       if (!source) continue;
       const key = new URL(source.url);
       key.hash = '';
-      pages.set(key.href, { source, state: page?.ok === false ? 'error' : state });
+      pages.set(key.href, source);
     }
   }
-  const items = [...pages.values()];
-  const pageStates = items.length ? items.map(({ state }) => state) : callStates;
-  const failed = pageStates.filter((state) => state === 'error').length;
-  const done = pageStates.filter((state) => state === 'done').length;
-  const state: ActivityState = callStates.includes('running') ? 'running' : done ? 'done'
-    : failed ? 'error' : pageStates.includes('stopped') ? 'stopped' : 'unreturned';
-  const partial = state === 'done' && pageStates.some((value) => value !== 'done');
-  const compactLive = status?.type === 'running' && !showHistory && !failed;
-  const title = state === 'done' && !compactLive
-    ? t({ en: `Read ${done} ${done === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${done} 个网页` })
+  if (!visibleStates.length) return null;
+  const sources = [...pages.values()];
+  const pending = visibleStates.includes('running');
+  const stopped = !pending && visibleStates.every((state) => state === 'stopped');
+  const compactLive = status?.type === 'running' && !showHistory;
+  const count = sources.length;
+  const title = compactLive || pending ? t({ en: 'Read pages', zh: '阅读网页' })
+    : stopped ? t({ en: 'Reading stopped', zh: '已停止阅读' })
+    : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
     : t({ en: 'Read pages', zh: '阅读网页' });
-  const caption = partial && failed ? t({ en: `${failed} unavailable`, zh: `${failed} 个未能读取` })
-    : partial ? t({ en: 'Partial results', zh: '部分结果' })
-      : compactLive ? undefined : toolCaption(state, t);
-  const captions = new Map(items.flatMap(({ source, state }) => state === 'done'
-    ? [] : [[source.url, toolCaption(state, t)] as const]));
-  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} status={caption}
-    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} Glyph={GlobeIcon} />}
-    detail={items.length > 0 && <SourceList sources={items.map(({ source }) => source)}
-      showTitles activity captions={captions} />} />;
+  return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -1078,28 +1056,33 @@ function AssistantParts() {
   const [settledLatest, setSettledLatest] = useState<string>();
   const [focusWithin, setFocusWithin] = useState<string>();
   const steps = useContext(ToolTraceContext);
-  const rows: { id: string; urgent: boolean }[] = [];
-  let preceding: { kind: 'search' | 'read'; row: { id: string; urgent: boolean } } | undefined;
+  type Row = { id: string; urgent: boolean; visible: boolean };
+  const candidates: Row[] = [];
+  let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
   for (const part of content) {
     if (part.type === 'tool-call') {
       const kind = webActivityKind(part.toolName);
-      const phase = steps.get(stepKey(message, part.toolCallId))?.phase;
-      const urgent = Boolean(part.isError) || phase === 'failed' || phase === 'stopped';
+      const timing = steps.get(stepKey(message, part.toolCallId));
+      const state = toolState(part.result, part.isError, timing, status);
+      const visible = !kind || visibleWebState(state);
+      const urgent = state === 'stopped' || (!kind && state === 'error');
       if (preceding && preceding.kind === kind) {
         preceding.row.urgent ||= urgent;
+        preceding.row.visible ||= visible;
       } else {
-        const row = { id: toolActivityId(part.toolCallId), urgent };
-        rows.push(row);
+        const row = { id: toolActivityId(part.toolCallId), urgent, visible };
+        candidates.push(row);
         preceding = kind ? { kind, row } : undefined;
       }
     } else {
       preceding = undefined;
       if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
         const { phase } = part.data as TurnObservationPart['data'];
-        rows.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped' });
+        candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
       }
     }
   }
+  const rows = candidates.filter(({ visible }) => visible);
   const candidate = rows.at(-1);
   const candidateId = candidate?.id;
   const candidateUrgent = candidate?.urgent;
@@ -1120,7 +1103,7 @@ function AssistantParts() {
       {!running && <TraceDescription>{history}</TraceDescription>}
       <TraceChevron />
     </button>}
-    {running && rows.length > 0 && !latest && !showHistory && <Trace className={activityStyles.entry}>
+    {running && candidates.length > 0 && !latest && (!showHistory || rows.length === 0) && <Trace className={activityStyles.entry}>
       <TraceLine status="running" role="status"><TraceIcon><BulbIcon size={16} /></TraceIcon>
         <TraceTitle>{t({ en: 'Working', zh: '正在处理' })}</TraceTitle>
       </TraceLine>

@@ -101,11 +101,6 @@
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-weight-medium);
 }
-.pageStatus {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-xs);
-  flex: none;
-}
 @media (max-width: 47.999em), (pointer: coarse) {
   .sourceList a { min-block-size: var(--sc-control-touch); }
 }
