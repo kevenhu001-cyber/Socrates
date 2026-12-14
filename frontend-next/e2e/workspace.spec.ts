@@ -824,6 +824,86 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('short tool bursts keep one stable activity and do not collapse open history', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
+      const encoder = new TextEncoder();
+      let seq = 0;
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const emit = (name: string, value: unknown) => controller.enqueue(
+            encoder.encode('event: ' + name + '\ndata: ' + JSON.stringify(value) + '\n\n'));
+          const note = (id: string, kind: string, duration: number, text?: string) => emit('turn_event', {
+            version: 1, turnId: 'calm-turn', at: 5, seq: ++seq, type: 'activity.upsert',
+            activity: { id, kind, phase: 'done', startedAt: 10, endedAt: 10 + duration, text },
+          });
+          const search = (id: string, host: string) => {
+            emit('tool_use', [{ id, name: 'web_search', input: { query: host } }]);
+            emit('tool_result', { id, ok: true, status: 'completed',
+              results: [{ url: 'https://' + host, title: host }] });
+          };
+          search('search-one', 'first.test');
+          window.addEventListener('fixture-tool-burst', () => {
+            for (let index = 0; index < 6; index += 1) {
+              note('synthesis-' + index, 'synthesis', 80);
+              note('reasoning-' + index, 'reasoning', 400);
+              search('search-' + index, 'site' + index + '.test');
+            }
+            note('public-summary', 'reasoning_summary', 0, 'Compared evidence from several sites.');
+          }, { once: true });
+          window.addEventListener('fixture-tool-failure', () => {
+            emit('tool_use', [{ id: 'read-failure', name: 'web_fetch', input: { url: 'https://unavailable.test' } }]);
+            emit('tool_result', { id: 'read-failure', ok: false, status: 'failed', error: 'Page unavailable' });
+            controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await composer.fill('Compare these sources');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const assistant = page.locator('[data-author="assistant"]').last();
+  await expect(assistant.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
+  const toggle = assistant.getByRole('button', { name: /Show earlier activity/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  const hide = assistant.getByRole('button', { name: /Hide earlier activity/ });
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await expect(assistant.locator('[data-activity-id]')).toHaveCount(2);
+  const search = assistant.getByRole('button', { name: /Searched 7 sites/ });
+  await expect(search).toBeVisible();
+  await expect(assistant.getByText('Preparing the response')).toHaveCount(0);
+  const summary = assistant.getByRole('button', { name: 'Thoughts', exact: true });
+  await summary.click();
+  await expect(assistant.getByText('Compared evidence from several sites.')).toBeVisible();
+
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
+  await expect(assistant.getByText('Failed', { exact: true })).toBeVisible();
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await expect(summary).toBeFocused();
+  await hide.click();
+  await expect(toggle).toBeFocused();
+  await expect(search).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await toggle.click();
+  await expect(search).toBeVisible();
+  const disclosureDuration = await search.locator('xpath=ancestor::*[@data-visible][1]').evaluate(
+    (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
+  expect(disclosureDuration).toBeLessThan(0.001);
+  await expect(assistant.getByText('Failed', { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });

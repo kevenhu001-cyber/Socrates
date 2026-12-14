@@ -96,7 +96,7 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
-const ActivityVisibility = createContext<{ latest?: string; showHistory: boolean }>({ showHistory: true });
+const ActivityVisibility = createContext<{ latest?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
 
 /** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
 function lineStatus(state: ActivityState): TraceLineStatus | undefined {
@@ -117,8 +117,8 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   detail?: ReactNode;
   openWhenLatest?: boolean;
 }>) {
-  const { latest, showHistory } = useContext(ActivityVisibility);
-  if (id && !showHistory && latest !== id) return null;
+  const { latest, showHistory, running } = useContext(ActivityVisibility);
+  const visible = !id || showHistory || latest === id;
   const line = <>
     <TraceIcon>{icon}</TraceIcon>
     <TraceTitle className={activityStyles.title}>{title}
@@ -126,17 +126,21 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
     </TraceTitle>
     {status && <TraceDescription>{status}</TraceDescription>}
   </>;
-  return <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
-    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && id === latest}>
-      <TraceCollapsibleTrigger aria-live="polite" aria-atomic="true">
+  const row = <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
+    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
+      <TraceCollapsibleTrigger>
         <TraceLine status={lineStatus(state)}>{line}</TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent className={activityStyles.details}>
         <div className={activityStyles.detailFlow}>{detail}</div>
       </TraceCollapsibleContent>
     </TraceCollapsible>
-      : <TraceLine status={lineStatus(state)} aria-live="polite" aria-atomic="true">{line}</TraceLine>}
+      : <TraceLine status={lineStatus(state)}>{line}</TraceLine>}
   </Trace>;
+  return id ? <div className={activityStyles.reveal} data-visible={visible}
+    aria-hidden={!visible || undefined} inert={!visible}>
+    <div className={activityStyles.revealInner}>{row}</div>
+  </div> : row;
 }
 
 function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPart['data']>>) {
@@ -427,7 +431,7 @@ function toolState(result: unknown, isError: boolean | undefined, step: ToolTrac
 }
 
 function elapsedLabel(ms: number | undefined, t: Translate) {
-  if (!ms || ms < 0) return '';
+  if (!ms || ms < 1000) return '';
   const time = formatDurationMs(ms);
   return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
 }
@@ -450,6 +454,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
+  const { showHistory } = useContext(ActivityVisibility);
 
   // Keep the first row mounted as a run grows. Prose, summaries and other
   // tools break a run, so the result always stays beside the operation.
@@ -492,8 +497,11 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' }) : t({ en: 'No search result', zh: '未返回搜索结果' });
   }
 
-  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} status={caption}
-    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} sites={sites} Glyph={GlobeIcon} />}
+  // Counts and favicons settle at the end of the turn; the details still update live.
+  const compactLive = status?.type === 'running' && !showHistory && !failed && !stopped && !missing;
+  return <ActivityRow id={toolActivityId(toolCallId)} state={state}
+    title={compactLive ? t({ en: 'Web search', zh: '搜索网页' }) : title} status={compactLive ? undefined : caption}
+    icon={<ToolSummaryIcon isError={state === 'error'} running={state === 'running'} sites={compactLive ? [] : sites} Glyph={GlobeIcon} />}
     detail={<Trace>{searches.map((search) => {
       const caption = toolCaption(search.state, t) || elapsedLabel(search.timing?.durationMs, t);
       return <div key={search.id} className={styles.searchStep} data-status={search.state}>
@@ -993,35 +1001,69 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
 
+// Ignore bursts of transient progress without holding back the answer or its results.
+const ACTIVITY_SETTLE_MS = 360;
+
 function AssistantParts() {
   const t = useLanguage();
-  const content = useAuiState((state) => state.message.content);
-  const [historyAt, setHistoryAt] = useState<string>();
-  const rows: string[] = [];
-  let previousSearch = false;
+  const { content, status, id: message } = useAuiState((state) => state.message);
+  const running = status?.type === 'running';
+  const [showHistory, setShowHistory] = useState(false);
+  const [settledLatest, setSettledLatest] = useState<string>();
+  const [focusWithin, setFocusWithin] = useState<string>();
+  const steps = useContext(ToolTraceContext);
+  const rows: { id: string; urgent: boolean }[] = [];
+  let precedingSearch: { id: string; urgent: boolean } | undefined;
   for (const part of content) {
     if (part.type === 'tool-call') {
       const search = isSearchTool(part.toolName);
-      if (!search || !previousSearch) rows.push(toolActivityId(part.toolCallId));
-      previousSearch = search;
+      const phase = steps.get(stepKey(message, part.toolCallId))?.phase;
+      const urgent = Boolean(part.isError) || phase === 'failed' || phase === 'stopped';
+      const row = search && precedingSearch ? precedingSearch : { id: toolActivityId(part.toolCallId), urgent };
+      if (!search || !precedingSearch) rows.push(row);
+      else row.urgent ||= urgent;
+      precedingSearch = search ? row : undefined;
     } else {
-      previousSearch = false;
-      if (part.type === 'data' && part.name === 'turn-activity' && part.id) rows.push(part.id);
+      precedingSearch = undefined;
+      if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
+        const { phase } = part.data as TurnObservationPart['data'];
+        rows.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped' });
+      }
     }
   }
-  const latest = rows.at(-1);
-  const showHistory = latest !== undefined && historyAt === latest;
-  const history = rows.length - 1;
+  const candidate = rows.at(-1);
+  const candidateId = candidate?.id;
+  const candidateUrgent = candidate?.urgent;
+  useEffect(() => {
+    if (!running || !candidateId) return;
+    const timer = window.setTimeout(() => setSettledLatest(candidateId), ACTIVITY_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [candidateId, running]);
 
-  return <ActivityVisibility.Provider value={{ latest, showHistory }}>
+  const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
+    !running || candidateUrgent ? candidateId : rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
+  const history = rows.length - 1;
+  return <ActivityVisibility.Provider value={{ latest, showHistory, running }}>
     {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
-      onClick={() => setHistoryAt(showHistory ? undefined : latest)}>
+      onClick={() => setShowHistory(!showHistory)}>
       <span>{showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
         : t({ en: 'Show earlier activity', zh: '查看此前活动' })}</span>
-      <TraceDescription>{history}</TraceDescription>
+      {!running && <TraceDescription>{history}</TraceDescription>}
       <TraceChevron />
     </button>}
-    <MessagePrimitive.Parts components={parts} />
+    {running && rows.length > 0 && !latest && !showHistory && <Trace className={activityStyles.entry}>
+      <TraceLine status="running" role="status"><TraceIcon><BulbIcon size={16} /></TraceIcon>
+        <TraceTitle>{t({ en: 'Working', zh: '正在处理' })}</TraceTitle>
+      </TraceLine>
+    </Trace>}
+    <div className={activityStyles.parts} onFocus={(event) => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>('[data-activity-id]');
+      setFocusWithin(row?.dataset.activityId);
+    }} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(undefined);
+    }}>
+      <MessagePrimitive.Parts components={parts} />
+    </div>
   </ActivityVisibility.Provider>;
 }
 
