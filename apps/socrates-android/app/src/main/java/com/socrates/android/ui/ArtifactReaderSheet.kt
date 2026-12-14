@@ -9,12 +9,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -34,12 +39,13 @@ fun ArtifactReaderSheet(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var comparisonOpen by remember { mutableStateOf(false) }
     fun select(version: Int?) {
         onSelect(version)
         scope.launch { listState.animateScrollToItem(0) }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(SocratesDesign.Page).windowInsetsPadding(AppSafeInsets)) {
+        Column(Modifier.fillMaxSize().then(if (comparisonOpen) Modifier.clearAndSetSemantics { } else Modifier).background(SocratesDesign.Page).windowInsetsPadding(AppSafeInsets)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
                 Text("作品原文与版本", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                 SocratesTextButton(onClick = onDismiss) { Text("关闭") }
@@ -71,7 +77,7 @@ fun ArtifactReaderSheet(
                     }
                     if (state.versionsLoaded && state.versions.isNotEmpty()) item {
                         key(current, state.versions) {
-                            ArtifactComparisonEntry(current, state.versions, copyText)
+                            ArtifactComparisonEntry(current, state.versions, copyText) { comparisonOpen = it }
                         }
                     }
                     item {

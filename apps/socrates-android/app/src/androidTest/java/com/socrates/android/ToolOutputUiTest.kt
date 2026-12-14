@@ -106,11 +106,11 @@ class ToolOutputUiTest {
     }
 
     @Test fun actualToolCardKeepsTextOutputSafeAndStderrLiteral() {
-        val call = JSONObject().put("id", "test").put("name", "python").put("progressPhase", "completed")
+        val call = JSONObject().put("id", "test").put("name", "code_interpreter").put("progressPhase", "completed")
             .put("outputs", JSONArray().put(JSONObject().put("kind", "text").put("text", "```python\nprint(1)\n```"))
                 .put(JSONObject().put("kind", "text").put("stream", "stderr").put("text", "{\"failure\":true}")))
         show { ToolActivityCard(call) }
-        click("python")
+        click("运行代码")
         compose.onNodeWithText("print(1)").assertExists()
         compose.onNodeWithText("错误输出").assertExists()
         compose.onNodeWithText("{\"failure\":true}").assertExists()

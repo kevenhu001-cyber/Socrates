@@ -8,7 +8,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,13 +29,14 @@ import org.junit.Test
 
 class NativeSettingsUiTest {
     @get:Rule val compose = createComposeRule()
+    private fun searchField() = compose.onNode(hasSetTextAction() and (hasTestTag("native-settings-search") or hasAnyAncestor(hasTestTag("native-settings-search"))), useUnmergedTree = true)
 
     @Test fun searchOpensGeneralAndReturningPreservesTheQuery() {
         var connectionOpens = 0
         launch(signedIn = true, onConnection = { connectionOpens++ })
 
         compose.onNodeWithTag("native-settings-index").assertIsDisplayed()
-        compose.onNodeWithTag("native-settings-search").performTextInput("general")
+        searchField().performTextInput("general")
         compose.onNodeWithText("常规").performClick()
         compose.onNodeWithTag("native-settings-general").assertIsDisplayed()
         compose.onNodeWithText("socrates.example").assertIsDisplayed()
@@ -39,7 +44,7 @@ class NativeSettingsUiTest {
         compose.onNodeWithText("连接设置").assertIsDisplayed().assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, connectionOpens) }
         compose.onNodeWithTag("native-settings-back").performClick()
-        compose.onNodeWithText("general").assertIsDisplayed()
+        searchField().assertTextEquals("general")
         compose.onNodeWithText("模型与服务商").assertDoesNotExist()
         compose.onNodeWithContentDescription("清除搜索").performClick()
         compose.onNodeWithText("模型与服务商").assertIsDisplayed()
@@ -60,7 +65,7 @@ class NativeSettingsUiTest {
         var opens = 0
         var closes = 0
         launch(signedIn = false, onConnection = { opens++ }, onClose = { closes++ })
-        compose.onNodeWithTag("native-settings-search").performTextInput("SERVER example")
+        searchField().performTextInput("SERVER example")
         compose.onNodeWithText("常规 · 服务连接").assertIsDisplayed()
         compose.onNodeWithText("连接设置").assertHasClickAction().performClick()
         compose.runOnIdle { assertEquals(1, opens) }
@@ -87,7 +92,7 @@ class NativeSettingsUiTest {
 
     @Test fun signedOutSearchDoesNotExposeAccountOnlySettings() {
         launch(signedIn = false)
-        compose.onNodeWithTag("native-settings-search").performTextInput("api key")
+        searchField().performTextInput("api key")
         compose.onNodeWithText("未找到相关设置").assertIsDisplayed()
         compose.onNodeWithText("模型与服务商").assertDoesNotExist()
         compose.onNodeWithContentDescription("清除搜索").performClick()

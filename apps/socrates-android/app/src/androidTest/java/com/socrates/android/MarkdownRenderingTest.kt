@@ -71,7 +71,7 @@ $$
 
     private fun renderedViews(): List<TextView> {
         val result = mutableListOf<TextView>()
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        val collect = {
             fun visit(view: android.view.View) {
                 if (view is TextView) result += view
                 if (view is android.view.ViewGroup) {
@@ -80,6 +80,8 @@ $$
             }
             visit(composeRule.activity.window.decorView)
         }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) collect()
+        else InstrumentationRegistry.getInstrumentation().runOnMainSync(collect)
         return result
     }
 

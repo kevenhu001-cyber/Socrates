@@ -40,6 +40,33 @@ data class ChatUiState(
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
 
+internal fun turnActivityLabel(event: ChatActivity): String? {
+    fun toolLabel(name: String): String = when (name) {
+        "read_attachment" -> "正在读取附件"
+        "web_search", "search_web" -> "正在搜索网络"
+        "browse", "browser" -> "正在浏览网页"
+        "code_interpreter" -> "正在运行代码"
+        else -> if (name.isBlank()) "正在使用工具" else "正在使用 ${name.replace('_', ' ')}"
+    }
+    val payload = event.payload
+    return when (event.event) {
+        "turn_activity" -> when (payload.optString("type")) {
+            "thinking" -> "正在思考"
+            "tool" -> toolLabel(payload.optString("toolName"))
+            "synthesizing" -> "正在整理回复"
+            "public_reasoning_summary" -> payload.optString("text").takeIf(String::isNotBlank)?.take(180) ?: "正在总结思考"
+            "done" -> "完成"
+            else -> null
+        }
+        "tool_use" -> toolLabel(payload.optString("name").ifBlank { payload.optString("toolName") })
+        "tool_progress" -> payload.optString("summary").ifBlank { payload.optString("message") }.takeIf(String::isNotBlank)?.take(180)
+        "tool_result" -> "正在整理工具结果"
+        "public_reasoning_summary" -> payload.optString("text").takeIf(String::isNotBlank)?.take(180) ?: "正在总结思考"
+        "turn_summary" -> payload.optString("summary").takeIf(String::isNotBlank)?.take(180) ?: "正在整理回复"
+        else -> null
+    }
+}
+
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = application.getSharedPreferences("socrates_native_settings", 0)
     private val _state = MutableStateFlow(ChatUiState())
@@ -75,6 +102,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     @Volatile private var turnEpoch = 0L
     @Volatile private var loadEpoch = 0L
     @Volatile private var stopped = false
+    @Volatile private var activeServerTurnId: String? = null
+    @Volatile private var activeClientTurnId: String? = null
+    @Volatile private var activeTurnSessionId: String? = null
     @Volatile private var accountEpoch = 0L
     init {
         _state.update { it.copy(baseUrl = api.baseUrl, loggedIn = api.isLoggedIn) }
@@ -368,7 +398,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: IllegalArgumentException) { error(e.message ?: "附件无法发送。"); return false }
         var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
-        val epoch = ++turnEpoch; stopped = false
+        val epoch = ++turnEpoch; stopped = false; activeServerTurnId = null
+        val clientTurnId = UUID.randomUUID().toString()
+        activeClientTurnId = clientTurnId
+        activeTurnSessionId = session.id
         _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
@@ -394,24 +427,60 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val saved = api.saveSession(session)
                     sessionSaved = true
                     session = session.copy(id = saved.id.ifBlank { session.id }, wire = (session.wire?.let { JSONObject(it.toString()) } ?: JSONObject()).apply { saved.wire?.let { wire -> wire.keys().forEach { key -> put(key, wire.get(key)) } } })
+                    activeTurnSessionId = session.id
                     if (!stopped && turnEpoch == epoch) api.streamChat(session.id, session.messages,
                         onDelta = { synchronized(lock) { textBuffer.append(it); revision++ } },
                         onReasoning = { synchronized(lock) { reasoningBuffer.append(it); revision++ } },
                         onActivity = { event -> synchronized(lock) {
                             tools.accept(event)
-                            latestActivity = event.payload.optString("summary").ifBlank { event.payload.optString("message").ifBlank { event.payload.optString("label").ifBlank { event.payload.optString("name").ifBlank { "正在使用工具" } } } }.take(180)
+                            if (activeServerTurnId == null) activeServerTurnId = event.payload.optString("turnId").takeIf(String::isNotBlank)
+                            turnActivityLabel(event)?.let { latestActivity = it }
                             revision++
                         } },
                         onRawDelta = { raw -> synchronized(lock) { rawTextBuffer.append(raw); revision++ } },
-                        onDone = { failure = it }, context = JSONObject(session.wire?.toString() ?: "{}").put("mode", session.mode).put("reasoning_effort", _state.value.reasoningEffort).put("clientTurn", JSONObject().put("userClientId", ChatWire.message(user).optString("clientId", user.id)).put("assistantClientId", assistant.id)).apply { if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session)) })
+                        onDone = { failure = it }, context = JSONObject(session.wire?.toString() ?: "{}").put("mode", session.mode).put("reasoning_effort", _state.value.reasoningEffort).put("clientTurn", JSONObject()
+                            .put("id", clientTurnId)
+                            .put("userClientId", ChatWire.message(user).optString("clientId", user.id))
+                            .put("assistantClientId", assistant.id)
+                            .put("input", JSONObject().put("text", user.content))).apply { if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session)) })
                 }
             } catch (e: Exception) { failure = e }
             finally {
                 ticker.cancel(); publish()
                 if (turnEpoch == epoch) {
+                    activeServerTurnId = null
+                    activeClientTurnId = null
+                    activeTurnSessionId = null
                     var full = session.copy(messages = _state.value.messages.filter { it.content.isNotBlank() || it.role == "user" || (it.wire?.optJSONArray("toolCalls")?.length() ?: 0) > 0 }, updatedAt = Instant.now().toString())
                     if (session.mode == "tutor" && failure == null && !stopped) full = LearningModels.advanceTutorProgress(full, user.content)
-                    try { if (sessionSaved) withContext(Dispatchers.IO) { api.saveSession(full) } } catch (e: Exception) { if (failure == null) failure = e }
+                    try {
+                        if (sessionSaved) {
+                            var persisted = false
+                            // Durable turns are finalized server-side with canonical turnRuntime/citations.
+                            // Adopt that record instead of overwriting it with the client's streaming reconstruction.
+                            if (session.mode != "tutor") {
+                                val canonical = runCatching { withContext(Dispatchers.IO) { api.getSession(session.id) } }.getOrNull()
+                                if (canonical != null && canonical.messages.size >= full.messages.size) {
+                                    val localAssistant = full.messages.lastOrNull { it.role == "assistant" }
+                                    val canonicalAssistant = canonical.messages.lastOrNull { it.role == "assistant" }
+                                    val userIndex = canonical.messages.indexOfLast { it.role == "user" && it.content == user.content }
+                                    val assistantIndex = canonical.messages.indexOfLast { it.role == "assistant" }
+                                    val sameAnswer = localAssistant != null && canonicalAssistant != null &&
+                                        canonicalAssistant.content.trim() == localAssistant.content.trim()
+                                    // The server may sanitize or rebase the streamed answer before persisting it;
+                                    // a matching assistant client id still identifies this exact turn and makes the
+                                    // canonical row authoritative. Without that id, fall back to content equality so
+                                    // an older assistant in an existing conversation is never mistaken for this turn.
+                                    val sameTurn = canonicalAssistant?.wire?.optString("clientId") == assistant.id
+                                    if (userIndex >= 0 && assistantIndex > userIndex && (sameTurn || sameAnswer)) {
+                                        full = canonical
+                                        persisted = true
+                                    }
+                                }
+                            }
+                            if (!persisted) withContext(Dispatchers.IO) { api.saveSession(full) }
+                        }
+                    } catch (e: Exception) { if (failure == null) failure = e }
                     if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.message else null) }
                 }
             }
@@ -477,7 +546,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             finally { if (epoch == accountEpoch) _state.update { it.copy(busy = false) } }
         }
     }
-    fun stop() { stopped = true; api.cancelStream() }
+    fun stop() {
+        stopped = true
+        val turnId = activeServerTurnId
+        val clientTurnId = activeClientTurnId
+        val sessionId = activeTurnSessionId
+        api.cancelStream()
+        if (turnId != null) viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.interruptChatTurn(turnId) }
+        } else if (clientTurnId != null && sessionId != null) viewModelScope.launch(Dispatchers.IO) {
+            runCatching { api.interruptClientChatTurn(clientTurnId, sessionId) }
+        }
+    }
     @Volatile private var attachmentLoad: AttachmentLoadScope? = null
     // Kept only in this ViewModel: a process-recreated picker must not import into a new account/draft.
     private val attachmentPicker = AttachmentPickerGate()

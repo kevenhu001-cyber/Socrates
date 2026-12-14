@@ -38,11 +38,14 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerUsesFloatingControlsAndRealAdjacentActions() {
+    @Test fun headerUsesPlainFloatingControlsAndTheRealThreadTitle() {
         val app = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
         assertFalse(app.contains("ChatModeSwitch"))
         assertTrue(app.contains("CircleAction(\"打开侧边栏\", onMenu"))
-        assertTrue(app.contains("well = true"))
+        assertFalse(app.contains("well = true"))
+        assertTrue(app.contains("padding(horizontal = 4.dp).heightIn(min = 50.dp)"))
+        assertTrue(app.contains("if (hasMessages) session?.title"))
+        assertTrue(app.contains("fontWeight = FontWeight.Medium"))
         assertTrue(app.contains("onConversationAction(\"models\")"))
         assertTrue(app.contains("if (hasMessages) onNew"))
         assertTrue(app.contains("if (hasMessages && !work)"))
@@ -50,14 +53,13 @@ class NavigationLayoutTest {
         assertFalse(app.contains("height(SocratesDesign.HeaderHeight)"))
     }
 
-    @Test fun phoneSectionDockMatchesFrontendGeometryAnimationAndTabTargets() {
-        val app = source("SocratesApp.kt").substringAfter("private fun PhoneSectionDock").substringBefore("internal fun ChatHeader")
-        listOf("主页", "学习中心", "更多", "height(46.dp)", "maxWidth * .095f",
-            "widthIn(max = 70.dp)", "role = Role.Tab", "SocratesMotion.enter()",
-            "collectIsPressedAsState", "if (pressed) .88f else 1f", "13.dp - systemBottom",
-            "HapticFeedbackConstants.KEYBOARD_TAP", "ReferenceGlyph.Home",
-            "ReferenceGlyph.Learning", "ReferenceGlyph.MoreApps").forEach {
-            assertTrue("Missing phone dock contract: $it", app.contains(it))
+    @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {
+        val app = source("SocratesApp.kt")
+        val sidebar = source("NativeSidebarSurface.kt")
+        assertFalse(app.contains("PhoneSectionDock"))
+        assertFalse(app.contains("phone-section-dock"))
+        listOf("主页", "学习中心", "更多").forEach {
+            assertTrue("Sidebar keeps phone destination $it", sidebar.contains("\"$it\""))
         }
     }
 

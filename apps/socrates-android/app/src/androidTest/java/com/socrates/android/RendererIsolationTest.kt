@@ -22,13 +22,13 @@ class RendererIsolationTest {
         }
 
         try {
-            assertTrue(webView.settings.javaScriptEnabled)
-            assertFalse(webView.settings.allowFileAccess)
-            assertFalse(webView.settings.allowContentAccess)
-            assertFalse(webView.settings.domStorageEnabled)
-            assertFalse(webView.settings.javaScriptCanOpenWindowsAutomatically)
-
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                assertTrue(webView.settings.javaScriptEnabled)
+                assertFalse(webView.settings.allowFileAccess)
+                assertFalse(webView.settings.allowContentAccess)
+                assertFalse(webView.settings.domStorageEnabled)
+                assertFalse(webView.settings.javaScriptCanOpenWindowsAutomatically)
+
                 val external = webView.webViewClient.shouldInterceptRequest(webView, "https://example.invalid/tracker.js")
                 assertNotNull(external)
                 assertEquals(0, requireNotNull(external).data.readBytes().size)

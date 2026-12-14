@@ -11,27 +11,15 @@ class NativeUiTest {
 
     @Test fun homeShowsReferenceControls() {
         waitHome()
-        compose.onNodeWithContentDescription("主页").assertIsDisplayed()
-        compose.onNodeWithContentDescription("学习中心").assertIsDisplayed()
-        compose.onNodeWithContentDescription("更多").assertIsDisplayed()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
         compose.onNodeWithContentDescription("打开侧边栏").assertExists()
+        compose.onNodeWithContentDescription("模型设置").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
         capture("home")
     }
 
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
         waitHome()
-        val min = 48f * compose.activity.resources.displayMetrics.density
-        fun collapsedRow() {
-            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
-            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
-            val record = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
-            org.junit.Assert.assertTrue(editor.left >= tools.right - 1f)
-            org.junit.Assert.assertTrue(editor.right <= record.left + 1f)
-            org.junit.Assert.assertEquals(tools.center.y, record.center.y, 1f)
-            org.junit.Assert.assertTrue(tools.width >= min - 1f && tools.height >= min - 1f)
-        }
         fun expandedRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
@@ -40,18 +28,16 @@ class NativeUiTest {
             org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
             org.junit.Assert.assertTrue(tools.right <= effort.left + 1f)
         }
-        collapsedRow()
+        expandedRow()
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
             config.contains(androidx.compose.ui.semantics.SemanticsProperties.Focused) &&
                 config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
         }
-        compose.mainClock.advanceTimeBy(350)
         compose.waitForIdle()
         expandedRow()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收两行输入框")
-        compose.mainClock.advanceTimeBy(350)
         compose.waitForIdle()
         expandedRow()
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
@@ -59,7 +45,7 @@ class NativeUiTest {
     }
 
 
-    @Test fun tappingTranscriptCollapsesTheEmptyComposer() {
+    @Test fun tappingTranscriptKeepsTheEmptyComposerGeometryStable() {
         waitHome()
         val input = compose.onNodeWithContentDescription("消息输入框")
         input.performClick()
@@ -68,18 +54,19 @@ class NativeUiTest {
             config.contains(androidx.compose.ui.semantics.SemanticsProperties.Focused) &&
                 config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
         }
-        compose.mainClock.advanceTimeBy(350)
         compose.waitForIdle()
         val editor = input.fetchSemanticsNode().boundsInRoot
         val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
         compose.onNodeWithTag("chat-transcript").performClick()
-        compose.mainClock.advanceTimeBy(350)
         compose.waitForIdle()
-        val collapsedEditor = input.fetchSemanticsNode().boundsInRoot
-        val collapsedTools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(collapsedEditor.left >= collapsedTools.right - 1f)
-        org.junit.Assert.assertEquals(collapsedEditor.center.y, collapsedTools.center.y, 1f)
+        val stableEditor = input.fetchSemanticsNode().boundsInRoot
+        val stableTools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+        org.junit.Assert.assertEquals(editor.width, stableEditor.width, .1f)
+        org.junit.Assert.assertEquals(editor.height, stableEditor.height, .1f)
+        org.junit.Assert.assertEquals(tools.width, stableTools.width, .1f)
+        org.junit.Assert.assertEquals(tools.height, stableTools.height, .1f)
+        org.junit.Assert.assertTrue(stableEditor.bottom <= stableTools.top + 1f)
     }
 
     @Test fun drawerShowsNativeNavigation() {
@@ -96,9 +83,10 @@ class NativeUiTest {
         compose.onNodeWithText("搜索历史会话").assertIsDisplayed()
     }
 
-    @Test fun workTabShowsActionableCards() {
+    @Test fun workSurfaceShowsActionableCards() {
         waitHome()
-        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithContentDescription("打开侧边栏").performClick()
+        compose.onNodeWithText("更多").performClick()
         compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
         compose.onNodeWithText("继续对话").performClick()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()

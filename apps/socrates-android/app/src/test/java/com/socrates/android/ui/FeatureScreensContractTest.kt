@@ -59,7 +59,8 @@ class FeatureScreensContractTest {
 
     @Test fun findSheetAndNativeSettingsScrollOnShortWindows() {
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(20.dp))"))
+        assertTrue(app.contains("Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp))"))
+        assertTrue("Sheets own IME avoidance once", source("SocratesControls.kt").contains("windowInsetsPadding(AppSafeInsets).imePadding()"))
         assertTrue("The account entry must route to the native Settings dialog",
             app.contains("if (profile) NativeSettingsDialog("))
         val settings = source("NativeSettings.kt")

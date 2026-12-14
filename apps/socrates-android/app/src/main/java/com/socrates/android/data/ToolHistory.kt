@@ -8,7 +8,19 @@ class ToolHistory {
     private val calls = linkedMapOf<String, JSONObject>()
     private val indices = mutableMapOf<Int, String>()
     private val publicSummaries = mutableListOf<String>()
+    private var turnRuntime: JSONObject? = null
     fun accept(activity: ChatActivity): Boolean {
+        if (activity.event == "turn_event") {
+            val reduced = TurnRuntimeReducer.reduce(turnRuntime, activity.payload)
+            if (reduced !== turnRuntime) turnRuntime = reduced
+            return reduced != null
+        }
+        if (activity.event == "turn_runtime_snapshot" && activity.payload.optInt("version") == 1) {
+            val incoming = activity.payload
+            val currentSeq = turnRuntime?.optInt("seq", -1) ?: -1
+            if (incoming.optInt("seq", -1) >= currentSeq) turnRuntime = JSONObject(incoming.toString())
+            return true
+        }
         if (activity.event == "public_reasoning_summary" || activity.payload.optString("type") == "public_reasoning_summary") {
             val summary = activity.payload.optString("text").ifBlank { activity.payload.optString("summary") }.trim().take(500)
             if (summary.isNotEmpty() && publicSummaries.lastOrNull() != summary) publicSummaries += summary
@@ -70,5 +82,6 @@ class ToolHistory {
         }
     })).apply {
         publicSummaries.lastOrNull()?.let { put("publicReasoningSummary", it) }
+        turnRuntime?.let { put("turnRuntime", JSONObject(it.toString())) }
     }
 }

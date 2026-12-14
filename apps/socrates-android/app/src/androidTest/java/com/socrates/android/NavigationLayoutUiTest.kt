@@ -62,26 +62,16 @@ class NavigationLayoutUiTest {
         compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
     }
 
-    @Test fun phoneDockExposesSelectionAndActions() {
-        var chat = 0
-        var learning = 0
-        var more = 0
+    @Test fun conversationHeaderDisplaysCenteredThreadTitle() {
         compose.setContent {
-            var selected by remember { mutableStateOf(0) }
             SocratesTheme {
-                Box(Modifier.requiredSize(320.dp, 80.dp)) {
-                    PhoneSectionDock(selected,
-                        onChat = { selected = 0; chat++ },
-                        onLearning = { selected = 1; learning++ },
-                        onMore = { selected = 2; more++ })
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, true, ChatSession(title = "产品计划"), {}, {}, {})
                 }
             }
         }
-        compose.onNodeWithContentDescription("主页").assertIsSelected().performClick()
-        compose.runOnIdle { assertEquals(1, chat) }
-        compose.onNodeWithContentDescription("学习中心").performClick().assertIsSelected()
-        compose.onNodeWithContentDescription("更多").performClick().assertIsSelected()
-        compose.runOnIdle { assertEquals(1, learning); assertEquals(1, more) }
+        compose.onNodeWithText("产品计划").assertIsDisplayed()
+        compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
     }
 
     @Test fun narrowLargeTypeHeaderKeepsFloatingActionsSeparate() {
@@ -143,9 +133,14 @@ class NavigationLayoutUiTest {
                 }
             }
         }
+        val list = compose.onNodeWithTag("sidebar-list")
+        list.performScrollToNode(hasContentDescription("搜索对话"))
         compose.onNodeWithContentDescription("搜索对话").performClick()
-        compose.onNodeWithTag("sidebar-list").performScrollToNode(hasContentDescription("设置"))
+        compose.onNode(hasSetTextAction()).performImeAction()
+        compose.waitForIdle()
+        list.performScrollToNode(hasContentDescription("设置"))
         compose.onNodeWithContentDescription("设置").assertIsDisplayed().performClick()
+        list.performScrollToNode(hasText("新建"))
         compose.onNodeWithText("新建").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, profile); assertEquals(1, newChat) }
     }

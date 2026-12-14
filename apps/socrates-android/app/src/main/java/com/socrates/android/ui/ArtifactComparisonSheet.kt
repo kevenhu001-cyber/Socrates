@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -27,19 +28,20 @@ private data class ComparisonInput(val version: Int?, val label: String, val sou
 
 /** The owner keys this subtree to the fetched records; nothing survives refresh/account cleanup. */
 @Composable
-internal fun ArtifactComparisonEntry(current: ArtifactSource, versions: List<ArtifactRevision>, copyText: ((String) -> Unit)?) {
+internal fun ArtifactComparisonEntry(current: ArtifactSource, versions: List<ArtifactRevision>, copyText: ((String) -> Unit)?, onOpenChange: (Boolean) -> Unit = {}) {
     var opened by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { onOpenChange(false) } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("本地只读版本对比", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         Text("只比较本次已加载的真实原文。可选择历史与当前、或两个历史快照；不推断缺失版本，不发送写入请求。", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
-        SocratesOutlinedButton(onClick = { opened = true }, enabled = versions.isNotEmpty()) { Text("选择版本并对比") }
+        SocratesOutlinedButton(onClick = { opened = true; onOpenChange(true) }, enabled = versions.isNotEmpty()) { Text("选择版本并对比") }
     }
     if (opened && versions.isNotEmpty()) {
         val inputs = remember(current, versions) {
             listOf(ComparisonInput(null, "当前原文 · 版本 ${current.version}", current.source)) +
                 versions.map { ComparisonInput(it.version, "历史快照 · 版本 ${it.version}", it.source) }
         }
-        ArtifactComparisonSheet(inputs, { opened = false }, copyText)
+        ArtifactComparisonSheet(inputs, { opened = false; onOpenChange(false) }, copyText)
     }
 }
 
@@ -71,9 +73,13 @@ private fun ColumnScope.ComparisonCalculation(
     var result by remember { mutableStateOf<ArtifactDiffResult?>(null) }
     var computing by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    // A page turn is a new reading position; keeping the previous row offset can land
+    // beyond the shorter final page and hide its rows until the user scrolls back.
+    LaunchedEffect(page) { listState.scrollToItem(0) }
     val scope = rememberCoroutineScope()
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth().testTag("artifact-comparison-content"),
+        Modifier.weight(1f).fillMaxWidth().testTag("artifact-comparison-content"), state = listState,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -3,6 +3,8 @@ package com.socrates.android
 import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +23,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 /** Real Compose directories backed by a local API fixture; screenshots are uploaded by Android CI. */
 class FeatureDirectoryUiTest {
     @get:Rule val compose = createEmptyComposeRule()
+    private fun field(tag: String) = compose.onNode(hasSetTextAction() and (hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag))), useUnmergedTree = true)
+    private fun plainText(text: String) = SemanticsMatcher("plain text '$text'") {
+        it.config.getOrNull(SemanticsProperties.Text)?.any { value -> value.text == text } == true
+    }
     private lateinit var server: MockWebServer
     private lateinit var api: ApiClient
     private lateinit var activity: MainActivity
@@ -57,7 +63,7 @@ class FeatureDirectoryUiTest {
                     path.endsWith("/project-connectors/gmail/connection") && request.method == "DELETE" -> { gmailConnected = false; """{"status":"disconnected"}""" }
                     path.endsWith("/project-connectors") -> {
                         val gmail = if (gmailConnected) """{"status":"connected","displayName":"directory@example.com"}""" else "null"
-                        """{"configured":true,"openConnector":{"available":false,"cloud":false},"connectors":[{"id":"gmail","name":"Gmail","description":"Read and manage Gmail","capabilities":["Mail search"],"authType":"oauth","connection":$gmail},{"id":"gitlab","name":"GitLab","description":"Bring repositories into chat","capabilities":["Repositories"],"authType":"api_key","credentialInput":{"fields":[{"key":"apiKey","label":"GitLab token","type":"password","required":true}]},"connection":null}]}"""
+                        """{"configured":true,"openConnector":{"available":false,"cloud":false},"connectors":[{"id":"gmail","name":"Gmail","description":"Read and manage Gmail","capabilities":["Mail search"],"authType":"oauth","connection":$gmail},{"id":"gitlab","name":"GitLab","description":"Bring repositories into chat","capabilities":["Repositories"],"authType":"api_key","credentialInput":{"fields":[{"key":"apiKey","label":"GitLab token","type":"password","required":true}]},"connection":null},{"id":"alpha","name":"Alpha","description":"fixture connector","capabilities":[],"authType":"api_key","connection":null},{"id":"beta","name":"Beta","description":"fixture connector","capabilities":[],"authType":"api_key","connection":null},{"id":"gamma","name":"Gamma","description":"fixture connector","capabilities":[],"authType":"api_key","connection":null},{"id":"delta","name":"Delta","description":"fixture connector","capabilities":[],"authType":"api_key","connection":null}]}"""
                     }
                     path.endsWith("/plugins") -> """{"plugins":[{"id":"legacy-plugin","name":"旧版插件","description":"保留现有插件管理入口","type":"extension","isEnabled":true}]}"""
                     else -> "{}"
@@ -94,10 +100,10 @@ class FeatureDirectoryUiTest {
         compose.onNodeWithText("课程讲义.pdf").assertDoesNotExist()
         compose.onNodeWithText("全部").performClick()
         compose.onNodeWithText("课程讲义.pdf").assertIsDisplayed()
-        compose.onNodeWithTag("feature-search-资料库").performTextInput("课程讲义")
+        field("feature-search-资料库").performTextInput("课程讲义")
         compose.onNodeWithText("课程讲义.pdf").assertIsDisplayed()
         compose.onNodeWithText("研究笔记").assertDoesNotExist()
-        compose.onNodeWithTag("feature-search-资料库").performTextClearance()
+        field("feature-search-资料库").performTextClearance()
         capture("library")
         closeDirectory()
 
@@ -107,37 +113,37 @@ class FeatureDirectoryUiTest {
         compose.onNodeWithText("与你共享").performClick()
         compose.onNodeWithText("共享研究项目").assertIsDisplayed()
         compose.onNodeWithText("我的课程项目").assertDoesNotExist()
-        compose.onNodeWithTag("feature-search-项目").performTextInput("课程")
+        field("feature-search-项目").performTextInput("课程")
         compose.onNodeWithText("共享研究项目").assertDoesNotExist()
-        compose.onNodeWithTag("feature-search-项目").performTextClearance()
+        field("feature-search-项目").performTextClearance()
         capture("projects")
         closeDirectory()
 
         openDirectory("定时任务")
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("每日课程总结").fetchSemanticsNodes().isNotEmpty() }
+        val tasksRendered = runCatching {
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("每日课程总结").fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
+        assertTrue("scheduled-tasks requests: " + requests.map { "${it.method} ${it.requestUrl?.encodedPath}" }.joinToString(", "), tasksRendered)
         compose.onNodeWithText("已暂停").performClick()
         compose.onNodeWithText("暂无已暂停的自动化流程").assertIsDisplayed()
         compose.onNodeWithText("推荐").assertIsDisplayed()
         capture("scheduled")
         compose.onNodeWithText("每日简报").performClick()
-        compose.onAllNodesWithText("新增定时任务").assertCountEquals(2)
-        compose.onNodeWithText("每日简报").assertExists()
-        compose.onNodeWithText("Send me a concise daily briefing", substring = true).assertExists()
-        capture("scheduled-template")
-        pressBack()
-        closeDirectory()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("消息输入框").assertTextContains("请每天早晨根据我提供的目标，提醒我安排当天的计划。")
+        capture("scheduled-template-draft")
 
         openDirectory("插件")
         compose.waitUntil(15_000) { compose.onAllNodesWithText("Gmail").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("热门").assertIsDisplayed()
-        compose.onNodeWithText("已安装").assertIsDisplayed()
-        compose.onNodeWithText("新品推荐").assertIsDisplayed()
-        compose.onNodeWithText("旧版插件").assertIsDisplayed()
-        compose.onNodeWithContentDescription("连接GitLab").assertIsDisplayed()
-        compose.onNodeWithTag("feature-search-插件").performTextInput("GitLab")
-        compose.onNodeWithText("GitLab").assertIsDisplayed()
+        compose.onNodeWithText("热门").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("已安装").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("新品推荐").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("旧版插件").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("连接GitLab").performScrollTo().assertIsDisplayed()
+        field("feature-search-插件").performTextInput("GitLab")
+        compose.onNode(plainText("GitLab"), useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithText("Gmail").assertCountEquals(0)
-        compose.onNodeWithTag("feature-search-插件").performTextClearance()
+        field("feature-search-插件").performTextClearance()
         capture("plugins")
         compose.onAllNodesWithText("Gmail").onFirst().performClick()
         compose.onNodeWithText("已连接").assertIsDisplayed()
@@ -146,9 +152,9 @@ class FeatureDirectoryUiTest {
         compose.waitUntil(15_000) { requests.any { it.method == "DELETE" && it.requestUrl?.encodedPath?.endsWith("/project-connectors/gmail/connection") == true } }
         compose.waitUntil(15_000) { compose.onAllNodesWithText("未连接").fetchSemanticsNodes().isNotEmpty() }
         pressBack()
-        compose.onNodeWithTag("feature-search-插件").assertExists()
-        compose.onNodeWithContentDescription("连接GitLab").performClick()
-        compose.onNodeWithTag("connector-credential-apiKey").performTextInput("fixture-token")
+        field("feature-search-插件").assertExists()
+        compose.onNodeWithContentDescription("连接GitLab").performScrollTo().performClick()
+        field("connector-credential-apiKey").performTextInput("fixture-token")
         compose.onNodeWithText("连接").performClick()
         compose.waitUntil(15_000) { requests.any { it.method == "POST" && it.requestUrl?.encodedPath?.endsWith("/project-connectors/gitlab/connect") == true } }
         val credentialRequest = requests.last { it.method == "POST" && it.requestUrl?.encodedPath?.endsWith("/project-connectors/gitlab/connect") == true }
@@ -173,19 +179,26 @@ class FeatureDirectoryUiTest {
         libraryUnavailable = false
         compose.onNodeWithText("重试").performClick()
         compose.waitUntil(15_000) { compose.onAllNodesWithText("课程讲义.pdf").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("feature-search-资料库").performTextInput("missing")
+        field("feature-search-资料库").performTextInput("missing")
         compose.onNodeWithText("查看全部资料").performClick()
         compose.onNodeWithText("课程讲义.pdf").assertExists()
     }
 
     private fun openDirectory(title: String) {
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText(title).performClick()
+        compose.onNodeWithText("更多").performClick()
+        compose.onNodeWithText(title).performScrollTo().performClick()
     }
 
     private fun closeDirectory() {
-        pressBack()
-        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty() }
+        repeat(3) {
+            pressBack()
+            val closed = runCatching {
+                compose.waitUntil(2_500) { compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty() }
+            }.isSuccess
+            if (closed) return
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun pressBack() {

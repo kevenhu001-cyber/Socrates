@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.Markwon
 import io.noties.markwon.MarkwonConfiguration
+import io.noties.markwon.MarkwonVisitor
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.core.MarkwonTheme
 import io.noties.markwon.ext.latex.JLatexMathPlugin
@@ -66,78 +67,99 @@ private data class PreparedMarkdown(
     val parts: List<PreparedMarkdownPart>,
 )
 
+
+private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markwon, checkpoint: () -> Unit): PreparedMarkdown {
+    val parts = MarkdownFences.parts(version.source)
+    return PreparedMarkdown(version, parts.mapIndexed { index, part ->
+        checkpoint()
+        if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
+        else {
+            val token = MarkdownTables.pipeToken(part.source)
+            val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
+            val blocks = if (preview.markdown.isBlank()) emptyList()
+            else renderMarkdownBlocks(markwon, preview.markdown, token, checkpoint)
+            PreparedMarkdownPart(part, preview.pendingMath, blocks)
+        }
+    })
+}
+
+internal fun createNativeMarkdownMarkwon(context: android.content.Context, density: androidx.compose.ui.unit.Density, textPx: Float): Markwon =
+    Markwon.builder(context)
+        // Registered before JLatexMathPlugin adds its general-purpose $$ processor.
+        .usePlugin(MarkwonInlineParserPlugin.create {
+            it.addInlineProcessor(MarkdownTableMath()).addInlineProcessor(MarkdownProseMath())
+        })
+        .usePlugin(JLatexMathPlugin.create(textPx, textPx * 1.16f) { builder ->
+            builder.inlinesEnabled(true).executorService(mathExecutor)
+        })
+        .usePlugin(MarkdownImagesPlugin.create(context))
+        .usePlugin(TablePlugin.create { theme ->
+            // Unsupported/depth-limited subtrees retain the native span fallback, without zebra fills.
+            theme.tableBorderColor(NativeReadingColors.borderSubtle).tableBorderWidth(1)
+                .tableCellPadding(with(density) { 8.dp.roundToPx() })
+                .tableHeaderRowBackgroundColor(android.graphics.Color.TRANSPARENT)
+                .tableOddRowBackgroundColor(android.graphics.Color.TRANSPARENT)
+                .tableEvenRowBackgroundColor(android.graphics.Color.TRANSPARENT)
+        })
+        .usePlugin(StrikethroughPlugin.create())
+        .usePlugin(TaskListPlugin.create(context))
+        // Web uses marked { breaks: true } for both streaming and settled prose.
+        // Change only SoftLineBreak rendering, not source, AST ownership or code literals.
+        .usePlugin(SoftBreakAddsNewLinePlugin.create())
+        .usePlugin(object : AbstractMarkwonPlugin() {
+            override fun configureConfiguration(builder: MarkwonConfiguration.Builder) {
+                builder.linkResolver { view, link ->
+                    val uri = android.net.Uri.parse(link)
+                    if (uri.scheme?.lowercase() in setOf("http", "https", "mailto")) {
+                        runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                            .onFailure { android.widget.Toast.makeText(view.context, "设备没有可打开此链接的应用。", android.widget.Toast.LENGTH_SHORT).show() }
+                    } else android.widget.Toast.makeText(view.context, "不支持打开此类型的链接。", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+            override fun configureTheme(builder: MarkwonTheme.Builder) {
+                builder.headingTextSizeMultipliers(floatArrayOf(1.30f, 1.22f, 1.12f, 1.06f, 1f, 1f))
+                    .headingBreakHeight(0)
+                    .blockMargin(with(density) { 20.dp.roundToPx() })
+                    .bulletWidth(with(density) { 4.dp.roundToPx() })
+                    .codeTextColor(SocratesDesign.Ink.toArgb())
+                    .codeBackgroundColor(NativeReadingColors.codeSurface)
+                    .linkColor(SocratesDesign.Link.toArgb())
+                    .isLinkUnderlined(false)
+            }
+            override fun configureVisitor(builder: MarkwonVisitor.Builder) {
+                // Markwon's stock inline-code visitor inserts two NBSPs into the selectable text
+                // to fake CSS padding. Web padding is visual-only, so keep the text faithful.
+                builder.on(org.commonmark.node.Code::class.java) { visitor, code ->
+                    val start = visitor.length()
+                    visitor.builder().append(code.literal)
+                    visitor.setSpansForNodeOptional(code, start)
+                }
+            }
+        }).build()
+
 /** Native TextView spans, not a WebView. No HTML or JavaScript execution; bounded public HTTPS/data images only. */
 @Composable
 fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false, onPrompt: (String) -> Unit = {}) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
-    val markwon = remember(context, textPx, NativeReadingColors.textPrimary, NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link) {
-        Markwon.builder(context)
-            // Registered before JLatexMathPlugin adds its general-purpose $$ processor.
-            .usePlugin(MarkwonInlineParserPlugin.create {
-                it.addInlineProcessor(MarkdownTableMath()).addInlineProcessor(MarkdownProseMath())
-            })
-            .usePlugin(JLatexMathPlugin.create(textPx, textPx * 1.16f) { builder ->
-                builder.inlinesEnabled(true).executorService(mathExecutor)
-            })
-            .usePlugin(MarkdownImagesPlugin.create(context))
-            .usePlugin(TablePlugin.create { theme ->
-                // Unsupported/depth-limited subtrees retain the native span fallback, without zebra fills.
-                theme.tableBorderColor(NativeReadingColors.borderSubtle).tableBorderWidth(1)
-                    .tableCellPadding(with(density) { 8.dp.roundToPx() })
-                    .tableHeaderRowBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    .tableOddRowBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    .tableEvenRowBackgroundColor(android.graphics.Color.TRANSPARENT)
-            })
-            .usePlugin(StrikethroughPlugin.create())
-            .usePlugin(TaskListPlugin.create(context))
-            // Web uses marked { breaks: true } for both streaming and settled prose.
-            // Change only SoftLineBreak rendering, not source, AST ownership or code literals.
-            .usePlugin(SoftBreakAddsNewLinePlugin.create())
-            .usePlugin(object : AbstractMarkwonPlugin() {
-                override fun configureConfiguration(builder: MarkwonConfiguration.Builder) {
-                    builder.linkResolver { view, link ->
-                        val uri = android.net.Uri.parse(link)
-                        if (uri.scheme?.lowercase() in setOf("http", "https", "mailto")) {
-                            runCatching { view.context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
-                                .onFailure { android.widget.Toast.makeText(view.context, "设备没有可打开此链接的应用。", android.widget.Toast.LENGTH_SHORT).show() }
-                        } else android.widget.Toast.makeText(view.context, "不支持打开此类型的链接。", android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
-                override fun configureTheme(builder: MarkwonTheme.Builder) {
-                    builder.headingTextSizeMultipliers(floatArrayOf(1.30f, 1.22f, 1.12f, 1.06f, 1f, 1f))
-                        .headingBreakHeight(0)
-                        .blockMargin(with(density) { 20.dp.roundToPx() })
-                        .bulletWidth(with(density) { 4.dp.roundToPx() })
-                        .codeTextColor(SocratesDesign.Ink.toArgb())
-                        .codeBackgroundColor(NativeReadingColors.codeSurface)
-                        .linkColor(SocratesDesign.Link.toArgb())
-                        .isLinkUnderlined(false)
-                }
-            }).build()
+    val markwon = remember(context, density, textPx, NativeReadingColors.textPrimary, NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link) {
+        createNativeMarkdownMarkwon(context, density, textPx)
     }
     var queued by remember(markwon) { mutableStateOf(MarkdownRenderRevision(text, streaming)) }
     val current = queued.next(text, streaming)
     SideEffect { if (current != queued) queued = current }
-    var painted by remember(markwon) { mutableStateOf<PreparedMarkdown?>(null) }
+    var painted by remember(markwon) {
+        // Small first frames are cheap enough to render synchronously; this avoids a blank
+        // bubble or a missing pending-formula status before the background pipeline runs.
+        mutableStateOf(if (text.length <= 4096) prepareMarkdownFrame(MarkdownRenderRevision(text, streaming), markwon) {} else null)
+    }
     LaunchedEffect(markwon, current.lineage) {
         // Conflate instead of cancelling every append. Large streams still get a complete frame.
         snapshotFlow { queued }.conflate().collect { version ->
             if (version.lineage != current.lineage) return@collect
             val rendered = withContext(Dispatchers.Default) {
-                val parts = MarkdownFences.parts(version.source)
-                PreparedMarkdown(version, parts.mapIndexed { index, part ->
-                    ensureActive()
-                    if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
-                    else {
-                        val token = MarkdownTables.pipeToken(part.source)
-                        val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
-                        val blocks = if (preview.markdown.isBlank()) emptyList()
-                        else renderMarkdownBlocks(markwon, preview.markdown, token) { ensureActive() }
-                        PreparedMarkdownPart(part, preview.pendingMath, blocks)
-                    }
-                })
+                prepareMarkdownFrame(version, markwon) { ensureActive() }
             }
             if (queued.accepts(rendered.revision)) painted = rendered
         }
