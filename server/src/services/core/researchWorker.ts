@@ -81,7 +81,7 @@ async function providerPorts(job: ResearchJob): Promise<Omit<ResearchPorts, 'che
           'content' in page &&
           typeof page.content === 'string' &&
           page.content.trim()
-          ? { ...source, content: page.content.slice(0, 4000) }
+          ? { ...source, content: page.content.slice(0, 4000), read: true }
           : source;
       });
     },

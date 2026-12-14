@@ -15,10 +15,18 @@
   font: .8125rem/1.55 var(--sc-font-mono, monospace);
   white-space: pre;
 }
-:global([data-mantine-color-scheme='dark']) .frame { --sc-code: var(--sc-float); }
+:global([data-mantine-color-scheme='dark']) .frame { --sc-code: var(--sc-group); }
 .syntax :global(:is(.hljs-keyword, .hljs-doctag, .hljs-formula)) { color: var(--sc-code-keyword); }
 .syntax :global(:is(.hljs-string, .hljs-regexp, .hljs-addition)) { color: var(--sc-code-string); }
 .syntax :global(:is(.hljs-number, .hljs-literal, .hljs-type, .hljs-built_in)) { color: var(--sc-code-number); }
 .syntax :global(:is(.hljs-title, .hljs-name, .hljs-section)) { color: var(--sc-code-title); }
 .syntax :global(:is(.hljs-variable, .hljs-params)) { color: var(--sc-code-variable, var(--sc-code-keyword)); }
 .syntax :global(:is(.hljs-comment, .hljs-meta)) { color: var(--sc-dimmed); }
+
+.preview.preview, .previewHeader.previewHeader { background: var(--sc-canvas); }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .previewClose.previewClose {
+    min-inline-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+}
