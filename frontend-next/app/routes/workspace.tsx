@@ -135,7 +135,7 @@ function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHead
     </ButtonLink>;
   }
   if (pending) return null;
-  return <ButtonLink as={Link} to={signIn} color="primary" size="sm">
+  return <ButtonLink as={Link} to={signIn} color="primary" size="md" className={styles.mobileSignIn}>
     {t({ en: 'Sign in', zh: '登录' })}
   </ButtonLink>;
 }

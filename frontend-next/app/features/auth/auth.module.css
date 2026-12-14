@@ -8,7 +8,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem;
+  gap: var(--sc-space-3);
+  flex-wrap: wrap;
   margin: max(1.5rem, env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
 .switcher { display: flex; align-items: center; }
@@ -40,8 +41,40 @@
   font-weight: var(--sc-weight-bold);
   letter-spacing: 0;
 }
-.form :is(input, button[type='submit']) { min-height: 48px; }
-.form input { background: transparent; }
+.signInAction.signInAction { min-block-size: max(3rem, var(--sc-control-touch)); }
+.signInAction.signInAction { padding-inline: var(--sc-space-4); }
+.signInAction :global(.mantine-Button-label) { white-space: normal; }
+.githubMark {
+  display: block;
+  inline-size: 1em;
+  block-size: 1em;
+  flex-shrink: 0;
+  background: currentColor;
+  mask: url('../plugins/github.svg') center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .githubMark { forced-color-adjust: none; background: ButtonText; }
+}
+/* Paint the input shell, not the editable child inside PasswordInput. */
+.credentials :is(:global(.mantine-TextInput-input), :global(.mantine-PasswordInput-input)) {
+  min-block-size: max(3rem, var(--sc-control-touch));
+  background: var(--sc-canvas);
+  border-color: var(--sc-line-strong);
+}
+.credentials :is(:global(.mantine-TextInput-input), :global(.mantine-PasswordInput-input)):focus-within {
+  border-color: var(--sc-focus);
+}
+.signInAction.signInAction[data-variant='default'] {
+  background: var(--sc-canvas);
+  border: 1px solid var(--sc-line-strong);
+  color: var(--sc-text);
+}
+.signInAction.signInAction[data-variant='default']:hover { background: var(--sc-hover); }
+.signInAction.signInAction[type='submit']:not(:disabled) {
+  background: var(--sc-brand-fill);
+  color: var(--sc-on-action);
+}
+.signInAction.signInAction[type='submit']:not(:disabled):hover { background: var(--sc-brand-hover); }
 .form :is(a, button)[data-auth-link] {
   display: inline-flex;
   align-items: center;

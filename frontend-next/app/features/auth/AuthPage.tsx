@@ -14,7 +14,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { BrandMark } from '../../ui/BrandMark';
-import { ExternalLinkIcon } from '../../ui/icons';
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 
@@ -245,7 +244,7 @@ export default function AuthPage() {
         )}
       </header>
       <main className={styles.form}>
-        <Stack gap="md">
+        <Stack gap="lg">
           {verifyToken ? (
             <>
               <Title order={1} className={styles.title}>
@@ -272,7 +271,7 @@ export default function AuthPage() {
                 </Alert>
               )}
               {notice && <Alert role="status">{notice}</Alert>}
-              <form onSubmit={submit}>
+              <form onSubmit={submit} className={styles.credentials}>
                 <Stack>
                   {mode !== 'reset' && <TextInput size="md" name="email" label={t({ en: 'Email', zh: '邮箱' })} type="email" required autoComplete="email" />}
                   {(mode === 'password' || mode === 'register' || mode === 'reset') && (
@@ -292,13 +291,14 @@ export default function AuthPage() {
                       }}>{t({ en: 'Send code', zh: '发送验证码' })}</Button>
                     </Group>
                   )}
-                  <Button radius="xl" type="submit" loading={action.isPending}>{headings[mode]}</Button>
+                  <Button radius="xl" className={styles.signInAction} type="submit" loading={action.isPending}>{headings[mode]}</Button>
                 </Stack>
               </form>
               {mode === 'password' && (
                 <Stack gap="sm">
                   <Divider label={t({ en: 'or', zh: '或' })} labelPosition="center" />
-                  <Button component="a" href={githubStart} size="md" radius="xl" variant="default" leftSection={<ExternalLinkIcon size={16} />}>
+                  <Button component="a" href={githubStart} size="md" radius="xl" variant="default"
+                    className={styles.signInAction} leftSection={<span className={styles.githubMark} aria-hidden="true" />}>
                     {t({ en: 'Continue with GitHub', zh: '使用 GitHub 继续' })}
                   </Button>
                   {clerkPublishableKey && (
@@ -306,7 +306,8 @@ export default function AuthPage() {
                       <ClerkSignInOption publishableKey={clerkPublishableKey} redirectTo={oauthReturn} />
                     </Suspense>
                   )}
-                  <Button type="button" size="md" radius="xl" variant="default" onClick={() => changeMode('code')}>{headings.code}</Button>
+                  <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
+                    onClick={() => changeMode('code')}>{headings.code}</Button>
                   <Group justify="center" gap={6}>
                     <Text size="sm" c="dimmed">{t({ en: "Don't have an account?", zh: '还没有账户？' })}</Text>
                     <Anchor component="button" data-auth-link type="button" onClick={() => changeMode('register')}>{headings.register}</Anchor>
