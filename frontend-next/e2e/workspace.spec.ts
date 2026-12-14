@@ -2506,6 +2506,45 @@ test('shared appearance and chat controls follow the reference across desktop an
   expect(errors).toEqual([]);
 });
 
+test('stopped research keeps collected links available on demand after reload', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  let fetches = 0;
+  let firstLoadFails = true;
+  const job = {
+    id: 'stopped-research', sessionId: richId, status: 'cancelled', query: 'Interrupted evidence review',
+    plan: ['Search sources'], searched: 1, sourceCount: 0, eventSequence: 3, error: null,
+  };
+  await page.route('**/api/v2/research-jobs?sessionId=*', (route) =>
+    route.fulfill({ json: { jobs: [job] } }));
+  await page.route('**/api/v2/research-jobs/stopped-research/sources', (route) => {
+    fetches += 1;
+    if (firstLoadFails) {
+      firstLoadFails = false;
+      return route.fulfill({ status: 503, json: { error: 'Temporarily unavailable' } });
+    }
+    return route.fulfill({ json: { sources: [
+      { url: 'https://example.com/found', title: 'Found article', status: 'found' },
+      { url: 'https://example.com/read', title: 'Read article', status: 'read' },
+    ] } });
+  });
+  await page.goto(`/chat/${richId}`);
+  const disclosure = page.getByRole('button', { name: 'Sources collected' });
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(fetches).toBe(0);
+  await disclosure.click();
+  await expect(page.getByText('Could not load sources.')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry loading sources' }).click();
+  await expect(page.getByRole('link', { name: 'Found article' })).toHaveAttribute('href', 'https://example.com/found');
+  await expect(page.getByText('Page read', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  expect(fetches).toBe(2);
+  await disclosure.click();
+  await expect(page.getByRole('link', { name: 'Read article' })).toBeVisible();
+  expect(fetches).toBe(3);
+});
+
 test('science answer renders formulas, isolated SVG and linked controls inline', async ({ page }, testInfo) => {
   test.setTimeout(90000);
   const { errors } = await fixture(page);

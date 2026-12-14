@@ -451,6 +451,11 @@ export interface ResearchJob {
   updatedAt: string;
   completedAt: string | null;
 }
+export interface ResearchSourceLink {
+  url: string;
+  title: string;
+  status: 'found' | 'read';
+}
 export interface ResearchJobRefineRequest {
   instruction: string;
 }
