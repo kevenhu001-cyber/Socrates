@@ -58,7 +58,9 @@ The favicon and logo use the existing repository assets.
 
 The authoritative production contract is [DESIGN.md](../DESIGN.md) and [AGENTS.md](AGENTS.md).
 Use the [component registry](design/COMPONENTS.md), `npm run lint:design`, and the isolated
-Storybook catalog (`npm run storybook`) when developing reusable UI.
+Storybook catalog (`npm run storybook`) when developing reusable UI. Font sizes, weights and
+line heights use the `--sc-font-size-*`/`--sc-weight-*`/`--sc-leading-*` roles and spacing uses
+the rem `--sc-space-*` rungs — px literals only for hairlines and control geometry.
 
 Use the public [ChatGPT web interface](https://chatgpt.com/) as a composition reference and
 [OpenAI's public UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)
@@ -96,8 +98,9 @@ measurements of ChatGPT's internal implementation.
 
 Interface glyphs come from `app/ui/icons.tsx`: prefer Apps SDK UI paths and share them
 between the shell, composer, settings and directories. The SVG is decorative; put the
-localized name on the control. Use 16px for menu actions and inline indicators, 18-20px
-for controls, and 24px for empty-state glyphs. `IconButton` uses 32/36px targets on desktop
+localized name on the control. Use 16px for single-line menu items and message action
+glyphs, 20px for two-line rich menu rows and sidebar/rail rows, 18px for header controls,
+and 24px for empty-state glyphs. `IconButton` uses 32/36px targets on desktop
 and 44px on mobile or coarse pointers, independent of the glyph. Keep provider and connector
 brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
 scale on both axes and scope SVG references such as arrow markers to the figure.

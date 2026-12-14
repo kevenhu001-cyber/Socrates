@@ -23,7 +23,7 @@ svg.lucide {
   padding: 0.75rem 1rem;
   border-radius: var(--sc-radius-pill);
   color: var(--sc-text);
-  font-size: 0.875rem;
+  font-size: var(--sc-font-size-md);
   animation: sc-boot-reload 0s 12s backwards;
 }
 @keyframes sc-boot-reload { from { visibility: hidden; } }
@@ -204,7 +204,7 @@ samp {
   border-radius: var(--sc-radius-dialog);
   background: var(--sc-dialog);
   box-shadow: var(--sc-shadow-float);
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
   animation: cookie-consent-in var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
@@ -213,13 +213,13 @@ samp {
 }
 
 .cookieConsent > strong {
-  font-size: .9375rem;
+  font-size: var(--sc-font-size-ui);
   font-weight: var(--sc-weight-medium);
 }
 
 .cookieConsent p {
   margin: 0;
-  font-size: .8125rem;
+  font-size: var(--sc-font-size-sm);
   line-height: 1.55;
 }
 
@@ -272,7 +272,7 @@ samp {
   border-radius: 1rem;
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
-  font-size: 0.9375rem;
+  font-size: var(--sc-font-size-ui);
   line-height: 1.75;
   overflow-wrap: break-word;
 }
@@ -292,10 +292,10 @@ samp {
   margin-top: 0;
 }
 
-.docx-body h1 { font-size: 1.25rem; font-weight: 600; }
-.docx-body h2 { font-size: 1rem; font-weight: 600; }
-.docx-body h3 { font-size: 0.875rem; font-weight: 600; }
-.docx-body h4 { font-size: 0.875rem; font-weight: 500; }
+.docx-body h1 { font-size: var(--sc-font-size-xl); font-weight: var(--sc-weight-bold); }
+.docx-body h2 { font-size: var(--sc-font-size-base); font-weight: var(--sc-weight-bold); }
+.docx-body h3 { font-size: var(--sc-font-size-md); font-weight: var(--sc-weight-bold); }
+.docx-body h4 { font-size: var(--sc-font-size-md); font-weight: var(--sc-weight-medium); }
 
 .docx-body p {
   margin: 0 0 0.5rem;
@@ -409,7 +409,7 @@ samp {
   border-radius: 0.625rem;
   background: transparent;
   color: var(--sc-dimmed, var(--mantine-color-dimmed));
-  font-size: 0.75rem;
+  font-size: var(--sc-font-size-xs);
   cursor: pointer;
 }
 
@@ -429,7 +429,7 @@ samp {
   border-collapse: collapse;
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
-  font-size: 0.75rem;
+  font-size: var(--sc-font-size-xs);
 }
 
 .xlsx-table th,
@@ -447,7 +447,7 @@ samp {
   position: sticky;
   top: 0;
   background: var(--sc-soft, var(--mantine-color-gray-1));
-  font-weight: 500;
+  font-weight: var(--sc-weight-medium);
 }
 
 /* Chat chrome is a short gradient sheet: the top stays opaque enough for

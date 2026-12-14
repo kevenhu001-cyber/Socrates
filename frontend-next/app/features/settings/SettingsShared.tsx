@@ -66,7 +66,8 @@ export function PreferenceSelect<T extends string>({ id, label, value, options, 
   return (
     <Select id={id} value={value} options={options} onChange={(option) => onChange(option.value)}
       TriggerView={(option) => <><span className={styles.srOnly}>{label}: </span>{option.label}</>}
-      variant="ghost" dropdownIconType="chevronDown" size="md" align="end" />
+      variant="ghost" pill block={false} dropdownIconType="chevronDown" size="md" align="end"
+      listWidth={152} listMinWidth={0} listMaxWidth={192} optionClassName={styles.preferenceOption} />
   );
 }
 

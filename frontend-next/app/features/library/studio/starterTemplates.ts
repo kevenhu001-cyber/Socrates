@@ -30,8 +30,15 @@ export function studioTemplates(t: Translate): StudioTemplate[] {
 
   return [
     {
+      id: 'word',
+      title: copy('Word 文档', 'Word document'),
+      description: copy('设置段落样式，插入表格并导出 DOCX', 'Format text, insert tables and export DOCX'),
+      create: () => ({ kind: 'writing', format: 'word', title: copy('未命名文档', 'Untitled document'),
+        body: '', content: { type: 'doc', content: [{ type: 'paragraph' }] } }),
+    },
+    {
       id: 'writing',
-      title: copy('空白文稿', 'Blank document'),
+      title: copy('Markdown 笔记', 'Markdown note'),
       description: copy('从零起草，选中段落改写', 'Start writing and revise selected passages'),
       create: () => ({ kind: 'writing', title: copy('未命名文稿', 'Untitled document'), body: '' }),
     },

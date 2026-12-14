@@ -22,5 +22,5 @@
 .file:focus-visible { outline: 2px solid var(--sc-faint); outline-offset: -2px; }
 .file > svg { flex: none; color: var(--sc-dimmed); }
 .metadata { display: grid; min-width: 0; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
-.details { color: var(--sc-dimmed); font-size: .75rem; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sc-font-size-md); }
+.details { color: var(--sc-dimmed); font-size: var(--sc-font-size-xs); }

@@ -158,10 +158,9 @@ async function fixture(page: Page, holdResponse?: Promise<void>, streamSessionId
 
 async function chooseMediumEffort(page: Page) {
   await page.getByRole('button', { name: /Reasoning effort:/ }).click();
-  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
-  await slider.press('End');
-  await slider.press('ArrowLeft');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  const medium = page.getByRole('button', { name: 'Medium', exact: true });
+  await medium.click();
+  await expect(medium).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
 }
 
@@ -176,7 +175,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   ] } }));
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What would you like to learn, Student?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind, Student?');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
@@ -216,7 +215,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   expect(await editor.evaluate((node) => node.isConnected)).toBe(true);
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
-  await page.getByText('Thoughts', { exact: true }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
@@ -841,7 +839,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
     id: richId, title: '理解导数', messages: [
       { id: 'glass-user', role: 'user', rawText: '什么是导数？', createdAt: '2026-12-12T08:00:00.000Z' },
-      { id: 'glass-assistant', role: 'assistant', rawText: richText, reasoningContent: '先用变化率解释，再给一个简单例子。', createdAt: '2026-12-12T08:00:02.000Z', toolCalls: [
+      { id: 'glass-assistant', role: 'assistant', rawText: richText, summary: '先用变化率解释，再给一个简单例子。', createdAt: '2026-12-12T08:00:02.000Z', toolCalls: [
         { id: 'lookup', name: 'web_search', input: { query: '导数' }, results: [
           { url: 'https://example.org/a', title: '定义' },
           { url: 'https://example.org/b', title: '例题' },
@@ -855,15 +853,14 @@ test('chat glass and settled actions stay aligned through quick changes', async 
 
   const assistant = page.locator('[data-author="assistant"]').last();
   const viewport = page.locator('[data-chat-viewport]');
-  const reasoning = assistant.locator('details').first();
-  await expect(reasoning).not.toHaveAttribute('open');
-  const searchSummary = page.getByText('Searched 2 sites', { exact: true });
+  await expect(assistant.getByRole('button', { name: /Show earlier activity/ })).toBeVisible();
+  await expect(assistant.getByText('Thoughts', { exact: true })).toBeHidden();
+  const searchSummary = assistant.getByRole('button', { name: /Searched 2 sites/ });
   await expect(searchSummary).toBeVisible();
-  const searchDetails = searchSummary.locator('xpath=ancestor::details[1]');
   await searchSummary.click();
-  await expect(searchDetails).toHaveAttribute('open', '');
+  await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
   for (let index = 0; index < 4; index += 1) await searchSummary.click();
-  await expect(searchDetails).toHaveAttribute('open', '');
+  await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
   const firstSource = page.getByRole('link', { name: /定义 — example\.org/ });
   await expect(firstSource).toBeVisible();
   await expect(firstSource).toHaveCSS('height', '44px');
@@ -958,7 +955,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await expect(page.getByText('Searched 2 sites', { exact: true })).toBeVisible();
   await expect(page.getByText('Bash', { exact: true })).toBeVisible();
-  await expect(assistant.locator('summary svg').first()).toHaveCSS('transition-duration', '0s');
+  await expect(searchSummary.locator('svg').last()).toHaveCSS('transition-duration', '0s');
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath('chat-glass-phone-reduced-motion.png'), animations: 'disabled' });
@@ -1040,27 +1037,107 @@ test('searches and opens a conversation by keyboard', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('mode transitions preserve drafts and restore composer geometry', async ({ page }) => {
+  const { errors } = await fixture(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const input = page.getByRole('textbox', { name: 'Ask anything' });
+    await input.fill('Draft');
+    const form = page.locator('[data-composer-root]');
+    const initial = await form.boundingBox();
+    for (const name of ['Tutor', 'Chat']) {
+      const option = page.getByRole('radio', { name, exact: true });
+      await option.click();
+      await expect(option).toBeChecked();
+      if (name === 'Tutor') {
+        await expect.poll(() => page.evaluate(() => document.getAnimations().some((animation) =>
+          (animation.effect as KeyframeEffect)?.pseudoElement === '::view-transition-group(chat-field)'))).toBe(true);
+      }
+      await expect(page.locator('html')).not.toHaveAttribute('data-chat-motion');
+      // Inspect the live nodes after the transition layer has gone away.
+      // Waiting for visibility alone would miss a second fade from opacity 0.
+      const replay = await page.locator('h1, [data-composer-root]').evaluateAll((nodes) =>
+        nodes.flatMap((node) => node.getAnimations({ subtree: true })
+          .filter((animation) => animation instanceof CSSAnimation && animation.playState === 'running')
+          .map((animation) => (animation as CSSAnimation).animationName)));
+      expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
+      await expect(input).toHaveValue('Draft');
+      if (width > 768) await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible({ visible: name === 'Tutor' });
+    }
+    await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ page }, testInfo) => {
+  await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-web-preferences', JSON.stringify({ state: { language: 'zh' }, version: 0 }));
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
+  for (const width of [400, 1440]) {
+    await page.setViewportSize({ width, height: 788 });
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(page.getByRole('heading', { name: '我们从哪里开始？' })).toBeVisible();
+      const thread = page.locator('[data-chat-viewport]').locator('..');
+      if (colorScheme === 'dark') {
+        await expect(thread).toHaveCSS('background-color', width === 400 ? 'rgb(13, 13, 13)' : 'rgb(18, 18, 18)');
+      } else {
+        await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
+      }
+      await page.screenshot({ path: testInfo.outputPath(`home-${width}-${colorScheme}.png`), animations: 'disabled' });
+    }
+  }
+});
+
+test('desktop model picker opens below the composer', async ({ page }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    const trigger = page.getByRole('button', { name: /Reasoning effort:/ });
+    await trigger.click();
+    const panel = page.locator('[data-composer-popup]').filter({ has: page.getByRole('switch', { name: 'Fast response' }) });
+    await expect(panel).toHaveCSS('opacity', '1');
+    await expect(panel).toBeInViewport();
+    const composer = await page.locator('[data-composer-root]').boundingBox();
+    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(composer!.y + composer!.height);
+    await page.screenshot({ path: testInfo.outputPath(`desktop-${colorScheme}.png`), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+  expect(errors).toEqual([]);
+});
+
 test('mobile reasoning and model picker uses the configured models', async ({ page }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   await page.setViewportSize({ width: 390, height: 769 });
   await page.emulateMedia({ colorScheme: 'dark' });
   const { errors } = await fixture(page);
   await page.route('**/api/v2/api-keys', (route) => route.fulfill({
     json: { providers: [{ id: 'test-provider', label: 'Study model', model: 'study-v1', hasKey: true }] },
   }));
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
-  /* The settings trigger only mounts once the composer is expanded. */
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await page.screenshot({ path: testInfo.outputPath('mobile-light.png'), animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
   await trigger.click();
-  const slider = page.getByRole('slider');
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Instant');
-  await slider.press('ArrowRight');
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
-  await page.screenshot({ path: testInfo.outputPath('mobile-reasoning.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Model selection' }).click();
-  const fast = page.getByRole('radio', { name: 'Fast' });
+  await page.getByRole('button', { name: 'Instant', exact: true }).press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Low', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Medium', exact: true }).click();
+  const fast = page.getByRole('switch', { name: 'Fast response' });
   await expect(fast).toBeVisible();
   await fast.click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
@@ -1068,17 +1145,17 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(study).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
   await study.click();
+  await expect(fast).toBeHidden();
   const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Medium' });
   await expect(mediumTrigger).toBeFocused();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
-  await page.getByRole('button', { name: 'Model selection' }).click();
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(page.getByRole('slider')).toBeHidden();
+  await expect(fast).toBeHidden();
   expect(errors).toEqual([]);
 });
 
@@ -2239,11 +2316,12 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
-  const runRow = page.locator('details').filter({ hasText: 'Run code' });
-  await expect(runRow).toHaveJSProperty('open', false);
+  const runToggle = page.getByRole('button', { name: /Run code/ });
+  await expect(runToggle).toHaveAttribute('aria-expanded', 'false');
+  const runRow = page.locator('[data-slot="trace-collapsible"]').filter({ has: runToggle });
   const files = page.getByRole('region', { name: 'Execution files' });
   await expect(files).toBeVisible();
-  await runRow.locator('summary').click();
+  await runToggle.click();
   await expect(runRow.locator('pre').filter({ hasText: 'print(1)' })).toBeVisible();
   await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText('One warning');
   await expect(files).toContainText('report.html');
@@ -2370,14 +2448,17 @@ test('shared appearance and chat controls follow the reference across desktop an
 
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await tools.click();
-  await page.getByRole('menuitem', { name: 'Deep Research' }).click();
+  await page.getByRole('menuitem', { name: 'Deep research' }).click();
   const researchDialog = page.getByRole('dialog', { name: 'Deep research' });
   await researchDialog.getByRole('textbox', { name: 'Research goal' }).fill('How should I learn calculus?');
   await researchDialog.getByRole('button', { name: 'Start research' }).click();
   await expect(researchDialog).toBeHidden();
   const researchTimeline = page.locator('[data-research-timeline]');
   await expect(researchTimeline.getByText('Researching')).toBeVisible();
-  await expect(researchTimeline.getByText('Review prerequisites', { exact: false })).toBeVisible();
+  const plan = researchTimeline.getByText('Review prerequisites', { exact: false });
+  await expect(plan).toBeHidden();
+  await researchTimeline.getByRole('button', { name: /How should I learn calculus/ }).click();
+  await expect(plan).toBeVisible();
 
   const accountMenu = page.getByRole('button', { name: 'Account and preferences' });
   await accountMenu.click();

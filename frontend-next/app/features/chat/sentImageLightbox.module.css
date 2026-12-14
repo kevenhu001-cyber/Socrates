@@ -35,7 +35,7 @@
   background: var(--image-layer);
   color: inherit;
   font: inherit;
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
   font-weight: var(--sc-weight-medium);
   text-decoration: none;
   white-space: nowrap;
@@ -62,7 +62,7 @@ button.pill { cursor: pointer; }
   min-height: var(--image-control);
   border-radius: 9px;
   color: inherit;
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
 }
 .menu :global(.mantine-Menu-item[data-hovered]), .menu [data-current] { background-color: var(--image-hover); }
 .menu :global(.mantine-Menu-itemLabel) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -107,7 +107,7 @@ button.pill { cursor: pointer; }
 
 .status, .progress {
   color: #d0d0d0;
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
   text-align: center;
 }
 .status { display: grid; min-height: 100%; padding: 1rem; place-content: center; justify-items: center; gap: .875rem; }
@@ -127,7 +127,7 @@ button.pill { cursor: pointer; }
   padding: .2rem .65rem;
   border-radius: var(--sc-radius-pill);
   background: var(--image-layer);
-  font-size: .75rem;
+  font-size: var(--sc-font-size-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }

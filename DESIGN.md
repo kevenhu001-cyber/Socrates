@@ -77,6 +77,12 @@ choice, approved fallbacks stay in that file. Provider marks and data/educationa
   do not flip with appearance. Syntax and file-type accents remain scheme-aware.
   Default-dark mobile drawer, editor and attachment roles remain scoped to their
   original consumers; do not reuse these as a general palette.
+- Type and spacing: font sizes use the `--sc-font-size-*` ladder (2xs–2xl, with
+  `--sc-font-size-body` for transcript prose), line heights use `--sc-leading-*`
+  (tight/snug/normal/prose), and weights use `--sc-weight-regular|medium|bold|strong`.
+  Gaps, padding and margins use the rem `--sc-space-*` rungs; px stays for
+  hairlines and control geometry. Function-based fluid sizes (calc/clamp) are
+  geometry, not ladder rungs.
 - Historical occurrences and remaining review items are recorded in
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply

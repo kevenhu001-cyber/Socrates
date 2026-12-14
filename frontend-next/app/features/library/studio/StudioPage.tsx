@@ -1,4 +1,4 @@
-import { Alert, Center, Loader, Modal, Skeleton } from '@mantine/core';
+import { Alert, Center, Loader, Menu, Modal, Skeleton } from '@mantine/core';
 import { useHotkeys } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -6,14 +6,16 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router';
 import { useLanguage } from '../../../lib/language';
 import { warmRoute } from '../../../lib/routeWarmup';
-import { ArrowLeftIcon, ChatIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
+
+import { ArrowLeftIcon, ChatIcon, CheckCircleIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
 import { LIBRARY_QUERY_KEY } from '../api';
 import { parseStudioArtifact, readStudioArtifact, saveStudioDocument } from './studioApi';
 import type { StudioDocument } from './studioTypes';
 import styles from './studio.module.css';
 
 const ChecklistEditor = lazy(() => import('./ChecklistEditor'));
-const WritingEditor = lazy(() => import('./WritingEditor'));
+const WordEditor = lazy(() => import('./WordEditor'));
+const MarkdownEditor = lazy(() => import('./MarkdownEditor'));
 const SlidesEditor = lazy(() => import('./SlidesEditor'));
 const studioKey = (id: string) => ['studio', id] as const;
 
@@ -38,7 +40,12 @@ function promptFor(doc: StudioDocument, t: ReturnType<typeof useLanguage>) {
       zh: '帮我完善这份清单。保留已勾选的事项，不要编造任务或截止日期；缺少上下文时先问我。\n\n',
     }) + doc.title + '\n\n' + text;
   }
-  const text = doc.slides.map((slide, index) => (index + 1) + '. ' + slide.title + '\n' + slide.body).join('\n\n');
+  const text = doc.slides.map((slide, index) => {
+    const body = slide.elements
+      ? slide.elements.flatMap(element => element.kind === 'text' && element.text.trim() ? [element.text] : []).join('\n')
+      : [slide.title, slide.body].filter(Boolean).join('\n');
+    return (index + 1) + '. ' + body;
+  }).join('\n\n');
   return t({
     en: 'Help me improve the structure and wording of this slide deck. Suggest specific edits without inventing facts.\n\n',
     zh: '帮我优化这套幻灯片的结构与表达，给出具体修改建议，不要编造事实。\n\n',
@@ -84,7 +91,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
     if (dirty && !isPending) mutate(draft);
   }]], []);
 
-  const fileType = draft.kind === 'slides' ? 'PPTX' : 'Markdown';
+  const fileType = draft.kind === 'writing' && draft.format === 'word' ? 'DOCX' : 'Markdown';
   const title = draft.title.trim() || t({ en: 'Untitled', zh: '未命名' });
   const status = isError ? t({ en: 'Not saved', zh: '尚未保存' })
     : isPending ? t({ en: 'Saving…', zh: '正在保存…' })
@@ -92,13 +99,12 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
         : t({ en: 'Saved', zh: '已保存' });
 
   return <section className={styles.studio} data-studio-kind={draft.kind}>
-    <header className={styles.topbar}>
+    {draft.kind !== 'slides' && <header className={styles.topbar}>
       <Link to="/library" className={styles.back} aria-label={t({ en: 'Back to library', zh: '返回资料空间' })}>
         <ArrowLeftIcon size={18} />
       </Link>
       <span className={styles.fileTitle} title={title}><FileTextIcon size={17} />
-        {draft.kind !== 'checklist' ? <input type="text" aria-label={draft.kind === 'writing'
-          ? t({ en: 'Document name', zh: '文稿名称' }) : t({ en: 'Presentation name', zh: '演示文稿名称' })}
+        {draft.kind !== 'checklist' ? <input type="text" aria-label={t({ en: 'Document name', zh: '文稿名称' })}
           maxLength={255} value={draft.title}
           onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
           : <strong>{title}</strong>}
@@ -117,7 +123,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
         <Button size="sm" color="primary" pill loading={isPending}
           disabled={!dirty} onClick={() => mutate(draft)}>{t({ en: 'Save', zh: '保存' })}</Button>
       </div>
-    </header>
+    </header>}
 
     {(save.error || exportFile.error) && <Alert className={styles.notice} color="red" role="alert">
       {errorMessage(save.error || exportFile.error, t)}
@@ -126,8 +132,37 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
     <div className={styles.surface}>
       <Suspense fallback={<div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton height={180} /></div>}>
         {draft.kind === 'checklist' ? <ChecklistEditor value={draft} onChange={setDraft} />
-          : draft.kind === 'writing' ? <WritingEditor value={draft} onChange={setDraft} />
-            : <SlidesEditor value={draft} onChange={setDraft} />}
+          : draft.kind === 'writing' && draft.format === 'word' ? <WordEditor value={draft} onChange={setDraft} />
+          : draft.kind === 'writing' ? <MarkdownEditor value={draft} onChange={setDraft} />
+            : <SlidesEditor value={draft} onChange={setDraft}
+              documentControls={<div className={styles.deckDocument}>
+                <Link to="/library" className={`${styles.back} ${styles.deckBack}`} aria-label={t({ en: 'Back to library', zh: '返回资料空间' })}>
+                  <ArrowLeftIcon size={16} />
+                </Link>
+                <label className={styles.deckTitle} title={title}>
+                  <FileTextIcon size={16} />
+                  <input type="text" aria-label={t({ en: 'Presentation name', zh: '演示文稿名称' })}
+                    placeholder={t({ en: 'Untitled', zh: '未命名' })} maxLength={255} value={draft.title}
+                    onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
+                </label>
+                <span className={styles.deckStatus} data-error={isError || undefined} role="status" title={status}>
+                  {!isError && !isPending && !dirty ? <CheckCircleIcon size={16} aria-label={status} /> : status}
+                </span>
+              </div>}
+              fileControls={<Menu position="bottom-end" offset={8} withinPortal>
+                <Menu.Target>
+                  <Button size="sm" color="secondary" variant="soft" pill className={styles.deckExport}
+                    aria-label={t({ en: 'Presentation file actions', zh: '文稿操作' })} loading={exportFile.isPending}>
+                    <DownloadIcon size={17} /><span>{t({ en: 'Export', zh: '导出' })}</span>
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item leftSection={<DownloadIcon size={16} />} disabled={exportFile.isPending}
+                    onClick={() => exportFile.mutate(draft)}>{t({ en: 'Export PPTX', zh: '导出 PPTX' })}</Menu.Item>
+                  <Menu.Item disabled={!dirty || isPending} leftSection={<FileTextIcon size={16} />}
+                    onClick={() => mutate(draft)}>{isError ? t({ en: 'Retry save', zh: '重新保存' }) : t({ en: 'Save now', zh: '立即保存' })}</Menu.Item>
+                </Menu.Dropdown>
+              </Menu>} />}
       </Suspense>
     </div>
 

@@ -1,13 +1,16 @@
-import { Avatar, Button, Menu, Popover, Slider, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Avatar, Button, Popover, Switch, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
 import { Link } from 'react-router';
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { ChevronLeftIcon, ChevronDownIcon, ChevronRightIcon, CheckIcon, GearIcon, ImageIcon, SearchIcon } from '../../ui/icons';
+import { MemoryIcon, ScheduledIcon, ChevronDownIcon, ChevronRightIcon, CheckIcon, GearIcon, ImageIcon, SearchIcon } from '../../ui/icons';
 import styles from './chat.module.css';
+import composerUi from './composerUi.module.css';
 import { api, apiData } from '../../lib/api';
 import { consumeBootstrap } from '../../lib/bootstrap';
 import { useLanguage } from '../../lib/language';
@@ -52,11 +55,10 @@ function modelName(item: Model) {
     ? item.model : name;
 }
 
-function ModelChoices({ models, model, pending, menu, onSelect }: {
+function ModelChoices({ models, model, pending, onSelect }: {
   models: Model[];
   model?: Model;
   pending: boolean;
-  menu?: boolean;
   onSelect: (id: string) => void;
 }) {
   const t = useLanguage();
@@ -66,13 +68,12 @@ function ModelChoices({ models, model, pending, menu, onSelect }: {
   const visible = needle ? models.filter((item) =>
     [item.label, item.model, item.providerName, item.providerId].some((part) => part?.toLowerCase().includes(needle))
   ) : models;
-  const Search = menu ? Menu.Search : TextInput;
   const searchLabel = t({ en: 'Search models', zh: '搜索模型' });
   const visionLabel = t({ en: 'Supports image input', zh: '支持图片输入' });
   return <>
-    {searchable && <Search type="search" className={styles.modelSearch} size="sm" value={query}
+    {searchable && <TextInput type="search" className={styles.modelSearch} size="sm" value={query}
       aria-label={searchLabel} placeholder={searchLabel} leftSection={<SearchIcon size={16} />}
-      autoFocus onChange={(event) => setQuery(event.currentTarget.value)} />}
+      onChange={(event) => setQuery(event.currentTarget.value)} />}
     <div className={styles.modelChoices} role="group" aria-label={t({ en: 'Model selection', zh: '模型选择' })}>
       {visible.map((item) => {
         const name = modelName(item);
@@ -80,19 +81,18 @@ function ModelChoices({ models, model, pending, menu, onSelect }: {
         const duplicate = models.some((other) => other.id !== item.id && modelName(other) === name);
         const detail = [item.providerName ?? item.providerId, item.model].filter((part) => part && part !== name).join(' · ');
         const showDetail = detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
-        const row = <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
-          <ProviderMark providerId={item.providerId} size={18} />
-          <span className={styles.menuColumn}>
-            <span className={styles.menuColumnTitle}>{name}</span>
-            {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
+        return <UnstyledButton type="button" key={item.id} className={styles.modelOption}
+          data-picker-choice data-autofocus={active || undefined} aria-pressed={active} onClick={() => onSelect(item.id)}>
+          <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
+            <ProviderMark providerId={item.providerId} size={18} />
+            <span className={styles.menuColumn}>
+              <span className={styles.menuColumnTitle}>{name}</span>
+              {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
+            </span>
+            {item.isMultimodal && <span role="img" title={visionLabel} aria-label={visionLabel}><ImageIcon size={15} /></span>}
+            {active && <CheckIcon size={16} aria-hidden />}
           </span>
-          {item.isMultimodal && <span role="img" title={visionLabel} aria-label={visionLabel}><ImageIcon size={15} /></span>}
-          {active && <CheckIcon size={16} />}
-        </span>;
-        return menu
-          ? <Menu.Item key={item.id} aria-current={active || undefined} onClick={() => onSelect(item.id)}>{row}</Menu.Item>
-          : <UnstyledButton type="button" key={item.id} className={styles.modelOption} aria-pressed={active}
-              autoFocus={!searchable && active} onClick={() => onSelect(item.id)}>{row}</UnstyledButton>;
+        </UnstyledButton>;
       })}
       {!visible.length && <Text size="sm" c="dimmed" p="xs" role="status">
         {needle ? t({ en: 'No matching models', zh: '没有匹配的模型' })
@@ -199,98 +199,45 @@ export function useModels() {
   };
 }
 
+// Capture the final layout in one commit, including the rail outside the chat tree.
+let modeTransition: ViewTransition | undefined;
+
+function changeMode(next: 'chat' | 'tutor') {
+  const root = document.documentElement;
+  modeTransition?.skipTransition();
+  const apply = () => useChatOptions.getState().setMode(next);
+  if (!document.startViewTransition || shouldReduceMotion()) {
+    apply();
+    return;
+  }
+  root.dataset.chatMotion = next;
+  const transition = document.startViewTransition(() => flushSync(apply));
+  modeTransition = transition;
+  const finish = () => {
+    if (modeTransition !== transition) return;
+    modeTransition = undefined;
+    delete root.dataset.chatMotion;
+  };
+  void transition.ready.catch(() => undefined);
+  void transition.finished.then(finish, finish);
+}
+
 export function ChatModeSwitch({ className }: { className: string }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
-  const setMode = useChatOptions((state) => state.setMode);
   return <SegmentedControl size="md" pill block className={className} value={mode}
-    onChange={(next) => { if (next === 'chat' || next === 'tutor') setMode(next); }}
+    onChange={(next) => { if (next === 'chat' || next === 'tutor') changeMode(next); }}
     aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
     <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '对话' })}</SegmentedControl.Option>
     <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
   </SegmentedControl>;
 }
 
-export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
-  const t = useLanguage();
-  const { model, models, pending } = useModels();
-  const select = useChatOptions((state) => state.setModel);
-  const reasoning = useChatOptions((state) => state.reasoning);
-  const setReasoning = useChatOptions((state) => state.setReasoning);
-  const speed = useChatOptions((state) => state.speed);
-  const setSpeed = useChatOptions((state) => state.setSpeed);
-  const effort = reasoningLevels.find((option) => option.id === reasoning) ?? reasoningLevels[0];
-  const speedLabel = speed === 'fast' ? t({ en: 'Fast', zh: '快速' }) : t({ en: 'Standard', zh: '标准' });
-  return (
-    <Menu width="min(16rem, calc(100vw - 2rem))" position={chatHeader ? 'bottom-start' : 'bottom-end'}
-      offset={6} withinPortal checkIcon={<CheckIcon size={16} />} styles={pickerStyles}
-      withInitialFocusPlaceholder={models.length <= 4}
-      middlewares={{ shift: { padding: 8 }, flip: { crossAxis: false, padding: 8 }, size: { padding: 8 } }}>
-      <Menu.Target>
-        <Button
-          variant={chatHeader ? 'subtle' : 'default'}
-          size="sm"
-          className={chatHeader ? styles.headerModel : undefined}
-          leftSection={!chatHeader && model && <ProviderMark providerId={model.providerId} size={17} />}
-          rightSection={<ChevronDownIcon size={14} />}
-          loading={pending && !model}
-          aria-label={chatHeader ? `${t({ en: 'Model selection', zh: '模型选择' })}: ${model ? modelName(model) : 'Socrates'}` : undefined}
-        >
-          {model ? modelName(model) : (chatHeader ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' }))}
-        </Button>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.modelMenu}>
-        <ModelChoices menu model={model} models={models} pending={pending} onSelect={select} />
-        {chatHeader && <>
-          <Menu.Divider />
-          <Menu.Sub position="right-start" offset={8} width={210}>
-            <Menu.Sub.Target>
-              <Menu.Sub.Item aria-label={t({ en: 'Reasoning effort', zh: '思考强度' })}
-                rightSection={<span className={styles.modelMenuTrail}>{t(effort.label)}<ChevronRightIcon size={13} /></span>}>
-                {t({ en: 'Reasoning effort', zh: '思考强度' })}
-              </Menu.Sub.Item>
-            </Menu.Sub.Target>
-            <Menu.Sub.Dropdown className={styles.modelMenu}>
-              <Menu.RadioGroup value={reasoning} onChange={(value) => {
-                const next = reasoningLevels.find((option) => option.id === value);
-                if (next) setReasoning(next.id);
-              }}>
-                {reasoningLevels.map((option) => (
-                  <Menu.RadioItem key={option.id} value={option.id}>
-                    <span className={styles.menuColumn}>
-                      <span className={styles.menuColumnTitle}>{t(option.label)}</span>
-                      <span className={styles.menuColumnSub}>{t(effortHints[option.id])}</span>
-                    </span>
-                  </Menu.RadioItem>
-                ))}
-              </Menu.RadioGroup>
-            </Menu.Sub.Dropdown>
-          </Menu.Sub>
-          <Menu.Sub position="right-start" offset={8} width={180}>
-            <Menu.Sub.Target>
-              <Menu.Sub.Item aria-label={t({ en: 'Response speed', zh: '响应速度' })}
-                rightSection={<span className={styles.modelMenuTrail}>{speedLabel}<ChevronRightIcon size={13} /></span>}>
-                {t({ en: 'Response speed', zh: '响应速度' })}
-              </Menu.Sub.Item>
-            </Menu.Sub.Target>
-            <Menu.Sub.Dropdown className={styles.modelMenu}>
-              <Menu.RadioGroup value={speed} onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}>
-                <Menu.RadioItem value="standard">{t({ en: 'Standard', zh: '标准' })}</Menu.RadioItem>
-                <Menu.RadioItem value="fast">{t({ en: 'Fast', zh: '快速' })}</Menu.RadioItem>
-              </Menu.RadioGroup>
-            </Menu.Sub.Dropdown>
-          </Menu.Sub>
-        </>}
-        <Menu.Divider />
-        <Menu.Item component={Link} to="/settings/models" leftSection={<GearIcon size={16} />} className={styles.modelManageRow}>
-          {t({ en: 'Manage models', zh: '管理模型' })}
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-  );
-}
+type PickerView = 'model' | 'effort';
 
-export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
+/* The shadcn Model Selector separates the model and effort choices. Here
+   they share one anchored surface rather than stacking popovers on mobile. */
+function ModelPicker({ entry, mobile = false }: { entry: 'header' | 'composer' | 'exam'; mobile?: boolean }) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
@@ -298,148 +245,140 @@ export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) 
   const setReasoning = useChatOptions((state) => state.setReasoning);
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
+  const composer = entry === 'composer';
+  const header = entry === 'header';
+  const initialView: PickerView = composer ? 'effort' : 'model';
+  const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [offset, setOffset] = useState({ mainAxis: 4, crossAxis: 0 });
-  const [choosing, setChoosing] = useState(false);
-  const [scrub, setScrub] = useState<number | null>(null);
-  const index = Math.max(0, reasoningLevels.findIndex((level) => level.id === reasoning));
-  const maxEffort = reasoningLevels.length - 1;
-  // A small continuous pull toward each notch, without slowing pointer updates.
-  const displayedEffort = scrub === null ? index
-    : Math.round((scrub - 0.09 * Math.sin(2 * Math.PI * scrub)) * 100) / 100;
-  const effort = reasoningLevels[Math.round(displayedEffort)]!;
-  const label = t(effort.label);
-  function commitEffort(value: number) {
-    const next = Math.max(0, Math.min(maxEffort, Math.round(value)));
-    setScrub(null);
-    setReasoning(reasoningLevels[next]!.id);
-  }
-  function handleEffortKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (!(event.target instanceof HTMLElement) || event.target.getAttribute('role') !== 'slider') return;
-    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-    const directionalStep = event.shiftKey ? 2 : 1;
-    let next: number;
-    switch (event.key) {
-      case 'ArrowRight': next = index + (rtl ? -directionalStep : directionalStep); break;
-      case 'ArrowLeft': next = index + (rtl ? directionalStep : -directionalStep); break;
-      case 'ArrowUp': next = index + directionalStep; break;
-      case 'ArrowDown': next = index - directionalStep; break;
-      case 'PageUp': next = index + 2; break;
-      case 'PageDown': next = index - 2; break;
-      case 'Home': next = 0; break;
-      case 'End': next = maxEffort; break;
-      default: return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    commitEffort(next);
-  }
+  const panel = useRef<HTMLDivElement>(null);
+  const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
+  const effort = t((reasoningLevels.find((level) => level.id === reasoning) ?? reasoningLevels[0]).label);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
-  const speedLabel = t({ en: 'Response speed', zh: '响应速度' });
-  const currentName = model ? modelName(model) : modelLabel;
-  function closeToTrigger() {
-    setOpened(false);
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
-  }
-  function toggle(value: boolean) {
-    setOpened(value);
-    if (value) {
-      // Anchor outside the whole composer, including a multiline draft or attachments.
+  const modelTitle = model ? modelName(model) : header ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' });
+
+  function toggle(next: boolean) {
+    if (next) {
+      setView(initialView);
+      // Keep menus outside the draft, including on phones with attachments
+      // and a multiline input above the action row.
       const button = trigger.current?.getBoundingClientRect();
-      const field = trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect();
+      const field = composer ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect() : undefined;
       if (button && field) setOffset({
         mainAxis: (mobile ? button.top - field.top : field.bottom - button.bottom) + 4,
         crossAxis: mobile ? field.right - button.right : 0,
       });
-      setScrub(null);
-      setChoosing(false);
     }
+    setOpened(next);
   }
-  return <Popover opened={opened} onChange={toggle} onDismiss={() => toggle(false)}
-    position={mobile ? 'top-end' : 'bottom-end'} width={255} offset={offset}
-    floatingStrategy="fixed" trapFocus closeOnEscape={false}
-    middlewares={{ shift: { padding: mobile ? 16 : 8 }, flip: { crossAxis: false, padding: 8 }, size: { padding: 8 } }}
-    styles={pickerStyles}>
-    <Popover.Target>
-      {mobile
-        ? <UnstyledButton ref={trigger} type="button" className={styles.mobileSettingsTrigger} aria-label={`${effortLabel}: ${label}`} title={`${currentName} · ${effortLabel}: ${label}`}
-            onClick={() => toggle(!opened)}>
-            <span><span className={styles.mobileSettingsValue}>{label}</span></span>
-          </UnstyledButton>
-        : <UnstyledButton ref={trigger} type="button" className={styles.effortButton}
-            aria-label={`${effortLabel}: ${label}`} title={`${currentName} · ${effortLabel}: ${label}`} onClick={() => toggle(!opened)}>
-            {label}
-          </UnstyledButton>}
-    </Popover.Target>
-    <Popover.Dropdown aria-label={choosing ? modelLabel : effortLabel} onKeyDownCapture={(event) => {
-      if (event.nativeEvent.isComposing) return;
-      const target = event.target;
-      if (choosing && (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
-        target instanceof HTMLElement && target.matches('input, button[aria-pressed]')) {
-        const rows = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'));
-        if (!rows.length) return;
-        event.preventDefault();
-        const active = rows.findIndex((row) => row === target);
-        const next = event.key === 'ArrowDown' ? active + 1 : (active > 0 ? active : rows.length) - 1;
-        rows[next % rows.length]?.focus();
-        return;
-      }
-      if (event.key !== 'Escape') return;
+
+  function closeToTrigger() {
+    setOpened(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+
+  function show(next: PickerView) {
+    setView(next);
+    requestAnimationFrame(() => {
+      const target = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('input, button');
+      target?.focus({ preventScroll: true });
+    });
+  }
+
+  function handleTriggerKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (opened && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
       event.stopPropagation();
       closeToTrigger();
-    }} className={styles.modelSettingsPanel} data-composer-popup data-mobile={mobile || undefined}>
-      {choosing ? <>
-        <UnstyledButton autoFocus={!models.length} className={styles.pickerStep}
-          aria-label={t({ en: 'Back to reasoning effort', zh: '返回思考强度' })} onClick={() => setChoosing(false)}>
-          <ChevronLeftIcon size={16} />{effortLabel}
-        </UnstyledButton>
+    }
+  }
+
+  function handlePanelKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeToTrigger();
+      return;
+    }
+    const target = event.target;
+    if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
+      !(target instanceof HTMLElement) || !target.matches('input[type="search"], button[data-picker-choice]')) return;
+    const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-picker-choice]'));
+    if (!options.length) return;
+    event.preventDefault();
+    const active = options.indexOf(target as HTMLButtonElement);
+    const next = event.key === 'ArrowDown' ? (active + 1) % options.length
+      : (active > 0 ? active : options.length) - 1;
+    options[next]?.focus();
+  }
+
+  const triggerLabel = composer ? `${effortLabel}: ${effort}` : `${modelLabel}: ${modelTitle}`;
+  const triggerProps = { ref: trigger, 'aria-label': triggerLabel, onKeyDown: handleTriggerKey, onClick: () => toggle(!opened) };
+  return <Popover opened={opened} onChange={toggle} onDismiss={() => toggle(false)}
+    position={mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'} width={264} offset={offset}
+    floatingStrategy="fixed" trapFocus closeOnEscape={false}
+    middlewares={{ shift: { padding: mobile ? 16 : 8 }, flip: mobile && { crossAxis: false, padding: 8 }, size: { padding: 8 } }}
+    styles={pickerStyles}>
+    <Popover.Target>
+      {composer ? <UnstyledButton {...triggerProps} type="button"
+        className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
+        title={`${modelTitle} · ${triggerLabel}`}>
+        {mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span></span> : effort}
+      </UnstyledButton> : <Button {...triggerProps} variant={header ? 'subtle' : 'default'} size="sm"
+        className={header ? styles.headerModel : undefined}
+        leftSection={!header && model && <ProviderMark providerId={model.providerId} size={17} />}
+        rightSection={<ChevronDownIcon size={14} aria-hidden />}
+        loading={pending && !model}>{modelTitle}</Button>}
+    </Popover.Target>
+    <Popover.Dropdown ref={panel} aria-label={view === 'model' ? modelLabel : effortLabel}
+      onKeyDownCapture={handlePanelKey} className={`${styles.modelSettingsPanel} ${composerUi.picker}`}
+      data-slot="model-selector" data-composer-popup data-mobile={mobile || undefined}>
+      {view === 'model' ? <>
         <ModelChoices models={models} model={model} pending={pending} onSelect={(id) => { select(id); closeToTrigger(); }} />
-      </> : (
-        <section className={styles.modelSettingsSection} aria-label={effortLabel}>
-          <UnstyledButton autoFocus className={styles.pickerStep} aria-label={model ? modelLabel + ' · ' + currentName : modelLabel}
-            title={currentName} onClick={() => setChoosing(true)}>
-            <ProviderMark providerId={model?.providerId} size={18} />
-            <span>{currentName}</span><ChevronRightIcon size={16} />
-          </UnstyledButton>
-          <div className={styles.modelSettingsHeader}>
-            <span className={styles.modelSettingsLabel}>{effortLabel}</span>
-            <span>{label}</span>
-          </div>
-          <div onKeyDownCapture={handleEffortKey} onPointerCancel={() => setScrub(null)}>
-            <Slider className={styles.effortSlider} min={0} max={maxEffort} step={0.01}
-              value={displayedEffort} onChange={setScrub} onChangeEnd={commitEffort}
-              marks={reasoningLevels.map((_, value) => ({ value }))}
-              color={mobile ? 'var(--sc-action)' : 'var(--sc-desktop-subtle, var(--sc-dimmed))'}
-              size={mobile ? 12 : 6} thumbSize={mobile ? 32 : 16} thumbLabel={effortLabel}
-              label={null}
-              thumbValueText={(value) => t(reasoningLevels[Math.round(value)]!.label)} />
-          </div>
-        </section>
-      )}
-      {(mobile || !choosing) && <>
-        <div className={styles.modelSettingsDivider} role="separator" />
-        <section className={styles.modelSettingsSection} aria-label={speedLabel}>
-          <div className={styles.modelSettingsHeader}>
-            <span className={styles.modelSettingsLabel}>{speedLabel}</span>
-          </div>
-          <SegmentedControl className={styles.speedSwitch} pill size="sm" block value={speed}
-            onChange={(value) => setSpeed(value === 'fast' ? 'fast' : 'standard')}
-            aria-label={speedLabel}>
-            <SegmentedControl.Option value="standard">{t({ en: 'Standard', zh: '标准' })}</SegmentedControl.Option>
-            <SegmentedControl.Option value="fast">{t({ en: 'Fast', zh: '快速' })}</SegmentedControl.Option>
-          </SegmentedControl>
-        </section>
+        <UnstyledButton component={Link} to="/settings/models" className={styles.modelManageRow} onClick={() => toggle(false)}>
+          <GearIcon size={16} aria-hidden />{t({ en: 'Manage models', zh: '管理模型' })}
+        </UnstyledButton>
+      </> : <>
+        <div className={styles.modelSettingsLabel}>{effortLabel}</div>
+        <div role="group" aria-label={effortLabel}>
+          {reasoningLevels.map(({ id, label }) => (
+            <UnstyledButton key={id} type="button" className={styles.pickerStep} title={t(effortHints[id])}
+              data-picker-choice data-autofocus={reasoning === id || undefined}
+              aria-pressed={reasoning === id} onClick={() => setReasoning(id)}>
+              {id === 'auto' ? <MemoryIcon size={17} aria-hidden /> : id === 'none' ? <ScheduledIcon size={17} aria-hidden /> :
+                <span aria-hidden className={styles.effortBars} data-level={id}><i /><i /><i /></span>}
+              <span>{t(label)}</span>
+              {reasoning === id && <CheckIcon size={16} aria-hidden />}
+            </UnstyledButton>
+          ))}
+        </div>
+        <Switch className={styles.fastSwitch} size="xs" labelPosition="left"
+          label={t({ en: 'Fast response', zh: '快速响应' })} checked={speed === 'fast'}
+          onChange={(event) => setSpeed(event.currentTarget.checked ? 'fast' : 'standard')} />
       </>}
-      {(!mobile || choosing) && <>
-        <div className={styles.modelSettingsDivider} role="separator" />
-        <UnstyledButton component={Link} to="/settings/models" className={styles.modelManageRow} onClick={() => setOpened(false)}>
-          <GearIcon size={16} />{t({ en: 'Manage models', zh: '管理模型' })}
+      {entry !== 'exam' && <>
+        <div className={composerUi.pickerDivider} />
+        <UnstyledButton type="button" className={`${styles.modelManageRow} ${composerUi.pickerLink}`}
+          onClick={() => show(view === 'model' ? 'effort' : 'model')}>
+          <span>{view === 'model' ? effortLabel : modelLabel}</span>
+          <span className={styles.modelMenuTrail}>
+            <span className={composerUi.pickerValue}>{view === 'model' ? effort : modelTitle}</span>
+            <ChevronRightIcon size={13} aria-hidden />
+          </span>
         </UnstyledButton>
       </>}
     </Popover.Dropdown>
   </Popover>;
+}
+
+export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
+  return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
+}
+
+export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
+  return <ModelPicker entry="composer" mobile={mobile} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

@@ -1,0 +1,160 @@
+/* shadcn Prompt Input, Attachment and Queue patterns composed with the
+   existing Socrates surface tokens and assistant-ui state. */
+.queue[data-slot='queue'] {
+  display: block;
+  padding: 3px 5px;
+  border-color: var(--sc-line-soft);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-composer-bg, var(--sc-panel));
+}
+
+.queueHead, .queueTrigger, .queueItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.queueTrigger {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--sc-control-small);
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.queueTrigger :is(output, svg) { flex: none; }
+.queueTrigger output { flex: 1; }
+.queueTrigger output > span { flex: none; }
+.queueTrigger:hover, .queueTrigger[aria-expanded='true'] { background: var(--sc-hover); }
+
+.queueTrigger:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+
+.queueChevron { transition: transform var(--sc-motion-fast) var(--sc-ease-out); }
+.queueTrigger[aria-expanded='true'] .queueChevron { transform: rotate(180deg); }
+
+.queue[data-state='open'] .queueQuickRemove { display: none; }
+
+.queueDetails {
+  border-top: 1px solid var(--sc-line-soft);
+  margin-block-start: 3px;
+  padding: 4px;
+}
+
+.queueList {
+  max-height: min(10rem, 30dvh);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.queueItem {
+  padding-inline-start: 6px;
+  min-height: var(--sc-control-small);
+}
+
+.queueItem + .queueItem { border-top: 1px solid var(--sc-line-soft); }
+.queueItem button { flex: none; }
+
+.queueText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queueDetails .queueClear {
+  display: block;
+  margin-block-start: 4px;
+  margin-inline-start: auto;
+}
+
+.sendActions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.queueSend {
+  flex-shrink: 0;
+  --color-text-secondary-ghost: var(--sc-text);
+  --color-background-secondary-ghost-hover: var(--sc-hover);
+  --color-background-secondary-ghost-active: var(--sc-active);
+}
+
+.previewAttachmentGroup[data-align='block-start'] [data-slot='attachment-group'] {
+  scrollbar-width: none;
+}
+
+.previewAttachmentGroup[data-align='block-start'] [data-slot='attachment'][data-state='failed'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mantine-color-red-text) 42%, transparent);
+}
+
+.previewAttachmentGroup [data-slot='attachment']:not([data-removable]) [data-slot='attachment-body'] {
+  padding-inline-end: 11px;
+}
+
+.previewAttachmentGroup [data-slot='attachment'] button:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .queueTrigger, .queueItem { min-height: var(--sc-control-touch); }
+}
+
+/* Use a light neutral step instead of the filled-action color for selection. */
+.picker[data-slot='model-selector'] {
+  border-radius: var(--sc-radius-menu);
+}
+
+.picker [data-picker-choice][aria-pressed='true'] {
+  background: color-mix(in srgb, var(--sc-text) 6%, transparent);
+}
+
+.picker [data-picker-choice]:is(:hover, :focus-visible),
+.picker .pickerLink:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sc-text) 9%, transparent);
+}
+
+.pickerDivider {
+  margin: 3px 5px;
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+
+.picker .pickerLink {
+  justify-content: space-between;
+}
+
+.pickerLink > span:first-child {
+  color: var(--sc-text);
+  flex: none;
+}
+
+.pickerLink > span:last-child {
+  display: flex;
+  min-width: 0;
+}
+
+.pickerValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queue[data-slot='queue'] { animation: none; }
+  .queueChevron { transition: none; }
+}

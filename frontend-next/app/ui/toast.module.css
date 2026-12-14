@@ -23,7 +23,7 @@
   background: var(--sc-float);
   color: var(--sc-text);
   box-shadow: var(--sc-shadow-float);
-  font-size: .875rem;
+  font-size: var(--sc-font-size-md);
   line-height: 1.4;
   pointer-events: auto;
   animation: toast-in var(--sc-motion-standard) var(--sc-ease-out) both;

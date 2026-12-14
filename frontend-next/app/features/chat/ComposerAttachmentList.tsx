@@ -7,8 +7,12 @@ import { ComposerAttachmentCard } from './ComposerAttachmentCard';
 import type { useConversation } from './useConversation';
 import styles from './chat.module.css';
 import feedback from './attachmentFeedback.module.css';
+import composerUi from './composerUi.module.css';
 
-export function ComposerAttachmentList({ uploads }: Readonly<{ uploads: ReturnType<typeof useConversation>['uploads'] }>) {
+export function ComposerAttachmentList({ uploads, queueing }: Readonly<{
+  uploads: ReturnType<typeof useConversation>['uploads'];
+  queueing: boolean;
+}>) {
   const t = useLanguage();
   const aui = useAui();
   const draft = useAuiState((state) => state.composer.attachments);
@@ -27,9 +31,10 @@ export function ComposerAttachmentList({ uploads }: Readonly<{ uploads: ReturnTy
 
   // A send detaches its files and text from the editable draft. Keep the
   // submitted group visible without mistaking a new draft for part of it.
-  return <div className={feedback.tray}>
+  return <div className={`${feedback.tray} ${composerUi.previewAttachmentGroup}`} data-slot="input-group-addon" data-align="block-start">
     {submission?.text && <div className={feedback.pending} dir="auto">{submission.text}</div>}
-    <div className={styles.attachmentList}>
+    <div className={styles.attachmentList} data-slot="attachment-group" role="list"
+      aria-label={t({ en: 'Attachments', zh: '附件' })}>
       {[...(submission?.attachments ?? []), ...draft].map((file, index) => {
         const submitting = index < (submission?.attachments.length ?? 0);
         const result = uploads.progress.get(file.id);
@@ -42,8 +47,9 @@ export function ComposerAttachmentList({ uploads }: Readonly<{ uploads: ReturnTy
     </div>
     {failures.length > 0 && <div className={feedback.row}>
       <span>{blocked ? t({ en: 'Remove rejected files to send.', zh: '请先移除不支持的附件。' })
+        : queueing ? t({ en: 'Retry the upload by queueing this message.', zh: '排队发送可以重试上传。' })
         : t({ en: 'Message not sent', zh: '消息未发送' })}</span>
-      {!blocked && <ComposerPrimitive.Send asChild>
+      {!blocked && !queueing && <ComposerPrimitive.Send asChild>
         <Button color="secondary" variant="soft" size="sm" pill type="button">
           {t({ en: 'Retry and send', zh: '重试并发送' })}
         </Button>

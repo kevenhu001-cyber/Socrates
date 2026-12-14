@@ -3,7 +3,7 @@
 .toolbar { flex: none; justify-content: space-between; flex-wrap: wrap; gap: .25rem .5rem; padding-bottom: .375rem; }
 .group { gap: .125rem; }
 .counter {
-  min-inline-size: 3.25rem; text-align: center; font-size: .8125rem;
+  min-inline-size: 3.25rem; text-align: center; font-size: var(--sc-font-size-sm);
   color: var(--sc-dimmed); font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .frame {

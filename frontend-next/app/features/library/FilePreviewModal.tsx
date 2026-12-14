@@ -27,9 +27,11 @@ interface FilePreviewModalProps {
   embedded?: boolean;
   /** Session-linked files use bounded raw bytes, not the owner-only text extractor. */
   generated?: boolean;
+  /** A composer draft can be previewed without sending or uploading it. */
+  localFile?: File;
 }
 
-type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean };
+type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; localFile?: File };
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
   return <div className={styles.loading} role="status">
@@ -50,14 +52,13 @@ function Unavailable({ entry, t, retry }: FileProps & { retry?: () => void }) {
   </div>;
 }
 
-function MediaPreview({ entry, t, kind }: FileProps & { kind: 'image' | 'video' | 'audio' }) {
+function MediaPreview({ entry, t, kind, src }: FileProps & { kind: 'image' | 'video' | 'audio'; src: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [zoom, setZoom] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const loaded = () => setStatus('ready');
   const failed = () => setStatus('error');
   if (status === 'error') return <Unavailable entry={entry} t={t} retry={() => setStatus('loading')} />;
-  const src = inlineFileUrl(entry.id);
   const action = zoom ? t({ en: 'Fit image', zh: '适应窗口' }) : t({ en: 'Zoom in', zh: '放大图片' });
   return <div ref={viewport} className={styles.media} data-kind={kind} data-loading={status === 'loading' || undefined}>
     {kind === 'image' && status === 'loading' && <Loading t={t} media />}
@@ -83,7 +84,14 @@ function MediaPreview({ entry, t, kind }: FileProps & { kind: 'image' | 'video' 
   </div>;
 }
 
-function OfficePreview({ entry, t, generated, kind }: FileProps & { kind: 'docx' | 'pptx' | 'xlsx' }) {
+async function officeBytes(id: string, signal: AbortSignal, localFile?: File) {
+  if (localFile) return localFile.arrayBuffer();
+  const response = await apiResponse(rawFileUrl(id), { signal, redirect: 'error' });
+  if (!response.ok) throw new Error('Could not load file');
+  return response.arrayBuffer();
+}
+
+function OfficePreview({ entry, t, generated, kind, localFile }: FileProps & { kind: 'docx' | 'pptx' | 'xlsx' }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, retry] = useState(0);
@@ -101,9 +109,7 @@ function OfficePreview({ entry, t, generated, kind }: FileProps & { kind: 'docx'
       onError: () => { if (!signal.aborted) setStatus('error'); },
     };
     void (async () => {
-      const response = await apiResponse(rawFileUrl(entry.id), { signal, redirect: 'error' });
-      if (!response.ok) throw new Error('Could not load file');
-      const data = await response.arrayBuffer();
+      const data = await officeBytes(entry.id, signal, localFile);
       if (signal.aborted) return;
       if (kind === 'docx') {
         const { loadDocxEngine } = await import('./preview/docxEngine');
@@ -118,9 +124,9 @@ function OfficePreview({ entry, t, generated, kind }: FileProps & { kind: 'docx'
       if (signal.aborted) engine?.destroy();
     })().catch(callbacks.onError);
     return () => { controller.abort(); engine?.destroy(); };
-  }, [entry.id, kind, sheetId, sheetsLabel, attempt]);
+  }, [entry.id, kind, localFile, sheetId, sheetsLabel, attempt]);
 
-  if (status === 'error') return generated
+  if (status === 'error') return generated || localFile
     ? <Unavailable entry={entry} t={t} retry={() => { setStatus('loading'); retry(attempt + 1); }} />
     : <TextPreview entry={entry} t={t} extracted />;
   return <>
@@ -144,14 +150,21 @@ function StaticMarkup({ name, text }: { name: string; text: string }) {
   return <iframe className={styles.frame} title={name} sandbox="" referrerPolicy="no-referrer" srcDoc={doc} />;
 }
 
-function TextPreview({ entry, t, generated, extracted }: FileProps & { extracted?: boolean }) {
+const LOCAL_TEXT_LIMIT = 256 * 1024;
+
+async function readLocalText(file: File) {
+  return { text: await file.slice(0, LOCAL_TEXT_LIMIT).text(), truncated: file.size > LOCAL_TEXT_LIMIT };
+}
+
+function TextPreview({ entry, t, generated, extracted, localFile }: FileProps & { extracted?: boolean }) {
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const artifact = entry.source === 'artifact';
   const content = useQuery({
-    queryKey: ['library', generated ? 'execution-text' : 'file-content', entry.id],
-    queryFn: ({ signal }) => generated ? fetchExecutionText(entry.id, signal) : fetchFileContent(entry.id),
+    queryKey: ['library', localFile ? 'local-draft-text' : generated ? 'execution-text' : 'file-content', entry.id],
+    queryFn: ({ signal }) => localFile ? readLocalText(localFile)
+      : generated ? fetchExecutionText(entry.id, signal) : fetchFileContent(entry.id),
     enabled: !artifact,
-    gcTime: generated ? 0 : undefined,
+    gcTime: generated || localFile ? 0 : undefined,
     retry: false,
   });
   if (!artifact && content.isPending) return <Loading t={t} />;
@@ -162,7 +175,7 @@ function TextPreview({ entry, t, generated, extracted }: FileProps & { extracted
   const language = (entry.language || entry.kind).toLowerCase();
   const truncated = !artifact && content.data?.truncated;
   const diagram = artifact && language === 'mermaid';
-  const markup = !truncated && (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
+  const markup = !localFile && !truncated && (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
   const hasPreview = diagram || markup;
   const plain = extracted || (!hasPreview && (entry.kind === 'text' || /^(?:txt|md|markdown|rtf|odt|epub)$/.test(fileExtension(entry.name))));
   return <div className={styles.document}>
@@ -181,16 +194,17 @@ function TextPreview({ entry, t, generated, extracted }: FileProps & { extracted
   </div>;
 }
 
-function FileContents(props: FileProps) {
-  const { entry, generated, t } = props;
+function FileContents(props: FileProps & { localUrl?: string }) {
+  const { entry, generated, t, localFile, localUrl } = props;
   const kind = generated ? getExecutionPreviewKind(entry) : getPreviewKind(entry);
+  const src = localFile ? localUrl : inlineFileUrl(entry.id);
   switch (kind) {
     case 'image':
     case 'audio':
     case 'video':
-      return <MediaPreview {...props} kind={kind} />;
+      return src ? <MediaPreview {...props} kind={kind} src={src} /> : <Loading t={t} media />;
     case 'pdf':
-      return <PdfPreview url={inlineFileUrl(entry.id)} t={t} />;
+      return src ? <PdfPreview url={src} t={t} /> : <Loading t={t} />;
     case 'docx':
     case 'pptx':
     case 'xlsx':
@@ -202,17 +216,30 @@ function FileContents(props: FileProps) {
   }
 }
 
-/** The desktop chat and workbench supply their own title/actions. Library and
- * narrow chat use a focus-trapped dialog around the exact same renderer. */
-export function FilePreviewModal({ opened, entry, t, onClose, generated, embedded }: FilePreviewModalProps) {
-  const preview = opened && entry ? <div key={entry.key} className={styles.viewer}>
-    <FileContents entry={entry} generated={generated} t={t} />
-  </div> : null;
-  if (embedded) return preview;
-  return <PreviewDialog opened={opened} entry={entry} t={t} onClose={onClose}>{preview}</PreviewDialog>;
+function useDraftPreviewUrl(file?: File) {
+  const [preview, setPreview] = useState<{ file: File; url: string }>();
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview({ file, url });
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return preview?.file === file ? preview?.url : undefined;
 }
 
-function PreviewDialog({ opened, entry, t, onClose, children }: FilePreviewModalProps & { children: React.ReactNode }) {
+/** The desktop chat and workbench supply their own title/actions. Library and
+ * narrow chat use a focus-trapped dialog around the exact same renderer. */
+export function FilePreviewModal({ opened, entry, t, onClose, generated, embedded, localFile }: FilePreviewModalProps) {
+  const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
+  const preview = opened && entry ? <div key={entry.key} className={styles.viewer}>
+    <FileContents entry={entry} generated={generated} t={t} localFile={localFile} localUrl={localUrl} />
+  </div> : null;
+  if (embedded) return preview;
+  return <PreviewDialog opened={opened} entry={entry} t={t} onClose={onClose} localFile={localFile} localUrl={localUrl}>{preview}</PreviewDialog>;
+}
+
+function PreviewDialog({ opened, entry, t, onClose, children, localFile, localUrl }:
+  FilePreviewModalProps & { children: React.ReactNode; localUrl?: string }) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
@@ -228,11 +255,13 @@ function PreviewDialog({ opened, entry, t, onClose, children }: FilePreviewModal
       <Modal.Header className={styles.header}>
         <Modal.Title className={styles.name} title={entry?.name}>{entry?.name}</Modal.Title>
         {entry && <div className={styles.actions}>
-          {canOpenOriginal(entry) && <a href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
+          {!localFile && canOpenOriginal(entry) && <a href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
             title={open} aria-label={open}><ExternalLinkIcon size={18} /></a>}
-          <IconButton title={download} aria-label={download}
-            disabled={entry.source === 'artifact' && entry.sourceText == null}
-            onClick={() => downloadLibraryEntry(entry)}><DownloadIcon size={19} /></IconButton>
+          {localFile
+            ? localUrl && <a href={localUrl} download={localFile.name} title={download} aria-label={download}><DownloadIcon size={19} /></a>
+            : <IconButton title={download} aria-label={download}
+              disabled={entry.source === 'artifact' && entry.sourceText == null}
+              onClick={() => downloadLibraryEntry(entry)}><DownloadIcon size={19} /></IconButton>}
         </div>}
         {!mobile && <IconButton className={styles.round} title={expand} aria-label={expand}
           aria-pressed={expanded} onClick={() => setExpanded(!expanded)}><ExpandIcon size={18} /></IconButton>}

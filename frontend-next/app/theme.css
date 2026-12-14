@@ -39,8 +39,38 @@
   --sc-font-ui: 'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial, sans-serif;
   --sc-font-mono: 'JetBrains Mono', var(--sc-font-cjk), ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
+  /* Type ladder: UI font-size rungs; --sc-font-size-body is transcript prose. */
+  --sc-font-size-2xs: .6875rem;  /* 11px */
+  --sc-font-size-xs: .75rem;     /* 12 */
+  --sc-font-size-sm: .8125rem;   /* 13 */
+  --sc-font-size-md: .875rem;    /* 14 */
+  --sc-font-size-ui: .9375rem;   /* 15 */
+  --sc-font-size-base: 1rem;     /* 16 */
+  --sc-font-size-body: 1.0625rem;/* 17, transcript prose */
+  --sc-font-size-lg: 1.125rem;   /* 18 */
+  --sc-font-size-xl: 1.25rem;    /* 20 */
+  --sc-font-size-2xl: 1.5rem;    /* 24 */
+  /* Line-height roles: compact controls, UI text, reading and prose. */
+  --sc-leading-tight: 1.25;
+  --sc-leading-snug: 1.4;
+  --sc-leading-normal: 1.5;
+  --sc-leading-prose: 1.65;
+  /* Weight roles: regular text, medium emphasis, bold labels, strong display. */
+  --sc-weight-regular: 400;
   --sc-weight-medium: 500;
   --sc-weight-bold: 600;
+  --sc-weight-strong: 700;
+  /* Spacing ladder: rem rungs for gaps, padding and margin. */
+  --sc-space-0-5: .125rem;
+  --sc-space-1: .25rem;
+  --sc-space-1-5: .375rem;
+  --sc-space-2: .5rem;
+  --sc-space-2-5: .625rem;
+  --sc-space-3: .75rem;
+  --sc-space-4: 1rem;
+  --sc-space-5: 1.25rem;
+  --sc-space-6: 1.5rem;
+  --sc-space-8: 2rem;
 
   --sc-content-width: 48rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
@@ -250,6 +280,7 @@
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
   --sc-canvas: #0d0d0d;
   --sc-desktop-chat: #191919;
+  --sc-chat-canvas: #121212;
   --sc-desktop-field: #2e2e2e;
   --sc-desktop-menu: #272727;
   --sc-desktop-track: #242424;
@@ -261,7 +292,6 @@
   --sc-phone-stage-edge: #292929;
   --sc-phone-input-focus: #3c3c3c;
   --sc-phone-send: #3065c7;
-  --sc-phone-mode-track: #141414;
   --sc-phone-mode-muted: #c1c1c1;
   --sc-picker-edge: #515151;
   --sc-picker-ink: #eee;
@@ -375,4 +405,39 @@
 ::view-transition-old(root), ::view-transition-new(root) {
   animation-duration: var(--sc-motion-overlay);
   animation-timing-function: var(--sc-ease-out);
+}
+
+/* Only mode changes use this choreography. Theme changes retain the root fade. */
+html[data-chat-motion]::view-transition { pointer-events: none; }
+html[data-chat-motion]::view-transition-group(*) {
+  animation-duration: var(--sc-motion-dock);
+  animation-timing-function: var(--sc-ease-slider);
+}
+html[data-chat-motion]::view-transition-old(*),
+html[data-chat-motion]::view-transition-new(*) {
+  animation-duration: var(--sc-motion-standard);
+  animation-timing-function: var(--sc-ease-out);
+}
+html[data-chat-motion]::view-transition-old(chat-history),
+html[data-chat-motion]::view-transition-new(chat-history),
+html[data-chat-motion]::view-transition-old(chat-input),
+html[data-chat-motion]::view-transition-new(chat-input) {
+  object-fit: none;
+  object-position: top left;
+}
+html[data-chat-motion]::view-transition-old(chat-greeting),
+html[data-chat-motion]::view-transition-old(chat-learning),
+html[data-chat-motion]::view-transition-old(chat-directory) {
+  animation: mode-leave var(--sc-motion-fast) var(--sc-ease-out) both;
+}
+html[data-chat-motion]::view-transition-new(chat-greeting),
+html[data-chat-motion]::view-transition-new(chat-learning),
+html[data-chat-motion]::view-transition-new(chat-directory) {
+  animation: mode-enter var(--sc-motion-slider) var(--sc-ease-out) var(--sc-motion-source-stagger) both;
+}
+@keyframes mode-enter {
+  from { opacity: 0; translate: 0 6px; }
+}
+@keyframes mode-leave {
+  to { opacity: 0; translate: 0 -4px; }
 }

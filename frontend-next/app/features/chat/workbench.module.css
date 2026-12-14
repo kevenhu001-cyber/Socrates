@@ -7,7 +7,7 @@
   background: var(--sc-panel);
   color: var(--sc-text);
   border-inline-start: 1px solid var(--sc-line-soft);
-  font-size: 14px;
+  font-size: var(--sc-font-size-md);
   container-type: inline-size;
 }
 @media (min-width: 48em) {
@@ -69,7 +69,7 @@
 .search:focus-within { border-color: var(--sc-focus); }
 .search input { padding: 0; min-width: 0; flex: 1; background: transparent; color: var(--sc-text); border: none; outline: none; font: inherit; }
 .search input::placeholder { color: var(--sc-dimmed); }
-.heading { color: var(--sc-dimmed); margin-top: 16px; font-weight: 500; }
+.heading { color: var(--sc-dimmed); margin-top: 16px; font-weight: var(--sc-weight-medium); }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
 .tiles button {
   display: flex;

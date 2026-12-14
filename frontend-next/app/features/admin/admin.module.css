@@ -13,7 +13,7 @@
 }
 
 .wordmark {
-  font-weight: 700;
+  font-weight: var(--sc-weight-strong);
   color: inherit;
   text-decoration: none;
 }
