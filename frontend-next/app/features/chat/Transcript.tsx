@@ -36,6 +36,7 @@ import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
 import { isSearchTool, messageId, toolId, type StoredMessage, type TurnObservationPart } from './messages';
+import { activityRunAt, runForToolCall, traceContent, webActivityKind, webRun } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
@@ -383,6 +384,21 @@ function toolTraceIndex(messages?: StoredMessage[]) {
 }
 
 function Tool(props: ToolCallMessagePartProps) {
+  const { content } = useAuiState((state) => state.message);
+  const { sourceOnlySearch } = useContext(ActivityVisibility);
+  /* A contiguous run of calls is one work segment: the leader renders the
+     group; every later member is absorbed (renders nothing here). Uniform
+     web runs keep their dedicated "Searched N sites"/"Read N pages" rows. */
+  const run = runForToolCall(traceContent(content, sourceOnlySearch), props.toolCallId);
+  if (run && run.parts.length > 1) {
+    if (run.parts[0]!.toolCallId !== props.toolCallId) return null;
+    const kind = webActivityKind(run.parts[0]!.toolName);
+    const uniform = kind !== undefined
+      && run.parts.every((part) => webActivityKind(part.toolName) === kind) ? kind : undefined;
+    if (uniform === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
+    if (uniform === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
+    return <ToolRunGroup run={run.parts} />;
+  }
   const kind = webActivityKind(props.toolName);
   if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
   if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
@@ -516,23 +532,6 @@ function searchDuration(steps: (ToolTrace | undefined)[]) {
   return end - start;
 }
 
-function webActivityKind(name: string) {
-  return isSearchTool(name) ? 'search' : name === 'web_fetch' ? 'read' : undefined;
-}
-
-function webRun(content: ThreadMessage['content'], toolCallId: string, kind: 'search' | 'read') {
-  const first = content.findIndex((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
-  const previous = content[first - 1];
-  if (first < 0 || (previous?.type === 'tool-call' && webActivityKind(previous.toolName) === kind)) return [];
-  const calls = [];
-  for (let i = first; i < content.length; i++) {
-    const part = content[i];
-    if (part.type !== 'tool-call' || webActivityKind(part.toolName) !== kind) break;
-    calls.push(part);
-  }
-  return calls;
-}
-
 /** Web errors are inputs to recovery, not conversation history. A user-requested stop is not an error. */
 function visibleWebState(state: ActivityState) {
   return state === 'done' || state === 'running' || state === 'stopped';
@@ -626,6 +625,99 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
     icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} anim="spin" />}
     detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
+}
+
+/* Pages a completed web_fetch produced, projected as sources — the same
+   extraction ReadActivity applies per part, factored for group steps. */
+function fetchedPageSources(record: Record<string, JsonValue> | undefined, input: Record<string, JsonValue> | undefined) {
+  const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+  const metadata = Array.isArray(record?.pages) && record.pages.length
+    ? record.pages.map(inputOf)
+    : typeof record?.url === 'string' ? [record] : fallbackUrls.map((url) => ({ url }));
+  const sources: LinkedSource[] = [];
+  for (const page of metadata) {
+    const [source] = searchSources(page && (page as { ok?: unknown }).ok !== false ? [page] : []);
+    if (!source) continue;
+    const key = new URL(source.url);
+    key.hash = '';
+    sources.push({ ...source, url: key.href });
+  }
+  return sources;
+}
+
+/** A contiguous run of two or more trace calls settles as ONE group —
+ *  the "Searched N websites" model applied to every kind. The header shows
+ *  the live step's status while working and an aggregate once settled;
+ *  each call inside keeps its own icon and generated caption. */
+function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][number], { type: 'tool-call' }>[] }>) {
+  const t = useLanguage();
+  const steps = useContext(ToolTraceContext);
+  const { id, status } = useAuiState((state) => state.message);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+
+  const items = run.map((part) => {
+    const timing = steps.get(stepKey(id, part.toolCallId));
+    const state = toolState(part.result, part.isError, timing, status);
+    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
+    const input = inputOf(part.args);
+    const summary = typeof record?.summary === 'string' && record.summary.trim()
+      ? record.summary.trim() : '';
+    return { part, timing, state, record, input, summary };
+  });
+
+  const runningItem = items.filter((item) => item.state === 'running').at(-1);
+  const pending = items.some((item) => item.state === 'running');
+  const stopped = !pending && items.every((item) => item.state === 'stopped');
+  const errored = !pending && !stopped && items.some((item) => item.state === 'error');
+  const state: ActivityState = pending ? 'running' : errored ? 'error' : stopped ? 'stopped' : 'done';
+
+  const searchItems = items.filter((item) => webActivityKind(item.part.toolName) === 'search');
+  const readItems = items.filter((item) => webActivityKind(item.part.toolName) === 'read');
+  const uniformKind = items.every((item) => webActivityKind(item.part.toolName) === 'search') ? 'search'
+    : items.every((item) => webActivityKind(item.part.toolName) === 'read') ? 'read' : undefined;
+
+  let title: string;
+  if (runningItem) {
+    title = toolTitle({ state: 'running', descriptiveName: knownTool(runningItem.part.toolName), toolName: runningItem.part.toolName, t });
+  } else if (stopped) {
+    title = t({ en: 'Work stopped', zh: '已停止' });
+  } else if (uniformKind === 'search') {
+    const count = uniqueHosts(searchItems.flatMap((item) => searchSources(item.part.result))).length;
+    title = count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
+      : t({ en: 'Search finished', zh: '搜索完成' });
+  } else if (uniformKind === 'read') {
+    const count = readItems.reduce(
+      (total, item) => total + fetchedPageSources(item.record, item.input).length, 0);
+    title = count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
+      : t({ en: 'Read pages', zh: '阅读网页' });
+  } else {
+    title = t({ en: `Used ${items.length} tools`, zh: `使用了 ${items.length} 个工具` });
+  }
+
+  const head = runningItem ?? items[items.length - 1]!;
+  const { Glyph, anim } = glyphForTool(head.part.toolName, head.part.toolName === 'web_fetch', false);
+  return <ActivityRow id={toolActivityId(run[0]!.toolCallId)} state={state} title={title}
+    status={state === 'error' ? toolCaption('error', t) : state === 'stopped' ? toolCaption('stopped', t)
+      : !pending ? elapsedLabel(searchDuration(items.map((item) => item.timing)), t) : undefined}
+    icon={<ToolSummaryIcon isError={errored} running={pending} Glyph={Glyph} anim={anim} />}
+    detail={<Trace>{items.map((item) => {
+      const { Glyph: StepGlyph, anim: stepAnim } = glyphForTool(
+        item.part.toolName, item.part.toolName === 'web_fetch', false);
+      const kind = webActivityKind(item.part.toolName);
+      const label = item.summary || (kind === 'search'
+        ? toolInputPreview(item.part.toolName, item.input) || toolTargetOf(item.part.toolName, item.input)
+        : toolTitle({ state: 'done', descriptiveName: knownTool(item.part.toolName), toolName: item.part.toolName, t }));
+      const sources = item.state === 'done' && kind === 'search' ? searchSources(item.part.result)
+        : item.state === 'done' && kind === 'read' ? fetchedPageSources(item.record, item.input) : [];
+      return <div key={item.part.toolCallId} className={styles.searchStep}>
+        <TraceLine status={item.state === 'running' ? 'running' : item.state === 'error' ? 'error' : undefined}>
+          <TraceIcon><ToolSummaryIcon isError={item.state === 'error'} running={item.state === 'running'}
+            Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
+          <TraceTitle>{item.state === 'running' ? <ShimmerText as="span">{label}</ShimmerText> : label}</TraceTitle>
+        </TraceLine>
+        {sources.length > 0 && <SourceList sources={sources} showTitles activity />}
+      </div>;
+    })}</Trace>} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -1237,31 +1329,29 @@ function AssistantParts() {
     && content.some((part) => part.type === 'text' && part.text.trim())
     && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
     && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
-  type Row = { id: string; urgent: boolean; visible: boolean; completedTool?: boolean };
+  type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
-  let preceding: { kind: 'search' | 'read'; row: Row } | undefined;
-  for (const part of content) {
+  const traced = traceContent(content, sourceOnlySearch);
+  for (let i = 0; i < content.length; i++) {
+    const part = content[i]!;
     if (part.type === 'tool-call') {
       if (part.toolCallId === sourceOnlySearch) continue;
-      const kind = webActivityKind(part.toolName);
-      const timing = steps.get(stepKey(message, part.toolCallId));
-      const state = toolState(part.result, part.isError, timing, status);
-      const visible = !kind || visibleWebState(state);
-      const urgent = state === 'stopped' || (!kind && state === 'error');
-      if (preceding && preceding.kind === kind) {
-        preceding.row.urgent ||= urgent;
-        preceding.row.visible ||= visible;
-      } else {
-        const row = { id: toolActivityId(part.toolCallId), urgent, visible, completedTool: !kind && state === 'done' };
-        candidates.push(row);
-        preceding = kind ? { kind, row } : undefined;
+      const run = activityRunAt(traced, i);
+      if (run && run.start !== i) continue; // a later member of a group — its leader carries the row
+      const members = run && run.parts.length > 1 ? run.parts : [part];
+      let urgent = false;
+      let visible = false;
+      for (const member of members) {
+        const memberKind = webActivityKind(member.toolName);
+        const timing = steps.get(stepKey(message, member.toolCallId));
+        const state = toolState(member.result, member.isError, timing, status);
+        visible ||= !memberKind || visibleWebState(state);
+        urgent ||= state === 'stopped' || (!memberKind && state === 'error');
       }
-    } else {
-      preceding = undefined;
-      if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
-        const { phase } = part.data as TurnObservationPart['data'];
-        candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
-      }
+      candidates.push({ id: toolActivityId(members[0]!.toolCallId), urgent, visible });
+    } else if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
+      const { phase } = part.data as TurnObservationPart['data'];
+      candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
     }
   }
   const rows = candidates.filter(({ visible }) => visible);
@@ -1274,14 +1364,18 @@ function AssistantParts() {
     return () => window.clearTimeout(timer);
   }, [candidateId, running]);
 
-  // A completed series has one disclosure. Results remain at their original
-  // message offsets. Never hide a focused row when streaming ends.
-  const summarized = status?.type === 'complete' && rows.length > 1 && candidate?.completedTool
-    && content.some((part) => part.type === 'text' && part.text.trim());
+  /* Progressive recession: once the answer is on screen the whole trace
+     folds behind one disclosure — a finished "Thought for 4s" or "已读取文件"
+     is audit material, not conversation. A stopped/errored row stays up;
+     everything else, a focused row included, survives behind 查看活动记录. */
+  const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
+  const summarized = status?.type === 'complete' && rows.length > 0 && hasAnswer;
+  const urgentRow = rows.filter((row) => row.urgent).at(-1);
+  const persistent = summarized && urgentRow ? urgentRow.id : undefined;
   const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
-    summarized ? undefined : !running || candidateUrgent ? candidateId :
+    summarized ? persistent : !running || candidateUrgent ? candidateId :
       rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
-  const history = rows.length - (summarized ? 0 : 1);
+  const history = rows.length - (summarized ? (persistent ? 1 : 0) : 1);
   const historyLabel = summarized
     ? (showHistory ? t({ en: 'Hide activity', zh: '收起活动记录' }) : t({ en: 'View activity', zh: '查看活动记录' }))
     : (showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' }) : t({ en: 'Show earlier activity', zh: '查看此前活动' }));
