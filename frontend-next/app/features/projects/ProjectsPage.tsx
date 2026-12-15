@@ -1,5 +1,10 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { DirectoryEmpty, DirectoryHeader, DirectoryRowsSkeleton, DirectorySearch } from '../workspace/DirectoryFrame';
+import {
+  DirectoryEmpty,
+  DirectoryHeader,
+  DirectoryRowsSkeleton,
+  DirectorySearch,
+} from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useMemo, useState } from 'react';
 import {
@@ -18,13 +23,28 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useSearchParams, type ShouldRevalidateFunction } from 'react-router';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+  type ShouldRevalidateFunction,
+} from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, ArrowLeftIcon, ChatIcon, EllipsisIcon, NewChatIcon, PencilIcon, PlusIcon, ProjectsIcon, SearchIcon, TrashIcon,
+  AlertIcon,
+  ArrowLeftIcon,
+  ChatIcon,
+  EllipsisIcon,
+  NewChatIcon,
+  PencilIcon,
+  PlusIcon,
+  ProjectsIcon,
+  SearchIcon,
+  TrashIcon,
 } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { createProjectChat, deleteProject, fetchProjects, fetchRecentSessions } from './api';
@@ -37,16 +57,26 @@ const RECENT_SESSIONS_QUERY_KEY = ['sessions', 'recent'] as const;
 const isProjects = (path: string) => path === '/projects' || path.startsWith('/projects/');
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
-  currentUrl, nextUrl, formMethod, defaultShouldRevalidate,
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
 }) => {
   const mutation = formMethod && formMethod.toUpperCase() !== 'GET';
-  if (!mutation && isProjects(currentUrl.pathname) && isProjects(nextUrl.pathname)
-    && (currentUrl.pathname !== nextUrl.pathname || currentUrl.search !== nextUrl.search)) return false;
+  if (
+    !mutation &&
+    isProjects(currentUrl.pathname) &&
+    isProjects(nextUrl.pathname) &&
+    (currentUrl.pathname !== nextUrl.pathname || currentUrl.search !== nextUrl.search)
+  )
+    return false;
   return defaultShouldRevalidate;
 };
 
 export function clientLoader({ request }: { request: Request }) {
-  return warmRoute(request, (client) => client.prefetchQuery({ queryKey: PROJECTS_QUERY_KEY, queryFn: fetchProjects }));
+  return warmRoute(request, (client) =>
+    client.prefetchQuery({ queryKey: PROJECTS_QUERY_KEY, queryFn: fetchProjects }),
+  );
 }
 
 function readableError(error: unknown, t: Translate): string {
@@ -76,14 +106,21 @@ function memoryLabel(project: Project, t: Translate): string {
     : t({ en: 'Personal and project memory', zh: '个人与项目记忆' });
 }
 
-function ProjectMenu({ name, t, onEdit, onDelete }: {
-  name: string; t: Translate; onEdit: () => void; onDelete: () => void;
+function ProjectMenu({
+  name,
+  t,
+  onEdit,
+  onDelete,
+}: {
+  name: string;
+  t: Translate;
+  onEdit: () => void;
+  onDelete: () => void;
 }) {
   return (
     <Menu position="bottom-end" withinPortal>
       <Menu.Target>
-        <IconButton
-          aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
+        <IconButton aria-label={`${name}: ${t({ en: 'Project actions', zh: '项目操作' })}`}>
           <EllipsisIcon size={18} />
         </IconButton>
       </Menu.Target>
@@ -130,16 +167,27 @@ function ProjectCard({
             >
               {project.name}
             </Anchor>
-            {project.description && <Text size="sm" c="dimmed" lineClamp={2}>{project.description}</Text>}
+            {project.description && (
+              <Text size="sm" c="dimmed" lineClamp={2}>
+                {project.description}
+              </Text>
+            )}
             <Group gap="xs" mt={2}>
-              <Text size="xs" c="dimmed">{memoryLabel(project, t)}</Text>
+              <Text size="xs" c="dimmed">
+                {memoryLabel(project, t)}
+              </Text>
               <Text size="xs" c="dimmed">
                 {formatDate(project.createdAt, t)}
               </Text>
             </Group>
           </Stack>
         </Group>
-        <ProjectMenu name={project.name} t={t} onEdit={() => onEdit(project)} onDelete={() => onDelete(project)} />
+        <ProjectMenu
+          name={project.name}
+          t={t}
+          onEdit={() => onEdit(project)}
+          onDelete={() => onDelete(project)}
+        />
       </Group>
     </Paper>
   );
@@ -211,33 +259,36 @@ function ProjectDetail({
 
   return (
     <Stack gap="lg">
-      <Anchor
-        component={Link}
-        to="/projects"
-        underline="never"
-        c="dimmed"
-        size="sm"
-      >
+      <Anchor component={Link} to="/projects" underline="never" c="dimmed" size="sm">
         <Group gap={4} component="span">
           <ArrowLeftIcon size={16} />
           {t({ en: 'All projects', zh: '所有项目' })}
         </Group>
       </Anchor>
 
-      <DirectoryHeader title={project.name} action={
-        <Group gap="xs">
-          <SdkButton color="primary" pill size="lg" loading={createChat.isPending}
-            onClick={() => createChat.mutate(project.id)}>
-            <NewChatIcon size={18} />
-            {t({ en: 'New chat', zh: '新对话' })}
-          </SdkButton>
-          <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
-        </Group>
-      } />
+      <DirectoryHeader
+        title={project.name}
+        action={
+          <Group gap="xs">
+            <SdkButton
+              color="primary"
+              pill
+              size="lg"
+              loading={createChat.isPending}
+              onClick={() => createChat.mutate(project.id)}
+            >
+              <NewChatIcon size={18} />
+              {t({ en: 'New chat', zh: '新对话' })}
+            </SdkButton>
+            <ProjectMenu name={project.name} t={t} onEdit={onEdit} onDelete={onDelete} />
+          </Group>
+        }
+      />
       <Stack gap={4}>
         {project.description && <Text>{project.description}</Text>}
         <Text size="xs" c="dimmed">
-          {memoryLabel(project, t)} · {t({ en: 'Created', zh: '创建于' })} {formatDate(project.createdAt, t)}
+          {memoryLabel(project, t)} · {t({ en: 'Created', zh: '创建于' })}{' '}
+          {formatDate(project.createdAt, t)}
         </Text>
       </Stack>
 
@@ -267,7 +318,9 @@ function ProjectDetail({
 
       <Stack gap="sm">
         <Group justify="space-between">
-          <Title order={2} size="h4">{t({ en: 'Chats in this project', zh: '此项目中的对话' })}</Title>
+          <Title order={2} size="h4">
+            {t({ en: 'Chats in this project', zh: '此项目中的对话' })}
+          </Title>
           {sessionsQuery.isSuccess ? (
             <Badge variant="light" color="gray">
               {sessions.length}
@@ -275,7 +328,10 @@ function ProjectDetail({
           ) : null}
         </Group>
         {sessionsQuery.isPending ? (
-          <DirectoryRowsSkeleton rows={3} label={t({ en: 'Loading project chats', zh: '正在加载项目对话' })} />
+          <DirectoryRowsSkeleton
+            rows={3}
+            label={t({ en: 'Loading project chats', zh: '正在加载项目对话' })}
+          />
         ) : sessionsQuery.isError ? (
           <Alert
             color="red"
@@ -301,11 +357,7 @@ function ProjectDetail({
         ) : (
           <Stack gap={0}>
             {sessions.map((session) => (
-              <SessionRow
-                key={session.id}
-                session={session}
-                t={t}
-              />
+              <SessionRow key={session.id} session={session} t={t} />
             ))}
           </Stack>
         )}
@@ -445,73 +497,87 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           <>
             <DirectoryHeader
               title={t({ en: 'Projects', zh: '项目' })}
-              action={<SdkButton color="primary" pill size="lg" onClick={openCreate}>
-                <PlusIcon size={18} />
-                {t({ en: 'Create project', zh: '创建项目' })}
-              </SdkButton>}
+              action={
+                <SdkButton color="primary" pill size="lg" onClick={openCreate}>
+                  <PlusIcon size={18} />
+                  {t({ en: 'Create project', zh: '创建项目' })}
+                </SdkButton>
+              }
             />
             <div className={directory.phoneSheet}>
-            {(projects.length > 0 || query) && <DirectorySearch
-              label={t({ en: 'Search projects', zh: '搜索项目' })} value={query} onChange={setQuery} />}
+              {(projects.length > 0 || query) && (
+                <DirectorySearch
+                  label={t({ en: 'Search projects', zh: '搜索项目' })}
+                  value={query}
+                  onChange={setQuery}
+                />
+              )}
 
-            {projectsQuery.isPending ? (
-              <DirectoryRowsSkeleton rows={3} label={t({ en: 'Loading projects', zh: '正在加载项目' })} />
-            ) : projectsQuery.isError ? (
-              <Alert
-                color="red"
-                icon={<AlertIcon size={18} />}
-                title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
-              >
-                <Stack gap="xs" align="flex-start">
-                  <Text size="sm">{readableError(projectsQuery.error, t)}</Text>
-                  <Button size="xs" variant="light" onClick={() => void projectsQuery.refetch()}>
-                    {t({ en: 'Retry', zh: '重试' })}
-                  </Button>
+              {projectsQuery.isPending ? (
+                <DirectoryRowsSkeleton
+                  rows={3}
+                  label={t({ en: 'Loading projects', zh: '正在加载项目' })}
+                />
+              ) : projectsQuery.isError ? (
+                <Alert
+                  color="red"
+                  icon={<AlertIcon size={18} />}
+                  title={t({ en: 'Could not load projects', zh: '无法加载项目' })}
+                >
+                  <Stack gap="xs" align="flex-start">
+                    <Text size="sm">{readableError(projectsQuery.error, t)}</Text>
+                    <Button size="xs" variant="light" onClick={() => void projectsQuery.refetch()}>
+                      {t({ en: 'Retry', zh: '重试' })}
+                    </Button>
+                  </Stack>
+                </Alert>
+              ) : projects.length === 0 ? (
+                <DirectoryEmpty
+                  icon={<ProjectsIcon size={24} />}
+                  title={t({ en: 'No projects yet', zh: '还没有项目' })}
+                  description={t({
+                    en: 'Create a project to group related chats and keep instructions in one place.',
+                    zh: '创建项目，把相关对话分组，并将指令集中保存。',
+                  })}
+                />
+              ) : visibleProjects.length === 0 ? (
+                <DirectoryEmpty
+                  icon={<SearchIcon size={24} />}
+                  title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
+                  description={t({
+                    en: 'Try a different search.',
+                    zh: '请尝试其他关键词。',
+                  })}
+                  action={
+                    <Button variant="default" onClick={() => setQuery('')}>
+                      {t({ en: 'Clear search', zh: '清除搜索' })}
+                    </Button>
+                  }
+                />
+              ) : (
+                <Stack gap={0}>
+                  {visibleProjects.map((project) => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      t={t}
+                      onEdit={openEdit}
+                      onDelete={setDeleteTarget}
+                    />
+                  ))}
                 </Stack>
-              </Alert>
-            ) : projects.length === 0 ? (
-              <DirectoryEmpty
-                icon={<ProjectsIcon size={24} />}
-                title={t({ en: 'No projects yet', zh: '还没有项目' })}
-                description={t({
-                  en: 'Create a project to group related chats and keep instructions in one place.',
-                  zh: '创建项目，把相关对话分组，并将指令集中保存。',
-                })}
-              />
-            ) : visibleProjects.length === 0 ? (
-              <DirectoryEmpty
-                icon={<SearchIcon size={24} />}
-                title={t({ en: 'No matching projects', zh: '没有匹配的项目' })}
-                description={t({
-                  en: 'Try a different search.',
-                  zh: '请尝试其他关键词。',
-                })}
-                action={
-                  <Button variant="default" onClick={() => setQuery('')}>
-                    {t({ en: 'Clear search', zh: '清除搜索' })}
-                  </Button>
-                }
-              />
-            ) : (
-              <Stack gap={0}>
-                {visibleProjects.map((project) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    t={t}
-                    onEdit={openEdit}
-                    onDelete={setDeleteTarget}
-                  />
-                ))}
-              </Stack>
-            )}
+              )}
             </div>
           </>
         )}
       </Stack>
 
-      <ProjectFormModal opened={formOpen || creatingFromSidebar}
-        project={creatingFromSidebar ? null : editing} t={t} onClose={closeForm} />
+      <ProjectFormModal
+        opened={formOpen || creatingFromSidebar}
+        project={creatingFromSidebar ? null : editing}
+        t={t}
+        onClose={closeForm}
+      />
 
       <Modal
         opened={Boolean(deleteTarget)}

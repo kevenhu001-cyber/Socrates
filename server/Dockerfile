@@ -9,7 +9,7 @@
 # the 2026-09-25 review called out:
 #
 #   * the production machine carries the whole build toolchain (devDependencies,
-#     TypeScript, and — for the frontend — Vite);
+#     TypeScript);
 #   * there is no immutable artifact, so "which commit is live" is only
 #     knowable from .deploy-state.json;
 #   * rollback depth is one (`dist.previous`), because nothing older is kept.

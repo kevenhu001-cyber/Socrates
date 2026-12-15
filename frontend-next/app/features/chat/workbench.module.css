@@ -11,22 +11,54 @@
   container-type: inline-size;
 }
 @media (min-width: 48em) {
-  .panel[data-expanded] { position: fixed; inset: 0; z-index: 100; }
+  .panel[data-expanded] {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+  }
 }
 @media (max-width: 47.999em) {
-  .panel { height: 100dvh; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .panel {
+    height: 100dvh;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
 }
-.bar, .tabs, .tab, .search, .row, .bar a {
+.bar,
+.tabs,
+.tab,
+.search,
+.row,
+.bar a {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.panel > .bar { min-height: 44px; border-bottom: 1px solid var(--sc-line-soft); padding: 6px 8px; }
-.tabs { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
-.space { flex: 1; }
-.tab { flex: 1 0 94px; max-width: 210px; min-width: 0; border-radius: var(--sc-radius-control); padding-left: 12px; }
+.panel > .bar {
+  min-height: 44px;
+  border-bottom: 1px solid var(--sc-line-soft);
+  padding: 6px 8px;
+}
+.tabs {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.space {
+  flex: 1;
+}
+.tab {
+  flex: 1 0 94px;
+  max-width: 210px;
+  min-width: 0;
+  border-radius: var(--sc-radius-control);
+  padding-left: 12px;
+}
 
-.tab > button:first-child, .tiles button, .search button, .row, .hit {
+.tab > button:first-child,
+.tiles button,
+.search button,
+.row,
+.hit {
   border: 0;
   background-color: transparent;
   color: inherit;
@@ -34,16 +66,26 @@
   text-align: start;
   cursor: pointer;
 }
-.tabSelect span, .caption, .tiles span, .row span {
+.tabSelect span,
+.caption,
+.tiles span,
+.row span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tab[data-active], .tiles button, .row:hover, .hit:hover {
+.tab[data-active],
+.tiles button,
+.row:hover,
+.hit:hover {
   background: color-mix(in srgb, var(--sc-text) 5%, transparent);
 }
-.tabs:has(.tab:only-child) { flex: 1 1 210px; }
-.tabs .tab { flex-grow: 1; }
+.tabs:has(.tab:only-child) {
+  flex: 1 1 210px;
+}
+.tabs .tab {
+  flex-grow: 1;
+}
 .tabSelect {
   display: flex;
   align-items: center;
@@ -53,10 +95,28 @@
   min-height: 30px;
   padding-block: 4px;
 }
-.tabSelect svg { flex: none; color: var(--sc-dimmed); }
-.body { flex: 1; min-height: 0; overflow: auto; padding: 20px; overflow-wrap: anywhere; }
-.directory, .home { display: flex; flex-direction: column; gap: 12px; }
-.home { max-width: 380px; margin-inline: auto; padding-top: clamp(24px, calc(26dvh - 48px), 240px); }
+.tabSelect svg {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.directory,
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.home {
+  max-width: 380px;
+  margin-inline: auto;
+  padding-top: clamp(24px, calc(26dvh - 48px), 240px);
+}
 .search {
   background: var(--sc-composer-bg, var(--sc-panel));
   border: 1px solid transparent;
@@ -66,11 +126,32 @@
   color: var(--sc-dimmed);
   gap: 10px;
 }
-.search:focus-within { border-color: var(--sc-focus); }
-.search input { padding: 0; min-width: 0; flex: 1; background: transparent; color: var(--sc-text); border: none; outline: none; font: inherit; }
-.search input::placeholder { color: var(--sc-dimmed); }
-.heading { color: var(--sc-dimmed); margin-top: 16px; font-weight: var(--sc-weight-medium); }
-.tiles { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }
+.search:focus-within {
+  border-color: var(--sc-focus);
+}
+.search input {
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  color: var(--sc-text);
+  border: none;
+  outline: none;
+  font: inherit;
+}
+.search input::placeholder {
+  color: var(--sc-dimmed);
+}
+.heading {
+  color: var(--sc-dimmed);
+  margin-top: 16px;
+  font-weight: var(--sc-weight-medium);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
 .tiles button {
   display: flex;
   flex-direction: column;
@@ -79,37 +160,88 @@
   border-radius: var(--sc-radius-menu);
   padding: 16px 14px;
 }
-.shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.shortcuts button { min-height: 86px; justify-content: center; }
-.tiles span { max-width: 100%; }
-.tiles button:hover, .tab:hover, .tab[data-active] { background: var(--sc-hover); }
-.tiles button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--sc-text); }
-.row, .hit { padding: 10px; border-radius: var(--sc-radius-control); gap: 10px; }
-.hit { display: grid; overflow-wrap: anywhere; }
-.hit small, .directory a { color: var(--sc-dimmed); }
-.directory > a { align-self: start; }
-.directory article { white-space: pre-wrap; line-height: 1.8; }
+.shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.shortcuts button {
+  min-height: 86px;
+  justify-content: center;
+}
+.tiles span {
+  max-width: 100%;
+}
+.tiles button:hover,
+.tab:hover,
+.tab[data-active] {
+  background: var(--sc-hover);
+}
+.tiles button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--sc-text);
+}
+.row,
+.hit {
+  padding: 10px;
+  border-radius: var(--sc-radius-control);
+  gap: 10px;
+}
+.hit {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.hit small,
+.directory a {
+  color: var(--sc-dimmed);
+}
+.directory > a {
+  align-self: start;
+}
+.directory article {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
 /* Connector marks adapt to both colour schemes: near-black glyphs invert on
    dark; every other mark sits on a light tile so saturated-dark logos stay
    readable too. In light mode the bare mark is enough. */
-.mark { display: block; flex: none; object-fit: contain; border-radius: 22%; }
+.mark {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  border-radius: 22%;
+}
 :global(html[data-mantine-color-scheme='dark']) .mark:not([data-mono]) {
   background: #f4f4f5;
   padding: 2px;
 }
-:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] { filter: invert(1); }
+:global(html[data-mantine-color-scheme='dark']) .mark[data-mono] {
+  filter: invert(1);
+}
 @container (max-width: 390px) {
-  .tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .body { padding: 14px; }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .body {
+    padding: 14px;
+  }
 }
 @media (max-width: 47.999em) {
-  .home { padding-top: 12dvh; }
+  .home {
+    padding-top: 12dvh;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .tab, .tiles button, .search, .row, .hit { transition: background-color var(--sc-motion-fast) var(--sc-ease-out); }
+  .tab,
+  .tiles button,
+  .search,
+  .row,
+  .hit {
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+  }
 }
 
-.live { max-width: 1000px; margin-inline: auto; }
+.live {
+  max-width: 1000px;
+  margin-inline: auto;
+}
 .live > :first-child {
   position: sticky;
   top: -14px;
@@ -125,7 +257,12 @@
   border-radius: var(--sc-radius-row);
   box-shadow: 0 0 0 1px var(--sc-line);
 }
-.screen img { display: block; width: 100%; height: 100%; user-select: none; }
+.screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
 .cursor {
   position: absolute;
   transform: translate(-50%, -50%);

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const root = resolve(import.meta.dirname, '..');
 const verifier = join(root, 'scripts/verify-sbom.mjs');
-const names = ['frontend.cdx.json', 'server.cdx.json'];
+const names = ['frontend-next.cdx.json', 'server.cdx.json'];
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'socrates-sbom-test-'));
@@ -30,7 +30,7 @@ test('verifier accepts all expected non-empty dependency graphs', () => {
   try {
     const result = run(dir);
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /frontend\.cdx\.json: 1 components/);
+    assert.match(result.stdout, /frontend-next\.cdx\.json: 1 components/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

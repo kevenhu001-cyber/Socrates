@@ -112,11 +112,19 @@ export function fileUrl(fileId: string) {
 
 export function toAttachment(file: StoredAttachment): CompleteAttachment {
   const image = file.kind === 'image' && file.dataUrl?.startsWith('data:image/');
-  const contents = image && file.dataUrl
-    ? [{ type: 'image' as const, image: file.dataUrl, filename: file.name }]
-    : file.fileId
-      ? [{ type: 'file' as const, data: fileUrl(file.fileId), filename: file.name, mimeType: file.mime }]
-      : [];
+  const contents =
+    image && file.dataUrl
+      ? [{ type: 'image' as const, image: file.dataUrl, filename: file.name }]
+      : file.fileId
+        ? [
+            {
+              type: 'file' as const,
+              data: fileUrl(file.fileId),
+              filename: file.name,
+              mimeType: file.mime,
+            },
+          ]
+        : [];
   return {
     id: file.fileId || file.id,
     type: file.kind,
@@ -127,63 +135,109 @@ export function toAttachment(file: StoredAttachment): CompleteAttachment {
   };
 }
 
-export type UploadProgress = { state: 'uploading' } | { state: 'uploaded' } | { state: 'failed'; error: string; retryable: boolean };
+export type UploadProgress =
+  | { state: 'uploading' }
+  | { state: 'uploaded' }
+  | { state: 'failed'; error: string; retryable: boolean };
 
 export function createAttachmentAdapter(
-  files: Map<string, StoredAttachment>, sessionId: string | undefined, ephemeral: boolean,
-  t: (text: Localized) => string, report: (id: string, result?: UploadProgress) => void,
+  files: Map<string, StoredAttachment>,
+  sessionId: string | undefined,
+  ephemeral: boolean,
+  t: (text: Localized) => string,
+  report: (id: string, result?: UploadProgress) => void,
 ): AttachmentAdapter {
   /* Picked files upload immediately, matching the chat-demo reference: the
      card shows a live uploading state from selection instead of going quiet
      until send. send() reuses the in-flight upload rather than posting twice. */
-  const pendingUploads = new Map<string, { controller: AbortController; state: 'running' | 'failed' | 'done'; upload: Promise<CompleteAttachment> }>();
+  const pendingUploads = new Map<
+    string,
+    {
+      controller: AbortController;
+      state: 'running' | 'failed' | 'done';
+      upload: Promise<CompleteAttachment>;
+    }
+  >();
   const upload = (pending: { id: string; file: File }, signal?: AbortSignal) => {
     const form = new FormData();
     form.append('file', pending.file);
     if (sessionId) form.append('sessionId', sessionId);
     return api<{ id: string; name: string; kind: string; mimeType: string; size: number }>(
-      '/api/v2/files', { method: 'POST', body: form, signal },
-    ).then((result) => {
-      const file = {
-        id: result.id, fileId: result.id, name: result.name, kind: result.kind,
-        mime: result.mimeType, size: result.size,
-      };
-      files.set(file.id, file);
-      report(pending.id, { state: 'uploaded' });
-      return toAttachment(file);
-    }, (cause: unknown) => {
-      if (signal?.aborted) throw cause;
-      const status = cause instanceof ApiError ? cause.status : 0;
-      let error = t({ en: 'Upload failed', zh: '上传失败' });
-      if (status === 413) error = t({ en: 'Upload limit exceeded', zh: '超出上传限制' });
-      else if (status === 400 || status === 415 || status === 422) error = t({ en: 'File not accepted', zh: '不支持此文件' });
-      else if (status === 429) error = t({ en: 'Try again later', zh: '操作频繁，请稍后重试' });
-      else if (status === 401 || status === 403) error = t({ en: 'Sign in again to upload', zh: '请重新登录后上传' });
-      else if (status >= 500) error = t({ en: 'Server unavailable', zh: '服务器暂时不可用' });
-      else if (cause instanceof TypeError) error = t({ en: 'Network error', zh: '网络连接失败' });
-      report(pending.id, { state: 'failed', error, retryable: ![400, 413, 415, 422].includes(status) });
-      throw new Error(error);
-    });
+      '/api/v2/files',
+      { method: 'POST', body: form, signal },
+    ).then(
+      (result) => {
+        const file = {
+          id: result.id,
+          fileId: result.id,
+          name: result.name,
+          kind: result.kind,
+          mime: result.mimeType,
+          size: result.size,
+        };
+        files.set(file.id, file);
+        report(pending.id, { state: 'uploaded' });
+        return toAttachment(file);
+      },
+      (cause: unknown) => {
+        if (signal?.aborted) throw cause;
+        const status = cause instanceof ApiError ? cause.status : 0;
+        let error = t({ en: 'Upload failed', zh: '上传失败' });
+        if (status === 413) error = t({ en: 'Upload limit exceeded', zh: '超出上传限制' });
+        else if (status === 400 || status === 415 || status === 422)
+          error = t({ en: 'File not accepted', zh: '不支持此文件' });
+        else if (status === 429) error = t({ en: 'Try again later', zh: '操作频繁，请稍后重试' });
+        else if (status === 401 || status === 403)
+          error = t({ en: 'Sign in again to upload', zh: '请重新登录后上传' });
+        else if (status >= 500) error = t({ en: 'Server unavailable', zh: '服务器暂时不可用' });
+        else if (cause instanceof TypeError) error = t({ en: 'Network error', zh: '网络连接失败' });
+        report(pending.id, {
+          state: 'failed',
+          error,
+          retryable: ![400, 413, 415, 422].includes(status),
+        });
+        throw new Error(error);
+      },
+    );
   };
   return {
     // assistant-ui uses a single star for all MIME types, including library attachments.
     accept: '*',
     add: async ({ file }) => {
-      if (ephemeral) throw new Error(t({ en: 'Attachments are off in incognito.', zh: '隐秘聊天中不可用附件。' }));
-      if (file.size > 25 * 1024 * 1024) throw new Error(t({
-        en: file.name + ' exceeds the 25 MB limit.', zh: file.name + ' 超过 25 MB 上限。',
-      }));
+      if (ephemeral)
+        throw new Error(
+          t({ en: 'Attachments are off in incognito.', zh: '隐秘聊天中不可用附件。' }),
+        );
+      if (file.size > 25 * 1024 * 1024)
+        throw new Error(
+          t({
+            en: file.name + ' exceeds the 25 MB limit.',
+            zh: file.name + ' 超过 25 MB 上限。',
+          }),
+        );
       if (['text/html', 'application/xhtml+xml', 'image/svg+xml'].includes(file.type)) {
-        throw new Error(t({ en: 'Unsupported file type: ' + file.name, zh: '不支持此文件格式：' + file.name }));
+        throw new Error(
+          t({ en: 'Unsupported file type: ' + file.name, zh: '不支持此文件格式：' + file.name }),
+        );
       }
       const pending = { id: crypto.randomUUID(), file };
       const controller = new AbortController();
-      const entry: { controller: AbortController; state: 'running' | 'failed' | 'done'; upload: Promise<CompleteAttachment> } = {
-        controller, state: 'running', upload: upload(pending, controller.signal),
+      const entry: {
+        controller: AbortController;
+        state: 'running' | 'failed' | 'done';
+        upload: Promise<CompleteAttachment>;
+      } = {
+        controller,
+        state: 'running',
+        upload: upload(pending, controller.signal),
       };
       entry.upload.then(
-        () => { entry.state = 'done'; },
-        () => { entry.state = 'failed'; },
+        () => {
+          entry.state = 'done';
+        },
+        () => {
+          entry.state = 'failed';
+        },
       );
       pendingUploads.set(pending.id, entry);
       report(pending.id, { state: 'uploading' });
@@ -217,12 +271,22 @@ export function createAttachmentAdapter(
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 export function toolId(value: unknown) {
   const tool = record(value);
-  return String(tool.id ?? tool.toolCallId ?? tool.callId ?? tool.tool_use_id ?? tool.executionId ?? tool.name ?? '');
+  return String(
+    tool.id ??
+      tool.toolCallId ??
+      tool.callId ??
+      tool.tool_use_id ??
+      tool.executionId ??
+      tool.name ??
+      '',
+  );
 }
 
 export function isSearchTool(name: unknown) {
@@ -236,10 +300,14 @@ const markdownBlocks = unified().use(remarkParse).use(remarkGfm).use(remarkMath)
 function toolPlacement(text: string, calls: unknown[]) {
   const offsets = calls.map((item) => {
     const { textOffset } = record(item);
-    return typeof textOffset === 'number' && Number.isInteger(textOffset)
-      && textOffset > 0 && textOffset <= text.length ? textOffset : 0;
+    return typeof textOffset === 'number' &&
+      Number.isInteger(textOffset) &&
+      textOffset > 0 &&
+      textOffset <= text.length
+      ? textOffset
+      : 0;
   });
-  if (offsets.every(offset => offset === 0 || offset === text.length)) return offsets;
+  if (offsets.every((offset) => offset === 0 || offset === text.length)) return offsets;
 
   const blocks = markdownBlocks.parse(text).children;
   // Separate Markdown parts can't share link or footnote definitions.
@@ -252,11 +320,22 @@ function toolPlacement(text: string, calls: unknown[]) {
     // Providers often resume directly after a progress sentence. Preserve
     // that boundary even if Markdown sees one paragraph across both hops.
     if (/[。！？.!?]\s*$/.test(text.slice(0, offset))) {
-      const paragraph = blocks.find((block) => block.type === 'paragraph'
-        && (block.position?.start.offset ?? 0) < offset && (block.position?.end.offset ?? 0) >= offset);
-      if (paragraph?.type === 'paragraph' && paragraph.children.some((child) =>
-        child.type === 'text' && (child.position?.start.offset ?? 0) < offset
-        && (child.position?.end.offset ?? 0) >= offset)) return offset;
+      const paragraph = blocks.find(
+        (block) =>
+          block.type === 'paragraph' &&
+          (block.position?.start.offset ?? 0) < offset &&
+          (block.position?.end.offset ?? 0) >= offset,
+      );
+      if (
+        paragraph?.type === 'paragraph' &&
+        paragraph.children.some(
+          (child) =>
+            child.type === 'text' &&
+            (child.position?.start.offset ?? 0) < offset &&
+            (child.position?.end.offset ?? 0) >= offset,
+        )
+      )
+        return offset;
     }
     return boundaries.find((start) => start >= offset) ?? text.length;
   });
@@ -277,20 +356,33 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
   const activities = message.turnRuntime?.activities ?? [];
   const initial: TurnObservationPart[] = [];
   let pending: TurnObservationPart[] = [];
-  const settled = message.state === 'working' ? 'running'
-    : message.state === 'cancelled' ? 'stopped' : message.state === 'failed' ? 'failed' : 'done';
+  const settled =
+    message.state === 'working'
+      ? 'running'
+      : message.state === 'cancelled'
+        ? 'stopped'
+        : message.state === 'failed'
+          ? 'failed'
+          : 'done';
   const activityId = (entry: TurnActivityView, index: number) => 'activity:' + (entry.id || index);
-  const knownReasoning = activities.some((entry) => entry.kind === 'reasoning'
-    || (entry.kind === 'reasoning_summary' && entry.text?.trim()));
+  const knownReasoning = activities.some(
+    (entry) =>
+      entry.kind === 'reasoning' || (entry.kind === 'reasoning_summary' && entry.text?.trim()),
+  );
 
   if (!knownReasoning) {
     const summary = message.summary?.trim();
     if (summary || (!visibleTools.size && message.reasoningContent?.trim())) {
       initial.push({
-        type: 'data', name: 'turn-activity', id: 'activity:reasoning',
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:reasoning',
         data: {
           kind: 'reasoning',
-          phase: settled === 'running' && (visibleTools.size || textOf(message).trim()) ? 'done' : settled,
+          phase:
+            settled === 'running' && (visibleTools.size || textOf(message).trim())
+              ? 'done'
+              : settled,
           summary,
         },
       });
@@ -306,19 +398,21 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
     const summary = entry.kind === 'reasoning_summary' ? entry.text?.trim() : undefined;
     if (entry.kind !== 'reasoning' && entry.kind !== 'synthesis' && !summary) return;
     const next = activities[index + 1];
-    if (entry.kind === 'reasoning' && next?.kind === 'reasoning_summary' && next.text?.trim()) return;
+    if (entry.kind === 'reasoning' && next?.kind === 'reasoning_summary' && next.text?.trim())
+      return;
     const previous = activities[index - 1];
     const timed = summary && previous?.kind === 'reasoning' ? previous : entry;
     const duration = (timed.endedAt ?? 0) - (timed.startedAt ?? 0);
-    const phase = entry.phase === 'running' ? settled : entry.phase ?? 'done';
+    const phase = entry.phase === 'running' ? settled : (entry.phase ?? 'done');
     // Brief internal hand-offs convey nothing the answer or its tools don't show.
     // Keep meaningful public summaries and explicit failed/stopped observations.
-    if (phase === 'done' && !summary &&
-      (entry.kind === 'synthesis' || duration < 1000)) return;
+    if (phase === 'done' && !summary && (entry.kind === 'synthesis' || duration < 1000)) return;
     // A synthesis marker between tools is not a separate live stage worth flashing.
     if (phase === 'running' && entry.kind === 'synthesis') return;
     pending.push({
-      type: 'data', name: 'turn-activity', id: activityId(timed, timed === entry ? index : index - 1),
+      type: 'data',
+      name: 'turn-activity',
+      id: activityId(timed, timed === entry ? index : index - 1),
       data: {
         kind: entry.kind === 'synthesis' ? 'synthesis' : 'reasoning',
         phase,
@@ -342,7 +436,13 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const text = message.rawText ?? message.content ?? '';
   const createdAt = message.createdAt ? new Date(message.createdAt) : undefined;
   if (message.role === 'user') {
-    return { id, createdAt, role: 'user', content: text, attachments: message.attachments?.map(toAttachment) };
+    return {
+      id,
+      createdAt,
+      role: 'user',
+      content: text,
+      attachments: message.attachments?.map(toAttachment),
+    };
   }
   const content: Array<Exclude<ThreadMessageLike['content'], string>[number]> = [];
   const verified = verifiedCitationRanges(message.turnRuntime);
@@ -354,7 +454,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     if (!part.trim()) return;
     content.push({ type: 'text', text: part });
     if (verified.length && raw === part) {
-      const ranges = verified.filter((claim) => claim.start >= start && claim.end <= end)
+      const ranges = verified
+        .filter((claim) => claim.start >= start && claim.end <= end)
         .map((claim) => ({ ...claim, start: claim.start - start, end: claim.end - start }));
       if (ranges.length) citationParts.push({ text: part, ranges });
     }
@@ -369,15 +470,22 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   if (message.state === 'working') {
     const known = new Set(calls.map(toolId));
     for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-      if (surface.phase !== 'streaming' || !surface.nodes?.length || known.has(surface.toolCallId)) continue;
-      calls.push({ id: surface.toolCallId, name: 'render_intelligent_ui', textOffset: surface.textOffset, draft: true });
+      if (surface.phase !== 'streaming' || !surface.nodes?.length || known.has(surface.toolCallId))
+        continue;
+      calls.push({
+        id: surface.toolCallId,
+        name: 'render_intelligent_ui',
+        textOffset: surface.textOffset,
+        draft: true,
+      });
     }
   }
   const callIds = calls.map((item, index) => toolId(item) || `${id}-tool-${index}`);
   const observations = turnObservations(message, new Set(callIds));
   content.push(...observations.initial);
   const placements = toolPlacement(text, calls);
-  const order = placements.map((offset, index) => ({ offset, index }))
+  const order = placements
+    .map((offset, index) => ({ offset, index }))
     .sort((a, b) => a.offset - b.offset);
   let cursor = 0;
   for (const { offset, index } of order) {
@@ -389,23 +497,35 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     content.push(...(observations.beforeTool.get(callId) ?? []));
     let input = tool.draft
       ? { drawing: tool.drawing, exercise: tool.exercise }
-      : tool.input ?? tool.args;
+      : (tool.input ?? tool.args);
     if (typeof input === 'string') {
-      try { input = JSON.parse(input); } catch { input = { input }; }
+      try {
+        input = JSON.parse(input);
+      } catch {
+        input = { input };
+      }
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
-    if (message.state === 'working' && (name === 'render_intelligent_ui' || name === 'render_visualization') && tool.drawing && !tool.ok && tool.status !== 'completed') {
+    if (
+      message.state === 'working' &&
+      (name === 'render_intelligent_ui' || name === 'render_visualization') &&
+      tool.drawing &&
+      !tool.ok &&
+      tool.status !== 'completed'
+    ) {
       input = { drawing: tool.drawing };
     }
     const stopped = tool.status === 'cancelled' || tool.status === 'stopped';
-    const isError = !stopped && (tool.isError === true || tool.ok === false || tool.status === 'failed');
+    const isError =
+      !stopped && (tool.isError === true || tool.ok === false || tool.status === 'failed');
     let result = tool.output ?? tool.result;
     if (name === 'code_interpreter') result = executionResultOf(tool, result, isError);
     // Both the server's SSE and saved sessions put public page data in
     // results, alongside the long provider-facing output string.
     if (isSearchTool(name) && (Array.isArray(tool.results) || isError)) {
       if (Array.isArray(tool.results) && tool.results.length) result = { results: tool.results };
-      else if (isError) result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
+      else if (isError)
+        result = tool.userMessage || tool.errorText || tool.detail || tool.error || result;
       else if (result == null && (tool.ok === true || tool.status === 'completed')) result = [];
     }
     if (result === undefined && (tool.ok === true || tool.status === 'completed')) result = null;
@@ -420,24 +540,34 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   }
   if (cursor < text.length) appendText(cursor, text.length);
   content.push(...observations.trailing);
-  const status = message.state === 'working'
-    ? { type: 'running' as const }
-    : message.state === 'failed'
-      ? { type: 'incomplete' as const, reason: 'error' as const }
-      : message.state === 'cancelled'
-        ? { type: 'incomplete' as const, reason: 'cancelled' as const }
-        : { type: 'complete' as const, reason: 'stop' as const };
+  const status =
+    message.state === 'working'
+      ? { type: 'running' as const }
+      : message.state === 'failed'
+        ? { type: 'incomplete' as const, reason: 'error' as const }
+        : message.state === 'cancelled'
+          ? { type: 'incomplete' as const, reason: 'cancelled' as const }
+          : { type: 'complete' as const, reason: 'stop' as const };
   const custom: Record<string, unknown> = {};
-  const unambiguous = citationParts.filter(({ text: part }) =>
-    content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1);
+  const unambiguous = citationParts.filter(
+    ({ text: part }) =>
+      content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1,
+  );
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
   if (message.state === 'failed' && message.failure) custom.failure = message.failure;
   if (filter?.detected) {
-    custom.filteredToolMarkup = !content.some((entry) => entry.type === 'text' && entry.text.trim());
-  } else if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, text)) custom.html = message.html;
+    custom.filteredToolMarkup = !content.some(
+      (entry) => entry.type === 'text' && entry.text.trim(),
+    );
+  } else if (typeof message.html === 'string' && isFormattedHtmlAnswer(message.html, text))
+    custom.html = message.html;
   return {
-    id, role: 'assistant', createdAt, content, status,
+    id,
+    role: 'assistant',
+    createdAt,
+    content,
+    status,
     ...(Object.keys(custom).length ? { metadata: { custom } } : {}),
   };
 }
@@ -448,13 +578,15 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
  *  answer is a serialized document: after dropping code fences/spans (an
  *  ```html example inside prose is still prose), it opens with a block-level
  *  tag rather than text. */
-const FORMATTED_HTML_OPEN = /^<(?:!doctype|html|head|body|header|footer|main|nav|section|article|aside|div|p|h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|blockquote|pre|figure|figcaption|details|summary|form|fieldset|legend|label|input|button|select|textarea|option|svg|canvas|video|audio|source|track|picture|template|dialog|menu)\b/i;
+const FORMATTED_HTML_OPEN =
+  /^<(?:!doctype|html|head|body|header|footer|main|nav|section|article|aside|div|p|h[1-6]|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|blockquote|pre|figure|figcaption|details|summary|form|fieldset|legend|label|input|button|select|textarea|option|svg|canvas|video|audio|source|track|picture|template|dialog|menu)\b/i;
 
 /** Scaffolded tutor documents keep dead `<div class="…-slot">` placeholders
  *  that the legacy widget runtime hydrated; sandboxed they render as an
  *  empty panel. They are scaffold markup, not a formatted document — the
  *  raw_text path re-renders them as native learning cards. */
-const SCAFFOLD_SLOT = /class="(?:quiz|example|practice|definition|step|flashcard|derivation|proof|theorem|key-point)-slot"/i;
+const SCAFFOLD_SLOT =
+  /class="(?:quiz|example|practice|definition|step|flashcard|derivation|proof|theorem|key-point)-slot"/i;
 
 function isFormattedHtmlAnswer(html: string, plainText: string) {
   if (SCAFFOLD_SLOT.test(html)) return false;
@@ -469,8 +601,12 @@ function isFormattedHtmlAnswer(html: string, plainText: string) {
      already shows the same words — a card would only duplicate it. Real
      formatted answers always differ (KaTeX, quiz slots, rendered markup). */
   const visible = htmlToText(html)
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&');
   return !visible || visible !== plainText.replace(/\s+/g, ' ').trim();
 }
 
@@ -478,22 +614,40 @@ function isFormattedHtmlAnswer(html: string, plainText: string) {
  *  provider: tags stripped, entities left raw (the model reads intent, and
  *  the original row still renders as HTML for the user). */
 function htmlToText(html: string) {
-  return html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return html
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function buildProviderHistory(messages: StoredMessage[]): ChatRequestMessage[] {
-  return messages.filter(isVisibleMessage).slice(-100).map((message) => {
-    const rawText = textOf(message) || (!message.rawText && !message.content && typeof message.html === 'string' ? htmlToText(message.html) : '');
-    const pointers = (message.attachments ?? []).flatMap((file) => file.fileId
-      ? [`[Attached file: "${file.name.replace(/[\r\n"]/g, ' ')}" (${file.mime}, ${file.size} bytes) — fileId: ${file.fileId}. Call read_attachment with this fileId to read its contents.]`]
-      : []);
-    return {
-      role: message.role,
-      clientId: messageId(message),
-      rawText,
-      content: [rawText, ...pointers].filter(Boolean).join('\n\n'),
-      attachments: message.attachments,
-    };
-  }).filter((entry) => entry.role !== 'assistant' || entry.content.trim() || entry.attachments?.length);
+  return messages
+    .filter(isVisibleMessage)
+    .slice(-100)
+    .map((message) => {
+      const rawText =
+        textOf(message) ||
+        (!message.rawText && !message.content && typeof message.html === 'string'
+          ? htmlToText(message.html)
+          : '');
+      const pointers = (message.attachments ?? []).flatMap((file) =>
+        file.fileId
+          ? [
+              `[Attached file: "${file.name.replace(/[\r\n"]/g, ' ')}" (${file.mime}, ${file.size} bytes) — fileId: ${file.fileId}. Call read_attachment with this fileId to read its contents.]`,
+            ]
+          : [],
+      );
+      return {
+        role: message.role,
+        clientId: messageId(message),
+        rawText,
+        content: [rawText, ...pointers].filter(Boolean).join('\n\n'),
+        attachments: message.attachments,
+      };
+    })
+    .filter(
+      (entry) => entry.role !== 'assistant' || entry.content.trim() || entry.attachments?.length,
+    );
 }

@@ -14,14 +14,19 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .spinner[data-delayed] {
     opacity: 0;
-    animation: spinner-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay) forwards;
+    animation: spinner-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
+      forwards;
   }
 }
 
 @keyframes spinner-visible {
-  to { opacity: 1; }
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .spinner > :global(div) { animation: none; }
+  .spinner > :global(div) {
+    animation: none;
+  }
 }

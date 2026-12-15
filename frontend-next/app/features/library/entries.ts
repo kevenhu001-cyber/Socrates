@@ -28,4 +28,3 @@ export function toArtifactEntry(artifact: ArtifactItem, t: Translate): LibraryEn
     shareToken: artifact.shareToken,
   };
 }
-

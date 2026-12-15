@@ -6,14 +6,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const requireFrontend = createRequire(path.join(root, 'frontend', 'package.json'));
+const requireFrontend = createRequire(path.join(root, 'frontend-next', 'package.json'));
 const ts = requireFrontend('typescript');
 const baselinePath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   'explicit-any.baseline.json',
 );
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
-const packageRoots = ['frontend/src', 'server/src'];
+const packageRoots = ['frontend-next/app', 'server/src'];
 for (const entry of await readdir(path.join(root, 'packages'), { withFileTypes: true })) {
   if (entry.isDirectory()) packageRoots.push(path.join('packages', entry.name, 'src'));
 }

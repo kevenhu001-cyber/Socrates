@@ -7,8 +7,8 @@ Conventions in this repo:
   requires P2 work to ship behind an ADR.
 - Per-package `npm run typecheck`, `npm run lint`, `npm run test:unit`, and
   the appropriate Playwright spec must pass locally before review. Full
-  Playwright suites are NOT run on every change (AGENTS.md "Incremental
-  testing").
+  Playwright suites are NOT run on every change (AGENTS.md "Guards and
+  verification").
 - CODEOWNERS (.github/CODEOWNERS) names the owner for high-blast-radius
   paths. Touching one of those without that owner as reviewer will
   silently skip a security review.
@@ -43,10 +43,9 @@ Conventions in this repo:
 - [ ] Database schema / migrations (`server/src/db/`, `server/drizzle/`)
 - [ ] Deployment / edge (`deploy.sh`, `ops/`)
 - [ ] CI / supply chain (`.github/`, `scripts/audit-ratchet.mjs`, `scripts/audit.baseline.json`, `scripts/gen-csp-hashes.mjs`)
-- [ ] Security policy (`server/src/app.ts`, `server/src/generated/`, `ops/nginx/csp-spa.conf`)
+- [ ] Security policy (`server/src/app.ts`, `ops/nginx/csp-spa.conf`)
 - [ ] SSRF / sandbox / tool safety (`server/src/services/fetchBatch.ts`, `server/src/services/codeInterpreter.ts`, `server/src/services/pyodideWorker.ts`, `server/src/services/toolCallSafety.ts`)
-- [ ] Brand assets (`frontend/public/favicon.png`, `site/favicon.png`) — must stay byte-identical to the sibling `logo.png`
-- [ ] Frontend main backbone (`frontend/src/main.ts`, `frontend/src/styles/legacy/`, `frontend/src/i18n.js`, `frontend/src/chat/streamingTurn.ts`, `frontend/src/sidebar/nav.ts`, `frontend/src/render/{markdown.ts,viz.js}`)
+- [ ] Brand assets (`frontend-next/public/favicon.png`, `site/favicon.png`) — must stay byte-identical to the sibling `logo.png`
 - [ ] `server/src/index.runtime.ts`, `server/src/index.js` shim — keep the `index.js` compatibility shim alive while systemd units still reference it
 - [ ] None of the above (default code paths)
 
@@ -58,17 +57,10 @@ Conventions in this repo:
 - [ ] `cd server && npm run typecheck`
 - [ ] `cd server && npm run test:unit`
 - [ ] `cd server && npm run lint`
-- [ ] `cd frontend && npm run typecheck`
-- [ ] `cd frontend && npm run lint`
-- [ ] `cd frontend && npm run test:unit`
-- [ ] `cd frontend && npm run build`
-- [ ] Focused Playwright spec: `npx playwright test --config=playwright.config.mjs e2e/<spec>.spec.mjs --workers=1` (spec name: _____)
 - [ ] `cd frontend-next && npm run typecheck && npm run lint`
 - [ ] `cd frontend-next && npm run test:design && npm run build-storybook`
 - [ ] `cd frontend-next && npm run test:storybook`
 - [ ] Focused frontend-next workspace spec (name: _____)
-- [ ] `cd mobile && npm run typecheck`
-- [ ] `cd mobile && npm test`
 - [ ] `node --experimental-strip-types --test packages/core/src/toolRunConformance.test.ts` (if tool-run phases changed)
 
 ## Hard constraints (any unchecked box blocks merge)
@@ -78,8 +70,8 @@ Conventions in this repo:
 - [ ] No database schema change introduced (or, if it was, a migration is included and `scripts/check-drizzle-drift.mjs` is green)
 - [ ] `deploy.sh` main flow is unchanged
 - [ ] `server/src/index.js` is not deleted (systemd units still reference it)
-- [ ] `frontend/public/favicon.png` and `site/favicon.png` are still byte-identical to their sibling `logo.png` (only check if either favicon was edited)
-- [ ] `allowScripts` in `server/package.json` and `frontend/package.json` has not been widened; if a new dependency needs a script, the entry is named and explained in the commit message
+- [ ] `frontend-next/public/favicon.png` and `site/favicon.png` are still byte-identical to their sibling `logo.png` (only check if either favicon was edited)
+- [ ] `allowScripts` in `server/package.json` and `frontend-next/package.json` has not been widened; if a new dependency needs a script, the entry is named and explained in the commit message
 - [ ] `scripts/audit-ratchet.mjs` and `scripts/coverage-ratchet.mjs` floors are not lowered without a written reason in the commit message
 
 ## STRIDE check (only if a high-blast-radius surface above was ticked)

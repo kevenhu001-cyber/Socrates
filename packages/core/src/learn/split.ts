@@ -4,7 +4,7 @@
  * The tutor writes its structured blocks into the assistant text: `<quiz>`,
  * `<practice>`, `<flashcard>`, `<definition>`, `<theorem>`, … Two hosts used
  * to decide what to do with them on their own — the web shell in
- * `frontend/src/render/assistantHtml.ts` + `render/scaffoldPipeline.ts`, the
+ * the production web renderer and scaffold pipeline, the
  * universal app in `packages/ui/src/scaffolds.ts` — and the two drifted
  * apart: the package only knew quiz and practice, and the rules for "which
  * block becomes the interactive card" were written twice.

@@ -20,12 +20,18 @@ export function parseNativeLoginRequest(parameters: URLSearchParams): NativeLogi
     parameters.getAll('state').length !== 1 ||
     parameters.getAll('code_challenge').length !== 1 ||
     parameters.getAll('created_at').length !== 1
-  ) return null;
+  )
+    return null;
   const state = parameters.get('state') ?? '';
   const codeChallenge = parameters.get('code_challenge') ?? '';
   const rawCreatedAt = parameters.get('created_at') ?? '';
   const createdAt = Number(rawCreatedAt);
-  if (!HEX.test(state) || !CHALLENGE.test(codeChallenge) || !CREATED_AT.test(rawCreatedAt) || !Number.isFinite(createdAt)) {
+  if (
+    !HEX.test(state) ||
+    !CHALLENGE.test(codeChallenge) ||
+    !CREATED_AT.test(rawCreatedAt) ||
+    !Number.isFinite(createdAt)
+  ) {
     return null;
   }
   return { state, codeChallenge, createdAt };
@@ -51,7 +57,8 @@ export function validAndroidHandoff(value: unknown, expectedState: string): stri
       fragment.getAll('state').length !== 1 ||
       fragment.get('state') !== expectedState ||
       !HEX.test(fragment.get('code') ?? '')
-    ) return null;
+    )
+      return null;
     return url.href;
   } catch {
     return null;
@@ -60,5 +67,9 @@ export function validAndroidHandoff(value: unknown, expectedState: string): stri
 
 export function validServerHandoffExpiry(value: unknown, now = Date.now()): boolean {
   const expiresAt = typeof value === 'string' ? Date.parse(value) : NaN;
-  return Number.isFinite(expiresAt) && expiresAt > now && expiresAt <= now + ANDROID_SERVER_CODE_TTL_MS + 10_000;
+  return (
+    Number.isFinite(expiresAt) &&
+    expiresAt > now &&
+    expiresAt <= now + ANDROID_SERVER_CODE_TTL_MS + 10_000
+  );
 }

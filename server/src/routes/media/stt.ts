@@ -100,7 +100,9 @@ export function languageHintOf(raw: unknown): string | undefined {
 async function providerOrUnavailable(res: import('express').Response) {
   const provider = await getActiveApiKey(null); // null = global built-in
   if (!provider || !provider.keyPlaintext || !provider.url) {
-    res.status(501).json({ error: 'stt_unavailable', message: 'No transcription provider configured.' });
+    res
+      .status(501)
+      .json({ error: 'stt_unavailable', message: 'No transcription provider configured.' });
     return null;
   }
   return provider;
@@ -130,7 +132,9 @@ router.post('/', requireAuth, chatLimiter, (req, res) => {
       }
       const format = audioFormatOf(file.mimetype || '');
       if (!format) {
-        res.status(415).json({ error: 'stt_unsupported_format', message: 'Unsupported audio format.' });
+        res
+          .status(415)
+          .json({ error: 'stt_unsupported_format', message: 'Unsupported audio format.' });
         return;
       }
 
@@ -166,8 +170,13 @@ router.post('/', requireAuth, chatLimiter, (req, res) => {
            this endpoint — surface that as unavailable so the client can
            fall back to its browser engine instead of retrying forever. */
         if (upstream.status === 404 || upstream.status === 400) {
-          console.warn(`[stt] upstream has no transcription endpoint (${upstream.status}): ${detail.slice(0, 160)}`);
-          res.status(501).json({ error: 'stt_unavailable', message: 'Transcription provider is not configured.' });
+          console.warn(
+            `[stt] upstream has no transcription endpoint (${upstream.status}): ${detail.slice(0, 160)}`,
+          );
+          res.status(501).json({
+            error: 'stt_unavailable',
+            message: 'Transcription provider is not configured.',
+          });
           return;
         }
         console.warn(`[stt] upstream ${upstream.status}: ${detail.slice(0, 200)}`);

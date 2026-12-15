@@ -43,7 +43,7 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const coreDir = path.join(root, 'packages', 'core', 'src');
 const baselinePath = path.join(root, 'scripts', 'core-declarations.baseline.json');
-const requireFrontend = createRequire(path.join(root, 'frontend', 'package.json'));
+const requireFrontend = createRequire(path.join(root, 'frontend-next', 'package.json'));
 const ts = requireFrontend('typescript');
 
 /** Parse a source file into its AST. */

@@ -1,17 +1,57 @@
 import {
-  Alert, AppShell, Button, Center, Drawer, Group, Menu, Modal,
-  Stack, Text, TextInput, UnstyledButton, useComputedColorScheme, useMantineColorScheme,
+  Alert,
+  AppShell,
+  Button,
+  Center,
+  Drawer,
+  Group,
+  Menu,
+  Modal,
+  Stack,
+  Text,
+  TextInput,
+  UnstyledButton,
+  useComputedColorScheme,
+  useMantineColorScheme,
 } from '@mantine/core';
-import { useClipboard, useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
+import {
+  useClipboard,
+  useDisclosure,
+  useHotkeys,
+  useLocalStorage,
+  useMediaQuery,
+} from '@mantine/hooks';
 import { Button as SdkButton, ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { Input as SdkInput } from '@openai/apps-sdk-ui/components/Input';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type RefObject,
+} from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
-  conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
+  conversationQuery,
+  insertRow,
+  patchRow,
+  recentSessions,
+  removeRow,
+  type SessionRow,
+  type SessionsInfiniteData,
 } from '../features/chat/sessionQueries';
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
@@ -26,29 +66,77 @@ import { BrandLoading, BrandMark } from '../ui/BrandMark';
 import { IconButton } from '../ui/IconButton';
 import { toast, Toaster } from '../ui/toast';
 import {
-  AccountIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, EllipsisIcon, ExamsIcon, FileTextIcon, GearIcon,
-  HomeIcon, MobileMenuIcon, MoreAppsIcon, LanguageIcon, LearningIcon, LibraryIcon, LinkIcon, MoonIcon, NewChatIcon, PencilIcon, PinFilledIcon, PinIcon, PluginsIcon, PlusIcon,
-  ProjectsIcon, RestoreIcon, ScheduledIcon, SearchIcon, SecurityIcon, SidebarIcon,
-  SignInIcon, SignOutIcon, SlidersIcon, SunIcon, TagIcon, TrashIcon, UnpinIcon, XmarkIcon,
+  AccountIcon,
+  ArchiveIcon,
+  ChatIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  EllipsisIcon,
+  ExamsIcon,
+  FileTextIcon,
+  GearIcon,
+  HomeIcon,
+  MobileMenuIcon,
+  MoreAppsIcon,
+  LanguageIcon,
+  LearningIcon,
+  LibraryIcon,
+  LinkIcon,
+  MoonIcon,
+  NewChatIcon,
+  PencilIcon,
+  PinFilledIcon,
+  PinIcon,
+  PluginsIcon,
+  PlusIcon,
+  ProjectsIcon,
+  RestoreIcon,
+  ScheduledIcon,
+  SearchIcon,
+  SecurityIcon,
+  SidebarIcon,
+  SignInIcon,
+  SignOutIcon,
+  SlidersIcon,
+  SunIcon,
+  TagIcon,
+  TrashIcon,
+  UnpinIcon,
+  XmarkIcon,
 } from '../ui/icons';
 import styles from './workspace.module.css';
 
-const libraryNavigation = { path: '/library', title: { en: 'Library', zh: '资料空间' }, Icon: LibraryIcon };
-const projectNavigation = { path: '/projects', title: { en: 'Projects', zh: '项目' }, Icon: ProjectsIcon };
+const libraryNavigation = {
+  path: '/library',
+  title: { en: 'Library', zh: '资料空间' },
+  Icon: LibraryIcon,
+};
+const projectNavigation = {
+  path: '/projects',
+  title: { en: 'Projects', zh: '项目' },
+  Icon: ProjectsIcon,
+};
 const navigation = [libraryNavigation, projectNavigation];
-const pluginNavigation = { path: '/plugins', title: { en: 'Plugins', zh: '插件' }, Icon: PluginsIcon };
+const pluginNavigation = {
+  path: '/plugins',
+  title: { en: 'Plugins', zh: '插件' },
+  Icon: PluginsIcon,
+};
 const secondaryNavigation = [
   pluginNavigation,
   { path: '/exam', title: { en: 'Exams', zh: '考试' }, Icon: ExamsIcon },
   { path: '/scheduled', title: { en: 'Scheduled tasks', zh: '定时任务' }, Icon: ScheduledIcon },
 ];
-const tutorNavigation = { path: '/learning', title: { en: 'Learning', zh: '学习中心' }, Icon: LearningIcon };
+const tutorNavigation = {
+  path: '/learning',
+  title: { en: 'Learning', zh: '学习中心' },
+  Icon: LearningIcon,
+};
 const phoneTabs = [
   { path: '/', title: { en: 'Chat', zh: '主页' }, Icon: HomeIcon },
   tutorNavigation,
 ];
 const phoneMore = [...navigation, ...secondaryNavigation];
-
 
 type SessionListKey = readonly ['sessions' | 'sessions-archived', string];
 
@@ -63,7 +151,11 @@ async function optimisticSessionUpdate(
   return { previous };
 }
 
-function restoreSessionSnapshot(client: QueryClient, key: SessionListKey, previous: SessionsInfiniteData | undefined) {
+function restoreSessionSnapshot(
+  client: QueryClient,
+  key: SessionListKey,
+  previous: SessionsInfiniteData | undefined,
+) {
   if (previous === undefined) client.removeQueries({ queryKey: key, exact: true });
   else client.setQueryData(key, previous);
 }
@@ -79,9 +171,16 @@ function composingKey(event: globalThis.KeyboardEvent) {
   return event.isComposing || event.key === 'Process';
 }
 
-function phoneTabIndex(pathname: string, activeThread: boolean, tabs: readonly { path: string }[], moreIndex: number) {
+function phoneTabIndex(
+  pathname: string,
+  activeThread: boolean,
+  tabs: readonly { path: string }[],
+  moreIndex: number,
+) {
   if (activeThread) return 0;
-  const exact = tabs.findIndex(({ path }) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)));
+  const exact = tabs.findIndex(
+    ({ path }) => pathname === path || (path !== '/' && pathname.startsWith(`${path}/`)),
+  );
   if (exact >= 0) return exact;
   return phoneMore.some(({ path }) => pathname.startsWith(path)) ? moreIndex : -1;
 }
@@ -90,7 +189,10 @@ function prefetchConversation(client: QueryClient, user: string, id: string) {
   client.query(conversationQuery(user, id)).catch(() => undefined);
 }
 
-function useVisualViewportKeyboard(shellRef: RefObject<HTMLDivElement | null>, keyboardAware: boolean) {
+function useVisualViewportKeyboard(
+  shellRef: RefObject<HTMLDivElement | null>,
+  keyboardAware: boolean,
+) {
   useEffect(() => {
     const shell = shellRef.current;
     const visual = window.visualViewport;
@@ -119,7 +221,13 @@ function useVisualViewportKeyboard(shellRef: RefObject<HTMLDivElement | null>, k
   }, [keyboardAware, shellRef]);
 }
 
-function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHeaderSlot }: Readonly<{
+function MobileHeaderContent({
+  showSlot,
+  account,
+  pending,
+  signIn,
+  setMobileHeaderSlot,
+}: Readonly<{
   showSlot: boolean;
   account: Account | null | undefined;
   pending: boolean;
@@ -129,18 +237,36 @@ function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHead
   const t = useLanguage();
   if (showSlot) return <div className={styles.headerSlot} ref={setMobileHeaderSlot} />;
   if (account) {
-    return <ButtonLink as={Link} to="/" color="secondary" variant="ghost" size="md"
-      className={styles.chromeButton} aria-label={t({ en: 'New chat', zh: '新对话' })}>
-      <NewChatIcon size={20} />
-    </ButtonLink>;
+    return (
+      <ButtonLink
+        as={Link}
+        to="/"
+        color="secondary"
+        variant="ghost"
+        size="md"
+        className={styles.chromeButton}
+        aria-label={t({ en: 'New chat', zh: '新对话' })}
+      >
+        <NewChatIcon size={20} />
+      </ButtonLink>
+    );
   }
   if (pending) return null;
-  return <ButtonLink as={Link} to={signIn} color="primary" size="md" className={styles.mobileSignIn}>
-    {t({ en: 'Sign in', zh: '登录' })}
-  </ButtonLink>;
+  return (
+    <ButtonLink as={Link} to={signIn} color="primary" size="md" className={styles.mobileSignIn}>
+      {t({ en: 'Sign in', zh: '登录' })}
+    </ButtonLink>
+  );
 }
 
-function WorkspaceNavigationShell({ mobile, drawerOpened, close, reduceMotion, navLabel, rail }: Readonly<{
+function WorkspaceNavigationShell({
+  mobile,
+  drawerOpened,
+  close,
+  reduceMotion,
+  navLabel,
+  rail,
+}: Readonly<{
   mobile: boolean;
   drawerOpened: boolean;
   close: () => void;
@@ -149,19 +275,42 @@ function WorkspaceNavigationShell({ mobile, drawerOpened, close, reduceMotion, n
   rail: ReactElement;
 }>) {
   if (!mobile) {
-    return <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>{rail}</AppShell.Navbar>;
+    return (
+      <AppShell.Navbar visibleFrom="sm" className={styles.rail} aria-label={navLabel}>
+        {rail}
+      </AppShell.Navbar>
+    );
   }
-  return <Drawer.Root opened={drawerOpened} onClose={close} position="left" size="clamp(min(232px, 86vw), 65vw, 260px)"
-    keepMounted closeOnEscape={false}
-    transitionProps={{ duration: reduceMotion ? 0 : motion.drawer, timingFunction: 'var(--sc-ease-panel)' }}>
-    <Drawer.Overlay backgroundOpacity={0.6} />
-    <Drawer.Content data-workspace-drawer aria-label={navLabel} classNames={{ content: styles.drawer }}>
-      <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
-    </Drawer.Content>
-  </Drawer.Root>;
+  return (
+    <Drawer.Root
+      opened={drawerOpened}
+      onClose={close}
+      position="left"
+      size="clamp(min(232px, 86vw), 65vw, 260px)"
+      keepMounted
+      closeOnEscape={false}
+      transitionProps={{
+        duration: reduceMotion ? 0 : motion.drawer,
+        timingFunction: 'var(--sc-ease-panel)',
+      }}
+    >
+      <Drawer.Overlay backgroundOpacity={0.6} />
+      <Drawer.Content
+        data-workspace-drawer
+        aria-label={navLabel}
+        classNames={{ content: styles.drawer }}
+      >
+        <Drawer.Body className={styles.drawerBody}>{rail}</Drawer.Body>
+      </Drawer.Content>
+    </Drawer.Root>
+  );
 }
 
-function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonly<{
+function WorkspaceMainContent({
+  account,
+  mobileHeaderSlot,
+  openSearch,
+}: Readonly<{
   account: ReturnType<typeof useAccount>;
   mobileHeaderSlot: HTMLDivElement | null;
   openSearch: () => void;
@@ -171,19 +320,33 @@ function WorkspaceMainContent({ account, mobileHeaderSlot, openSearch }: Readonl
   // don't unmount an open workspace when a background refresh times out.
   if (account.isPending && !account.isFetched) return null;
   if (account.isPending || account.isLoadingError) {
-    return <Center h="100%" p="md"><Stack align="center" gap="md">
-      <Text role="status" ta="center">{account.isPending
-        ? t({ en: 'Reconnecting…', zh: '正在重新连接…' })
-        : t({ en: 'Couldn’t open your workspace.', zh: '暂时无法打开工作区。' })}</Text>
-      <SdkButton color="primary" size="2xl" loading={account.isPending} onClick={() => void account.refetch()}>
-        {t({ en: 'Retry', zh: '重试' })}
-      </SdkButton>
-    </Stack></Center>;
+    return (
+      <Center h="100%" p="md">
+        <Stack align="center" gap="md">
+          <Text role="status" ta="center">
+            {account.isPending
+              ? t({ en: 'Reconnecting…', zh: '正在重新连接…' })
+              : t({ en: 'Couldn’t open your workspace.', zh: '暂时无法打开工作区。' })}
+          </Text>
+          <SdkButton
+            color="primary"
+            size="2xl"
+            loading={account.isPending}
+            onClick={() => void account.refetch()}
+          >
+            {t({ en: 'Retry', zh: '重试' })}
+          </SdkButton>
+        </Stack>
+      </Center>
+    );
   }
   return <Outlet context={{ mobileHeaderSlot, openSearch } satisfies WorkspaceOutletContext} />;
 }
 
-function useAccountColorScheme(accountTheme: string | undefined, setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void) {
+function useAccountColorScheme(
+  accountTheme: string | undefined,
+  setColorScheme: (scheme: 'light' | 'dark' | 'auto') => void,
+) {
   useEffect(() => {
     if (hasLocalColorScheme()) return;
     if (accountTheme === 'light' || accountTheme === 'dark') setColorScheme(accountTheme);
@@ -195,11 +358,30 @@ function useAccountColorScheme(accountTheme: string | undefined, setColorScheme:
 // editor can cancel Escape. Handle the drawer at bubble time instead; a
 // portalled menu, dialog, or search sheet consumes only its own shortcut.
 function ownsWorkspaceShortcut(event: globalThis.KeyboardEvent) {
-  return !event.defaultPrevented && !composingKey(event) && !event.composedPath().some((node) =>
-    node instanceof Element && node.matches('[role="menu"], [role="dialog"]:not([data-workspace-drawer])'));
+  return (
+    !event.defaultPrevented &&
+    !composingKey(event) &&
+    !event
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof Element &&
+          node.matches('[role="menu"], [role="dialog"]:not([data-workspace-drawer])'),
+      )
+  );
 }
 
-function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, openSearch, toggleRail, signedIn, navigate }: Readonly<{
+function useWorkspaceHotkeys({
+  settingsPage,
+  mobile,
+  drawerOpened,
+  close,
+  open,
+  openSearch,
+  toggleRail,
+  signedIn,
+  navigate,
+}: Readonly<{
   settingsPage: boolean;
   mobile: boolean;
   drawerOpened: boolean;
@@ -210,34 +392,58 @@ function useWorkspaceHotkeys({ settingsPage, mobile, drawerOpened, close, open, 
   signedIn: boolean;
   navigate: ReturnType<typeof useNavigate>;
 }>) {
-  useHotkeys([
-    ['Escape', (event) => {
-      if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
-      event.preventDefault();
-      close();
-    }, { preventDefault: false }],
-    ['mod+k', (event) => {
-      if (settingsPage || !ownsWorkspaceShortcut(event)) return;
-      event.preventDefault();
-      openSearch();
-    }, { preventDefault: false }],
-    ['mod+\\', (event) => {
-      if (settingsPage || !ownsWorkspaceShortcut(event)) return;
-      event.preventDefault();
-      if (mobile) { if (drawerOpened) close(); else open(); }
-      else {
-        if (event.target instanceof Element) {
-          event.target.closest('[data-workspace-rail]')?.querySelector<HTMLButtonElement>('[data-rail-toggle]')?.focus({ preventScroll: true });
-        }
-        toggleRail();
-      }
-    }, { preventDefault: false }],
-    ['mod+shift+O', (event) => {
-      if (!signedIn || !ownsWorkspaceShortcut(event)) return;
-      event.preventDefault();
-      void navigate('/');
-    }, { preventDefault: false }],
-  ], []);
+  useHotkeys(
+    [
+      [
+        'Escape',
+        (event) => {
+          if (!mobile || !drawerOpened || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          close();
+        },
+        { preventDefault: false },
+      ],
+      [
+        'mod+k',
+        (event) => {
+          if (settingsPage || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          openSearch();
+        },
+        { preventDefault: false },
+      ],
+      [
+        'mod+\\',
+        (event) => {
+          if (settingsPage || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          if (mobile) {
+            if (drawerOpened) close();
+            else open();
+          } else {
+            if (event.target instanceof Element) {
+              event.target
+                .closest('[data-workspace-rail]')
+                ?.querySelector<HTMLButtonElement>('[data-rail-toggle]')
+                ?.focus({ preventScroll: true });
+            }
+            toggleRail();
+          }
+        },
+        { preventDefault: false },
+      ],
+      [
+        'mod+shift+O',
+        (event) => {
+          if (!signedIn || !ownsWorkspaceShortcut(event)) return;
+          event.preventDefault();
+          void navigate('/');
+        },
+        { preventDefault: false },
+      ],
+    ],
+    [],
+  );
 }
 
 export interface WorkspaceOutletContext {
@@ -256,10 +462,12 @@ function useWorkspaceScroll(pathname: string, key: string) {
     const el = ref.current;
     if (!el) return;
     if (previous.current && previous.current !== page) {
-      el.scrollTop = type === 'POP' ? positions.current.get(key) ?? 0 : 0;
+      el.scrollTop = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
     }
     previous.current = page;
-    const remember = () => { positions.current.set(key, el.scrollTop); };
+    const remember = () => {
+      positions.current.set(key, el.scrollTop);
+    };
     remember();
     el.addEventListener('scroll', remember, { passive: true });
     return () => el.removeEventListener('scroll', remember);
@@ -278,7 +486,10 @@ export default function Workspace() {
   const reduceMotion = useMotionSuppressed();
   const [drawerOpened, { open, close }] = useDisclosure(false);
   const [searchOpened, { open: openSearch, close: closeSearch }] = useDisclosure(false);
-  const [railCollapsed, setRailCollapsed] = useLocalStorage({ key: 'socrates-next-sidebar-collapsed', defaultValue: false });
+  const [railCollapsed, setRailCollapsed] = useLocalStorage({
+    key: 'socrates-next-sidebar-collapsed',
+    defaultValue: false,
+  });
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
@@ -287,8 +498,10 @@ export default function Workspace() {
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
   const morePage = location.pathname === '/more';
-  const tasksPage = location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
-  const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+  const tasksPage =
+    location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
+  const settingsPage =
+    location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
   /* The tab bar is gone; the tab list survives only to decide which pages
      wear the floating-sheet chrome. */
@@ -298,52 +511,124 @@ export default function Workspace() {
   const navLabel = t({ en: 'Navigation', zh: '导航' });
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
-  useEffect(() => { void useChatOptions.persist.rehydrate(); }, []);
+  useEffect(() => {
+    void useChatOptions.persist.rehydrate();
+  }, []);
   useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
   useVisualViewportKeyboard(shellRef, keyboardAware);
 
   const toggleRail = () => setRailCollapsed((previous) => !previous);
   useWorkspaceHotkeys({
-    settingsPage, mobile: Boolean(mobile), drawerOpened, close, open, openSearch, toggleRail,
-    signedIn: Boolean(account.data), navigate,
+    settingsPage,
+    mobile: Boolean(mobile),
+    drawerOpened,
+    close,
+    open,
+    openSearch,
+    toggleRail,
+    signedIn: Boolean(account.data),
+    navigate,
   });
 
   const collapsed = Boolean(railCollapsed && !mobile);
   const rail = (
-    <Navigation key={mobile ? account.data?.id : undefined} account={account.data} signIn={signIn} mobile={Boolean(mobile)} collapsed={collapsed}
-      loading={account.isPending} onToggle={toggleRail} onNavigate={close} onOpenSearch={openSearch} />
+    <Navigation
+      key={mobile ? account.data?.id : undefined}
+      account={account.data}
+      signIn={signIn}
+      mobile={Boolean(mobile)}
+      collapsed={collapsed}
+      loading={account.isPending}
+      onToggle={toggleRail}
+      onNavigate={close}
+      onOpenSearch={openSearch}
+    />
   );
 
   return (
-    <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
+    <AppShell
+      ref={shellRef}
+      className={styles.shell}
+      withBorder={false}
+      disabled={settingsPage}
+      data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
       data-flat-chrome={morePage || undefined}
-      data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
-      transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
+      data-tabbed={tabbed || undefined}
+      data-phone-chat={(keyboardAware && tabbed) || undefined}
+      transitionDuration={reduceMotion ? 0 : motion.panel}
+      transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
-      <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
-      {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
-        data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
-        <IconButton className={styles.chromeButton} onClick={open}
-          aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
-          aria-haspopup="dialog">
-          {pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
-        </IconButton>
-        <MobileHeaderContent showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
-          account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />
-      </AppShell.Header>}
+      navbar={{
+        width: collapsed ? 52 : 'clamp(248px, 20vw, 304px)',
+        breakpoint: 'sm',
+        collapsed: { mobile: true },
+      }}
+    >
+      <a className={styles.skipLink} href="#workspace-main">
+        {t({ en: 'Skip to content', zh: '跳到主要内容' })}
+      </a>
+      {!settingsPage && (
+        <AppShell.Header
+          className={styles.header}
+          hiddenFrom="sm"
+          data-chat-header={homePage || activeThread || undefined}
+          data-thread={activeThread || undefined}
+        >
+          <IconButton
+            className={styles.chromeButton}
+            onClick={open}
+            aria-label={t({ en: 'Open navigation', zh: '打开导航' })}
+            aria-expanded={drawerOpened}
+            aria-haspopup="dialog"
+          >
+            {pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
+          </IconButton>
+          <MobileHeaderContent
+            showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
+            account={account.data}
+            pending={account.isPending}
+            signIn={signIn}
+            setMobileHeaderSlot={setMobileHeaderSlot}
+          />
+        </AppShell.Header>
+      )}
 
-      {!settingsPage && <WorkspaceNavigationShell mobile={Boolean(mobile)} drawerOpened={drawerOpened} close={close}
-        reduceMotion={reduceMotion} navLabel={navLabel} rail={rail} />}
+      {!settingsPage && (
+        <WorkspaceNavigationShell
+          mobile={Boolean(mobile)}
+          drawerOpened={drawerOpened}
+          close={close}
+          reduceMotion={reduceMotion}
+          navLabel={navLabel}
+          rail={rail}
+        />
+      )}
 
-      <AppShell.Main ref={pageScroll} className={styles.main} data-shell-header={!settingsPage || undefined} id="workspace-main" tabIndex={-1}>
-        <WorkspaceMainContent account={account} mobileHeaderSlot={mobileHeaderSlot} openSearch={openSearch} />
+      <AppShell.Main
+        ref={pageScroll}
+        className={styles.main}
+        data-shell-header={!settingsPage || undefined}
+        id="workspace-main"
+        tabIndex={-1}
+      >
+        <WorkspaceMainContent
+          account={account}
+          mobileHeaderSlot={mobileHeaderSlot}
+          openSearch={openSearch}
+        />
       </AppShell.Main>
-      <SearchPalette opened={searchOpened} onClose={closeSearch} onNavigate={close}
-        account={account.data} showTutor={mode === 'tutor'} />
-      <BootOverlay pending={account.isPending}
-        label={t({ en: 'Loading workspace', zh: '正在加载工作区' })} />
+      <SearchPalette
+        opened={searchOpened}
+        onClose={closeSearch}
+        onNavigate={close}
+        account={account.data}
+        showTutor={mode === 'tutor'}
+      />
+      <BootOverlay
+        pending={account.isPending}
+        label={t({ en: 'Loading workspace', zh: '正在加载工作区' })}
+      />
       <Toaster />
     </AppShell>
   );
@@ -367,73 +652,160 @@ function BootOverlay({ pending, label }: Readonly<{ pending: boolean; label: str
     return () => window.clearTimeout(timer);
   }, [state]);
   if (state === 'gone') return null;
-  return <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
-    <BrandLoading size={32} label={label} />
-  </div>;
+  return (
+    <div className={styles.bootOverlay} data-leaving={state === 'leaving' || undefined}>
+      <BrandLoading size={32} label={label} />
+    </div>
+  );
 }
 
-function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onNavigate, onOpenSearch }: Readonly<{
-  account: Account | null | undefined; signIn: string; mobile: boolean; collapsed: boolean; loading: boolean;
-  onToggle: () => void; onNavigate: () => void; onOpenSearch: () => void;
+function Navigation({
+  account,
+  signIn,
+  mobile,
+  collapsed,
+  loading,
+  onToggle,
+  onNavigate,
+  onOpenSearch,
+}: Readonly<{
+  account: Account | null | undefined;
+  signIn: string;
+  mobile: boolean;
+  collapsed: boolean;
+  loading: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+  onOpenSearch: () => void;
 }>) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
   const location = useLocation();
   const reduceMotion = useMotionSuppressed();
   const primaryNavigation = [...navigation, pluginNavigation];
-  if (mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path)) primaryNavigation.push(tutorNavigation);
+  if (mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path))
+    primaryNavigation.push(tutorNavigation);
   const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const newChat = t({ en: 'New chat', zh: '新对话' });
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
   const settings = t({ en: 'Settings', zh: '设置' });
-  const collapseLabel = collapsed ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
+  const collapseLabel = collapsed
+    ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   // The rail keeps only the glyph, so the row's name moves into a hover tip.
   const rowTip = (label: string, node: ReactElement) => (
-    <ActionHint key={label} label={label} side="right" disabled={!collapsed}>{node}</ActionHint>
+    <ActionHint key={label} label={label} side="right" disabled={!collapsed}>
+      {node}
+    </ActionHint>
   );
-  const directoryRows = <>
-    {primaryNavigation.map(({ path, title, Icon }) => rowTip(t(title),
-      <NavLink key={path} to={path} prefetch="intent" onClick={onNavigate} className={styles.navLink} aria-label={t(title)}>
-        <Icon size={20} /><span>{t(title)}</span>
-      </NavLink>))}
-    <Menu position="right-start" width={184} offset={5} withinPortal
-      transitionProps={{ transition: 'fade', duration: reduceMotion ? 0 : 120, exitDuration: reduceMotion ? 0 : 90 }}
-      middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}>
-      <Menu.Target>
-        <button type="button" className={styles.navLink}
-          aria-label={t({ en: 'More', zh: '更多' })}
-          data-active={menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined}>
-          <MoreAppsIcon size={20} /><span>{t({ en: 'More', zh: '更多' })}</span>
-        </button>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.sidebarMenu}>
-        {menuNavigation.map(({ path, title, Icon }) => (
-          <Menu.Item key={path} component={Link} to={path} prefetch="intent" leftSection={<Icon size={16} />} onClick={onNavigate}
-            aria-current={location.pathname.startsWith(path) ? 'page' : undefined}>
-            {t(title)}
+  const directoryRows = (
+    <>
+      {primaryNavigation.map(({ path, title, Icon }) =>
+        rowTip(
+          t(title),
+          <NavLink
+            key={path}
+            to={path}
+            prefetch="intent"
+            onClick={onNavigate}
+            className={styles.navLink}
+            aria-label={t(title)}
+          >
+            <Icon size={20} />
+            <span>{t(title)}</span>
+          </NavLink>,
+        ),
+      )}
+      <Menu
+        position="right-start"
+        width={184}
+        offset={5}
+        withinPortal
+        transitionProps={{
+          transition: 'fade',
+          duration: reduceMotion ? 0 : 120,
+          exitDuration: reduceMotion ? 0 : 90,
+        }}
+        middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}
+      >
+        <Menu.Target>
+          <button
+            type="button"
+            className={styles.navLink}
+            aria-label={t({ en: 'More', zh: '更多' })}
+            data-active={
+              menuNavigation.some(({ path }) => location.pathname.startsWith(path)) || undefined
+            }
+          >
+            <MoreAppsIcon size={20} />
+            <span>{t({ en: 'More', zh: '更多' })}</span>
+          </button>
+        </Menu.Target>
+        <Menu.Dropdown className={styles.sidebarMenu}>
+          {menuNavigation.map(({ path, title, Icon }) => (
+            <Menu.Item
+              key={path}
+              component={Link}
+              to={path}
+              prefetch="intent"
+              leftSection={<Icon size={16} />}
+              onClick={onNavigate}
+              aria-current={location.pathname.startsWith(path) ? 'page' : undefined}
+            >
+              {t(title)}
+            </Menu.Item>
+          ))}
+          <Menu.Divider />
+          <Menu.Item
+            component={Link}
+            to="/settings"
+            prefetch="intent"
+            state={settingsLinkState}
+            onClick={onNavigate}
+            leftSection={<GearIcon size={16} />}
+          >
+            {settings}
           </Menu.Item>
-        ))}
-        <Menu.Divider />
-        <Menu.Item component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate}
-          leftSection={<GearIcon size={16} />}>{settings}</Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-  </>;
-  const accountRows = <>
-    {account === null && rowTip(signInLabel,
-      <Link to={signIn} onClick={onNavigate} className={styles.navLink} aria-label={signInLabel}>
-        <SignInIcon size={20} /><span>{signInLabel}</span>
-      </Link>)}
-    <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
-  </>;
+        </Menu.Dropdown>
+      </Menu>
+    </>
+  );
+  const accountRows = (
+    <>
+      {account === null &&
+        rowTip(
+          signInLabel,
+          <Link
+            to={signIn}
+            onClick={onNavigate}
+            className={styles.navLink}
+            aria-label={signInLabel}
+          >
+            <SignInIcon size={20} />
+            <span>{signInLabel}</span>
+          </Link>,
+        )}
+      <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} />
+    </>
+  );
   const settingsAction = (
     <ActionHint label={settings}>
-      <ButtonLink as={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={onNavigate}
-        color="secondary" variant="ghost" size="md"
-        className={styles.footerAction} aria-label={settings}><GearIcon size={20} /></ButtonLink>
+      <ButtonLink
+        as={Link}
+        to="/settings"
+        prefetch="intent"
+        state={settingsLinkState}
+        onClick={onNavigate}
+        color="secondary"
+        variant="ghost"
+        size="md"
+        className={styles.footerAction}
+        aria-label={settings}
+      >
+        <GearIcon size={20} />
+      </ButtonLink>
     </ActionHint>
   );
   return (
@@ -448,28 +820,68 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
             </Menu.Target>
             <Menu.Dropdown className={styles.sidebarMenu}>
               {phoneTabs.map(({ path, title, Icon }) => (
-                <Menu.Item key={path} component={Link} to={path} prefetch="intent" onClick={onNavigate}
-                  leftSection={<Icon size={16} />}>{t(title)}</Menu.Item>
+                <Menu.Item
+                  key={path}
+                  component={Link}
+                  to={path}
+                  prefetch="intent"
+                  onClick={onNavigate}
+                  leftSection={<Icon size={16} />}
+                >
+                  {t(title)}
+                </Menu.Item>
               ))}
             </Menu.Dropdown>
           </Menu>
         ) : (
           <Link className={styles.brand} to="/" onClick={onNavigate}>
-            <BrandMark size={20} /><span>Socrates</span>
+            <BrandMark size={20} />
+            <span>Socrates</span>
           </Link>
         )}
         <div className={styles.navHeaderActions}>
-          {!collapsed && <ActionHint label={search} side="bottom" disabled={mobile}>
-            <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-              onClick={onOpenSearch} aria-label={search} aria-keyshortcuts="Control+K Meta+K" data-autofocus={mobile || undefined}><SearchIcon size={mobile ? 20 : 18} /></SdkButton>
-          </ActionHint>}
+          {!collapsed && (
+            <ActionHint label={search} side="bottom" disabled={mobile}>
+              <SdkButton
+                color="secondary"
+                variant="ghost"
+                uniform
+                size="md"
+                className={styles.chromeButton}
+                onClick={onOpenSearch}
+                aria-label={search}
+                aria-keyshortcuts="Control+K Meta+K"
+                data-autofocus={mobile || undefined}
+              >
+                <SearchIcon size={mobile ? 20 : 18} />
+              </SdkButton>
+            </ActionHint>
+          )}
           {mobile ? (
-            <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-              onClick={onNavigate} aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}><SidebarIcon size={20} /></SdkButton>
+            <SdkButton
+              color="secondary"
+              variant="ghost"
+              uniform
+              size="md"
+              className={styles.chromeButton}
+              onClick={onNavigate}
+              aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}
+            >
+              <SidebarIcon size={20} />
+            </SdkButton>
           ) : (
             <ActionHint label={collapseLabel} side="bottom">
-              <SdkButton color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-                data-rail-toggle onClick={onToggle} aria-label={collapseLabel} aria-expanded={!collapsed}>
+              <SdkButton
+                color="secondary"
+                variant="ghost"
+                uniform
+                size="md"
+                className={styles.chromeButton}
+                data-rail-toggle
+                onClick={onToggle}
+                aria-label={collapseLabel}
+                aria-expanded={!collapsed}
+              >
                 <SidebarIcon size={20} />
               </SdkButton>
             </ActionHint>
@@ -478,46 +890,110 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       </div>
       {!mobile && (
         <div className={styles.navRows}>
-          {rowTip(newChat,
-            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
-              <NewChatIcon size={20} /><span>{newChat}</span>
-            </Link>)}
-          {collapsed && rowTip(search,
-            <button type="button" className={styles.navLink} onClick={onOpenSearch} aria-label={search} aria-keyshortcuts="Control+K Meta+K">
-              <SearchIcon size={20} /><span>{search}</span>
-            </button>)}
+          {rowTip(
+            newChat,
+            <Link
+              to="/"
+              onClick={onNavigate}
+              className={styles.newChat}
+              aria-current={location.pathname === '/' ? 'page' : undefined}
+              aria-label={newChat}
+            >
+              <NewChatIcon size={20} />
+              <span>{newChat}</span>
+            </Link>,
+          )}
+          {collapsed &&
+            rowTip(
+              search,
+              <button
+                type="button"
+                className={styles.navLink}
+                onClick={onOpenSearch}
+                aria-label={search}
+                aria-keyshortcuts="Control+K Meta+K"
+              >
+                <SearchIcon size={20} />
+                <span>{search}</span>
+              </button>,
+            )}
           {directoryRows}
         </div>
       )}
       <div className={styles.navScroll}>
-        {mobile && <div className={styles.phoneDirectory}>
-          <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
-            <NewChatIcon /><span>{t({ en: 'New chat', zh: '新对话' })}</span>
-          </NavLink>
-          <div className={styles.libraryRow}>
-            <NavLink to="/library" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-              <LibraryIcon /><span>{t(libraryNavigation.title)}</span>
+        {mobile && (
+          <div className={styles.phoneDirectory}>
+            <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+              <NewChatIcon />
+              <span>{t({ en: 'New chat', zh: '新对话' })}</span>
             </NavLink>
-            {account && <Link to="/library?create=1" onClick={onNavigate} className={styles.drawerAction}
-              aria-label={t({ en: 'Create in library', zh: '新建资料' })}><PlusIcon size={16} /></Link>}
+            <NavLink
+              to={tutorNavigation.path}
+              prefetch="intent"
+              className={styles.navLink}
+              onClick={onNavigate}
+            >
+              <LearningIcon />
+              <span>{t(tutorNavigation.title)}</span>
+            </NavLink>
+            <div className={styles.libraryRow}>
+              <NavLink
+                to="/library"
+                prefetch="intent"
+                className={styles.navLink}
+                onClick={onNavigate}
+              >
+                <LibraryIcon />
+                <span>{t(libraryNavigation.title)}</span>
+              </NavLink>
+              {account && (
+                <Link
+                  to="/library?create=1"
+                  onClick={onNavigate}
+                  className={styles.drawerAction}
+                  aria-label={t({ en: 'Create in library', zh: '新建资料' })}
+                >
+                  <PlusIcon size={16} />
+                </Link>
+              )}
+            </div>
+            <NavLink
+              to="/plugins"
+              prefetch="intent"
+              className={styles.navLink}
+              onClick={onNavigate}
+            >
+              <PluginsIcon />
+              <span>{t(pluginNavigation.title)}</span>
+            </NavLink>
+            <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+              <MoreAppsIcon />
+              <span>{t({ en: 'More', zh: '更多' })}</span>
+            </NavLink>
           </div>
-          <NavLink to="/plugins" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-            <PluginsIcon /><span>{t(pluginNavigation.title)}</span>
-          </NavLink>
-          <NavLink to="/more" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
-            <MoreAppsIcon /><span>{t({ en: 'More', zh: '更多' })}</span>
-          </NavLink>
-        </div>}
-        {!mobile && !collapsed && location.pathname.startsWith('/library/studio/') &&
-          <ActiveStudioDocument id={location.pathname.split('/')[3]} />}
-        {(account || loading) && <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />}
+        )}
+        {!mobile && !collapsed && location.pathname.startsWith('/library/studio/') && (
+          <ActiveStudioDocument id={location.pathname.split('/')[3]} />
+        )}
+        {(account || loading) && (
+          <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={mobile} />
+        )}
         {mobile && account && <DrawerProjects user={account.id} close={onNavigate} />}
       </div>
       <div className={styles.navFooter}>
-        {mobile ? <>
-          <AccountMenu account={account} close={onNavigate} settingsLinkState={settingsLinkState} mobile />
-          {settingsAction}
-        </> : accountRows}
+        {mobile ? (
+          <>
+            <AccountMenu
+              account={account}
+              close={onNavigate}
+              settingsLinkState={settingsLinkState}
+              mobile
+            />
+            {settingsAction}
+          </>
+        ) : (
+          accountRows
+        )}
       </div>
     </div>
   );
@@ -526,14 +1002,19 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
 function ActiveStudioDocument({ id }: { id: string }) {
   const t = useLanguage();
   const { data } = useQuery({
-    queryKey: ['studio', id], queryFn: ({ signal }) => readStudioTarget(id, signal), enabled: Boolean(id), staleTime: 30_000,
+    queryKey: ['studio', id],
+    queryFn: ({ signal }) => readStudioTarget(id, signal),
+    enabled: Boolean(id),
+    staleTime: 30_000,
   });
   const artifact = data?.kind === 'artifact' ? data.artifact : null;
   if (artifact?.type !== 'studio-slides') return null;
-  return <div className={styles.activeStudio} aria-current="page" title={artifact.title}>
-    <span>{artifact.title || t({ en: 'Untitled presentation', zh: '未命名演示文稿' })}</span>
-    <FileTextIcon size={15} />
-  </div>;
+  return (
+    <div className={styles.activeStudio} aria-current="page" title={artifact.title}>
+      <span>{artifact.title || t({ en: 'Untitled presentation', zh: '未命名演示文稿' })}</span>
+      <FileTextIcon size={15} />
+    </div>
+  );
 }
 
 interface SearchHit {
@@ -550,16 +1031,29 @@ interface SearchHit {
 function Highlighted({ snippet }: Readonly<{ snippet: string }>) {
   const parts = snippet.split(/<\/?mark>/);
   const seen = new Map<string, number>();
-  return <>{parts.map((part, index) => {
-    const occurrence = seen.get(part) ?? 0;
-    seen.set(part, occurrence + 1);
-    const key = `${part}:${occurrence}`;
-    return index % 2 ? <mark key={key}>{part}</mark> : <span key={key}>{part}</span>;
-  })}</>;
+  return (
+    <>
+      {parts.map((part, index) => {
+        const occurrence = seen.get(part) ?? 0;
+        seen.set(part, occurrence + 1);
+        const key = `${part}:${occurrence}`;
+        return index % 2 ? <mark key={key}>{part}</mark> : <span key={key}>{part}</span>;
+      })}
+    </>
+  );
 }
 
-function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Readonly<{
-  opened: boolean; onClose: () => void; onNavigate: () => void; account: Account | null | undefined;
+function SearchPalette({
+  opened,
+  onClose,
+  onNavigate,
+  account,
+  showTutor,
+}: Readonly<{
+  opened: boolean;
+  onClose: () => void;
+  onNavigate: () => void;
+  account: Account | null | undefined;
   showTutor: boolean;
 }>) {
   const t = useLanguage();
@@ -579,25 +1073,37 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
   }, [query]);
   const remote = useQuery({
     queryKey: ['search-palette', account?.id, remoteQuery],
-    queryFn: ({ signal }) => api<{ hits: SearchHit[] }>('/api/v2/search', {
-      method: 'POST', signal, body: JSON.stringify({ q: remoteQuery, limit: 6 }),
-    }),
+    queryFn: ({ signal }) =>
+      api<{ hits: SearchHit[] }>('/api/v2/search', {
+        method: 'POST',
+        signal,
+        body: JSON.stringify({ q: remoteQuery, limit: 6 }),
+      }),
     enabled: opened && Boolean(account) && remoteQuery.length >= 2,
     staleTime: 30_000,
   });
-  const sections = [...navigation, ...(needle ? secondaryNavigation : []), ...(showTutor ? [tutorNavigation] : [])];
+  const sections = [
+    ...navigation,
+    ...(needle ? secondaryNavigation : []),
+    ...(showTutor ? [tutorNavigation] : []),
+  ];
   const localIds = new Set(rows.map((row) => row.id));
-  const titles = new Map(rows.filter((row) => row.title || row.topic).map((row) => [row.id, row.title || row.topic!]));
-  const currentSearch = Boolean(account) && remoteQuery.length >= 2 && remoteQuery.toLocaleLowerCase() === needle;
+  const titles = new Map(
+    rows.filter((row) => row.title || row.topic).map((row) => [row.id, row.title || row.topic!]),
+  );
+  const currentSearch =
+    Boolean(account) && remoteQuery.length >= 2 && remoteQuery.toLocaleLowerCase() === needle;
   const searching = Boolean(account) && needle.length >= 2 && (!currentSearch || remote.isFetching);
   const searchFailed = currentSearch && remote.isError;
-  const hits = (currentSearch ? remote.data?.hits ?? [] : [])
+  const hits = (currentSearch ? (remote.data?.hits ?? []) : [])
     .filter((hit) => hit.sessionId && (hit.kind === 'message' || !localIds.has(hit.id)))
     .slice(0, 6);
-  const matchingSections = sections.filter(({ title }) =>
-    !needle || t(title).toLowerCase().includes(needle));
-  const conversations = rows.filter((row) =>
-    !needle || (row.title || row.topic || '').toLowerCase().includes(needle)).slice(0, 8);
+  const matchingSections = sections.filter(
+    ({ title }) => !needle || t(title).toLowerCase().includes(needle),
+  );
+  const conversations = rows
+    .filter((row) => !needle || (row.title || row.topic || '').toLowerCase().includes(needle))
+    .slice(0, 8);
   const go = (href: string) => {
     onClose();
     onNavigate();
@@ -614,16 +1120,46 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
   };
   const options: { key: string; href: string; remote?: boolean; content: ReactElement }[] = [
     ...matchingSections.map(({ path, title, Icon }) => ({
-      key: `section:${path}`, href: path,
-      content: <><Icon size={16} />{t(title)}</>,
+      key: `section:${path}`,
+      href: path,
+      content: (
+        <>
+          <Icon size={16} />
+          {t(title)}
+        </>
+      ),
     })),
     ...conversations.map((row) => ({
-      key: `chat:${row.id}`, href: sessionHref(row),
-      content: <><ChatIcon size={18} /><span className={styles.recentTitle}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</span></>,
+      key: `chat:${row.id}`,
+      href: sessionHref(row),
+      content: (
+        <>
+          <ChatIcon size={18} />
+          <span className={styles.recentTitle}>
+            {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
+          </span>
+        </>
+      ),
     })),
     ...hits.map((hit) => ({
-      key: `hit:${hit.kind}:${hit.id}`, href: `/chat/${encodeURIComponent(hit.sessionId)}`, remote: true,
-      content: <><ChatIcon size={18} /><span>{hit.kind === 'session' || titles.has(hit.sessionId) ? <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span> : null}{hit.snippet && <small><Highlighted snippet={hit.snippet} /></small>}</span></>,
+      key: `hit:${hit.kind}:${hit.id}`,
+      href: `/chat/${encodeURIComponent(hit.sessionId)}`,
+      remote: true,
+      content: (
+        <>
+          <ChatIcon size={18} />
+          <span>
+            {hit.kind === 'session' || titles.has(hit.sessionId) ? (
+              <span>{titles.get(hit.sessionId) || hit.title || hit.topic}</span>
+            ) : null}
+            {hit.snippet && (
+              <small>
+                <Highlighted snippet={hit.snippet} />
+              </small>
+            )}
+          </span>
+        </>
+      ),
     })),
   ];
   const resultsId = useId();
@@ -641,12 +1177,23 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
     if (opened && activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
   }, [opened, activeId]);
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!options.length || event.defaultPrevented || composingKey(event.nativeEvent) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (
+      !options.length ||
+      event.defaultPrevented ||
+      composingKey(event.nativeEvent) ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       let next: number;
       if (activeIndex < 0) next = event.key === 'ArrowDown' ? 0 : options.length - 1;
-      else next = (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      else
+        next =
+          (activeIndex + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
       setActiveKey(options[next]!.key);
     } else if (event.key === 'Enter' && (activeIndex >= 0 || needle)) {
       event.preventDefault();
@@ -654,23 +1201,56 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
     }
   };
   return (
-    <Modal opened={opened} onClose={onClose} radius="lg" size={600} withCloseButton={false}
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      radius="lg"
+      size={600}
+      withCloseButton={false}
       title={t({ en: 'Search', zh: '搜索' })}
-      classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}>
+      classNames={{ content: styles.paletteSheet, body: styles.paletteBody, header: styles.srOnly }}
+    >
       <div className={styles.paletteHeader}>
-        <TextInput value={query} onChange={(event) => { setQuery(event.currentTarget.value); setActiveKey(null); }}
-          className={styles.paletteField} classNames={{ input: styles.paletteInput }} size="md" variant="unstyled"
+        <TextInput
+          value={query}
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+            setActiveKey(null);
+          }}
+          className={styles.paletteField}
+          classNames={{ input: styles.paletteInput }}
+          size="md"
+          variant="unstyled"
           placeholder={t({ en: 'Search sections and conversations', zh: '搜索分区和对话' })}
-          leftSection={<SearchIcon size={18} />} data-autofocus
-          role="combobox" aria-expanded={opened} aria-controls={resultsId}
-          aria-activedescendant={activeId} aria-autocomplete="list"
+          leftSection={<SearchIcon size={18} />}
+          data-autofocus
+          role="combobox"
+          aria-expanded={opened}
+          aria-controls={resultsId}
+          aria-activedescendant={activeId}
+          aria-autocomplete="list"
           onKeyDown={onSearchKeyDown}
-          aria-label={t({ en: 'Search', zh: '搜索' })} />
-        <SdkButton uniform size="lg" color="secondary" variant="ghost" aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
-          className={styles.paletteClose} onClick={onClose}><XmarkIcon /></SdkButton>
+          aria-label={t({ en: 'Search', zh: '搜索' })}
+        />
+        <SdkButton
+          uniform
+          size="lg"
+          color="secondary"
+          variant="ghost"
+          aria-label={t({ en: 'Close search', zh: '关闭搜索' })}
+          className={styles.paletteClose}
+          onClick={onClose}
+        >
+          <XmarkIcon />
+        </SdkButton>
       </div>
       <div ref={resultsRef} className={styles.paletteResults}>
-        <Stack gap={2} id={resultsId} role="listbox" aria-label={t({ en: 'Search results', zh: '搜索结果' })}>
+        <Stack
+          gap={2}
+          id={resultsId}
+          role="listbox"
+          aria-label={t({ en: 'Search results', zh: '搜索结果' })}
+        >
           {options.map((option, index) => (
             <Fragment key={option.key}>
               {option.remote && !options[index - 1]?.remote && (
@@ -678,26 +1258,46 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
                   {t({ en: 'In messages', zh: '消息内容' })}
                 </p>
               )}
-              <button type="button" role="option" tabIndex={-1}
+              <button
+                type="button"
+                role="option"
+                tabIndex={-1}
                 id={`${resultsId}-${index}`}
                 aria-selected={index === activeIndex}
-                className={option.remote ? `${styles.paletteResult} ${styles.paletteHit}` : styles.paletteResult}
-                onPointerEnter={() => prefetch(option.href)} onPointerDown={() => prefetch(option.href)} onFocus={() => prefetch(option.href)}
-                onClick={() => go(option.href)}>
+                className={
+                  option.remote
+                    ? `${styles.paletteResult} ${styles.paletteHit}`
+                    : styles.paletteResult
+                }
+                onPointerEnter={() => prefetch(option.href)}
+                onPointerDown={() => prefetch(option.href)}
+                onFocus={() => prefetch(option.href)}
+                onClick={() => go(option.href)}
+              >
                 {option.content}
               </button>
             </Fragment>
           ))}
         </Stack>
         {searching && !hits.length && (
-          <output className={styles.paletteEmpty}>{t({ en: 'Searching…', zh: '正在搜索…' })}</output>
+          <output className={styles.paletteEmpty}>
+            {t({ en: 'Searching…', zh: '正在搜索…' })}
+          </output>
         )}
-        {searchFailed && <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
-          {t({ en: 'Retry message search', zh: '重新搜索消息' })}
-        </SdkButton>}
-        {!matchingSections.length && !conversations.length && !hits.length && !searching && !searchFailed && (
-          <output className={styles.paletteEmpty}>{t({ en: 'No matches', zh: '没有匹配项' })}</output>
+        {searchFailed && (
+          <SdkButton color="secondary" variant="ghost" onClick={() => void remote.refetch()}>
+            {t({ en: 'Retry message search', zh: '重新搜索消息' })}
+          </SdkButton>
         )}
+        {!matchingSections.length &&
+          !conversations.length &&
+          !hits.length &&
+          !searching &&
+          !searchFailed && (
+            <output className={styles.paletteEmpty}>
+              {t({ en: 'No matches', zh: '没有匹配项' })}
+            </output>
+          )}
       </div>
     </Modal>
   );
@@ -705,30 +1305,46 @@ function SearchPalette({ opened, onClose, onNavigate, account, showTutor }: Read
 
 type Organization = 'list' | 'projects';
 
-function ConversationListOptions({ user, organization, organize, mobile }: Readonly<{
-  user: string; organization: Organization; organize: (value: Organization) => void; mobile: boolean;
+function ConversationListOptions({
+  user,
+  organization,
+  organize,
+  mobile,
+}: Readonly<{
+  user: string;
+  organization: Organization;
+  organize: (value: Organization) => void;
+  mobile: boolean;
 }>) {
   const t = useLanguage();
   const client = useQueryClient();
   const [opened, { open, close }] = useDisclosure(false);
   const archived = useInfiniteQuery({
-    queryKey: ['sessions-archived', user], initialPageParam: '', enabled: opened,
+    queryKey: ['sessions-archived', user],
+    initialPageParam: '',
+    enabled: opened,
     queryFn: ({ pageParam, signal }) => {
       const search = new URLSearchParams({ archivedOnly: 'true', limit: '40', cursorVersion: '2' });
       if (pageParam) search.set('cursor', pageParam);
-      return api<{ sessions: SessionRow[]; nextCursor?: string | null }>(`/api/v2/sessions?${search}`, { signal });
+      return api<{ sessions: SessionRow[]; nextCursor?: string | null }>(
+        `/api/v2/sessions?${search}`,
+        { signal },
+      );
     },
     getNextPageParam: (page) => page.nextCursor || undefined,
   });
   const archivedRows = archived.data?.pages.flatMap((page) => page.sessions);
   const [deleteTarget, setDeleteTarget] = useState<SessionRow | null>(null);
   const destroy = useMutation({
-    mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    mutationFn: (id: string) =>
+      api(`/api/v2/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     onMutate: async (id) => {
       const archivedKey = ['sessions-archived', user] as const;
       await client.cancelQueries({ queryKey: archivedKey });
       const previousArchived = client.getQueryData<SessionsInfiniteData>(archivedKey);
-      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) => removeRow(old, id));
+      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) =>
+        removeRow(old, id),
+      );
       return { previousArchived };
     },
     onError: (error, _id, context) => {
@@ -741,7 +1357,8 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
     },
   });
   const restore = useMutation({
-    mutationFn: (id: string) => api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
+    mutationFn: (id: string) =>
+      api(`/api/v2/sessions/${encodeURIComponent(id)}/archive`, { method: 'DELETE' }),
     onMutate: async (id) => {
       const archivedKey = ['sessions-archived', user] as const;
       const activeKey = ['sessions', user] as const;
@@ -751,9 +1368,16 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
       ]);
       const previousArchived = client.getQueryData<SessionsInfiniteData>(archivedKey);
       const previousActive = client.getQueryData<SessionsInfiniteData>(activeKey);
-      const row = previousArchived?.pages.flatMap((page) => page.sessions).find((item) => item.id === id);
-      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) => removeRow(old, id));
-      if (row) client.setQueryData<SessionsInfiniteData | undefined>(activeKey, (old) => insertRow(old, row));
+      const row = previousArchived?.pages
+        .flatMap((page) => page.sessions)
+        .find((item) => item.id === id);
+      client.setQueryData<SessionsInfiniteData | undefined>(archivedKey, (old) =>
+        removeRow(old, id),
+      );
+      if (row)
+        client.setQueryData<SessionsInfiniteData | undefined>(activeKey, (old) =>
+          insertRow(old, row),
+        );
       return { previousArchived, previousActive };
     },
     onError: (error, _id, context) => {
@@ -766,83 +1390,149 @@ function ConversationListOptions({ user, organization, organize, mobile }: Reado
       void client.invalidateQueries({ queryKey: ['sessions', user] });
     },
   });
-  return <>
-    <Menu position="bottom-end" withinPortal>
-      <Menu.Target>
-        <SdkButton color="secondary" variant="ghost" uniform size="md" className={mobile ? styles.drawerAction : styles.chromeButton}
-          aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}>
-          {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
-        </SdkButton>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.sidebarMenu}>
-        <Menu.RadioItem value="list" checked={organization === 'list'} checkIcon={<CheckIcon size={16} />}
-          closeMenuOnClick onChange={() => organize('list')}>
-          {t({ en: 'By date', zh: '按时间排列' })}
-        </Menu.RadioItem>
-        <Menu.RadioItem value="projects" checked={organization === 'projects'} checkIcon={<CheckIcon size={16} />}
-          closeMenuOnClick onChange={() => organize('projects')}>
-          {t({ en: 'Group by project', zh: '按项目分组' })}
-        </Menu.RadioItem>
-        <Menu.Divider />
-        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={open}>
-          {t({ en: 'Archived conversations', zh: '已归档的对话' })}
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-    <Modal opened={opened} onClose={close} title={t({ en: 'Archived conversations', zh: '已归档的对话' })} size="md">
-      <Stack gap="xs">
-        {restore.error && <Alert color="red" role="alert">{restore.error.message}</Alert>}
-        {archived.isPending && <BrandLoading size={18} label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })} />}
-        {archived.error && <Alert color="red">{archived.error.message}</Alert>}
-        {archivedRows?.length === 0 && (
-          <Text size="sm" c="dimmed">{t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}</Text>
-        )}
-        {archivedRows?.map((row) => (
-          <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
-            <Text size="sm" truncate title={row.title || row.topic || undefined}>{row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}</Text>
-            <Group gap={4} wrap="nowrap">
-              <SdkButton color="secondary" variant="ghost" size="sm"
-                loading={restore.isPending && restore.variables === row.id}
-                onClick={() => restore.mutate(row.id)}>
-                <RestoreIcon size={16} />{t({ en: 'Restore', zh: '恢复' })}
-              </SdkButton>
-              <IconButton compact aria-label={t({ en: `Delete ${row.title || row.topic || 'conversation'} forever`, zh: `永久删除 ${row.title || row.topic || '对话'}` })}
-                onClick={() => setDeleteTarget(row)}>
-                <TrashIcon size={16} />
-              </IconButton>
+  return (
+    <>
+      <Menu position="bottom-end" withinPortal>
+        <Menu.Target>
+          <SdkButton
+            color="secondary"
+            variant="ghost"
+            uniform
+            size="md"
+            className={mobile ? styles.drawerAction : styles.chromeButton}
+            aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}
+          >
+            {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
+          </SdkButton>
+        </Menu.Target>
+        <Menu.Dropdown className={styles.sidebarMenu}>
+          <Menu.RadioItem
+            value="list"
+            checked={organization === 'list'}
+            checkIcon={<CheckIcon size={16} />}
+            closeMenuOnClick
+            onChange={() => organize('list')}
+          >
+            {t({ en: 'By date', zh: '按时间排列' })}
+          </Menu.RadioItem>
+          <Menu.RadioItem
+            value="projects"
+            checked={organization === 'projects'}
+            checkIcon={<CheckIcon size={16} />}
+            closeMenuOnClick
+            onChange={() => organize('projects')}
+          >
+            {t({ en: 'Group by project', zh: '按项目分组' })}
+          </Menu.RadioItem>
+          <Menu.Divider />
+          <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={open}>
+            {t({ en: 'Archived conversations', zh: '已归档的对话' })}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      <Modal
+        opened={opened}
+        onClose={close}
+        title={t({ en: 'Archived conversations', zh: '已归档的对话' })}
+        size="md"
+      >
+        <Stack gap="xs">
+          {restore.error && (
+            <Alert color="red" role="alert">
+              {restore.error.message}
+            </Alert>
+          )}
+          {archived.isPending && (
+            <BrandLoading
+              size={18}
+              label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })}
+            />
+          )}
+          {archived.error && <Alert color="red">{archived.error.message}</Alert>}
+          {archivedRows?.length === 0 && (
+            <Text size="sm" c="dimmed">
+              {t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}
+            </Text>
+          )}
+          {archivedRows?.map((row) => (
+            <Group key={row.id} justify="space-between" gap="sm" wrap="nowrap">
+              <Text size="sm" truncate title={row.title || row.topic || undefined}>
+                {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
+              </Text>
+              <Group gap={4} wrap="nowrap">
+                <SdkButton
+                  color="secondary"
+                  variant="ghost"
+                  size="sm"
+                  loading={restore.isPending && restore.variables === row.id}
+                  onClick={() => restore.mutate(row.id)}
+                >
+                  <RestoreIcon size={16} />
+                  {t({ en: 'Restore', zh: '恢复' })}
+                </SdkButton>
+                <IconButton
+                  compact
+                  aria-label={t({
+                    en: `Delete ${row.title || row.topic || 'conversation'} forever`,
+                    zh: `永久删除 ${row.title || row.topic || '对话'}`,
+                  })}
+                  onClick={() => setDeleteTarget(row)}
+                >
+                  <TrashIcon size={16} />
+                </IconButton>
+              </Group>
             </Group>
-          </Group>
-        ))}
-        {archived.hasNextPage && <SdkButton color="secondary" variant="ghost"
-          loading={archived.isFetchingNextPage} onClick={() => void archived.fetchNextPage()}>
-          {t({ en: 'Show more', zh: '显示更多' })}
-        </SdkButton>}
-      </Stack>
-      <Modal opened={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} centered
-        title={t({ en: 'Delete forever?', zh: '永久删除？' })}>
-        <Stack gap="md">
-          <Text size="sm">
-            {deleteTarget
-              ? t({
-                  en: `“${deleteTarget.title || deleteTarget.topic || 'Untitled conversation'}” and all of its messages will be permanently deleted. This cannot be undone.`,
-                  zh: `“${deleteTarget.title || deleteTarget.topic || '未命名对话'}”及其全部消息将被永久删除。此操作无法撤销。`,
-                })
-              : null}
-          </Text>
-          {destroy.isError && <Alert color="red" role="alert">{destroy.error.message}</Alert>}
-          <Group justify="flex-end" gap="sm">
-            <SdkButton color="secondary" variant="outline" onClick={() => setDeleteTarget(null)}>
-              {t({ en: 'Cancel', zh: '取消' })}
+          ))}
+          {archived.hasNextPage && (
+            <SdkButton
+              color="secondary"
+              variant="ghost"
+              loading={archived.isFetchingNextPage}
+              onClick={() => void archived.fetchNextPage()}
+            >
+              {t({ en: 'Show more', zh: '显示更多' })}
             </SdkButton>
-            <SdkButton color="danger" loading={destroy.isPending}
-              onClick={() => { if (deleteTarget) destroy.mutate(deleteTarget.id); }}>
-              {t({ en: 'Delete forever', zh: '永久删除' })}
-            </SdkButton>
-          </Group>
+          )}
         </Stack>
+        <Modal
+          opened={Boolean(deleteTarget)}
+          onClose={() => setDeleteTarget(null)}
+          centered
+          title={t({ en: 'Delete forever?', zh: '永久删除？' })}
+        >
+          <Stack gap="md">
+            <Text size="sm">
+              {deleteTarget
+                ? t({
+                    en: `“${deleteTarget.title || deleteTarget.topic || 'Untitled conversation'}” and all of its messages will be permanently deleted. This cannot be undone.`,
+                    zh: `“${deleteTarget.title || deleteTarget.topic || '未命名对话'}”及其全部消息将被永久删除。此操作无法撤销。`,
+                  })
+                : null}
+            </Text>
+            {destroy.isError && (
+              <Alert color="red" role="alert">
+                {destroy.error.message}
+              </Alert>
+            )}
+            <Group justify="flex-end" gap="sm">
+              <SdkButton color="secondary" variant="outline" onClick={() => setDeleteTarget(null)}>
+                {t({ en: 'Cancel', zh: '取消' })}
+              </SdkButton>
+              <SdkButton
+                color="danger"
+                loading={destroy.isPending}
+                onClick={() => {
+                  if (deleteTarget) destroy.mutate(deleteTarget.id);
+                }}
+              >
+                {t({ en: 'Delete forever', zh: '永久删除' })}
+              </SdkButton>
+            </Group>
+          </Stack>
+        </Modal>
       </Modal>
-    </Modal>
-  </>;
+    </>
+  );
 }
 
 type RecentGroup = 'pinned' | 'today' | 'yesterday' | 'week' | 'month' | 'older';
@@ -872,9 +1562,17 @@ function recentGroup(row: SessionRow, today: number): RecentGroup {
 
 function RecentLoading() {
   const t = useLanguage();
-  return <output className={styles.recentSkeleton} aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}>
-    <span aria-hidden /><span aria-hidden /><span aria-hidden /><span aria-hidden />
-  </output>;
+  return (
+    <output
+      className={styles.recentSkeleton}
+      aria-label={t({ en: 'Loading conversations', zh: '正在加载对话' })}
+    >
+      <span aria-hidden />
+      <span aria-hidden />
+      <span aria-hidden />
+      <span aria-hidden />
+    </output>
+  );
 }
 
 function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
@@ -884,48 +1582,88 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
-  return <nav className={styles.recents} aria-label={label}>
-    <div className={styles.drawerHeading}>
-      <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>{label}</NavLink>
-      <Menu position="top-end">
-        <Menu.Target>
-          <UnstyledButton className={styles.drawerAction}
-            aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}>
-            <SlidersIcon size={16} />
-          </UnstyledButton>
-        </Menu.Target>
-        <Menu.Dropdown className={styles.sidebarMenu}>
-          <Menu.RadioItem value="default" checked={!byName} checkIcon={<CheckIcon size={16} />}
-            closeMenuOnClick onChange={() => setByName(false)}>
-            {t({ en: 'Default order', zh: '默认排序' })}
-          </Menu.RadioItem>
-          <Menu.RadioItem value="name" checked={byName} checkIcon={<CheckIcon size={16} />}
-            closeMenuOnClick onChange={() => setByName(true)}>
-            {t({ en: 'By name', zh: '按名称排列' })}
-          </Menu.RadioItem>
-          <Menu.Divider />
-          <Menu.Item component={Link} to="/projects" onClick={close}>
-            {t({ en: 'Manage projects', zh: '管理项目' })}
-          </Menu.Item>
-        </Menu.Dropdown>
-      </Menu>
-      <Link className={styles.drawerAction} to="/projects?create=1" onClick={close}
-        aria-label={t({ en: 'Create project', zh: '创建项目' })}><PlusIcon size={16} /></Link>
-    </div>
-    {projects.isPending && <SkeletonGroup aria-busy="true"><Skeleton /></SkeletonGroup>}
-    {projects.isError && <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
-      {t({ en: 'Retry projects', zh: '重新加载项目' })}
-    </UnstyledButton>}
-    {ordered.map((project) => (
-      <NavLink key={project.id} className={styles.recentLink} to={`/projects/${encodeURIComponent(project.id)}`}
-        prefetch="intent" onClick={close}>
-        <ProjectsIcon size={16} /><span title={project.name} className={styles.recentTitle}>{project.name}</span>
-      </NavLink>
-    ))}
-  </nav>;
+  return (
+    <nav className={styles.recents} aria-label={label}>
+      <div className={styles.drawerHeading}>
+        <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>
+          {label}
+        </NavLink>
+        <Menu position="top-end">
+          <Menu.Target>
+            <UnstyledButton
+              className={styles.drawerAction}
+              aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
+            >
+              <SlidersIcon size={16} />
+            </UnstyledButton>
+          </Menu.Target>
+          <Menu.Dropdown className={styles.sidebarMenu}>
+            <Menu.RadioItem
+              value="default"
+              checked={!byName}
+              checkIcon={<CheckIcon size={16} />}
+              closeMenuOnClick
+              onChange={() => setByName(false)}
+            >
+              {t({ en: 'Default order', zh: '默认排序' })}
+            </Menu.RadioItem>
+            <Menu.RadioItem
+              value="name"
+              checked={byName}
+              checkIcon={<CheckIcon size={16} />}
+              closeMenuOnClick
+              onChange={() => setByName(true)}
+            >
+              {t({ en: 'By name', zh: '按名称排列' })}
+            </Menu.RadioItem>
+            <Menu.Divider />
+            <Menu.Item component={Link} to="/projects" onClick={close}>
+              {t({ en: 'Manage projects', zh: '管理项目' })}
+            </Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+        <Link
+          className={styles.drawerAction}
+          to="/projects?create=1"
+          onClick={close}
+          aria-label={t({ en: 'Create project', zh: '创建项目' })}
+        >
+          <PlusIcon size={16} />
+        </Link>
+      </div>
+      {projects.isPending && (
+        <SkeletonGroup aria-busy="true">
+          <Skeleton />
+        </SkeletonGroup>
+      )}
+      {projects.isError && (
+        <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
+          {t({ en: 'Retry projects', zh: '重新加载项目' })}
+        </UnstyledButton>
+      )}
+      {ordered.map((project) => (
+        <NavLink
+          key={project.id}
+          className={styles.recentLink}
+          to={`/projects/${encodeURIComponent(project.id)}`}
+          prefetch="intent"
+          onClick={close}
+        >
+          <ProjectsIcon size={16} />
+          <span title={project.name} className={styles.recentTitle}>
+            {project.name}
+          </span>
+        </NavLink>
+      ))}
+    </nav>
+  );
 }
 
-function RecentConversations({ user, close, mobile }: Readonly<{ user: string; close: () => void; mobile: boolean }>) {
+function RecentConversations({
+  user,
+  close,
+  mobile,
+}: Readonly<{ user: string; close: () => void; mobile: boolean }>) {
   const t = useLanguage();
   const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
   const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
@@ -942,15 +1680,22 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
   };
   const [query, setQuery] = useState('');
   const needle = query.trim().toLocaleLowerCase();
-  const visible = rows.filter((row) =>
-    (!tagFilter || row.tags?.includes(tagFilter)) &&
-    (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)));
+  const visible = rows.filter(
+    (row) =>
+      (!tagFilter || row.tags?.includes(tagFilter)) &&
+      (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)),
+  );
   const [organization, organize] = useLocalStorage<Organization>({
-    key: 'socrates-sidebar-organization-v1', defaultValue: 'list',
-    serialize: (value) => value, deserialize: (value) => value === 'projects' ? 'projects' : 'list',
+    key: 'socrates-sidebar-organization-v1',
+    defaultValue: 'list',
+    serialize: (value) => value,
+    deserialize: (value) => (value === 'projects' ? 'projects' : 'list'),
   });
   const byProject = organization === 'projects';
-  const projects = useQuery({ ...sidebarProjects(user), enabled: Boolean(user) && byProject && rows.some((row) => row.projectId) });
+  const projects = useQuery({
+    ...sidebarProjects(user),
+    enabled: Boolean(user) && byProject && rows.some((row) => row.projectId),
+  });
   const names = new Map(projects.data?.projects.map((project) => [project.id, project.name]));
   const today = calendarDay(new Date());
   const groups = new Map<string, SessionRow[]>();
@@ -961,70 +1706,143 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
     else groups.set(group, [row]);
   }
   const groupOrder = byProject
-    ? ['pinned', ...[...groups.keys()].filter((key) => key !== 'pinned' && key !== 'unsorted'), 'unsorted']
+    ? [
+        'pinned',
+        ...[...groups.keys()].filter((key) => key !== 'pinned' && key !== 'unsorted'),
+        'unsorted',
+      ]
     : Object.keys(recentLabels);
   const groupLabel = (key: string) => {
     if (!byProject || key === 'pinned') return t(recentLabels[key as RecentGroup]);
-    return key === 'unsorted' ? t({ en: 'No project', zh: '未归入项目' })
+    return key === 'unsorted'
+      ? t({ en: 'No project', zh: '未归入项目' })
       : names.get(key) || t({ en: 'Project', zh: '项目' });
   };
-  const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort((left, right) => left.localeCompare(right));
+  const allTags = [...new Set(rows.flatMap((row) => row.tags ?? []))].sort((left, right) =>
+    left.localeCompare(right),
+  );
   const label = t({ en: 'Chats', zh: '聊天' });
   const flatList = mobile && !byProject;
   const moreLoaded = flatList && visible.length > recentLimit;
   return (
     <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs" className={mobile ? styles.drawerHeading : undefined}>
-        <p className={styles.sectionLabel}>{label}</p>
-        {user && <Group gap={mobile ? 0 : 2}>
-          {!mobile && <ActionHint label={filterLabel}>
-            <SdkButton ref={filterButton} color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
-              aria-label={filterLabel} aria-expanded={filterOpen} selected={filterOpen}
-              onClick={filterOpen ? closeFilter : filter.open}>
-              <SearchIcon size={18} />
-            </SdkButton>
-          </ActionHint>}
-          <ConversationListOptions user={user} organization={organization} organize={organize} mobile={mobile} />
-          {mobile && <Link to="/" onClick={close} className={styles.drawerAction}
-            aria-label={t({ en: 'New chat', zh: '新对话' })}><NewChatIcon size={16} /></Link>}
-        </Group>}
+        <p className={styles.sectionLabel}>{byProject ? label : t({ en: 'Recent', zh: '最近' })}</p>
+        {user && (
+          <Group gap={mobile ? 0 : 2}>
+            {!mobile && (
+              <ActionHint label={filterLabel}>
+                <SdkButton
+                  ref={filterButton}
+                  color="secondary"
+                  variant="ghost"
+                  uniform
+                  size="md"
+                  className={styles.chromeButton}
+                  aria-label={filterLabel}
+                  aria-expanded={filterOpen}
+                  selected={filterOpen}
+                  onClick={filterOpen ? closeFilter : filter.open}
+                >
+                  <SearchIcon size={18} />
+                </SdkButton>
+              </ActionHint>
+            )}
+            <ConversationListOptions
+              user={user}
+              organization={organization}
+              organize={organize}
+              mobile={mobile}
+            />
+            {mobile && (
+              <Link
+                to="/"
+                onClick={close}
+                className={styles.drawerAction}
+                aria-label={t({ en: 'New chat', zh: '新对话' })}
+              >
+                <NewChatIcon size={16} />
+              </Link>
+            )}
+          </Group>
+        )}
       </Group>
-      {!mobile && filterOpen && <SdkInput type="search" size="md" autoFocus value={query} className={styles.recentFilter}
-        aria-label={filterLabel}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
-            event.preventDefault();
-            closeFilter();
-          }
-        }}
-        placeholder={t({ en: 'Filter chats', zh: '筛选对话' })} onChange={(event) => setQuery(event.currentTarget.value)} />}
+      {!mobile && filterOpen && (
+        <SdkInput
+          type="search"
+          size="md"
+          autoFocus
+          value={query}
+          className={styles.recentFilter}
+          aria-label={filterLabel}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
+              event.preventDefault();
+              closeFilter();
+            }
+          }}
+          placeholder={t({ en: 'Filter chats', zh: '筛选对话' })}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      )}
       {!mobile && filterOpen && allTags.length > 0 && (
-        <Group gap={4} mb={4} role="group" aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}>
+        <Group
+          gap={4}
+          mb={4}
+          role="group"
+          aria-label={t({ en: 'Filter by tag', zh: '按标签筛选' })}
+        >
           {allTags.map((tag) => (
-            <SdkButton key={tag} color="secondary" variant="ghost" size="sm" selected={tagFilter === tag}
-              className={styles.filterTag} aria-pressed={tagFilter === tag}
-              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}>
-              <span className={styles.recentTitle} title={tag}>{tag}</span>
+            <SdkButton
+              key={tag}
+              color="secondary"
+              variant="ghost"
+              size="sm"
+              selected={tagFilter === tag}
+              className={styles.filterTag}
+              aria-pressed={tagFilter === tag}
+              onClick={() => setTagFilter(tagFilter === tag ? null : tag)}
+            >
+              <span className={styles.recentTitle} title={tag}>
+                {tag}
+              </span>
             </SdkButton>
           ))}
         </Group>
       )}
       {sessions.isPending && <RecentLoading />}
-      {byProject && projects.error && <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void projects.refetch()}>
-        {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
-      </SdkButton>}
-      {flatList ? (
-        visible.slice(0, recentLimit).map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile />)
-      ) : groupOrder.map((group) => {
-        const items = groups.get(group);
-        if (!items?.length) return null;
-        return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
-          <p title={groupLabel(group)}>{groupLabel(group)}</p>
-          {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />)}
-        </section>;
-      })}
+      {byProject && projects.error && (
+        <SdkButton
+          color="secondary"
+          variant="ghost"
+          size="sm"
+          onClick={() => void projects.refetch()}
+        >
+          {t({ en: 'Retry project names', zh: '重新加载项目名称' })}
+        </SdkButton>
+      )}
+      {flatList
+        ? visible
+            .slice(0, recentLimit)
+            .map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile />)
+        : groupOrder.map((group) => {
+            const items = groups.get(group);
+            if (!items?.length) return null;
+            return (
+              <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
+                {(byProject || groups.size > 1 || group === 'pinned') && (
+                  <p title={groupLabel(group)}>{groupLabel(group)}</p>
+                )}
+                {items.map((row) => (
+                  <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />
+                ))}
+              </section>
+            );
+          })}
       {(tagFilter || needle) && !visible.length && (
-        <Text size="xs" c="dimmed">{t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}</Text>
+        <Text size="xs" c="dimmed">
+          {t({ en: 'No matching recent conversations.', zh: '没有匹配的最近对话。' })}
+        </Text>
       )}
       {/* A signed-in account with no history yet is an ordinary state, not a
           blank column: say what belongs here instead of rendering nothing. */}
@@ -1034,18 +1852,30 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
         </Text>
       )}
       {sessions.error && !rows.length ? (
-        <SdkButton color="secondary" variant="ghost" size="sm" onClick={() => void sessions.refetch()}>
+        <SdkButton
+          color="secondary"
+          variant="ghost"
+          size="sm"
+          onClick={() => void sessions.refetch()}
+        >
           {t({ en: 'Retry conversations', zh: '重新加载对话' })}
         </SdkButton>
-      ) : (moreLoaded || sessions.hasNextPage) && (
-        <SdkButton color="secondary" variant="ghost" size="sm" loading={sessions.isFetchingNextPage}
-          className={mobile ? styles.showMore : undefined}
-          onClick={() => {
-            if (flatList) setRecentLimit((limit) => limit + 10);
-            if (!moreLoaded) void sessions.fetchNextPage();
-          }}>
-          {t({ en: 'Show more', zh: '显示更多' })}
-        </SdkButton>
+      ) : (
+        (moreLoaded || sessions.hasNextPage) && (
+          <SdkButton
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            loading={sessions.isFetchingNextPage}
+            className={mobile ? styles.showMore : undefined}
+            onClick={() => {
+              if (flatList) setRecentLimit((limit) => limit + 10);
+              if (!moreLoaded) void sessions.fetchNextPage();
+            }}
+          >
+            {t({ en: 'Show more', zh: '显示更多' })}
+          </SdkButton>
+        )
       )}
     </nav>
   );
@@ -1055,7 +1885,12 @@ function sessionHref(row: SessionRow) {
   return `/${row.kind === 'exam' ? 'exam' : 'chat'}/${encodeURIComponent(row.id)}`;
 }
 
-function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; user: string; close: () => void; mobile: boolean }>) {
+function RecentLink({
+  row,
+  user,
+  close,
+  mobile,
+}: Readonly<{ row: SessionRow; user: string; close: () => void; mobile: boolean }>) {
   const t = useLanguage();
   const clipboard = useClipboard({ timeout: 1600 });
   const client = useQueryClient();
@@ -1071,7 +1906,8 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
   const renameDone = useRef(false);
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
-  const copyLabel = clipboard.copied ? t({ en: 'Link copied', zh: '链接已复制' })
+  const copyLabel = clipboard.copied
+    ? t({ en: 'Link copied', zh: '链接已复制' })
     : t({ en: 'Copy conversation link', zh: '复制对话链接' });
   const sessionsKey = ['sessions', user] as const;
   const invalidate = () => void client.invalidateQueries({ queryKey: ['sessions', user] });
@@ -1093,10 +1929,13 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     mutationErrorToast(error, t);
   };
   const rename = useMutation({
-    mutationFn: (next: string) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
-      method: 'PATCH', body: JSON.stringify({ title: next }),
-    }),
-    onMutate: (next) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { title: next })),
+    mutationFn: (next: string) =>
+      api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: next }),
+      }),
+    onMutate: (next) =>
+      optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { title: next })),
     onError: (error, _next, context) => rollback(error, context?.previous),
     onSettled: () => {
       invalidate();
@@ -1105,21 +1944,30 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     },
   });
   const pin = useMutation({
-    mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
-      method: 'PATCH', body: JSON.stringify({ pinned: !row.pinned }),
-    }),
-    onMutate: () => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { pinned: !row.pinned })),
+    mutationFn: () =>
+      api(`/api/v2/sessions/${encodeURIComponent(row.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ pinned: !row.pinned }),
+      }),
+    onMutate: () =>
+      optimisticSessionUpdate(client, sessionsKey, (old) =>
+        patchRow(old, row.id, { pinned: !row.pinned }),
+      ),
     onError: (error, _input, context) => rollback(error, context?.previous),
     onSettled: invalidate,
   });
   const undoArchive = () => {
     (async () => {
       await client.cancelQueries({ queryKey: sessionsKey });
-      client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, row));
+      client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
+        insertRow(old, row),
+      );
       try {
         await api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'DELETE' });
       } catch (error) {
-        client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, row.id));
+        client.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
+          removeRow(old, row.id),
+        );
         mutationErrorToast(error, t);
       } finally {
         invalidate();
@@ -1128,7 +1976,8 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     })();
   };
   const archive = useMutation({
-    mutationFn: () => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'POST' }),
+    mutationFn: () =>
+      api(`/api/v2/sessions/${encodeURIComponent(row.id)}/archive`, { method: 'POST' }),
     onMutate: async () => {
       setMenuOpened(false);
       if (window.location.pathname === href) void navigate('/', { replace: true });
@@ -1145,12 +1994,17 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
   });
   const [tagging, { open: openTagging, close: closeTagging }] = useDisclosure(false);
   const [tagDraft, setTagDraft] = useState('');
-  useEffect(() => { if (tagging) setTagDraft((row.tags ?? []).join(', ')); }, [tagging, row.tags]);
+  useEffect(() => {
+    if (tagging) setTagDraft((row.tags ?? []).join(', '));
+  }, [tagging, row.tags]);
   const saveTags = useMutation({
-    mutationFn: (tags: string[]) => api(`/api/v2/sessions/${encodeURIComponent(row.id)}/tags`, {
-      method: 'PUT', body: JSON.stringify({ tags }),
-    }),
-    onMutate: (tags) => optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { tags })),
+    mutationFn: (tags: string[]) =>
+      api(`/api/v2/sessions/${encodeURIComponent(row.id)}/tags`, {
+        method: 'PUT',
+        body: JSON.stringify({ tags }),
+      }),
+    onMutate: (tags) =>
+      optimisticSessionUpdate(client, sessionsKey, (old) => patchRow(old, row.id, { tags })),
     onError: (error, _tags, context) => rollback(error, context?.previous),
     onSettled: invalidate,
   });
@@ -1176,139 +2030,253 @@ function RecentLink({ row, user, close, mobile }: Readonly<{ row: SessionRow; us
     setRenaming(false);
     if (action !== 'cancel' && next && next !== (row.title || row.topic || '')) rename.mutate(next);
   };
-  return <div className={styles.recentRow}>
-    {renaming ? (
-      <form className={styles.recentRename} onSubmit={(event) => {
-        event.preventDefault();
-        finishRename('submit');
-      }}>
-        <input ref={renameInputRef} value={title} maxLength={200}
-          aria-label={t({ en: 'Conversation name', zh: '对话名称' })}
-          onChange={(event) => setTitle(event.currentTarget.value)}
-          onBlur={() => finishRename('blur')}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
-              event.preventDefault();
-              finishRename('cancel');
+  return (
+    <div className={styles.recentRow}>
+      {renaming ? (
+        <form
+          className={styles.recentRename}
+          onSubmit={(event) => {
+            event.preventDefault();
+            finishRename('submit');
+          }}
+        >
+          <input
+            ref={renameInputRef}
+            value={title}
+            maxLength={200}
+            aria-label={t({ en: 'Conversation name', zh: '对话名称' })}
+            onChange={(event) => setTitle(event.currentTarget.value)}
+            onBlur={() => finishRename('blur')}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && !composingKey(event.nativeEvent)) {
+                event.preventDefault();
+                finishRename('cancel');
+              }
+            }}
+          />
+        </form>
+      ) : (
+        <NavLink
+          ref={linkRef}
+          to={href}
+          prefetch="intent"
+          onClick={close}
+          className={styles.recentLink}
+          title={baseTitle}
+          onPointerEnter={prefetch}
+          onPointerDown={prefetch}
+          onFocus={prefetch}
+        >
+          {!mobile && row.pinned && <PinIcon size={12} className={styles.pinMark} />}
+          <span key={baseTitle} className={styles.recentTitle}>
+            {baseTitle}
+          </span>
+          {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
+        </NavLink>
+      )}
+      {mobile && !renaming && (
+        <UnstyledButton
+          className={styles.drawerAction}
+          aria-label={
+            row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })
+          }
+          aria-pressed={Boolean(row.pinned)}
+          disabled={pin.isPending}
+          onClick={() => pin.mutate()}
+        >
+          {row.pinned ? <PinFilledIcon size={15} /> : <PinIcon size={15} />}
+        </UnstyledButton>
+      )}
+      <Menu
+        opened={menuOpened}
+        onChange={setMenuOpened}
+        returnFocus={!renaming}
+        position="bottom-end"
+        width={190}
+        shadow="md"
+      >
+        <Menu.Target>
+          <SdkButton
+            className={styles.recentAction}
+            variant="ghost"
+            color="secondary"
+            size="sm"
+            uniform
+            aria-label={t({ en: 'Conversation actions', zh: '对话操作' })}
+            aria-description={baseTitle}
+            aria-expanded={menuOpened}
+            aria-haspopup="menu"
+          >
+            <EllipsisIcon size={16} />
+          </SdkButton>
+        </Menu.Target>
+        <Menu.Dropdown className={styles.sidebarMenu}>
+          <Menu.Item
+            leftSection={<PencilIcon size={16} />}
+            onClick={() => {
+              if (!rename.isError) setTitle(row.title || row.topic || '');
+              rename.reset();
+              setRenaming(true);
+              setMenuOpened(false);
+            }}
+          >
+            {t({ en: 'Rename', zh: '重命名' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />}
+            disabled={pin.isPending}
+            onClick={() => pin.mutate()}
+          >
+            {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<LinkIcon size={15} />}
+            onClick={() => {
+              clipboard.copy(`${window.location.origin}${href}`);
+              toast({ message: t({ en: 'Link copied', zh: '链接已复制' }) });
+            }}
+          >
+            {copyLabel}
+          </Menu.Item>
+          <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
+            {t({ en: 'Move to project', zh: '移至项目' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<TagIcon size={16} />}
+            onClick={openTagging}
+            rightSection={
+              row.tags?.length ? (
+                <span className={styles.accountMenuValue}>{row.tags.length}</span>
+              ) : undefined
             }
-          }} />
-      </form>
-    ) : (
-      <NavLink ref={linkRef} to={href} prefetch="intent" onClick={close} className={styles.recentLink} title={baseTitle}
-        onPointerEnter={prefetch} onPointerDown={prefetch} onFocus={prefetch}>
-        {!mobile && row.pinned && <PinIcon size={12} className={styles.pinMark} />}
-        <span key={baseTitle} className={styles.recentTitle}>{baseTitle}</span>
-        {mobile && row.kind === 'exam' && <ExamsIcon size={16} />}
-      </NavLink>
-    )}
-    {mobile && !renaming && <UnstyledButton className={styles.drawerAction}
-      aria-label={row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
-      aria-pressed={Boolean(row.pinned)} disabled={pin.isPending} onClick={() => pin.mutate()}>
-      {row.pinned ? <PinFilledIcon size={15} /> : <PinIcon size={15} />}
-    </UnstyledButton>}
-    <Menu opened={menuOpened} onChange={setMenuOpened} returnFocus={!renaming} position="bottom-end" width={190} shadow="md">
-      <Menu.Target>
-        <SdkButton className={styles.recentAction} variant="ghost" color="secondary" size="sm" uniform
-          aria-label={t({ en: 'Conversation actions', zh: '对话操作' })} aria-description={baseTitle}
-          aria-expanded={menuOpened} aria-haspopup="menu">
-          <EllipsisIcon size={16} />
-        </SdkButton>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.sidebarMenu}>
-        <Menu.Item leftSection={<PencilIcon size={16} />} onClick={() => {
-          if (!rename.isError) setTitle(row.title || row.topic || '');
-          rename.reset();
-          setRenaming(true);
-          setMenuOpened(false);
-        }}>
-          {t({ en: 'Rename', zh: '重命名' })}
-        </Menu.Item>
-        <Menu.Item leftSection={row.pinned ? <UnpinIcon size={16} /> : <PinIcon size={16} />} disabled={pin.isPending} onClick={() => pin.mutate()}>
-          {row.pinned ? t({ en: 'Unpin', zh: '取消置顶' }) : t({ en: 'Pin', zh: '置顶' })}
-        </Menu.Item>
-        <Menu.Item leftSection={<LinkIcon size={15} />} onClick={() => {
-          clipboard.copy(`${window.location.origin}${href}`);
-          toast({ message: t({ en: 'Link copied', zh: '链接已复制' }) });
-        }}>
-          {copyLabel}
-        </Menu.Item>
-        <Menu.Item leftSection={<ProjectsIcon size={16} />} onClick={setMoving.open}>
-          {t({ en: 'Move to project', zh: '移至项目' })}
-        </Menu.Item>
-        <Menu.Item leftSection={<TagIcon size={16} />} onClick={openTagging}
-          rightSection={row.tags?.length ? <span className={styles.accountMenuValue}>{row.tags.length}</span> : undefined}>
-          {t({ en: 'Tags', zh: '标签' })}
-        </Menu.Item>
-        <Menu.Item leftSection={<ArchiveIcon width={16} height={16} />} onClick={() => archive.mutate()}>
-          {t({ en: 'Archive', zh: '归档' })}
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item color="red" leftSection={<TrashIcon size={15} />} onClick={setConfirming.open}>
-          {t({ en: 'Delete', zh: '删除' })}
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
-    {moving && <MoveConversation row={row} user={user} close={setMoving.close} />}
-    <Modal opened={tagging} onClose={closeTagging} title={t({ en: 'Conversation tags', zh: '对话标签' })} size="sm">
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const tags = [...new Set(tagDraft.split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))].slice(0, 12);
-        closeTagging();
-        setMenuOpened(false);
-        saveTags.mutate(tags);
-      }}>
-        <TextInput value={tagDraft} onChange={(event) => setTagDraft(event.currentTarget.value)}
-          data-autofocus maxLength={200}
-          label={t({ en: 'Tags (comma separated)', zh: '标签（用逗号分隔）' })}
-          aria-label={t({ en: 'Tags', zh: '标签' })} mb="sm" />
-        {saveTags.error && <Alert color="red" mb="sm">{saveTags.error.message}</Alert>}
+          >
+            {t({ en: 'Tags', zh: '标签' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<ArchiveIcon width={16} height={16} />}
+            onClick={() => archive.mutate()}
+          >
+            {t({ en: 'Archive', zh: '归档' })}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item color="red" leftSection={<TrashIcon size={15} />} onClick={setConfirming.open}>
+            {t({ en: 'Delete', zh: '删除' })}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+      {moving && <MoveConversation row={row} user={user} close={setMoving.close} />}
+      <Modal
+        opened={tagging}
+        onClose={closeTagging}
+        title={t({ en: 'Conversation tags', zh: '对话标签' })}
+        size="sm"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const tags = [
+              ...new Set(
+                tagDraft
+                  .split(/[,，]/)
+                  .map((tag) => tag.trim())
+                  .filter(Boolean),
+              ),
+            ].slice(0, 12);
+            closeTagging();
+            setMenuOpened(false);
+            saveTags.mutate(tags);
+          }}
+        >
+          <TextInput
+            value={tagDraft}
+            onChange={(event) => setTagDraft(event.currentTarget.value)}
+            data-autofocus
+            maxLength={200}
+            label={t({ en: 'Tags (comma separated)', zh: '标签（用逗号分隔）' })}
+            aria-label={t({ en: 'Tags', zh: '标签' })}
+            mb="sm"
+          />
+          {saveTags.error && (
+            <Alert color="red" mb="sm">
+              {saveTags.error.message}
+            </Alert>
+          )}
+          <Group justify="flex-end">
+            <Button variant="default" size="compact-sm" onClick={closeTagging}>
+              {t({ en: 'Cancel', zh: '取消' })}
+            </Button>
+            <Button type="submit" size="compact-sm" loading={saveTags.isPending}>
+              {t({ en: 'Save', zh: '保存' })}
+            </Button>
+          </Group>
+        </form>
+      </Modal>
+      <Modal
+        opened={confirming}
+        onClose={setConfirming.close}
+        title={t({ en: 'Delete conversation', zh: '删除对话' })}
+        size="sm"
+      >
+        <Text size="sm" mb="md">
+          {t({
+            en:
+              'Delete “' +
+              baseTitle +
+              '”? Messages, artifacts and share links of this conversation are removed too.',
+            zh: '删除「' + baseTitle + '」？对话的消息、产物和分享链接都会一并移除。',
+          })}
+        </Text>
         <Group justify="flex-end">
-          <Button variant="default" size="compact-sm" onClick={closeTagging}>
+          <Button variant="default" size="compact-sm" onClick={setConfirming.close}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
-          <Button type="submit" size="compact-sm" loading={saveTags.isPending}>
-            {t({ en: 'Save', zh: '保存' })}
+          <Button
+            color="red"
+            size="compact-sm"
+            loading={remove.isPending}
+            onClick={() => remove.mutate()}
+          >
+            {t({ en: 'Delete', zh: '删除' })}
           </Button>
         </Group>
-      </form>
-    </Modal>
-    <Modal opened={confirming} onClose={setConfirming.close} title={t({ en: 'Delete conversation', zh: '删除对话' })} size="sm">
-      <Text size="sm" mb="md">
-        {t({ en: 'Delete “' + baseTitle + '”? Messages, artifacts and share links of this conversation are removed too.',
-          zh: '删除「' + baseTitle + '」？对话的消息、产物和分享链接都会一并移除。' })}
-      </Text>
-      <Group justify="flex-end">
-        <Button variant="default" size="compact-sm" onClick={setConfirming.close}>
-          {t({ en: 'Cancel', zh: '取消' })}
-        </Button>
-        <Button color="red" size="compact-sm" loading={remove.isPending} onClick={() => remove.mutate()}>
-          {t({ en: 'Delete', zh: '删除' })}
-        </Button>
-      </Group>
-    </Modal>
-    <output className={styles.srOnly}>{clipboard.copied ? copyLabel : null}</output>
-  </div>;
+      </Modal>
+      <output className={styles.srOnly}>{clipboard.copied ? copyLabel : null}</output>
+    </div>
+  );
 }
 
-function AccountTriggerContent({ account, name, mobile }: Readonly<{
+function AccountTriggerContent({
+  account,
+  name,
+  mobile,
+}: Readonly<{
   account: Account | null | undefined;
   name: string;
   mobile: boolean;
 }>) {
   const words = name.trim().split(/\s+/);
   const initials = mobile && words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
-  return <>
-    {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 28} /> : <AccountIcon />}
-    <span className={styles.accountIdentity}>
-      <strong>{name}</strong>
-      {mobile && account?.tier && <span>{account.tier}</span>}
-    </span>
-    {!mobile && <ChevronDownIcon className={styles.accountChevron} size={12} />}
-  </>;
+  return (
+    <>
+      {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 28} /> : <AccountIcon />}
+      <span className={styles.accountIdentity}>
+        <strong>{name}</strong>
+        {mobile && account?.tier && <span>{account.tier}</span>}
+      </span>
+      {!mobile && <ChevronDownIcon className={styles.accountChevron} size={12} />}
+    </>
+  );
 }
 
-function AccountMenu({ account, close, settingsLinkState, mobile = false }: Readonly<{
-  account: Account | null | undefined; close: () => void; settingsLinkState: { settingsFrom: string };
+function AccountMenu({
+  account,
+  close,
+  settingsLinkState,
+  mobile = false,
+}: Readonly<{
+  account: Account | null | undefined;
+  close: () => void;
+  settingsLinkState: { settingsFrom: string };
   mobile?: boolean;
 }>) {
   const t = useLanguage();
@@ -1335,53 +2303,113 @@ function AccountMenu({ account, close, settingsLinkState, mobile = false }: Read
   });
 
   return (
-    <Menu opened={opened} onChange={setOpened} position="top-start"
-      width={224} offset={8} withinPortal={false}>
+    <Menu
+      opened={opened}
+      onChange={setOpened}
+      position="top-start"
+      width={224}
+      offset={8}
+      withinPortal={false}
+    >
       <Menu.Target>
-        <UnstyledButton className={styles.accountTrigger} aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}>
+        <UnstyledButton
+          className={styles.accountTrigger}
+          aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
+        >
           <AccountTriggerContent account={account} name={name} mobile={mobile} />
         </UnstyledButton>
       </Menu.Target>
       <Menu.Dropdown className={styles.sidebarMenu}>
-        {account && <>
-          <div className={styles.accountMenuIdentity}>
-            <ProfileAvatar name={name} size={32} />
-            <div className={styles.accountMenuDetails}>
-              <strong title={name}>{name}</strong>
-              {account.email && account.email !== name && <span title={account.email}>{account.email}</span>}
+        {account && (
+          <>
+            <div className={styles.accountMenuIdentity}>
+              <ProfileAvatar name={name} size={32} />
+              <div className={styles.accountMenuDetails}>
+                <strong title={name}>{name}</strong>
+                {account.email && account.email !== name && (
+                  <span title={account.email}>{account.email}</span>
+                )}
+              </div>
+              {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
             </div>
-            {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
-          </div>
-          <Menu.Divider />
-        </>}
-        {!account && <Menu.Item component={Link} to={signIn} onClick={close} leftSection={<SignInIcon size={16} />}>
-          {t({ en: 'Sign in', zh: '登录' })}
-        </Menu.Item>}
-        <Menu.Item component={Link} to="/settings" prefetch="intent" state={settingsLinkState} onClick={close} leftSection={<GearIcon size={16} />}>
+            <Menu.Divider />
+          </>
+        )}
+        {!account && (
+          <Menu.Item
+            component={Link}
+            to={signIn}
+            onClick={close}
+            leftSection={<SignInIcon size={16} />}
+          >
+            {t({ en: 'Sign in', zh: '登录' })}
+          </Menu.Item>
+        )}
+        <Menu.Item
+          component={Link}
+          to="/settings"
+          prefetch="intent"
+          state={settingsLinkState}
+          onClick={close}
+          leftSection={<GearIcon size={16} />}
+        >
           {t({ en: 'Settings', zh: '设置' })}
         </Menu.Item>
-        <Menu.Item component={Link} to="/admin" onClick={close} leftSection={<SecurityIcon size={16} />}>
+        <Menu.Item
+          component={Link}
+          to="/admin"
+          onClick={close}
+          leftSection={<SecurityIcon size={16} />}
+        >
           {t({ en: 'Admin console', zh: '管理控制台' })}
         </Menu.Item>
         <Menu.Divider />
-        <Menu.Item leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-          aria-label={dark ? t({ en: 'Use light theme', zh: '切换为浅色' }) : t({ en: 'Use dark theme', zh: '切换为深色' })}
-          rightSection={<span className={styles.accountMenuValue}>{dark ? t({ en: 'Light', zh: '浅色' }) : t({ en: 'Dark', zh: '深色' })}</span>}
-          onClick={() => changeColorScheme(dark ? 'light' : 'dark')}>
+        <Menu.Item
+          leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+          aria-label={
+            dark
+              ? t({ en: 'Use light theme', zh: '切换为浅色' })
+              : t({ en: 'Use dark theme', zh: '切换为深色' })
+          }
+          rightSection={
+            <span className={styles.accountMenuValue}>
+              {dark ? t({ en: 'Light', zh: '浅色' }) : t({ en: 'Dark', zh: '深色' })}
+            </span>
+          }
+          onClick={() => changeColorScheme(dark ? 'light' : 'dark')}
+        >
           {t({ en: 'Switch theme', zh: '切换主题' })}
         </Menu.Item>
-        <Menu.Item leftSection={<LanguageIcon size={16} />}
+        <Menu.Item
+          leftSection={<LanguageIcon size={16} />}
           aria-label={language === 'zh' ? 'Switch to English' : '切换为中文'}
-          rightSection={<span className={styles.accountMenuValue}>{language === 'zh' ? 'English' : '中文'}</span>}
-          onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}>
+          rightSection={
+            <span className={styles.accountMenuValue}>
+              {language === 'zh' ? 'English' : '中文'}
+            </span>
+          }
+          onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
+        >
           {t({ en: 'Switch language', zh: '切换语言' })}
         </Menu.Item>
-        {account && <>
-          <Menu.Divider />
-          <Menu.Item leftSection={<SignOutIcon size={16} />} closeMenuOnClick={false} disabled={logout.isPending}
-            onClick={() => logout.mutate()}>{t({ en: 'Sign out', zh: '退出登录' })}</Menu.Item>
-        </>}
-        {logout.error && <Menu.Label className="scTextDanger" role="alert">{logout.error.message}</Menu.Label>}
+        {account && (
+          <>
+            <Menu.Divider />
+            <Menu.Item
+              leftSection={<SignOutIcon size={16} />}
+              closeMenuOnClick={false}
+              disabled={logout.isPending}
+              onClick={() => logout.mutate()}
+            >
+              {t({ en: 'Sign out', zh: '退出登录' })}
+            </Menu.Item>
+          </>
+        )}
+        {logout.error && (
+          <Menu.Label className="scTextDanger" role="alert">
+            {logout.error.message}
+          </Menu.Label>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

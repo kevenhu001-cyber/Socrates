@@ -497,7 +497,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           if (!prompt?.trim()) break;
           markupRepairHop = iter + 1;
           continuingAnswer = !toolsAllowed;
-          if (iterContent.trim()) workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
+          if (iterContent.trim())
+            workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
           workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
           continue;
         }
@@ -678,10 +679,15 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         );
         const execution = executionResults.get(prepCall.call.id);
         const sourcePages =
-          (prepCall.toolName === TOOL_NAMES.webSearch || prepCall.toolName === TOOL_NAMES.webFetch) &&
+          (prepCall.toolName === TOOL_NAMES.webSearch ||
+            prepCall.toolName === TOOL_NAMES.webFetch) &&
           Array.isArray(execution?.results)
             ? execution.results.slice(0, 80).flatMap((item) => {
-                const source = normalizeTurnSource({ id: 'page', url: item?.url, title: item?.title });
+                const source = normalizeTurnSource({
+                  id: 'page',
+                  url: item?.url,
+                  title: item?.title,
+                });
                 return source ? [{ url: source.url, title: source.title }] : [];
               })
             : [];

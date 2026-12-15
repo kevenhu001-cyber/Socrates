@@ -27,7 +27,7 @@ interface SemanticItem {
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : {};
 }
 
@@ -37,20 +37,26 @@ function textOf(value: unknown): string {
 
 function semanticItems(payload: Record<string, unknown>): SemanticItem[] {
   const candidates = [payload.items, payload.entries, payload.steps, payload.events, payload.marks]
-    .map((entry) => Array.isArray(entry) ? entry : [])
+    .map((entry) => (Array.isArray(entry) ? entry : []))
     .filter((entry) => entry.length);
   const source: unknown[] = candidates[0] ?? [];
-  return source.map((entry) => {
-    const item = recordOf(entry);
-    const numeric = typeof item.value === 'number' ? item.value
-      : typeof item.at === 'number' ? item.at : undefined;
-    return {
-      label: textOf(item.label) || textOf(item.title) || textOf(item.name) || textOf(item.value),
-      value: numeric == null ? textOf(item.value) || undefined : undefined,
-      detail: textOf(item.detail) || textOf(item.description) || undefined,
-      numeric,
-    };
-  }).filter((item) => item.label);
+  return source
+    .map((entry) => {
+      const item = recordOf(entry);
+      const numeric =
+        typeof item.value === 'number'
+          ? item.value
+          : typeof item.at === 'number'
+            ? item.at
+            : undefined;
+      return {
+        label: textOf(item.label) || textOf(item.title) || textOf(item.name) || textOf(item.value),
+        value: numeric == null ? textOf(item.value) || undefined : undefined,
+        detail: textOf(item.detail) || textOf(item.description) || undefined,
+        numeric,
+      };
+    })
+    .filter((item) => item.label);
 }
 
 function displayValue(item: SemanticItem): string | undefined {
@@ -89,17 +95,39 @@ function layoutWidthFor(width: number): number {
   return Math.max(280, Math.round(width));
 }
 
-function SvgFrame({ label, width, height, children }: {
-  label: string; width: number; height: number; children: ReactNode;
+function SvgFrame({
+  label,
+  width,
+  height,
+  children,
+}: {
+  label: string;
+  width: number;
+  height: number;
+  children: ReactNode;
 }) {
-  return <div className={styles.semanticDiagram} role="img" aria-label={label || undefined}>
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true"
-      style={{ fontFamily: VIZ_FONT_FAMILY }}>{children}</svg>
-  </div>;
+  return (
+    <div className={styles.semanticDiagram} role="img" aria-label={label || undefined}>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+        style={{ fontFamily: VIZ_FONT_FAMILY }}
+      >
+        {children}
+      </svg>
+    </div>
+  );
 }
 
-function Timeline({ items, layoutWidth, label }: {
-  items: SemanticItem[]; layoutWidth: number; label: string;
+function Timeline({
+  items,
+  layoutWidth,
+  label,
+}: {
+  items: SemanticItem[];
+  layoutWidth: number;
+  label: string;
 }) {
   if (layoutWidth < NARROW_WIDTH) {
     const rowH = 58;
@@ -108,23 +136,40 @@ function Timeline({ items, layoutWidth, label }: {
     const textX = 38;
     const height = Math.max(1, items.length) * rowH + top;
     const chars = Math.max(6, Math.floor((layoutWidth - textX - 8) / 13));
-    return <SvgFrame label={label} width={layoutWidth} height={height}>
-      {items.length > 1 && <path className={styles.semanticEdge}
-        d={`M${railX} ${top} V${top + (items.length - 1) * rowH}`} />}
-      {items.map((item, index) => {
-        const y = top + index * rowH;
-        const value = displayValue(item);
-        return <g key={index} className={styles.semanticNode}>
-          <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-          <circle className={styles.semanticMarker} cx={railX} cy={y} r={6} />
-          <text dominantBaseline="middle" textAnchor="start" x={textX} y={y}>
-            {truncateLabel(item.label, chars)}
-          </text>
-          {value && <text className={styles.semanticNodeDetail} dominantBaseline="middle"
-            textAnchor="start" x={textX} y={y + 19}>{truncateLabel(value, chars + 4)}</text>}
-        </g>;
-      })}
-    </SvgFrame>;
+    return (
+      <SvgFrame label={label} width={layoutWidth} height={height}>
+        {items.length > 1 && (
+          <path
+            className={styles.semanticEdge}
+            d={`M${railX} ${top} V${top + (items.length - 1) * rowH}`}
+          />
+        )}
+        {items.map((item, index) => {
+          const y = top + index * rowH;
+          const value = displayValue(item);
+          return (
+            <g key={index} className={styles.semanticNode}>
+              <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
+              <circle className={styles.semanticMarker} cx={railX} cy={y} r={6} />
+              <text dominantBaseline="middle" textAnchor="start" x={textX} y={y}>
+                {truncateLabel(item.label, chars)}
+              </text>
+              {value && (
+                <text
+                  className={styles.semanticNodeDetail}
+                  dominantBaseline="middle"
+                  textAnchor="start"
+                  x={textX}
+                  y={y + 19}
+                >
+                  {truncateLabel(value, chars + 4)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </SvgFrame>
+    );
   }
 
   const width = SEMANTIC_WIDTH;
@@ -133,31 +178,43 @@ function Timeline({ items, layoutWidth, label }: {
   const left = 36;
   const right = width - 36;
   const gap = items.length > 1 ? (right - left) / (items.length - 1) : 0;
-  return <SvgFrame label={label} width={width} height={height}>
-    <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
-    {items.map((item, index) => {
-      const x = items.length === 1 ? width / 2 : left + index * gap;
-      const top = index % 2 === 0;
-      const markerY = top ? axisY - 20 : axisY + 20;
-      const textY = top ? 36 : 176;
-      const value = displayValue(item);
-      return <g key={index} className={styles.semanticNode}>
-        <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
-        <circle className={styles.semanticMarker} cx={x} cy={markerY} r={7} />
-        <path className={styles.semanticEdge} d={`M${x} ${markerY} V${axisY}`} />
-        <text textAnchor="middle" x={x} y={textY}>
-          {truncateLabel(item.label, items.length > 6 ? 14 : 22)}
-        </text>
-        {value && <text className={styles.semanticNodeDetail} textAnchor="middle" x={x} y={textY + 18}>
-          {truncateLabel(value, 18)}
-        </text>}
-      </g>;
-    })}
-  </SvgFrame>;
+  return (
+    <SvgFrame label={label} width={width} height={height}>
+      <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
+      {items.map((item, index) => {
+        const x = items.length === 1 ? width / 2 : left + index * gap;
+        const top = index % 2 === 0;
+        const markerY = top ? axisY - 20 : axisY + 20;
+        const textY = top ? 36 : 176;
+        const value = displayValue(item);
+        return (
+          <g key={index} className={styles.semanticNode}>
+            <title>{[value, item.label, item.detail].filter(Boolean).join(' — ')}</title>
+            <circle className={styles.semanticMarker} cx={x} cy={markerY} r={7} />
+            <path className={styles.semanticEdge} d={`M${x} ${markerY} V${axisY}`} />
+            <text textAnchor="middle" x={x} y={textY}>
+              {truncateLabel(item.label, items.length > 6 ? 14 : 22)}
+            </text>
+            {value && (
+              <text className={styles.semanticNodeDetail} textAnchor="middle" x={x} y={textY + 18}>
+                {truncateLabel(value, 18)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </SvgFrame>
+  );
 }
 
-function Process({ items, layoutWidth, label }: {
-  items: SemanticItem[]; layoutWidth: number; label: string;
+function Process({
+  items,
+  layoutWidth,
+  label,
+}: {
+  items: SemanticItem[];
+  layoutWidth: number;
+  label: string;
 }) {
   const rawId = useId();
   const markerId = `semantic-arrow-${rawId.replace(/[^a-zA-Z0-9-]/g, '')}`;
@@ -165,7 +222,10 @@ function Process({ items, layoutWidth, label }: {
   /* Every step box is 152 wide: a narrow stage holds as many columns as fit
      at full size instead of shrinking four of them. */
   const fit = Math.max(1, Math.floor(width / 168));
-  const columns = Math.max(1, Math.min(fit, 4, items.length, Math.ceil(Math.sqrt(items.length * 1.5))));
+  const columns = Math.max(
+    1,
+    Math.min(fit, 4, items.length, Math.ceil(Math.sqrt(items.length * 1.5))),
+  );
   const rows = Math.ceil(items.length / columns);
   const cellW = width / columns;
   const nodeW = cellW >= 200 ? Math.min(220, Math.round(cellW - 32)) : 152;
@@ -178,49 +238,84 @@ function Process({ items, layoutWidth, label }: {
     if (row % 2 === 1) col = columns - col - 1;
     return { x: col * cellW + cellW / 2, y: row * cellH + 46 };
   });
-  return <SvgFrame label={label} width={width} height={height}>
-    <defs>
-      <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
-        <path d="M0,0 L0,6 L7,3 z" fill="currentColor" />
-      </marker>
-    </defs>
-    {items.slice(0, -1).map((_, index) => {
-      const from = positions[index];
-      const to = positions[index + 1];
-      const sameRow = Math.floor(index / columns) === Math.floor((index + 1) / columns);
-      const x1 = sameRow ? from.x + (to.x > from.x ? halfW : -halfW) : from.x;
-      const y1 = sameRow ? from.y : from.y + 26;
-      const x2 = sameRow ? to.x - (to.x > from.x ? halfW : -halfW) : to.x;
-      const y2 = sameRow ? to.y : to.y - 26;
-      /* A step directly below its predecessor joins with a straight line;
+  return (
+    <SvgFrame label={label} width={width} height={height}>
+      <defs>
+        <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="currentColor" />
+        </marker>
+      </defs>
+      {items.slice(0, -1).map((_, index) => {
+        const from = positions[index];
+        const to = positions[index + 1];
+        const sameRow = Math.floor(index / columns) === Math.floor((index + 1) / columns);
+        const x1 = sameRow ? from.x + (to.x > from.x ? halfW : -halfW) : from.x;
+        const y1 = sameRow ? from.y : from.y + 26;
+        const x2 = sameRow ? to.x - (to.x > from.x ? halfW : -halfW) : to.x;
+        const y2 = sameRow ? to.y : to.y - 26;
+        /* A step directly below its predecessor joins with a straight line;
          offsetting the control points would bow the connector sideways. */
-      const path = sameRow || Math.abs(x1 - x2) < 1
-        ? `M${x1} ${y1} L${x2} ${y2}`
-        : `M${x1} ${y1} C${x1 + 36} ${(y1 + y2) / 2}, ${x2 - 36} ${(y1 + y2) / 2}, ${x2} ${y2}`;
-      return <path key={index} className={styles.semanticEdge} d={path} markerEnd={`url(#${markerId})`} />;
-    })}
-    {items.map((item, index) => {
-      const point = positions[index];
-      return <g key={index} className={styles.semanticNode}>
-        <title>{[item.label, item.detail].filter(Boolean).join(' — ')}</title>
-        <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={11} />
-        <circle className={styles.semanticMarker} cx={point.x - halfW + 16} cy={point.y - 11} r={10} />
-        <text x={point.x - halfW + 16} y={point.y - 7} textAnchor="middle"
-          style={{ fill: '#fff', fontSize: 10 }}>{index + 1}</text>
-        <text dominantBaseline="middle" textAnchor="middle" x={point.x + 6} y={point.y - 4}>
-          {truncateLabel(item.label, nodeW > 180 ? 22 : 18)}
-        </text>
-        {item.detail && <text className={styles.semanticNodeDetail} textAnchor="middle"
-          x={point.x} y={point.y + 16}>
-          {truncateLabel(item.detail, nodeW > 180 ? 28 : 22)}
-        </text>}
-      </g>;
-    })}
-  </SvgFrame>;
+        const path =
+          sameRow || Math.abs(x1 - x2) < 1
+            ? `M${x1} ${y1} L${x2} ${y2}`
+            : `M${x1} ${y1} C${x1 + 36} ${(y1 + y2) / 2}, ${x2 - 36} ${(y1 + y2) / 2}, ${x2} ${y2}`;
+        return (
+          <path
+            key={index}
+            className={styles.semanticEdge}
+            d={path}
+            markerEnd={`url(#${markerId})`}
+          />
+        );
+      })}
+      {items.map((item, index) => {
+        const point = positions[index];
+        return (
+          <g key={index} className={styles.semanticNode}>
+            <title>{[item.label, item.detail].filter(Boolean).join(' — ')}</title>
+            <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={11} />
+            <circle
+              className={styles.semanticMarker}
+              cx={point.x - halfW + 16}
+              cy={point.y - 11}
+              r={10}
+            />
+            <text
+              x={point.x - halfW + 16}
+              y={point.y - 7}
+              textAnchor="middle"
+              style={{ fill: '#fff', fontSize: 10 }}
+            >
+              {index + 1}
+            </text>
+            <text dominantBaseline="middle" textAnchor="middle" x={point.x + 6} y={point.y - 4}>
+              {truncateLabel(item.label, nodeW > 180 ? 22 : 18)}
+            </text>
+            {item.detail && (
+              <text
+                className={styles.semanticNodeDetail}
+                textAnchor="middle"
+                x={point.x}
+                y={point.y + 16}
+              >
+                {truncateLabel(item.detail, nodeW > 180 ? 28 : 22)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </SvgFrame>
+  );
 }
 
-function Comparison({ items, layoutWidth, label }: {
-  items: SemanticItem[]; layoutWidth: number; label: string;
+function Comparison({
+  items,
+  layoutWidth,
+  label,
+}: {
+  items: SemanticItem[];
+  layoutWidth: number;
+  label: string;
 }) {
   const width = layoutWidth;
   const columns = Math.max(1, Math.min(4, items.length, Math.floor(width / 190)));
@@ -228,37 +323,61 @@ function Comparison({ items, layoutWidth, label }: {
   const cellW = width / columns;
   const cellH = 128;
   const height = rows * cellH + 8;
-  return <SvgFrame label={label} width={width} height={height}>
-    {items.map((item, index) => {
-      const x = (index % columns) * cellW + 8;
-      const y = Math.floor(index / columns) * cellH + 4;
-      const value = displayValue(item);
-      return <g key={index} className={styles.semanticNode}>
-        <title>{[item.label, value, item.detail].filter(Boolean).join(' — ')}</title>
-        <rect x={x} y={y} width={cellW - 16} height={118} rx={12} />
-        <text textAnchor="middle" x={x + (cellW - 16) / 2} y={y + 28}>
-          {truncateLabel(item.label, columns > 2 ? 16 : 24)}
-        </text>
-        {value && <text textAnchor="middle" x={x + (cellW - 16) / 2} y={y + 62}
-          style={{ fontSize: 16, fontWeight: 700 }}>
-          {truncateLabel(value, 20)}
-        </text>}
-        {item.detail && <text className={styles.semanticNodeDetail} textAnchor="middle"
-          x={x + (cellW - 16) / 2} y={y + 92}>
-          {truncateLabel(item.detail, columns > 2 ? 22 : 34)}
-        </text>}
-      </g>;
-    })}
-  </SvgFrame>;
+  return (
+    <SvgFrame label={label} width={width} height={height}>
+      {items.map((item, index) => {
+        const x = (index % columns) * cellW + 8;
+        const y = Math.floor(index / columns) * cellH + 4;
+        const value = displayValue(item);
+        return (
+          <g key={index} className={styles.semanticNode}>
+            <title>{[item.label, value, item.detail].filter(Boolean).join(' — ')}</title>
+            <rect x={x} y={y} width={cellW - 16} height={118} rx={12} />
+            <text textAnchor="middle" x={x + (cellW - 16) / 2} y={y + 28}>
+              {truncateLabel(item.label, columns > 2 ? 16 : 24)}
+            </text>
+            {value && (
+              <text
+                textAnchor="middle"
+                x={x + (cellW - 16) / 2}
+                y={y + 62}
+                style={{ fontSize: 16, fontWeight: 700 }}
+              >
+                {truncateLabel(value, 20)}
+              </text>
+            )}
+            {item.detail && (
+              <text
+                className={styles.semanticNodeDetail}
+                textAnchor="middle"
+                x={x + (cellW - 16) / 2}
+                y={y + 92}
+              >
+                {truncateLabel(item.detail, columns > 2 ? 22 : 34)}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </SvgFrame>
+  );
 }
 
-function NumberLine({ items, layoutWidth, label }: {
-  items: SemanticItem[]; layoutWidth: number; label: string;
+function NumberLine({
+  items,
+  layoutWidth,
+  label,
+}: {
+  items: SemanticItem[];
+  layoutWidth: number;
+  label: string;
 }) {
-  const entries = items.map((item, index) => {
-    const parsed = item.numeric ?? Number(item.value);
-    return { item, value: Number.isFinite(parsed) ? parsed : index };
-  }).sort((a, b) => a.value - b.value);
+  const entries = items
+    .map((item, index) => {
+      const parsed = item.numeric ?? Number(item.value);
+      return { item, value: Number.isFinite(parsed) ? parsed : index };
+    })
+    .sort((a, b) => a.value - b.value);
   const values = entries.map((entry) => entry.value);
   let min = Math.min(...values);
   let max = Math.max(...values);
@@ -274,7 +393,12 @@ function NumberLine({ items, layoutWidth, label }: {
   /* Labels in one lane keep this much room; a narrow axis packs them tighter. */
   const spacing = narrow ? 72 : 112;
   const xAt = (value: number) => left + ((value - min) / (max - min)) * (right - left);
-  const lanes: Array<Array<{ item: SemanticItem; pointX: number; labelX: number }>> = [[], [], [], []];
+  const lanes: Array<Array<{ item: SemanticItem; pointX: number; labelX: number }>> = [
+    [],
+    [],
+    [],
+    [],
+  ];
   entries.forEach((entry, index) => {
     lanes[index % 4].push({ item: entry.item, pointX: xAt(entry.value), labelX: xAt(entry.value) });
   });
@@ -293,30 +417,44 @@ function NumberLine({ items, layoutWidth, label }: {
   lanes.forEach((lane, laneIndex) => {
     lane.forEach((entry) => layout.set(entry.item, { ...entry, lane: laneIndex }));
   });
-  return <SvgFrame label={label} width={width} height={height}>
-    <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
-    {entries.map((entry, index) => {
-      const point = layout.get(entry.item);
-      if (!point) return null;
-      const top = point.lane < 2;
-      const labelY = [32, 62, 148, 178][point.lane];
-      const lineY = top ? labelY + 26 : labelY - 12;
-      return <g key={index} className={styles.semanticNode}>
-        <title>{`${entry.item.label}: ${formattedNumber(entry.value)}`}</title>
-        <path d={`M${point.pointX} ${axisY - 8} V${axisY + 8}`} stroke="currentColor" strokeWidth={2} />
-        <circle className={styles.semanticMarker} cx={point.pointX} cy={axisY} r={5} />
-        <text textAnchor="middle" x={point.labelX} y={labelY}>
-          {truncateLabel(entry.item.label, narrow ? 8 : 14)}
-        </text>
-        <text className={styles.semanticNodeDetail} textAnchor="middle" x={point.labelX}
-          y={top ? labelY + 18 : labelY + 17}>
-          {formattedNumber(entry.value)}
-        </text>
-        <path className={styles.semanticEdge}
-          d={`M${point.pointX} ${top ? axisY - 8 : axisY + 8} L${point.labelX} ${lineY}`} />
-      </g>;
-    })}
-  </SvgFrame>;
+  return (
+    <SvgFrame label={label} width={width} height={height}>
+      <path className={styles.semanticEdge} d={`M${left} ${axisY} H${right}`} />
+      {entries.map((entry, index) => {
+        const point = layout.get(entry.item);
+        if (!point) return null;
+        const top = point.lane < 2;
+        const labelY = [32, 62, 148, 178][point.lane];
+        const lineY = top ? labelY + 26 : labelY - 12;
+        return (
+          <g key={index} className={styles.semanticNode}>
+            <title>{`${entry.item.label}: ${formattedNumber(entry.value)}`}</title>
+            <path
+              d={`M${point.pointX} ${axisY - 8} V${axisY + 8}`}
+              stroke="currentColor"
+              strokeWidth={2}
+            />
+            <circle className={styles.semanticMarker} cx={point.pointX} cy={axisY} r={5} />
+            <text textAnchor="middle" x={point.labelX} y={labelY}>
+              {truncateLabel(entry.item.label, narrow ? 8 : 14)}
+            </text>
+            <text
+              className={styles.semanticNodeDetail}
+              textAnchor="middle"
+              x={point.labelX}
+              y={top ? labelY + 18 : labelY + 17}
+            >
+              {formattedNumber(entry.value)}
+            </text>
+            <path
+              className={styles.semanticEdge}
+              d={`M${point.pointX} ${top ? axisY - 8 : axisY + 8} L${point.labelX} ${lineY}`}
+            />
+          </g>
+        );
+      })}
+    </SvgFrame>
+  );
 }
 
 export function SemanticFigure({ spec }: { spec: VizSpec }) {
@@ -328,13 +466,18 @@ export function SemanticFigure({ spec }: { spec: VizSpec }) {
   const items = semanticItems(spec.payload);
   const layoutWidth = layoutWidthFor(width);
   const label = spec.accessibilitySummary || spec.title || '';
-  const body = !items.length
-    ? <Text size="sm" c="dimmed">
+  const body = !items.length ? (
+    <Text size="sm" c="dimmed">
       {t({ en: 'This figure has no readable data.', zh: '该图形没有可读数据。' })}
     </Text>
-    : spec.template === 'number_line' ? <NumberLine items={items} layoutWidth={layoutWidth} label={label} />
-      : spec.template === 'process' ? <Process items={items} layoutWidth={layoutWidth} label={label} />
-        : spec.template === 'comparison' ? <Comparison items={items} layoutWidth={layoutWidth} label={label} />
-          : <Timeline items={items} layoutWidth={layoutWidth} label={label} />;
+  ) : spec.template === 'number_line' ? (
+    <NumberLine items={items} layoutWidth={layoutWidth} label={label} />
+  ) : spec.template === 'process' ? (
+    <Process items={items} layoutWidth={layoutWidth} label={label} />
+  ) : spec.template === 'comparison' ? (
+    <Comparison items={items} layoutWidth={layoutWidth} label={label} />
+  ) : (
+    <Timeline items={items} layoutWidth={layoutWidth} label={label} />
+  );
   return <div ref={host}>{body}</div>;
 }

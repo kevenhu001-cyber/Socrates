@@ -50,24 +50,35 @@
   font-weight: var(--sc-weight-medium);
   cursor: pointer;
 }
-.action:hover { background: var(--sc-hover); }
-
+.action:hover {
+  background: var(--sc-hover);
+}
 
 .toast[data-leaving] {
   animation: toast-out var(--sc-motion-standard) var(--sc-ease-out) both;
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 @keyframes toast-out {
-  to { opacity: 0; transform: translateY(8px); }
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 @media (max-width: 47.999em) {
-  .viewport { bottom: calc(max(5.75rem, 15dvh) + env(safe-area-inset-bottom)); }
+  .viewport {
+    bottom: calc(max(5.75rem, 15dvh) + env(safe-area-inset-bottom));
+  }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .toast { animation: none; }
+  .toast {
+    animation: none;
+  }
 }

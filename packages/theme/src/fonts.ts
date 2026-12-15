@@ -1,7 +1,7 @@
 /**
- * Typography families — the RN-side counterpart of the frontend's
- * `--font-sans` stack (`frontend/src/styles/foundations/fonts.css`:
- * `@fontsource/inter` + `@fontsource/noto-sans-sc`).
+ * Typography families for hosts that consume `@socrates/theme`. They mirror
+ * the production web `--font-sans` stack (`@fontsource/inter` +
+ * `@fontsource/noto-sans-sc`).
  *
  * Components must never hardcode a platform font (Roboto / San Francisco /
  * System): every text style picks its family from here. The RN-side family

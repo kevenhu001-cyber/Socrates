@@ -109,16 +109,26 @@ function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number 
 export function hasVisibleAnswer(input: {
   fullText: string;
   turnRuntime: TurnRuntime | null | undefined;
-  executedToolCalls: ReadonlyArray<Pick<ExecutedToolCall, 'name' | 'isError' | 'textOffset' | 'status'>>;
+  executedToolCalls: ReadonlyArray<
+    Pick<ExecutedToolCall, 'name' | 'isError' | 'textOffset' | 'status'>
+  >;
 }): boolean {
   let offset = 0;
   for (const call of input.executedToolCalls) {
     if (EVIDENCE_TOOLS.has(call.name) && call.textOffset != null) offset = call.textOffset;
   }
-  if (input.fullText.slice(offset).replace(/[\u200B\u2060\uFEFF]/g, '').trim()) return true;
+  if (
+    input.fullText
+      .slice(offset)
+      .replace(/[\u200B\u2060\uFEFF]/g, '')
+      .trim()
+  )
+    return true;
   if (committedSurfaceCount(input.turnRuntime) > 0) return true;
   return input.executedToolCalls.some(
-    (call) => !call.isError && (!call.status || call.status === 'completed') &&
+    (call) =>
+      !call.isError &&
+      (!call.status || call.status === 'completed') &&
       VISIBLE_ARTIFACT_TOOLS.has(call.name),
   );
 }

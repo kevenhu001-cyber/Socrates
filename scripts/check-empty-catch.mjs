@@ -6,7 +6,7 @@
  * (feature absent in a local-only build, callback side-effect that
  * must not abort the parent flow, best-effort cleanup). The cost is
  * that nothing reaches the tree's error-reporting path — the SPA's
- * `frontend/src/app/errorGuard.ts` banner / beacon, or the server's
+ * `frontend-next/app/root.tsx` banner / beacon, or the server's
  * `server/src/lib/logger.ts` — and nothing surfaces in devtools either,
  * so a regression that turns a previously-fine catch into a real
  * failure is invisible until a user reports it.
@@ -18,7 +18,7 @@
  * call (or a new file that adds one without converting) cannot land
  * unnoticed.
  *
- * Scope: `frontend/src`, `server/src`, and every `packages/<name>/src`
+ * Scope: `frontend-next/app`, `server/src`, and every `packages/<name>/src`
  * (the same trees `scripts/check-explicit-any.mjs` scans). Vendored
  * bundles, generated output and build output are skipped.
  *
@@ -56,7 +56,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 function loadTypeScript() {
   const candidates = [
     join(process.cwd(), 'package.json'),
-    join(ROOT, 'frontend', 'package.json'),
+    join(ROOT, 'frontend-next', 'package.json'),
     join(ROOT, 'server', 'package.json'),
   ];
   for (const manifest of candidates) {
@@ -69,7 +69,7 @@ function loadTypeScript() {
     }
   }
   throw new Error(
-    'check-empty-catch: no TypeScript compiler API found; run this from frontend/ or the repository root',
+    'check-empty-catch: no TypeScript compiler API found; run this from frontend-next/ or the repository root',
   );
 }
 
@@ -87,7 +87,7 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'vendor-files', 'generated'])
    be hidden by a reduction in another. */
 function targets() {
   const list = [
-    { key: 'frontend', dir: join(ROOT, 'frontend', 'src') },
+    { key: 'frontend-next', dir: join(ROOT, 'frontend-next', 'app') },
     { key: 'server', dir: join(ROOT, 'server', 'src') },
   ];
   for (const entry of readdirSync(join(ROOT, 'packages'), { withFileTypes: true })) {
@@ -179,7 +179,7 @@ function collect(dir) {
 function readBaseline() {
   if (!existsSync(BASELINE)) return null;
   const parsed = JSON.parse(readFileSync(BASELINE, 'utf8'));
-  /* The baseline used to be a single `{ count }` for frontend/src alone. A
+  /* The baseline used to be a single `{ count }` for the retired web tree alone. A
      number is read as that tree's budget so an older checkout still works. */
   if (typeof parsed.count === 'number' && !parsed.counts) {
     return { counts: { frontend: parsed.count } };

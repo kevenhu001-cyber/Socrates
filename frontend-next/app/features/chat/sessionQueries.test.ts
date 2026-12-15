@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { insertRow, patchRow, removeRow, rekeyRow, type SessionRow, type SessionsInfiniteData } from './sessionQueries';
+import {
+  insertRow,
+  patchRow,
+  removeRow,
+  rekeyRow,
+  type SessionRow,
+  type SessionsInfiniteData,
+} from './sessionQueries';
 
-const row = (id: string, extra: Partial<SessionRow> = {}) => ({ id, title: `Chat ${id}`, ...extra });
+const row = (id: string, extra: Partial<SessionRow> = {}) => ({
+  id,
+  title: `Chat ${id}`,
+  ...extra,
+});
 
 function data(): SessionsInfiniteData {
   return {
-    pages: [
-      { sessions: [row('a'), row('b')], nextCursor: 'next' },
-      { sessions: [row('c')] },
-    ],
+    pages: [{ sessions: [row('a'), row('b')], nextCursor: 'next' }, { sessions: [row('c')] }],
     pageParams: ['', 'next'],
   };
 }
@@ -40,6 +48,10 @@ describe('session list cache transforms', () => {
 
   it('swaps an optimistic id for the accepted id', () => {
     const next = rekeyRow(data(), 'b', 'saved');
-    expect(next?.pages.flatMap((page) => page.sessions).map((item) => item.id)).toEqual(['a', 'saved', 'c']);
+    expect(next?.pages.flatMap((page) => page.sessions).map((item) => item.id)).toEqual([
+      'a',
+      'saved',
+      'c',
+    ]);
   });
 });

@@ -39,7 +39,8 @@ export function formatCategoryLabel(value: unknown, options?: CategoryAxisOption
   const lineChars = opts.lineChars || 10;
   const maxLines = opts.maxLines || 2;
   const compact = truncateLabel(value, maxChars);
-  if (MATH_LABEL_TRIGGER.test(compact) || opts.rotate || labelLength(compact) <= lineChars) return compact;
+  if (MATH_LABEL_TRIGGER.test(compact) || opts.rotate || labelLength(compact) <= lineChars)
+    return compact;
   const chars = Array.from(compact);
   const lines: string[] = [];
   for (let index = 0; index < chars.length && lines.length < maxLines; index += lineChars) {

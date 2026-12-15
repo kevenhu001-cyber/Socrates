@@ -37,14 +37,25 @@ const SKIP_FOREIGN = '.katex, [data-viz-math], script, style, textarea, pre, cod
 const labelParser = unified().use(remarkParse).use(remarkMath).use(remarkGfm);
 
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (char) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
+  return value.replace(
+    /[&<>"']/g,
+    (char) =>
+      (
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<
+          string,
+          string
+        >
+      )[char],
+  );
 }
 
 // Renderer labels are inline. Allow only text formatting from the Markdown
 // tree, never model-supplied markup, links, styles or image requests. Opaque
 // frames use native MathML because they cannot load the host CSS or fonts.
-export function labelMathHtml(value: string, output: 'htmlAndMathml' | 'mathml' = 'htmlAndMathml'): string | null {
+export function labelMathHtml(
+  value: string,
+  output: 'htmlAndMathml' | 'mathml' = 'htmlAndMathml',
+): string | null {
   if (!MATH_LABEL_TRIGGER.test(value) || value.length > 8_000) return null;
   const source = mathText(mathLabelSource(value) ?? value);
   let formatted = false;
@@ -53,7 +64,11 @@ export function labelMathHtml(value: string, output: 'htmlAndMathml' | 'mathml' 
       case 'inlineMath':
       case 'math':
         try {
-          const math = katex.renderToString(node.value, { ...mathOptions(), strict: 'ignore', output });
+          const math = katex.renderToString(node.value, {
+            ...mathOptions(),
+            strict: 'ignore',
+            output,
+          });
           formatted = true;
           return math;
         } catch {
@@ -69,10 +84,13 @@ export function labelMathHtml(value: string, output: 'htmlAndMathml' | 'mathml' 
       case 'inlineCode':
         formatted = true;
         return '<code>' + escapeHtml(node.value) + '</code>';
-      case 'break': return ' ';
-      case 'image': return escapeHtml(node.alt ?? '');
+      case 'break':
+        return ' ';
+      case 'image':
+        return escapeHtml(node.alt ?? '');
       default:
-        if ('children' in node) return node.children.map(render).join(node.type === 'root' ? ' ' : '');
+        if ('children' in node)
+          return node.children.map(render).join(node.type === 'root' ? ' ' : '');
         return 'value' in node ? escapeHtml(node.value) : '';
     }
   };
@@ -126,7 +144,8 @@ function typesetSvgText(
   overlay.setAttribute('y', String(box.y + box.height / 2 - height / 2));
   overlay.setAttribute('width', String(width));
   overlay.setAttribute('height', String(height));
-  if (text.hasAttribute('transform')) overlay.setAttribute('transform', text.getAttribute('transform')!);
+  if (text.hasAttribute('transform'))
+    overlay.setAttribute('transform', text.getAttribute('transform')!);
   overlay.style.pointerEvents = 'none';
   overlay.style.overflow = 'visible';
   overlay.setAttribute('data-viz-math', '');
@@ -140,7 +159,8 @@ function typesetSvgText(
      user units: a 0.09px font (unit-scale geometry viewBox) collapses KaTeX's
      em-based layout to zero width. The origin keeps the anchored edge fixed. */
   content.style.fontSize = '16px';
-  content.style.transformOrigin = alignment === 1 ? 'right center' : alignment ? 'center' : 'left center';
+  content.style.transformOrigin =
+    alignment === 1 ? 'right center' : alignment ? 'center' : 'left center';
   content.style.transform = `scale(${fontSize / 16})`;
   const line = text.ownerDocument.createElementNS(HTML, 'span');
   // dom-html: vendor — escaped inline Markdown and KaTeX output only.
@@ -191,8 +211,10 @@ export function typesetDrawing(svg: SVGSVGElement) {
   const labels = new Map<SVGTextElement, SVGForeignObjectElement>();
   for (const text of svg.querySelectorAll('text')) {
     const next = text.nextElementSibling;
-    const alreadyTypeset = next?.namespaceURI === SVG && next.localName === 'foreignObject'
-      && next.hasAttribute('data-viz-math');
+    const alreadyTypeset =
+      next?.namespaceURI === SVG &&
+      next.localName === 'foreignObject' &&
+      next.hasAttribute('data-viz-math');
     if (!alreadyTypeset) typesetSvgText(text, labels, labelMathHtml);
   }
 }
@@ -226,7 +248,18 @@ export function installVisualizationMath(host: HTMLElement | SVGSVGElement): () 
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ['transform', 'x', 'y', 'dx', 'dy', 'style', 'fill', 'font-size', 'text-anchor', 'class'],
+      attributeFilter: [
+        'transform',
+        'x',
+        'y',
+        'dx',
+        'dy',
+        'style',
+        'fill',
+        'font-size',
+        'text-anchor',
+        'class',
+      ],
     });
   function pruneStaleLabels(texts: Set<SVGTextElement>) {
     for (const [text, overlay] of labels) {
@@ -250,8 +283,8 @@ export function installVisualizationMath(host: HTMLElement | SVGSVGElement): () 
       for (const text of texts) typesetSvgText(text, labels, render);
       for (const root of roots) typesetTextLeaves(root, render);
     } catch {
-      /* A label that cannot be measured stays as the renderer drew it; the
-         next mutation retries the rest of the batch. */
+      /* empty-catch: intentional — a label that cannot be measured stays as the
+         renderer drew it; the next mutation retries the rest of the batch. */
     }
     observe();
   };

@@ -1,7 +1,8 @@
 import { api, apiData, apiResponse, ApiError } from '../../../lib/api';
 
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+export const PPTX_MIME =
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 export interface OfficeFileMeta {
   id: string;
@@ -47,7 +48,10 @@ export async function getOfficeFileBytes(id: string, signal?: AbortSignal) {
 
 /** Server-side text extraction (same pipeline chat attachments use). */
 export function getOfficeFileText(id: string, signal?: AbortSignal) {
-  return api<{ ok?: boolean; text?: string; error?: string }>(BASE + encodeURIComponent(id) + '/content', { signal });
+  return api<{ ok?: boolean; text?: string; error?: string }>(
+    BASE + encodeURIComponent(id) + '/content',
+    { signal },
+  );
 }
 
 function officeForm(name: string, mime: string, bytes: Uint8Array) {

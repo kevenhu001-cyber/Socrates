@@ -51,4 +51,4 @@ For a focused iteration, run `npm run test:site:content`. The combined `npm run 
 
 ## Preview and evidence
 
-Use `node serve.cjs 8876` to preview locally. Save review screenshots under the gitignored `frontend/test-results/`, never among the published site assets. Inspect both English and Chinese at desktop and phone sizes after visual changes.
+Use `node serve.cjs 8876` to preview locally. Save review screenshots under the gitignored `frontend-next/test-results/`, never among the published site assets. Inspect both English and Chinese at desktop and phone sizes after visual changes.

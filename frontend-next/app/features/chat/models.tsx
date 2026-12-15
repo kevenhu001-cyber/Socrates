@@ -8,7 +8,16 @@ import { flushSync } from 'react-dom';
 import { shouldReduceMotion } from '../../lib/motionPreference';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { MemoryIcon, ScheduledIcon, ChevronDownIcon, ChevronRightIcon, CheckIcon, GearIcon, ImageIcon, SearchIcon } from '../../ui/icons';
+import {
+  MemoryIcon,
+  ScheduledIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CheckIcon,
+  GearIcon,
+  ImageIcon,
+  SearchIcon,
+} from '../../ui/icons';
 import styles from './chat.module.css';
 import composerUi from './composerUi.module.css';
 import { api, apiData } from '../../lib/api';
@@ -46,16 +55,26 @@ const effortHints: Record<ReasoningLevel, { en: string; zh: string }> = {
 };
 
 const pickerStyles = {
-  dropdown: { backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))', borderColor: 'var(--sc-line-soft)' },
+  dropdown: {
+    backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))',
+    borderColor: 'var(--sc-line-soft)',
+  },
 };
 
 function modelName(item: Model) {
   const name = item.label.trim();
-  return item.model && (!name || name === 'Default' || name.toLowerCase() === item.providerId?.toLowerCase())
-    ? item.model : name;
+  return item.model &&
+    (!name || name === 'Default' || name.toLowerCase() === item.providerId?.toLowerCase())
+    ? item.model
+    : name;
 }
 
-function ModelChoices({ models, model, pending, onSelect }: {
+function ModelChoices({
+  models,
+  model,
+  pending,
+  onSelect,
+}: {
   models: Model[];
   model?: Model;
   pending: boolean;
@@ -65,42 +84,83 @@ function ModelChoices({ models, model, pending, onSelect }: {
   const [query, setQuery] = useState('');
   const searchable = models.length > 4;
   const needle = searchable ? query.trim().toLowerCase() : '';
-  const visible = needle ? models.filter((item) =>
-    [item.label, item.model, item.providerName, item.providerId].some((part) => part?.toLowerCase().includes(needle))
-  ) : models;
+  const visible = needle
+    ? models.filter((item) =>
+        [item.label, item.model, item.providerName, item.providerId].some((part) =>
+          part?.toLowerCase().includes(needle),
+        ),
+      )
+    : models;
   const searchLabel = t({ en: 'Search models', zh: '搜索模型' });
   const visionLabel = t({ en: 'Supports image input', zh: '支持图片输入' });
-  return <>
-    {searchable && <TextInput type="search" className={styles.modelSearch} size="sm" value={query}
-      aria-label={searchLabel} placeholder={searchLabel} leftSection={<SearchIcon size={16} />}
-      onChange={(event) => setQuery(event.currentTarget.value)} />}
-    <div className={styles.modelChoices} role="group" aria-label={t({ en: 'Model selection', zh: '模型选择' })}>
-      {visible.map((item) => {
-        const name = modelName(item);
-        const active = item.id === model?.id;
-        const duplicate = models.some((other) => other.id !== item.id && modelName(other) === name);
-        const detail = [item.providerName ?? item.providerId, item.model].filter((part) => part && part !== name).join(' · ');
-        const showDetail = detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
-        return <UnstyledButton type="button" key={item.id} className={styles.modelOption}
-          data-picker-choice data-autofocus={active || undefined} aria-pressed={active} onClick={() => onSelect(item.id)}>
-          <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
-            <ProviderMark providerId={item.providerId} size={18} />
-            <span className={styles.menuColumn}>
-              <span className={styles.menuColumnTitle}>{name}</span>
-              {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
-            </span>
-            {item.isMultimodal && <span role="img" title={visionLabel} aria-label={visionLabel}><ImageIcon size={15} /></span>}
-            {active && <CheckIcon size={16} aria-hidden />}
-          </span>
-        </UnstyledButton>;
-      })}
-      {!visible.length && <Text size="sm" c="dimmed" p="xs" role="status">
-        {needle ? t({ en: 'No matching models', zh: '没有匹配的模型' })
-          : pending ? t({ en: 'Loading models…', zh: '正在加载模型…' })
-          : t({ en: 'No configured model is available', zh: '暂无可用模型' })}
-      </Text>}
-    </div>
-  </>;
+  return (
+    <>
+      {searchable && (
+        <TextInput
+          type="search"
+          className={styles.modelSearch}
+          size="sm"
+          value={query}
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          leftSection={<SearchIcon size={16} />}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      )}
+      <div
+        className={styles.modelChoices}
+        role="group"
+        aria-label={t({ en: 'Model selection', zh: '模型选择' })}
+      >
+        {visible.map((item) => {
+          const name = modelName(item);
+          const active = item.id === model?.id;
+          const duplicate = models.some(
+            (other) => other.id !== item.id && modelName(other) === name,
+          );
+          const detail = [item.providerName ?? item.providerId, item.model]
+            .filter((part) => part && part !== name)
+            .join(' · ');
+          const showDetail =
+            detail && (duplicate || (needle && !name.toLowerCase().includes(needle)));
+          return (
+            <UnstyledButton
+              type="button"
+              key={item.id}
+              className={styles.modelOption}
+              data-picker-choice
+              data-autofocus={active || undefined}
+              aria-pressed={active}
+              onClick={() => onSelect(item.id)}
+            >
+              <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
+                <ProviderMark providerId={item.providerId} size={18} />
+                <span className={styles.menuColumn}>
+                  <span className={styles.menuColumnTitle}>{name}</span>
+                  {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
+                </span>
+                {item.isMultimodal && (
+                  <span role="img" title={visionLabel} aria-label={visionLabel}>
+                    <ImageIcon size={15} />
+                  </span>
+                )}
+                {active && <CheckIcon size={16} aria-hidden />}
+              </span>
+            </UnstyledButton>
+          );
+        })}
+        {!visible.length && (
+          <Text size="sm" c="dimmed" p="xs" role="status">
+            {needle
+              ? t({ en: 'No matching models', zh: '没有匹配的模型' })
+              : pending
+                ? t({ en: 'Loading models…', zh: '正在加载模型…' })
+                : t({ en: 'No configured model is available', zh: '暂无可用模型' })}
+          </Text>
+        )}
+      </div>
+    </>
+  );
 }
 
 /* The persist middleware hydrates in an effect, so anything read from it —
@@ -109,19 +169,35 @@ function ModelChoices({ models, model, pending, onSelect }: {
    makes the first render correct; the later rehydration then writes the
    values it already had. */
 function readPersistedChatOptions() {
-  const fallback = { modelId: null, mode: 'chat' as const, reasoning: 'auto' as const, speed: 'standard' as const, directive: null };
+  const fallback = {
+    modelId: null,
+    mode: 'chat' as const,
+    reasoning: 'auto' as const,
+    speed: 'standard' as const,
+    directive: null,
+  };
   try {
     const raw = localStorage.getItem('socrates-web-chat-options');
     if (!raw) return fallback;
-    const state = (JSON.parse(raw) as {
-      state?: { modelId?: unknown; mode?: unknown; reasoning?: unknown; speed?: unknown; directive?: unknown };
-    })?.state;
+    const state = (
+      JSON.parse(raw) as {
+        state?: {
+          modelId?: unknown;
+          mode?: unknown;
+          reasoning?: unknown;
+          speed?: unknown;
+          directive?: unknown;
+        };
+      }
+    )?.state;
     if (!state || typeof state !== 'object') return fallback;
     return {
       modelId: typeof state.modelId === 'string' ? state.modelId : null,
-      mode: state.mode === 'tutor' ? 'tutor' as const : 'chat' as const,
-      reasoning: ['auto', 'none', 'low', 'medium', 'high'].includes(state.reasoning as string) ? (state.reasoning as ReasoningLevel) : 'auto' as const,
-      speed: state.speed === 'fast' ? 'fast' as const : 'standard' as const,
+      mode: state.mode === 'tutor' ? ('tutor' as const) : ('chat' as const),
+      reasoning: ['auto', 'none', 'low', 'medium', 'high'].includes(state.reasoning as string)
+        ? (state.reasoning as ReasoningLevel)
+        : ('auto' as const),
+      speed: state.speed === 'fast' ? ('fast' as const) : ('standard' as const),
       directive: typeof state.directive === 'string' ? state.directive : null,
     };
   } catch {
@@ -178,10 +254,13 @@ export function useModels() {
       return api<ApiKeyListResponse>('/api/v2/api-keys', { signal });
     },
   });
-  const custom: Model[] = (providers.data?.providers ?? []).filter((provider) => provider.hasKey).map((provider) => ({
-    ...provider,
-    providerName: providers.data?.presets?.find((preset) => preset.id === provider.providerId)?.label,
-  }));
+  const custom: Model[] = (providers.data?.providers ?? [])
+    .filter((provider) => provider.hasKey)
+    .map((provider) => ({
+      ...provider,
+      providerName: providers.data?.presets?.find((preset) => preset.id === provider.providerId)
+        ?.label,
+    }));
   const builtIn: Model[] = config.data?.hasBeagleKey
     ? [{ id: 'beagle-built-in', label: 'Beagle' }]
     : [];
@@ -225,19 +304,41 @@ function changeMode(next: 'chat' | 'tutor') {
 export function ChatModeSwitch({ className }: { className: string }) {
   const t = useLanguage();
   const mode = useChatOptions((state) => state.mode);
-  return <SegmentedControl size="md" pill block className={className} value={mode}
-    onChange={(next) => { if (next === 'chat' || next === 'tutor') changeMode(next); }}
-    aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
-    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '对话' })}</SegmentedControl.Option>
-    <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
-  </SegmentedControl>;
+  return (
+    <SegmentedControl
+      size="md"
+      pill
+      block
+      className={className}
+      value={mode}
+      onChange={(next) => {
+        if (next === 'chat' || next === 'tutor') changeMode(next);
+      }}
+      aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}
+    >
+      <SegmentedControl.Option value="chat">
+        {t({ en: 'Chat', zh: '聊天' })}
+      </SegmentedControl.Option>
+      <SegmentedControl.Option value="tutor">
+        {t({ en: 'Tutor', zh: '辅导' })}
+      </SegmentedControl.Option>
+    </SegmentedControl>
+  );
 }
 
 type PickerView = 'model' | 'effort';
 
 /* The shadcn Model Selector separates the model and effort choices. Here
    they share one anchored surface rather than stacking popovers on mobile. */
-function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'header' | 'composer' | 'exam'; mobile?: boolean; compact?: boolean }) {
+function ModelPicker({
+  entry,
+  mobile = false,
+  compact = false,
+}: {
+  entry: 'header' | 'composer' | 'exam';
+  mobile?: boolean;
+  compact?: boolean;
+}) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
@@ -253,10 +354,16 @@ function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'heade
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const effort = t((reasoningLevels.find((level) => level.id === reasoning) ?? reasoningLevels[0]).label);
+  const effort = t(
+    (reasoningLevels.find((level) => level.id === reasoning) ?? reasoningLevels[0]).label,
+  );
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
-  const modelTitle = model ? modelName(model) : header ? 'Socrates' : t({ en: 'Choose a model', zh: '选择模型' });
+  const modelTitle = model
+    ? modelName(model)
+    : header
+      ? 'Socrates'
+      : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
     if (next) {
@@ -264,11 +371,14 @@ function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'heade
       // Keep menus outside the draft, including on phones with attachments
       // and a multiline input above the action row.
       const button = trigger.current?.getBoundingClientRect();
-      const field = composer ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect() : undefined;
-      if (button && field) setOffset({
-        mainAxis: (mobile ? button.top - field.top : field.bottom - button.bottom) + 4,
-        crossAxis: mobile ? field.right - button.right : 0,
-      });
+      const field = composer
+        ? trigger.current?.closest('[data-composer-root]')?.getBoundingClientRect()
+        : undefined;
+      if (button && field)
+        setOffset({
+          mainAxis: (mobile ? button.top - field.top : field.bottom - button.bottom) + 4,
+          crossAxis: mobile ? field.right - button.right : 0,
+        });
     }
     setOpened(next);
   }
@@ -281,7 +391,9 @@ function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'heade
   function show(next: PickerView) {
     setView(next);
     requestAnimationFrame(() => {
-      const target = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('input, button');
+      const target =
+        panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+        panel.current?.querySelector<HTMLElement>('input, button');
       target?.focus({ preventScroll: true });
     });
   }
@@ -303,90 +415,209 @@ function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'heade
       return;
     }
     const target = event.target;
-    if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
-      !(target instanceof HTMLElement) || !target.matches('input[type="search"], button[data-picker-choice]')) return;
-    const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-picker-choice]'));
+    if (
+      (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
+      !(target instanceof HTMLElement) ||
+      !target.matches('input[type="search"], button[data-picker-choice]')
+    )
+      return;
+    const options = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-picker-choice]'),
+    );
     if (!options.length) return;
     event.preventDefault();
     const active = options.indexOf(target as HTMLButtonElement);
-    const next = event.key === 'ArrowDown' ? (active + 1) % options.length
-      : (active > 0 ? active : options.length) - 1;
+    const next =
+      event.key === 'ArrowDown'
+        ? (active + 1) % options.length
+        : (active > 0 ? active : options.length) - 1;
     options[next]?.focus();
   }
 
   const triggerLabel = composer ? `${effortLabel}: ${effort}` : `${modelLabel}: ${modelTitle}`;
-  const triggerProps = { ref: trigger, 'aria-label': triggerLabel, onKeyDown: handleTriggerKey, onClick: () => toggle(!opened) };
-  return <Popover opened={opened} onChange={toggle} onDismiss={() => toggle(false)}
-    position={compact ? 'top-start' : mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'} width={264} offset={offset}
-    floatingStrategy="fixed" trapFocus closeOnEscape={false}
-    middlewares={{ shift: { padding: mobile ? 16 : 8 }, flip: mobile && { crossAxis: false, padding: 8 }, size: { padding: 8 } }}
-    styles={pickerStyles}>
-    <Popover.Target>
-      {composer ? <UnstyledButton {...triggerProps} type="button"
-        className={compact ? styles.compactSettings : mobile ? styles.mobileSettingsTrigger : styles.effortButton}
-        title={`${modelTitle} · ${triggerLabel}`}>
-        {compact ? <MemoryIcon size={21} aria-hidden /> : mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span><ChevronDownIcon size={14} aria-hidden /></span> : effort}
-      </UnstyledButton> : <Button {...triggerProps} variant={header ? 'subtle' : 'default'} size="sm"
-        className={header ? styles.headerModel : undefined}
-        leftSection={!header && model && <ProviderMark providerId={model.providerId} size={17} />}
-        rightSection={<ChevronDownIcon size={14} aria-hidden />}
-        loading={pending && !model}>{modelTitle}</Button>}
-    </Popover.Target>
-    <Popover.Dropdown ref={panel} aria-label={view === 'model' ? modelLabel : effortLabel}
-      onKeyDownCapture={handlePanelKey} className={`${styles.modelSettingsPanel} ${composerUi.picker}`}
-      data-slot="model-selector" data-composer-popup data-mobile={mobile || undefined}>
-      {view === 'model' ? <>
-        <ModelChoices models={models} model={model} pending={pending} onSelect={(id) => { select(id); closeToTrigger(); }} />
-        <UnstyledButton component={Link} to="/settings/models" className={styles.modelManageRow} onClick={() => toggle(false)}>
-          <GearIcon size={16} aria-hidden />{t({ en: 'Manage models', zh: '管理模型' })}
-        </UnstyledButton>
-      </> : <>
-        <div className={styles.modelSettingsLabel}>{effortLabel}</div>
-        <div role="group" aria-label={effortLabel}>
-          {reasoningLevels.map(({ id, label }) => (
-            <UnstyledButton key={id} type="button" className={styles.pickerStep} title={t(effortHints[id])}
-              data-picker-choice data-autofocus={reasoning === id || undefined}
-              aria-pressed={reasoning === id} onClick={() => setReasoning(id)}>
-              {id === 'auto' ? <MemoryIcon size={17} aria-hidden /> : id === 'none' ? <ScheduledIcon size={17} aria-hidden /> :
-                <span aria-hidden className={styles.effortBars} data-level={id}><i /><i /><i /></span>}
-              <span>{t(label)}</span>
-              {reasoning === id && <CheckIcon size={16} aria-hidden />}
+  const triggerProps = {
+    ref: trigger,
+    'aria-label': triggerLabel,
+    onKeyDown: handleTriggerKey,
+    onClick: () => toggle(!opened),
+  };
+  return (
+    <Popover
+      opened={opened}
+      onChange={toggle}
+      onDismiss={() => toggle(false)}
+      position={compact ? 'top-start' : mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'}
+      width={264}
+      offset={offset}
+      floatingStrategy="fixed"
+      trapFocus
+      closeOnEscape={false}
+      middlewares={{
+        shift: { padding: mobile ? 16 : 8 },
+        flip: mobile && { crossAxis: false, padding: 8 },
+        size: { padding: 8 },
+      }}
+      styles={pickerStyles}
+    >
+      <Popover.Target>
+        {composer ? (
+          <UnstyledButton
+            {...triggerProps}
+            type="button"
+            className={
+              compact
+                ? styles.compactSettings
+                : mobile
+                  ? styles.mobileSettingsTrigger
+                  : styles.effortButton
+            }
+            title={`${modelTitle} · ${triggerLabel}`}
+          >
+            {compact ? (
+              <MemoryIcon size={21} aria-hidden />
+            ) : mobile ? (
+              <span>
+                <span className={styles.mobileSettingsValue}>{effort}</span>
+                <ChevronDownIcon size={14} aria-hidden />
+              </span>
+            ) : (
+              effort
+            )}
+          </UnstyledButton>
+        ) : (
+          <Button
+            {...triggerProps}
+            variant={header ? 'subtle' : 'default'}
+            size="sm"
+            className={header ? styles.headerModel : undefined}
+            leftSection={
+              !header && model && <ProviderMark providerId={model.providerId} size={17} />
+            }
+            rightSection={<ChevronDownIcon size={14} aria-hidden />}
+            loading={pending && !model}
+          >
+            {modelTitle}
+          </Button>
+        )}
+      </Popover.Target>
+      <Popover.Dropdown
+        ref={panel}
+        aria-label={view === 'model' ? modelLabel : effortLabel}
+        onKeyDownCapture={handlePanelKey}
+        className={`${styles.modelSettingsPanel} ${composerUi.picker}`}
+        data-slot="model-selector"
+        data-composer-popup
+        data-mobile={mobile || undefined}
+      >
+        {view === 'model' ? (
+          <>
+            <ModelChoices
+              models={models}
+              model={model}
+              pending={pending}
+              onSelect={(id) => {
+                select(id);
+                closeToTrigger();
+              }}
+            />
+            <UnstyledButton
+              component={Link}
+              to="/settings/models"
+              className={styles.modelManageRow}
+              onClick={() => toggle(false)}
+            >
+              <GearIcon size={16} aria-hidden />
+              {t({ en: 'Manage models', zh: '管理模型' })}
             </UnstyledButton>
-          ))}
-        </div>
-        <Switch className={styles.fastSwitch} size="xs" labelPosition="left"
-          label={t({ en: 'Fast response', zh: '快速响应' })} checked={speed === 'fast'}
-          onChange={(event) => setSpeed(event.currentTarget.checked ? 'fast' : 'standard')} />
-      </>}
-      {entry !== 'exam' && <>
-        <div className={composerUi.pickerDivider} />
-        <UnstyledButton type="button" className={`${styles.modelManageRow} ${composerUi.pickerLink}`}
-          onClick={() => show(view === 'model' ? 'effort' : 'model')}>
-          <span>{view === 'model' ? effortLabel : modelLabel}</span>
-          <span className={styles.modelMenuTrail}>
-            <span className={composerUi.pickerValue}>{view === 'model' ? effort : modelTitle}</span>
-            <ChevronRightIcon size={13} aria-hidden />
-          </span>
-        </UnstyledButton>
-      </>}
-    </Popover.Dropdown>
-  </Popover>;
+          </>
+        ) : (
+          <>
+            <div className={styles.modelSettingsLabel}>{effortLabel}</div>
+            <div role="group" aria-label={effortLabel}>
+              {reasoningLevels.map(({ id, label }) => (
+                <UnstyledButton
+                  key={id}
+                  type="button"
+                  className={styles.pickerStep}
+                  title={t(effortHints[id])}
+                  data-picker-choice
+                  data-autofocus={reasoning === id || undefined}
+                  aria-pressed={reasoning === id}
+                  onClick={() => setReasoning(id)}
+                >
+                  {id === 'auto' ? (
+                    <MemoryIcon size={17} aria-hidden />
+                  ) : id === 'none' ? (
+                    <ScheduledIcon size={17} aria-hidden />
+                  ) : (
+                    <span aria-hidden className={styles.effortBars} data-level={id}>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                  <span>{t(label)}</span>
+                  {reasoning === id && <CheckIcon size={16} aria-hidden />}
+                </UnstyledButton>
+              ))}
+            </div>
+            <Switch
+              className={styles.fastSwitch}
+              size="xs"
+              labelPosition="left"
+              label={t({ en: 'Fast response', zh: '快速响应' })}
+              checked={speed === 'fast'}
+              onChange={(event) => setSpeed(event.currentTarget.checked ? 'fast' : 'standard')}
+            />
+          </>
+        )}
+        {entry !== 'exam' && (
+          <>
+            <div className={composerUi.pickerDivider} />
+            <UnstyledButton
+              type="button"
+              className={`${styles.modelManageRow} ${composerUi.pickerLink}`}
+              onClick={() => show(view === 'model' ? 'effort' : 'model')}
+            >
+              <span>{view === 'model' ? effortLabel : modelLabel}</span>
+              <span className={styles.modelMenuTrail}>
+                <span className={composerUi.pickerValue}>
+                  {view === 'model' ? effort : modelTitle}
+                </span>
+                <ChevronRightIcon size={13} aria-hidden />
+              </span>
+            </UnstyledButton>
+          </>
+        )}
+      </Popover.Dropdown>
+    </Popover>
+  );
 }
 
 export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
   return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
 }
 
-export function ComposerModelControls({ mobile = false, compact = false }: { mobile?: boolean; compact?: boolean }) {
+export function ComposerModelControls({
+  mobile = false,
+  compact = false,
+}: {
+  mobile?: boolean;
+  compact?: boolean;
+}) {
   return <ModelPicker entry="composer" mobile={mobile} compact={compact} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {
   return (
-    <Avatar size={size} aria-hidden styles={{
-      root: { background: 'var(--sc-avatar)' },
-      placeholder: { background: 'transparent', color: 'var(--sc-avatar-text)' },
-    }}>
+    <Avatar
+      size={size}
+      aria-hidden
+      styles={{
+        root: { background: 'var(--sc-avatar)' },
+        placeholder: { background: 'transparent', color: 'var(--sc-avatar-text)' },
+      }}
+    >
       {name.trim().slice(0, 2).toUpperCase()}
     </Avatar>
   );

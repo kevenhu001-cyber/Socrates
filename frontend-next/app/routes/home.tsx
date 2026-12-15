@@ -8,7 +8,13 @@ export default function ChatWorkspace() {
   const share = query.get('share');
   const session = query.get('chat');
   const exam = query.get('exam');
-  if (query.has('oauth_error') || query.has('token') || query.has('reset_token') || query.has('error') || query.get('native_login') === '1') {
+  if (
+    query.has('oauth_error') ||
+    query.has('token') ||
+    query.has('reset_token') ||
+    query.has('error') ||
+    query.get('native_login') === '1'
+  ) {
     return <Navigate to={`/sign-in?${query}`} replace />;
   }
   if (share) return <Navigate to={`/a/${encodeURIComponent(share)}`} replace />;

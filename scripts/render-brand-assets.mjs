@@ -3,22 +3,21 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const playwrightEntry = pathToFileURL(path.join(root, 'frontend-next/node_modules/@playwright/test/index.mjs')).href;
+const playwrightEntry = pathToFileURL(
+  path.join(root, 'frontend-next/node_modules/@playwright/test/index.mjs'),
+).href;
 const { chromium } = await import(playwrightEntry);
 
 const source = path.join(root, 'assets/brand/socrates-icon-black-rounded.svg');
 const logoTargets = [
-  'frontend/public/logo.png',
-  'frontend/public/logo-256.png',
-  'frontend/public/favicon.png',
+  'frontend-next/public/logo.png',
+  'frontend-next/public/logo-256.png',
+  'frontend-next/public/favicon.png',
   'site/logo.png',
   'site/favicon.png',
   'assets/buildResources/icon.png',
 ];
-const trayTargets = [
-  'frontend/public/logo-tray.png',
-  'site/zh/favicon.png',
-];
+const trayTargets = ['frontend-next/public/logo-tray.png', 'site/zh/favicon.png'];
 
 async function rasterize(browser, size, output) {
   const svg = await readFile(source, 'utf8');

@@ -10,9 +10,24 @@ type IconButtonProps = Omit<ActionIconProps, 'size'> &
   };
 
 export function IconButton({ compact, className, title, ...props }: IconButtonProps) {
-  const control = <ActionIcon variant="subtle" radius="var(--sc-radius-row)" size="var(--sc-icon-target)"
-    className={className ? `${styles.root} ${className}` : styles.root} data-compact={compact || undefined} {...props} />;
-  return title ? <ActionHint label={title} disabled={props.disabled || props.loading || props['aria-expanded'] === true}>
-    {control}
-  </ActionHint> : control;
+  const control = (
+    <ActionIcon
+      variant="subtle"
+      radius="var(--sc-radius-row)"
+      size="var(--sc-icon-target)"
+      className={className ? `${styles.root} ${className}` : styles.root}
+      data-compact={compact || undefined}
+      {...props}
+    />
+  );
+  return title ? (
+    <ActionHint
+      label={title}
+      disabled={props.disabled || props.loading || props['aria-expanded'] === true}
+    >
+      {control}
+    </ActionHint>
+  ) : (
+    control
+  );
 }

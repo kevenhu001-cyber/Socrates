@@ -131,7 +131,7 @@ export const SessionMessageSchema = z.object({
         textOffset: z.number().int().nonnegative().max(10_000_000).optional().nullable(),
         visualizations: z.array(z.unknown()).max(8).optional(),
         /* the Codex step log and the terminal status the
-         * declarative renderer (frontend/src/react/tool-run) needs to rebuild a
+         * declarative renderer needs to rebuild a
          * run's state without the live SSE stream. Steps are capped client-side
          * too; the bound here keeps a hostile or buggy client from writing an
          * unbounded jsonb payload. */

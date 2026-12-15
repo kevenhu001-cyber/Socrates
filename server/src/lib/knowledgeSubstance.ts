@@ -20,14 +20,19 @@ export function hasKnowledgeSubstance(node: unknown): boolean {
   const record = node as Record<string, unknown>;
   if (nonEmptyString(record.status) && record.status !== 'blank') return true;
   return Boolean(
-    nonEmptyString(record.definition)
-      || nonEmptyString(record.lastEvidence) || nonEmptyString(record.last_evidence)
-      || nonEmptyString(record.system_note) || nonEmptyString(record.systemNote)
-      || nonEmptyString(record.user_note) || nonEmptyString(record.userNote)
-      || nonEmptyString(record.lastAssessedAt)
-      || (Array.isArray(record.links) && record.links.length > 0)
-      || (Array.isArray(record.history) && record.history.length > 0)
-      || positiveCount(record.confidence_score) || positiveCount(record.confidenceScore)
-      || positiveCount(record.questions) || positiveCount(record.verifiedCount),
+    nonEmptyString(record.definition) ||
+    nonEmptyString(record.lastEvidence) ||
+    nonEmptyString(record.last_evidence) ||
+    nonEmptyString(record.system_note) ||
+    nonEmptyString(record.systemNote) ||
+    nonEmptyString(record.user_note) ||
+    nonEmptyString(record.userNote) ||
+    nonEmptyString(record.lastAssessedAt) ||
+    (Array.isArray(record.links) && record.links.length > 0) ||
+    (Array.isArray(record.history) && record.history.length > 0) ||
+    positiveCount(record.confidence_score) ||
+    positiveCount(record.confidenceScore) ||
+    positiveCount(record.questions) ||
+    positiveCount(record.verifiedCount),
   );
 }

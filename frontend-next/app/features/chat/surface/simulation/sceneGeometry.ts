@@ -40,7 +40,11 @@ function frameOf(from: Pair, to: Pair): Frame | null {
   };
 }
 
-function stroke(points: Pair[], color?: SceneColor, extra?: Partial<ScenePrimitive>): ScenePrimitive {
+function stroke(
+  points: Pair[],
+  color?: SceneColor,
+  extra?: Partial<ScenePrimitive>,
+): ScenePrimitive {
   return { kind: 'path', points, color, ...extra } as ScenePrimitive;
 }
 
@@ -54,17 +58,19 @@ function text(
   return { kind: 'text', at, text: value, size, color, anchor };
 }
 
-function arrowhead(tip: Pair, ux: number, uy: number, size: number, color?: SceneColor): ScenePrimitive {
+function arrowhead(
+  tip: Pair,
+  ux: number,
+  uy: number,
+  size: number,
+  color?: SceneColor,
+): ScenePrimitive {
   const nx = -uy;
   const ny = ux;
   const back: Pair = [tip[0] - ux * size, tip[1] - uy * size];
   const wing = size * 0.48;
   return stroke(
-    [
-      [back[0] + nx * wing, back[1] + ny * wing],
-      tip,
-      [back[0] - nx * wing, back[1] - ny * wing],
-    ],
+    [[back[0] + nx * wing, back[1] + ny * wing], tip, [back[0] - nx * wing, back[1] - ny * wing]],
     color,
   );
 }
@@ -104,10 +110,7 @@ function blockCorners(shape: Extract<SceneShape, { kind: 'block' }>): Pair[] {
     [shape.width / 2, -shape.height / 2],
     [shape.width / 2, shape.height / 2],
     [-shape.width / 2, shape.height / 2],
-  ].map(([dx, dy]): Pair => [
-    shape.at[0] + dx * cos - dy * sin,
-    shape.at[1] + dx * sin + dy * cos,
-  ]);
+  ].map(([dx, dy]): Pair => [shape.at[0] + dx * cos - dy * sin, shape.at[1] + dx * sin + dy * cos]);
 }
 
 function endpointLabel(
@@ -118,7 +121,8 @@ function endpointLabel(
   size: number,
   along = frame.length / 2,
 ): ScenePrimitive[] {
-  if (shape.label) primitives.push(text(frame.at(along, clearance), shape.label, size, shape.color));
+  if (shape.label)
+    primitives.push(text(frame.at(along, clearance), shape.label, size, shape.color));
   return primitives;
 }
 
@@ -150,7 +154,10 @@ function expandEndpoint(shape: EndpointShape, extent: number): ScenePrimitive[] 
     case 'vector': {
       const head = Math.min(len / 4, extent * 0.08);
       return finish(
-        [stroke([shape.from, shape.to], color), arrowhead(shape.to, frame.ux, frame.uy, head, color)],
+        [
+          stroke([shape.from, shape.to], color),
+          arrowhead(shape.to, frame.ux, frame.uy, head, color),
+        ],
         labelSize * 1.25,
         len * 0.68,
       );
@@ -204,7 +211,10 @@ function expandEndpoint(shape: EndpointShape, extent: number): ScenePrimitive[] 
         for (let step = 1; step <= 8; step += 1) {
           const theta = (Math.PI * step) / 8;
           points.push(
-            frame.at(start + coil * radius * 2 + (theta / Math.PI) * radius * 2, radius * Math.sin(theta)),
+            frame.at(
+              start + coil * radius * 2 + (theta / Math.PI) * radius * 2,
+              radius * Math.sin(theta),
+            ),
           );
         }
       }
@@ -311,11 +321,14 @@ function expandEndpoint(shape: EndpointShape, extent: number): ScenePrimitive[] 
     case 'tripleBond': {
       const count = shape.kind === 'bond' ? 1 : shape.kind === 'doubleBond' ? 2 : 3;
       const separation = Math.min(len * 0.08, extent * 0.03);
-      const offsets = count === 1 ? [0] : count === 2 ? [-separation / 2, separation / 2] : [-separation, 0, separation];
+      const offsets =
+        count === 1
+          ? [0]
+          : count === 2
+            ? [-separation / 2, separation / 2]
+            : [-separation, 0, separation];
       return finish(
-        offsets.map((offset) =>
-          stroke([frame.at(0, offset), frame.at(len, offset)], color),
-        ),
+        offsets.map((offset) => stroke([frame.at(0, offset), frame.at(len, offset)], color)),
         separation + labelSize * 1.05,
       );
     }
@@ -323,7 +336,10 @@ function expandEndpoint(shape: EndpointShape, extent: number): ScenePrimitive[] 
     case 'reactionArrow': {
       const head = Math.min(len / 4, extent * 0.08);
       return finish(
-        [stroke([shape.from, shape.to], color), arrowhead(shape.to, frame.ux, frame.uy, head, color)],
+        [
+          stroke([shape.from, shape.to], color),
+          arrowhead(shape.to, frame.ux, frame.uy, head, color),
+        ],
         labelSize * 1.2,
       );
     }
@@ -375,7 +391,12 @@ export function expandSceneShape(shape: SceneShape, metrics: SceneMetrics): Scen
       ];
       if (shape.label)
         primitives.push(
-          text([shape.at[0], shape.at[1] + shape.radius + labelSize * 1.1], shape.label, labelSize, color),
+          text(
+            [shape.at[0], shape.at[1] + shape.radius + labelSize * 1.1],
+            shape.label,
+            labelSize,
+            color,
+          ),
         );
       return primitives;
     }
@@ -395,7 +416,12 @@ export function expandSceneShape(shape: SceneShape, metrics: SceneMetrics): Scen
       ];
       if (shape.label)
         primitives.push(
-          text([shape.at[0], shape.at[1] + shape.radius + labelSize * 1.1], shape.label, labelSize, color),
+          text(
+            [shape.at[0], shape.at[1] + shape.radius + labelSize * 1.1],
+            shape.label,
+            labelSize,
+            color,
+          ),
         );
       return primitives;
     }
@@ -410,11 +436,17 @@ export function expandSceneShape(shape: SceneShape, metrics: SceneMetrics): Scen
 
     case 'path': {
       const primitives: ScenePrimitive[] = [
-        stroke(shape.points, color, { closed: shape.closed, dashed: shape.dashed, fill: shape.closed }),
+        stroke(shape.points, color, {
+          closed: shape.closed,
+          dashed: shape.dashed,
+          fill: shape.closed,
+        }),
       ];
       if (shape.label) {
         const midpoint = pointAlongPolyline(shape.points);
-        primitives.push(text([midpoint[0], midpoint[1] + labelSize * 1.1], shape.label, labelSize, color));
+        primitives.push(
+          text([midpoint[0], midpoint[1] + labelSize * 1.1], shape.label, labelSize, color),
+        );
       }
       return primitives;
     }

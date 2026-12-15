@@ -50,7 +50,7 @@
 .title {
   font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-weight-bold);
-  letter-spacing: -.018em;
+  letter-spacing: -0.018em;
   text-wrap: balance;
 }
 

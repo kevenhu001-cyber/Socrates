@@ -243,12 +243,22 @@ test('a repair hop that stays silent does not loop', { timeout: 5000 }, async ()
 
 test('a progress sentence before discovery cannot mask an empty final hop', async () => {
   const call = {
-    index: 0, id: 'discovery', type: 'function',
-    function: { name: 'get_ui_contract', arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }) },
+    index: 0,
+    id: 'discovery',
+    type: 'function',
+    function: {
+      name: 'get_ui_contract',
+      arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }),
+    },
   };
-  const start = frame({ choices: [{ delta: { content: 'I will check.' } }] })
-    + frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n';
-  const { bodies, state } = await runTurn([start, stopFrame('\u200B'), stopFrame('Here is the result.')], true);
+  const start =
+    frame({ choices: [{ delta: { content: 'I will check.' } }] }) +
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const { bodies, state } = await runTurn(
+    [start, stopFrame('\u200B'), stopFrame('Here is the result.')],
+    true,
+  );
   assert.equal(bodies.length, 3);
   assert.equal(bodies[2].tools, undefined);
   assert.equal(state.executedToolCalls.length, 1);
@@ -256,8 +266,13 @@ test('a progress sentence before discovery cannot mask an empty final hop', asyn
 });
 
 test('explicit search requests retain native tools after a tool_choice rejection', async () => {
-  const messages = [{ role: 'system', content: '[User custom instructions]\n[web_search]\nSearch.' }];
-  const { bodies } = await runTurn(['reject-choice', stopFrame('Unavailable.')], 'web', { webSearch: true, messages });
+  const messages = [
+    { role: 'system', content: '[User custom instructions]\n[web_search]\nSearch.' },
+  ];
+  const { bodies } = await runTurn(['reject-choice', stopFrame('Unavailable.')], 'web', {
+    webSearch: true,
+    messages,
+  });
   assert.deepEqual(bodies[0].tool_choice, { type: 'function', function: { name: 'web_search' } });
   assert.equal(bodies[1].tool_choice, undefined);
   assert.equal(bodies[1].tools[0].function.name, 'web_search');

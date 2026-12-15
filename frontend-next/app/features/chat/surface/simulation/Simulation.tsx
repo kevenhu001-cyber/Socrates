@@ -80,7 +80,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
       worker = new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' });
     } catch {
       setError(
-        tRef.current({ en: 'The simulation worker could not start.', zh: '无法启动模拟工作线程。' }),
+        tRef.current({
+          en: 'The simulation worker could not start.',
+          zh: '无法启动模拟工作线程。',
+        }),
       );
       return;
     }
@@ -131,7 +134,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
       if (disposed) return;
       setError(
         event.message ||
-          tRef.current({ en: 'The simulation worker could not run.', zh: '模拟工作线程无法运行。' }),
+          tRef.current({
+            en: 'The simulation worker could not run.',
+            zh: '模拟工作线程无法运行。',
+          }),
       );
       setPlaying(false);
       connection.current = null;
@@ -141,7 +147,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
       worker.postMessage({ type: 'init', source } satisfies SimulationRequest);
     } catch {
       setError(
-        tRef.current({ en: 'The simulation worker could not start.', zh: '无法启动模拟工作线程。' }),
+        tRef.current({
+          en: 'The simulation worker could not start.',
+          zh: '无法启动模拟工作线程。',
+        }),
       );
     }
     return () => {
@@ -171,7 +180,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
         client.sent.time !== latest.current.time
       )
         return;
-      setTime((current) => Number((Math.min(duration, current + 0.1)).toFixed(6)));
+      setTime((current) => Number(Math.min(duration, current + 0.1).toFixed(6)));
     }, 100);
     return () => window.clearInterval(timer);
   }, [playing, duration]);
@@ -218,7 +227,9 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 max={parameter.max}
                 step={step}
                 value={value}
-                onChange={(next) => setValues((previous) => ({ ...previous, [parameter.id]: next }))}
+                onChange={(next) =>
+                  setValues((previous) => ({ ...previous, [parameter.id]: next }))
+                }
               />
             );
           })}
@@ -291,9 +302,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                       setPlaying((value) => !value);
                     }}
                   >
-                    {playing
-                      ? t({ en: 'Pause', zh: '暂停' })
-                      : t({ en: 'Play', zh: '播放' })}
+                    {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
                   </Button>
                 )}
                 <Button

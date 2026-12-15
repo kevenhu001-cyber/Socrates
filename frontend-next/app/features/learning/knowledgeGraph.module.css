@@ -1,4 +1,6 @@
-.root { min-width: 0; }
+.root {
+  min-width: 0;
+}
 .stage {
   position: relative;
   height: 18.25rem;
@@ -10,7 +12,11 @@
   scrollbar-color: var(--sc-line-strong) transparent;
   overscroll-behavior: contain;
 }
-.mapWorld { position: relative; min-width: 100%; min-height: 100%; }
+.mapWorld {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
 .graphLayer {
   position: absolute;
   transform-origin: top left;
@@ -32,8 +38,12 @@
   border-inline-start: 5px solid var(--sc-line-strong);
   content: '';
 }
-.edgeHighlighted { background: var(--sc-focus); }
-.edgeHighlighted::after { border-inline-start-color: var(--sc-focus); }
+.edgeHighlighted {
+  background: var(--sc-focus);
+}
+.edgeHighlighted::after {
+  border-inline-start-color: var(--sc-focus);
+}
 .graphNode {
   position: absolute;
   z-index: 1;
@@ -41,7 +51,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding-inline: .5rem;
+  padding-inline: 0.5rem;
   border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   font: inherit;
@@ -50,9 +60,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  transition: box-shadow var(--sc-motion-fast) var(--sc-ease-out), background-color var(--sc-motion-fast) var(--sc-ease-out);
+  transition:
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.nodeInternalized { background: var(--sc-brand); color: var(--sc-canvas); }
+.nodeInternalized {
+  background: var(--sc-brand);
+  color: var(--sc-canvas);
+}
 .nodeFuzzy {
   border-color: var(--sc-line-strong);
   background: var(--sc-panel);
@@ -64,37 +79,69 @@
   background: var(--sc-panel);
   color: var(--mantine-color-text);
 }
-.nodeSelected { outline: 2px solid var(--sc-focus); outline-offset: 2px; }
-.graphNode:hover { box-shadow: 0 0 0 2px var(--sc-focus); }
-.graphNode:focus-visible { z-index: 2; }
-.zoomLabel { min-width: 2.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.nodeSelected {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+.graphNode:hover {
+  box-shadow: 0 0 0 2px var(--sc-focus);
+}
+.graphNode:focus-visible {
+  z-index: 2;
+}
+.zoomLabel {
+  min-width: 2.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .detail {
   display: grid;
-  gap: .5rem;
+  gap: 0.5rem;
   min-width: 0;
-  padding-block-start: .75rem;
+  padding-block-start: 0.75rem;
   border-block-start: 1px solid var(--sc-line);
 }
 .relation {
   display: grid;
-  gap: .2rem;
-  padding-inline-start: .625rem;
+  gap: 0.2rem;
+  padding-inline-start: 0.625rem;
   border-inline-start: 2px solid var(--sc-line-strong);
   overflow-wrap: anywhere;
 }
 @media (max-width: 40em) {
-  .stage { height: 15.5rem; }
-  .graphNode { font-size: var(--sc-font-size-2xs); }
+  .stage {
+    height: 15.5rem;
+  }
+  .graphNode {
+    font-size: var(--sc-font-size-2xs);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .graphNode { transition: none; }
+  .graphNode {
+    transition: none;
+  }
 }
 @media (forced-colors: active) {
-  .edge { background: GrayText; }
-  .edge::after { border-inline-start-color: GrayText; }
-  .edgeHighlighted { background: Highlight; }
-  .edgeHighlighted::after { border-inline-start-color: Highlight; }
-  .graphNode { border-color: ButtonText; }
-  .nodeInternalized { background: CanvasText; color: Canvas; }
-  .nodeSelected { outline-color: Highlight; }
+  .edge {
+    background: GrayText;
+  }
+  .edge::after {
+    border-inline-start-color: GrayText;
+  }
+  .edgeHighlighted {
+    background: Highlight;
+  }
+  .edgeHighlighted::after {
+    border-inline-start-color: Highlight;
+  }
+  .graphNode {
+    border-color: ButtonText;
+  }
+  .nodeInternalized {
+    background: CanvasText;
+    color: Canvas;
+  }
+  .nodeSelected {
+    outline-color: Highlight;
+  }
 }

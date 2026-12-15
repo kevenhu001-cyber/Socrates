@@ -4,19 +4,19 @@ on:
   push:
     paths:
       - 'apps/socrates-android/**'
-      - 'frontend/package.json'
-      - 'frontend/package-lock.json'
-      - 'frontend/src/render/**'
-      - 'frontend/src/vendor-files/**'
+      - 'apps/socrates-android/renderer/package.json'
+      - 'apps/socrates-android/renderer/package-lock.json'
+      - 'apps/socrates-android/renderer/web/src/render/**'
+      - 'apps/socrates-android/renderer/vendor-files/**'
       - 'packages/core/**'
       - '.github/workflows/native-android-build.yml'
   pull_request:
     paths:
       - 'apps/socrates-android/**'
-      - 'frontend/package.json'
-      - 'frontend/package-lock.json'
-      - 'frontend/src/render/**'
-      - 'frontend/src/vendor-files/**'
+      - 'apps/socrates-android/renderer/package.json'
+      - 'apps/socrates-android/renderer/package-lock.json'
+      - 'apps/socrates-android/renderer/web/src/render/**'
+      - 'apps/socrates-android/renderer/vendor-files/**'
       - 'packages/core/**'
       - '.github/workflows/native-android-build.yml'
   workflow_dispatch:
@@ -39,9 +39,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install frontend renderer dependencies
-        working-directory: frontend
+          cache-dependency-path: apps/socrates-android/renderer/package-lock.json
+      - name: Install renderer dependencies
+        working-directory: apps/socrates-android/renderer
         run: npm ci --include=dev --prefer-offline --no-audit --no-fund
       - name: Check native icons match pinned Apps SDK UI
         run: node apps/socrates-android/tools/sync-sdk-icons.mjs --check

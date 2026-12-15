@@ -1,6 +1,30 @@
-import { Button, Group, Menu, Modal, Table, Text, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import {
+  Button,
+  Group,
+  Menu,
+  Modal,
+  Table,
+  Text,
+  useComputedColorScheme,
+  VisuallyHidden,
+} from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { Fragment, lazy, Suspense, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
@@ -10,7 +34,11 @@ import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
 import { optionForChart, type VizColors } from './options';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
-import { chartPrefersCanvas, visualizationRendererKind, type VisualizationRendererKind } from './rendererKind';
+import {
+  chartPrefersCanvas,
+  visualizationRendererKind,
+  type VisualizationRendererKind,
+} from './rendererKind';
 import { installVisualizationMath, labelMathHtml } from './typesetMath';
 import { FigureCard, FigureStatus } from './FigureCard';
 import { figureData, type FigureData } from './figureData';
@@ -18,16 +46,24 @@ import { sandboxMathScript } from './sandboxMath';
 import { useFrameParking } from './parking';
 import { dispatchPrompt } from '../surface/runtime';
 import { isStaticDrawing } from '../drawingPreview';
-import { RichText } from '../Markdown';
+import { RichText } from '../RichText';
 import { InteractiveDialogContext } from '../sessionContext';
 import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
 
 const LiveFigure = lazy(() => import('../LiveFigure'));
 const MermaidDiagram = lazy(() => import('../Mermaid'));
-const PlotlyChart = lazy(() => import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })));
-const ThreeScene = lazy(() => import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })));
-const SemanticFigure = lazy(() => import('./semantic').then(({ SemanticFigure }) => ({ default: SemanticFigure })));
-const GeoConstruction = lazy(() => import('./geo').then(({ GeoConstruction }) => ({ default: GeoConstruction })));
+const PlotlyChart = lazy(() =>
+  import('./engines').then(({ PlotlyChart }) => ({ default: PlotlyChart })),
+);
+const ThreeScene = lazy(() =>
+  import('./engines').then(({ ThreeScene }) => ({ default: ThreeScene })),
+);
+const SemanticFigure = lazy(() =>
+  import('./semantic').then(({ SemanticFigure }) => ({ default: SemanticFigure })),
+);
+const GeoConstruction = lazy(() =>
+  import('./geo').then(({ GeoConstruction }) => ({ default: GeoConstruction })),
+);
 const Whiteboard = lazy(() => import('./Whiteboard'));
 
 /**
@@ -60,7 +96,7 @@ function serializedKey(value: unknown, prefix: string) {
     const serialized = JSON.stringify(value);
     if (serialized) return `${prefix}:${serialized}`;
   } catch {
-    // Fall through to the type-tagged representation below.
+    // empty-catch: intentional — fall through to the type-tagged representation below.
   }
   return `${prefix}:${typeof value}`;
 }
@@ -105,24 +141,43 @@ function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
 
 function hasChartData(spec: VizSpec) {
   const payload = spec.payload;
-  if (spec.template === 'function') return Array.isArray(payload.functions) && payload.functions.length > 0;
+  if (spec.template === 'function')
+    return Array.isArray(payload.functions) && payload.functions.length > 0;
   if (spec.template === 'heatmap' || spec.template === 'radar') {
     return Array.isArray(payload.values) || Array.isArray(payload.series);
   }
   return Array.isArray(payload.series) && payload.series.length > 0;
 }
 
-function Chart({ spec, height, onFailure }: Readonly<{ spec: VizSpec; height?: number; onFailure?: () => void }>) {
+function Chart({
+  spec,
+  height,
+  onFailure,
+}: Readonly<{ spec: VizSpec; height?: number; onFailure?: () => void }>) {
   const t = useLanguage();
   if (!hasChartData(spec)) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}</Text>;
+    return (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'This chart has no data to plot.', zh: '该图表没有可绘制的数据。' })}
+      </Text>
+    );
   }
-  return <ChartStage key={spec.template} spec={spec} height={height} onFailure={onFailure} keyboard />;
+  return (
+    <ChartStage key={spec.template} spec={spec} height={height} onFailure={onFailure} keyboard />
+  );
 }
 
 type ChartSelection = { series: number; point: number };
 
-const EXPLORATION_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Escape']);
+const EXPLORATION_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'Escape',
+]);
 
 function clampIndex(value: number, length: number) {
   return Math.max(0, Math.min(length - 1, value));
@@ -146,18 +201,27 @@ function nextPointIndex(key: string, prior: ChartSelection | null, count: number
 
 function printableValue(result: unknown) {
   if (typeof result === 'string') return result;
-  if (typeof result === 'number' && Number.isFinite(result)) return String(Number(result.toPrecision(6)));
+  if (typeof result === 'number' && Number.isFinite(result))
+    return String(Number(result.toPrecision(6)));
   if (typeof result === 'boolean' || typeof result === 'bigint') return String(result);
   return '';
 }
 
-function chartPointAnnouncement(entry: { name?: string; data?: unknown[] },
-  selection: ChartSelection, spec: VizSpec, length: number) {
+function chartPointAnnouncement(
+  entry: { name?: string; data?: unknown[] },
+  selection: ChartSelection,
+  spec: VizSpec,
+  length: number,
+) {
   const raw = entry.data?.[selection.point];
-  const item = raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? raw as { name?: unknown; value?: unknown }
-    : undefined;
-  const category = item?.name ?? spec.payload.categories?.[selection.point] ?? spec.payload.indicators?.[selection.point]?.name;
+  const item =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as { name?: unknown; value?: unknown })
+      : undefined;
+  const category =
+    item?.name ??
+    spec.payload.categories?.[selection.point] ??
+    spec.payload.indicators?.[selection.point]?.name;
   const value = item?.value ?? raw;
   const seriesName = printableValue(entry.name);
   const categoryLabel = printableValue(category) || `${selection.point + 1} / ${length}`;
@@ -171,8 +235,16 @@ function chartPointAnnouncement(entry: { name?: string; data?: unknown[] },
    instance is created once, published through state, and every later spec,
    scheme or motion change lands as a setOption on the same svg root, so a
    bound slider updates the curve in place instead of flashing a reload. */
-export function ChartStage({ spec, height, onFailure, keyboard = false }: Readonly<{
-  spec: VizSpec; height?: number; onFailure?: () => void; keyboard?: boolean;
+export function ChartStage({
+  spec,
+  height,
+  onFailure,
+  keyboard = false,
+}: Readonly<{
+  spec: VizSpec;
+  height?: number;
+  onFailure?: () => void;
+  keyboard?: boolean;
 }>) {
   const t = useLanguage();
   const instructionsId = useId();
@@ -183,7 +255,9 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: Readon
   const { themeStyle } = useAppearance();
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const painted = useRef(false);
-  const [renderer] = useState<'canvas' | 'svg'>(() => chartPrefersCanvas(spec.template, spec.payload) ? 'canvas' : 'svg');
+  const [renderer] = useState<'canvas' | 'svg'>(() =>
+    chartPrefersCanvas(spec.template, spec.payload) ? 'canvas' : 'svg',
+  );
   const series = useRef<Array<{ name?: string; data?: unknown[] }>>([]);
   const selected = useRef<{ series: number; point: number } | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -195,14 +269,18 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: Readon
     let instance: EChartsType | undefined;
     let observer: ResizeObserver | undefined;
     let stopMath: (() => void) | undefined;
-    import('./chartEngine').then((echarts) => {
-      if (cancelled) return;
-      instance = echarts.init(element, null, { renderer });
-      observer = new ResizeObserver(() => instance?.resize());
-      observer.observe(element);
-      if (renderer === 'svg') stopMath = installVisualizationMath(element);
-      setChart(instance);
-    }).catch(() => { if (!cancelled) setPhase('error'); });
+    import('./chartEngine')
+      .then((echarts) => {
+        if (cancelled) return;
+        instance = echarts.init(element, null, { renderer });
+        observer = new ResizeObserver(() => instance?.resize());
+        observer.observe(element);
+        if (renderer === 'svg') stopMath = installVisualizationMath(element);
+        setChart(instance);
+      })
+      .catch(() => {
+        if (!cancelled) setPhase('error');
+      });
     return () => {
       cancelled = true;
       observer?.disconnect();
@@ -219,10 +297,17 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: Readon
          function figure they merge series+legend and skip animation so the
          svg root, camera and zoom survive each update. */
       const isSimulation = spec.template === 'demonstrationPlot';
-      const option = optionForChart(spec, chartPalette(dark, themeStyle), painted.current && !staticMotion && !isSimulation);
+      const option = optionForChart(
+        spec,
+        chartPalette(dark, themeStyle),
+        painted.current && !staticMotion && !isSimulation,
+      );
       series.current = Array.isArray(option.series) ? option.series : [];
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
-      chart.setOption(option, updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
+      chart.setOption(
+        option,
+        updateSeries ? { replaceMerge: ['series', 'legend'] } : { notMerge: true },
+      );
       painted.current = true;
       setPhase('ready');
     } catch {
@@ -244,7 +329,8 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: Readon
     if (key === 'Escape' && !prior) return;
     event.preventDefault();
     event.stopPropagation();
-    if (prior) chart.dispatchAction({ type: 'downplay', seriesIndex: prior.series, dataIndex: prior.point });
+    if (prior)
+      chart.dispatchAction({ type: 'downplay', seriesIndex: prior.series, dataIndex: prior.point });
     if (key === 'Escape') {
       selected.current = null;
       setAnnouncement('');
@@ -262,27 +348,41 @@ export function ChartStage({ spec, height, onFailure, keyboard = false }: Readon
     setAnnouncement(chartPointAnnouncement(entry, selection, spec, length));
   };
 
-  return <div className={styles.chartViewport}>
-    <div ref={host} className={styles.surfaceChartStage} role={keyboard ? 'application' : undefined}
-      data-render-pending={phase !== 'ready' || undefined}
-      style={height == null ? undefined : { height }}
-      aria-label={spec.accessibilitySummary || spec.title || undefined}
-      tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
-      aria-describedby={keyboard ? instructionsId : undefined}
-      onKeyDown={keyboard ? explore : undefined}
-      aria-hidden={phase !== 'ready' || undefined} />
-    {keyboard && <VisuallyHidden id={instructionsId}>
-      {t({ en: 'Use the arrow keys to read data points. Escape clears selection.',
-        zh: '用方向键读取数据点，按 Escape 取消选择。' })}
-    </VisuallyHidden>}
-    {keyboard && <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>}
-    {phase === 'loading' && <FigureStatus className={styles.chartStageStatus}>
-      {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
-    </FigureStatus>}
-    {phase === 'error' && <FigureStatus pending={false} className={styles.chartStageStatus}>
-      {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
-    </FigureStatus>}
-  </div>;
+  return (
+    <div className={styles.chartViewport}>
+      <div
+        ref={host}
+        className={styles.surfaceChartStage}
+        role={keyboard ? 'application' : undefined}
+        data-render-pending={phase !== 'ready' || undefined}
+        style={height == null ? undefined : { height }}
+        aria-label={spec.accessibilitySummary || spec.title || undefined}
+        tabIndex={keyboard && phase === 'ready' ? 0 : undefined}
+        aria-describedby={keyboard ? instructionsId : undefined}
+        onKeyDown={keyboard ? explore : undefined}
+        aria-hidden={phase !== 'ready' || undefined}
+      />
+      {keyboard && (
+        <VisuallyHidden id={instructionsId}>
+          {t({
+            en: 'Use the arrow keys to read data points. Escape clears selection.',
+            zh: '用方向键读取数据点，按 Escape 取消选择。',
+          })}
+        </VisuallyHidden>
+      )}
+      {keyboard && <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>}
+      {phase === 'loading' && (
+        <FigureStatus className={styles.chartStageStatus}>
+          {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
+        </FigureStatus>
+      )}
+      {phase === 'error' && (
+        <FigureStatus pending={false} className={styles.chartStageStatus}>
+          {t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+        </FigureStatus>
+      )}
+    </div>
+  );
 }
 
 function Diagram({ spec }: Readonly<{ spec: VizSpec }>) {
@@ -294,11 +394,15 @@ function Diagram({ spec }: Readonly<{ spec: VizSpec }>) {
     if (!element) return;
     return installVisualizationMath(element);
   }, [code]);
-  return <div ref={host} className={styles.surfaceDiagram}>
-    <Suspense fallback={<FigureStatus>{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</FigureStatus>}>
-      <MermaidDiagram code={code} fill />
-    </Suspense>
-  </div>;
+  return (
+    <div ref={host} className={styles.surfaceDiagram}>
+      <Suspense
+        fallback={<FigureStatus>{t({ en: 'Drawing diagram…', zh: '正在绘制图表…' })}</FigureStatus>}
+      >
+        <MermaidDiagram code={code} fill />
+      </Suspense>
+    </div>
+  );
 }
 
 /* ── Sandboxed documents ─────────────────────────────────────────────── */
@@ -307,10 +411,12 @@ function containsUnsafeMarkup(source: string, allowScripts: boolean) {
   const tagBan = allowScripts
     ? /<(?:iframe|object|embed|form)\b/i
     : /<(?:script|iframe|object|embed|form)\b/i;
-  return tagBan.test(source) ||
+  return (
+    tagBan.test(source) ||
     (!allowScripts && /\son\w+\s*=/i.test(source)) ||
     /\b(?:fetch|xmlhttprequest|websocket|sendbeacon|eventsource)\b/i.test(source) ||
-    /@import\b/i.test(source);
+    /@import\b/i.test(source)
+  );
 }
 
 function isAllowedInlineResource(value: string) {
@@ -329,9 +435,12 @@ function hasUnsafeResourceReference(source: string, pattern: RegExp) {
 
 function extensionIsSafe(source: string, allowScripts: boolean) {
   if (containsUnsafeMarkup(source, allowScripts)) return false;
-  const attrRe = /\b(?:src|href|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+  const attrRe =
+    /\b(?:src|href|action|formaction|xlink:href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
   const cssUrlRe = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)/gi;
-  return !hasUnsafeResourceReference(source, attrRe) && !hasUnsafeResourceReference(source, cssUrlRe);
+  return (
+    !hasUnsafeResourceReference(source, attrRe) && !hasUnsafeResourceReference(source, cssUrlRe)
+  );
 }
 
 function standaloneSvgSource(source: string) {
@@ -350,19 +459,22 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
   if (!extensionIsSafe(source, allowScripts)) return '';
   const svg = template === 'svg_illustration' ? standaloneSvgSource(source) : '';
   if (template === 'svg_illustration' && !svg) return '';
-  const body = template === 'svg_illustration'
-    ? svg.replace(/^<svg\b/i, `<svg role="img" aria-label="${escapeHtml(title)}"`)
-    : source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
-  const csp = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
+  const body =
+    template === 'svg_illustration'
+      ? svg.replace(/^<svg\b/i, `<svg role="img" aria-label="${escapeHtml(title)}"`)
+      : source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
+  const csp =
+    "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
   const vars = dark
     ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#4baffb;--viz-accent-soft:rgb(75 175 251/.16)'
     : '--viz-ink:#111111;--viz-muted:#5c5c5c;--viz-line:rgb(0 0 0/.12);--viz-accent:#2c67c5;--viz-accent-soft:rgb(44 103 197/.12)';
-  const base = `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
+  const base =
+    `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
     'body{padding:12px;box-sizing:border-box}' +
     (template === 'svg_illustration'
-      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}'
-        + 'body>svg{max-width:100%;max-height:100%}body>svg[viewBox]{width:100%;height:100%}'
+      ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}' +
+        'body>svg{max-width:100%;max-height:100%}body>svg[viewBox]{width:100%;height:100%}'
       : 'body{overflow:auto}') +
     '</style>';
   /* A simulation whose script throws would otherwise stay silent and look
@@ -373,9 +485,10 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
   /* Content-sized frame: report the document height so the parent can size
      the iframe to the widget instead of a fixed tall stage. The SVG case
      centers in a fixed stage and does not report. */
-  const sizer = template === 'svg_illustration'
-    ? ''
-    : `<script>(function(){
+  const sizer =
+    template === 'svg_illustration'
+      ? ''
+      : `<script>(function(){
       function report(type) {
         var height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
         parent.postMessage({type:type,height:height},"*");
@@ -391,8 +504,16 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
 }
 
 function escapeHtml(value: unknown) {
-  return printableValue(value).replace(/[&<>"']/g, (char) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[char]);
+  return printableValue(value).replace(
+    /[&<>"']/g,
+    (char) =>
+      (
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }) as Record<
+          string,
+          string
+        >
+      )[char],
+  );
 }
 
 type SandboxFrameMessage = {
@@ -407,9 +528,11 @@ function sandboxMessageText(value: unknown) {
   return printableValue(value) || 'runtime error';
 }
 
-function updateMeasuredHeight(data: SandboxFrameMessage,
+function updateMeasuredHeight(
+  data: SandboxFrameMessage,
   setHeight: (updater: (current: number | null) => number | null) => void,
-  setLoaded: (loaded: boolean) => void) {
+  setLoaded: (loaded: boolean) => void,
+) {
   if (data?.type !== 'socrates-viz-size' && data?.type !== 'socrates-viz-ready') return;
   if (typeof data.height !== 'number' || !Number.isFinite(data.height)) return;
   const next = Math.min(900, Math.max(160, Math.ceil(data.height)));
@@ -417,17 +540,25 @@ function updateMeasuredHeight(data: SandboxFrameMessage,
   if (data.type === 'socrates-viz-ready') setLoaded(true);
 }
 
-function handleSandboxMessage(event: MessageEvent, frame: RefObject<HTMLIFrameElement | null>,
+function handleSandboxMessage(
+  event: MessageEvent,
+  frame: RefObject<HTMLIFrameElement | null>,
   setError: (error: string) => void,
   setHeight: (updater: (current: number | null) => number | null) => void,
-  setLoaded: (loaded: boolean) => void) {
+  setLoaded: (loaded: boolean) => void,
+) {
   /* Sandboxed frames run on an opaque origin, which postMessage serializes
      as the string "null". The exact-window source check is still required:
      origin alone cannot distinguish two sandboxed figures. */
   if (event.origin !== 'null' || event.source !== frame.current?.contentWindow) return;
   const data = event.data as SandboxFrameMessage;
   if (data?.type === 'socrates-viz-math') {
-    if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
+    if (
+      !Number.isSafeInteger(data.id) ||
+      typeof data.source !== 'string' ||
+      data.source.length > 8_000
+    )
+      return;
     const html = labelMathHtml(data.source, 'mathml');
     frame.current?.contentWindow?.postMessage(
       { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
@@ -455,49 +586,77 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
     () => sandboxDocument(source, spec.template, spec.title || '', dark),
     [source, spec.template, spec.title, dark],
   );
-  useLayoutEffect(() => { setHeight(null); }, [doc]);
+  useLayoutEffect(() => {
+    setHeight(null);
+  }, [doc]);
   useLayoutEffect(() => {
     setLoaded(false);
     setError('');
     if (parked) return;
-    const onMessage = (event: MessageEvent) => handleSandboxMessage(event, frame, setError, setHeight, setLoaded);
+    const onMessage = (event: MessageEvent) =>
+      handleSandboxMessage(event, frame, setError, setHeight, setLoaded);
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [doc, frame, parked]);
-  const repair = () => dispatchPrompt(t({
-    en: `The visualization "${spec.title || spec.template}" (${spec.template}) could not be displayed. Regenerate it with a complete, self-contained payload.`,
-    zh: `可视化「${spec.title || spec.template}」（${spec.template}）无法显示。请用完整、自包含的数据重新生成它。`,
-  }));
+  const repair = () =>
+    dispatchPrompt(
+      t({
+        en: `The visualization "${spec.title || spec.template}" (${spec.template}) could not be displayed. Regenerate it with a complete, self-contained payload.`,
+        zh: `可视化「${spec.title || spec.template}」（${spec.template}）无法显示。请用完整、自包含的数据重新生成它。`,
+      }),
+    );
   if (!doc) {
-    return <>
-      <Text size="sm" c="dimmed">{t({ en: 'This embedded figure could not be displayed safely.', zh: '该嵌入图形无法安全显示。' })}</Text>
-      <Button size="compact-xs" variant="subtle" onClick={repair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </Button>
-    </>;
+    return (
+      <>
+        <Text size="sm" c="dimmed">
+          {t({
+            en: 'This embedded figure could not be displayed safely.',
+            zh: '该嵌入图形无法安全显示。',
+          })}
+        </Text>
+        <Button size="compact-xs" variant="subtle" onClick={repair}>
+          {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+        </Button>
+      </>
+    );
   }
   const pending = parked || !loaded;
-  return <>
-    <div className={styles.chartViewport} aria-busy={pending && !error || undefined}>
-      <iframe ref={frame} className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
-        sandbox="allow-scripts" title={spec.title || spec.template}
-        srcDoc={parked ? undefined : doc} onLoad={isSvg && !parked ? () => setLoaded(true) : undefined}
-        data-render-pending={pending || undefined} aria-hidden={pending || undefined}
-        tabIndex={pending ? -1 : undefined}
-        style={height && !isSvg ? { height } : undefined} />
-      {pending && !error && <FigureStatus className={styles.chartStageStatus}>
-        {t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}
-      </FigureStatus>}
-    </div>
-    {error && <Group gap={6}>
-      <Text size="xs" c="dimmed">
-        {t({ en: `This simulation reported an error: ${error}`, zh: `该交互模拟报告了一个错误：${error}` })}
-      </Text>
-      <Button size="compact-xs" variant="subtle" onClick={repair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </Button>
-    </Group>}
-  </>;
+  return (
+    <>
+      <div className={styles.chartViewport} aria-busy={(pending && !error) || undefined}>
+        <iframe
+          ref={frame}
+          className={isSvg ? styles.surfaceFrame : styles.surfaceFrameTall}
+          sandbox="allow-scripts"
+          title={spec.title || spec.template}
+          srcDoc={parked ? undefined : doc}
+          onLoad={isSvg && !parked ? () => setLoaded(true) : undefined}
+          data-render-pending={pending || undefined}
+          aria-hidden={pending || undefined}
+          tabIndex={pending ? -1 : undefined}
+          style={height && !isSvg ? { height } : undefined}
+        />
+        {pending && !error && (
+          <FigureStatus className={styles.chartStageStatus}>
+            {t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}
+          </FigureStatus>
+        )}
+      </div>
+      {error && (
+        <Group gap={6}>
+          <Text size="xs" c="dimmed">
+            {t({
+              en: `This simulation reported an error: ${error}`,
+              zh: `该交互模拟报告了一个错误：${error}`,
+            })}
+          </Text>
+          <Button size="compact-xs" variant="subtle" onClick={repair}>
+            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+          </Button>
+        </Group>
+      )}
+    </>
+  );
 }
 
 /* ── Geometry ────────────────────────────────────────────────────────── */
@@ -510,7 +669,13 @@ function pointOf(value: unknown): [number, number] | null {
 }
 
 type GeometryPoint = [number, number];
-type GeometryLabel = { key: string; x: number; y: number; text: string; anchor: 'start' | 'middle' };
+type GeometryLabel = {
+  key: string;
+  x: number;
+  y: number;
+  text: string;
+  anchor: 'start' | 'middle';
+};
 
 function shapeExtentPoints(shape: VizShape): GeometryPoint[] {
   const points: GeometryPoint[] = [];
@@ -549,45 +714,78 @@ function geometryBounds(points: readonly GeometryPoint[]) {
 
 type GeometryLabeler = (x: number, y: number, text: unknown, anchor?: 'start' | 'middle') => void;
 
-function renderGeometryShape(shape: VizShape, key: string, label: GeometryLabeler,
-  dotRadius: number, labelOffset: number) {
+function renderGeometryShape(
+  shape: VizShape,
+  key: string,
+  label: GeometryLabeler,
+  dotRadius: number,
+  labelOffset: number,
+) {
   if (shape.type === 'circle') {
     const center = pointOf(shape.center);
     const radius = Number(shape.radius);
     if (!center || !Number.isFinite(radius) || radius <= 0) return null;
-    return <circle key={key} cx={center[0]} cy={center[1]} r={radius}
-      className={styles.surfaceGeometryStroke} />;
+    return (
+      <circle
+        key={key}
+        cx={center[0]}
+        cy={center[1]}
+        r={radius}
+        className={styles.surfaceGeometryStroke}
+      />
+    );
   }
   if (shape.type === 'segment') {
     const from = pointOf(shape.from);
     const to = pointOf(shape.to);
     if (!from || !to) return null;
     label((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, shape.label, 'middle');
-    return <line key={key} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]}
-      className={styles.surfaceGeometryStroke} />;
+    return (
+      <line
+        key={key}
+        x1={from[0]}
+        y1={from[1]}
+        x2={to[0]}
+        y2={to[1]}
+        className={styles.surfaceGeometryStroke}
+      />
+    );
   }
   if (shape.type === 'polygon') {
     const list = (Array.isArray(shape.points) ? shape.points : [])
-      .map(pointOf).filter((point): point is GeometryPoint => Boolean(point));
+      .map(pointOf)
+      .filter((point): point is GeometryPoint => Boolean(point));
     if (list.length < 3) return null;
-    return <polygon key={key} points={list.map((point) => point.join(',')).join(' ')}
-      className={styles.surfaceGeometryShape} />;
+    return (
+      <polygon
+        key={key}
+        points={list.map((point) => point.join(',')).join(' ')}
+        className={styles.surfaceGeometryShape}
+      />
+    );
   }
   if (shape.type === 'point') {
     const at = pointOf(shape.at);
     if (!at) return null;
     label(at[0] + labelOffset, at[1] + labelOffset * 0.4, shape.label);
-    return <circle key={key} cx={at[0]} cy={at[1]} r={dotRadius}
-      className={styles.surfaceGeometryDot} />;
+    return (
+      <circle key={key} cx={at[0]} cy={at[1]} r={dotRadius} className={styles.surfaceGeometryDot} />
+    );
   }
   return null;
 }
 
 function geometryAxes(left: number, right: number, bottom: number, top: number) {
-  return <>
-    {bottom <= 0 && top >= 0 && <line x1={left} y1={0} x2={right} y2={0} className={styles.surfaceGeometryAxis} />}
-    {left <= 0 && right >= 0 && <line x1={0} y1={bottom} x2={0} y2={top} className={styles.surfaceGeometryAxis} />}
-  </>;
+  return (
+    <>
+      {bottom <= 0 && top >= 0 && (
+        <line x1={left} y1={0} x2={right} y2={0} className={styles.surfaceGeometryAxis} />
+      )}
+      {left <= 0 && right >= 0 && (
+        <line x1={0} y1={bottom} x2={0} y2={top} className={styles.surfaceGeometryAxis} />
+      )}
+    </>
+  );
 }
 
 function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
@@ -601,7 +799,11 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
   const shapes = (Array.isArray(spec.payload.shapes) ? spec.payload.shapes : []) as VizShape[];
   const points = geometryPoints(shapes);
   if (!points.length) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This figure has no shapes to draw.', zh: '该图形没有可绘制的元素。' })}</Text>;
+    return (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'This figure has no shapes to draw.', zh: '该图形没有可绘制的元素。' })}
+      </Text>
+    );
   }
   const { minX, maxX, minY, maxY, pad, width, height } = geometryBounds(points);
   /* Data space has y up; SVG has y down. The viewBox flips it once. */
@@ -618,21 +820,43 @@ function Geometry({ spec }: Readonly<{ spec: VizSpec }>) {
   };
   const shapeKeys = stableContentKeys(shapes, 'geometry-shape');
   const shapesRendered = shapes.map((shape, index) =>
-    renderGeometryShape(shape, shapeKeys[index], label, dotRadius, labelOffset));
+    renderGeometryShape(shape, shapeKeys[index], label, dotRadius, labelOffset),
+  );
   /* The legacy renderer drew the coordinate axes through the origin when it
     fell inside the plot; the frame keeps the shape labels readable as
     coordinates instead of an abstract scatter. */
   const axes = geometryAxes(minX - pad, maxX + pad, minY - pad, maxY + pad);
-  const accessibleName = spec.accessibilitySummary || spec.title || t({ en: 'Geometry figure', zh: '几何图形' });
+  const accessibleName =
+    spec.accessibilitySummary || spec.title || t({ en: 'Geometry figure', zh: '几何图形' });
   const labelKeys = stableContentKeys(labels, 'geometry-label');
-  return <div ref={host} className={styles.surfaceGeometry}>
-    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={accessibleName}>
-      <title>{accessibleName}</title>
-      <g transform="scale(1,-1)">{axes}{shapesRendered}</g>
-      {labels.map((item, index) => <text key={labelKeys[index]} x={item.x} y={-item.y} textAnchor={item.anchor}
-        fontSize={fontSize} className={styles.surfaceGeometryLabel}>{item.text}</text>)}
-    </svg>
-  </div>;
+  return (
+    <div ref={host} className={styles.surfaceGeometry}>
+      <svg
+        viewBox={viewBox}
+        preserveAspectRatio="xMidYMid meet"
+        role="img"
+        aria-label={accessibleName}
+      >
+        <title>{accessibleName}</title>
+        <g transform="scale(1,-1)">
+          {axes}
+          {shapesRendered}
+        </g>
+        {labels.map((item, index) => (
+          <text
+            key={labelKeys[index]}
+            x={item.x}
+            y={-item.y}
+            textAnchor={item.anchor}
+            fontSize={fontSize}
+            className={styles.surfaceGeometryLabel}
+          >
+            {item.text}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
 }
 
 /* ── Entry ───────────────────────────────────────────────────────────── */
@@ -641,7 +865,13 @@ function downloadFigure(blob: Blob, title: string, extension: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = (title.replace(/[\\/:*?"<>|]/g, '-').trim().slice(0, 96) || 'figure') + '.' + extension;
+  link.download =
+    (title
+      .replace(/[\\/:*?"<>|]/g, '-')
+      .trim()
+      .slice(0, 96) || 'figure') +
+    '.' +
+    extension;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
@@ -654,7 +884,13 @@ function csvCell(value: string) {
 }
 
 const INLINE_EXPORT_PROPS = [
-  'fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'fill-opacity', 'font-size', 'font-weight',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-dasharray',
+  'fill-opacity',
+  'font-size',
+  'font-weight',
 ] as const;
 
 function inlineSvgExportStyles(svg: SVGSVGElement, copy: SVGSVGElement) {
@@ -678,26 +914,36 @@ function exportSvgFigure(content: HTMLElement, kind: VisualizationRendererKind, 
   for (const overlay of copy.querySelectorAll('foreignObject[data-viz-math]')) {
     const source = overlay.previousElementSibling;
     if (source?.localName === 'text') {
-      (source as SVGTextElement).style.opacity = overlay.getAttribute('data-viz-source-opacity') ?? '';
+      (source as SVGTextElement).style.opacity =
+        overlay.getAttribute('data-viz-source-opacity') ?? '';
     }
     overlay.remove();
   }
   copy.setAttribute('color', getComputedStyle(svg).color);
   if (kind !== 'echarts' && kind !== 'mermaid') inlineSvgExportStyles(svg, copy);
-  downloadFigure(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }), name, 'svg');
+  downloadFigure(
+    new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }),
+    name,
+    'svg',
+  );
   return true;
 }
 
 function exportCanvasFigure(content: HTMLElement, name: string, onFailure: () => void) {
   const canvas = content.querySelector('canvas');
-  if (!canvas) { onFailure(); return; }
+  if (!canvas) {
+    onFailure();
+    return;
+  }
   try {
     canvas.dispatchEvent(new Event('socrates-capture-figure'));
     canvas.toBlob((blob) => {
       if (blob) downloadFigure(blob, name, 'png');
       else onFailure();
     });
-  } catch { onFailure(); }
+  } catch {
+    onFailure();
+  }
 }
 
 type VisualizationBodyOptions = Readonly<{
@@ -710,7 +956,12 @@ type VisualizationBodyOptions = Readonly<{
 }>;
 
 function visualizationBody({
-  kind, spec, inDialog, chartHeight, onFailure, engineFallback,
+  kind,
+  spec,
+  inDialog,
+  chartHeight,
+  onFailure,
+  engineFallback,
 }: VisualizationBodyOptions): ReactNode {
   if (kind === 'echarts') {
     return <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={onFailure} />;
@@ -718,15 +969,45 @@ function visualizationBody({
   if (kind === 'mermaid') return <Diagram spec={spec} />;
   if (kind === 'extension') return <SandboxedArt spec={spec} />;
   if (spec.template === 'geometry') return <Geometry spec={spec} />;
-  if (kind === 'plotly') return <Suspense fallback={engineFallback}><PlotlyChart spec={spec} /></Suspense>;
-  if (kind === 'three') return <Suspense fallback={engineFallback}><ThreeScene spec={spec} /></Suspense>;
-  if (kind === 'geogebra') return <Suspense fallback={engineFallback}><GeoConstruction spec={spec} /></Suspense>;
-  if (kind === 'tldraw') return <Suspense fallback={engineFallback}><Whiteboard spec={spec} /></Suspense>;
-  if (kind === 'semantic') return <Suspense fallback={engineFallback}><SemanticFigure spec={spec} /></Suspense>;
+  if (kind === 'plotly')
+    return (
+      <Suspense fallback={engineFallback}>
+        <PlotlyChart spec={spec} />
+      </Suspense>
+    );
+  if (kind === 'three')
+    return (
+      <Suspense fallback={engineFallback}>
+        <ThreeScene spec={spec} />
+      </Suspense>
+    );
+  if (kind === 'geogebra')
+    return (
+      <Suspense fallback={engineFallback}>
+        <GeoConstruction spec={spec} />
+      </Suspense>
+    );
+  if (kind === 'tldraw')
+    return (
+      <Suspense fallback={engineFallback}>
+        <Whiteboard spec={spec} />
+      </Suspense>
+    );
+  if (kind === 'semantic')
+    return (
+      <Suspense fallback={engineFallback}>
+        <SemanticFigure spec={spec} />
+      </Suspense>
+    );
   return null;
 }
 
-function FigureFailure({ exportFailed, chartFailed, onReset, onRepair }: Readonly<{
+function FigureFailure({
+  exportFailed,
+  chartFailed,
+  onReset,
+  onRepair,
+}: Readonly<{
   exportFailed: boolean;
   chartFailed: boolean;
   onReset: () => void;
@@ -734,20 +1015,28 @@ function FigureFailure({ exportFailed, chartFailed, onReset, onRepair }: Readonl
 }>) {
   const t = useLanguage();
   if (chartFailed) {
-    return <output className={styles.figureStatusRow}>
-      <Text component="span" size="xs" c="dimmed">{t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}</Text>
-      <Button size="compact-xs" variant="subtle" onClick={onReset}>
-        {t({ en: 'Retry', zh: '重试' })}
-      </Button>
-      <Button size="compact-xs" variant="subtle" onClick={onRepair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </Button>
-    </output>;
+    return (
+      <output className={styles.figureStatusRow}>
+        <Text component="span" size="xs" c="dimmed">
+          {t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}
+        </Text>
+        <Button size="compact-xs" variant="subtle" onClick={onReset}>
+          {t({ en: 'Retry', zh: '重试' })}
+        </Button>
+        <Button size="compact-xs" variant="subtle" onClick={onRepair}>
+          {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+        </Button>
+      </output>
+    );
   }
   if (exportFailed) {
-    return <output className={styles.figureStatus}>
-      <Text component="span" size="xs" c="dimmed">{t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}</Text>
-    </output>;
+    return (
+      <output className={styles.figureStatus}>
+        <Text component="span" size="xs" c="dimmed">
+          {t({ en: 'The figure is not ready to download.', zh: '图形尚未就绪，暂时无法下载。' })}
+        </Text>
+      </output>
+    );
   }
   return null;
 }
@@ -758,26 +1047,73 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
   const rows = data.rows.slice(0, 100);
   const rowKeys = stableContentKeys(rows, 'row');
   const label = t({ en: 'Figure data', zh: '图形数据' });
-  return <div className={styles.figureData}>
-    <div className={styles.surfaceTableWrap} role="region" tabIndex={0} aria-label={label}>
-      <Table className={styles.surfaceTable} aria-label={label}>
-        <Table.Thead><Table.Tr>{data.headings.map((label, index) =>
-          <Table.Th key={headingKeys[index]} scope="col"><RichText inline text={label} /></Table.Th>)}</Table.Tr></Table.Thead>
-        <Table.Tbody>{rows.map((row, index) => {
-          const cellKeys = stableContentKeys(row, 'cell');
-          return <Table.Tr key={rowKeys[index]}>
-            {row.map((cell, column) => <Table.Td key={cellKeys[column]}><RichText inline text={cell || '–'} /></Table.Td>)}
-          </Table.Tr>;
-        })}</Table.Tbody>
-      </Table>
+  return (
+    <div className={styles.figureData}>
+      <div className={styles.surfaceTableWrap} role="region" tabIndex={0} aria-label={label}>
+        <Table className={styles.surfaceTable} aria-label={label}>
+          <Table.Thead>
+            <Table.Tr>
+              {data.headings.map((label, index) => (
+                <Table.Th key={headingKeys[index]} scope="col">
+                  <RichText inline text={label} />
+                </Table.Th>
+              ))}
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {rows.map((row, index) => {
+              const cellKeys = stableContentKeys(row, 'cell');
+              return (
+                <Table.Tr key={rowKeys[index]}>
+                  {row.map((cell, column) => (
+                    <Table.Td key={cellKeys[column]}>
+                      <RichText inline text={cell || '–'} />
+                    </Table.Td>
+                  ))}
+                </Table.Tr>
+              );
+            })}
+          </Table.Tbody>
+        </Table>
+      </div>
+      <Text size="sm" c="dimmed">
+        {data.rows.length > rows.length
+          ? t({
+              en: `First ${rows.length} of ${data.rows.length} rows`,
+              zh: `前 ${rows.length} 行，共 ${data.rows.length} 行`,
+            })
+          : t({
+              en: `${rows.length} row${rows.length === 1 ? '' : 's'}`,
+              zh: `共 ${rows.length} 行`,
+            })}
+      </Text>
     </div>
-    <Text size="sm" c="dimmed">{data.rows.length > rows.length
-        ? t({ en: `First ${rows.length} of ${data.rows.length} rows`, zh: `前 ${rows.length} 行，共 ${data.rows.length} 行` })
-        : t({ en: `${rows.length} row${rows.length === 1 ? '' : 's'}`, zh: `共 ${rows.length} 行` })}</Text>
-  </div>;
+  );
 }
 
-export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Readonly<Props>) {
+// Incomplete tool arguments may only paint through the inert SVG renderer.
+// Committed nodes and historical documents share the validated card path.
+export default function Visualization({
+  streaming,
+  ...props
+}: Readonly<Props & { streaming?: boolean }>) {
+  if (streaming) {
+    const source = props.payload.source;
+    if (props.template !== 'svg_illustration' || typeof source !== 'string') return null;
+    return <LiveFigure source={source} streaming />;
+  }
+  return <VisualizationCard {...props} />;
+}
+
+function VisualizationCard({
+  template,
+  title,
+  payload,
+  caption,
+  accessibilitySummary,
+  showTitle,
+  chartHeight,
+}: Readonly<Props>) {
   const t = useLanguage();
   const workspace = useContext(InteractiveDialogContext);
   const stage = useRef<HTMLDivElement>(null);
@@ -793,29 +1129,55 @@ export default function Visualization({ template, title, payload, caption, acces
   }, []);
   const spec = useMemo(() => {
     const normalized = normalizeVisualizationSpec({
-      version: 1, template, title, payload, caption, accessibilitySummary,
+      version: 1,
+      template,
+      title,
+      payload,
+      caption,
+      accessibilitySummary,
     });
     return asVisualizationSpec(normalized.spec);
   }, [template, title, payload, caption, accessibilitySummary]);
-  const data = useMemo(() => showData && spec ? figureData(spec, {
-    category: t({ en: 'Category', zh: '类别' }),
-    value: t({ en: 'Value', zh: '数值' }),
-    series: t({ en: 'Series', zh: '数据系列' }),
-  }) : null, [showData, spec, t]);
+  const data = useMemo(
+    () =>
+      showData && spec
+        ? figureData(spec, {
+            category: t({ en: 'Category', zh: '类别' }),
+            value: t({ en: 'Value', zh: '数值' }),
+            series: t({ en: 'Series', zh: '数据系列' }),
+          })
+        : null,
+    [showData, spec, t],
+  );
 
   if (!spec) {
-    return <Text size="sm" c="dimmed">{t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}</Text>;
+    return (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'This figure could not be read.', zh: '该图形无法解析。' })}
+      </Text>
+    );
   }
   const kind = visualizationRendererKind(spec.template);
-  const engineFallback = <FigureStatus>{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</FigureStatus>;
+  const engineFallback = (
+    <FigureStatus>{t({ en: 'Rendering figure…', zh: '正在渲染图形…' })}</FigureStatus>
+  );
   const canShowData = hasChartData(spec) || Boolean(spec.payload.items?.length);
-  const canExport = kind === 'echarts' || kind === 'mermaid' || kind === 'three' || kind === 'geogebra' || spec.template === 'geometry';
+  const canExport =
+    kind === 'echarts' ||
+    kind === 'mermaid' ||
+    kind === 'three' ||
+    kind === 'geogebra' ||
+    spec.template === 'geometry';
   const useActions = kind !== 'extension' && kind !== 'tldraw';
-  const body = (inDialog = false) => visualizationBody({
-    kind, spec, inDialog, chartHeight,
-    onFailure: inDialog ? undefined : handleFailure,
-    engineFallback,
-  });
+  const body = (inDialog = false) =>
+    visualizationBody({
+      kind,
+      spec,
+      inDialog,
+      chartHeight,
+      onFailure: inDialog ? undefined : handleFailure,
+      engineFallback,
+    });
   const name = spec.title || t({ en: 'Figure', zh: '图形' });
   const exportImage = () => {
     const content = stage.current;
@@ -824,55 +1186,121 @@ export default function Visualization({ template, title, payload, caption, acces
     if (exportSvgFigure(content, kind, name)) return;
     exportCanvasFigure(content, name, () => setExportFailed(true));
   };
-  const reset = () => { setShowData(false); setRevision((value) => value + 1); setExportFailed(false); setChartFailed(false); };
-  const repair = () => dispatchPrompt(t({
-    en: `The Visualization card "${spec.title || spec.template}" (${spec.template}) failed to render. Regenerate it with valid, complete data for that template.`,
-    zh: `可视化卡片「${spec.title || spec.template}」（${spec.template}）渲染失败。请用该模板所需的完整有效数据重新生成。`,
-  }));
+  const reset = () => {
+    setShowData(false);
+    setRevision((value) => value + 1);
+    setExportFailed(false);
+    setChartFailed(false);
+  };
+  const repair = () =>
+    dispatchPrompt(
+      t({
+        en: `The Visualization card "${spec.title || spec.template}" (${spec.template}) failed to render. Regenerate it with valid, complete data for that template.`,
+        zh: `可视化卡片「${spec.title || spec.template}」（${spec.template}）渲染失败。请用该模板所需的完整有效数据重新生成。`,
+      }),
+    );
   const cardTitle = showTitle || spec.title !== title ? spec.title : undefined;
-  const captionContent = spec.caption && spec.caption !== name ? <RichText text={spec.caption} /> : undefined;
+  const captionContent =
+    spec.caption && spec.caption !== name ? <RichText text={spec.caption} /> : undefined;
   const source = spec.payload.source;
-  if (spec.template === 'svg_illustration' && isStaticDrawing(source)
-    && standaloneSvgSource(source) && extensionIsSafe(source, false)) {
-    return <Suspense fallback={engineFallback}>
-      <LiveFigure source={source} title={name} description={spec.accessibilitySummary} caption={captionContent} />
-    </Suspense>;
+  if (
+    spec.template === 'svg_illustration' &&
+    isStaticDrawing(source) &&
+    standaloneSvgSource(source) &&
+    extensionIsSafe(source, false)
+  ) {
+    return (
+      <Suspense fallback={engineFallback}>
+        <LiveFigure
+          source={source}
+          title={name}
+          description={accessibilitySummary?.trim() || name}
+          caption={captionContent}
+        />
+      </Suspense>
+    );
   }
   const table = showData && data ? <FigureDataSection data={data} /> : null;
   const showActions = useActions || spec.template === 'svg_illustration';
   const downloadCsv = () => {
     if (!data) return;
-    const content = [data.headings, ...data.rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const content = [data.headings, ...data.rows]
+      .map((row) => row.map(csvCell).join(','))
+      .join('\r\n');
     downloadFigure(new Blob(['\ufeff', content], { type: 'text/csv;charset=utf-8' }), name, 'csv');
   };
-  return <FigureCard stageRef={stageRef} title={cardTitle} label={name} caption={captionContent}
-    actions={showActions && <>
-      {canShowData && <Menu.Item leftSection={<DataIcon size={16} aria-hidden />} onClick={() => setShowData(!showData)}>
-        {table ? t({ en: 'Show chart', zh: '查看图表' }) : t({ en: 'Data', zh: '查看数据' })}
-      </Menu.Item>}
-      {table && <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={downloadCsv}>
-        {t({ en: 'Download CSV', zh: '下载 CSV' })}
-      </Menu.Item>}
-      {useActions && <Menu.Item leftSection={<ReloadIcon size={16} aria-hidden />} onClick={reset}>
-        {t({ en: 'Reset figure', zh: '重置图形' })}
-      </Menu.Item>}
-      {canExport && <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={exportImage}>
-        {t({ en: 'Download figure', zh: '下载图形' })}
-      </Menu.Item>}
-      {!workspace && <Menu.Item leftSection={<ExpandIcon size={16} aria-hidden />} onClick={() => setExpanded(true)}>
-        {t({ en: 'Expand figure', zh: '放大图形' })}
-      </Menu.Item>}
-    </>}>
-    {/* Keep the plot mounted at its measured size so data inspection preserves zoom and selection. */}
-    <div className={styles.figureViews}>
-      <div ref={stage} inert={Boolean(table)}><Fragment key={revision}>{body()}</Fragment></div>
-      {table}
-    </div>
-    <Modal opened={expanded} onClose={() => setExpanded(false)} returnFocus={false}
-      onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })} size="min(88rem, 96vw)" title={<RichText inline text={name} />}
-      xOffset="0.5rem" padding="sm" closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
-      <div className={styles.figureExpanded}>{body(true)}</div>
-    </Modal>
-    <FigureFailure exportFailed={exportFailed} chartFailed={chartFailed} onReset={reset} onRepair={repair} />
-  </FigureCard>;
+  return (
+    <FigureCard
+      stageRef={stageRef}
+      title={cardTitle}
+      label={name}
+      caption={captionContent}
+      actions={
+        showActions && (
+          <>
+            {canShowData && (
+              <Menu.Item
+                leftSection={<DataIcon size={16} aria-hidden />}
+                onClick={() => setShowData(!showData)}
+              >
+                {table
+                  ? t({ en: 'Show chart', zh: '查看图表' })
+                  : t({ en: 'Data', zh: '查看数据' })}
+              </Menu.Item>
+            )}
+            {table && (
+              <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={downloadCsv}>
+                {t({ en: 'Download CSV', zh: '下载 CSV' })}
+              </Menu.Item>
+            )}
+            {useActions && (
+              <Menu.Item leftSection={<ReloadIcon size={16} aria-hidden />} onClick={reset}>
+                {t({ en: 'Reset figure', zh: '重置图形' })}
+              </Menu.Item>
+            )}
+            {canExport && (
+              <Menu.Item leftSection={<DownloadIcon size={16} aria-hidden />} onClick={exportImage}>
+                {t({ en: 'Download figure', zh: '下载图形' })}
+              </Menu.Item>
+            )}
+            {!workspace && (
+              <Menu.Item
+                leftSection={<ExpandIcon size={16} aria-hidden />}
+                onClick={() => setExpanded(true)}
+              >
+                {t({ en: 'Expand figure', zh: '放大图形' })}
+              </Menu.Item>
+            )}
+          </>
+        )
+      }
+    >
+      {/* Keep the plot mounted at its measured size so data inspection preserves zoom and selection. */}
+      <div className={styles.figureViews}>
+        <div ref={stage} inert={Boolean(table)}>
+          <Fragment key={revision}>{body()}</Fragment>
+        </div>
+        {table}
+      </div>
+      <Modal
+        opened={expanded}
+        onClose={() => setExpanded(false)}
+        returnFocus={false}
+        onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })}
+        size="min(88rem, 96vw)"
+        title={<RichText inline text={name} />}
+        xOffset="0.5rem"
+        padding="sm"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+      >
+        <div className={styles.figureExpanded}>{body(true)}</div>
+      </Modal>
+      <FigureFailure
+        exportFailed={exportFailed}
+        chartFailed={chartFailed}
+        onReset={reset}
+        onRepair={repair}
+      />
+    </FigureCard>
+  );
 }

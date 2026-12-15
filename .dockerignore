@@ -24,8 +24,8 @@ scripts/backup-secrets.sh
 server/dist
 server/dist.previous
 server/.dist-next.*
-frontend/dist
-frontend/dist-*
+frontend-next/build
+frontend-next/build-*
 site/dist
 desktop/dist
 desktop/dist-*
@@ -41,7 +41,6 @@ mobile/ios
 **/coverage
 **/.nyc_output
 mobile/e2e-artifacts
-frontend/.tmp-repro
 graphify-out
 .qoder-*
 .vite-dev.log
@@ -65,10 +64,10 @@ graphify-out
 
 # ── Not needed by the API image ──
 # The SPA and the marketing site are served by nginx from their own web roots.
-# frontend/ is excluded wholesale rather than selectively: app.ts only touches
-# frontend/dist as a local-dev fallback, and that path is not used in a
-# container deployment.
-frontend
+# frontend-next/ is excluded wholesale rather than selectively: app.ts only
+# touches frontend-next/build/client as a local-dev fallback, and that path is
+# not used in a container deployment.
+frontend-next
 site
 mobile
 desktop

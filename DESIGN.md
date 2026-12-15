@@ -1,10 +1,9 @@
 # Socrates design system — production Web
 
-**Scope:** `frontend-next/` (React Router, Mantine, Apps SDK UI, assistant-ui).
-The previous Vite SPA is a fallback; its historical contract is [DESIGN.legacy.md](DESIGN.legacy.md).
+**Scope:** `frontend-next/` (React Router, Mantine, Apps SDK UI, assistant-ui) — the only
+production web tree. The legacy Vite `frontend/` tree has been deleted; its historical
+contract is [DESIGN.legacy.md](DESIGN.legacy.md) and is not a current reference.
 The Android client owns its native design. Do not transplant Web CSS into either client.
-The current Vercel build still targets the legacy tree; upgrading its deployment is a separate
-release task, not permission to edit the legacy UI when implementing production features.
 
 ## Sources and authority
 

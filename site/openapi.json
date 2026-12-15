@@ -3946,8 +3946,17 @@
           "files"
         ],
         "operationId": "replaceFileContent",
-        "summary": "Replace the contents of a file owned by the signed-in user",
-        "description": "Keeps the file ID and optionally renames it in the same save.",
+        "summary": "Replace a file's bytes in place, optionally renaming it",
+        "description": "Multipart save used by studio Office editors. The replacement goes\nthrough the same MIME verification, size limit, quota accounting and\nsha256 lifecycle as an upload; the file id remains stable.\n\nBrowser cookie callers must send `X-CSRF-Token` with the same value as\nthe readable CSRF cookie. Mobile bearer credentials do not use the\nbrowser CSRF pair.\n",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3961,11 +3970,11 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Up to 25 MiB"
+                    "description": "Replacement bytes, max 25 MB."
                   },
                   "name": {
                     "type": "string",
-                    "description": "Optional new filename"
+                    "description": "Optional new display/storage name."
                   }
                 }
               }
@@ -3974,7 +3983,7 @@
         },
         "responses": {
           "200": {
-            "description": "Updated metadata",
+            "description": "Updated file metadata",
             "content": {
               "application/json": {
                 "schema": {
@@ -3988,6 +3997,16 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "CSRF cookie/header pair missing or mismatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -4003,56 +4022,7 @@
             }
           },
           "429": {
-            "description": "Upload rate limit exceeded"
-          }
-        }
-      }
-    },
-    "/api/fonts/proxy": {
-      "get": {
-        "tags": [
-          "files"
-        ],
-        "operationId": "getOfficeFont",
-        "summary": "Serve an Office editor font from the supported font catalog",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "url",
-            "required": true,
-            "description": "HTTPS Google Fonts catalog URL on jsDelivr for a TTF or OTF file.",
-            "schema": {
-              "type": "string",
-              "format": "uri"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Font bytes",
-            "content": {
-              "font/ttf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              },
-              "font/otf": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "502": {
-            "description": "Font download failed",
+            "description": "Upload rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {
@@ -4150,72 +4120,67 @@
         }
       }
     },
-    "/api/studio/resolve/{documentId}": {
+    "/api/fonts/proxy": {
       "get": {
         "tags": [
-          "artifacts"
+          "files"
         ],
-        "operationId": "resolveStudioDocument",
-        "summary": "Resolve an artifact or uploaded file owned by the signed-in user",
-        "description": "If the ID matches both, the artifact is returned.",
+        "operationId": "proxyEditorFont",
+        "summary": "Fetch and cache a pinned office-editor font",
+        "description": "Closed proxy for `https://cdn.jsdelivr.net/gh/google/fonts@...` `.ttf`\nand `.otf` URLs used by the office editor font catalog. The server\ncaches each font on disk and the response is immutable; clients still\nverify the bytes against the catalog hash.\n",
         "parameters": [
           {
-            "in": "path",
-            "name": "documentId",
+            "in": "query",
+            "name": "url",
             "required": true,
+            "description": "Absolute pinned jsDelivr font URL.",
             "schema": {
               "type": "string",
-              "format": "uuid"
+              "format": "uri"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "The matching artifact or file metadata",
-            "content": {
-              "application/json": {
+            "description": "Font bytes",
+            "headers": {
+              "Cache-Control": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "type": "object",
-                      "required": [
-                        "kind",
-                        "artifact"
-                      ],
-                      "properties": {
-                        "kind": {
-                          "const": "artifact"
-                        },
-                        "artifact": {
-                          "$ref": "#/components/schemas/Artifact"
-                        }
-                      }
-                    },
-                    {
-                      "type": "object",
-                      "required": [
-                        "kind",
-                        "file"
-                      ],
-                      "properties": {
-                        "kind": {
-                          "const": "file"
-                        },
-                        "file": {
-                          "$ref": "#/components/schemas/FileRef"
-                        }
-                      }
-                    }
-                  ]
+                  "type": "string"
+                },
+                "description": "Always `public, max-age=31536000, immutable`."
+              }
+            },
+            "content": {
+              "font/ttf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "font/otf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+          "502": {
+            "description": "Upstream font download failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -4252,14 +4217,7 @@
                 "properties": {
                   "type": {
                     "type": "string",
-                    "enum": [
-                      "html",
-                      "react",
-                      "svg",
-                      "mermaid",
-                      "code",
-                      "markdown"
-                    ]
+                    "description": "Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing."
                   },
                   "title": {
                     "type": "string",
@@ -4394,6 +4352,81 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/studio/resolve/{id}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "artifacts"
+        ],
+        "operationId": "resolveStudioDocument",
+        "summary": "Resolve a studio document id to an artifact or library file",
+        "description": "Studio documents can be JSON artifacts or real Office files. The\nserver resolves both families in one request; artifacts win on an id\ncollision, matching the studio client fallback order.\n",
+        "responses": {
+          "200": {
+            "description": "Resolved studio document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "artifact"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "artifact"
+                          ]
+                        },
+                        "artifact": {
+                          "$ref": "#/components/schemas/Artifact"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "file"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "file"
+                          ]
+                        },
+                        "file": {
+                          "$ref": "#/components/schemas/FileRef"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -9343,12 +9376,13 @@
       "csrfHeader": {
         "type": "apiKey",
         "in": "header",
-        "name": "X-CSRF-Token"
+        "name": "X-CSRF-Token",
+        "description": "Must match the readable CSRF cookie (`csrf` or `__Host-socrates-csrf`) on cookie-authenticated writes."
       },
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "Socrates mobile access token (ma.<pair>.<secret>)"
+        "bearerFormat": "Socrates bearer credential (ma.* mobile access token, ak_* agent key, or at_* OAuth access token)"
       }
     },
     "parameters": {
@@ -10824,24 +10858,42 @@
               "video",
               "audio",
               "pdf",
+              "docx",
+              "xlsx",
+              "pptx",
+              "doc",
+              "xls",
+              "ppt",
+              "epub",
+              "rtf",
+              "odt",
+              "ods",
+              "odp",
               "text",
               "code",
               "csv",
+              "chart",
               "other"
             ]
           },
           "width": {
-            "type": "integer",
-            "nullable": true,
+            "type": [
+              "integer",
+              "null"
+            ],
             "description": "For images / video"
           },
           "height": {
-            "type": "integer",
-            "nullable": true
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "pages": {
-            "type": "integer",
-            "nullable": true,
+            "type": [
+              "integer",
+              "null"
+            ],
             "description": "For PDFs"
           },
           "sha256": {
@@ -10852,9 +10904,11 @@
             "format": "date-time"
           },
           "thumbnailUrl": {
-            "type": "string",
-            "format": "uri",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
           },
           "url": {
             "type": "string",
@@ -10914,14 +10968,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "html",
-              "react",
-              "svg",
-              "mermaid",
-              "code",
-              "markdown"
-            ]
+            "description": "Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing."
           },
           "title": {
             "type": "string"
@@ -10930,23 +10977,31 @@
             "type": "string"
           },
           "language": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sessionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "messageId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "visibility": {
             "type": "string",
@@ -10957,8 +11012,10 @@
             ]
           },
           "shareToken": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer"

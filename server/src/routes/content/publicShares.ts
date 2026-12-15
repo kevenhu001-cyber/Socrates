@@ -48,13 +48,18 @@ export function sharedCitationEvidence(runtime: unknown, text: string, calls: un
     if (Array.isArray(call.results)) for (const page of call.results) add(page?.url);
     // Older saved search rows printed URLs in the already-shared tool output.
     if (typeof call.output === 'string') {
-      for (const match of call.output.matchAll(/^\s*URL:\s*(https?:\/\/[^\s<>]+)\s*$/gm)) add(match[1]);
+      for (const match of call.output.matchAll(/^\s*URL:\s*(https?:\/\/[^\s<>]+)\s*$/gm))
+        add(match[1]);
     }
   }
   const sources = (evidence.sources ?? []).filter((source) => visible.has(source.url));
-  const citations = (evidence.citations ?? []).filter(({ sourceId }) => sources.some(({ id }) => id === sourceId));
+  const citations = (evidence.citations ?? []).filter(({ sourceId }) =>
+    sources.some(({ id }) => id === sourceId),
+  );
   const claims = evidence.claims.flatMap((claim) => {
-    const citationIds = claim.citationIds.filter((id) => citations.some((citation) => citation.id === id));
+    const citationIds = claim.citationIds.filter((id) =>
+      citations.some((citation) => citation.id === id),
+    );
     return citationIds.length && text.slice(claim.start, claim.end) === claim.quote
       ? [{ ...claim, citationIds }]
       : [];
@@ -64,7 +69,8 @@ export function sharedCitationEvidence(runtime: unknown, text: string, calls: un
   return {
     claims,
     citations: used,
-    sources: sources.filter(({ id }) => used.some(({ sourceId }) => id === sourceId))
+    sources: sources
+      .filter(({ id }) => used.some(({ sourceId }) => id === sourceId))
       .map(({ id, url }) => ({ id, url, title: new URL(url).hostname, snippet: '' })),
   };
 }
