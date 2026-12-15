@@ -3,7 +3,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkMath from 'remark-math';
 import remarkGfm from 'remark-gfm';
-import { mathOptions, mathText } from '../mathText';
+import { mathOptions, mathText } from '../../../lib/mathText';
 /**
  * Typeset math inside renderer-owned SVG labels.
  *
@@ -23,7 +23,7 @@ import katex from 'katex';
    the viz path declares the dependency itself — Vite dedupes the CSS across
    the two async chunks. */
 import 'katex/dist/katex.min.css';
-import { MATH_LABEL_TRIGGER, mathLabelSource } from './latex';
+import { MATH_LABEL_TRIGGER, mathLabelSource } from '../../../lib/latex';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HTML = 'http://www.w3.org/1999/xhtml';

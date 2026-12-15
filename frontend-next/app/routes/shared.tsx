@@ -3,16 +3,11 @@ import { Button, Center, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link, useParams } from 'react-router';
-import ReactMarkdown from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 import { Transcript } from '../features/chat/Transcript';
 import { isVisibleMessage, toThreadMessage, type SessionDetail } from '../features/chat/messages';
 import { useLanguage } from '../lib/language';
 import { isPublicArtifact, loadShared, type PublicArtifact } from '../lib/publicShare';
 import { BrandLoading, BrandMark } from '../ui/BrandMark';
-import chatStyles from '../features/chat/chat.module.css';
 import styles from './public.module.css';
 
 const ExamSheet = lazy(() => import('../features/exam/ExamSheet').then(({ ExamSheet }) => ({ default: ExamSheet })));
@@ -94,15 +89,11 @@ function SharedArtifact({ artifact }: { artifact: PublicArtifact }) {
         ? <iframe className={styles.artifactFrame} title={name} sandbox="allow-scripts"
           srcDoc={`<!doctype html><body style="margin:0;display:grid;place-items:center;min-height:100dvh">${artifact.source}</body>`} />
         : type === 'markdown' || type === 'md'
-          ? <div className={chatStyles.markdown}>
-            <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-              {artifact.source}
-            </ReactMarkdown>
-          </div>
+          ? <Suspense fallback={loading}><RichBlock text={artifact.source} /></Suspense>
           : <pre className={styles.artifactSource} tabIndex={0}><code>{artifact.source}</code></pre>;
   return <>
     <header className={styles.readingHeader}>
-      <Title order={1}>{name}</Title>
+      <Title order={1}><Suspense fallback={name}><RichBlock inline text={name} /></Suspense></Title>
       <Text size="xs" c="dimmed">{type || artifact.type} · v{artifact.version}</Text>
     </header>
     <div className={styles.artifactBody}>{body}</div>

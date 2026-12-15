@@ -53,6 +53,36 @@ test('the program parameter is a real schema, so arrays keep their shape', () =>
   assert.match(program.description, /views is a JSON array/);
   assert.doesNotMatch(program.description, /- \{"kind":/);
 });
+test('a static electrical schematic scene validates without dynamics', () => {
+  const program = {
+    version: 1,
+    views: [
+      {
+        kind: 'scene',
+        x: [0, 6],
+        y: [0, 4],
+        objects: [
+          { kind: 'acSource', from: [1, 3], to: [1, 1], label: '$U_s$' },
+          { kind: 'resistor', from: [1, 3], to: [3, 3], label: '$R$' },
+          { kind: 'capacitor', from: [3, 3], to: [5, 3], label: '$C$' },
+          { kind: 'path', points: [[5, 3], [5, 1], [1, 1]] },
+        ],
+      },
+    ],
+  };
+  const result = validateIntelligentUi({
+    version: 1,
+    nodes: [{ id: 'demo', type: 'demonstration', program }],
+  });
+  assert.equal(result.ok, true, result.error);
+  const objectKinds =
+    INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties.program.properties
+      .views.items.properties.objects.items.properties.kind.enum;
+  for (const kind of ['acSource', 'resistor', 'capacitor', 'inductor'])
+    assert.ok(objectKinds.includes(kind), `${kind} should be in the provider schema`);
+  assert.match(DEMONSTRATION_GUIDANCE, /orthogonal grid/);
+});
+
 test('a plot missing every required field reports all three in one rejection', () => {
   const program = { version: 1, views: [{ kind: 'plot' }] };
   const result = validateIntelligentUi({

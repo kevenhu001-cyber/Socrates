@@ -9,6 +9,8 @@ import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState
 import { useLanguage } from '../../../../lib/language';
 import { normalizeIntelligentUiImageUrl } from '@socrates/core/intelligentUi';
 import { FigureStatus } from '../../viz/FigureCard';
+import { RichText } from '../../../../ui/RichText';
+import type { Components } from 'react-markdown';
 import styles from '../../chat.module.css';
 
 const Simulation = lazy(() => import('../simulation/Simulation'));
@@ -19,6 +21,20 @@ const record = (value: unknown): Record<string, unknown> => value && typeof valu
   ? value as Record<string, unknown> : {};
 const finite = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function InlineText({ value }: { value: unknown }) {
+  return <RichText inline text={text(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton} />;
+}
+
+function BlockText({ value }: { value: unknown }) {
+  const t = useLanguage();
+  const components = useMemo<Components>(() => ({
+    table: ({ children }) => <div className={styles.tableScroll} role="region" tabIndex={0}
+      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}><table>{children}</table></div>,
+  }), [t]);
+  return <RichText text={text(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton}
+    components={components} />;
+}
 
 export function CalculatorView({ props }: ComponentRenderProps) {
   const t = useLanguage();
@@ -48,7 +64,7 @@ export function TextAreaView({ props, statementId }: ComponentRenderProps) {
   const id = useId();
   const label = text(props.label);
   const field = useStateField(statementId ?? id, props.value);
-  return <Textarea label={label || undefined} aria-label={label || statementId || 'Text'}
+  return <Textarea label={label ? <InlineText value={label} /> : undefined} aria-label={label || statementId || 'Text'}
     placeholder={text(props.placeholder)} rows={Math.max(2, Math.min(12, finite(props.rows, 3)))}
     value={text(field.value)} onChange={(event) => field.setValue(event.currentTarget.value)} />;
 }
@@ -58,7 +74,7 @@ export function DatePickerView({ props, statementId }: ComponentRenderProps) {
   const id = useId();
   const label = text(props.label);
   const field = useStateField(statementId ?? id, props.value);
-  return <TextInput type="date" label={label || undefined} aria-label={label || t({ en: 'Date', zh: '日期' })}
+  return <TextInput type="date" label={label ? <InlineText value={label} /> : undefined} aria-label={label || t({ en: 'Date', zh: '日期' })}
     min={text(props.min) || undefined} max={text(props.max) || undefined} value={text(field.value)}
     onChange={(event) => field.setValue(event.currentTarget.value)} />;
 }
@@ -83,7 +99,7 @@ export function TimerView({ props, statementId }: ComponentRenderProps) {
   }, [left, running]);
   const clock = [Math.floor(left / 60), left % 60].map((part) => String(part).padStart(2, '0')).join(':');
   return <Group gap="xs">
-    <Text role="timer" aria-label={label}>{label} · {clock}</Text>
+    <Text role="timer" aria-label={label}><InlineText value={label} /> · {clock}</Text>
     <Button size="compact-sm" variant="default" disabled={left === 0} onClick={() => {
       if (start == null) setStart(left);
       setRunning((previous) => !previous);
@@ -119,7 +135,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
   const label = text(props.label) || t({ en: 'Worked example', zh: '分步演示' });
   const select = (next: number) => { setPlaying(false); setValue(next); };
   return <Stack component="section" aria-label={label} gap={6}>
-    <Text size="sm" aria-live="polite">{steps[index]}</Text>
+    <Text component="div" size="sm" aria-live="polite"><BlockText value={steps[index]} /></Text>
     <input type="range" min={0} max={last} value={index} aria-label={label}
       aria-valuetext={`${index + 1} / ${steps.length} · ${steps[index]}`} disabled={!last}
       onChange={(event) => select(event.currentTarget.valueAsNumber)} />
@@ -145,7 +161,7 @@ export function SwitcherView({ props, renderNode }: ComponentRenderProps) {
       aria-label={text(props.label) || t({ en: 'View', zh: '视图' })}
       value={text(view.id)} onChange={setSelected}>
       {views.map((entry) => <SegmentedControl.Option key={text(entry.id)} value={text(entry.id)}>
-        {text(entry.label)}
+        <InlineText value={entry.label} />
       </SegmentedControl.Option>)}
     </SegmentedControl>
     {renderNode(view.children)}
@@ -177,21 +193,21 @@ export function TableView({ props }: ComponentRenderProps) {
       typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))));
   }).map(({ key }) => text(key)));
   return <div className={styles.surfaceTableWrap}><Table className={styles.surfaceTable}>
-    {text(props.caption) && <caption>{text(props.caption)}</caption>}
+    {text(props.caption) && <caption><InlineText value={props.caption} /></caption>}
     <Table.Thead><Table.Tr>{columns.map(({ key, label }) => {
       const name = text(key);
       return <Table.Th key={name} scope="col" data-numeric={numeric.has(name) || undefined}
         aria-sort={active?.key === name ? active.direction : undefined}>
         {props.sortable === true ? <UnstyledButton onClick={() => setSort((previous) => ({
           key: name, direction: previous?.key === name && previous.direction === 'ascending' ? 'descending' : 'ascending',
-        }))}>{text(label) || name}{active?.key === name && (active.direction === 'ascending' ? ' ↑' : ' ↓')}</UnstyledButton>
-          : text(label) || name}
+        }))}><InlineText value={text(label) || name} />{active?.key === name && (active.direction === 'ascending' ? ' ↑' : ' ↓')}</UnstyledButton>
+          : <InlineText value={text(label) || name} />}
       </Table.Th>;
     })}</Table.Tr></Table.Thead>
     <Table.Tbody>{records.map((entry, index) => <Table.Tr key={index}>
       {columns.map(({ key }) => {
         const name = text(key);
-        return <Table.Td key={name} data-numeric={numeric.has(name) || undefined}>{tableCell(entry, name)}</Table.Td>;
+        return <Table.Td key={name} data-numeric={numeric.has(name) || undefined}><InlineText value={tableCell(entry, name)} /></Table.Td>;
       })}
     </Table.Tr>)}</Table.Tbody>
   </Table></div>;
@@ -204,7 +220,7 @@ export function MeterView({ props }: Pick<ComponentRenderProps, 'props'>) {
   const value = finite(props.value, 0);
   const label = text(props.label) || t({ en: 'Meter', zh: '量表' });
   return <Stack gap={4}>
-    <Group justify="space-between"><Text size="sm">{label}</Text><Text size="xs" c="dimmed">{value} {text(props.unit)} · {min}–{max}</Text></Group>
+    <Group justify="space-between"><Text size="sm"><InlineText value={label} /></Text><Text size="xs" c="dimmed">{value} {text(props.unit)} · {min}–{max}</Text></Group>
     <Progress aria-label={label} value={Math.min(100, Math.max(0, ((value - min) / (max - min || 1)) * 100))} size="sm" />
   </Stack>;
 }
@@ -220,7 +236,7 @@ export function ImageView({ props }: ComponentRenderProps) {
   if (!source) return null;
   return <figure className={styles.openUiImage}>
     <img src={source} alt={text(props.alt)} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-    {text(props.caption) && <Text component="figcaption" size="xs" c="dimmed">{text(props.caption)}</Text>}
+    {text(props.caption) && <Text component="figcaption" size="xs" c="dimmed"><InlineText value={props.caption} /></Text>}
   </figure>;
 }
 
@@ -228,7 +244,7 @@ export function LinkView({ props }: ComponentRenderProps) {
   try {
     const url = new URL(text(props.url));
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
-    return <Anchor href={url.href} target="_blank" rel="noopener noreferrer" size="sm">{text(props.text) || url.hostname}</Anchor>;
+    return <Anchor href={url.href} target="_blank" rel="noopener noreferrer" size="sm"><InlineText value={text(props.text) || url.hostname} /></Anchor>;
   } catch { return null; }
 }
 
@@ -236,8 +252,8 @@ export function FlashcardView({ props }: ComponentRenderProps) {
   const [flipped, setFlipped] = useState(false);
   return <UnstyledButton className={styles.openUiFlashcard} aria-pressed={flipped}
     onClick={() => setFlipped((previous) => !previous)}>
-    {text(props.label) && <Text size="xs" c="dimmed">{text(props.label)}</Text>}
-    <Text size="sm">{text(flipped ? props.back : props.front)}</Text>
+    {text(props.label) && <Text size="xs" c="dimmed"><InlineText value={props.label} /></Text>}
+    <Text size="sm"><InlineText value={flipped ? props.back : props.front} /></Text>
   </UnstyledButton>;
 }
 

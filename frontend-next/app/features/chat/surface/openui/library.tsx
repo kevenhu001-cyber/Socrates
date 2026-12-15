@@ -3,7 +3,8 @@ import {
   SimpleGrid, Text, TextInput,
 } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
-import { useContext, useId, useState } from 'react';
+import { useContext, useId, useMemo, useState } from 'react';
+import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
 import {
   ACTION_STEPS, FormNameContext, createLibrary, defineComponent, reactive, useStateField, useTriggerAction,
@@ -18,11 +19,11 @@ import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { FigureStatus } from '../../viz/FigureCard';
 import Visualization from '../../viz/Visualization';
-import { labelMathHtml } from '../../viz/typesetMath';
 import {
   CheckIcon, CopyIcon, LinkIcon, PlayIcon, PlusIcon, ReloadIcon, SearchIcon,
 } from '../../../../ui/icons';
 import SurfaceSlider from '../SurfaceSlider';
+import { RichText } from '../../../../ui/RichText';
 import { isRecord } from '../runtime';
 import styles from '../../chat.module.css';
 import {
@@ -49,9 +50,17 @@ const openUiIcons: Record<string, typeof CheckIcon> = {
 };
 
 function MathLabel({ value }: { value: unknown }) {
-  const label = str(value);
-  const html = label.length <= 2_000 ? labelMathHtml(label) : null;
-  return html ? <span dangerouslySetInnerHTML={{ __html: html }} /> : label;
+  return <RichText inline text={str(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton} />;
+}
+
+function MarkdownText({ value }: { value: unknown }) {
+  const t = useLanguage();
+  const components = useMemo<Components>(() => ({
+    table: ({ children }) => <div className={styles.tableScroll} role="region" tabIndex={0}
+      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}><table>{children}</table></div>,
+  }), [t]);
+  return <RichText text={str(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton}
+    components={components} />;
 }
 
 function FormView({ props, renderNode, statementId }: ComponentRenderProps) {
@@ -75,7 +84,8 @@ function SliderView({ props, statementId }: ComponentRenderProps) {
   const marks = list(props.marks).slice(0, 12).flatMap((mark) => {
     if (!isRecord(mark)) return [];
     const at = number(mark.value, Number.NaN);
-    return Number.isFinite(at) && at >= min && at <= max ? [{ value: at, label: str(mark.label) }] : [];
+    return Number.isFinite(at) && at >= min && at <= max
+      ? [{ value: at, label: <MathLabel value={mark.label} /> }] : [];
   });
   return <SurfaceSlider label={label} readout={`${value}${str(props.unit)}`}
     min={min} max={max} step={step > 0 ? step : 1} value={value}
@@ -98,7 +108,7 @@ function ButtonView({ props }: ComponentRenderProps) {
     leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
     fullWidth={props.block === true}
     disabled={!props.action || props.disabled === true}
-    onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}>{label}</Button>;
+    onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}><MathLabel value={label} /></Button>;
 }
 
 function TextInputView({ props, statementId }: ComponentRenderProps) {
@@ -118,10 +128,10 @@ function TextInputView({ props, statementId }: ComponentRenderProps) {
     }
   };
   if (numeric) {
-    return <NumberInput label={label || undefined} aria-label={label || statementId || 'Value'}
+    return <NumberInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'}
       value={shown} onChange={commit} onBlur={() => setDraft(null)} />;
   }
-  return <TextInput label={label} aria-label={label || statementId || 'Value'} placeholder={str(props.placeholder)}
+  return <TextInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'} placeholder={str(props.placeholder)}
     value={str(field.value)} onChange={(e) => field.setValue(e.currentTarget.value)} />;
 }
 
@@ -134,7 +144,7 @@ function NumberInputView({ props, statementId }: ComponentRenderProps) {
   const max = typeof props.max === 'number' && Number.isFinite(props.max) ? props.max : undefined;
   const step = number(props.step, 1);
   const current = typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
-  return <NumberInput label={label || undefined} aria-label={label || statementId || 'Value'}
+  return <NumberInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'}
     value={draft ?? current} min={min} max={max} step={step > 0 ? step : 1}
     onChange={(value) => {
       if (typeof value === 'number' && Number.isFinite(value)) {
@@ -177,7 +187,7 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
   const value = options.some((option) => option.value === current) ? current : '';
   if (kind === 'select') {
     return <NativeSelect data={value ? options : [{ value: '', label: str(props.placeholder) || t({ en: 'Choose an option', zh: '请选择' }), disabled: true }, ...options]}
-      label={label || undefined} aria-label={accessibleLabel}
+      label={label ? <MathLabel value={label} /> : undefined} aria-label={accessibleLabel}
       value={value} onChange={(event) => field.setValue(event.currentTarget.value)} />;
   }
   if (kind === 'radio') {
@@ -187,7 +197,7 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
         aria-label={accessibleLabel} value={value}
         onChange={(next) => field.setValue(next)}>
         {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
-          {option.label}
+          <MathLabel value={option.label} />
         </SegmentedControl.Option>)}
       </SegmentedControl>;
     }
@@ -197,18 +207,18 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
           aria-checked={option.value === value} className={styles.openUiChoiceCard}
           data-selected={option.value === value || undefined}
           onClick={() => field.setValue(option.value)}>
-          <span className={styles.openUiChoiceCardLabel}>{option.label}</span>
-          {option.description && <Text size="xs" c="dimmed">{option.description}</Text>}
+          <span className={styles.openUiChoiceCardLabel}><MathLabel value={option.label} /></span>
+          {option.description && <Text size="xs" c="dimmed"><MathLabel value={option.description} /></Text>}
         </button>)}
       </div>;
     }
-    return <Radio.Group label={label || undefined} aria-label={accessibleLabel} value={value}
+    return <Radio.Group label={label ? <MathLabel value={label} /> : undefined} aria-label={accessibleLabel} value={value}
       onChange={(next) => field.setValue(next)}>
       <Group gap="md" mt={label ? 4 : 0} align="flex-start">
         {options.map((option) => <Radio key={option.value} value={option.value}
           label={option.description
-            ? <><span>{option.label}</span><Text size="xs" c="dimmed">{option.description}</Text></>
-            : option.label} />)}
+            ? <><span><MathLabel value={option.label} /></span><Text size="xs" c="dimmed"><MathLabel value={option.description} /></Text></>
+            : <MathLabel value={option.label} />} />)}
       </Group>
     </Radio.Group>;
   }
@@ -216,7 +226,7 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
     aria-label={accessibleLabel} value={value}
     onChange={(next) => field.setValue(next)}>
     {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
-      {option.label}
+      <MathLabel value={option.label} />
     </SegmentedControl.Option>)}
   </SegmentedControl>;
 }
@@ -227,8 +237,9 @@ function ToggleView({ props, statementId }: ComponentRenderProps) {
   const label = str(props.label);
   const field = useStateField(label || statementId || id, props.checked);
   const checked = field.value === true;
-  const text = props.lineThrough === true && checked ? <Text span td="line-through">{label}</Text> : label;
-  return <Checkbox label={text || undefined} aria-label={label || statementId || t({ en: 'Toggle', zh: '开关' })}
+  const content = <MathLabel value={label} />;
+  const text = props.lineThrough === true && checked ? <Text span td="line-through">{content}</Text> : content;
+  return <Checkbox label={label ? text : undefined} aria-label={label || statementId || t({ en: 'Toggle', zh: '开关' })}
     checked={checked} onChange={(event) => field.setValue(event.currentTarget.checked)} />;
 }
 
@@ -314,9 +325,12 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
   component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary><MathLabel value={props.label} /></summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
   component('Divider', () => <Divider />),
   component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
-  ...['Text', 'Caption', 'Label', 'Title'].map((name) => component(name, ({ props }) => <Text
-    size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'} fw={name === 'Title' ? 600 : undefined}
-    style={{ color: fg(props.color) }}><MathLabel value={props.text} /></Text>)),
+  ...['Text', 'Caption', 'Label', 'Title'].map((name) => component(name, ({ props }) => {
+    const block = name === 'Text' || name === 'Caption';
+    return <Text component={block ? 'div' : undefined}
+      size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'} fw={name === 'Title' ? 600 : undefined}
+      style={{ color: fg(props.color) }}>{block ? <MarkdownText value={props.text} /> : <MathLabel value={props.text} />}</Text>;
+  })),
   component('Badge', ({ props }) => <span className={styles.surfaceBadge} data-tone={str(props.color) || undefined}>
     <MathLabel value={props.text} />
   </span>),

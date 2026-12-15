@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mathLabelSource } from './latex.ts';
+import { mathLabelSource } from '../../../lib/latex.ts';
 import { labelMathHtml } from './typesetMath.ts';
 
 describe('visualization label math', () => {

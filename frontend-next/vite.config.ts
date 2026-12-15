@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
@@ -72,6 +72,50 @@ function trimMaplibreCss(): Plugin {
   };
 }
 
+/* The apps-sdk-ui stylesheet declares its KaTeX faces against
+   cdn.openai.com. That makes production math typesetting depend on a
+   third-party CDN (unreachable in some networks) and, worse, the SPA's
+   font-src 'self' CSP blocks every fetch — the console fills with
+   violations and the glyphs fall back to system serif. The katex package
+   ships the identical woff2 files, so rewrite the URLs onto this origin
+   and copy the fonts next to the other runtime assets. */
+function katexCdnFonts(): Plugin {
+  const cdnPrefix = 'https://cdn.openai.com/common/fonts/katex/';
+  const localPrefix = '/assets/katex-fonts/';
+  const source = resolve(import.meta.dirname, 'node_modules/katex/dist/fonts');
+  const destination = resolve(import.meta.dirname, 'build/client/assets/katex-fonts');
+  return {
+    name: 'socrates-katex-cdn-fonts',
+    /* The SDK stylesheet reaches the bundle through nested css @imports, and
+       vite inlines those before/instead of handing the file to the module
+       graph — so match any css module whose content carries the CDN prefix,
+       regardless of which import layer is holding it at this point. */
+    transform(code, id) {
+      if (!id.includes('.css') || !code.includes(cdnPrefix)) return null;
+      return { code: code.split(cdnPrefix).join(localPrefix), map: null };
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const file = /^\/assets\/katex-fonts\/([\w.-]+\.woff2)$/.exec(req.url?.split('?')[0] ?? '');
+        if (!file) return next();
+        try {
+          res.setHeader('Content-Type', 'font/woff2');
+          res.end(readFileSync(resolve(source, file[1])));
+        } catch {
+          res.statusCode = 404;
+          res.end();
+        }
+      });
+    },
+    closeBundle() {
+      mkdirSync(destination, { recursive: true });
+      for (const file of readdirSync(source)) {
+        if (file.endsWith('.woff2')) copyFileSync(resolve(source, file), resolve(destination, file));
+      }
+    },
+  };
+}
+
 // PDF character maps, fonts, color profiles and decoders stay on this
 // origin. Copy them without pulling them into the app's entry chunks.
 function pdfRuntimeAssets(): Plugin {
@@ -123,7 +167,7 @@ function pdfRuntimeAssets(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), brandAssets(), pdfRuntimeAssets()],
+  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), brandAssets(), katexCdnFonts(), pdfRuntimeAssets()],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     // The pure OpenUI function catalog is shared with the legacy client.

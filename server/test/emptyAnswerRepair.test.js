@@ -21,11 +21,14 @@ import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.
 
 const originalFetch = globalThis.fetch;
 const originalRepairKnob = process.env.CHAT_EMPTY_ANSWER_REPAIR;
+const originalSummaryKnob = process.env.CHAT_TOOL_SUMMARY;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   if (originalRepairKnob === undefined) delete process.env.CHAT_EMPTY_ANSWER_REPAIR;
   else process.env.CHAT_EMPTY_ANSWER_REPAIR = originalRepairKnob;
+  if (originalSummaryKnob === undefined) delete process.env.CHAT_TOOL_SUMMARY;
+  else process.env.CHAT_TOOL_SUMMARY = originalSummaryKnob;
 });
 
 const baseUrl = 'https://llm.example.test/v1';
@@ -84,6 +87,7 @@ function createToolContext(visual = false) {
  * @param {string[]} replies
  */
 async function runTurn(replies, visual = false) {
+  process.env.CHAT_TOOL_SUMMARY = '0';
   /** @type {Record<string, any>[]} */
   const bodies = [];
   globalThis.fetch = async (

@@ -173,39 +173,52 @@ function sampleScene(view: DemonstrationScene, rt: DemonstrationRuntime, time: n
       ? [px, py]
       : null;
   };
+  const positiveSize = (expression: DemonstrationValue): number | null => {
+    const value = read(rt, expression, time);
+    return value != null && value > 0 && value <= 1e9 ? value : null;
+  };
   const shapes: SceneShape[] = [];
   let partial = false;
   for (const object of view.objects) {
-    if (object.kind === 'body') {
+    if (object.kind === 'body' || object.kind === 'cell' || object.kind === 'atom') {
       const at = point(object.center);
-      const radius = read(rt, object.radius, time);
-      if (at && radius != null && radius > 0 && radius <= 1e9) {
-        shapes.push({ kind: 'dot', at, radius, color: object.color, label: object.label });
-      } else partial = true;
-    } else if (object.kind === 'block') {
-      const at = point(object.center);
-      const w = read(rt, object.width, time);
-      const h = read(rt, object.height, time);
-      const a = read(rt, object.angle ?? 0, time);
-      if (!at || w == null || h == null || a == null || w <= 0 || h <= 0 || w > 1e9 || h > 1e9) {
+      const radius = positiveSize(object.radius);
+      if (!at || radius == null) {
         partial = true;
         continue;
       }
-      const cos = Math.cos(a);
-      const sin = Math.sin(a);
-      const corners: Pair[] = [
-        [-w / 2, -h / 2],
-        [w / 2, -h / 2],
-        [w / 2, h / 2],
-        [-w / 2, h / 2],
-      ];
+      if (object.kind === 'atom')
+        shapes.push({
+          kind: 'atom',
+          at,
+          radius,
+          element: object.element,
+          color: object.color,
+          label: object.label,
+        });
+      else
+        shapes.push({
+          kind: object.kind,
+          at,
+          radius,
+          color: object.color,
+          label: object.label,
+        });
+    } else if (object.kind === 'block') {
+      const at = point(object.center);
+      const width = positiveSize(object.width);
+      const height = positiveSize(object.height);
+      const angle = read(rt, object.angle ?? 0, time);
+      if (!at || width == null || height == null || angle == null) {
+        partial = true;
+        continue;
+      }
       shapes.push({
-        kind: 'path',
-        points: corners.map(([dx, dy]): Pair => [
-          at[0] + dx * cos - dy * sin,
-          at[1] + dx * sin + dy * cos,
-        ]),
-        closed: true,
+        kind: 'block',
+        at,
+        width,
+        height,
+        angle,
         color: object.color,
         label: object.label,
       });
@@ -221,42 +234,21 @@ function sampleScene(view: DemonstrationScene, rt: DemonstrationRuntime, time: n
           label: object.label,
         });
       } else partial = true;
-    } else if (object.kind === 'rod' || object.kind === 'spring' || object.kind === 'vector') {
-      const a = point(object.from);
-      const b = point(object.to);
-      if (!a || !b) {
+    } else {
+      const from = point(object.from);
+      const to = point(object.to);
+      if (!from || !to || Math.hypot(to[0] - from[0], to[1] - from[1]) <= 1e-9) {
         partial = true;
         continue;
       }
-      const vx = b[0] - a[0];
-      const vy = b[1] - a[1];
-      const length = Math.hypot(vx, vy);
-      if (object.kind === 'spring' && length > 0) {
-        const bend = Math.min(length / 10, (y[1] - y[0]) * 0.035);
-        const points: Pair[] = [a];
-        for (let i = 1; i < 16; i++) {
-          const f = i / 16;
-          const n = (i % 2 ? 1 : -1) * bend;
-          points.push([a[0] + f * vx - (n * vy) / length, a[1] + f * vy + (n * vx) / length]);
-        }
-        points.push(b);
-        shapes.push({ kind: 'path', points, color: object.color, label: object.label });
-      } else {
-        shapes.push({ kind: 'path', points: [a, b], color: object.color, label: object.label });
-        if (object.kind === 'vector' && length > 0) {
-          const s = Math.min(length / 3, (x[1] - x[0]) * 0.035) / length;
-          shapes.push({
-            kind: 'path',
-            points: [
-              [b[0] - s * vx + s * 0.5 * vy, b[1] - s * vy - s * 0.5 * vx],
-              b,
-              [b[0] - s * vx - s * 0.5 * vy, b[1] - s * vy + s * 0.5 * vx],
-            ],
-            color: object.color,
-          });
-        }
-      }
-    } else partial = true;
+      shapes.push({
+        kind: object.kind,
+        from,
+        to,
+        color: object.color,
+        label: object.label,
+      });
+    }
   }
   return { kind: 'scene', label: view.label, x, y, shapes, partial };
 }

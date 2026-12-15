@@ -258,6 +258,9 @@ test('the assembled server prompt routes static and interactive visuals through 
   assert.match(system.content, /render_intelligent_ui` for requested charts, diagrams, illustrations, simulations, and learning cards/);
   assert.match(system.content, /"type":"visualization"/);
   assert.match(system.content, /native node of type "learning"/);
+  assert.match(system.content, /demonstration node with a scene view/);
+  assert.match(system.content, /orthogonal grid/);
+  assert.match(system.content, /spatial structure/);
   assert.match(OPENUI_TOOL_GUIDANCE, /render_intelligent_ui for every reader-facing visual/);
   assert.doesNotMatch(system.content, /render_visualization` for a static chart/);
 });

@@ -142,6 +142,18 @@
   line-height: 1.75;
 }
 
+.markdownPreview {
+  flex: 1;
+  overflow: auto;
+  max-width: 45rem;
+  width: 100%;
+  margin-inline: auto;
+  padding: .75rem .5rem;
+  font-size: var(--sc-font-size-body);
+  line-height: var(--sc-leading-prose);
+  scrollbar-width: thin;
+}
+
 .office :global(.docx-body), .office :global(.pptx-slide) { border-radius: var(--sc-radius-compact); }
 .office :global(.docx-body) { padding: clamp(1rem, 4vw, 2.5rem); overflow-x: auto; }
 .office :global(.doc-preview-xlsx) { height: 100%; }

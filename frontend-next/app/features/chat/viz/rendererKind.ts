@@ -1,7 +1,7 @@
 /* Which engine draws a visualization template. Kept DOM-free and tiny so the
  * OpenUI streaming skeleton can reserve the same stage height as the card the
  * engine will mount, without loading the engine module itself. */
-import { MATH_LABEL_TRIGGER } from './latex';
+import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 
 export type VisualizationRendererKind =
   'echarts' | 'plotly' | 'three' | 'geogebra' | 'tldraw' | 'mermaid' | 'semantic' | 'extension';

@@ -48,7 +48,7 @@ import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
 import { MessageActionsContext, emptyToolRecords, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
 import { useIncognito } from './incognito';
-import { MATH_HINT, preloadKatexPlugins } from './mathHint';
+import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
 import { BrandLoading } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
@@ -102,6 +102,19 @@ type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
 const ActivityVisibility = createContext<{ latest?: string; sourceOnlySearch?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
 
+/* Connector results and model-written tool summaries often carry Markdown
+   (headings, bullets, links or math) inside one plain string. Console output
+   stays preformatted; only clear prose markup takes the rich path. */
+const TOOL_MARKDOWN_HINT = /(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s)|\[[^\]\n]+\]\([^)\n]+\)|\|[^\n]+\||(?:\*\*|__|~~|\x60)/;
+function markdownToolResult(text: string) {
+  return MATH_HINT.test(text) || TOOL_MARKDOWN_HINT.test(text);
+}
+
+function InlineToolText({ text }: Readonly<{ text: string }>) {
+  if (!markdownToolResult(text)) return <>{text}</>;
+  return <Suspense fallback={text}><RichBlock inline text={text} /></Suspense>;
+}
+
 /** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
 function lineStatus(state: ActivityState): TraceLineStatus | undefined {
   if (state === 'running') return 'running';
@@ -115,7 +128,7 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   id?: string;
   state?: ActivityState;
   icon: ReactNode;
-  title: string;
+  title: ReactNode;
   target?: string;
   status?: string;
   detail?: ReactNode;
@@ -126,7 +139,7 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   const line = <>
     <TraceIcon>{icon}</TraceIcon>
     <TraceTitle className={activityStyles.title}>
-      {state === 'running' ? <ShimmerText as="span" className={activityStyles.label}>{title}</ShimmerText>
+      {state === 'running' && typeof title === 'string' ? <ShimmerText as="span" className={activityStyles.label}>{title}</ShimmerText>
         : <span className={activityStyles.label}>{title}</span>}
       {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
     </TraceTitle>
@@ -644,6 +657,55 @@ function fetchedPageSources(record: Record<string, JsonValue> | undefined, input
   return sources;
 }
 
+/** The drill-down a single call exposes inside its row — a rejection
+ *  explanation, the discovery matches, or the input/output blocks. Shared by
+ *  the standalone row and the run-group steps so folding calls into one
+ *  segment never costs the audit trail the row used to carry. */
+function toolDetailView({ toolName, args, argsText, input, result, state, record, detailsSuppressed, t }: Readonly<{
+  toolName: string;
+  args: unknown;
+  argsText?: string;
+  input: Record<string, JsonValue> | undefined;
+  result: unknown;
+  state: ActivityState;
+  record: Record<string, JsonValue> | undefined;
+  detailsSuppressed?: boolean;
+  t: Translate;
+}>): ReactNode {
+  const executionTool = toolName === 'code_interpreter';
+  const execution = executionTool ? result as ExecutionResult | undefined : undefined;
+  const spec = toolName === 'get_connector_spec';
+  const discovery = toolName === 'search_connectors';
+  const knowledgeMapUpdate = toolName === 'update_knowledge_map';
+  const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
+  const rejection = state === 'error' && rejectionNote(record, t);
+  const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
+  const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
+  const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
+  const note = rejection || (toolName === 'image_search' && state === 'error'
+    ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
+    : state === 'error' && !hasOutput && typeof record?.userMessage === 'string' ? record.userMessage : '');
+  if (note) return <>
+    <Text size="sm">{note}</Text>
+    {unknown && toolName !== 'unknown_tool' && <Text size="xs" c="dimmed" className={activityStyles.outcome}>
+      {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
+    </Text>}
+  </>;
+  if (matches?.length) return <ul className={activityStyles.matches}>{matches.map((name) => {
+    const { Glyph } = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
+    return <li key={name}><Glyph size={16} aria-hidden />
+      {toolTitle({ state, descriptiveName: knownTool(name), toolName: name, t })}
+    </li>;
+  })}</ul>;
+  const hasDetails = toolName !== 'start_deep_research'
+    && (knowledgeMapUpdate || (!detailsSuppressed && Boolean(hasOutput || (hasInput && executionTool))));
+  if (hasDetails && !spec && !discovery) {
+    return <ToolDetails args={args} argsText={argsText} input={input} result={result}
+      execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />;
+  }
+  return null;
+}
+
 /** A contiguous run of two or more trace calls settles as ONE group —
  *  the "Searched N websites" model applied to every kind. The header shows
  *  the live step's status while working and an aggregate once settled;
@@ -660,10 +722,15 @@ function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][
     const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
     const input = inputOf(part.args);
     const summary = typeof record?.summary === 'string' && record.summary.trim()
-      ? record.summary.trim() : '';
+      ? <InlineToolText text={record.summary.trim()} /> : '';
     return { part, timing, state, record, input, summary };
-  });
+    /* Errored web calls are noise the visibility model absorbs everywhere
+       else — an errored search or read never becomes a row of its own — so
+       they leave the segment as well: no step, no count, no failed header.
+       The answer (or the turn's own failure state) is what speaks for them. */
+  }).filter((item) => !(item.state === 'error' && webActivityKind(item.part.toolName)));
 
+  if (!items.length) return null;
   const runningItem = items.filter((item) => item.state === 'running').at(-1);
   const pending = items.some((item) => item.state === 'running');
   const stopped = !pending && items.every((item) => item.state === 'stopped');
@@ -703,17 +770,42 @@ function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][
       const { Glyph: StepGlyph, anim: stepAnim } = glyphForTool(
         item.part.toolName, item.part.toolName === 'web_fetch', false);
       const kind = webActivityKind(item.part.toolName);
+      const toolName = item.part.toolName;
+      const unknown = (item.record?.errorCode ?? item.record?.error) === 'unknown_tool';
+      const matches = toolName === 'search_connectors' && item.state === 'done'
+        ? discoveryMatches(item.part.result) : undefined;
       const label = item.summary || (kind === 'search'
-        ? toolInputPreview(item.part.toolName, item.input) || toolTargetOf(item.part.toolName, item.input)
-        : toolTitle({ state: 'done', descriptiveName: knownTool(item.part.toolName), toolName: item.part.toolName, t }));
+        ? toolInputPreview(toolName, item.input) || toolTargetOf(toolName, item.input)
+        : unknown ? t({ en: 'Tool not found', zh: '未找到对应工具' })
+        : matches ? matches.length
+          ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
+          : t({ en: 'No matching tools', zh: '未找到匹配的工具' })
+        : toolName === 'get_connector_spec' && item.state === 'done'
+          ? t({ en: 'Tool instructions loaded', zh: '已读取工具说明' })
+        : toolTitle({ state: item.state, descriptiveName: knownTool(toolName), toolName, t }));
       const sources = item.state === 'done' && kind === 'search' ? searchSources(item.part.result)
         : item.state === 'done' && kind === 'read' ? fetchedPageSources(item.record, item.input) : [];
+      const stepDetail = toolDetailView({ toolName, args: item.part.args, argsText: item.part.argsText,
+        input: item.input, result: item.part.result, state: item.state, record: item.record, t });
+      const interrupted = item.state === 'error' || item.state === 'stopped' || item.state === 'unreturned';
+      /* Web failures already read as noise in the visibility model; inside
+         the audit view the glyph is enough. Other kinds keep their caption. */
+      const rejected = item.state === 'error' && rejectionNote(item.record, t);
+      const caption = interrupted && !kind
+        ? rejected ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(item.state, t) : '';
+      const line = <TraceLine status={item.state === 'running' ? 'running' : item.state === 'error' ? 'error' : undefined}>
+        <TraceIcon><ToolSummaryIcon isError={item.state === 'error'} running={item.state === 'running'}
+          markUrl={toolMark(toolName)} Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
+        <TraceTitle>{item.state === 'running' && typeof label === 'string' ? <ShimmerText as="span">{label}</ShimmerText> : label}</TraceTitle>
+        {caption && <TraceDescription>{caption}</TraceDescription>}
+      </TraceLine>;
       return <div key={item.part.toolCallId} className={styles.searchStep}>
-        <TraceLine status={item.state === 'running' ? 'running' : item.state === 'error' ? 'error' : undefined}>
-          <TraceIcon><ToolSummaryIcon isError={item.state === 'error'} running={item.state === 'running'}
-            markUrl={toolMark(item.part.toolName)} Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
-          <TraceTitle>{item.state === 'running' ? <ShimmerText as="span">{label}</ShimmerText> : label}</TraceTitle>
-        </TraceLine>
+        {stepDetail ? <TraceCollapsible>
+          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className={activityStyles.details}>
+            <div className={activityStyles.detailFlow}>{stepDetail}</div>
+          </TraceCollapsibleContent>
+        </TraceCollapsible> : line}
         {sources.length > 0 && <SourceList sources={sources} showTitles activity />}
       </div>;
     })}</Trace>} />;
@@ -805,6 +897,7 @@ function ToolVisualDetails({ nodes, toolRecords, visualization, t }: Readonly<{
   </>;
 }
 
+
 function ToolDetails({ args, argsText, input, result, execution, state, knowledgeMapUpdate, executionTool }: Readonly<{
   args: unknown;
   argsText?: string;
@@ -823,8 +916,11 @@ function ToolDetails({ args, argsText, input, result, execution, state, knowledg
   const language = hasCode ? (typeof input?.language === 'string' ? input.language : 'python') : 'json';
   const output = execution?.text ?? (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
   const error = state === 'error' && !execution;
-  if (!executionTool && typeof result === 'string' && result.length <= 1200 && !/^\s*[[{]/.test(result)) {
-    return <Text size="sm" className={activityStyles.outcome}>{result}</Text>;
+  if (!executionTool && typeof result === 'string' && result.length <= 20_000 && !/^\s*[[{]/.test(result)) {
+    if (!markdownToolResult(result)) return <Text size="sm" className={activityStyles.outcome}>{result}</Text>;
+    return <div className={activityStyles.outcome}>
+      <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}><RichBlock text={result} /></Suspense>
+    </div>;
   }
   return <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
     {inputText && <CodeBlock code={inputText} language={language}
@@ -926,7 +1022,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const discovery = toolName === 'search_connectors';
   const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
   const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
-  let title = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
+  let title: ReactNode = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
   if (researchStart && state === 'running') title = t({ en: 'Starting deep research', zh: '正在启动深度调研' });
   else if (researchStart && state === 'done') title = t({ en: 'Deep research started', zh: '深度调研已启动' });
   else if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
@@ -934,7 +1030,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
      carries what the call actually did (not its request). Deterministic
      titles below are the fallback until it lands or if it never does. */
   else if (state === 'done' && typeof record?.summary === 'string' && record.summary.trim()) {
-    title = record.summary.trim();
+    title = <InlineToolText text={record.summary.trim()} />;
   }
   else if (matches) {
     title = matches.length
@@ -979,30 +1075,9 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
-  const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
-  const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
-  const hasDetails = !researchStart && (knowledgeMapUpdate || (!resultView && Boolean(hasOutput || (hasInput && executionTool))));
-  const note = rejection || (imageSearch && state === 'error'
-    ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
-    : state === 'error' && !hasOutput && typeof record?.userMessage === 'string' ? record.userMessage : '');
   const caption = rejection ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(state, t);
-  let detail: ReactNode;
-  if (note) detail = <>
-    <Text size="sm">{note}</Text>
-    {unknown && toolName !== 'unknown_tool' && <Text size="xs" c="dimmed" className={activityStyles.outcome}>
-      {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
-    </Text>}
-  </>;
-  else if (matches?.length) detail = <ul className={activityStyles.matches}>{matches.map((name) => {
-    const { Glyph } = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
-    return <li key={name}><Glyph size={16} aria-hidden />
-      {toolTitle({ state, descriptiveName: knownTool(name), toolName: name, t })}
-    </li>;
-  })}</ul>;
-  else if (hasDetails && !spec && !discovery) {
-    detail = <ToolDetails args={args} argsText={argsText} input={input} result={result}
-      execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />;
-  }
+  const detail = toolDetailView({ toolName, args, argsText, input, result, state, record,
+    detailsSuppressed: Boolean(resultView), t });
   return <>
     <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} target={target}
       status={caption || elapsedLabel(timing?.durationMs, t)}
@@ -1371,9 +1446,13 @@ function AssistantParts() {
   const summarized = status?.type === 'complete' && rows.length > 0 && hasAnswer;
   const urgentRow = rows.filter((row) => row.urgent).at(-1);
   const persistent = summarized && urgentRow ? urgentRow.id : undefined;
+  /* The final fallback keeps an interrupted turn's last row up: a cancelled
+     message is never summarized, so without it a reloaded partial turn hid
+     every row with no disclosure to reach them — the trace the interruption
+     makes most relevant became unreachable. */
   const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
     summarized ? persistent : running || candidateUrgent ? candidateId :
-      rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
+      rows.some(({ id }) => id === settledLatest) ? settledLatest : candidateId;
   const history = rows.length - (summarized ? (persistent ? 1 : 0) : 1);
   const historyLabel = summarized
     ? (showHistory ? t({ en: 'Hide activity', zh: '收起活动记录' }) : t({ en: 'View activity', zh: '查看活动记录' }))

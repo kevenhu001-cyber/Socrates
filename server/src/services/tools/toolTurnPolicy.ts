@@ -49,7 +49,7 @@ interface EffortBudget {
  * model or an older client), so the previous default budget is preserved.
  */
 const EFFORT_BUDGETS: Record<ToolReasoningEffort, EffortBudget> = {
-  none: { maxIterations: 2, maxCallsPerIteration: 4, maxTotalCalls: 4, wallClockMs: 2 * 60_000 },
+  none: { maxIterations: 3, maxCallsPerIteration: 4, maxTotalCalls: 4, wallClockMs: 2 * 60_000 },
   low: { maxIterations: 4, maxCallsPerIteration: 6, maxTotalCalls: 8, wallClockMs: 5 * 60_000 },
   medium: {
     maxIterations: 8,

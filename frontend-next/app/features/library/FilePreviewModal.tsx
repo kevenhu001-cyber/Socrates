@@ -4,8 +4,10 @@ import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import DOMPurify from 'dompurify';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
+import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
 import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
@@ -16,6 +18,7 @@ import { PdfPreview } from './preview/PdfPreview';
 import type { PreviewEngine } from './preview/types';
 import type { LibraryEntry, Translate } from './types';
 import { fileExtension, getPreviewKind, inlineFileUrl, libraryEntryIcon, rawFileUrl } from './utils';
+import chatStyles from '../chat/chat.module.css';
 import styles from './preview/viewer.module.css';
 
 const MermaidDiagram = lazy(() => import('../chat/Mermaid'));
@@ -157,6 +160,18 @@ async function readLocalText(file: File) {
   return { text: await file.slice(0, LOCAL_TEXT_LIMIT).text(), truncated: file.size > LOCAL_TEXT_LIMIT };
 }
 
+
+function MarkdownPreview({ text, t }: { text: string; t: Translate }) {
+  const components = useMemo<Components>(() => ({
+    table: ({ children }) => <div className={chatStyles.tableScroll} role="region" tabIndex={0}
+      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}><table>{children}</table></div>,
+  }), [t]);
+  return <div className={styles.markdownPreview} dir="auto">
+    <RichText text={text} className={chatStyles.markdown} skeletonClassName={chatStyles.proseSkeleton}
+      components={components} />
+  </div>;
+}
+
 function TextPreview({ entry, t, generated, extracted, localFile }: FileProps & { extracted?: boolean }) {
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const artifact = entry.source === 'artifact';
@@ -177,7 +192,9 @@ function TextPreview({ entry, t, generated, extracted, localFile }: FileProps & 
   const truncated = !artifact && content.data?.truncated;
   const diagram = artifact && language === 'mermaid';
   const markup = !localFile && !truncated && (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
-  const hasPreview = diagram || markup;
+  const markdown = !truncated && (/^(?:md|markdown)$/.test(language) || /^(?:md|markdown)$/.test(entry.kind)
+    || /^(?:md|markdown)$/.test(fileExtension(entry.name)));
+  const hasPreview = diagram || markup || markdown;
   const plain = extracted || (!hasPreview && (entry.kind === 'text' || /^(?:txt|md|markdown|rtf|odt|epub)$/.test(fileExtension(entry.name))));
   return <div className={styles.document}>
     {hasPreview && <div className={styles.switch}>
@@ -187,9 +204,11 @@ function TextPreview({ entry, t, generated, extracted, localFile }: FileProps & 
       </SegmentedControl>
     </div>}
     {extracted && <small>{t({ en: 'Text-only preview', zh: '仅预览正文' })}</small>}
-    {hasPreview && view === 'preview' ? diagram
-      ? <Suspense fallback={<Loading t={t} />}><MermaidDiagram code={text} /></Suspense>
-      : <StaticMarkup name={entry.name} text={text} />
+    {hasPreview && view === 'preview' ? markdown
+      ? <MarkdownPreview text={text} t={t} />
+      : diagram
+        ? <Suspense fallback={<Loading t={t} />}><MermaidDiagram code={text} /></Suspense>
+        : <StaticMarkup name={entry.name} text={text} />
       : <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>{text}</pre>}
     {truncated && <small>{t({ en: 'Partial preview. Download for the full file.', zh: '仅预览部分内容，下载可查看完整文件。' })}</small>}
   </div>;

@@ -123,6 +123,7 @@ export type DemonstrationObject =
         | 'capacitor'
         | 'inductor'
         | 'voltageSource'
+        | 'acSource'
         | 'currentSource'
         | 'dimension'
         | 'pin'

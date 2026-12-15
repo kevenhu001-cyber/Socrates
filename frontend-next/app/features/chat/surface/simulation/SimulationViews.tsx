@@ -1,5 +1,5 @@
 import { Text } from '@mantine/core';
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { DemonstrationObject } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
 import { ChartStage } from '../../viz/Visualization';
@@ -7,6 +7,8 @@ import type { VizSpec } from '../../viz/spec';
 import styles from '../../chat.module.css';
 import type { SampledView, SceneShape } from './protocol';
 import { FigureStatus } from '../../viz/FigureCard';
+import { installVisualizationMath } from '../../viz/typesetMath';
+import { expandSceneShape } from './sceneGeometry';
 
 const SimulationField = lazy(() => import('./SimulationField'));
 
@@ -81,34 +83,77 @@ function PlotView({ view }: { view: Extract<SampledView, { kind: 'plot' }> }) {
 
 function SceneFigure({ view }: { view: Extract<SampledView, { kind: 'scene' }> }) {
   const t = useLanguage();
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const [x0, x1] = view.x;
   const [y0, y1] = view.y;
   const width = x1 - x0;
   const height = y1 - y0;
-  const shapes = view.shapes.map((shape: SceneShape, index: number) => {
-    const color = sceneColor(shape.color);
-    const title = shape.label ? <title>{shape.label}</title> : null;
-    if (shape.kind === 'dot') {
+  const primitives = useMemo(
+    () =>
+      view.shapes.flatMap((shape: SceneShape) =>
+        expandSceneShape(shape, { xSpan: width, ySpan: height }),
+      ),
+    [view.shapes, width, height],
+  );
+  /* Labels sit above every wire and symbol; their source text nodes also let
+     the shared math pass typeset short LaTeX annotations in place. */
+  const ordered = useMemo(
+    () => [
+      ...primitives.filter((primitive) => primitive.kind !== 'text'),
+      ...primitives.filter((primitive) => primitive.kind === 'text'),
+    ],
+    [primitives],
+  );
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    return installVisualizationMath(svg);
+  }, []);
+  const nodes = ordered.map((primitive, index: number) => {
+    const color = sceneColor(primitive.color);
+    if (primitive.kind === 'circle') {
+      const fill = primitive.fill === 'none' ? 'none' : color;
       return (
-        <circle key={index} cx={shape.at[0]} cy={-shape.at[1]} r={shape.radius} fill={color}>
-          {title}
-        </circle>
+        <circle
+          key={index}
+          cx={primitive.at[0]}
+          cy={-primitive.at[1]}
+          r={primitive.radius}
+          fill={fill}
+          fillOpacity={primitive.fill === 'soft' ? 0.16 : undefined}
+          stroke={primitive.fill === 'solid' ? 'none' : color}
+          strokeWidth={1.7}
+          vectorEffect="non-scaling-stroke"
+        />
       );
     }
-    const points = shape.points.map(([px, py]) => `${px},${-py}`).join(' ');
-    if (shape.closed) {
+    if (primitive.kind === 'text') {
+      return (
+        <text
+          key={index}
+          x={primitive.at[0]}
+          y={-primitive.at[1]}
+          fill={color}
+          fontSize={primitive.size}
+          textAnchor={primitive.anchor ?? 'middle'}
+          dominantBaseline="central"
+        >
+          {primitive.text}
+        </text>
+      );
+    }
+    const points = primitive.points.map(([px, py]) => `${px},${-py}`).join(' ');
+    if (primitive.closed) {
       return (
         <polygon
           key={index}
           points={points}
-          fill={color}
-          fillOpacity={0.16}
+          fill={primitive.fill ? color : 'none'}
+          fillOpacity={primitive.fill ? 0.16 : undefined}
           stroke={color}
           strokeWidth={1.7}
           vectorEffect="non-scaling-stroke"
-        >
-          {title}
-        </polygon>
+        />
       );
     }
     return (
@@ -118,11 +163,9 @@ function SceneFigure({ view }: { view: Extract<SampledView, { kind: 'scene' }> }
         fill="none"
         stroke={color}
         strokeWidth={1.7}
-        strokeDasharray={shape.dashed ? '6 4' : undefined}
+        strokeDasharray={primitive.dashed ? '6 4' : undefined}
         vectorEffect="non-scaling-stroke"
-      >
-        {title}
-      </polyline>
+      />
     );
   });
   return (
@@ -133,13 +176,20 @@ function SceneFigure({ view }: { view: Extract<SampledView, { kind: 'scene' }> }
         </Text>
       )}
       <svg
+        ref={svgRef}
         role="img"
-        aria-label={view.label || t({ en: 'Motion scene', zh: '运动场景' })}
+        aria-label={view.label || t({ en: 'Scientific scene', zh: '科学场景' })}
         viewBox={`${x0} ${-y1} ${width} ${height}`}
         preserveAspectRatio="xMidYMid meet"
-        style={{ display: 'block', width: '100%', height: 220 }}
+        style={{
+          display: 'block',
+          width: '100%',
+          height: 'auto',
+          aspectRatio: `${width} / ${height}`,
+          maxHeight: 420,
+        }}
       >
-        {shapes}
+        {nodes}
       </svg>
       {view.shapes.length === 0 && (
         <Text size="xs" c="dimmed">

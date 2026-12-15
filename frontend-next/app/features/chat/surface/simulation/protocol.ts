@@ -29,15 +29,91 @@ export type Curve = {
   points: Point[];
 };
 
+type SceneColor = DemonstrationObject['color'];
+
+/* Scene shapes are evaluated semantic objects, not renderer-specific line
+   soup. The React layer owns glyph geometry, label placement and theme ink so
+   a model only authors the scientific content and endpoints. */
 export type SceneShape =
-  | { kind: 'dot'; at: Pair; radius: number; label?: string; color?: DemonstrationObject['color'] }
+  | { kind: 'body'; at: Pair; radius: number; label?: string; color?: SceneColor }
+  | { kind: 'cell'; at: Pair; radius: number; label?: string; color?: SceneColor }
+  | {
+      kind: 'atom';
+      at: Pair;
+      radius: number;
+      element: string;
+      label?: string;
+      color?: SceneColor;
+    }
+  | {
+      kind: 'block';
+      at: Pair;
+      width: number;
+      height: number;
+      angle: number;
+      label?: string;
+      color?: SceneColor;
+    }
   | {
       kind: 'path';
       points: Pair[];
       closed?: boolean;
       dashed?: boolean;
       label?: string;
-      color?: DemonstrationObject['color'];
+      color?: SceneColor;
+    }
+  | {
+      kind:
+        | 'rod'
+        | 'spring'
+        | 'vector'
+        | 'resistor'
+        | 'capacitor'
+        | 'inductor'
+        | 'voltageSource'
+        | 'acSource'
+        | 'currentSource'
+        | 'dimension'
+        | 'pin'
+        | 'roller'
+        | 'ground'
+        | 'bond'
+        | 'doubleBond'
+        | 'tripleBond'
+        | 'reactionArrow'
+        | 'reversibleArrow'
+        | 'inhibition';
+      from: Pair;
+      to: Pair;
+      label?: string;
+      color?: SceneColor;
+    };
+
+/* Primitive strokes produced by the client-side glyph expander. Text stays a
+   separate primitive so every label can be typeset after the drawing pass. */
+export type ScenePrimitive =
+  | {
+      kind: 'circle';
+      at: Pair;
+      radius: number;
+      fill: 'solid' | 'soft' | 'none';
+      color?: SceneColor;
+    }
+  | {
+      kind: 'path';
+      points: Pair[];
+      closed?: boolean;
+      dashed?: boolean;
+      fill?: boolean;
+      color?: SceneColor;
+    }
+  | {
+      kind: 'text';
+      at: Pair;
+      text: string;
+      color?: SceneColor;
+      anchor?: 'start' | 'middle' | 'end';
+      size: number;
     };
 
 export type SampledView =

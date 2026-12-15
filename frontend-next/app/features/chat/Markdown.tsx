@@ -2,7 +2,7 @@ import type { Root } from 'mdast';
 import type { Plugin } from 'unified';
 import { MarkdownTextPrimitive, type SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useAuiState } from '@assistant-ui/react';
-import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
+import ReactMarkdown, { type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
@@ -12,11 +12,11 @@ import { useDisplayPrefs } from '../../lib/display';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
 import { remarkVerifiedCitations, type CitationPart } from './citations';
-import { mathLabelSource } from './viz/latex';
-import { mathText } from './mathText';
-import { MATH_HINT, loadedKatex, preloadKatexPlugins } from './mathHint';
+import { mathText } from '../../lib/mathText';
+import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
+import { RichText as SharedRichText } from '../../ui/RichText';
 import { PendingFigure } from './PendingFigure';
 import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
@@ -199,32 +199,10 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
   />;
 }
 
-/* Inline math inside a label (`$f(z)=z^2$`) reads as a phrase, not a
-   paragraph: the block wrapper would break the line inside a control. */
-const inlineTags = ['span', 'em', 'strong', 'del', 'code', 'br', 'sub', 'sup', 'math', 'semantics', 'annotation', 'mrow', 'mi', 'mo', 'mn', 'mfrac', 'msup', 'msub', 'mtext', 'svg', 'path', 'line'];
-const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
-
-/**
- * Markdown for text that is not a message part — surface prose and learning
- * card bodies. Same pipeline as the transcript, so `$…$`, `$$…$$` and tables
- * typeset the same way in both places. `inline` drops the paragraph wrapper.
- */
+/* Transcript-adjacent prose keeps the chat markdown typography while the
+   renderer itself stays reusable for OpenUI, library and public artifact
+   surfaces that cannot import this module without creating a cycle. */
 export const RichText = memo(function RichText({ text, inline = false }: Readonly<{ text: string; inline?: boolean }>) {
-  const showMath = useDisplayPrefs((state) => state.showMath);
-  const source = inline && showMath ? mathLabelSource(text) ?? text : text;
-  const wantsMath = showMath && MATH_HINT.test(source);
-  const { plugins: katex, pending } = useKatexPlugins(wantsMath);
-  const mathReady = wantsMath && katex != null;
-  if (!text.trim()) return null;
-  if (pending) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
-  if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
-  const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
-    rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
-    components={inline ? inlineComponents : plainMarkdownComponents}
-    allowedElements={inline ? inlineTags : undefined} unwrapDisallowed>{mathReady ? mathText(source) : text}</ReactMarkdown>;
-  /* `inline` sits inside a control's label, which is a span: a div there
-     would be invalid nesting and some browsers reparent it. */
-  return inline
-    ? <span className={styles.markdown} data-rich-text>{body}</span>
-    : <div className={styles.markdown} data-rich-text>{body}</div>;
+  return <SharedRichText text={text} inline={inline} className={styles.markdown}
+    skeletonClassName={styles.proseSkeleton} components={plainMarkdownComponents} />;
 });

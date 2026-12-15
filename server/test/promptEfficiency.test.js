@@ -168,6 +168,25 @@ test('a short follow-up inherits the topic without enabling a retired tool', () 
   assert.ok(deferred.has('code_interpreter'));
 });
 
+test('a short generation follow-up inherits assistant-offered artifact context', () => {
+  const deferred = selectDeferredCoreTools(
+    {
+      messages: [
+        { role: 'user', content: '展示瑞利散射' },
+        {
+          role: 'assistant',
+          content: '如果你需要，我可以直接生成这张图：散射强度曲线、太阳光谱和视锥细胞响应。',
+        },
+        { role: 'user', content: '生成' },
+      ],
+    },
+    'chat',
+  );
+  assert.ok(!deferred.has('render_intelligent_ui'));
+  assert.ok(!deferred.has('get_ui_contract'));
+  assert.ok(!deferred.has('patch_intelligent_ui'));
+});
+
 test('plan and algorithm wording never enables a code-execution tool by itself', () => {
   const plan = selectDeferredCoreTools(
     { messages: [{ role: 'user', content: '写一个项目计划' }] },
@@ -181,6 +200,21 @@ test('plan and algorithm wording never enables a code-execution tool by itself',
     'chat',
   );
   assert.ok(algorithm.has('code_interpreter'));
+});
+
+test('structural STEM questions prewarm the visual-first native tools', () => {
+  const cases = [
+    '实际线圈的并联谐振与最大功率传输，求 L、C、R',
+    '什么是并联谐振',
+    '解释 RC 电路中电容电压为什么上升',
+    'Explain how an RLC circuit reaches resonance',
+    'Why is the force diagram of a pendulum asymmetric?',
+  ];
+  for (const content of cases) {
+    const deferred = selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
+    for (const name of ['render_intelligent_ui', 'get_ui_contract', 'patch_intelligent_ui'])
+      assert.ok(!deferred.has(name), `${name} should be prewarmed: ${content}`);
+  }
 });
 
 test('explicit artifact requests prewarm the matching tool', () => {

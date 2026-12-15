@@ -339,6 +339,7 @@ function inspectProgram(input, solver, parsed) {
                 'capacitor',
                 'inductor',
                 'voltageSource',
+                'acSource',
                 'currentSource',
                 'dimension',
                 'pin',
@@ -355,7 +356,7 @@ function inspectProgram(input, solver, parsed) {
               ].includes(object.kind)
             )
               throw new Error(
-                'Unknown scene object kind; use a documented mechanical or electrical symbol',
+                'Unknown scene object kind; use a documented mechanical, electrical or chemical symbol',
               );
             if (
               object.kind === 'atom' &&

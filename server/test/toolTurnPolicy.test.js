@@ -15,7 +15,7 @@ test('default budget offers tools for twelve hops', () => {
 
 test('reasoning effort scales the tool budget down for quick answers', () => {
   const instant = createToolTurnPolicy({ reasoningEffort: 'none' });
-  assert.equal(instant.maxIterations, 2);
+  assert.equal(instant.maxIterations, 3);
   assert.equal(instant.maxCallsPerIteration, 4);
   assert.equal(instant.snapshot().maxTotalCalls, 4);
 

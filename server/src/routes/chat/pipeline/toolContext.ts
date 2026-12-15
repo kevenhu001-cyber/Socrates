@@ -120,10 +120,11 @@ async function loadConnectorSnapshots(userId?: string): Promise<{
 }
 
 /* Intent prewarm is an optimization, not an authorization gate: a tool that
- * is not prewarmed remains discoverable through search_connectors. These
- * patterns therefore require an explicit action, not a topic mention.
- * "解释这个图表" or "项目为什么慢" must not load the visualization or
- * workspace toolset for a prose answer. */
+ * is not prewarmed remains discoverable through search_connectors. Artifact
+ * verbs still require an object, while a narrow structural-STEM topic list
+ * prewarms the visual-first renderer for circuit/geometry/science explanations.
+ * Generic prose such as "解释这个图表" or "项目为什么慢" must not load the
+ * visualization or workspace toolset. */
 const DEFINITION_QUESTION = /(?:什么是|是什么意思|是什么|what\s+is|what\s+does|meaning\s+of)/i;
 
 const VISUAL_VERB =
@@ -133,6 +134,13 @@ const VISUAL_NOUN =
 
 const INTERACTIVE_NOUN =
   /(?:计算器|小组件|交互(?:式)?(?:组件|界面|页面|仪表盘)|\b(?:calculator|widget|openui|interactive\s+(?:component|page|dashboard|form))\b)/i;
+
+/* Visual-first topics are deliberately concrete structures, not generic
+ * verbs such as "explain" or nouns such as "chart". They make the native
+ * schematic/chart tool available on the first hop; the prompt still decides
+ * whether a visual materially helps. */
+const VISUAL_STRUCTURE_TOPIC =
+  /(?:电路|电阻|电容|电感|电抗|阻抗|谐振|线圈|变压器|电压|电流|受力分析|力矩|运动学|几何关系|三角形|平行四边形|切线|分子结构|反应机理|化学键|细胞结构|circuit|resistor|capacitor|inductor|impedance|reactance|resonance|voltage|current|force diagram|free[- ]body|kinematics|geometry|triangle|tangent line|molecular structure|reaction mechanism|chemical bond|cell structure)/i;
 
 const DOCUMENT_VERB =
   /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
@@ -161,9 +169,25 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
   const latest = users.at(-1);
   const text = contentText(latest?.content).slice(0, 16000);
   // A short follow-up may refer to the preceding task.
+  let latestUserIndex = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') {
+      latestUserIndex = index;
+      break;
+    }
+  }
+  let assistantContext = '';
+  if (text.length < 80) {
+    for (let index = latestUserIndex - 1; index >= 0; index -= 1) {
+      if (messages[index]?.role === 'assistant') {
+        assistantContext = contentText(messages[index]?.content).slice(-3000);
+        break;
+      }
+    }
+  }
   const prior =
     users.length > 1 && text.length < 80 ? contentText(users.at(-2)?.content).slice(0, 3000) : '';
-  const intent = text + '\n' + prior;
+  const intent = [text, prior, assistantContext].filter(Boolean).join('\n');
   const deferred = new Set([
     TOOL_NAMES.codeInterpreter,
     TOOL_NAMES.renderIntelligentUi,
@@ -184,7 +208,11 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
   /* Tutor mode used to prewarm the whole visualization stack for every
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
-  if (VISUAL_VERB.test(intent) && (VISUAL_NOUN.test(intent) || (!definitional && INTERACTIVE_NOUN.test(intent)))) {
+  if (
+    (VISUAL_VERB.test(intent) &&
+      (VISUAL_NOUN.test(intent) || (!definitional && INTERACTIVE_NOUN.test(intent)))) ||
+    VISUAL_STRUCTURE_TOPIC.test(intent)
+  ) {
     enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
   }
   // Mentioning Python, CSV or numerical methods is not itself an execution

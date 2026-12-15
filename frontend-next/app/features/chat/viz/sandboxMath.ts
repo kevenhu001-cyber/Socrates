@@ -8,7 +8,7 @@
  * emitted as a string rather than serialising a function so a minifier cannot
  * rename the helpers it closes over.
  */
-import { MATH_LABEL_TRIGGER } from './latex';
+import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 
 export function sandboxMathScript(): string {
   const pattern = JSON.stringify(MATH_LABEL_TRIGGER.source).replace(/</g, '\\u003c');

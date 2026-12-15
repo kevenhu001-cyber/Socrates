@@ -2761,6 +2761,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
         artifacts: [
           { id: 'exec-html', name: 'report.html', mimeType: 'text/html' },
           { id: 'exec-csv', name: 'values.csv', mimeType: 'text/csv' },
+          { id: 'exec-md', name: 'notes.md', mimeType: 'text/markdown' },
           { id: 'exec-zip', name: 'archive.zip', mimeType: 'application/zip' },
           { id: 'exec-doc', name: 'legacy.doc', mimeType: 'application/msword' },
           '../bad',
@@ -2784,6 +2785,10 @@ test('execution files preview from live and saved code tool output', async ({ pa
     if (pathname.endsWith('/exec-csv/raw')) {
       return route.fulfill({ status: 200, contentType: 'text/csv', body: 'name,count\nApples,6\nPears,3\n' });
     }
+    if (pathname.endsWith('/exec-md/raw')) {
+      return route.fulfill({ status: 200, contentType: 'text/markdown',
+        body: '## Notes\n\nThe period follows $T^2 \\propto a^3$.\n\n- **Bold** result' });
+    }
     return route.fulfill({ status: 200, contentType: 'application/zip', body: 'PK' });
   });
 
@@ -2802,14 +2807,17 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText('One warning');
   await expect(files).toContainText('report.html');
   await expect(files).toContainText('values.csv');
+  await expect(files).toContainText('notes.md');
   await expect(files).toContainText('archive.zip');
   await expect(files).toContainText('legacy.doc');
   await expect(files).not.toContainText('../bad');
-  await expect(files.getByRole('link', { name: /^Download / })).toHaveCount(4);
+  await expect(files.getByRole('link', { name: /^Download / })).toHaveCount(5);
   const previewReport = files.getByRole('button', { name: 'Preview report.html' });
   const previewCsv = files.getByRole('button', { name: 'Preview values.csv' });
+  const previewMarkdown = files.getByRole('button', { name: 'Preview notes.md' });
   await expect(previewReport).toBeVisible();
   await expect(previewCsv).toBeVisible();
+  await expect(previewMarkdown).toBeVisible();
   await expect(files.getByRole('button', { name: 'Preview archive.zip' })).toHaveCount(0);
   await expect(files.getByRole('button', { name: 'Preview legacy.doc' })).toHaveCount(0);
   await expect(files.getByRole('link', { name: 'Download legacy.doc' }))
@@ -2832,6 +2840,14 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await panel.getByRole('button', { name: 'Close file preview' }).click();
   await expect(panel).toHaveCount(0);
   await expect(previewReport).toBeFocused();
+
+  await previewMarkdown.click();
+  await expect(panel.getByRole('heading', { level: 2, name: 'Notes' })).toBeVisible();
+  await expect(panel.locator('.katex')).toHaveCount(1);
+  await expect(panel.locator('strong')).toHaveText('Bold');
+  await panel.getByRole('button', { name: 'Source' }).click();
+  await expect(panel.locator('pre')).toContainText('## Notes');
+  await panel.getByRole('button', { name: 'Close file preview' }).click();
 
   const storedMessages = [
     { id: 'exec-user', role: 'user', rawText: 'Run it again.' },
@@ -3089,7 +3105,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     { id: 'chart', type: 'visualization', parent: 'main', template: 'function', title: 'Current',
       accessibilitySummary: 'Current versus voltage', payload: { functions: [{ expression: 'x/{a}', domain: [0, 10] }], xLabel: '$U$', yLabel: '$I$' } },
     { id: 'physics', type: 'physics', scene: 'pendulum' },
-    { id: 'lang', type: 'openui', source: 'root = Col([Text("**Conclusion**")])' },
+    { id: 'lang', type: 'openui', source: 'root = Col([Text("**Conclusion**"), Label("$R_1$")])' },
     { id: 'control', type: 'slider', label: 'Resistance', bind: 'a', min: 1, max: 10, parent: 'main' },
   ];
   const text = '### Ohm’s law\n\nWith \\(R_1\\) fixed, **current** grows with voltage.\n\n$$I=\\frac{V}{R_1}$$\n\nCosts $5 and $10.\n\n| Symbol | Meaning |\n| --- | --- |\n| $R_1$ | **Resistance** |';
@@ -3173,7 +3189,8 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const chart = page.getByRole('img', { name: 'Current versus voltage' });
     await expect(chart.locator('svg')).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[data-surface]').getByRole('img', { name: /Motion scene|运动场景/ })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Conclusion', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-openui] strong')).toHaveText('Conclusion');
+    await expect(page.locator('[data-openui] .katex')).toHaveCount(1);
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);

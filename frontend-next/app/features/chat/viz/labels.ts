@@ -1,5 +1,5 @@
 /* Locale-aware, bounded category label formatting for chart axes. */
-import { MATH_LABEL_TRIGGER } from './latex';
+import { MATH_LABEL_TRIGGER } from '../../../lib/latex';
 
 export interface CategoryAxisOptions {
   maxChars?: number;

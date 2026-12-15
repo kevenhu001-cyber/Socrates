@@ -508,6 +508,7 @@ export const DEMONSTRATION_PROGRAM_SCHEMA = {
                     'capacitor',
                     'inductor',
                     'voltageSource',
+                    'acSource',
                     'currentSource',
                     'dimension',
                     'pin',

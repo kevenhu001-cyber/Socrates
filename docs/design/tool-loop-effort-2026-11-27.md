@@ -28,13 +28,15 @@ requested level:
 
 | Effort | Tool rounds | Calls per round | Total calls | Wall clock |
 | --- | ---: | ---: | ---: | ---: |
-| Instant (`none`) | 2 | 4 | 4 | 2 min |
+| Instant (`none`) | 3 | 4 | 4 | 2 min |
 | Low | 4 | 6 | 8 | 5 min |
 | Medium | 8 | 8 | 16 | 10 min |
 | High / unspecified | 12 | 8 | 24 | 15 min |
 
-The loop still makes a final tools-disabled hop, so a 4-round budget means up
-to four tool rounds plus one prose answer. `CHAT_MAX_TOOL_ITERATIONS`,
+The loop still makes a final tools-disabled hop, so the round counts above are
+tool rounds rather than total upstream calls. Instant has three rounds rather
+than two because that is the minimum viable deferred-tool path: search, read
+the spec, then call the activated tool. `CHAT_MAX_TOOL_ITERATIONS`,
 `CHAT_MAX_TOOL_CALLS_PER_TURN`, `CHAT_MAX_TOOL_CALLS_TOTAL` and
 `CHAT_TOOL_WALL_CLOCK_MS` remain explicit operator overrides and win over the
 effort default. The requested effort is threaded through the route shell so
