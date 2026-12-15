@@ -7,7 +7,10 @@ import {
 } from '../src/services/core/researchCreation.ts';
 
 test('deep research accepts a conversational brief and chooses a default deliverable', () => {
-  assert.equal(researchBriefFromTool({ query: 'Compare CPU and GPU inference costs' }), 'Compare CPU and GPU inference costs');
+  assert.equal(
+    researchBriefFromTool({ query: 'Compare CPU and GPU inference costs' }),
+    'Compare CPU and GPU inference costs',
+  );
   assert.match(
     researchBriefFromTool({ query: 'Compare two study methods', format: 'comparison' }),
     /comparison table/i,

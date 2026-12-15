@@ -4,9 +4,9 @@
     "deploymentEnabled": false
   },
   "framework": "vite",
-  "installCommand": "npm ci --prefix frontend && npm ci --prefix server",
+  "installCommand": "npm ci --prefix frontend-next && npm ci --prefix server",
   "buildCommand": "node scripts/vercel-build.mjs",
-  "outputDirectory": "frontend/dist",
+  "outputDirectory": "frontend-next/build/client",
   "regions": ["sin1"],
   "functions": {
     "api/handler.js": {

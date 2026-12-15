@@ -1,8 +1,0 @@
-/* critical-5.css — first-paint slice 5/6 (render-blocking).
- *
- * Auth gate (logged-out first paint), landing shortcuts
- * (desktop home first paint). Phone layout is owned by critical-6.
- * Keep both blocking to prevent unstyled sign-in and landing surfaces.
- * See critical-1.css for the contract. */
-@import './polish/auth.css';
-@import './polish/home.css';

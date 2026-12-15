@@ -1,9 +1,8 @@
 /**
  * New UI tokens — the white / grey minimal system shared by `packages/ui`
- * React Native primitives and, through the generated stylesheet, by the web
- * shell (`frontend/src/styles/foundations/tokens.generated.css`).
+ * React DOM primitives.
  *
- * Direction (RN-1): white canvas, pale grey fills, hairline borders, pill
+ * Direction: white canvas, pale grey fills, hairline borders, pill
  * buttons, rounded cards, Inter + native CJK / Noto Sans SC. Blue actions and teal
  * identity accents sit on neutral surfaces; no dotted decoration.
  *

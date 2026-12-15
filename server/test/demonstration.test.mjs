@@ -65,7 +65,14 @@ test('a static electrical schematic scene validates without dynamics', () => {
           { kind: 'acSource', from: [1, 3], to: [1, 1], label: '$U_s$' },
           { kind: 'resistor', from: [1, 3], to: [3, 3], label: '$R$' },
           { kind: 'capacitor', from: [3, 3], to: [5, 3], label: '$C$' },
-          { kind: 'path', points: [[5, 3], [5, 1], [1, 1]] },
+          {
+            kind: 'path',
+            points: [
+              [5, 3],
+              [5, 1],
+              [1, 1],
+            ],
+          },
         ],
       },
     ],

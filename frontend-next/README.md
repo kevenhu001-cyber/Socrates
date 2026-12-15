@@ -1,11 +1,8 @@
-# Socrates Web SPA migration
+# Socrates Web SPA
 
-> **Status: current production frontend.** `deploy.sh` has built this app by default
-> (`SPA_SOURCE=frontend-next`) since 2026-12-08 (commit `849a08226`). `../frontend/` is the
-> legacy Vite SPA, kept only as the `SPA_SOURCE=frontend` fallback. New feature work belongs
-> here; the legacy tree's design tokens, CSS owners, and architecture guards do not apply to
-> this app. (This distinction is also recorded in the root `AGENTS.md` and
-> `docs/architecture/README.md` so tooling agents do not target the wrong tree.)
+> **Status: production frontend.** `deploy.sh` builds this React Router application.
+> The legacy Vite SPA has been retired; its design tokens, CSS owners, and architecture
+> guards do not apply here.
 
 Run this application from `frontend-next/` with Node 22.12 or newer and an existing Socrates API
 on port 3037. Set `API_PORT` when that API uses a different local port.
@@ -25,8 +22,7 @@ unaffected.
 
 The development application listens on port 5180. `npm run build` produces a static document
 and assets in `build/client`. The server must proxy `/api/v2` to the Socrates API and serve the
-generated document for client routes. `deploy.sh` currently defaults to this app through
-`SPA_SOURCE=frontend-next`; set `SPA_SOURCE=frontend` to build the legacy Vite app instead.
+generated document for client routes.
 
 ## Architecture
 
@@ -125,7 +121,7 @@ Use the theme's view gutters, neutral focus color, and grouped overlay surfaces.
 keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the existing Noto Sans SC subset
 as the self-hosted fallback for platforms or glyphs they do not cover.
 
-## Feature comparison with `frontend/`
+## Feature coverage
 
 | Area | Integrated in `frontend-next/` | Remaining parity gaps |
 | --- | --- | --- |
@@ -136,11 +132,6 @@ as the self-hosted fallback for platforms or glyphs they do not cover.
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
 | Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; code runs keep their code sheet, console output and stored execution files preview/download through the shared library viewer (generated markup renders static and script-free) | Approval UI is not ported. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Restore settings-search shortcuts to preset providers and review permissions with a live test account. |
-
-`frontend-next/` does not import the legacy Mount Registry or Legacy Bridge. The legacy debt report
-measures only the `frontend/` tree; it is not a production-source status report after the
-`SPA_SOURCE` switch. Reproduce that legacy-tree count with
-`node frontend/scripts/check-dual-stack.mjs --report` from the repository root.
 
 ### Visualization parity
 

@@ -1,4 +1,7 @@
-.tray { grid-area: files; min-width: 0; }
+.tray {
+  grid-area: files;
+  min-width: 0;
+}
 
 .pending {
   padding: 4px 8px;
@@ -20,4 +23,6 @@
   overflow-wrap: anywhere;
 }
 
-.row > button { flex: none; }
+.row > button {
+  flex: none;
+}

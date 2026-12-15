@@ -1,0 +1,17 @@
+{
+  "name": "socrates-android-tool-renderer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@openai/apps-sdk-ui": "0.2.2",
+    "@socrates/contracts": "file:../../../packages/contracts",
+    "@socrates/core": "file:../../../packages/core",
+    "cn": "0.5.2",
+    "fuse.js": "7.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "use-sync-external-store": "1.7.0",
+    "zustand": "5.1.0"
+  }
+}

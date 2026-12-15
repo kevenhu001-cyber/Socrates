@@ -7,7 +7,8 @@
   font-display: swap;
   font-weight: 100 900;
   font-style: normal;
-  unicode-range: U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
+  unicode-range:
+    U+0000-00FF, U+0100-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20BF, U+0400-04FF, U+0370-03FF;
 }
 
 @font-face {
@@ -36,20 +37,24 @@
 
 :root {
   --sc-font-cjk: 'Noto Sans SC', 'Source Han Sans SC', 'Noto Sans CJK SC', 'PingFang SC', SimHei;
-  --sc-font-ui: 'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --sc-font-mono: 'JetBrains Mono', var(--sc-font-cjk), ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --sc-font-ui:
+    'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
+    Arial, sans-serif;
+  --sc-font-mono:
+    'JetBrains Mono', var(--sc-font-cjk), ui-monospace, SFMono-Regular, Menlo, Consolas,
+    'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
   /* Type ladder: UI font-size rungs; --sc-font-size-body is transcript prose. */
-  --sc-font-size-2xs: .6875rem;  /* 11px */
-  --sc-font-size-xs: .75rem;     /* 12 */
-  --sc-font-size-sm: .8125rem;   /* 13 */
-  --sc-font-size-md: .875rem;    /* 14 */
-  --sc-font-size-ui: .9375rem;   /* 15 */
-  --sc-font-size-base: 1rem;     /* 16 */
-  --sc-font-size-body: 1.0625rem;/* 17, transcript prose */
-  --sc-font-size-lg: 1.125rem;   /* 18 */
-  --sc-font-size-xl: 1.25rem;    /* 20 */
-  --sc-font-size-2xl: 1.5rem;    /* 24 */
+  --sc-font-size-2xs: 0.6875rem; /* 11px */
+  --sc-font-size-xs: 0.75rem; /* 12 */
+  --sc-font-size-sm: 0.8125rem; /* 13 */
+  --sc-font-size-md: 0.875rem; /* 14 */
+  --sc-font-size-ui: 0.9375rem; /* 15 */
+  --sc-font-size-base: 1rem; /* 16 */
+  --sc-font-size-body: 1.0625rem; /* 17, transcript prose */
+  --sc-font-size-lg: 1.125rem; /* 18 */
+  --sc-font-size-xl: 1.25rem; /* 20 */
+  --sc-font-size-2xl: 1.5rem; /* 24 */
   /* Line-height roles: compact controls, UI text, reading and prose. */
   --sc-leading-tight: 1.25;
   --sc-leading-snug: 1.4;
@@ -61,12 +66,12 @@
   --sc-weight-bold: 600;
   --sc-weight-strong: 700;
   /* Spacing ladder: rem rungs for gaps, padding and margin. */
-  --sc-space-0-5: .125rem;
-  --sc-space-1: .25rem;
-  --sc-space-1-5: .375rem;
-  --sc-space-2: .5rem;
-  --sc-space-2-5: .625rem;
-  --sc-space-3: .75rem;
+  --sc-space-0-5: 0.125rem;
+  --sc-space-1: 0.25rem;
+  --sc-space-1-5: 0.375rem;
+  --sc-space-2: 0.5rem;
+  --sc-space-2-5: 0.625rem;
+  --sc-space-3: 0.75rem;
   --sc-space-4: 1rem;
   --sc-space-5: 1.25rem;
   --sc-space-6: 1.5rem;
@@ -105,14 +110,14 @@
   --sc-motion-source-stagger: 35ms;
   --sc-motion-pending-sweep: 1.65s;
   --sc-motion-activity-sheen: 2s;
-  --sc-motion-voice-spin: .8s;
+  --sc-motion-voice-spin: 0.8s;
   --sc-motion-voice-pulse: 1.4s;
   --sc-motion-activity-pulse: 1.6s;
   --sc-motion-activity-delay: 240ms;
   --sc-motion-pdf-sweep: 1.8s;
   --sc-motion-brand-orbit: 2.6s;
   --sc-motion-consent-out: 160ms;
-  --sc-ease-slider: cubic-bezier(.2, .72, .3, 1);
+  --sc-ease-slider: cubic-bezier(0.2, 0.72, 0.3, 1);
 
   /* Fixed media and document ink are independent of app color scheme. */
   --sc-paper: #fff;
@@ -143,9 +148,9 @@
   --sc-file-video-ink: light-dark(#7d43cf, #ad74ff);
   --sc-file-presentation-ink: light-dark(#b94923, #ef9269);
   --sc-file-spreadsheet-ink: light-dark(#147d51, #5fd5a7);
-  --sc-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --sc-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --sc-ease-panel: var(--sc-ease-out);
-  --sc-ease-dock: cubic-bezier(.4, 0, .2, 1);
+  --sc-ease-dock: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Use the pinned Apps SDK UI palette for the default theme. Mantine still
@@ -270,8 +275,10 @@
      edge plus a wide ambient bloom, instead of the SDK's single tight step. */
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
-  --sc-shadow-composer: 0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
-  --sc-shadow-composer-focus: 0 0 0 1px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
+  --sc-shadow-composer:
+    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
+  --sc-shadow-composer-focus:
+    0 0 0 1px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -296,19 +303,23 @@
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
-  --sc-shadow-composer-focus: inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%), 0 10px 32px rgb(0 0 0 / 24%);
+  --sc-shadow-composer-focus:
+    inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%),
+    0 10px 32px rgb(0 0 0 / 24%);
 }
 
 /* The default dark stage is pinned to the measured reference values —
    deeper than the shared surface ladder so the sheet, wells and drawer read
    as distinct planes. */
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
-  --sc-canvas: #0d0d0d;
+  --sc-canvas: #000;
+  --sc-sidebar: #171717;
+  --sc-edit-surface: #303030;
   --sc-desktop-chat: #191919;
-  --sc-chat-canvas: #121212;
+  --sc-chat-canvas: #000;
   --sc-desktop-field: #2e2e2e;
-  --sc-desktop-menu: #272727;
-  --sc-desktop-track: #242424;
+  --sc-desktop-menu: #2c2c2c;
+  --sc-desktop-track: #141414;
   --sc-desktop-edge: #3b3b3b;
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: #999;
@@ -409,7 +420,9 @@
 }
 
 @media (max-width: 47.999em) {
-  :root { --sc-topbar-height: 56px; }
+  :root {
+    --sc-topbar-height: 56px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -424,13 +437,16 @@
   }
 }
 
-::view-transition-old(root), ::view-transition-new(root) {
+::view-transition-old(root),
+::view-transition-new(root) {
   animation-duration: var(--sc-motion-overlay);
   animation-timing-function: var(--sc-ease-out);
 }
 
 /* Only mode changes use this choreography. Theme changes retain the root fade. */
-html[data-chat-motion]::view-transition { pointer-events: none; }
+html[data-chat-motion]::view-transition {
+  pointer-events: none;
+}
 html[data-chat-motion]::view-transition-group(*) {
   animation-duration: var(--sc-motion-dock);
   animation-timing-function: var(--sc-ease-slider);
@@ -455,11 +471,18 @@ html[data-chat-motion]::view-transition-old(chat-directory) {
 html[data-chat-motion]::view-transition-new(chat-greeting),
 html[data-chat-motion]::view-transition-new(chat-learning),
 html[data-chat-motion]::view-transition-new(chat-directory) {
-  animation: mode-enter var(--sc-motion-slider) var(--sc-ease-out) var(--sc-motion-source-stagger) both;
+  animation: mode-enter var(--sc-motion-slider) var(--sc-ease-out) var(--sc-motion-source-stagger)
+    both;
 }
 @keyframes mode-enter {
-  from { opacity: 0; translate: 0 6px; }
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 @keyframes mode-leave {
-  to { opacity: 0; translate: 0 -4px; }
+  to {
+    opacity: 0;
+    translate: 0 -4px;
+  }
 }

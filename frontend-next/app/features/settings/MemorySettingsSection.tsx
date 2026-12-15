@@ -8,10 +8,10 @@ import {
   Modal,
   Stack,
   Text,
-  Textarea,
-  TextInput,
 } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
@@ -78,7 +78,15 @@ export function MemorySettingsSection() {
               : t({ en: `${rows.length} saved`, zh: `${rows.length} 条` })}
           </Badge>
           {rows.length > 0 ? (
-            <Button size="xs" color="red" variant="subtle" onClick={() => { clearMemories.reset(); setConfirmClear(true); }}>
+            <Button
+              size="xs"
+              color="red"
+              variant="subtle"
+              onClick={() => {
+                clearMemories.reset();
+                setConfirmClear(true);
+              }}
+            >
               {t({ en: 'Clear all', zh: '清空全部' })}
             </Button>
           ) : null}
@@ -86,25 +94,27 @@ export function MemorySettingsSection() {
       }
     >
       <Stack gap="md">
-        <Stack gap="xs">
-          <TextInput
-            label={t({ en: 'Label (optional)', zh: '标签（可选）' })}
-            placeholder={t({ en: 'Example: Study habits', zh: '例如：学习习惯' })}
-            value={label}
-            maxLength={80}
-            onChange={(event) => setLabel(event.currentTarget.value)}
-          />
-          <Textarea
-            label={t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}
-            placeholder={t({
-              en: 'Example: I prefer examples before definitions.',
-              zh: '例如：我喜欢先看例题，再看定义。',
-            })}
-            value={value}
-            minRows={2}
-            maxRows={5}
-            onChange={(event) => setValue(event.currentTarget.value)}
-          />
+        <Stack gap="md">
+          <div className={styles.field}>
+            <label htmlFor="memory-label">{t({ en: 'Label (optional)', zh: '标签（可选）' })}</label>
+            <Input id="memory-label" variant="soft"
+              placeholder={t({ en: 'Example: Study habits', zh: '例如：学习习惯' })}
+              value={label}
+              maxLength={80}
+              onChange={(event) => setLabel(event.currentTarget.value)}
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="memory-value">{t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}</label>
+            <Textarea id="memory-value" variant="soft" rows={2} autoResize maxRows={5}
+              placeholder={t({
+                en: 'Example: I prefer examples before definitions.',
+                zh: '例如：我喜欢先看例题，再看定义。',
+              })}
+              value={value}
+              onChange={(event) => setValue(event.currentTarget.value)}
+            />
+          </div>
           <Group justify="flex-end">
             <Button loading={addMemory.isPending} disabled={!value.trim()} onClick={submit}>
               {t({ en: 'Add memory', zh: '添加记忆' })}
@@ -144,7 +154,11 @@ export function MemorySettingsSection() {
                     className={styles.record}
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                      <Text id={`memory-${memory.id}`} size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      <Text
+                        id={`memory-${memory.id}`}
+                        size="sm"
+                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                      >
                         {memory.text}
                       </Text>
                       <Text size="xs" c="dimmed">
@@ -157,19 +171,35 @@ export function MemorySettingsSection() {
                     </Stack>
                     <ActionHint label={toggleLabel} disabled={busy}>
                       <div className={styles.recordSwitch}>
-                        <Switch aria-label={toggleLabel} aria-describedby={`memory-${memory.id}`}
-                          checked={memory.enabled} disabled={busy}
+                        <Switch
+                          aria-label={toggleLabel}
+                          aria-describedby={`memory-${memory.id}`}
+                          checked={memory.enabled}
+                          disabled={busy}
                           onCheckedChange={(enabled) => {
                             setActionError(null);
-                            setMemoryEnabled.mutate({ id: memory.id, enabled }, {
-                              onError: (error) => setActionError(readErrorMessage(error,
-                                t({ en: 'Could not update this memory.', zh: '未能更新这条记忆。' }))),
-                            });
-                          }} />
+                            setMemoryEnabled.mutate(
+                              { id: memory.id, enabled },
+                              {
+                                onError: (error) =>
+                                  setActionError(
+                                    readErrorMessage(
+                                      error,
+                                      t({
+                                        en: 'Could not update this memory.',
+                                        zh: '未能更新这条记忆。',
+                                      }),
+                                    ),
+                                  ),
+                              },
+                            );
+                          }}
+                        />
                       </div>
                     </ActionHint>
                     <ActionHint label={t({ en: 'Delete memory', zh: '删除记忆' })}>
-                      <IconButton compact
+                      <IconButton
+                        compact
                         color="red"
                         aria-label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         aria-describedby={`memory-${memory.id}`}
@@ -178,8 +208,16 @@ export function MemorySettingsSection() {
                         onClick={() => {
                           setActionError(null);
                           deleteMemory.mutate(memory.id, {
-                            onError: (error) => setActionError(readErrorMessage(error,
-                              t({ en: 'Could not delete this memory.', zh: '未能删除这条记忆。' }))),
+                            onError: (error) =>
+                              setActionError(
+                                readErrorMessage(
+                                  error,
+                                  t({
+                                    en: 'Could not delete this memory.',
+                                    zh: '未能删除这条记忆。',
+                                  }),
+                                ),
+                              ),
                           });
                         }}
                       >
@@ -219,17 +257,28 @@ export function MemorySettingsSection() {
               zh: '这会从账户中删除全部已保存的记忆，且无法撤销。',
             })}
           </Text>
-          {clearMemories.isError && <Alert color="danger" variant="soft"
-            description={readErrorMessage(clearMemories.error,
-              t({ en: 'Some memories could not be deleted.', zh: '部分记忆未能删除。' }))} />}
+          {clearMemories.isError && (
+            <Alert
+              color="danger"
+              variant="soft"
+              description={readErrorMessage(
+                clearMemories.error,
+                t({ en: 'Some memories could not be deleted.', zh: '部分记忆未能删除。' }),
+              )}
+            />
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
-            <Button color="red" loading={clearMemories.isPending} onClick={() => {
-              setActionError(null);
-              clearMemories.mutate(undefined, { onSuccess: () => setConfirmClear(false) });
-            }}>
+            <Button
+              color="red"
+              loading={clearMemories.isPending}
+              onClick={() => {
+                setActionError(null);
+                clearMemories.mutate(undefined, { onSuccess: () => setConfirmClear(false) });
+              }}
+            >
               {t({ en: 'Clear all', zh: '清空全部' })}
             </Button>
           </Group>

@@ -47,8 +47,7 @@ export interface ExamStrings {
 export const defaultExamStrings: ExamStrings = {
   setup: {
     heroTitle: 'Create a practice exam',
-    heroDescription:
-      'Choose a topic, difficulty, and question types.',
+    heroDescription: 'Choose a topic, difficulty, and question types.',
     topic: 'Topic',
     topicPlaceholder: 'e.g. Linear Algebra, World War II...',
     model: 'Model',

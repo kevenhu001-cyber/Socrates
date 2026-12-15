@@ -91,7 +91,7 @@ test('unsafe action URLs remain rejected before execution', () => {
   );
 });
 
-import { nodes as browserNodes } from '../../frontend/e2e/fixtures/intelligent-ui-controls.mjs';
+import { nodes as browserNodes } from './fixtures/intelligent-ui-controls.mjs';
 test('the browser interaction fixture is accepted by the real server validator', () => {
   const result = validateIntelligentUi({ version: 1, nodes: browserNodes });
   assert.equal(result.ok, true, result.ok ? '' : result.error);

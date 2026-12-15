@@ -298,7 +298,9 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('image_search')) blocks.push(IMAGE_SEARCH_ROUTING_HINT);
   if (nameSet.has('web_fetch')) blocks.push(WEB_FETCH_ROUTING_HINT);
   if (nameSet.has('web_search') || nameSet.has('web_fetch')) {
-    blocks.push('Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.');
+    blocks.push(
+      'Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.',
+    );
   }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     const discovery = (await getToolDiscoveryPrompt())?.trim();

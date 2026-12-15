@@ -1,5 +1,7 @@
 # Socrates 统一 UI 设计规范（v4）
 
+> **历史文档：** 本规范针对已删除的 legacy `frontend/` 树；文中 `frontend/` 路径仅为当时的实现记录。当前生产前端契约以根目录 `DESIGN.md`、`frontend-next/AGENTS.md` 与 `frontend-next/design/COMPONENTS.md` 为准。
+
 **适用范围：** Web SPA（桌面与移动浏览器）。本规范取代 v3；不改变 Android 客户端、API 或产品功能。
 
 **设计目标：** Minimal · Soft · Quiet · Consistent · Fluid · Resilient · Refined。借鉴 ChatGPT 的空间秩序与交互语言，保留 Socrates 品牌和学习场景。ChatGPT 原生与 Web 的截图是视觉参考，不是其内部实现或官方精确尺寸。以下数值是 Socrates 的设计目标，现有 Token 未完成迁移的部分应逐项验证，而非一次性全局覆盖。

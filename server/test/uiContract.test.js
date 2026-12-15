@@ -151,7 +151,11 @@ test('the dashboard recipe is discoverable in one page and passes render validat
 
 test('unknown and inherited-property visualization template names fail closed', async () => {
   for (const template of ['not-a-template', '__proto__', 'constructor', 'toString']) {
-    assert.equal((await uiContractContent({ kind: 'visualization', template })).ok, false, template);
+    assert.equal(
+      (await uiContractContent({ kind: 'visualization', template })).ok,
+      false,
+      template,
+    );
   }
   assert.equal((await uiContractContent({ kind: 'visualization', template: 'bar' })).ok, true);
 });
@@ -191,7 +195,10 @@ test('simulation section discovery is focused, bounded and exhaustive', async ()
   for (const section of ['__proto__', 'constructor', 'toString', 'unknown'])
     assert.equal((await uiContractContent({ kind: 'demonstration', section })).ok, false);
   assert.equal((await uiContractContent({ kind: 'physics', section: 'ode' })).ok, false);
-  assert.equal((await uiContractContent({ kind: 'demonstration', section: 'ode', page: 2 })).ok, false);
+  assert.equal(
+    (await uiContractContent({ kind: 'demonstration', section: 'ode', page: 2 })).ok,
+    false,
+  );
 });
 
 test('server-owned prompt contracts are discoverable on demand and fail closed', async () => {
@@ -207,7 +214,10 @@ test('server-owned prompt contracts are discoverable on demand and fail closed',
   assert.match(section.output, /interactive tables/);
   for (const section of ['__proto__', 'constructor', 'toString', 'unknown'])
     assert.equal((await uiContractContent({ kind: 'prompt', section })).ok, false);
-  assert.equal((await uiContractContent({ kind: 'learning', section: 'interactive-bindings' })).ok, false);
+  assert.equal(
+    (await uiContractContent({ kind: 'learning', section: 'interactive-bindings' })).ok,
+    false,
+  );
 });
 test('compact provider schema preserves valid fixtures; full local schema still rejects bad inputs', () => {
   const compact = INTELLIGENT_UI_PROVIDER_TOOL.function.parameters,

@@ -54,7 +54,9 @@ export const GET_UI_CONTRACT_TOOL = {
 
 export async function uiContractContent(
   args: Record<string, unknown>,
-): Promise<{ ok: true; output: string; page: number; pages: number } | { ok: false; error: string }> {
+): Promise<
+  { ok: true; output: string; page: number; pages: number } | { ok: false; error: string }
+> {
   const kind = args.kind;
   if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind))
     return { ok: false, error: 'Choose a kind from the get_ui_contract schema.' };
@@ -64,7 +66,10 @@ export async function uiContractContent(
     kind !== 'prompt' &&
     !(kind === 'openui' && args.section === 'dashboard')
   )
-    return { ok: false, error: 'Use a demonstration or prompt section, or the OpenUI dashboard section.' };
+    return {
+      ok: false,
+      error: 'Use a demonstration or prompt section, or the OpenUI dashboard section.',
+    };
   let content: string;
   if (kind === 'visualization') {
     const template = args.template;

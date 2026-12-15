@@ -25,45 +25,21 @@ function fixture(t, script) {
 
 test('CSP guard suggests read-only repairs and fixes stale or missing artifacts', (t) => {
   const { write, read, run } = fixture(t, 'scripts/gen-csp-hashes.mjs');
-  const html = 'frontend/index.html';
-  const ts = 'server/src/generated/cspInlineHashes.ts';
   const nginx = 'ops/nginx/csp-spa.conf';
-  write(html, '<script>const ready = true;</script>\n');
-  write(ts, 'stale\n');
+  write(nginx, 'stale\n');
 
   assert.equal(run().status, 1);
   const suggestion = run('--suggest');
   assert.equal(suggestion.status, 1);
-  assert.ok(suggestion.stderr.includes(`${ts}:1: first differing line`));
-  assert.ok(suggestion.stderr.includes(`${nginx} (missing)`));
-  assert.equal(read(ts), 'stale\n');
-  assert.throws(() => read(nginx), { code: 'ENOENT' });
+  assert.ok(suggestion.stderr.includes(`${nginx}`));
+  assert.ok(suggestion.stderr.includes('add_header Content-Security-Policy'));
+  assert.equal(read(nginx), 'stale\n');
 
   const result = run('--fix');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(read(ts), /sha256-/);
   assert.match(read(nginx), /add_header Content-Security-Policy/);
   assert.equal(run().status, 0);
   const secondFix = run('--fix');
   assert.equal(secondFix.status, 0, secondFix.stderr);
   assert.doesNotMatch(secondFix.stdout, /regenerated/);
-});
-
-test('locale guard points to missing keys in both locales without editing them', (t) => {
-  const { write, read, run } = fixture(t, 'frontend/scripts/check-i18n-locales.mjs');
-  const en = "export const en = {\n  'chat.send': 'Send',\n};\n";
-  const zh = "export const zh = {\n  'chat.stop': '停止',\n};\n";
-  write('frontend/src/i18n/en.ts', en);
-  write('frontend/src/i18n/zh.ts', zh);
-
-  const suggestion = run('--suggest');
-  assert.equal(suggestion.status, 1);
-  assert.match(suggestion.stderr, /en\.ts:2:.*'chat\.send'.*zh\.ts/);
-  assert.match(suggestion.stderr, /zh\.ts:2:.*'chat\.stop'.*en\.ts/);
-  assert.equal(read('frontend/src/i18n/en.ts'), en);
-  assert.equal(read('frontend/src/i18n/zh.ts'), zh);
-  assert.equal(run('--fix').status, 2);
-
-  write('frontend/src/i18n/zh.ts', "export const zh = { 'chat.send': '发送' };\n");
-  assert.equal(run().status, 0);
 });

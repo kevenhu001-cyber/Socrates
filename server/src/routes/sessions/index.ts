@@ -181,9 +181,10 @@ router.patch('/:id', async (req, res, next) => {
     if (expected !== undefined && (typeof expected !== 'string' || typeof patch.title !== 'string'))
       throw new BadRequest('expectedTitle requires a title update');
     const owned = and(eq(sessions.id, req.params.id), eq(sessions.userId, req.userId!));
-    await db.update(sessions).set(patch).where(
-      expected === undefined ? owned : and(owned, eq(sessions.title, expected)),
-    );
+    await db
+      .update(sessions)
+      .set(patch)
+      .where(expected === undefined ? owned : and(owned, eq(sessions.title, expected)));
     const [updated] = await db.select().from(sessions).where(owned).limit(1);
     if (!updated) throw new NotFound('Session not found');
     return res.json(updated);

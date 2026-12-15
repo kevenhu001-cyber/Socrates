@@ -3,7 +3,6 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import helmet from 'helmet';
-import { CSP_INLINE_SCRIPT_HASHES } from './generated/cspInlineHashes.js';
 
 import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler, notFoundHandler, timeoutMiddleware } from './middleware/error.js';
@@ -80,10 +79,10 @@ app.disable('x-powered-by');
 // script-src/style-src and fonts.googleapis.com / fonts.gstatic.com in
 // style-src/font-src, with a comment describing SRI-pinned CDN loads of
 // marked / katex / mermaid / highlight.js / fuse.js. That stopped being
-// true when  moved every one of those to an npm import
-// bundled by Vite — frontend/index.html now states outright that "nothing
-// on this page depends on fonts.googleapis.com or cdn.jsdelivr.net", and
-// mermaid / echarts / plotly are dynamic imports of vendored UMD files.
+// true when the web build moved every one of those to bundled or
+// vendored assets — the production SPA states outright that nothing on the
+// page depends on fonts.googleapis.com or cdn.jsdelivr.net, and mermaid /
+// echarts / plotly are dynamic imports of vendored UMD files.
 // The entries survived the migration, so the policy was handing out a
 // third-party arbitrary-script-execution surface for a dependency that no
 // longer existed. Removed.
@@ -160,15 +159,6 @@ app.use(
         scriptSrc: [
           ...CSP_SCRIPT_SOURCES,
           'https://www.geogebra.org',
-          // Hashes are deliberately NOT appended while 'unsafe-inline' is in
-          // CSP_SCRIPT_SOURCES: CSP3 makes a browser ignore 'unsafe-inline' as
-          // soon as a hash is present, which would re-enable hash-only
-          // enforcement and break every `<iframe srcdoc>` viz card (measured:
-          // 23 failing Playwright specs). scripts/gen-csp-hashes.mjs applies the
-          // same rule to ops/nginx/csp-spa.conf, and CSP_INLINE_SCRIPT_HASHES
-          // stays imported and drift-checked for the day the viz iframes move to
-          // a real URL and this can become hash-only.
-          ...(CSP_SCRIPT_SOURCES.includes("'unsafe-inline'") ? [] : CSP_INLINE_SCRIPT_HASHES),
           ...(process.env.ALLOW_DEV_EVAL === '1' ? ["'unsafe-eval'"] : []),
         ],
         styleSrc: CSP_STYLE_SOURCES,
@@ -267,7 +257,7 @@ app.use(function requestId(req, res, next) {
 });
 
 //  parity — the SPA prefixes every API call with /api/v2/
-// (frontend/src/util/api.js) to skip stale CDN cache entries; production
+// (the web API client) to skip stale CDN cache entries; production
 // nginx rewrites /api/v2/* → /api/* before proxying. Local dev (Vite
 // proxy or direct Express) has no nginx, so mirror that rewrite here.
 app.use(function apiV2Rewrite(req, _res, next) {
@@ -368,7 +358,7 @@ app.use(
 );
 
 /* the SPA instruments ~480 deliberately-swallowed
- * catch sites (frontend/src/util/reportSwallow.ts). Almost every one is
+ * catch sites (the production web/Android swallowed-error reporters). Almost every one is
  * documented best-effort/optional ("feature absent locally", "cleanup is
  * best-effort"), so logging them all at `console.error` made the real
  * uncaught-error signal indistinguishable from noise. The reporter sends an
@@ -541,7 +531,7 @@ app.get('/api/config', async (_req, res) => {
 mountDomainRoutes(app);
 
 /* ────────────────────────────
-   Static SPA — serve the built frontend from frontend/dist/
+   Static SPA — serve the built frontend from frontend-next/build/client/
    ------------------------------------------------------------
    Production runs behind nginx that serves /var/www/app.topodrive.top
    and proxies /api/* to this process. For a self-contained "本机
@@ -551,11 +541,11 @@ mountDomainRoutes(app);
    ──────────────────────────── */
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-/* SOCRATES_FRONTEND_DIST lets a single-port deploy serve the React Router
-   build (frontend-next/build/client) instead of the legacy Vite dist. */
+/* SOCRATES_FRONTEND_DIST remains an escape hatch for an externally hosted or
+   artifact-built SPA; the default is the production React Router client. */
 const FRONTEND_DIST = process.env.SOCRATES_FRONTEND_DIST
   ? path.resolve(process.env.SOCRATES_FRONTEND_DIST)
-  : path.resolve(__dirname, '../../frontend/dist');
+  : path.resolve(__dirname, '../../frontend-next/build/client');
 app.use(
   express.static(FRONTEND_DIST, {
     // index.html is the SPA shell — let the route below handle
@@ -571,7 +561,7 @@ app.use(
 //
 // The bundle is NOT always colocated with the API. In production nginx serves
 // it from /var/www/app.topodrive.top, and the container image (server/Dockerfile)
-// deliberately omits frontend/ entirely. Before 2026-09-25 that made every
+// deliberately omits the SPA build output entirely. Before 2026-09-25 that made every
 // request to `/` throw ENOENT into the error handler and return 500 — which
 // also means a naive uptime probe on the root path reports the service as down
 // while it is serving API traffic perfectly. Fall through to the 404 handler

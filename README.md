@@ -84,7 +84,6 @@ cd Socrates
 npm ci
 npm --prefix server ci
 npm --prefix frontend-next ci
-npm --prefix frontend ci
 ```
 
 Create a database, then configure and start the API:
@@ -110,7 +109,7 @@ API_PORT=8080 npm run dev
 # Web: http://localhost:5180
 ```
 
-`frontend-next/` is the current production web app (React Router; `deploy.sh` builds it by default). The original Vite SPA in `frontend/` remains only as the `SPA_SOURCE=frontend` fallback.
+`frontend-next/` is the production web app (React Router); `deploy.sh` builds it. The legacy Vite SPA has been retired.
 
 The Vite development server can use a local API stub when the server is unavailable. For a complete local setup, connect to the running API.
 
@@ -131,7 +130,7 @@ Socrates uses SSE for streaming chat. The server prepares each turn, orchestrate
 
 | Area | Main technologies |
 | :--- | :--- |
-| Web | React 19, TypeScript, React Router 7, Mantine, TanStack Query, Zustand (legacy `frontend/`: Vite + TipTap, fallback source only) |
+| Web | React 19, TypeScript, React Router 7, Mantine, TanStack Query, Zustand |
 | API | Node.js, Express 5, TypeScript |
 | Data | PostgreSQL, Drizzle ORM, optional pgvector retrieval |
 | Android | Kotlin, Jetpack Compose |
@@ -142,7 +141,6 @@ Socrates uses SSE for streaming chat. The server prepares each turn, orchestrate
 
 ```text
 frontend-next/           Current production web application (React Router)
-frontend/                Legacy Vite web application (SPA_SOURCE=frontend fallback)
 server/                  API, services, database migrations
 apps/socrates-android/   Native Android client
 packages/                Shared contracts, core, theme, UI
@@ -160,7 +158,7 @@ npm run verify
 npm run test:fast
 ```
 
-For focused checks, use `npm --prefix frontend run test:unit`, `npm --prefix frontend run test:e2e:smoke`, or `npm --prefix server run test`.
+For focused checks, use `npm --prefix frontend-next test`, `npm --prefix frontend-next run test:e2e`, or `npm --prefix server run test`.
 
 Changes to protocol contracts, database schema, rendering, or sandbox execution should follow the ownership rules in [AGENTS.md](AGENTS.md). The current architecture description lives in [docs/architecture/](docs/architecture/README.md); dated plans and audits are historical context rather than live specifications.
 

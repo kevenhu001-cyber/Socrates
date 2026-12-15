@@ -35,7 +35,10 @@ export function ExamSetup({
     id: id as string,
     label: t.difficulties[id] ?? id,
   }));
-  const questionTypes = (['mc', 'fb', 'sa'] as const).map((id) => ({ id, label: t.typeLabels[id] }));
+  const questionTypes = (['mc', 'fb', 'sa'] as const).map((id) => ({
+    id,
+    label: t.typeLabels[id],
+  }));
 
   return (
     <div
@@ -50,8 +53,12 @@ export function ExamSetup({
     >
       {showHero ? (
         <div {...dataAttributes({ examHero: 1 })} style={{ display: 'grid', gap: S[75] }}>
-          <UiText variant="title" role="heading" aria-level={1}>{t.heroTitle}</UiText>
-          <UiText variant="body" tone="secondary">{t.heroDescription}</UiText>
+          <UiText variant="title" role="heading" aria-level={1}>
+            {t.heroTitle}
+          </UiText>
+          <UiText variant="body" tone="secondary">
+            {t.heroDescription}
+          </UiText>
         </div>
       ) : null}
       <ExamTextField

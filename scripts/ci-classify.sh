@@ -8,7 +8,6 @@ set -euo pipefail
 # therefore waste CI minutes, but it can never silently bypass the gate.
 
 site=false
-frontend=false
 frontendnext=false
 server=false
 shared=false
@@ -16,7 +15,6 @@ unknown=false
 
 set_all() {
   site=true
-  frontend=true
   frontendnext=true
   server=true
   shared=true
@@ -30,9 +28,13 @@ else
 
     case "$path" in
       # Documentation / repository metadata. docs/api/openapi.yaml is still
-      # guarded by the always-on Repo sanity job.
+      # guarded by the always-on Repo sanity job. Tree-root agent docs are
+      # documentation too — they cannot break a build. Deeper .md files
+      # (attribution, upstream notes, public/ assets) stay in their lane.
       docs/*|README.md|README.zh.md|AGENTS.md|CLAUDE.md|.gitignore|.hintrc|\
-      .github/PULL_REQUEST_TEMPLATE.md|.github/CODEOWNERS|LICENSE)
+      .github/PULL_REQUEST_TEMPLATE.md|.github/CODEOWNERS|LICENSE|\
+      frontend-next/AGENTS.md|frontend-next/README.md|frontend-next/design-qa.md|\
+      frontend-next/design/*.md)
         ;;
 
       # The classifier and the main workflow are protected by the always-on
@@ -56,17 +58,8 @@ else
         site=true
         ;;
 
-      # Frontend dependency changes wake the SPA build and smoke tests.
-      frontend/package.json|frontend/package-lock.json)
-        frontend=true
-        ;;
-
-      frontend/*)
-        frontend=true
-        ;;
-
       # The React Router SPA is the production default (deploy.sh
-      # SPA_SOURCE); it has its own lane and must never fall into unknown.
+      # build source); it has its own lane and must never fall into unknown.
       frontend-next/*)
         frontendnext=true
         ;;
@@ -74,7 +67,6 @@ else
       # The server consumes the generated catalog; the SPA owns the generator
       # and checks that it stays in sync with the actual OpenUI library.
       server/src/services/openUiPrompt.generated.ts)
-        frontend=true
         frontendnext=true
         server=true
         ;;
@@ -89,32 +81,28 @@ else
       # UI and theme are frontend-only; contracts and core are consumed by
       # both product lanes. Unknown packages stay conservative below.
       packages/ui/*|packages/theme/*)
-        frontend=true
         frontendnext=true
         shared=true
         ;;
       packages/contracts/*|packages/core/*)
-        frontend=true
         frontendnext=true
         server=true
         shared=true
         ;;
       packages/*)
-        frontend=true
         frontendnext=true
         server=true
         shared=true
         ;;
 
       # Shared root guards with known ownership.
-      scripts/check-bundle-size.mjs|scripts/check-explicit-any.mjs|\
+      scripts/check-explicit-any.mjs|\
       scripts/gen-csp-hashes.mjs|scripts/check-doc-paths.mjs|\
       scripts/check-forwarding-shims.mjs)
-        frontend=true
+        frontendnext=true
         ;;
 
       scripts/check-packages-dom.mjs)
-        frontend=true
         frontendnext=true
         ;;
 
@@ -123,7 +111,7 @@ else
         ;;
 
       scripts/coverage-ratchet.mjs)
-        frontend=true
+        frontendnext=true
         server=true
         ;;
 
@@ -145,7 +133,6 @@ else
 fi
 
 printf 'site=%s\n' "$site"
-printf 'frontend=%s\n' "$frontend"
 printf 'frontendnext=%s\n' "$frontendnext"
 printf 'server=%s\n' "$server"
 printf 'shared=%s\n' "$shared"

@@ -75,7 +75,9 @@ describe('validServerHandoffExpiry', () => {
     const now = Date.now();
     expect(validServerHandoffExpiry(new Date(now + 60_000).toISOString(), now)).toBe(true);
     expect(validServerHandoffExpiry(new Date(now - 1).toISOString(), now)).toBe(false);
-    expect(validServerHandoffExpiry(new Date(now + 5 * 60 * 1000 + 11_000).toISOString(), now)).toBe(false);
+    expect(
+      validServerHandoffExpiry(new Date(now + 5 * 60 * 1000 + 11_000).toISOString(), now),
+    ).toBe(false);
     expect(validServerHandoffExpiry('invalid', now)).toBe(false);
     expect(validServerHandoffExpiry(undefined, now)).toBe(false);
   });

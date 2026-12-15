@@ -26,7 +26,7 @@ import type * as ThreeTypes from 'three';
 
 function recordOf(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : {};
 }
 
@@ -83,7 +83,11 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
             x: categories.length ? categories : data.map((_, i) => i + 1),
             y: data,
             type: kind === 'bar' ? 'bar' : 'scatter',
-            ...(kind === 'scatter' ? { mode: 'markers' } : kind === 'bar' ? {} : { mode: 'lines+markers' }),
+            ...(kind === 'scatter'
+              ? { mode: 'markers' }
+              : kind === 'bar'
+                ? {}
+                : { mode: 'lines+markers' }),
             name: textOf(series.name) || `Series ${index + 1}`,
             line: { width: 2.2 },
           };
@@ -95,12 +99,15 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         };
       }
       const styles = getComputedStyle(document.documentElement);
-      const text = styles.getPropertyValue('--mantine-color-text').trim() || (dark ? '#f5f5f5' : '#111111');
-      const muted = styles.getPropertyValue('--mantine-color-dimmed').trim() || (dark ? '#b3b3b3' : '#5c5c5c');
+      const text =
+        styles.getPropertyValue('--mantine-color-text').trim() || (dark ? '#f5f5f5' : '#111111');
+      const muted =
+        styles.getPropertyValue('--mantine-color-dimmed').trim() || (dark ? '#b3b3b3' : '#5c5c5c');
       const grid = dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
       const categories = arrayOf(payload.categories).map(textOf);
       const longestCategory = categories.reduce((max, value) => Math.max(max, value.length), 0);
-      const tickangle = categories.length > 10 ? -40 : categories.length > 6 && longestCategory > 18 ? -28 : 0;
+      const tickangle =
+        categories.length > 10 ? -40 : categories.length > 6 && longestCategory > 18 ? -28 : 0;
       const themed = {
         autosize: true,
         margin: { l: 48, r: 16, t: 16, b: tickangle ? 76 : 44 },
@@ -112,17 +119,22 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
         yaxis: { gridcolor: grid, zerolinecolor: muted, automargin: true },
         legend: { orientation: 'h', y: 1.08 },
       };
-      await plotly.newPlot(element, traces, {
-        ...themed,
-        ...layout,
-        xaxis: { ...themed.xaxis, ...(layout.xaxis as Record<string, unknown> | undefined) },
-        yaxis: { ...themed.yaxis, ...(layout.yaxis as Record<string, unknown> | undefined) },
-      }, {
-        responsive: true,
-        displaylogo: false,
-        scrollZoom: true,
-        displayModeBar: false,
-      });
+      await plotly.newPlot(
+        element,
+        traces,
+        {
+          ...themed,
+          ...layout,
+          xaxis: { ...themed.xaxis, ...(layout.xaxis as Record<string, unknown> | undefined) },
+          yaxis: { ...themed.yaxis, ...(layout.yaxis as Record<string, unknown> | undefined) },
+        },
+        {
+          responsive: true,
+          displaylogo: false,
+          scrollZoom: true,
+          displayModeBar: false,
+        },
+      );
       if (!cancelled) setPhase('ready');
     })().catch(() => {
       if (!cancelled) setPhase('error');
@@ -130,19 +142,32 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
 
     return () => {
       cancelled = true;
-      try { Plotly?.purge(element); } catch { /* already gone */ }
+      try {
+        Plotly?.purge(element);
+      } catch {
+        /* empty-catch: intentional — the Plotly element is already gone */
+      }
     };
   }, [dark, spec]);
 
-  return <div className={styles.chartViewport}>
-    <div ref={host} className={styles.surfaceVizPlotly} role="img"
-      data-render-pending={phase !== 'ready' || undefined}
-      aria-label={spec.accessibilitySummary || spec.title || undefined} />
-    {phase !== 'ready' && <FigureStatus pending={phase === 'loading'} className={styles.chartStageStatus}>
-      {phase === 'loading' ? t({ en: 'Drawing chart…', zh: '正在绘制图表…' })
-        : t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
-    </FigureStatus>}
-  </div>;
+  return (
+    <div className={styles.chartViewport}>
+      <div
+        ref={host}
+        className={styles.surfaceVizPlotly}
+        role="img"
+        data-render-pending={phase !== 'ready' || undefined}
+        aria-label={spec.accessibilitySummary || spec.title || undefined}
+      />
+      {phase !== 'ready' && (
+        <FigureStatus pending={phase === 'loading'} className={styles.chartStageStatus}>
+          {phase === 'loading'
+            ? t({ en: 'Drawing chart…', zh: '正在绘制图表…' })
+            : t({ en: 'This chart could not be drawn.', zh: '该图表无法绘制。' })}
+        </FigureStatus>
+      )}
+    </div>
+  );
 }
 
 /** `geometry_3d`: orbitable Three.js scene built from payload objects
@@ -168,7 +193,11 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       const height = 320;
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000);
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        preserveDrawingBuffer: true,
+      });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
       renderer.setClearColor(0x000000, 0);
@@ -178,10 +207,16 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
       const key = new THREE.DirectionalLight(0xffffff, 2.5);
       key.position.set(5, 8, 4);
       scene.add(key);
-      scene.add(new THREE.GridHelper(12, 12, dark ? 0x8893a5 : 0xb8c0cc, dark ? 0x475569 : 0xd7dde6));
+      scene.add(
+        new THREE.GridHelper(12, 12, dark ? 0x8893a5 : 0xb8c0cc, dark ? 0x475569 : 0xd7dde6),
+      );
 
       const material = new THREE.MeshStandardMaterial({
-        color: 0x4f78dd, roughness: 0.42, metalness: 0.05, transparent: true, opacity: 0.92,
+        color: 0x4f78dd,
+        roughness: 0.42,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.92,
       });
       const group = new THREE.Group();
       for (const raw of arrayOf(spec.payload.objects)) {
@@ -189,8 +224,10 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
         const size = arrayOf(object.size).map((value) => Number(value) || 1);
         let geometry: ThreeTypes.BufferGeometry;
         if (object.type === 'sphere') geometry = new THREE.SphereGeometry(size[0] || 1, 40, 24);
-        else if (object.type === 'cylinder') geometry = new THREE.CylinderGeometry(size[0] || 1, size[0] || 1, size[1] || 2, 36);
-        else if (object.type === 'cone') geometry = new THREE.ConeGeometry(size[0] || 1, size[1] || 2, 36);
+        else if (object.type === 'cylinder')
+          geometry = new THREE.CylinderGeometry(size[0] || 1, size[0] || 1, size[1] || 2, 36);
+        else if (object.type === 'cone')
+          geometry = new THREE.ConeGeometry(size[0] || 1, size[1] || 2, 36);
         else geometry = new THREE.BoxGeometry(size[0] || 1, size[1] || 1, size[2] || 1);
         const mesh = new THREE.Mesh(geometry, material.clone());
         const position = arrayOf(object.position).map((value) => Number(value) || 0);
@@ -202,7 +239,7 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
 
       const bounds = new THREE.Box3().setFromObject(group);
       const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-      const distance = Math.max(sphere.radius, 0.1) / Math.sin((42 * Math.PI) / 360) * 1.15;
+      const distance = (Math.max(sphere.radius, 0.1) / Math.sin((42 * Math.PI) / 360)) * 1.15;
       camera.position
         .copy(sphere.center)
         .add(new THREE.Vector3(6, 5, 8).normalize().multiplyScalar(distance));
@@ -217,7 +254,9 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
           renderer.render(scene, camera);
         }
       };
-      const invalidate = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(draw); };
+      const invalidate = () => {
+        if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+      };
       const capture = () => renderer.render(scene, camera);
       renderer.domElement.addEventListener('socrates-capture-figure', capture);
       controls.addEventListener('change', invalidate);
@@ -260,6 +299,12 @@ export function ThreeScene({ spec }: { spec: VizSpec }) {
     };
   }, [dark, spec]);
 
-  return <div ref={host} className={styles.surfaceVizThree} role="img"
-    aria-label={spec.accessibilitySummary || spec.title || undefined} />;
+  return (
+    <div
+      ref={host}
+      className={styles.surfaceVizThree}
+      role="img"
+      aria-label={spec.accessibilitySummary || spec.title || undefined}
+    />
+  );
 }

@@ -18,7 +18,7 @@
  *
  * SCOPE
  * -----
- * `frontend/src` and `packages/*\/src`. Relative specifiers and the path
+ * `frontend-next/app` and `packages/*\/src`. Relative specifiers and the path
  * aliases the repo actually uses (`@/`, `@socrates/*`) are resolved to files;
  * anything else (npm packages, `node:` builtins) is ignored by design. Specifiers
  * are read from the TypeScript AST, so a cycle mentioned in a comment is not an
@@ -42,7 +42,7 @@ import { dirname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const requireFromFrontend = createRequire(join(ROOT, 'frontend', 'package.json'));
+const requireFromFrontend = createRequire(join(ROOT, 'frontend-next', 'package.json'));
 const ts = requireFromFrontend('typescript');
 
 const BASELINE = join(ROOT, 'scripts', 'import-cycles.baseline.json');
@@ -98,9 +98,6 @@ function resolveSpecifier(fromFile, specifier) {
   if (specifier.startsWith('.')) {
     return resolveFile(resolve(dirname(fromFile), specifier));
   }
-  if (specifier.startsWith('@/')) {
-    return resolveFile(join(ROOT, 'frontend', 'src', specifier.slice(2)));
-  }
   for (const [alias, directory] of ALIASES) {
     if (specifier === alias) return resolveFile(join(directory, 'index'));
     if (specifier.startsWith(`${alias}/`)) {
@@ -134,7 +131,7 @@ function specifiersOf(file) {
 }
 
 const files = [
-  ...walk(join(ROOT, 'frontend', 'src')),
+  ...walk(join(ROOT, 'frontend-next', 'app')),
   ...walk(join(ROOT, 'packages', 'core', 'src')),
   ...walk(join(ROOT, 'packages', 'contracts', 'src')),
   ...walk(join(ROOT, 'packages', 'theme', 'src')),
@@ -332,7 +329,7 @@ if (violations.length) {
   }
   console.error(
     'Break the cycle by moving the shared value or type into its own module — that is what\n' +
-      '`frontend/src/ui/icons/iconShape.ts` exists for. Do not widen the baseline.',
+      'the owning module exists for. Do not widen the baseline.',
   );
   process.exit(1);
 }

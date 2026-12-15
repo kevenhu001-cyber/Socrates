@@ -26,7 +26,7 @@
  *
  * This module is deliberately free of rAF, DOM, timers, and React — Web,
  * Android, and desktop clients drive it with their own frame loop and clock.
- * The Web wrapper lives at frontend/src/render/streamPlayer.ts.
+ * The Web wrapper lives in the production web stream player.
  */
 
 export type PlaybackState = 'idle' | 'playing' | 'starved' | 'draining' | 'done';

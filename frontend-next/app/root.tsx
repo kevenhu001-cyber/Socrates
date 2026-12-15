@@ -4,6 +4,7 @@
 import '@mantine/core/styles/baseline.css';
 import '@mantine/core/styles/global.css';
 import '@mantine/core/styles/default-css-variables.css';
+import '@mantine/core/styles/UnstyledButton.css';
 import '@mantine/core/styles/Typography.css';
 import '@mantine/core/styles/ActionIcon.css';
 import '@mantine/core/styles/Alert.css';
@@ -46,7 +47,6 @@ import '@mantine/core/styles/Text.css';
 import '@mantine/core/styles/ThemeIcon.css';
 import '@mantine/core/styles/Title.css';
 import '@mantine/core/styles/Tooltip.css';
-import '@mantine/core/styles/UnstyledButton.css';
 import '@mantine/core/styles/VisuallyHidden.css';
 import './sdk-ui.css';
 import './theme.css';
@@ -65,10 +65,22 @@ import { AppsSDKUIProvider } from '@openai/apps-sdk-ui/components/AppsSDKUIProvi
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
-import { Links, Meta, Outlet, Scripts, ScrollRestoration, isRouteErrorResponse, useRouteError } from 'react-router';
-import favicon from '../../frontend/public/favicon.png?url';
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  isRouteErrorResponse,
+  useRouteError,
+} from 'react-router';
 import { appQueryClient } from './lib/appQueryClient';
-import { applyDisplayPrefs, appearanceBootstrap, colorSchemeStorageKey, useDisplayPrefs } from './lib/display';
+import {
+  applyDisplayPrefs,
+  appearanceBootstrap,
+  colorSchemeStorageKey,
+  useDisplayPrefs,
+} from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
 import { theme } from './lib/theme';
 import { BrandLoading } from './ui/BrandMark';
@@ -164,7 +176,11 @@ const dataBootstrap = `(() => {
 // that snapshot for hydration, then let React apply the browser preference
 // to both, including the document language used by assistive technology.
 function useDocumentLanguage() {
-  return useSyncExternalStore(usePreferences.subscribe, () => usePreferences.getState().language, () => 'en' as const);
+  return useSyncExternalStore(
+    usePreferences.subscribe,
+    () => usePreferences.getState().language,
+    () => 'en' as const,
+  );
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -182,22 +198,34 @@ export function Layout({ children }: { children: ReactNode }) {
   const backgroundLight = useDisplayPrefs((state) => state.backgroundLight);
   const showGrid = useDisplayPrefs((state) => state.showGrid);
   useEffect(() => {
-    const apply = () => applyDisplayPrefs(fontScale, contentWidth, { backgroundDark, backgroundLight, showGrid });
+    const apply = () =>
+      applyDisplayPrefs(fontScale, contentWidth, { backgroundDark, backgroundLight, showGrid });
     apply();
     /* Custom canvas vars are mode-scoped: re-derive them whenever Mantine
        flips data-mantine-color-scheme (toggle, system change, auto). */
     const observer = new MutationObserver(apply);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-mantine-color-scheme'] });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-mantine-color-scheme'],
+    });
     return () => observer.disconnect();
   }, [fontScale, contentWidth, backgroundDark, backgroundLight, showGrid]);
 
   return (
-    <html {...mantineHtmlProps} data-theme="dark" data-mantine-color-scheme="dark" lang={language === 'zh' ? 'zh-CN' : 'en'}>
+    <html
+      {...mantineHtmlProps}
+      data-theme="dark"
+      data-mantine-color-scheme="dark"
+      lang={language === 'zh' ? 'zh-CN' : 'en'}
+    >
       <head>
         <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content" />
+        <meta
+          name="viewport"
+          content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+        />
         <title>Socrates</title>
-        <link rel="icon" type="image/png" href={favicon} />
+        <link rel="icon" type="image/png" href="/favicon.png" />
         <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
         <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
         <script dangerouslySetInnerHTML={{ __html: sdkThemeBootstrap }} />
@@ -237,14 +265,24 @@ function CookieConsent() {
   }, []);
   if (!visible) return null;
   const choose = (value: 'all' | 'essential') => {
-    try { localStorage.setItem(COOKIE_CONSENT_KEY, value); } catch { /* best-effort */ }
+    try {
+      localStorage.setItem(COOKIE_CONSENT_KEY, value);
+    } catch {
+      /* empty-catch: intentional — consent persistence is best-effort */
+    }
     setLeaving(true);
     window.setTimeout(() => setVisible(false), 180);
   };
   return (
-    <div className="cookieConsent" data-leaving={leaving || undefined}
-      role="region" aria-labelledby="cookie-consent-title">
-      <strong id="cookie-consent-title">{t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}</strong>
+    <div
+      className="cookieConsent"
+      data-leaving={leaving || undefined}
+      role="region"
+      aria-labelledby="cookie-consent-title"
+    >
+      <strong id="cookie-consent-title">
+        {t({ en: 'We respect your privacy', zh: '我们尊重你的隐私' })}
+      </strong>
       <Text size="sm" c="dimmed">
         {t({
           en: 'We use strictly necessary cookies to keep Socrates working. Optional cookies, such as analytics cookies, are used only with your permission. Learn more in our ',
@@ -260,7 +298,12 @@ function CookieConsent() {
         {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
-        <SdkButton color="secondary" variant="outline" size="md" onClick={() => choose('essential')}>
+        <SdkButton
+          color="secondary"
+          variant="outline"
+          size="md"
+          onClick={() => choose('essential')}
+        >
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
         </SdkButton>
         <SdkButton color="primary" size="md" onClick={() => choose('all')}>
@@ -276,27 +319,48 @@ export function HydrateFallback() {
   /* Centering is inline on purpose: this markup is the prerendered boot
      document, and the external stylesheet has not necessarily loaded when it
      first paints. Class-based centering flashed the mark at the top-left. */
-  return <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    {/* No `delayed` here: unlike in-app loaders, the boot document always
+  return (
+    <div
+      style={{
+        minHeight: '100dvh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {/* No `delayed` here: unlike in-app loaders, the boot document always
         stays up for hundreds of milliseconds while the bundles load, so the
         anti-flash delay only ever produced a blank first paint. */}
-    <BrandLoading size={32} label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'} />
-    {/* The entry bundle itself may not arrive. A native link works before
+      <BrandLoading
+        size={32}
+        label={language === 'zh' ? '正在加载 Socrates' : 'Loading Socrates'}
+      />
+      {/* The entry bundle itself may not arrive. A native link works before
         hydration and retains the requested route and query string. */}
-    <a className="bootReload" href="">Reload · <span lang="zh-CN">重新加载</span></a>
-  </div>;
+      <a className="bootReload" href="">
+        Reload · <span lang="zh-CN">重新加载</span>
+      </a>
+    </div>
+  );
 }
 
 export function ErrorBoundary() {
   const t = useLanguage();
   const error = useRouteError();
-  const detail = isRouteErrorResponse(error) ? `${error.status} ${error.statusText}`.trim()
-    : error instanceof Error ? error.message : '';
+  const detail = isRouteErrorResponse(error)
+    ? `${error.status} ${error.statusText}`.trim()
+    : error instanceof Error
+      ? error.message
+      : '';
   return (
     <Center mih="100dvh" p="xl">
       <Stack align="center" maw="32rem">
         <Text fw={600}>{t({ en: 'This page couldn’t open', zh: '无法打开此页面' })}</Text>
-        {detail && <Text c="dimmed" size="sm" ta="center" style={{ overflowWrap: 'anywhere' }}>{detail}</Text>}
+        {detail && (
+          <Text c="dimmed" size="sm" ta="center" style={{ overflowWrap: 'anywhere' }}>
+            {detail}
+          </Text>
+        )}
         <Group gap="sm" mt="xs">
           {/* Reloading keeps the requested route and the persisted composer draft. */}
           <SdkButton color="primary" onClick={() => window.location.reload()}>

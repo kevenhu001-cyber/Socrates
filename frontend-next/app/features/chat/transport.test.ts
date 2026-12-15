@@ -63,15 +63,20 @@ function readBody(init: RequestInit | undefined): Record<string, unknown> {
 
 describe('chat transport', () => {
   it('rejects a recovered empty completion while preserving real artifacts and interrupts', async () => {
-    const resume = (turn: object) => resumeChatTurn('saved', {
-      fetch: async () => jsonResponse({ turn: { status: 'completed', ...turn } }),
-    });
+    const resume = (turn: object) =>
+      resumeChatTurn('saved', {
+        fetch: async () => jsonResponse({ turn: { status: 'completed', ...turn } }),
+      });
     const lookup = { id: 's', name: 'web_search', status: 'completed' };
-    expect(await resume({ fullText: '\u200B', toolCalls: [lookup] }))
-      .toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    expect(await resume({ fullText: '\u200B', toolCalls: [lookup] })).toMatchObject({
+      status: 'failed',
+      error: { code: 'NO_ANSWER' },
+    });
     const chart = { id: 'v', name: 'render_intelligent_ui' };
     expect((await resume({ toolCalls: [{ ...chart, ok: false }] })).status).toBe('failed');
-    expect((await resume({ toolCalls: [{ ...chart, status: 'completed' }] })).status).toBe('completed');
+    expect((await resume({ toolCalls: [{ ...chart, status: 'completed' }] })).status).toBe(
+      'completed',
+    );
     expect((await resume({ status: 'interrupted' })).status).toBe('cancelled');
   });
 
@@ -82,11 +87,13 @@ describe('chat transport', () => {
       fetch: async (_, init) => {
         expect(init?.headers).toMatchObject({ 'X-Socrates-Tool-Arguments': 'append-v1' });
         return sseResponse([
-          frame({ id: 'a', arguments: '图' }), frame({ id: 'b', arguments: 'xy' }),
+          frame({ id: 'a', arguments: '图' }),
+          frame({ id: 'b', arguments: 'xy' }),
           frame({ id: 'a', offset: 1, argumentsDelta: '形' }),
           frame({ id: 'b', offset: 3, argumentsDelta: 'lost' }),
           frame({ id: 'b', arguments: 'xyz', final: true }),
-          'data: {"delta":"done"}\n\n', 'data: [DONE]\n\n',
+          'data: {"delta":"done"}\n\n',
+          'data: [DONE]\n\n',
         ]);
       },
       onToolCallDelta: (value) => snapshots.push((value as { arguments: string }).arguments),
@@ -179,11 +186,23 @@ describe('chat transport', () => {
     const result = await streamChat(BASE_REQUEST, {
       fetch: async () =>
         sseResponse([
-          sseEvent('tool_use', [{ id: 'call-1', name: 'read_attachment', input: { fileId: 'f-1' } }]),
-          sseEvent('tool_result', { id: 'call-1', name: 'read_attachment', ok: true, status: 'completed', output: 'page text' }),
+          sseEvent('tool_use', [
+            { id: 'call-1', name: 'read_attachment', input: { fileId: 'f-1' } },
+          ]),
+          sseEvent('tool_result', {
+            id: 'call-1',
+            name: 'read_attachment',
+            ok: true,
+            status: 'completed',
+            output: 'page text',
+          }),
           /* The generated caption lands after the result — the row patches
              in place instead of appearing as a second call. */
-          sseEvent('tool_summary', { id: 'call-1', name: 'read_attachment', summary: '读取了合同第 3 页' }),
+          sseEvent('tool_summary', {
+            id: 'call-1',
+            name: 'read_attachment',
+            summary: '读取了合同第 3 页',
+          }),
           'data: [DONE]\n\n',
         ]),
       onToolResult,
@@ -462,12 +481,15 @@ describe('chat transport', () => {
     const fetchMock: ChatFetch = async () => {
       calls += 1;
       if (calls === 1) {
-        return new Response(JSON.stringify({
-          message: 'busy',
-          code: 'RATE_LIMITED',
-          retryable: true,
-          retryAfterMs: 1234,
-        }), { status: 503, headers: { 'content-type': 'application/json' } });
+        return new Response(
+          JSON.stringify({
+            message: 'busy',
+            code: 'RATE_LIMITED',
+            retryable: true,
+            retryAfterMs: 1234,
+          }),
+          { status: 503, headers: { 'content-type': 'application/json' } },
+        );
       }
       return sseResponse([
         sseData({ choices: [{ delta: { content: 'ok' } }] }),
@@ -490,10 +512,8 @@ describe('chat transport', () => {
   });
 
   it('preserves a formatted-html answer payload on the result', async () => {
-    const fetchMock: ChatFetch = async () => sseResponse([
-      sseData({ html: '<p>Rendered answer</p>' }),
-      'data: [DONE]\n\n',
-    ]);
+    const fetchMock: ChatFetch = async () =>
+      sseResponse([sseData({ html: '<p>Rendered answer</p>' }), 'data: [DONE]\n\n']);
 
     const result = await streamChat(BASE_REQUEST, {
       fetch: fetchMock,

@@ -233,6 +233,7 @@ export default function TasksPage() {
         ) : !hasTasks ? (
           <Stack gap={0} maw={560} w="100%" mx="auto">
             <EmptyState
+              size={showStarters ? 'page' : 'panel'}
               headingLevel={showStarters ? 1 : 2}
               icon={showStarters ? <CalendarIcon size={46} /> : <ScheduledIcon size={24} />}
               title={t({ en: 'Plan a recurring task', zh: showStarters ? '安排任务' : '安排周期任务' })}

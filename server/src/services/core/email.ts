@@ -90,7 +90,7 @@ export async function sendEmail({
 
    Palette (strict greyscale; no accent color, no card).
    Values mirror the lobehub tokens used by the live app
-   (frontend/src/styles/themes.css `[data-mode="light"]`
+   (the production web light theme
    --lobe-* block) so the email reads as the same product:
 
      page bg     #ffffff

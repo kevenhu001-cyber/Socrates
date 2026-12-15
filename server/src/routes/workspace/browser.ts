@@ -3,7 +3,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { requireAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { getBrowserPrompt } from '../../lib/prompts.js';
-import { BrowserError, close, commandSchema, lookup, start } from '../../services/browser/session.js';
+import {
+  BrowserError,
+  close,
+  commandSchema,
+  lookup,
+  start,
+} from '../../services/browser/session.js';
 
 const router = Router();
 
@@ -51,7 +57,7 @@ router.post('/', requireAuth, resourceScope('chat'), async (req, res) => {
     if (cmd.op === 'grant') {
       const prompt = await getBrowserPrompt();
       if (!prompt || !session.streaming) throw new BrowserError(409, 'NOT_READY');
-      return res.json({ ...await session.run(cmd), prompt });
+      return res.json({ ...(await session.run(cmd)), prompt });
     }
     return res.json(await session.run(cmd));
   } catch (error) {
@@ -63,4 +69,3 @@ router.post('/', requireAuth, resourceScope('chat'), async (req, res) => {
 });
 
 export default router;
-

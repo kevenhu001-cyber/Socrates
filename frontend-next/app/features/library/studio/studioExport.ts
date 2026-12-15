@@ -23,8 +23,13 @@ function box(left: number, top: number, width: number, height: number) {
   return { x: left / 7.5, y: top * 0.075, w: width / 7.5, h: height * 0.075 };
 }
 
-async function addPicture(slide: ReturnType<PowerPointDeck['addSlide']>, src: string, frame: ReturnType<typeof box>,
-  fit: 'cover' | 'contain', altText?: string) {
+async function addPicture(
+  slide: ReturnType<PowerPointDeck['addSlide']>,
+  src: string,
+  frame: ReturnType<typeof box>,
+  fit: 'cover' | 'contain',
+  altText?: string,
+) {
   const photo = new Image();
   photo.src = src;
   await photo.decode();
@@ -44,13 +49,27 @@ async function addPicture(slide: ReturnType<PowerPointDeck['addSlide']>, src: st
   if (fit === 'cover') {
     const edge = Math.max(width, height);
     // PptxGenJS uses w/h for the source ratio and sizing for the editable crop.
-    slide.addImage({ data, altText, x: frame.x, y: frame.y, w: width / edge, h: height / edge,
-      sizing: { type: 'cover', w: frame.w, h: frame.h } });
+    slide.addImage({
+      data,
+      altText,
+      x: frame.x,
+      y: frame.y,
+      w: width / edge,
+      h: height / edge,
+      sizing: { type: 'cover', w: frame.w, h: frame.h },
+    });
   } else {
     const scale = Math.min(frame.w / width, frame.h / height);
     const w = width * scale;
     const h = height * scale;
-    slide.addImage({ data, altText, w, h, x: frame.x + (frame.w - w) / 2, y: frame.y + (frame.h - h) / 2 });
+    slide.addImage({
+      data,
+      altText,
+      w,
+      h,
+      x: frame.x + (frame.w - w) / 2,
+      y: frame.y + (frame.h - h) / 2,
+    });
   }
 }
 
@@ -74,11 +93,26 @@ async function powerPoint(doc: SlidesDocument) {
           await addPicture(slide, element.src, frame, element.fit ?? 'contain', element.alt);
         } else {
           // PptxGenJS writes custom font names directly into an XML attribute.
-          const fontFace = element.fontFace?.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
-            .replace(/</g, '&lt;').replace(/>/g, '&gt;') || 'Noto Sans SC';
-          slide.addText(element.text, { ...frame, isTextBox: true, margin: 0, valign: 'top', fit: 'none',
-            fontFace, fontSize: element.fontSize, color: element.color ?? palette.ink, paraSpaceAfter: 0,
-            bold: element.bold, italic: element.italic, align: element.align ?? 'left' });
+          const fontFace =
+            element.fontFace
+              ?.replace(/&/g, '&amp;')
+              .replace(/"/g, '&quot;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;') || 'Noto Sans SC';
+          slide.addText(element.text, {
+            ...frame,
+            isTextBox: true,
+            margin: 0,
+            valign: 'top',
+            fit: 'none',
+            fontFace,
+            fontSize: element.fontSize,
+            color: element.color ?? palette.ink,
+            paraSpaceAfter: 0,
+            bold: element.bold,
+            italic: element.italic,
+            align: element.align ?? 'left',
+          });
         }
       }
       continue;
@@ -97,34 +131,62 @@ async function powerPoint(doc: SlidesDocument) {
     }
 
     const text = {
-      color: palette.ink, margin: 0, align: cover ? 'center' : 'left',
-      valign: 'top', fit: 'shrink', fontFace: 'Noto Sans SC', paraSpaceAfter: 0,
+      color: palette.ink,
+      margin: 0,
+      align: cover ? 'center' : 'left',
+      valign: 'top',
+      fit: 'shrink',
+      fontFace: 'Noto Sans SC',
+      paraSpaceAfter: 0,
     } as const;
-    if (page.title) slide.addText(page.title, {
-      ...text, ...title, fontSize: cover ? (image ? 57 : 68) : (split ? 49 : 43),
-      fontFace: cover ? 'Georgia' : text.fontFace, bold: !cover, italic: cover,
-    });
-    if (page.body) slide.addText(page.body, {
-      ...text, ...body, fontSize: cover ? (image ? 21 : 23.5) : 25,
-    });
+    if (page.title)
+      slide.addText(page.title, {
+        ...text,
+        ...title,
+        fontSize: cover ? (image ? 57 : 68) : split ? 49 : 43,
+        fontFace: cover ? 'Georgia' : text.fontFace,
+        bold: !cover,
+        italic: cover,
+      });
+    if (page.body)
+      slide.addText(page.body, {
+        ...text,
+        ...body,
+        fontSize: cover ? (image ? 21 : 23.5) : 25,
+      });
     if (image) {
       const frame = cover ? box(7, 35, 86, 59) : split ? box(50, 0, 50, 100) : box(53, 10, 41, 80);
       await addPicture(slide, image, frame, split ? 'cover' : 'contain');
     }
   }
 
-  const bytes = await deck.write({ outputType: 'arraybuffer', compression: true }) as ArrayBuffer;
-  return new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  const bytes = (await deck.write({ outputType: 'arraybuffer', compression: true })) as ArrayBuffer;
+  return new Blob([bytes], {
+    type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  });
 }
 
 export async function downloadStudioDocument(doc: StudioDocument): Promise<void> {
-  const file = doc.kind === 'slides' ? await powerPoint(doc)
-    : doc.kind === 'writing' && doc.format === 'word' ? await (await import('./wordExport')).wordFile(doc)
-    : doc.kind === 'writing' ? new Blob([doc.body], { type: 'text/markdown;charset=utf-8' })
-      : checklistMarkdown(doc);
-  const name = doc.title.replace(/[<>:"/\\|?*]/g, '-').trim().slice(0, 120) || 'Socrates';
+  const file =
+    doc.kind === 'slides'
+      ? await powerPoint(doc)
+      : doc.kind === 'writing' && doc.format === 'word'
+        ? await (await import('./wordExport')).wordFile(doc)
+        : doc.kind === 'writing'
+          ? new Blob([doc.body], { type: 'text/markdown;charset=utf-8' })
+          : checklistMarkdown(doc);
+  const name =
+    doc.title
+      .replace(/[<>:"/\\|?*]/g, '-')
+      .trim()
+      .slice(0, 120) || 'Socrates';
   const link = document.createElement('a');
-  const extension = doc.kind === 'slides' ? '.pptx' : doc.kind === 'writing' && doc.format === 'word' ? '.docx' : '.md';
+  const extension =
+    doc.kind === 'slides'
+      ? '.pptx'
+      : doc.kind === 'writing' && doc.format === 'word'
+        ? '.docx'
+        : '.md';
   link.download = name.toLowerCase().endsWith(extension) ? name : name + extension;
   link.href = URL.createObjectURL(file);
   document.body.append(link);

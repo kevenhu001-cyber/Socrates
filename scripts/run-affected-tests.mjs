@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const rootDir = resolve(dirname(__filename), '..');
-const frontendDir = join(rootDir, 'frontend');
+const frontendDir = join(rootDir, 'frontend-next');
 const serverDir = join(rootDir, 'server');
 const packagesDir = join(rootDir, 'packages');
 
@@ -98,164 +98,79 @@ function safeReaddir(dir) {
   }
 }
 
-// Available test suites cache
-const availableFrontendTests = safeReaddir(join(frontendDir, 'test')).filter((f) =>
-  f.endsWith('.test.mjs'),
+function walkFiles(dir, prefix = '') {
+  const out = [];
+  for (const entry of safeReaddir(dir)) {
+    const path = join(dir, entry);
+    const rel = prefix ? `${prefix}/${entry}` : entry;
+    try {
+      if (readdirSync(path).length >= 0) {
+        out.push(...walkFiles(path, rel));
+        continue;
+      }
+    } catch {
+      // regular file
+    }
+    out.push(rel);
+  }
+  return out;
+}
+
+// Available test suites cache. Production-web unit tests are co-located
+// Vitest files; e2e specs live in frontend-next/e2e.
+const availableFrontendTests = walkFiles(join(frontendDir, 'app'), 'app').filter((f) =>
+  f.endsWith('.test.ts'),
 );
 const availableServerTests = safeReaddir(join(serverDir, 'test')).filter(
   (f) => (f.endsWith('.test.js') || f.endsWith('.test.mjs')) && !f.startsWith('.'),
 );
 const availableE2ESpecs = safeReaddir(join(frontendDir, 'e2e')).filter((f) =>
-  f.endsWith('.spec.mjs'),
+  f.endsWith('.spec.ts'),
 );
 
-// Domain mapping rules for Frontend
+// Domain mapping rules for the production React Router frontend. Keep this
+// deliberately coarse: co-located exact tests are preferred, and these rules
+// only widen shared surfaces whose behaviour crosses module boundaries.
 const frontendDomainMappings = [
   {
-    match: /frontend\/src\/chat\/(turn\/)?/,
+    match: /frontend-next\/app\/features\/chat\/(?:transport|messages|sessionQueries|activityRuns)/,
     tests: [
-      'streaming.test.mjs',
-      'chatHistory.test.mjs',
-      'turnRuntime.test.mjs',
-      'streamFrameProcessor.test.mjs',
-      'sendPipelinePreparation.test.mjs',
-      'streamCadenceProperties.test.mjs',
-      'streamFinishParity.test.mjs',
-      'turnClient.test.mjs',
-      'stopResendControls.test.mjs',
+      'app/features/chat/transport.test.ts',
+      'app/features/chat/messages.test.ts',
+      'app/features/chat/sessionQueries.test.ts',
+      'app/features/chat/activityRuns.test.ts',
     ],
-    specs: ['chat-send.spec.mjs', 'chat-stop-resend.spec.mjs', 'streaming-render.spec.mjs'],
+    specs: ['workspace.spec.ts'],
   },
   {
-    match: /frontend\/src\/store\//,
+    match: /frontend-next\/app\/features\/chat\/viz\//,
     tests: [
-      'domainStore.test.mjs',
-      'immutableBridge.test.mjs',
-      'stateFoundation.test.mjs',
-      'sessionStore.test.mjs',
+      'app/features/chat/viz/latex.test.ts',
+      'app/features/chat/viz/figureData.test.ts',
+      'app/features/chat/viz/sandboxMath.test.ts',
+      'app/features/chat/viz/semantic.test.ts',
     ],
-    specs: ['storage-bootstrap.spec.mjs', 'chat-workbench.spec.mjs'],
+    specs: ['workspace.spec.ts', 'plotly-check.spec.ts'],
   },
   {
-    match: /frontend\/src\/composer\//,
-    tests: [
-      'composerInput.test.mjs',
-      'composerMarkdown.test.mjs',
-      'composerPlugins.test.mjs',
-      'composerToolsState.test.mjs',
-    ],
-    specs: ['composer-layout.spec.mjs', 'composer-parity.spec.mjs', 'repro-input-overlap.spec.mjs'],
+    match: /frontend-next\/app\/features\/chat\/surface\/simulation\//,
+    tests: ['app/features/chat/surface/simulation/sceneGeometry.test.ts'],
+    specs: ['workspace.spec.ts'],
   },
   {
-    match: /frontend\/src\/render\//,
-    tests: [
-      'proseRenderer.test.mjs',
-      'mathMarkdownBoundary.test.mjs',
-      'latexTolerance.test.mjs',
-      'inlineMath.test.mjs',
-      'postRender.test.mjs',
-      'emphasisRepair.test.mjs',
-    ],
-    specs: ['streaming-render.spec.mjs', 'chinese-typography.spec.mjs'],
+    match: /frontend-next\/app\/features\/library\//,
+    tests: ['app/features/library/utils.test.ts'],
+    specs: ['library-office-preview.spec.ts', 'workspace.spec.ts'],
   },
   {
-    match: /frontend\/src\/session\//,
-    tests: [
-      'sessionStore.test.mjs',
-      'sessionListState.test.mjs',
-      'historyPaging.test.mjs',
-      'historyRestore.test.mjs',
-    ],
-    specs: ['session-start.spec.mjs', 'session-tags.spec.mjs'],
+    match: /frontend-next\/app\/features\/auth\//,
+    tests: ['app/features/auth/nativeHandoff.test.ts'],
+    specs: ['android-login-handoff.spec.ts'],
   },
   {
-    match: /frontend\/src\/attachments\//,
-    tests: [
-      'attachments.test.mjs',
-      'attachmentsState.test.mjs',
-      'attachmentUploadQueue.test.mjs',
-      'attachmentImageCompression.test.mjs',
-    ],
-    specs: ['attachments-compat.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/styles\//,
-    tests: ['styleArchitecture.test.mjs', 'themePalette.test.mjs', 'foundationTokens.test.mjs'],
-    specs: [
-      'landing-light-visual.spec.mjs',
-      'chat-light-palette.spec.mjs',
-      'theme-system.spec.mjs',
-    ],
-  },
-  {
-    match: /frontend\/src\/sidebar\//,
-    tests: ['sidebarUserState.test.mjs', 'navigationDestinations.test.mjs'],
-    specs: ['sidebar-resize.spec.mjs', 'sidebar-compat.spec.mjs', 'sidebar-nav.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/auth\//,
-    tests: [
-      'authShell.test.mjs',
-      'authUiState.test.mjs',
-      'authBootRequests.test.mjs',
-      'authPostAuthFlow.test.mjs',
-    ],
-    specs: ['auth-direct-handlers.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/exam\//,
-    tests: [
-      'examParsing.test.mjs',
-      'examResults.test.mjs',
-      'examSaveResetState.test.mjs',
-      'examScreen.test.mjs',
-    ],
-    specs: ['exam-regressions.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/extensions\//,
-    tests: [
-      'extensions.test.mjs',
-      'openUi.test.mjs',
-      'openUiMedia.test.mjs',
-      'openUiTools.test.mjs',
-    ],
-    specs: ['workflow-layer.spec.mjs', 'agent-steps.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/tutor\//,
-    tests: ['tutorFlow.test.mjs', 'tutorPolicy.test.mjs', 'socraticStages.test.mjs'],
-    specs: ['tutor-session.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/react\/message-list\//,
-    tests: [
-      'messageListDeferredRows.test.mjs',
-      'messageItemMemo.test.mjs',
-      'messageSurface.test.mjs',
-    ],
-    specs: ['message-list-compat.spec.mjs', 'turn-viewport-stability.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/react\/session-list\//,
-    tests: ['sessionRowModel.test.mjs', 'sessionListState.test.mjs'],
-    specs: ['recents-archive.spec.mjs', 'sidebar-nav.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/react\/ui\//,
-    tests: ['buttonPrimitive.test.mjs', 'shadcnControls.test.mjs'],
-    specs: ['button-press.spec.mjs'],
-  },
-  {
-    match: /frontend\/src\/react\/lib\/boot\//,
-    tests: ['ownedRoot.test.mjs', 'mountRegistry.test.mjs', 'progressiveMount.test.mjs'],
-    specs: ['boot.spec.mjs', 'mount-recovery.spec.mjs'],
-  },
-  {
-    match:
-      /frontend\/src\/(?:ui\/nativeIslandFrame|react\/(?:visualization\/VizModal|tool-output\/ArtifactOutput|creation\/CreationSurface))/,
-    tests: ['nativeIslandFrame.test.mjs'],
-    specs: ['native-visualization.spec.mjs', 'creation-surfaces.spec.mjs'],
+    match: /frontend-next\/app\/(?:ui\/RichText|lib\/mathText|lib\/publicShare)/,
+    tests: ['app/ui/RichText.test.ts', 'app/lib/mathText.test.ts', 'app/lib/publicShare.test.ts'],
+    specs: [],
   },
 ];
 
@@ -388,14 +303,14 @@ function resolveAffected(changedFiles) {
   for (const file of changedFiles) {
     // 1. Direct test file edits
     if (
-      /^(?:server\/test|frontend\/(?:test|e2e)|packages|test)\/.+\.(?:test|spec)\.[cm]?[jt]s$/.test(
+      /^(?:server\/test|frontend-next\/(?:app|e2e)|packages|test)\/.+\.(?:test|spec)\.[cm]?[jt]s$/.test(
         file,
       ) &&
       !existsSync(join(rootDir, file))
     )
       continue;
-    if (file.startsWith('frontend/test/') && file.endsWith('.test.mjs')) {
-      const name = file.replace('frontend/test/', '');
+    if (file.startsWith('frontend-next/app/') && file.endsWith('.test.ts')) {
+      const name = file.replace('frontend-next/', '');
       frontendTests.add(name);
       logReason(file, name, 'direct test edit');
       continue;
@@ -419,26 +334,24 @@ function resolveAffected(changedFiles) {
       logReason(file, file, 'direct root/site test edit');
       continue;
     }
-    if (file.startsWith('frontend/e2e/') && file.endsWith('.spec.mjs')) {
-      const name = file.replace('frontend/e2e/', '');
+    if (file.startsWith('frontend-next/e2e/') && file.endsWith('.spec.ts')) {
+      const name = file.replace('frontend-next/e2e/', '');
       e2eSpecs.add(name);
       logReason(file, name, 'direct e2e edit');
       continue;
     }
 
-    // 2. Frontend source files
-    if (file.startsWith('frontend/src/')) {
-      const base = file.replace(/^frontend\/src\//, '').replace(/\.(ts|tsx|js|jsx)$/, '');
+    // 2. Production frontend source files
+    if (file.startsWith('frontend-next/app/')) {
+      const base = file.replace(/^frontend-next\//, '').replace(/\.(ts|tsx|js|jsx)$/, '');
       const baseName = base.split('/').pop();
 
-      // Check exact name match: baseName.test.mjs
-      const candidateExact = `${baseName}.test.mjs`;
+      const candidateExact = `${base}.test.ts`;
       if (availableFrontendTests.includes(candidateExact)) {
         frontendTests.add(candidateExact);
-        logReason(file, candidateExact, 'exact name match');
+        logReason(file, candidateExact, 'exact co-located test match');
       }
 
-      // Check domain mapping rules
       for (const rule of frontendDomainMappings) {
         if (rule.match.test(file)) {
           rule.tests.forEach((t) => {
@@ -448,17 +361,16 @@ function resolveAffected(changedFiles) {
             }
           });
           if (includeE2E && rule.specs) {
-            rule.specs.forEach((s) => {
-              if (availableE2ESpecs.includes(s)) {
-                e2eSpecs.add(s);
-                logReason(file, s, 'e2e domain mapping');
+            rule.specs.forEach((spec) => {
+              if (availableE2ESpecs.includes(spec)) {
+                e2eSpecs.add(spec);
+                logReason(file, spec, 'e2e domain mapping');
               }
             });
           }
         }
       }
 
-      // Fallback: substring match if nothing matched yet
       if (frontendTests.size === 0 && baseName.length >= 4) {
         for (const testFile of availableFrontendTests) {
           if (testFile.toLowerCase().includes(baseName.toLowerCase())) {
@@ -510,10 +422,7 @@ function resolveAffected(changedFiles) {
       siteTests.add('test/affected-tests.test.mjs');
       logReason(file, 'test/affected-tests.test.mjs', 'affected runner contract');
     }
-    if (
-      file === 'scripts/gen-csp-hashes.mjs' ||
-      file === 'frontend/scripts/check-i18n-locales.mjs'
-    ) {
+    if (file === 'scripts/gen-csp-hashes.mjs') {
       siteTests.add('test/lint-recovery.test.mjs');
       logReason(file, 'test/lint-recovery.test.mjs', 'guard CLI contract');
     }
@@ -552,13 +461,6 @@ function resolveAffected(changedFiles) {
           serverTests.add('messageContract.test.js');
           logReason(file, 'messageContract.test.js', 'contracts boundary check');
         }
-      } else if (pkgName === 'theme') {
-        ['foundationTokens.test.mjs', 'themePalette.test.mjs'].forEach((t) => {
-          if (availableFrontendTests.includes(t)) {
-            frontendTests.add(t);
-            logReason(file, t, 'theme change mapped to frontend token test');
-          }
-        });
       }
     }
 
@@ -669,20 +571,11 @@ function main() {
   // 2. Run Frontend Unit Tests
   if (!failed && affected.frontend.length > 0) {
     console.log(`\n🚀 [2/4] Running Frontend Unit Tests (${affected.frontend.length})...`);
-    const testArgs = affected.frontend.map((t) => `test/${t}`);
-    const res = spawnSync(
-      'npx',
-      [
-        'tsx',
-        '--tsconfig',
-        'tsconfig.test.json',
-        '--import',
-        './test/sdk-css-loader.mjs',
-        '--test',
-        ...testArgs,
-      ],
-      { stdio: 'inherit', cwd: frontendDir, shell: true },
-    );
+    const res = spawnSync('npx', ['vitest', 'run', ...affected.frontend], {
+      stdio: 'inherit',
+      cwd: frontendDir,
+      shell: true,
+    });
     if (res.status !== 0) {
       failed = true;
     }
@@ -720,7 +613,7 @@ function main() {
     const specArgs = affected.e2e.map((s) => `e2e/${s}`);
     const res = spawnSync(
       'npx',
-      ['playwright', 'test', '--config=playwright.config.mjs', ...specArgs],
+      ['playwright', 'test', '--config=playwright.config.ts', ...specArgs],
       { stdio: 'inherit', cwd: frontendDir, shell: true },
     );
     if (res.status !== 0) {

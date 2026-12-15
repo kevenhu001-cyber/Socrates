@@ -1,5 +1,0 @@
-{
-  "directDispatches": 0,
-  "note": "React-side direct writes through the string-keyed stateStore facade. May only go down. Run with --update after an intentional reduction.",
-  "generatedBy": "check-state-ownership.mjs --update"
-}

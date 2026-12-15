@@ -5,7 +5,10 @@ import { appQueryClient } from './appQueryClient';
 
 const navigationBudget = 180;
 
-export async function warmRoute(request: Request, start: (client: QueryClient, account: Account) => Promise<unknown> | undefined) {
+export async function warmRoute(
+  request: Request,
+  start: (client: QueryClient, account: Account) => Promise<unknown> | undefined,
+) {
   if (request.signal.aborted) return null;
   const client = appQueryClient();
   const account = client.getQueryData(accountQuery.queryKey);
@@ -31,10 +34,15 @@ export async function warmRoute(request: Request, start: (client: QueryClient, a
 
 // Search parameters in these routes describe the view, not the shared list.
 export const ignoreViewOnlySearch: ShouldRevalidateFunction = ({
-  currentUrl, nextUrl, formMethod, defaultShouldRevalidate,
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
 }) => {
   const mutation = formMethod && formMethod.toUpperCase() !== 'GET';
-  return !mutation && currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search
+  return !mutation &&
+    currentUrl.pathname === nextUrl.pathname &&
+    currentUrl.search !== nextUrl.search
     ? false
     : defaultShouldRevalidate;
 };

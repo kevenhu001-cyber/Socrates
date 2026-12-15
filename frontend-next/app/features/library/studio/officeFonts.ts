@@ -20,7 +20,8 @@ import { googleFonts } from '@docx-editor.dev/fonts/google';
    per-face failure and the editor degrades to the substitute notice — never
    an error. */
 const proxiedFetcher: typeof fetch = (input, init) => {
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+  const url =
+    typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
   if (url.startsWith('https://cdn.jsdelivr.net/gh/google/fonts@')) {
     return fetch('/api/v2/fonts/proxy?url=' + encodeURIComponent(url), init);
   }

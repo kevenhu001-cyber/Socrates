@@ -638,7 +638,12 @@ router.put('/:id/content', uploadLimiter, async (req, res, next) => {
         .where(eq(files.id, file.id));
       await fs.unlink(resolveInsideRoot(UPLOAD_DIR, file.storagePath)).catch(() => {});
 
-      prewarmAttachmentExtract({ ...file, name, mimeType: req.file.mimetype, storagePath: uploadPath });
+      prewarmAttachmentExtract({
+        ...file,
+        name,
+        mimeType: req.file.mimetype,
+        storagePath: uploadPath,
+      });
       return res.json({
         id: file.id,
         name,

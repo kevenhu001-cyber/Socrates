@@ -24,7 +24,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       site: ${{ steps.filter.outputs.site }}
-      frontend: ${{ steps.filter.outputs.frontend }}
       frontendnext: ${{ steps.filter.outputs.frontendnext }}
       server: ${{ steps.filter.outputs.server }}
       shared: ${{ steps.filter.outputs.shared }}
@@ -141,130 +140,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Site chrome sync and browser tests
         run: npm run test:site
-
-  frontend:
-    name: Frontend
-    needs: changes
-    if: needs.changes.outputs.frontend == 'true'
-    runs-on: ubuntu-latest
-    # The required browser suite runs serially to preserve test isolation.
-    # Allow it to finish and report actual failures rather than cancelling at 60m.
-    timeout-minutes: 120
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci --include=dev --prefer-offline --no-audit --no-fund
-
-      - name: Lint
-        run: npm run lint
-      - name: Build
-        run: npm run build
-      - name: Bundle size ceiling
-        working-directory: .
-        run: node scripts/check-bundle-size.mjs
-      - name: Scientific kernel cold and warm benchmark
-        run: npm run benchmark:simulation -- 5
-      - name: Unit tests
-        run: npm run test:unit
-      - name: Shared package tests
-        working-directory: .
-        run: npm run test:shared
-      - name: Coverage floor
-        working-directory: .
-        # Coverage is a useful ratchet on main. On a PR it reports a delta
-        # instead of blocking: the floor measures the tree, not the PR's
-        # intent, and a shared-package move used to turn an unrelated PR red.
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
-        run: node scripts/coverage-ratchet.mjs frontend
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Cold-start production browser benchmark
-        env:
-          SOCRATES_COLD_BENCH: '1'
-        run: npm run test:smoke -- --project=regression e2e/performance-cold-start.spec.mjs
-      # Geometry/parity checks are useful design feedback, but intentional UI
-      # changes should not make an otherwise healthy PR unmergeable.
-      - name: Parity geometry advisory
-        # The full 72-scenario matrix is useful on main. Pull requests run the
-        # compact representative matrix; mobile and theme regressions remain
-        # covered by the required browser suites below.
-        continue-on-error: true
-        timeout-minutes: 10
-        run: |
-          node e2e/dist-server.mjs &
-          server_pid=$!
-          trap 'kill $server_pid 2>/dev/null || true' EXIT
-          for _ in $(seq 1 40); do
-            if curl -sf -o /dev/null http://127.0.0.1:4173/; then break; fi
-            sleep 0.5
-          done
-          curl -sf -o /dev/null http://127.0.0.1:4173/ || {
-            echo "::error::dist-server did not come up on :4173"
-            exit 1
-          }
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            npm run parity:check -- --quick
-          else
-            npm run parity:check
-          fi
-      # Advisory since 2026-12-11: this tree is the frozen SPA_SOURCE fallback
-      # (production is frontend-next, whose lane stays blocking). While the
-      # bundle ceiling was red, intentional UI changes landed without these
-      # browser tiers ever running, and the deep matrix drifted to 100+ stale
-      # pixel/selector assertions. The owner decided the frozen tree's browser
-      # tiers report but do not gate; lint, typecheck, build, unit tests,
-      # coverage and the bundle ceiling here remain blocking. Repairing the
-      # drift is tracked as legacy debt, not release work.
-      - name: Mobile browser UX smoke tests
-        id: mobile-ux
-        continue-on-error: true
-        run: npm run test:smoke:mobile
-      - name: Upload mobile browser UX report
-        if: always() && steps.mobile-ux.conclusion != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: playwright-mobile-report
-          path: frontend/playwright-mobile-report
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: End-to-end smoke, regression and theme invariants
-        id: required-browser
-        continue-on-error: true
-        if: ${{ !cancelled() && steps.mobile-ux.conclusion != 'skipped' }}
-        env:
-          SOCRATES_PLAYWRIGHT_REPORT: playwright-required-report
-        run: npm run test:e2e:required
-      - name: Upload required browser regression report
-        if: always() && steps.required-browser.conclusion != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: playwright-required-report
-          path: frontend/playwright-required-report
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Visual reference advisory
-        # Screenshot and golden-geometry drift is design feedback. Keep it
-        # visible in the report without making an intentional redesign a
-        # merge blocker; the required theme/contrast assertions above still
-        # catch palette and accessibility regressions.
-        continue-on-error: true
-        run: npm run test:e2e:visual
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: playwright-report
-          path: frontend/playwright-report
-          if-no-files-found: ignore
-          retention-days: 14
 
   frontend-next:
     name: Frontend Next
@@ -385,7 +260,7 @@ jobs:
         run: npm run test:strict
       - name: Coverage floor
         working-directory: .
-        # Advisory on PRs, blocking on main (same policy as the frontend lane).
+        # Advisory on PRs, blocking on main.
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         run: node scripts/coverage-ratchet.mjs server
 
@@ -408,7 +283,7 @@ jobs:
   gate:
     name: Merge gate
     if: always()
-    needs: [changes, sanity, site, frontend, frontend-next, server, shared]
+    needs: [changes, sanity, site, frontend-next, server, shared]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -417,7 +292,6 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           SANITY: ${{ needs.sanity.result }}
           SITE: ${{ needs.site.result }}
-          FRONTEND: ${{ needs.frontend.result }}
           FRONTENDNEXT: ${{ needs.frontend-next.result }}
           SERVER: ${{ needs.server.result }}
           SHARED: ${{ needs.shared.result }}
@@ -436,7 +310,6 @@ jobs:
           failed=0
           for pair in \
             "Site:$SITE" \
-            "Frontend:$FRONTEND" \
             "FrontendNext:$FRONTENDNEXT" \
             "Server:$SERVER" \
             "Shared:$SHARED"; do

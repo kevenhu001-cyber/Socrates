@@ -40,24 +40,27 @@ export function useFrameParking(ready: boolean) {
         timer = null;
       }
     };
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (!entry) return;
-      if (entry.isIntersecting) {
-        clear();
-        setParked(false);
-        return;
-      }
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = null;
-        /* A tab switch reports every card as offscreen; parking then would
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
+        if (entry.isIntersecting) {
+          clear();
+          setParked(false);
+          return;
+        }
+        if (timer) return;
+        timer = setTimeout(() => {
+          timer = null;
+          /* A tab switch reports every card as offscreen; parking then would
            reload the whole transcript on return. Fullscreen frames are in use
            and must not be released. */
-        if (document.visibilityState === 'hidden' || document.fullscreenElement) return;
-        setParked(true);
-      }, PARK_DELAY_MS);
-    }, { rootMargin: ROOT_MARGIN });
+          if (document.visibilityState === 'hidden' || document.fullscreenElement) return;
+          setParked(true);
+        }, PARK_DELAY_MS);
+      },
+      { rootMargin: ROOT_MARGIN },
+    );
     observer.observe(element);
     return () => {
       clear();

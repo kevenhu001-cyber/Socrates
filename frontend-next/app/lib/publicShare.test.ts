@@ -36,7 +36,8 @@ describe('public share resolution', () => {
   });
 
   it('falls through to the artifact reader when no share exists', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(jsonResponse({ code: 'NOT_FOUND', message: 'Share not found' }, 404))
       .mockResolvedValueOnce(jsonResponse(artifact));
     vi.stubGlobal('fetch', fetchMock);
@@ -48,8 +49,11 @@ describe('public share resolution', () => {
   });
 
   it('never falls through for a private share', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(jsonResponse({ code: 'PRIVATE', message: 'This share is private' }, 403));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ code: 'PRIVATE', message: 'This share is private' }, 403),
+      );
     vi.stubGlobal('fetch', fetchMock);
     await expect(loadShared('tok', new AbortController().signal)).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1);

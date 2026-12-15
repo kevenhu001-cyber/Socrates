@@ -7,17 +7,26 @@ import type { ToolExecutionResult, ToolExecutor, ToolExecutorContext } from './t
 import type { ToolCall, ToolResult } from '../types.js';
 
 const MAX_NODES = 40;
-const NODE_SCHEMA = z.object({
-  name: z.string().trim().min(1).max(180),
-  definition: z.string().max(2000).optional(),
-  status: z.enum(['blank', 'fuzzy', 'internalized']).optional(),
-  evidence: z.string().max(1000).optional(),
-  links: z.array(z.object({
-    target: z.string().trim().min(1).max(180),
-    relation: z.string().trim().min(1).max(80),
-    why: z.string().trim().min(1).max(500),
-  }).strict()).max(24).optional(),
-}).strict();
+const NODE_SCHEMA = z
+  .object({
+    name: z.string().trim().min(1).max(180),
+    definition: z.string().max(2000).optional(),
+    status: z.enum(['blank', 'fuzzy', 'internalized']).optional(),
+    evidence: z.string().max(1000).optional(),
+    links: z
+      .array(
+        z
+          .object({
+            target: z.string().trim().min(1).max(180),
+            relation: z.string().trim().min(1).max(80),
+            why: z.string().trim().min(1).max(500),
+          })
+          .strict(),
+      )
+      .max(24)
+      .optional(),
+  })
+  .strict();
 const UPDATE_SCHEMA = z.object({ nodes: z.array(NODE_SCHEMA).min(1).max(24) }).strict();
 
 type MapNodeInput = z.infer<typeof NODE_SCHEMA>;
@@ -33,7 +42,10 @@ function keyOf(name: string): string {
 
 function cleanText(value: string | undefined, limit: number): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const text = value.replace(/\u0000/g, '').trim().slice(0, limit);
+  const text = value
+    .replace(/\u0000/g, '')
+    .trim()
+    .slice(0, limit);
   return text || undefined;
 }
 
@@ -65,7 +77,10 @@ function fail(
 }
 
 function mergeNode(existing: StoredNode | undefined, input: MapNodeInput, now: Date): StoredNode {
-  const name = input.name.trim().replace(/\u0000/g, '').slice(0, 180);
+  const name = input.name
+    .trim()
+    .replace(/\u0000/g, '')
+    .slice(0, 180);
   const previousStatus = isKnowledgeStatus(existing?.status) ? existing.status : 'blank';
   const definition = cleanText(input.definition, 2000);
   const evidence = cleanText(input.evidence, 1000);
@@ -114,10 +129,19 @@ function mergeLinks(nodes: StoredNode[], inputs: MapNodeInput[]): void {
     if (!node) continue;
     const seen = new Set<string>();
     const links = input.links.flatMap((raw) => {
-      const target = raw.target.trim().replace(/\u0000/g, '').slice(0, 180);
+      const target = raw.target
+        .trim()
+        .replace(/\u0000/g, '')
+        .slice(0, 180);
       const targetNode = byName.get(keyOf(target));
-      const relation = raw.relation.trim().replace(/\u0000/g, '').slice(0, 80);
-      const why = raw.why.trim().replace(/\u0000/g, '').slice(0, 500);
+      const relation = raw.relation
+        .trim()
+        .replace(/\u0000/g, '')
+        .slice(0, 80);
+      const why = raw.why
+        .trim()
+        .replace(/\u0000/g, '')
+        .slice(0, 500);
       const linkKey = `${keyOf(target)}:${keyOf(relation)}`;
       if (!targetNode || targetNode === node || !relation || !why || seen.has(linkKey)) return [];
       seen.add(linkKey);
@@ -135,34 +159,60 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
   const userId = ctx.req.userId;
   const sessionId = ctx.sessionIdFromQuery;
   if (!userId || !sessionId) {
-    return fail(ctx, call, 'tutor_session_required', false, 'This tool requires an authenticated Tutor session.');
+    return fail(
+      ctx,
+      call,
+      'tutor_session_required',
+      false,
+      'This tool requires an authenticated Tutor session.',
+    );
   }
   const parsed = UPDATE_SCHEMA.safeParse(args);
   if (!parsed.success) {
-    return fail(ctx, call, 'invalid_knowledge_map', false, 'Provide up to 24 nodes with concise definitions and links to existing nodes.');
+    return fail(
+      ctx,
+      call,
+      'invalid_knowledge_map',
+      false,
+      'Provide up to 24 nodes with concise definitions and links to existing nodes.',
+    );
   }
   const names = new Set<string>();
   for (const node of parsed.data.nodes) {
     const key = keyOf(node.name);
     if (names.has(key)) {
-      return fail(ctx, call, 'duplicate_knowledge_node', false, 'Each concept name must be unique.');
+      return fail(
+        ctx,
+        call,
+        'duplicate_knowledge_node',
+        false,
+        'Each concept name must be unique.',
+      );
     }
     names.add(key);
   }
   if (ctx.abortSignal.aborted) {
-    return fail(ctx, call, 'tool_cancelled', false, 'The chat turn was cancelled before the network update.');
+    return fail(
+      ctx,
+      call,
+      'tool_cancelled',
+      false,
+      'The chat turn was cancelled before the network update.',
+    );
   }
 
   try {
     const db = getDb();
     const outcome = await db.transaction(async (tx) => {
-      const [session] = await tx.select({ mode: sessions.mode, kind: sessions.kind, kbNodes: sessions.kbNodes })
+      const [session] = await tx
+        .select({ mode: sessions.mode, kind: sessions.kind, kbNodes: sessions.kbNodes })
         .from(sessions)
         .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
         .for('update')
         .limit(1);
       if (!session) return { error: 'session_not_found' as const };
-      if (session.mode !== 'tutor' && session.kind !== 'tutor') return { error: 'tutor_session_required' as const };
+      if (session.mode !== 'tutor' && session.kind !== 'tutor')
+        return { error: 'tutor_session_required' as const };
       if (ctx.abortSignal.aborted) return { error: 'tool_cancelled' as const };
 
       const existing = (Array.isArray(session.kbNodes) ? session.kbNodes : [])
@@ -195,28 +245,53 @@ export const executeUpdateKnowledgeMap: ToolExecutor = async (
       for (const node of nodes) {
         if (!Array.isArray(node.links)) continue;
         for (const link of node.links) {
-          if (isRecord(link) && typeof link.target === 'string') linkedTargets.add(keyOf(link.target));
+          if (isRecord(link) && typeof link.target === 'string')
+            linkedTargets.add(keyOf(link.target));
         }
       }
-      const kept = nodes.filter((node) =>
-        hasKnowledgeSubstance(node) || linkedTargets.has(keyOf(node.name)));
-      await tx.update(sessions)
+      const kept = nodes.filter(
+        (node) => hasKnowledgeSubstance(node) || linkedTargets.has(keyOf(node.name)),
+      );
+      await tx
+        .update(sessions)
         .set({ kbNodes: kept, updatedAt: now })
         .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)));
-      const edgeCount = kept.reduce((total, node) => total + (Array.isArray(node.links) ? node.links.length : 0), 0);
+      const edgeCount = kept.reduce(
+        (total, node) => total + (Array.isArray(node.links) ? node.links.length : 0),
+        0,
+      );
       return { nodeCount: kept.length, edgeCount };
     });
     if ('error' in outcome && typeof outcome.error === 'string') {
-      return fail(ctx, call, outcome.error, outcome.error !== 'tutor_session_required',
-        outcome.error === 'session_not_found' ? 'The active session no longer exists for this user.'
-          : outcome.error === 'tool_cancelled' ? 'The chat turn was cancelled before the network update.'
-            : 'Knowledge network updates are only available in Tutor sessions.');
+      return fail(
+        ctx,
+        call,
+        outcome.error,
+        outcome.error !== 'tutor_session_required',
+        outcome.error === 'session_not_found'
+          ? 'The active session no longer exists for this user.'
+          : outcome.error === 'tool_cancelled'
+            ? 'The chat turn was cancelled before the network update.'
+            : 'Knowledge network updates are only available in Tutor sessions.',
+      );
     }
     const output = `Knowledge network saved (${outcome.nodeCount} concepts, ${outcome.edgeCount} links).`;
     const result: ToolResult = { status: 'completed', output };
-    ctx.emitter.event('tool_result', { id: call.id, name: 'update_knowledge_map', ok: true, status: 'completed', output });
+    ctx.emitter.event('tool_result', {
+      id: call.id,
+      name: 'update_knowledge_map',
+      ok: true,
+      status: 'completed',
+      output,
+    });
     return { result };
   } catch (error) {
-    return fail(ctx, call, 'knowledge_map_write_failed', true, String((error as Error).message || error).slice(0, 500));
+    return fail(
+      ctx,
+      call,
+      'knowledge_map_write_failed',
+      true,
+      String((error as Error).message || error).slice(0, 500),
+    );
   }
 };
