@@ -48,5 +48,9 @@ export async function extractText(mimeType: string, filepath: string): Promise<E
     text: cleanExtractedText(result?.text),
     truncated: !!result?.truncated,
     meta: result?.meta || {},
+    /* PDF passes through per-page bodies + the no-text-layer page list so
+       the reader can splice OCR text into the right [Page N] blocks. */
+    ...(result?.pages ? { pages: result.pages } : {}),
+    ...(result?.pagesMissingText ? { pagesMissingText: result.pagesMissingText } : {}),
   };
 }

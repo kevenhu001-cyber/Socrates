@@ -34,6 +34,7 @@ import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
+import { applyOcrOutcome, ocrPdfPages } from './pdfOcr.js';
 import { buildRagIndex, chunkText, searchRagIndex, type RagChunk } from './rag.js';
 
 /* ─── Tool definition (sent to upstream on every chat turn) ─── */
@@ -62,7 +63,9 @@ export const READ_ATTACHMENT_TOOL = {
       'Default limit is 8000, maximum 30000.\n\n' +
       '## Images\n' +
       'For image attachments the tool returns a vision-model description instead of text. Pass a short ' +
-      '`question` to focus the description (e.g. "what text appears in the screenshot?").\n\n' +
+      '`question` to focus the description (e.g. "what text appears in the screenshot?"). ' +
+      'PDF pages without a text layer (scanned or image-only pages) are transcribed with OCR when a ' +
+      'vision-capable provider is configured; OCR text may contain errors.\n\n' +
       '## Search\n' +
       'For text-extractable files (documents, code, data) `question` runs a relevance search over the ' +
       'full extraction and returns the best-matching passages, each labelled with its char offset in ' +
@@ -402,13 +405,41 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
       const result = await extractDocumentText(mime, file.storagePath);
       const meta = (result && result.meta) || {};
       let note: string | undefined;
-      if (meta.scanned) {
-        note =
-          'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ' +
-          'Its content cannot be read from this tool. Tell the user, and ask them to upload the pages as images ' +
-          '(photos or screenshots, which are read with vision) or a text-based PDF.';
-      } else if (meta.pagesWithoutText) {
-        note = `Pages ${String(meta.pagesWithoutText)} have no text layer (scanned images); their content is not included.`;
+      /* Scanned/image-only PDF pages get an OCR pass through the user's
+         own vision-capable provider — without it these documents were a
+         dead end that could only ask the user to re-upload images. */
+      if (
+        mime === 'application/pdf' &&
+        result?.pages?.length &&
+        result.pagesMissingText?.length &&
+        file.userId
+      ) {
+        const ocr = await ocrPdfPages({
+          pdfPath: file.storagePath,
+          pages: result.pagesMissingText,
+          userId: file.userId,
+        }).catch(() => null);
+        if (ocr && ocr.pageTexts.size) {
+          const { stillMissing } = applyOcrOutcome(result, ocr);
+          /* the splice rebuilt text from raw page bodies — re-apply the
+             same control-char cleanup the worker applies to parser output */
+          result.text = cleanExtractedText(result.text);
+          note = stillMissing.length
+            ? `Pages ${String(meta.pagesWithoutText)} remain image-only (OCR could not read them); ` +
+              `other scanned pages were transcribed with OCR (${ocr.engine}), verify critical values.`
+            : `This PDF has no embedded text layer; its pages were transcribed with OCR (${ocr.engine}). ` +
+              'OCR output may contain errors; verify figures and critical values against the source.';
+        }
+      }
+      if (!note) {
+        if (meta.scanned) {
+          note =
+            'This PDF has no text layer — it looks scanned or image-only, so only page markers could be extracted. ' +
+            'Its content cannot be read from this tool. Tell the user, and ask them to upload the pages as images ' +
+            '(photos or screenshots, which are read with vision) or a text-based PDF.';
+        } else if (meta.pagesWithoutText) {
+          note = `Pages ${String(meta.pagesWithoutText)} have no text layer (scanned images); their content is not included.`;
+        }
       }
       return {
         readable: true,

@@ -196,5 +196,11 @@ export async function extract(filepath: string) {
     text: parts.join('\n\n'),
     truncated: false,
     meta,
+    /* Raw per-page bodies (no "[Page N]" marker) and the 1-based indices
+       of pages under MIN_CHARS_PER_TEXT_PAGE. attachmentReader uses these
+       to splice OCR text back into the right pages without re-parsing
+       the joined output. Not part of the model-facing meta. */
+    pages: pageCount > 0 ? parts.map((_, i) => pageTexts[i] ?? '') : [],
+    pagesMissingText: emptyPages,
   };
 }

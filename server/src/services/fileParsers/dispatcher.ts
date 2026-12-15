@@ -22,6 +22,11 @@ export type ExtractResult = {
   text: string;
   truncated: boolean;
   meta: Record<string, unknown>;
+  /* PDF only: per-page text bodies and the 1-based page numbers that had
+     no usable text layer, so a caller can splice OCR output back into the
+     right `[Page N]` blocks. Absent on every other parser. */
+  pages?: string[];
+  pagesMissingText?: number[];
 };
 
 export type Parser = (filepath: string) => Promise<ExtractResult>;
