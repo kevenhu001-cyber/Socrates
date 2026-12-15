@@ -1213,32 +1213,18 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   const [menuOffset, setMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
   const addImages = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
     void Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
   };
-  /* Same picker ComposerPrimitive.AddAttachment builds on click, opened from
-     the keyboard: the accept list must come from composer state so the hotkey
-     cannot offer files the runtime would reject anyway. */
-  const openFilePicker = useCallback(() => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.hidden = true;
-    const accept = aui.composer.getState().attachmentAccept;
-    if (accept !== '*') input.accept = accept;
-    document.body.appendChild(input);
-    input.onchange = () => {
-      const selected = Array.from(input.files ?? []);
-      document.body.removeChild(input);
-      void Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
-    };
-    input.oncancel = () => {
-      if (!input.files?.length) document.body.removeChild(input);
-    };
-    input.click();
-  }, [aui]);
+  /* The persistent input beats ComposerPrimitive.AddAttachment's ephemeral
+     one: while a mobile file picker has the tab backgrounded, focus refetches
+     can rebuild the composer scope and the primitive's generation guard then
+     drops the selection with no card and no error — the exact "nothing
+     happened" report. This input stays mounted for the whole pick. */
+  const openFilePicker = useCallback(() => files.current?.click(), []);
   useHotkeys([['mod+U', (event) => {
     if (incognito || event.isComposing || hasVisibleModal()) return;
     event.preventDefault();
@@ -1264,6 +1250,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   return <>
     <input type="file" ref={images} hidden accept="image/*" multiple onChange={(event) => void addImages(event)} />
     <input type="file" ref={camera} hidden accept="image/*" capture="environment" onChange={(event) => void addImages(event)} />
+    <input type="file" ref={files} hidden multiple onChange={(event) => void addImages(event)} />
     <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
       offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -8 }}
@@ -1311,13 +1298,13 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         {mobile && <Menu.Item leftSection={<PhotosIcon size={16} />} disabled={incognito} onClick={() => images.current?.click()}>
           {t({ en: 'Photos', zh: '照片' })}
         </Menu.Item>}
-        <ComposerPrimitive.AddAttachment asChild><Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito}>
+        <Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito} onClick={openFilePicker}>
           {mobile ? t({ en: 'Files', zh: '文件' }) : <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add photos and files', zh: '添加照片和文件' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Upload from your computer', zh: '从计算机上传' })}</span>
             <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
           </span>}
-        </Menu.Item></ComposerPrimitive.AddAttachment>
+        </Menu.Item>
         <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料空间添加' })}</span>
