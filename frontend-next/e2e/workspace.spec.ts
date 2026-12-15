@@ -4106,12 +4106,18 @@ test('committed cards stay inline when edited', async ({ page }) => {
         new Response(
           new ReadableStream<Uint8Array>({
             start(controller) {
+              // A later visual call can stream before the whole batch is announced.
+              const first = { id: 'first-surface-call', name: 'render_intelligent_ui' };
+              const read = { id: 'read', name: 'web_fetch' };
+              controller.enqueue(event('tool_call_delta', { ...first, arguments: '{"nodes":[' }));
               controller.enqueue(
                 event('tool_use', [
-                  { id: 'first-surface-call', name: 'render_intelligent_ui', input: {} },
+                  { ...read, input: { url: 'https://example.test/guide' } },
+                  { ...first, input: {} },
                   { id: 'second-surface-call', name: 'render_intelligent_ui', input: {} },
                 ]),
               );
+              controller.enqueue(event('tool_result', { ...read, ok: true, status: 'completed' }));
               window.addEventListener(
                 'fixture-surfaces-commit',
                 () => {
@@ -4277,6 +4283,8 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await expect(reply.getByText('Answer on the back')).toBeVisible();
   await expect(reply.getByRole('button', { name: 'Updated interactive view' })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
+  await expect(reply.getByText('Answer on the back')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
