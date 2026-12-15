@@ -18,7 +18,7 @@ import { MoveConversation, sidebarProjects } from '../features/workspace/Convers
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
-import { motion } from '../lib/theme';
+import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
@@ -401,12 +401,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       </NavLink>))}
     <Menu position="right-start" width={184} offset={5} withinPortal
       transitionProps={{ transition: 'fade', duration: reduceMotion ? 0 : 120, exitDuration: reduceMotion ? 0 : 90 }}
-      middlewares={{ flip: true, shift: { padding: 10 }, size: {
-        padding: 10,
-        apply: ({ availableHeight, elements }) => {
-          elements.floating.style.setProperty('--sidebar-more-room', `${Math.max(0, availableHeight)}px`);
-        },
-      } }}>
+      middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}>
       <Menu.Target>
         <button type="button" className={styles.navLink}
           aria-label={t({ en: 'More', zh: '更多' })}

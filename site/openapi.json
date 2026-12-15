@@ -2464,6 +2464,73 @@
         }
       }
     },
+    "/api/research-jobs/{jobId}/sources": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "jobId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "operationId": "getResearchSources",
+        "description": "Requires chat:read and job ownership. Returns checkpointed links, including for interrupted jobs, without page text or snippets. Read means the page fetch supplied text; older unmarked checkpoints are listed as found.",
+        "responses": {
+          "200": {
+            "description": "Checkpointed source links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "sources"
+                  ],
+                  "properties": {
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "url",
+                          "title",
+                          "status"
+                        ],
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "found",
+                              "read"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/api/research-jobs/{jobId}/result": {
       "parameters": [
         {
