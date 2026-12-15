@@ -66,18 +66,31 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   const editorRef = useRef<OfficeEditorHandle>(null);
   const readyAt = useRef(0);
   const nameRef = useRef(name);
-  nameRef.current = name;
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
+  const dirtyRef = useRef(false);
+  const revision = useRef(0);
+  const saveInFlight = useRef(false);
+
+  const noteEdit = useCallback(() => {
+    revision.current += 1;
+    dirtyRef.current = true;
+    setDirty(true);
+    setSavedTick(false);
+  }, []);
+
+  const editName = useCallback((next: string) => {
+    if (nameRef.current === next) return;
+    nameRef.current = next;
+    setName(next);
+    noteEdit();
+  }, [noteEdit]);
 
   /* Both vendors emit change notifications while the document mounts
      (layout, font resolution, slide rail init). Ignore the first second
      after bytes arrive so a freshly opened file is not "dirty". */
   const markDirty = useCallback(() => {
-    if (readyAt.current && Date.now() - readyAt.current < 1000) return;
-    setDirty(true);
-    setSavedTick(false);
-  }, []);
+    if (!saveInFlight.current && readyAt.current && Date.now() - readyAt.current < 1000) return;
+    noteEdit();
+  }, [noteEdit]);
 
   useEffect(() => {
     let live = true;
@@ -98,7 +111,10 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
 
   const save = useCallback(async () => {
     const handle = editorRef.current;
-    if (!handle || saving) return;
+    if (!handle || saveInFlight.current) return;
+    saveInFlight.current = true;
+    const snapshotRevision = revision.current;
+    const snapshotName = nameRef.current.trim() || stripExt(file.name) || 'Untitled';
     setSaving(true);
     setSaveError('');
     setSavedTick(false);
@@ -108,19 +124,24 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
         throw new Error(
           t({ en: 'The editor returned an empty document.', zh: '编辑器返回了空文档。' }),
         );
-      const trimmed = nameRef.current.trim() || stripExt(file.name) || 'Untitled';
-      const meta = await saveOfficeFile(file.id, trimmed + ext, file.mimeType, out);
-      setName(stripExt(meta.name));
-      setDirty(false);
-      setSavedTick(true);
+      const meta = await saveOfficeFile(file.id, snapshotName + ext, file.mimeType, out);
+      // Edits made during serialization or upload belong to the next save.
+      if (revision.current === snapshotRevision) {
+        nameRef.current = stripExt(meta.name);
+        setName(nameRef.current);
+        dirtyRef.current = false;
+        setDirty(false);
+        setSavedTick(true);
+      }
       void client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
       void client.invalidateQueries({ queryKey: ['studio', file.id] });
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : String(error));
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
-  }, [client, ext, file.id, file.mimeType, file.name, saving, t]);
+  }, [client, ext, file.id, file.mimeType, file.name, t]);
 
   const download = useCallback(async () => {
     try {
@@ -245,11 +266,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
             maxLength={255}
             value={name}
             placeholder={t({ en: 'Untitled', zh: '未命名' })}
-            onChange={(event) => {
-              setName(event.currentTarget.value);
-              setDirty(true);
-              setSavedTick(false);
-            }}
+            onChange={(event) => editName(event.currentTarget.value)}
           />
         </span>
         <span className={styles.status} role="status">
@@ -336,11 +353,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
               colorMode={colorScheme === 'dark' ? 'dark' : 'light'}
               chinese={document.documentElement.lang.startsWith('zh')}
               onChange={markDirty}
-              onTitleChange={(next) => {
-                setName(stripExt(next));
-                setDirty(true);
-                setSavedTick(false);
-              }}
+              onTitleChange={(next) => editName(stripExt(next))}
               onRequestSave={() => void save()}
             />
           ) : (
