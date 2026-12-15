@@ -494,6 +494,9 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
           <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
             <NewChatIcon /><span>{t({ en: 'New chat', zh: '新对话' })}</span>
           </NavLink>
+          <NavLink to={tutorNavigation.path} prefetch="intent" className={styles.navLink} onClick={onNavigate}>
+            <LearningIcon /><span>{t(tutorNavigation.title)}</span>
+          </NavLink>
           <div className={styles.libraryRow}>
             <NavLink to="/library" prefetch="intent" className={styles.navLink} onClick={onNavigate}>
               <LibraryIcon /><span>{t(libraryNavigation.title)}</span>

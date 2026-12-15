@@ -9,6 +9,7 @@ import { useLanguage } from '../../lib/language';
 import { NotificationIcon, NotificationOffIcon } from '../../ui/icons';
 import { MutationStatus, PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
+import styles from './settings.module.css';
 
 const PUSH_ENDPOINT_KEY = 'socrates-push-endpoint';
 
@@ -207,14 +208,16 @@ export function NotificationSettingsSection() {
         >
           {account.data ? (
             <Stack gap="md">
-              <PreferenceRow title={t({ en: 'Allow notifications', zh: '允许通知' })} htmlFor="settings-notifications"
-                description={t({
-                  en: 'Updates about scheduled tasks and your account. Browser permission is also required.',
-                  zh: '接收任务和账户通知。还需在浏览器中允许通知。',
-                })}>
-                <Switch id="settings-notifications" checked={notificationsEnabled} disabled={patchPreferences.isPending}
-                  onCheckedChange={saveNotifications} />
-              </PreferenceRow>
+              <div className={styles.preferenceGroup} data-slot="settings-preference-group">
+                <PreferenceRow title={t({ en: 'Allow notifications', zh: '允许通知' })} htmlFor="settings-notifications"
+                  description={t({
+                    en: 'Updates about scheduled tasks and your account. Browser permission is also required.',
+                    zh: '接收任务和账户通知。还需在浏览器中允许通知。',
+                  })}>
+                  <Switch id="settings-notifications" checked={notificationsEnabled} disabled={patchPreferences.isPending}
+                    onCheckedChange={saveNotifications} />
+                </PreferenceRow>
+              </div>
               {pushKeyChecked && !pushKey && permission === 'granted' && (
                 <Text size="xs" c="dimmed">
                   {t({

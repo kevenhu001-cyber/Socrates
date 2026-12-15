@@ -246,6 +246,30 @@
   .categoryChevron { display: block; margin-inline-start: auto; color: var(--sc-dimmed); }
   .categoryChevron:dir(rtl) { transform: scaleX(-1); }
   .panel { padding-block-start: 1.25rem; border: 0; border-radius: 0; background: var(--sc-canvas); }
+  .preferenceGroup {
+    border-block-start: 0;
+    border-radius: var(--sc-radius-panel);
+    background: var(--sc-group);
+  }
+  .usageGroup {
+    border-radius: var(--sc-radius-panel);
+    background: var(--sc-group);
+    padding: .875rem;
+  }
+  .preferenceGroup .preference, .preferenceGroup .record { padding-inline: .875rem; }
+  .preferenceGroup .preference ~ .preference, .preferenceGroup .record + .record {
+    position: relative;
+    border-block-start: 0;
+  }
+  .preferenceGroup .preference ~ .preference::before, .preferenceGroup .record + .record::before {
+    content: '';
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: .875rem;
+    border-block-start: 1px solid var(--sc-line-soft);
+    pointer-events: none;
+  }
+  .preferenceGroup > p, .preferenceGroup > .status { padding-inline: .875rem; }
   .preferenceControl:has(.nameEdit, .modelForm) { inline-size: 100%; }
   .modelForm > div { width: auto; }
   .readingPreview { padding: .75rem .875rem 1rem; }

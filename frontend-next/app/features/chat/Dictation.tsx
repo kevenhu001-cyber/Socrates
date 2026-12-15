@@ -1,9 +1,8 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
-import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -642,9 +641,8 @@ function VoiceWaveform({ stream, processing }: Readonly<{ stream: MediaStream | 
   return <canvas ref={canvasRef} className={styles.voiceCanvas} aria-hidden />;
 }
 
-export function DictationButton({ header, composer, onSend }: Readonly<{
+export function DictationButton({ composer, onSend }: Readonly<{
   onSend?: (text: string) => void;
-  header?: HTMLDivElement | null;
   composer: RefObject<HTMLFormElement | null>;
 }>) {
   const t = useLanguage();
@@ -706,7 +704,7 @@ export function DictationButton({ header, composer, onSend }: Readonly<{
     serverUnavailable: t({ en: 'Transcription is unavailable on this server; browser dictation will be used next time.', zh: '服务器语音识别不可用，下次将使用浏览器听写。' }),
   };
 
-  if (unavailable === 'unsupported' && !header) return <span className={styles.dictationSlot} aria-hidden />;
+  if (unavailable === 'unsupported') return <span className={styles.dictationSlot} aria-hidden />;
 
   const finish: FinishSession = (session) => finishSession(session, sessionRef, setPhase, copy, setDenied);
   const startBrowser = () => startDictation({
@@ -772,16 +770,7 @@ export function DictationButton({ header, composer, onSend }: Readonly<{
   let glyph = <MicIcon />;
   if (processing) glyph = <XmarkIcon />;
   else if (recording) glyph = <StopIcon />;
-  let headerGlyph = <StopIcon />;
-  if (phase === 'idle') headerGlyph = <VoiceIcon size={24} data-no-autosize />;
-  else if (processing) headerGlyph = <XmarkIcon />;
   return <>
-    {header && createPortal(
-      <Button type="button" data-voice variant="ghost" color="secondary" size="lg" uniform pill
-        aria-pressed={phase !== 'idle'}
-        aria-label={phase === 'idle' ? t({ en: 'Voice input', zh: '语音听写' }) : label} onClick={toggle}>
-        {headerGlyph}
-      </Button>, header)}
     {phase !== 'idle' && <div className={styles.voiceBar} role="group"
       aria-label={review
         ? t({ en: 'Review recording', zh: '确认录音' })

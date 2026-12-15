@@ -49,7 +49,7 @@ export function GeneralSettingsSection() {
           : t({ en: 'Changes apply to this browser. Sign in to sync across devices.', zh: '选项保存在此浏览器，登录后可跨设备同步。' })}>
         <QueryBoundary loading={account.isPending} error={account.error} onRetry={() => void account.refetch()}
           loadingLabel={t({ en: 'Loading account preferences', zh: '正在加载账户偏好' })}>
-          <div className={styles.preferenceGroup}>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow title={colorLabel} htmlFor="settings-color-mode" feedback={
               <MutationStatus {...themeSave} compact savedLabel={t({ en: 'Color mode saved.', zh: '颜色模式已保存。' })}
                 onRetry={() => { if (themeSave.variables) themeSave.mutate(themeSave.variables); }} />
@@ -81,7 +81,7 @@ export function GeneralSettingsSection() {
       </SettingsSection>
       <SettingsSection title={t({ en: 'On this device', zh: '此设备' })}
         description={t({ en: 'These preferences stay in this browser.', zh: '这些偏好只保存在当前浏览器。' })}>
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           <PreferenceRow title={themeStyleLabel} htmlFor="settings-theme-style">
             <PreferenceSelect id="settings-theme-style" label={themeStyleLabel} value={themeStyle}
               options={[
@@ -145,7 +145,7 @@ export function DisplaySettingsSection() {
         </div>
       </figure>
       <SettingsSection title={t({ en: 'Reading & layout', zh: '阅读与版式' })}>
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           <PreferenceRow title={sizeLabel} description={t({
             en: 'Scales interface text on this device.', zh: '调整此设备的界面文字大小。',
           })}>

@@ -142,12 +142,14 @@ export function PersonalizationSettingsSection() {
         })}
       >
         <Stack gap="md">
-          <PreferenceRow title={t({ en: 'Response tone', zh: '回答语气' })} htmlFor="settings-tone"
-            description={t(selectedTone.description)}>
-            <PreferenceSelect id="settings-tone" label={t({ en: 'Response tone', zh: '回答语气' })}
-              value={tone} options={TONE_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-              onChange={changeTone} />
-          </PreferenceRow>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
+            <PreferenceRow title={t({ en: 'Response tone', zh: '回答语气' })} htmlFor="settings-tone"
+              description={t(selectedTone.description)}>
+              <PreferenceSelect id="settings-tone" label={t({ en: 'Response tone', zh: '回答语气' })}
+                value={tone} options={TONE_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+                onChange={changeTone} />
+            </PreferenceRow>
+          </div>
           {deviceNotice ? (
             <Text size="xs" c="orange">
               {deviceNotice}
@@ -173,14 +175,14 @@ export function PersonalizationSettingsSection() {
             <Stack gap="md">
               <div className={styles.field}>
                 <label htmlFor="settings-response-instructions">{t({ en: 'How to respond', zh: '希望怎样回答' })}</label>
-                <Textarea id="settings-response-instructions" variant="outline" rows={3} autoResize maxRows={8}
+                <Textarea id="settings-response-instructions" variant="soft" rows={3} autoResize maxRows={8}
                   placeholder={t({ en: 'Example: Give the answer first, then explain with an example.', zh: '例如：先给结论，再用一个例子解释。' })}
                   value={draft.response} onChange={(event) => changeDraft('response', event.currentTarget.value)}
                   onBlur={saveInstructions} />
               </div>
               <div className={styles.field}>
                 <label htmlFor="settings-about-instructions">{t({ en: 'What to know about you', zh: '希望助手了解什么' })}</label>
-                <Textarea id="settings-about-instructions" variant="outline" rows={3} autoResize maxRows={8}
+                <Textarea id="settings-about-instructions" variant="soft" rows={3} autoResize maxRows={8}
                   placeholder={t({ en: 'Example: I am new to circuits and comfortable with basic calculus.', zh: '例如：我刚开始学电路，熟悉基础微积分。' })}
                   value={draft.about} onChange={(event) => changeDraft('about', event.currentTarget.value)}
                   onBlur={saveInstructions} />

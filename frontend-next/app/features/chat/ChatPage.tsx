@@ -133,8 +133,7 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   </div>;
 }
 
-function ThreadHeader({ setVoiceHost, workspaceOpen, onWorkspace, session, modeLocked, findOpen, onFind, setFindButton, outputFiles, onPreview }: Readonly<{
-  setVoiceHost: (node: HTMLDivElement | null) => void;
+function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpen, onFind, setFindButton, outputFiles, onPreview }: Readonly<{
   session?: SessionDetail;
   workspaceOpen: boolean;
   onWorkspace: () => void;
@@ -185,7 +184,6 @@ function ThreadHeader({ setVoiceHost, workspaceOpen, onWorkspace, session, modeL
       <Title order={1} className={styles.mobileThreadTitle}>{title}</Title>
       {outputsButton}
       <div className={styles.threadPill} data-thread-actions>
-        <div className={styles.threadVoice} ref={setVoiceHost} />
         <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
           <Menu.Target>
             <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
@@ -266,7 +264,6 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const [voiceHost, setVoiceHost] = useState<HTMLDivElement | null>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
@@ -436,7 +433,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
       <HistoryReveal initial={Boolean(session?.messages?.length)}>
       <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
-        <ThreadHeader setVoiceHost={setVoiceHost} workspaceOpen={workspaceOpen} onWorkspace={workspaceOpen ? workspace.close : openWorkspace}
+        <ThreadHeader workspaceOpen={workspaceOpen} onWorkspace={workspaceOpen ? workspace.close : openWorkspace}
           session={session} modeLocked={!home} findOpen={findOpen} onFind={openFind}
           outputFiles={outputs} onPreview={openPreview}
           setFindButton={(node) => { findButtonRef.current = node; }} />
@@ -457,7 +454,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
               <TurnNotices conversation={conversation} />
               <QueueBanner items={conversation.queued} onRecall={recallQueued}
                 onRemove={conversation.removeQueued} onClear={conversation.clearQueued} />
-              <ConversationComposer voiceHost={voiceHost} disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
+              <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
                 draftKey={draftKey} userId={userId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
                 onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} onWorkspace={openWorkspace} />
@@ -663,8 +660,7 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   </Collapsible.Root>;
 }
 
-function ConversationComposer({ voiceHost, disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
-  voiceHost: HTMLDivElement | null;
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -764,7 +760,6 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
-  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) => state.composer.attachments.some(({ id }) => {
@@ -780,7 +775,6 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const voiceReady = !followUp && !conversation.running && !preparingSend && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -923,14 +917,13 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
       <div className={styles.composerOptions}>
         {!mobile && !followUp && <ComposerModelControls />}
         {mobile && !followUp && <ComposerModelControls mobile />}
-        <DictationButton header={voiceHost ?? (voiceReady ? voiceSlot : null)} composer={root}
+        <DictationButton composer={root}
           onSend={disabled || sendBlocked || rejectedAttachments || preparingSend ? undefined : (text) => {
             aui.composer.setText(text);
             if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled) aui.composer.send();
           }} />
       </div>
       <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-slot="input-group-addon" data-align="inline-end">
-        {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
         {canQueueFollowUp && <SdkButton type="button" color="secondary" variant="ghost" size="sm" pill
           className={composerUi.queueSend} aria-label={t({ en: 'Send after this reply', zh: '在这条回复结束后发送' })}
           onClick={queueFollowUp}>{t({ en: 'Queue', zh: '排队' })}</SdkButton>}
@@ -941,10 +934,10 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
           </ComposerPrimitive.Cancel>
         </AuiIf>
         <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
-          {!voiceReady && <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
+          <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
             <SdkButton color="primary" size="lg" uniform pill className={styles.sendButton}
               aria-label={t({ en: 'Send message', zh: '发送消息' })}><SendIcon size={20} data-no-autosize /></SdkButton>
-          </ComposerPrimitive.Send>}
+          </ComposerPrimitive.Send>
         </AuiIf>
       </div>
     </ComposerPrimitive.Root>

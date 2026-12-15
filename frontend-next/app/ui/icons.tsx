@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from 'react';
 import {
-  Home, Grid, SidebarMenuMobile, Voice4Bars, DotsVertical, Sidebar, ComposeEditSquare, SidebarCollapseLeft, Search, Folder, BookOpen, Plugin, GraduationCap, Clock, Settings, PlusComposer, ArrowUp,
+  Home, Grid, SidebarMenuMobile, DotsVertical, Sidebar, ComposeEditSquare, SidebarCollapseLeft, Search, Folder, BookOpen, Plugin, GraduationCap, Clock, Settings, PlusComposer, ArrowUp,
   ChevronDown, DotsHorizontal, Paperclip, Share, Stop, Copy, ArrowRotateCw, EditPencil, X, Check, ChevronRight, ArrowDown,
   Globe, Terminal, SettingsWrench, Document, ExclamationMarkCircle, PlayOutline, PauseOutline, Trash, Link,
   Archive, ArrowLeft, ArrowRotateCcw, AvatarProfile, Bell, Brain, Calendar, Camera, Chat, CheckCircle, ChevronLeft,
@@ -124,7 +124,6 @@ export const ZoomOutIcon = icon(Minus);
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);
 export const MobileMenuIcon = icon(SidebarMenuMobile);
-export const VoiceIcon = icon(Voice4Bars);
 export const MoreActionsIcon = icon(DotsVertical);
 export const BranchIcon = icon(Branch);
 export const BulbIcon = icon(Lightbulb);

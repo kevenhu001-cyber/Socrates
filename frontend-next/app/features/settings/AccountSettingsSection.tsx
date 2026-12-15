@@ -109,7 +109,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
         loadingLabel={t({ en: 'Loading plan and usage', zh: '正在加载方案与用量' })}
       >
         {usage.data ? (
-          <Stack gap="md">
+          <Stack gap="md" className={styles.usageGroup} data-slot="settings-usage-group">
             <Group justify="space-between" align="flex-start">
               <div>
                 <Text fw={600}>{usage.data.plan.name}</Text>
@@ -233,7 +233,7 @@ export function AccountSettingsSection() {
           {isGuest ? t({ en: 'Guest session', zh: '访客会话' }) : t({ en: 'Signed in', zh: '已登录' })}
         </span>}
       >
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           {isGuest ? (
             <PreferenceRow title={t({ en: 'Display name', zh: '显示名称' })}
               description={t({ en: 'Sign in to manage your profile.', zh: '登录后可管理个人资料。' })}>
@@ -263,7 +263,7 @@ export function AccountSettingsSection() {
       <SettingsSection
         title={t({ en: 'Account security', zh: '账户安全' })}
       >
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           {isGuest ? (
             <Text size="sm" c="dimmed">
               {t({

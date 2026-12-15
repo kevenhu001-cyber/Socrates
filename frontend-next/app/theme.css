@@ -304,9 +304,7 @@
    as distinct planes. */
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
   --sc-canvas: #000;
-  --sc-sidebar: #050505;
-  --sc-bubble: #173e75;
-  --sc-bubble-text: #f4f8ff;
+  --sc-sidebar: #171717;
   --sc-edit-surface: #303030;
   --sc-desktop-chat: #191919;
   --sc-chat-canvas: #000;

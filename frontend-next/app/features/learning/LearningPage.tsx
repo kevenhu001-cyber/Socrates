@@ -108,9 +108,9 @@ function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
         {t({ en: 'Name a topic and the tutor will probe it one question at a time, then write what it finds into your knowledge network.',
           zh: '输入一个主题，导师会逐题探查你的理解，并把结论写入知识网络。' })}
       </Text>
-      <Group align="flex-end" grow>
+      <Group align="flex-end" justify="flex-end">
         <TextInput label={t({ en: 'Topic', zh: '主题' })} placeholder={t({ en: 'e.g. limits and continuity', zh: '例如：极限与连续' })}
-          value={topic} maxLength={200} onChange={(e) => setTopic(e.currentTarget.value)}
+          value={topic} maxLength={200} onChange={(e) => setTopic(e.currentTarget.value)} style={{ flex: '1 1 14rem' }}
           onKeyDown={(e) => { if (e.key === 'Enter' && topic.trim()) onStart(topic.trim()); }} />
         <Button disabled={!topic.trim()} onClick={() => onStart(topic.trim())} style={{ flex: 'none' }}>
           {t({ en: 'Start diagnosis', zh: '开始诊断' })}

@@ -104,7 +104,6 @@
   border-radius: var(--sc-radius-pill);
   box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
 }
-.threadVoice { display: flex; }
 .threadPill button {
   width: var(--sc-control-touch);
   height: var(--sc-control-touch);
@@ -642,7 +641,7 @@
   align-items: center;
   min-height: 52px;
   padding: 7px;
-  border-radius: 26px;
+  border-radius: var(--sc-radius-composer);
   background: var(--sc-dark-inset-surface, var(--sc-composer-bg));
   border-color: var(--sc-phone-stage-edge, var(--sc-composer-line));
 }
@@ -1003,7 +1002,7 @@
 
 .userMessage {
   padding: var(--sc-space-2-5) var(--sc-space-4);
-  border-radius: 24px;
+  border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
   font-size: var(--sc-font-size-body);
@@ -1221,7 +1220,7 @@
   width: 100%;
   min-width: 0;
   padding: 12px;
-  border-radius: 24px;
+  border-radius: var(--sc-radius-bubble);
   background: var(--sc-edit-surface, var(--sc-soft));
   color: var(--sc-text);
   --color-background-primary-solid: var(--sc-text);
@@ -1251,7 +1250,7 @@
 }
 @media (min-width: 48em) {
   .message[data-author='user'] .bottom { --turn-action-size: 32px; gap: 0; }
-  .message[data-author='user'] .bottom button { border-radius: 9px; }
+  .message[data-author='user'] .bottom button { border-radius: var(--sc-radius-control); }
   .message[data-author='user'] .bottom button svg { width: 18px; height: 18px; }
 }
 
@@ -1581,7 +1580,7 @@
     min-height: 52px;
     padding: 8px;
     column-gap: 6px;
-    border-radius: 26px;
+    border-radius: var(--sc-radius-composer);
     box-shadow: none;
   }
   .thread .composer { border-color: var(--sc-desktop-edge, var(--sc-composer-line)); }
@@ -1592,7 +1591,7 @@
   .composer .input textarea, .composer .inputMirror { font-size: var(--sc-font-size-base); color: var(--chat-ink); }
   .composer .input textarea::placeholder { color: var(--sc-desktop-subtle, var(--sc-placeholder)); }
   .addControl, .sendControl, .composerOptions { min-height: 34px; }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     width: 34px;
     height: 34px;
     min-width: 34px;
@@ -1600,18 +1599,12 @@
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) svg {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) svg {
     width: 19px;
     height: 19px;
   }
   .composer .sendButton:not([data-generating]) svg { width: 20px; height: 20px; }
   .composerIconButton[aria-expanded='true'] svg { transform: none; }
-  .voiceShortcut { display: flex; }
-  .voiceShortcut button {
-    background: var(--sc-desktop-ink, var(--sc-action));
-    color: var(--sc-desktop-chat, var(--sc-action-text));
-  }
-  .voiceShortcut button:hover { filter: brightness(.9); }
   .composerOptions { gap: 8px; }
   .effortButton {
     display: inline-flex;
@@ -1663,7 +1656,7 @@
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
     max-height: min(var(--tool-menu-available, 72dvh), 27rem);
-    border-radius: 20px;
+    border-radius: var(--sc-radius-dialog);
     box-shadow: var(--sc-shadow-composer);
     padding: 8px;
   }
@@ -1869,16 +1862,6 @@
     --sc-text: var(--sc-on-saturated);
   }
   .thread:has(.composerIconButton[aria-expanded="true"]) .homeGreeting { visibility: hidden; }
-  .voiceShortcut { display: flex; }
-  .voiceShortcut button {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--sc-radius-circle);
-    background: var(--sc-composer-action) content-box;
-    color: white;
-    padding: 4px;
-  }
-  .voiceShortcut button svg { width: 24px; height: 24px; }
   .composerIconButton[aria-expanded='true'] svg { transform: none; }
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 32px);
@@ -1981,7 +1964,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 0;
     padding: 3px;
-    border-radius: 26px;
+    border-radius: var(--sc-radius-composer);
   }
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
@@ -4107,7 +4090,7 @@
   max-width: 100%;
   padding: 9px 14px;
   border: 1px solid var(--sc-line);
-  border-radius: 20px;
+  border-radius: var(--sc-radius-dialog);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
