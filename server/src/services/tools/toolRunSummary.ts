@@ -10,10 +10,9 @@
  * frame lands whenever this resolves. Every failure is null — a missing
  * caption is cosmetic degradation, never an error.
  *
- * Cost guard: one ~500-token call per successful tool execution, same
- * provider and model the turn itself uses. `CHAT_TOOL_SUMMARY=0` disables;
- * `CHAT_TOOL_SUMMARY_MODEL` pins a cheaper model when the conversation model
- * is a heavyweight reasoner.
+ * Use the client's deterministic title by default. Opting in with
+ * `CHAT_TOOL_SUMMARY=1` adds a provider request per successful tool;
+ * `CHAT_TOOL_SUMMARY_MODEL` only selects the model for those requests.
  */
 
 import { callChatCompletion } from '../core/llm/complete.js';
@@ -105,7 +104,7 @@ export async function summarizeToolRun(
   input: ToolRunSummaryInput,
   deps: ToolRunSummaryDeps,
 ): Promise<string | null> {
-  if (process.env.CHAT_TOOL_SUMMARY === '0') return null;
+  if (process.env.CHAT_TOOL_SUMMARY !== '1') return null;
   const prompt = buildPrompt(input);
   const signal = deps.signal
     ? AbortSignal.any([deps.signal, AbortSignal.timeout(8_000)])

@@ -2,7 +2,7 @@
  * toolRunSummary — the generated row caption. Covers prompt composition,
  * output normalization, the env kill switch and silent degradation.
  */
-import { describe, it } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { summarizeToolRun } from '../src/services/tools/toolRunSummary.ts';
 
@@ -14,6 +14,10 @@ const baseInput = {
 };
 
 describe('summarizeToolRun', () => {
+  beforeEach(() => {
+    process.env.CHAT_TOOL_SUMMARY = '1';
+  });
+
   it('sends tool name, arguments and result to the provider', async () => {
     let prompt = '';
     const summary = await summarizeToolRun(baseInput, {
