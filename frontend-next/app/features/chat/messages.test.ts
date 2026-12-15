@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { toThreadMessage } from './messages';
+import { buildProviderHistory, toThreadMessage } from './messages';
+
+it('filters historical DSML from assistant prose and follow-ups, preserving user examples', () => {
+  const markup = '<｜｜DSML｜｜calls><｜｜DSML｜｜invoke name="get_ui_contract"></｜｜DSML｜｜invoke></｜｜DSML｜｜calls>';
+  const reply = { id: 'reply', role: 'assistant' as const, rawText: markup, html: '<div>old markup</div>' };
+  const user = { id: 'question', role: 'user' as const, rawText: markup };
+  expect(toThreadMessage(reply).metadata?.custom).toEqual({ filteredToolMarkup: true });
+  expect(toThreadMessage({ ...reply, rawText: '前' + markup + '后' }).content).toEqual([{ type: 'text', text: '前后' }]);
+  expect(buildProviderHistory([user, reply]).map((item) => item.content)).toEqual([markup]);
+});
 
 describe('toThreadMessage reasoning', () => {
   it('signals live reasoning without passing private text to the UI', () => {

@@ -184,3 +184,4 @@ frontend/.snapshot/
 .workbuddy/memory/2026-12-14.md
 .gitignore
 .workbuddy/memory/MEMORY.md
+server/.pglite-dev/

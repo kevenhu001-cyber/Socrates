@@ -11,6 +11,7 @@ import { UPDATE_KNOWLEDGE_MAP_TOOL } from '../knowledgeMapTool.js';
 import { DOCUMENT_TOOL } from '../core/planning.js';
 import { CREATE_SITE_TOOL } from '../siteCreation.js';
 import { SCHEDULE_TASK_TOOL } from '../core/scheduledTaskCreation.js';
+import { START_DEEP_RESEARCH_TOOL } from '../core/researchCreation.js';
 import {
   ARXIV_TOOL,
   CONNECTOR_TOOL_NAMES,
@@ -170,6 +171,12 @@ export function createToolRegistry({
     },
     {
       modelDefinition: SCHEDULE_TASK_TOOL,
+      enabled: true,
+      pure: false,
+      sessionSerial: 'durable-writes',
+    },
+    {
+      modelDefinition: START_DEEP_RESEARCH_TOOL,
       enabled: true,
       pure: false,
       sessionSerial: 'durable-writes',

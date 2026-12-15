@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
 import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
+import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
 import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
 
@@ -59,17 +60,17 @@ function createEmitter() {
   };
 }
 
-function createToolContext() {
+function createToolContext(visual = false) {
+  const defs = visual ? [GET_UI_CONTRACT_TOOL] : [];
+  const names = defs.map((def) => def.function.name);
   return {
     toolPolicy: createToolTurnPolicy({ reasoningEffort: 'low' }),
-    // No callable tool is registered: this suite exercises the hop after a
-    // model produced nothing, not the dispatch path.
-    toolRegistry: { get: () => null },
-    toolDefs: [],
-    toolNames: [],
-    initialToolNames: [],
-    initialToolDefs: [],
-    schemaForTool: () => null,
+    toolRegistry: { get: () => (visual ? { enabled: true, pure: true } : null) },
+    toolDefs: defs,
+    toolNames: names,
+    initialToolNames: names,
+    initialToolDefs: defs,
+    schemaForTool: () => defs[0]?.function.parameters ?? null,
     toolExamples: {},
     connectorConnectionsByProvider: {},
     projectConnectorConnectionsByProvider: {},
@@ -82,7 +83,7 @@ function createToolContext() {
  * One loop run; `bodies` collects every upstream request body.
  * @param {string[]} replies
  */
-async function runTurn(replies) {
+async function runTurn(replies, visual = false) {
   /** @type {Record<string, any>[]} */
   const bodies = [];
   globalThis.fetch = async (
@@ -115,7 +116,7 @@ async function runTurn(replies) {
     maxTokens: undefined,
     reasoning_effort: 'low',
     responseSpeed: 'standard',
-    toolCtxPromise: /** @type {any} */ (Promise.resolve(createToolContext())),
+    toolCtxPromise: /** @type {any} */ (Promise.resolve(createToolContext(visual))),
     turnEvents: /** @type {any} */ ({
       generation: () => {},
       reasoning: () => {},
@@ -138,6 +139,59 @@ async function runTurn(replies) {
   });
   return { outcome, bodies, emitter, state };
 }
+
+const leaked =
+  '<｜｜DSML｜｜calls><｜｜DSML｜｜invoke name="get_ui_contract">' +
+  '<｜｜DSML｜｜parameter name="kind" string="true">visualization</｜｜DSML｜｜parameter>' +
+  '</｜｜DSML｜｜invoke></｜｜DSML｜｜calls>';
+
+test('split DSML is never emitted or dispatched and a native retry runs once', async () => {
+  const split = Array.from(leaked, (content) => frame({ choices: [{ delta: { content } }] })).join(
+    '',
+  );
+  const call = {
+    index: 0,
+    id: 'native-1',
+    type: 'function',
+    function: {
+      name: 'get_ui_contract',
+      arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }),
+    },
+  };
+  const native =
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const { bodies, emitter, state } = await runTurn(
+    [split + stopFrame(''), native, stopFrame('Done.')],
+    true,
+  );
+  assert.equal(bodies.length, 3);
+  assert.equal(bodies[1].tools[0].function.name, 'get_ui_contract');
+  assert.doesNotMatch(JSON.stringify(bodies[1].messages), /｜｜DSML/);
+  assert.deepEqual(emitter.contentCalls, ['Done.']);
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.equal(state.executedToolCalls[0].id, 'native-1');
+  assert.equal(state.executedToolCalls[0].status, 'completed');
+});
+
+test('repeated or truncated DSML stops after one repair and cannot enable tools', async () => {
+  const { bodies, emitter, state } = await runTurn([
+    stopFrame('前' + leaked.replaceAll('｜', '|') + '后'),
+    stopFrame('<｜｜DSML｜｜invoke name="save_memory">'),
+  ]);
+  assert.equal(bodies.length, 2);
+  assert.equal(bodies[1].tools, undefined);
+  assert.equal(state.fullText, '前后');
+  assert.equal(emitter.contentCalls.join(''), '前后');
+  assert.equal(state.executedToolCalls.length, 0);
+});
+
+test('Markdown examples, SVG source and comparisons remain ordinary content', async () => {
+  const text = 'x < y, <svg></svg>\n```xml\n' + leaked + '\n```\n`' + leaked + '` <';
+  const { bodies, state } = await runTurn([stopFrame(text)]);
+  assert.equal(bodies.length, 1);
+  assert.equal(state.fullText, text);
+});
 
 test('an empty stop is repaired once, with tools withdrawn', { timeout: 5000 }, async () => {
   const { bodies, emitter, state } = await runTurn([stopFrame(''), stopFrame('Recovered answer.')]);

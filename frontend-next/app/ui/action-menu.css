@@ -2,6 +2,12 @@
 .scActionMenu.scActionMenu {
   --sc-action-menu-row: var(--sc-control);
   max-inline-size: calc(100dvw - 2 * var(--sc-view-gutter));
+  max-block-size: min(
+    var(--sc-action-menu-height, 100dvh),
+    var(--sc-action-menu-room, calc(100dvh - 2 * var(--sc-view-gutter)))
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--sc-space-1-5);
 }
 

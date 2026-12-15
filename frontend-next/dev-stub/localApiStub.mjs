@@ -346,11 +346,30 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
   async function sendChatStreamStub(req, res) {
     const body = await readJson(req);
     const demo = isDrawingDemo(lastUserText(body));
-    const reply = demo ? '切线方程为 $y=4x-4$。改变切点，切线的斜率也会随之变化。' : stubReplyFor(body);
+    const question = lastUserText(body);
+    const conversationWire = JSON.stringify(body.messages ?? []);
+    const researchMode = conversationWire.includes('Deep research mode') || conversationWire.includes('深度调研模式');
+    const wantsResearch = researchMode || /深度调研|deep research|调研报告|research report/i.test(question);
+    const researchZh = /[\u3400-\u9fff]/.test(question + conversationWire);
+    const researchSubject = question
+      .replace(/深度调研|deep\s+research|research\s+report|调研报告|请|帮我|给我|我要|做一个|做一下|做个|进行|启动|开始|调研/gi, '')
+      .replace(/[，。.!！?？、,:：\s]/g, '');
+    const missingResearchSubject = wantsResearch && researchSubject.length < 4;
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : null;
+    const research = wantsResearch && !missingResearchSubject && sessionId
+      ? researchJob({ query: question, sessionId, projectId: body.projectId ?? null, idempotencyKey: `local-research-${Date.now()}` })
+      : null;
+    const reply = demo ? '切线方程为 $y=4x-4$。改变切点，切线的斜率也会随之变化。'
+      : research ? (researchZh
+        ? '已启动深度调研。我会在这里展示计划、来源和最终报告。'
+        : 'Deep research has started. I will show the plan, sources and final report here.')
+      : missingResearchSubject ? (researchZh
+        ? '你想让我具体研究哪个问题？'
+        : 'What question would you like me to research?')
+      : stubReplyFor(body);
     const turnId = typeof body.turnId === 'string' && body.turnId
       ? body.turnId
       : `local-turn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : null;
     const words = reply.split(/(?<= )/);
     const chunks = [];
     for (let i = 0; i < words.length; i += 4) chunks.push(words.slice(i, i + 4).join(''));
@@ -364,7 +383,6 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     turns.set(turnId, turn);
 
     const session = sessionId ? ensureSession(sessionId) : null;
-    const question = lastUserText(body);
     if (session && question) {
       const userClientId = body.clientTurn?.userClientId || `local-msg-${Date.now()}`;
       if (!session.messages.some((row) => (row.clientId || row.id) === userClientId)) {
@@ -389,7 +407,17 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     const toolCalls = demo ? await streamDrawingDemo((event, data) => {
       if (!event) turn.fullText += data.delta;
       res.write((event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(data) + '\n\n');
-    }, () => closed, req.headers['x-socrates-tool-arguments'] === 'append-v1') : undefined;
+    }, () => closed, req.headers['x-socrates-tool-arguments'] === 'append-v1') : [];
+    if (research) {
+      const tool = { id: `local-research-tool-${research.id}`, name: 'start_deep_research', input: { query: question, format: 'report' } };
+      const result = { id: tool.id, name: tool.name, ok: true, status: 'completed',
+        output: JSON.stringify({ id: research.id, status: research.status, query: question }) };
+      for (const [event, data] of [['tool_use', [tool]], ['tool_result', result]]) {
+        res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n');
+      }
+      toolCalls.push({ ...tool, ...result });
+      await sleep(120);
+    }
     for (const chunk of chunks) {
       if (closed) break;
       turn.fullText += chunk;

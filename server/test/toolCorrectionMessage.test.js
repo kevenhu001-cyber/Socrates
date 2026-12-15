@@ -249,6 +249,18 @@ test('buildToolErrorFeedback lists callable tools for an unknown tool', () => {
     /Callable tools for this turn: `web_search`, `code_interpreter`/,
   );
   assert.doesNotMatch(feedback.modelMessage, /Expected arguments/);
+  assert.doesNotMatch(feedback.modelMessage, /Continue in prose instead|search_connectors/);
+});
+
+test('a missing tool can be discovered without repeating the rejected call', () => {
+  const feedback = buildToolErrorFeedback({
+    toolName: 'plot_data',
+    errorCode: 'unknown_tool',
+    retryable: false,
+    availableTools: ['search_connectors', 'get_connector_spec'],
+  });
+  assert.match(feedback.modelMessage, /use search_connectors, then get_connector_spec/);
+  assert.doesNotMatch(feedback.modelMessage, /Continue in prose instead/);
 });
 
 test('buildToolErrorFeedback handles a turn with no callable tools', () => {

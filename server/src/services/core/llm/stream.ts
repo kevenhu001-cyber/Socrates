@@ -238,6 +238,7 @@ export async function streamChatCompletion(
        response. Providers that omit `index` are tracked by id instead
        (see _accumulateToolCall). */
     const toolCallAcc = new Map();
+    const offeredNames = tools?.map((tool) => tool.function.name) ?? [];
     const _toolSlotById = new Map<string, number>();
     let _nextToolSlot = 0;
     let _lastToolSlot = -1;
@@ -326,7 +327,7 @@ export async function streamChatCompletion(
         id: id || prev.id,
         type: 'function' as const,
         function: {
-          name: mergeToolNameDelta(prev.function.name, incomingName),
+          name: mergeToolNameDelta(prev.function.name, incomingName, offeredNames),
           arguments: argStream.text,
         },
         __index: slot,

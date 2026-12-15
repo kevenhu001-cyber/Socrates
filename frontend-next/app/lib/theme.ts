@@ -1,6 +1,6 @@
 import '../ui/action-menu.css';
 import {
-  createTheme, defaultVariantColorsResolver, type VariantColorsResolver,
+  createTheme, defaultVariantColorsResolver, type MenuProps, type VariantColorsResolver,
 } from '@mantine/core';
 
 export const motion = { overlay: 180, panel: 220, drawer: 240, dock: 340 } as const;
@@ -43,6 +43,13 @@ const surface = {
 };
 const dropdownStyle = { dropdown: surface };
 
+export const actionMenuSize: NonNullable<MenuProps['middlewares']>['size'] = {
+  padding: 10,
+  apply: ({ availableHeight, elements }) => {
+    elements.floating.style.setProperty('--sc-action-menu-room', `${Math.max(0, Math.floor(availableHeight))}px`);
+  },
+};
+
 export const theme = createTheme({
   fontFamily: 'var(--sc-font-ui)',
   fontFamilyMonospace: 'var(--sc-font-mono)',
@@ -84,7 +91,10 @@ export const theme = createTheme({
     Input: { defaultProps: { radius: 'sm' } },
     Menu: {
       classNames: { dropdown: 'scActionMenu' },
-      defaultProps: { radius: 'lg', shadow: 'none', transitionProps: overlayTransition },
+      defaultProps: {
+        radius: 'lg', shadow: 'none', transitionProps: overlayTransition,
+        middlewares: { size: actionMenuSize },
+      },
       styles: dropdownStyle,
     },
     Popover: {

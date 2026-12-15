@@ -277,13 +277,19 @@ export function buildToolErrorFeedback(input: ToolErrorFeedbackInput): ToolError
   if (codeHint) lines.push(codeHint);
   if (input.hint) lines.push(input.hint);
 
-  if (errorCode === 'unknown_tool' || errorCode === 'tool_not_available') {
+  const unavailable = errorCode === 'unknown_tool' || errorCode === 'tool_not_available';
+  if (unavailable) {
     const available = (input.availableTools || []).filter(Boolean);
     lines.push(
       available.length
         ? `Callable tools for this turn: ${available.map((name) => `\`${name}\``).join(', ')}. Pick one of those exact names, or answer in prose.`
         : 'No native tools are callable for this turn. Answer in prose.',
     );
+    if (available.includes('search_connectors') && available.includes('get_connector_spec')) {
+      lines.push(
+        'If the capability is missing, use search_connectors, then get_connector_spec with an exact search result. Wait until the tool is offered before calling it.',
+      );
+    }
   } else {
     if (schemaText) lines.push('', `Expected arguments for \`${toolName}\`:`, schemaText);
     if (example) {
@@ -297,9 +303,11 @@ export function buildToolErrorFeedback(input: ToolErrorFeedbackInput): ToolError
 
   lines.push(
     '',
-    retryable
-      ? 'Send one corrected call with materially different arguments, or continue in prose if the tool is not needed.'
-      : 'Do not repeat this call. Continue in prose instead.',
+    unavailable
+      ? 'Do not repeat the rejected call while the tool is unavailable.'
+      : retryable
+        ? 'Send one corrected call with materially different arguments, or continue in prose if the tool is not needed.'
+        : 'Do not repeat this call. Continue in prose instead.',
     'Treat this error as internal feedback. Do not quote it or narrate the retry. If recovery is exhausted, mention only a material limitation.',
   );
 

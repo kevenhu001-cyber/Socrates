@@ -10,7 +10,7 @@ real owners; it does not require reimplementing an upstream control.
 | Action hint | `app/ui/ActionHint.tsx` (SDK Tooltip); keep an accessible name on the trigger |
 | Loading / busy indicator | `app/ui/Spinner.tsx` — pass a localized `label`; omit it only beside visible status text |
 | Avatar, check, select, switches, alerts | SDK equivalent when suitable; existing Mantine form/overlay owner otherwise |
-| Action menus | Mantine `Menu` + `app/ui/action-menu.css`: shared row height, padding, labels, dividers and touch density. Features own placement, grouping, and width/height only as needed. |
+| Action menus | Mantine `Menu` + `app/ui/action-menu.css`: shared row height, padding, labels, dividers and touch density. Menus scroll within the available space on short screens. Custom placement middleware should retain `actionMenuSize` from the theme. |
 | Dialog, drawer, popover, focus return | Mantine + `app/lib/theme.ts`; use existing modal where it implements the workflow |
 | Empty state | `app/ui/EmptyState.tsx` — `size="page"` for a directory index, `size="panel"` for a side panel or dialog body |
 | Directory search, segments and skeleton | `app/features/workspace/DirectoryFrame.tsx` (`DirectoryEmpty` delegates to `EmptyState`) |

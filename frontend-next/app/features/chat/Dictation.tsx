@@ -4,6 +4,7 @@ import { toast } from '../../ui/toast';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
 import { CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
+import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
 import styles from './chat.module.css';
@@ -801,7 +802,7 @@ export function DictationButton({ header, composer }: Readonly<{
         {t({ en: 'Recording stopped. Confirm to transcribe.', zh: '录音已停止，确认后转写。' })}
       </span> : <VoiceWaveform stream={liveStream} processing={processing} />}
       {processing
-        ? <span className={styles.voiceBarPending} aria-hidden><span className={styles.voiceBarSpinner} /></span>
+        ? <span className={styles.voiceBarPending} aria-hidden><Spinner size={18} /></span>
         : <Button type="button" color="primary" size="md" iconSize="sm" uniform pill
             className={styles.voiceBarConfirm}
             aria-label={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}

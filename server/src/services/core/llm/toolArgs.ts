@@ -113,14 +113,24 @@ export function mergeToolArgumentDelta(previous: unknown, incoming: unknown): st
   return appendToolArgumentDelta({ text: prev, mode: 'unknown' }, incoming).text;
 }
 
-export function mergeToolNameDelta(previous: unknown, incoming: unknown): string {
+export function mergeToolNameDelta(
+  previous: unknown,
+  incoming: unknown,
+  offered: readonly string[] = [],
+): string {
   const prev = typeof previous === 'string' ? previous : String(previous ?? '');
   const next = typeof incoming === 'string' ? incoming : String(incoming ?? '');
   if (!next) return prev;
   if (!prev) return next;
-  /* A snapshot repeat in either direction resolves to the longer value; a
-     genuine fragment is appended. Unlike the previous implementation this
-     never drops a fragment that merely looks like the accumulated tail. */
+  // A short repeat can be a real fragment ("search_connector" + "s").
+  // Preserve complete snapshots and only disambiguate against this hop.
+  if (
+    prev.startsWith(next) &&
+    !offered.includes(prev) &&
+    offered.some((name) => name.startsWith(prev + next))
+  ) {
+    return (prev + next).slice(0, 128);
+  }
   if (next.startsWith(prev)) return next.slice(0, 128);
   if (prev.startsWith(next)) return prev;
   return (prev + next).slice(0, 128);

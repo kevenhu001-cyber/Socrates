@@ -82,7 +82,11 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
-  return <div className={styles.tableScroll}><table>{children}</table></div>;
+  const t = useLanguage();
+  return <div className={styles.tableScroll} role="region" tabIndex={0}
+    aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })} data-slot="markdown-table">
+    <table>{children}</table>
+  </div>;
 }
 
 /* Verified citation chips carry the site mark ahead of the domain label,
@@ -94,7 +98,9 @@ function CitationAnchor({ className, href, children, node, ...rest }: ComponentP
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
   if (!citation && isFileReference(href)) return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
   if (citation && href) return <EvidenceCitation href={href} className={className} {...rest}>{children}</EvidenceCitation>;
-  return <a className={className} href={href} {...rest}>{children}</a>;
+  const external = typeof href === 'string' && /^https?:\/\//i.test(href);
+  return <a className={className} href={href} {...rest}
+    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
 }
 
 const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor, img: TranscriptImage };

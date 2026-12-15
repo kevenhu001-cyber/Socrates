@@ -33,13 +33,15 @@ import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFil
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
-import { ResearchSetup, ResearchTimeline } from './ResearchExperience';
+import { ResearchTimeline } from './ResearchExperience';
+import { isResearchDirective, RESEARCH_MODE } from './researchMode';
 import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
+  CopyIcon, ExternalLinkIcon, TrashIcon,
   MoreActionsIcon, BulbIcon, CameraIcon, CheckIcon, ChevronDownIcon, DiagramIcon, ExamsIcon, FileTextIcon, GlobeIcon, ImageIcon, IncognitoIcon, LearningIcon, LinkIcon,
   ListIcon, MemoryIcon, MoreAppsIcon, NewChatIcon, NotebookIcon, PaperclipIcon, PencilIcon, PhotosIcon, PluginsIcon, PreviewIcon,
   PlusIcon, ProjectsIcon, ReloadIcon, ResearchIcon, SearchIcon, SendIcon, SidebarIcon, ShareIcon, StackIcon, StopIcon, TextIcon, XmarkIcon,
@@ -189,14 +191,15 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
       <Title order={1} className={styles.mobileThreadTitle}>
         <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
       </Title>
-      <Menu position="bottom-end" width={220} returnFocus={!findOpen}>
+      <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
         <Menu.Target>
           <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
             <MoreActionsIcon size={24} />
           </IconButton>
         </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Label><Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense></Menu.Label>
+        <Menu.Dropdown className={styles.messageActionMenu}>
+          <Menu.Label className={styles.threadMenuTitle}><Text size="sm" lineClamp={2}>{title}</Text></Menu.Label>
+          <Menu.Divider />
           {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
           <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
           {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
@@ -461,7 +464,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
               <QueueBanner items={conversation.queued} onRecall={recallQueued}
                 onRemove={conversation.removeQueued} onClear={conversation.clearQueued} />
               <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
-                draftKey={draftKey} userId={userId} sessionId={sessionId} projectId={projectId}
+                draftKey={draftKey} userId={userId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
                 onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} onWorkspace={openWorkspace} />
             </div>
@@ -666,7 +669,7 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   </Collapsible.Root>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, sessionId, projectId, onOpenCanvas, onWorkspace }: Readonly<{
+function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -675,8 +678,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
-  sessionId?: string;
-  projectId?: string;
   onWorkspace: () => void;
   onOpenCanvas: () => void;
 }>) {
@@ -818,8 +819,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
   const [connectorsOpened, connectorsDisclosure] = useDisclosure(false);
-  const [researchOpened, researchDisclosure] = useDisclosure(false);
-  const [researchSeed, setResearchSeed] = useState('');
   const slash = useSlashTemplates(slashQuery, {
     onPick: (template) => {
       setComposerText(root.current, template.body);
@@ -870,6 +869,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   let composerPlaceholder = placeholder;
   if (!incognito) {
     if (conversation.running) composerPlaceholder = t({ en: 'Queue a follow-up', zh: '排队追问' });
+    else if (isResearchDirective(directive)) composerPlaceholder = t({
+      en: 'Describe what you want researched', zh: '说说你想调研的问题',
+    });
     else if (!mobile && followUp) composerPlaceholder = inputLabel;
   }
   return <div className={styles.composeArea}>
@@ -891,16 +893,12 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
       <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
       <div className={styles.addControl} data-slot="input-group-addon" data-align="inline-start">
         <AttachmentMenu addLibraryFile={addLibraryFile} userId={userId} examContext={examContext} incognito={incognito} showIncognito={!followUp}
-          onOpenResearch={() => {
-            setResearchSeed(root.current?.querySelector('textarea')?.value.trim() ?? '');
-            researchDisclosure.open();
-          }}
           onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
       </div>
       <div className={styles.input}>
-        <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={mobile && !followUp ? 2 : 1} maxRows={8}
+        <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={1} maxRows={8}
           placeholder={composerPlaceholder} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
@@ -926,7 +924,9 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
         {directive && (
           <Button size="compact-sm" variant="light" radius="xl" className={`${styles.composerChip} ${styles.contextChip}`}
             rightSection={<XmarkIcon size={12} aria-hidden />}
-            aria-label={t({ en: 'Clear writing mode', zh: '清除写作模式' })}
+            aria-label={presetForDirective(directive)?.id === 'research'
+              ? t({ en: 'Clear deep research mode', zh: '清除深度调研模式' })
+              : t({ en: 'Clear mode', zh: '清除模式' })}
             onClick={() => setDirective(null)}>
             {t(presetForDirective(directive)?.label ?? { en: 'Mode', zh: '模式' })}
           </Button>
@@ -1009,11 +1009,6 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
     <Modal opened={templatesOpened} onClose={templatesDisclosure.close}
       title={t({ en: 'Prompt templates', zh: '提示词模板' })} size="lg">
       <TemplatesManager currentUserId={userId} />
-    </Modal>
-    <Modal opened={researchOpened} onClose={researchDisclosure.close}
-      title={t({ en: 'Deep research', zh: '深度调研' })} size="lg">
-      {researchOpened && userId && <ResearchSetup sessionId={sessionId} projectId={projectId}
-        userId={userId} initialQuery={researchSeed} close={researchDisclosure.close} />}
     </Modal>
     {disabled && <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
       {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
@@ -1100,6 +1095,13 @@ function LearningModeChip({ value, onChange }: Readonly<{
 
 const MODE_PRESETS = [
   {
+    id: 'research',
+    Icon: ResearchIcon,
+    label: { en: 'Deep research', zh: '深度调研' },
+    sub: { en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' },
+    instruction: RESEARCH_MODE,
+  },
+  {
     id: 'web',
     Icon: GlobeIcon,
     label: { en: 'Web search', zh: '网页搜索' },
@@ -1181,13 +1183,12 @@ const toolsTransition = {
   transitionProperty: 'opacity, transform',
 };
 
-function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIncognito, onOpenResearch, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
+function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIncognito, onOpenTemplates, onOpenConnectors, onOpenCanvas, onWorkspace }: Readonly<{
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
   userId?: string;
   examContext?: ExamContext;
   incognito: boolean;
   showIncognito: boolean;
-  onOpenResearch: () => void;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
@@ -1205,6 +1206,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   const tutor = useChatOptions((state) => state.mode === 'tutor');
   const setMode = useChatOptions((state) => state.setMode);
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
+  const research = presetForDirective(directive)?.id === 'research';
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -1332,12 +1334,18 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
             </span>
           </span>
         </Menu.Item>
-        <Menu.Item leftSection={<ResearchIcon size={20} className={styles.menuAccentGlyph} />} disabled={incognito} onClick={onOpenResearch}>
+        <Menu.CheckboxItem checked={research} closeMenuOnClick disabled={incognito}
+          onChange={(checked) => {
+            setDirective(checked ? t(RESEARCH_MODE) : null);
+            if (checked) window.requestAnimationFrame(() =>
+              document.querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')?.focus());
+          }}>
           <span className={styles.menuRow}>
+            <ResearchIcon size={20} className={styles.menuAccentGlyph} />
             <span className={styles.menuRowTitle}>{t({ en: 'Deep research', zh: '深度调研' })}</span>
-            <span className={styles.menuRowSub}>{t({ en: 'Build a sourced report', zh: '生成附来源的报告' })}</span>
+            <span className={styles.menuRowSub}>{t({ en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' })}</span>
           </span>
-        </Menu.Item>
+        </Menu.CheckboxItem>
         {mobile && <Menu.Item leftSection={<CameraIcon size={16} />} disabled={incognito} onClick={() => camera.current?.click()}>
           {t({ en: 'Camera', zh: '相机' })}
         </Menu.Item>}
@@ -1455,27 +1463,40 @@ function ShareConversation({ id, open, close }: Readonly<{ id: string; open: boo
   if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
   const chooseVisibility = (value: string) => setVisibility(value === 'private' ? 'private' : 'unlisted');
+  const busy = change.isPending || replace.isPending;
   return <Modal opened={open} onClose={close} title={title} aria-label={title} size={400} padding={24}
+      styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-space-3)' } }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}>
       <Stack gap="md">
         {share.isPending && <BrandLoading size={18} label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })} />}
-        {(share.error || change.error) && <Alert color="red">{share.error?.message ?? change.error?.message}</Alert>}
+        {(share.error || change.error || replace.error) && <Alert color="red">{share.error?.message ?? change.error?.message ?? replace.error?.message}</Alert>}
         {href ? <>
-          <Text size="sm">{accessDescription}</Text>
-          <Anchor href={href} target="_blank" rel="noopener noreferrer">
-            {t({ en: 'Open share link', zh: '打开分享链接' })}
-          </Anchor>
-          <Group justify="space-between" className={styles.shareActions}>
-            <SdkButton color="danger" variant="ghost" size="sm" loading={change.isPending}
-              onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</SdkButton>
-            <Group gap="xs">
-              <SdkButton color="secondary" variant="ghost" size="sm" loading={replace.isPending}
-                onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</SdkButton>
-              <SdkButton color="primary" size="sm" onClick={() => void copy(new URL(href, window.location.href).href)}>
-                {copyLabel}
-              </SdkButton>
-            </Group>
+          <Text size="sm" c="dimmed">{accessDescription}</Text>
+          <Group justify="space-between" wrap="nowrap" gap="xs" className={styles.shareLinkRow}>
+            <Anchor href={href} target="_blank" rel="noopener noreferrer" className={styles.openShare}>
+              <LinkIcon size={18} aria-hidden />
+              {t({ en: 'Open share link', zh: '打开分享链接' })}
+              <ExternalLinkIcon size={14} aria-hidden />
+            </Anchor>
+            <Menu position="bottom-end" width={192}>
+              <Menu.Target>
+                <IconButton aria-label={t({ en: 'Manage link', zh: '管理链接' })} loading={busy}>
+                  <MoreActionsIcon size={20} />
+                </IconButton>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.messageActionMenu}>
+                <Menu.Item leftSection={<ReloadIcon size={16} />} disabled={busy}
+                  onClick={() => replace.mutate()}>{t({ en: 'Replace link', zh: '替换链接' })}</Menu.Item>
+                <Menu.Divider />
+                <Menu.Item leftSection={<TrashIcon size={16} />} disabled={busy} className="scTextDanger"
+                  onClick={() => change.mutate(false)}>{t({ en: 'Revoke link', zh: '撤销链接' })}</Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
           </Group>
+          <SdkButton color="primary" size="lg" block disabled={busy} onClick={() => void copy(new URL(href, window.location.href).href)}>
+            {status === 'copied' ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+            <span aria-live="polite">{copyLabel}</span>
+          </SdkButton>
         </> : share.data && <>
           <Radio.Group className={styles.shareVisibility} label={t({ en: 'Link access', zh: '链接访问权限' })} value={visibility}
             onChange={(value) => chooseVisibility(value)}>

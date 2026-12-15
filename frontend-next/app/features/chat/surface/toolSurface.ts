@@ -104,7 +104,18 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
       const name = call.name ?? call.tool ?? call.toolName;
       const id = toolId(call);
       if (!id || runtime.has(id)) continue;
-      if (name === 'render_intelligent_ui') {
+      if (name === 'image_search' && Array.isArray(call.results)) {
+        // Reuse the same gallery for live and saved results. Never refetch
+        // the query or load a third-party thumbnail directly.
+        const images = call.results.slice(0, 8).flatMap((item) => {
+          const image = record(item);
+          if (typeof image?.url !== 'string' || !image.url.startsWith('/api/v2/intelligent-ui/image?')) return [];
+          const title = typeof image.title === 'string' ? image.title : '';
+          const caption = [title, image.author, image.license].filter((part) => typeof part === 'string' && part).join(' · ');
+          return [{ src: image.url, alt: title, caption, sourceUrl: image.sourceUrl }];
+        });
+        if (images.length) current.set(id, [{ id: 'images', type: 'image-gallery', images }]);
+      } else if (name === 'render_intelligent_ui') {
         const nodes = savedNodes(call);
         if (nodes.length) recovered.set(id, { nodes, revision: 0 });
       } else if (name === 'patch_intelligent_ui') {

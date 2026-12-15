@@ -191,11 +191,6 @@ html[data-show-grid='true'] .main {
   border-radius: var(--sc-radius-control);
 }
 
-.sidebarMenu.sidebarMenu {
-  max-height: var(--sidebar-more-room, calc(100dvh - 2 * var(--sc-view-gutter)));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 .sidebarMenu :global(.mantine-Menu-item[data-hovered]) { background: var(--sc-nav-hover); }
 .sidebarMenu :is([aria-current='page'], [aria-checked='true']) { background: var(--sc-nav-active); }
 
@@ -934,6 +929,14 @@ html[data-show-grid='true'] .main {
   .shell[data-reference-chrome] .main { border-radius: 0; }
   .shell[data-reference-chrome] .header { gap: 4px; background: var(--sc-phone-chat); }
   .shell[data-reference-chrome] .header .chromeButton { color: var(--sc-dimmed); }
+  /* The More launcher drops the stage/sheet split: backdrop, header and
+     main share the sheet tone, so the header wells flip to the control
+     tone to stay visible on it. */
+  .shell[data-flat-chrome] {
+    --sc-phone-backdrop: var(--sc-phone-sheet);
+    --sc-phone-well: var(--sc-phone-control);
+  }
+  .shell[data-flat-chrome] .main { border-radius: 0; }
   .shell[data-phone-chat], .shell[data-phone-chat] .main { background: var(--sc-phone-chat); border-radius: 0; }
   .shell[data-phone-chat] .header:not([data-thread]) { backdrop-filter: none; }
   .shell:is([data-phone-chat], [data-reference-chrome]) .header {
@@ -1031,4 +1034,10 @@ html[data-show-grid='true'] .main {
     --app-shell-navbar-width: clamp(15rem, 20.2vw, 26rem);
     --app-shell-navbar-offset: var(--app-shell-navbar-width);
   }
+}
+.mobileSignIn.mobileSignIn {
+  min-block-size: var(--sc-control-touch);
+  padding-inline: var(--sc-space-4);
+  flex-shrink: 0;
+  white-space: nowrap;
 }

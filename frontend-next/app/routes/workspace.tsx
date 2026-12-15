@@ -18,7 +18,7 @@ import { MoveConversation, sidebarProjects } from '../features/workspace/Convers
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
-import { motion } from '../lib/theme';
+import { actionMenuSize, motion } from '../lib/theme';
 import { useLanguage, usePreferences } from '../lib/language';
 import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 import { ActionHint } from '../ui/ActionHint';
@@ -135,7 +135,7 @@ function MobileHeaderContent({ showSlot, account, pending, signIn, setMobileHead
     </ButtonLink>;
   }
   if (pending) return null;
-  return <ButtonLink as={Link} to={signIn} color="primary" size="sm">
+  return <ButtonLink as={Link} to={signIn} color="primary" size="md" className={styles.mobileSignIn}>
     {t({ en: 'Sign in', zh: '登录' })}
   </ButtonLink>;
 }
@@ -286,6 +286,7 @@ export default function Workspace() {
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
+  const morePage = location.pathname === '/more';
   const tasksPage = location.pathname === '/scheduled' || location.pathname.startsWith('/scheduled/');
   const settingsPage = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const keyboardAware = Boolean(mobile && (homePage || activeThread));
@@ -316,6 +317,7 @@ export default function Workspace() {
 
   return (
     <AppShell ref={shellRef} className={styles.shell} withBorder={false} disabled={settingsPage} data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
+      data-flat-chrome={morePage || undefined}
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
@@ -399,12 +401,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       </NavLink>))}
     <Menu position="right-start" width={184} offset={5} withinPortal
       transitionProps={{ transition: 'fade', duration: reduceMotion ? 0 : 120, exitDuration: reduceMotion ? 0 : 90 }}
-      middlewares={{ flip: true, shift: { padding: 10 }, size: {
-        padding: 10,
-        apply: ({ availableHeight, elements }) => {
-          elements.floating.style.setProperty('--sidebar-more-room', `${Math.max(0, availableHeight)}px`);
-        },
-      } }}>
+      middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}>
       <Menu.Target>
         <button type="button" className={styles.navLink}
           aria-label={t({ en: 'More', zh: '更多' })}

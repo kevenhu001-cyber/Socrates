@@ -2,11 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  addDeferredCoreTools,
   buildConnectorCatalog,
   createConnectorActivation,
   searchConnectorCatalog,
   splitInitialToolNames,
 } from '../src/services/integrations/connectorCatalog.js';
+import { formatConnectorSearchResult } from '../src/services/integrations/connectorDiscovery.js';
+
+test('deferred tools are discoverable in Chinese and listed separately from connected apps', () => {
+  const names = ['code_interpreter', 'render_intelligent_ui', 'image_search'];
+  const deferred = addDeferredCoreTools(
+    buildConnectorCatalog({}),
+    names.map((name) => ({ function: { name } })),
+    new Set(names),
+  );
+  for (const [index, query] of ['运行代码', '可视化', '配图'].entries()) {
+    assert.equal(searchConnectorCatalog(deferred, query, 1)[0]?.tool, names[index]);
+  }
+  const result = formatConnectorSearchResult(deferred, 'none', []);
+  assert.match(result, /Connected services: none/);
+  assert.match(result, /Deferred capabilities: .*computation/);
+});
 
 const catalog = buildConnectorCatalog({
   connectorConnectionsByProvider: { github: {}, notion: {} },

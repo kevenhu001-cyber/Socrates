@@ -68,6 +68,11 @@ avoid duplicate control implementations, extra UI libraries or unneeded wrappers
 `app/ui/icons.tsx` for standard glyphs; add a semantic role there when needed. SDK is the first
 choice, approved fallbacks stay in that file. Provider marks and data/educational SVGs are distinct.
 
+**Brand assets:** `assets/brand/` owns the artwork. Use `BrandMark` inside product chrome;
+`scripts/render-brand-assets.mjs` updates the raster aliases used by marketing and the app.
+The standalone status HTML uses the same published raster at `https://topodrive.top/favicon.png`
+because the status vhost publishes the HTML but not its own brand image. Provider marks remain separate.
+
 ## Visual grammar
 
 - Reading and actual work are primary. Keep navigation quiet, place actions where they are used,

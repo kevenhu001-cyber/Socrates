@@ -13,7 +13,7 @@ import type { RehypePlugins } from './katexPlugins';
    the legacy `[/math]` tags the preprocess pass rewrites. A false positive
    (a `$` in code or prose) only costs one background chunk fetch; a false
    negative would leave real math untypeset, so the test stays liberal. */
-export const MATH_HINT = /\$|\\\(|\\\[|\[\/(?:math|inline)\]/;
+export const MATH_HINT = /\$|\\\(|\\\[|\\begin\{|\[\/(?:math|inline)\]/;
 
 export let loadedKatex: RehypePlugins | undefined;
 let katexRequest: Promise<RehypePlugins> | undefined;

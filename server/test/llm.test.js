@@ -1069,6 +1069,10 @@ describe('tool-call compatibility helpers', () => {
   test('merges split function names without duplicating snapshots', () => {
     assert.equal(mergeToolNameDelta('web_', 'search'), 'web_search');
     assert.equal(mergeToolNameDelta('web_search', 'web_search'), 'web_search');
+    const offered = ['search_connectors', 'code_interpreter'];
+    assert.equal(mergeToolNameDelta('search_connector', 's', offered), 'search_connectors');
+    assert.equal(mergeToolNameDelta('search_connectors', 's', offered), 'search_connectors');
+    assert.equal(mergeToolNameDelta('search_connector', 's', []), 'search_connector');
   });
 });
 
