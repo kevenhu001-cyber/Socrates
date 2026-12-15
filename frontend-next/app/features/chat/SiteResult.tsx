@@ -12,12 +12,21 @@ import styles from './outcome.module.css';
 export function siteArtifact(result: unknown) {
   let value = result;
   if (typeof value === 'string') {
-    try { value = JSON.parse(value) as unknown; } catch { return null; }
+    try {
+      value = JSON.parse(value) as unknown;
+    } catch {
+      return null;
+    }
   }
   if (!value || typeof value !== 'object' || !('id' in value) || !('title' in value)) return null;
   const { id, title } = value;
-  if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
-    || typeof title !== 'string' || !title.trim()) return null;
+  if (
+    typeof id !== 'string' ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+    typeof title !== 'string' ||
+    !title.trim()
+  )
+    return null;
   return { id, title: title.trim().slice(0, 120) };
 }
 
@@ -39,23 +48,47 @@ export function SiteResult({ site }: { site: NonNullable<ReturnType<typeof siteA
       return { entry: toArtifactEntry(artifact, t), FilePreviewModal };
     },
   });
-  return <div className={styles.result} data-site-result>
-    <div className={styles.summary}>
-      <OutcomeHeading icon={GlobeIcon} title={site.title}>
-        {preview.isError ? <span role="alert">{t({ en: 'Could not open preview', zh: '无法打开预览' })}</span>
-          : <span role="status">{preview.isPending ? t({ en: 'Opening preview…', zh: '正在打开预览…' })
-            : t({ en: 'Website · Saved to Library', zh: '站点 · 已存入资料空间' })}</span>}
-      </OutcomeHeading>
-      <div className={styles.actions}>
-        <Button ref={trigger} size="md" color="secondary" variant="soft" pill loading={preview.isPending}
-          aria-haspopup="dialog" aria-busy={preview.isPending} onClick={() => preview.mutate()}>
-          {preview.isError ? t({ en: 'Retry', zh: '重试' }) : t({ en: 'Preview', zh: '预览' })}
-        </Button>
+  return (
+    <div className={styles.result} data-site-result>
+      <div className={styles.summary}>
+        <OutcomeHeading icon={GlobeIcon} title={site.title}>
+          {preview.isError ? (
+            <span role="alert">{t({ en: 'Could not open preview', zh: '无法打开预览' })}</span>
+          ) : (
+            <span role="status">
+              {preview.isPending
+                ? t({ en: 'Opening preview…', zh: '正在打开预览…' })
+                : t({ en: 'Website · Saved to Library', zh: '站点 · 已存入资料空间' })}
+            </span>
+          )}
+        </OutcomeHeading>
+        <div className={styles.actions}>
+          <Button
+            ref={trigger}
+            size="md"
+            color="secondary"
+            variant="soft"
+            pill
+            loading={preview.isPending}
+            aria-haspopup="dialog"
+            aria-busy={preview.isPending}
+            onClick={() => preview.mutate()}
+          >
+            {preview.isError ? t({ en: 'Retry', zh: '重试' }) : t({ en: 'Preview', zh: '预览' })}
+          </Button>
+        </div>
       </div>
+      {preview.data && (
+        <preview.data.FilePreviewModal
+          entry={preview.data.entry}
+          opened
+          t={t}
+          onClose={() => {
+            preview.reset();
+            trigger.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
     </div>
-    {preview.data && <preview.data.FilePreviewModal entry={preview.data.entry} opened t={t} onClose={() => {
-      preview.reset();
-      trigger.current?.focus({ preventScroll: true });
-    }} />}
-  </div>;
+  );
 }

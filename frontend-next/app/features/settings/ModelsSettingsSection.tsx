@@ -1,14 +1,6 @@
 import styles from './settings.module.css';
 import { useState } from 'react';
-import {
-  Badge,
-  Button,
-
-  Group,
-  Modal,
-  Stack,
-  Text,
-} from '@mantine/core';
+import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
@@ -16,9 +8,22 @@ import { useLanguage } from '../../lib/language';
 import { ProviderEditorModal } from './ProviderEditorModal';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
-import { CheckCircleIcon, ImageIcon, KeyIcon, PencilIcon, PlusIcon, TrashIcon } from '../../ui/icons';
+import {
+  CheckCircleIcon,
+  ImageIcon,
+  KeyIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from '../../ui/icons';
 import { ProviderMark } from '../../ui/ProviderMark';
-import { MutationStatus, PreferenceRow, PreferenceSelect, QueryBoundary, SettingsSection } from './SettingsShared';
+import {
+  MutationStatus,
+  PreferenceRow,
+  PreferenceSelect,
+  QueryBoundary,
+  SettingsSection,
+} from './SettingsShared';
 import {
   useAccountQuery,
   useApiKeysQuery,
@@ -35,7 +40,11 @@ function CapabilityBadges({
   capabilities: ProviderCapabilities | null | undefined;
 }) {
   const t = useLanguage();
-  if (!capabilities || !(capabilities.isReasoning || capabilities.supportsEffort || capabilities.supportsInstant)) return null;
+  if (
+    !capabilities ||
+    !(capabilities.isReasoning || capabilities.supportsEffort || capabilities.supportsInstant)
+  )
+    return null;
   return (
     <Group gap={4}>
       {capabilities.isReasoning ? (
@@ -184,42 +193,82 @@ export function ModelsSettingsSection() {
         <SettingsSection title={t({ en: 'Chat model', zh: '对话模型' })}>
           <div className={styles.modelCard}>
             <div className={styles.activeModel}>
-              <span className={styles.modelMark}><ProviderMark providerId={activeProvider?.providerId} size={22} /></span>
+              <span className={styles.modelMark}>
+                <ProviderMark providerId={activeProvider?.providerId} size={22} />
+              </span>
               <div className={styles.activeModelCopy}>
-                <Text component="p" size="sm" fw={600}>{activeProvider
-                  ? (activeProvider.label && activeProvider.label !== 'Default' ? activeProvider.label : activeProvider.model)
-                  : t({ en: 'Built-in model', zh: '内置模型' })}</Text>
-                <Text component="p" size="xs" c="dimmed">{activeProvider
-                  ? [providerName(activeProvider), activeProvider.label && activeProvider.label !== 'Default' && activeProvider.model].filter(Boolean).join(' · ')
-                  : t({ en: 'Currently used for chats', zh: '当前用于对话' })}</Text>
+                <Text component="p" size="sm" fw={600}>
+                  {activeProvider
+                    ? activeProvider.label && activeProvider.label !== 'Default'
+                      ? activeProvider.label
+                      : activeProvider.model
+                    : t({ en: 'Built-in model', zh: '内置模型' })}
+                </Text>
+                <Text component="p" size="xs" c="dimmed">
+                  {activeProvider
+                    ? [
+                        providerName(activeProvider),
+                        activeProvider.label &&
+                          activeProvider.label !== 'Default' &&
+                          activeProvider.model,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : t({ en: 'Currently used for chats', zh: '当前用于对话' })}
+                </Text>
               </div>
-              {activeProvider && <SdkButton size="sm" pill color="secondary" variant="ghost"
-                loading={updateKey.isPending} onClick={useBuiltIn}>
-                {t({ en: 'Use built-in model', zh: '切回内置' })}
-              </SdkButton>}
+              {activeProvider && (
+                <SdkButton
+                  size="sm"
+                  pill
+                  color="secondary"
+                  variant="ghost"
+                  loading={updateKey.isPending}
+                  onClick={useBuiltIn}
+                >
+                  {t({ en: 'Use built-in model', zh: '切回内置' })}
+                </SdkButton>
+              )}
             </div>
             <div className={styles.modelCapabilities}>
-              {activeProvider?.isMultimodal && <Badge size="xs" variant="light" color="gray">
-                {t({ en: 'Vision', zh: '视觉' })}
-              </Badge>}
-              <CapabilityBadges capabilities={activeProvider ? activeProvider.capabilities : keysQuery.data?.builtInCapabilities} />
+              {activeProvider?.isMultimodal && (
+                <Badge size="xs" variant="light" color="gray">
+                  {t({ en: 'Vision', zh: '视觉' })}
+                </Badge>
+              )}
+              <CapabilityBadges
+                capabilities={
+                  activeProvider ? activeProvider.capabilities : keysQuery.data?.builtInCapabilities
+                }
+              />
             </div>
           </div>
         </SettingsSection>
 
         <SettingsSection
           title={t({ en: 'Model providers', zh: '模型服务商' })}
-          action={<SdkButton size="sm" pill color="secondary" variant="soft" disabled={!presets.length}
-            onClick={() => setEditor({ mode: 'create', provider: null })}>
-            <PlusIcon size={15} />{t({ en: 'Add provider', zh: '添加服务商' })}
-          </SdkButton>}
+          action={
+            <SdkButton
+              size="sm"
+              pill
+              color="secondary"
+              variant="soft"
+              disabled={!presets.length}
+              onClick={() => setEditor({ mode: 'create', provider: null })}
+            >
+              <PlusIcon size={15} />
+              {t({ en: 'Add provider', zh: '添加服务商' })}
+            </SdkButton>
+          }
         >
           {!confirmDelete && !confirmClear && actionError && (
             <Alert color="danger" variant="soft" description={actionError} />
           )}
           <div className={styles.modelCard}>
             {providers.length === 0 ? (
-              <Text size="sm" c="dimmed">{t({ en: 'No personal providers yet', zh: '还没有个人服务商' })}</Text>
+              <Text size="sm" c="dimmed">
+                {t({ en: 'No personal providers yet', zh: '还没有个人服务商' })}
+              </Text>
             ) : (
               <Stack gap="xs">
                 {providers.map((provider) => (
@@ -266,7 +315,8 @@ export function ModelsSettingsSection() {
                     <Group gap={4} wrap="nowrap">
                       {!provider.isActive ? (
                         <ActionHint label={t({ en: 'Use this provider', zh: '使用此服务商' })}>
-                          <IconButton compact
+                          <IconButton
+                            compact
                             aria-label={t({ en: 'Use this provider', zh: '使用此服务商' })}
                             onClick={() => activate(provider)}
                           >
@@ -275,7 +325,8 @@ export function ModelsSettingsSection() {
                         </ActionHint>
                       ) : null}
                       <ActionHint label={t({ en: 'Edit provider', zh: '编辑服务商' })}>
-                        <IconButton compact
+                        <IconButton
+                          compact
                           aria-label={t({ en: 'Edit provider', zh: '编辑服务商' })}
                           onClick={() => setEditor({ mode: 'edit', provider })}
                         >
@@ -283,10 +334,14 @@ export function ModelsSettingsSection() {
                         </IconButton>
                       </ActionHint>
                       <ActionHint label={t({ en: 'Delete provider', zh: '删除服务商' })}>
-                        <IconButton compact
+                        <IconButton
+                          compact
                           color="red"
                           aria-label={t({ en: 'Delete provider', zh: '删除服务商' })}
-                          onClick={() => { setActionError(null); setConfirmDelete(provider); }}
+                          onClick={() => {
+                            setActionError(null);
+                            setConfirmDelete(provider);
+                          }}
                         >
                           <TrashIcon size={16} />
                         </IconButton>
@@ -297,19 +352,25 @@ export function ModelsSettingsSection() {
               </Stack>
             )}
           </div>
-          {providers.length > 0 && <div className={styles.modelFooter}>
-            <Button size="xs" color="red" variant="subtle"
-              onClick={() => { setActionError(null); setConfirmClear(true); }}>
-              {t({ en: 'Clear API settings', zh: '清除 API 设置' })}
-            </Button>
-          </div>}
+          {providers.length > 0 && (
+            <div className={styles.modelFooter}>
+              <Button
+                size="xs"
+                color="red"
+                variant="subtle"
+                onClick={() => {
+                  setActionError(null);
+                  setConfirmClear(true);
+                }}
+              >
+                {t({ en: 'Clear API settings', zh: '清除 API 设置' })}
+              </Button>
+            </div>
+          )}
         </SettingsSection>
       </QueryBoundary>
 
-      <SettingsSection
-        title={t({ en: 'Image & voice', zh: '图片与语音' })}
-
-      >
+      <SettingsSection title={t({ en: 'Image & voice', zh: '图片与语音' })}>
         <QueryBoundary
           loading={account.isPending}
           error={account.error}
@@ -321,37 +382,70 @@ export function ModelsSettingsSection() {
         >
           {account.data ? (
             <div className={styles.modelCard} data-preferences>
-              <PreferenceRow title={t({ en: 'Image model', zh: '图片模型' })} htmlFor="settings-image-model"
-                description={t({ en: 'Use a model ID from your provider.', zh: '填写服务商支持的模型 ID。' })}>
-                <form className={styles.modelForm} onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!saveImage.isPending && imageModel.trim() !== savedImage) saveImageModel();
-                }}>
-                  <Input id="settings-image-model" size="sm" startAdornment={<ImageIcon size={15} />}
-                    placeholder="gpt-image-1" value={imageModel} disabled={saveImage.isPending}
-                    onChange={(event) => setImageDraft(event.currentTarget.value)} />
-                  <SdkButton size="sm" pill color="secondary" variant="soft" type="submit" loading={saveImage.isPending}
-                    disabled={imageModel.trim() === savedImage}>
+              <PreferenceRow
+                title={t({ en: 'Image model', zh: '图片模型' })}
+                htmlFor="settings-image-model"
+                description={t({
+                  en: 'Use a model ID from your provider.',
+                  zh: '填写服务商支持的模型 ID。',
+                })}
+              >
+                <form
+                  className={styles.modelForm}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (!saveImage.isPending && imageModel.trim() !== savedImage) saveImageModel();
+                  }}
+                >
+                  <Input
+                    id="settings-image-model"
+                    size="sm"
+                    startAdornment={<ImageIcon size={15} />}
+                    placeholder="gpt-image-1"
+                    value={imageModel}
+                    disabled={saveImage.isPending}
+                    onChange={(event) => setImageDraft(event.currentTarget.value)}
+                  />
+                  <SdkButton
+                    size="sm"
+                    pill
+                    color="secondary"
+                    variant="soft"
+                    type="submit"
+                    loading={saveImage.isPending}
+                    disabled={imageModel.trim() === savedImage}
+                  >
                     {t({ en: 'Save', zh: '保存' })}
                   </SdkButton>
                 </form>
               </PreferenceRow>
               {saveImage.variables?.imageModel === imageModel.trim() && (
-                <MutationStatus {...saveImage} onRetry={saveImageModel}
-                  savedLabel={t({ en: 'Image model saved.', zh: '图片模型已保存。' })} />
+                <MutationStatus
+                  {...saveImage}
+                  onRetry={saveImageModel}
+                  savedLabel={t({ en: 'Image model saved.', zh: '图片模型已保存。' })}
+                />
               )}
               <PreferenceRow title={voiceLabel} htmlFor="settings-voice-language">
-                <PreferenceSelect id="settings-voice-language" label={voiceLabel}
+                <PreferenceSelect
+                  id="settings-voice-language"
+                  label={voiceLabel}
                   value={voice === 'zh-CN' || voice === 'en-US' ? voice : 'auto'}
                   options={[
                     { value: 'auto', label: t({ en: 'Automatic', zh: '自动' }) },
                     { value: 'zh-CN', label: '中文' },
                     { value: 'en-US', label: 'English' },
                   ]}
-                  onChange={(voiceLanguage) => saveVoice.mutate({ voiceLanguage })} />
+                  onChange={(voiceLanguage) => saveVoice.mutate({ voiceLanguage })}
+                />
               </PreferenceRow>
-              <MutationStatus {...saveVoice} onRetry={() => { if (saveVoice.variables) saveVoice.mutate(saveVoice.variables); }}
-                savedLabel={t({ en: 'Voice preference saved.', zh: '语音偏好已保存。' })} />
+              <MutationStatus
+                {...saveVoice}
+                onRetry={() => {
+                  if (saveVoice.variables) saveVoice.mutate(saveVoice.variables);
+                }}
+                savedLabel={t({ en: 'Voice preference saved.', zh: '语音偏好已保存。' })}
+              />
             </div>
           ) : (
             <Text size="sm" c="dimmed">

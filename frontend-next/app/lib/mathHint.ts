@@ -19,12 +19,14 @@ export let loadedKatex: RehypePlugins | undefined;
 let katexRequest: Promise<RehypePlugins> | undefined;
 
 export function preloadKatexPlugins() {
-  katexRequest ??= import('./katexPlugins').then((mod) => {
-    loadedKatex = mod.katexRehypePlugins;
-    return loadedKatex;
-  }).catch((error: unknown) => {
-    katexRequest = undefined;
-    throw error;
-  });
+  katexRequest ??= import('./katexPlugins')
+    .then((mod) => {
+      loadedKatex = mod.katexRehypePlugins;
+      return loadedKatex;
+    })
+    .catch((error: unknown) => {
+      katexRequest = undefined;
+      throw error;
+    });
   return katexRequest;
 }

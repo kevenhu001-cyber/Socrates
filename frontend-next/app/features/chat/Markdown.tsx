@@ -5,7 +5,16 @@ import { useAuiState } from '@assistant-ui/react';
 import ReactMarkdown, { type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ComponentPropsWithoutRef } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentPropsWithoutRef,
+} from 'react';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
@@ -16,7 +25,6 @@ import { mathText } from '../../lib/mathText';
 import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
 import { emptyToolRecords, MessageToolRecordsContext } from './sessionContext';
-import { RichText as SharedRichText } from '../../ui/RichText';
 import { PendingFigure } from './PendingFigure';
 import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
@@ -36,10 +44,16 @@ function useKatexPlugins(active: boolean) {
     if (!active || plugins) return;
     let live = true;
     void preloadKatexPlugins().then(
-      (loaded) => { if (live) setPlugins(loaded); },
-      () => { if (live) setFailed(true); },
+      (loaded) => {
+        if (live) setPlugins(loaded);
+      },
+      () => {
+        if (live) setFailed(true);
+      },
     );
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [active, plugins]);
   return { plugins: active ? plugins : undefined, pending: active && !plugins && !failed };
 }
@@ -55,12 +69,17 @@ const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui', 'svg']);
 
 function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
   const assistant = useAuiState((state) => state.message.role === 'assistant');
-  if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language)))) return null;
+  if (language && (CARD_LANGUAGES.has(language) || (assistant && SURFACE_LANGUAGES.has(language))))
+    return null;
   return <CodeBlockHeader language={language} code={code} />;
 }
 
 function CodeSyntax({ components: { Pre }, language, code }: Readonly<SyntaxHighlighterProps>) {
-  return <Pre><HighlightedCode language={language} code={code} /></Pre>;
+  return (
+    <Pre>
+      <HighlightedCode language={language} code={code} />
+    </Pre>
+  );
 }
 
 /* Assistant socrates-ui/sui fences become live surfaces once the text part
@@ -73,42 +92,99 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
   const tools = useContext(MessageToolRecordsContext).get(messageId) ?? emptyToolRecords;
   if (!assistant) return <CodeSyntax {...props} />;
   if (props.language === 'openui') return <OpenUiView source={props.code} streaming={streaming} />;
-  const pending = <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
-    {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
-  </output>;
+  const pending = (
+    <output data-typesetting={!streaming || undefined} className={styles.inlineSurfacePending}>
+      {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
+    </output>
+  );
   if (streaming) return pending;
   // Older assistant messages used SVG fences. Replay them as one Intelligent UI node.
-  const source = props.language === 'svg' ? JSON.stringify({ version: 1, nodes: [{
-    id: 'illustration', type: 'visualization', template: 'svg_illustration',
-    title: t({ en: 'Diagram', zh: '示意图' }), payload: { source: props.code },
-  }] }) : props.code;
-  return <Suspense fallback={pending}><Surface source={source} tools={tools} /></Suspense>;
+  const source =
+    props.language === 'svg'
+      ? JSON.stringify({
+          version: 1,
+          nodes: [
+            {
+              id: 'illustration',
+              type: 'visualization',
+              template: 'svg_illustration',
+              title: t({ en: 'Diagram', zh: '示意图' }),
+              payload: { source: props.code },
+            },
+          ],
+        })
+      : props.code;
+  return (
+    <Suspense fallback={pending}>
+      <Surface source={source} tools={tools} />
+    </Suspense>
+  );
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
   const t = useLanguage();
-  return <div className={styles.tableScroll} role="region" tabIndex={0}
-    aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })} data-slot="markdown-table">
-    <table>{children}</table>
-  </div>;
+  return (
+    <div
+      className={styles.tableScroll}
+      role="region"
+      tabIndex={0}
+      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}
+      data-slot="markdown-table"
+    >
+      <table>{children}</table>
+    </div>
+  );
 }
 
 /* Verified citation chips carry the site mark ahead of the domain label,
    like the phone client's source pill. Ordinary links pass straight through. */
-function CitationAnchor({ className, href, children, node, ...rest }: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+function CitationAnchor({
+  className,
+  href,
+  children,
+  node,
+  ...rest
+}: ComponentPropsWithoutRef<'a'> & ExtraProps) {
   // A file preview tile owns its own preview and download controls.
-  if (node?.children.some((child) => child.type === 'element' && child.tagName === 'img'
-    && typeof child.properties.src === 'string' && isFileReference(child.properties.src))) return <>{children}</>;
+  if (
+    node?.children.some(
+      (child) =>
+        child.type === 'element' &&
+        child.tagName === 'img' &&
+        typeof child.properties.src === 'string' &&
+        isFileReference(child.properties.src),
+    )
+  )
+    return <>{children}</>;
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
-  if (!citation && isFileReference(href)) return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
-  if (citation && href) return <EvidenceCitation href={href} className={className} {...rest}>{children}</EvidenceCitation>;
+  if (!citation && isFileReference(href))
+    return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
+  if (citation && href)
+    return (
+      <EvidenceCitation href={href} className={className} {...rest}>
+        {children}
+      </EvidenceCitation>
+    );
   const external = typeof href === 'string' && /^https?:\/\//i.test(href);
-  return <a className={className} href={href} {...rest}
-    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{children}</a>;
+  return (
+    <a
+      className={className}
+      href={href}
+      {...rest}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+    >
+      {children}
+    </a>
+  );
 }
 
-const markdownComponents = { CodeHeader, SyntaxHighlighter: CodeSyntax, table: MarkdownTable, a: CitationAnchor, img: TranscriptImage };
-const plainMarkdownComponents = { table: MarkdownTable };
+const markdownComponents = {
+  CodeHeader,
+  SyntaxHighlighter: CodeSyntax,
+  table: MarkdownTable,
+  a: CitationAnchor,
+  img: TranscriptImage,
+};
 const plainRemarkPlugins = [remarkGfm];
 const noRehypePlugins: RehypePlugins = [];
 
@@ -121,8 +197,15 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
       const source = raw.slice(parent.position?.start.offset, parent.position?.end.offset);
       const marker = /^(\x60{3,}|~{3,})/.exec(source)?.[1];
       if (!marker) return;
-      const close = source.slice(source.lastIndexOf('\n') + 1).trim().replace(/^(>\s*)+/, '');
-      if (!source.includes('\n') || !close.startsWith(marker) || [...close].some(char => char !== marker[0])) {
+      const close = source
+        .slice(source.lastIndexOf('\n') + 1)
+        .trim()
+        .replace(/^(>\s*)+/, '');
+      if (
+        !source.includes('\n') ||
+        !close.startsWith(marker) ||
+        [...close].some((char) => char !== marker[0])
+      ) {
         parent.lang = 'pendingfigure';
         parent.value = '…';
       }
@@ -135,9 +218,11 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
 
 function vizSyntax(language: string) {
   return function FigureFence({ code }: { code: string }) {
-    return <Suspense fallback={<PendingFigure />}>
-      <VizCard language={language} source={code} />
-    </Suspense>;
+    return (
+      <Suspense fallback={<PendingFigure />}>
+        <VizCard language={language} source={code} />
+      </Suspense>
+    );
   };
 }
 
@@ -153,10 +238,17 @@ const componentsByLanguage = {
   openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
-export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: string) => string }>) {
+export default function Markdown({
+  preprocess,
+}: Readonly<{ preprocess?: (text: string) => string }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
-  const streaming = useAuiState((state) => state.message.role === 'assistant' && state.part.status.type === 'running'
-    && state.part.type === 'text' && /\S/.test(state.part.text));
+  const streaming = useAuiState(
+    (state) =>
+      state.message.role === 'assistant' &&
+      state.part.status.type === 'running' &&
+      state.part.type === 'text' &&
+      /\S/.test(state.part.text),
+  );
   const part = useAuiState((state) => {
     if (state.part.type !== 'text') return undefined;
     const text = state.part.text;
@@ -167,43 +259,46 @@ export default function Markdown({ preprocess }: Readonly<{ preprocess?: (text: 
   const wantsMath = showMath && MATH_HINT.test(partText);
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
-  const prepare = useCallback((raw: string) => {
-    const text = !part && preprocess ? preprocess(raw) : raw;
-    if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
-    return showMath ? mathText(text, streaming) : text;
-  }, [part, pending, preprocess, showMath, streaming]);
-  const plugins = useMemo<NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>>(() => {
+  const prepare = useCallback(
+    (raw: string) => {
+      const text = !part && preprocess ? preprocess(raw) : raw;
+      if (pending && streaming) return text.slice(0, text.search(MATH_HINT)) + '⋯';
+      return showMath ? mathText(text, streaming) : text;
+    },
+    [part, pending, preprocess, showMath, streaming],
+  );
+  const plugins = useMemo<
+    NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>
+  >(() => {
     const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
     const base = streaming ? [...syntax, deferIncompleteFigures] : syntax;
     if (!part) return base;
     const normalized = prepare(part.text);
-    const ranges = normalized === part.text ? part.ranges : part.ranges.flatMap((range) => {
-      if (part.text.slice(range.start, range.end) !== range.quote) return [];
-      const quote = prepare(range.quote);
-      const start = normalized.indexOf(quote);
-      return quote && start >= 0 && start === normalized.lastIndexOf(quote)
-        ? [{ ...range, quote, start, end: start + quote.length }] : [];
-    });
+    const ranges =
+      normalized === part.text
+        ? part.ranges
+        : part.ranges.flatMap((range) => {
+            if (part.text.slice(range.start, range.end) !== range.quote) return [];
+            const quote = prepare(range.quote);
+            const start = normalized.indexOf(quote);
+            return quote && start >= 0 && start === normalized.lastIndexOf(quote)
+              ? [{ ...range, quote, start, end: start + quote.length }]
+              : [];
+          });
     return [...base, [remarkVerifiedCitations, ranges, styles.citationLink]];
   }, [part, mathReady, streaming, prepare]);
   if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
-  return <MarkdownTextPrimitive
-    className={styles.markdown}
-    containerProps={{ 'aria-busy': streaming || undefined }}
-    preprocess={prepare}
-    remarkPlugins={plugins}
-    rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
-    components={markdownComponents}
-    smooth={false}
-    defer
-    componentsByLanguage={componentsByLanguage}
-  />;
+  return (
+    <MarkdownTextPrimitive
+      className={styles.markdown}
+      containerProps={{ 'aria-busy': streaming || undefined }}
+      preprocess={prepare}
+      remarkPlugins={plugins}
+      rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
+      components={markdownComponents}
+      smooth={false}
+      defer
+      componentsByLanguage={componentsByLanguage}
+    />
+  );
 }
-
-/* Transcript-adjacent prose keeps the chat markdown typography while the
-   renderer itself stays reusable for OpenUI, library and public artifact
-   surfaces that cannot import this module without creating a cycle. */
-export const RichText = memo(function RichText({ text, inline = false }: Readonly<{ text: string; inline?: boolean }>) {
-  return <SharedRichText text={text} inline={inline} className={styles.markdown}
-    skeletonClassName={styles.proseSkeleton} components={plainMarkdownComponents} />;
-});

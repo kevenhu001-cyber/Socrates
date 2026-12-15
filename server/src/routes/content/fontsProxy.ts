@@ -46,12 +46,16 @@ function validateUpstream(raw: string): URL {
   if (url.protocol !== 'https:') throw new BadRequest('Invalid font URL');
   if (url.host !== ALLOWED_HOST) throw new BadRequest('Font host not allowed');
   if (!url.pathname.startsWith(ALLOWED_PATH_PREFIX)) throw new BadRequest('Font path not allowed');
-  if (!ALLOWED_EXT.has(path.extname(url.pathname).toLowerCase())) throw new BadRequest('Not a font file');
+  if (!ALLOWED_EXT.has(path.extname(url.pathname).toLowerCase()))
+    throw new BadRequest('Not a font file');
   return url;
 }
 
 function cacheKeyFor(url: URL): string {
-  return crypto.createHash('sha256').update(url.toString()).digest('hex') + path.extname(url.pathname).toLowerCase();
+  return (
+    crypto.createHash('sha256').update(url.toString()).digest('hex') +
+    path.extname(url.pathname).toLowerCase()
+  );
 }
 
 let dirReady: Promise<void> | null = null;
@@ -75,7 +79,9 @@ async function downloadIntoCache(url: URL, file: string): Promise<void> {
     try {
       await fs.stat(target);
       return; // another process seeded it meanwhile
-    } catch { /* not cached yet */ }
+    } catch {
+      /* empty-catch: intentional — the font is not cached yet */
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {

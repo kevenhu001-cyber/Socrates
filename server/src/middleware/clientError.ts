@@ -2,7 +2,7 @@
  * middleware/clientError.ts — severity policy for /api/client-error.
  *
  * The SPA instruments ~480 deliberately-swallowed catch sites
- * (frontend/src/util/reportSwallow.ts). Almost all are documented
+ * (the production web/Android swallowed-error reporters). Almost all are documented
  * best-effort/optional, so logging them at `console.error` made a real
  * uncaught error indistinguishable from noise. The reporter sends an explicit
  * `severity`; this module owns the mapping and the validation of it.

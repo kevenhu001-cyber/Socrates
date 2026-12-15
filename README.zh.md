@@ -84,7 +84,6 @@ cd Socrates
 npm ci
 npm --prefix server ci
 npm --prefix frontend-next ci
-npm --prefix frontend ci
 ```
 
 创建数据库，配置并启动后端：
@@ -110,7 +109,7 @@ API_PORT=8080 npm run dev
 # Web：http://localhost:5180
 ```
 
-`frontend-next/` 是当前生产 Web 应用（React Router；`deploy.sh` 默认构建它）。原 Vite SPA（`frontend/`）仅保留为 `SPA_SOURCE=frontend` 回退源。
+`frontend-next/` 是生产 Web 应用（React Router），`deploy.sh` 构建该树。旧 Vite SPA 已退役。
 
 如果 API 尚未启动，Vite 开发服务器可以使用本地模拟接口；需要完整功能时，请连接真实后端。
 
@@ -131,7 +130,7 @@ Socrates 使用 SSE 实时传输对话。后端负责组装上下文、执行模
 
 | 模块 | 主要技术 |
 | :--- | :--- |
-| Web | React 19、TypeScript、React Router 7、Mantine、TanStack Query、Zustand（遗留 `frontend/`：Vite + TipTap，仅回退源） |
+| Web | React 19、TypeScript、React Router 7、Mantine、TanStack Query、Zustand |
 | API | Node.js、Express 5、TypeScript |
 | 数据 | PostgreSQL、Drizzle ORM、可选 pgvector 检索 |
 | Android | Kotlin、Jetpack Compose |
@@ -142,7 +141,6 @@ Socrates 使用 SSE 实时传输对话。后端负责组装上下文、执行模
 
 ```text
 frontend-next/           当前生产 Web 应用（React Router）
-frontend/                遗留 Vite Web 应用（SPA_SOURCE=frontend 回退源）
 server/                  API、领域服务、数据库迁移
 apps/socrates-android/   原生 Android 客户端
 packages/                共享协议、核心逻辑、主题与 UI
@@ -160,7 +158,7 @@ npm run verify
 npm run test:fast
 ```
 
-按需运行针对性测试：`npm --prefix frontend run test:unit`、`npm --prefix frontend run test:e2e:smoke` 或 `npm --prefix server run test`。
+按需运行针对性测试：`npm --prefix frontend-next test`、`npm --prefix frontend-next run test:e2e` 或 `npm --prefix server run test`。
 
 涉及协议、数据库结构、渲染和沙箱的改动，应先阅读 [AGENTS.md](AGENTS.md)。当前架构以 [docs/architecture/](docs/architecture/README.md) 为准；有日期的计划、审计记录仅供历史参考。
 

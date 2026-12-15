@@ -8,12 +8,16 @@ type RecordValue = Record<string, unknown>;
 const successful = new Set(['completed', 'succeeded', 'done', 'success']);
 const failed = new Set(['failed', 'error', 'cancelled', 'stopped', 'aborted', 'timeout']);
 const record = (value: unknown): RecordValue | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : undefined;
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as RecordValue) : undefined;
 
 function parseRecord(value: unknown): RecordValue | undefined {
   if (typeof value !== 'string') return record(value);
   if (value.length > 64_000) return undefined;
-  try { return record(JSON.parse(value)); } catch { return undefined; }
+  try {
+    return record(JSON.parse(value));
+  } catch {
+    return undefined;
+  }
 }
 
 function inputs(call: RecordValue) {
@@ -29,9 +33,12 @@ function completed(call: RecordValue) {
     .filter((value): value is string => typeof value === 'string' && Boolean(value))
     .map((value) => value.toLowerCase());
   if (phases.some((phase) => failed.has(phase))) return false;
-  return phases.length ? successful.has(phases[0])
-    : call.ok === true || call.output != null || call.result != null
-      || (Array.isArray(call.outputs) && call.outputs.length > 0);
+  return phases.length
+    ? successful.has(phases[0])
+    : call.ok === true ||
+        call.output != null ||
+        call.result != null ||
+        (Array.isArray(call.outputs) && call.outputs.length > 0);
 }
 
 export function savedVisualization(call: unknown): RecordValue | undefined {
@@ -64,7 +71,12 @@ export function streamingSurfaceIds(messages: StoredMessage[] | undefined): Set<
   for (const message of messages ?? []) {
     if (message.state !== 'working') continue;
     for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-      if (surface?.toolCallId && surface.phase === 'streaming' && Array.isArray(surface.nodes) && surface.nodes.length) {
+      if (
+        surface?.toolCallId &&
+        surface.phase === 'streaming' &&
+        Array.isArray(surface.nodes) &&
+        surface.nodes.length
+      ) {
         ids.add(surface.toolCallId);
       }
     }
@@ -91,7 +103,11 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
       if (!surface?.toolCallId) continue;
       runtime.add(surface.toolCallId);
       const preview = message.state === 'working' && surface.phase === 'streaming';
-      if ((preview || surface.phase === 'committed') && Array.isArray(surface.nodes) && surface.nodes.length) {
+      if (
+        (preview || surface.phase === 'committed') &&
+        Array.isArray(surface.nodes) &&
+        surface.nodes.length
+      ) {
         current.set(surface.toolCallId, surface.nodes);
       }
     }
@@ -109,9 +125,15 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
         // the query or load a third-party thumbnail directly.
         const images = call.results.slice(0, 8).flatMap((item) => {
           const image = record(item);
-          if (typeof image?.url !== 'string' || !image.url.startsWith('/api/v2/intelligent-ui/image?')) return [];
+          if (
+            typeof image?.url !== 'string' ||
+            !image.url.startsWith('/api/v2/intelligent-ui/image?')
+          )
+            return [];
           const title = typeof image.title === 'string' ? image.title : '';
-          const caption = [title, image.author, image.license].filter((part) => typeof part === 'string' && part).join(' · ');
+          const caption = [title, image.author, image.license]
+            .filter((part) => typeof part === 'string' && part)
+            .join(' · ');
           return [{ src: image.url, alt: title, caption, sourceUrl: image.sourceUrl }];
         });
         if (images.length) current.set(id, [{ id: 'images', type: 'image-gallery', images }]);
@@ -120,11 +142,14 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
         if (nodes.length) recovered.set(id, { nodes, revision: 0 });
       } else if (name === 'patch_intelligent_ui') {
         const patch = inputs(call).find((value) => typeof value.surfaceId === 'string');
-        const base = patch && typeof patch.surfaceId === 'string' ? recovered.get(patch.surfaceId) : undefined;
+        const base =
+          patch && typeof patch.surfaceId === 'string' ? recovered.get(patch.surfaceId) : undefined;
         if (!base || patch?.revision !== base.revision) continue;
         const result = applyIntelligentUiPatch(base.nodes, patch.operations);
         if (!result.ok || !validateIntelligentUi({ version: 1, nodes: result.nodes }).ok) continue;
-        const nodes = parseIntelligentUiRecords(JSON.stringify({ version: 1, nodes: result.nodes }));
+        const nodes = parseIntelligentUiRecords(
+          JSON.stringify({ version: 1, nodes: result.nodes }),
+        );
         if (!nodes.length) continue;
         base.nodes = nodes;
         base.revision += 1;

@@ -38,10 +38,9 @@ router.get('/:token', async (req, res, next) => {
     const [row] = await getDb()
       .select()
       .from(artifacts)
-      .where(and(
-        eq(artifacts.shareToken, token),
-        inArray(artifacts.visibility, ['public', 'unlisted']),
-      ))
+      .where(
+        and(eq(artifacts.shareToken, token), inArray(artifacts.visibility, ['public', 'unlisted'])),
+      )
       .limit(1);
     const view = publicArtifactView(row);
     if (!view) {

@@ -24,16 +24,38 @@ export type SpinnerProps = {
 
 const sizes = { xs: 12, sm: 16, md: 20, lg: 24, xl: 28 } as const;
 
-export function Spinner({ label, size = 'sm', color, className, delayed = true }: Readonly<SpinnerProps>) {
+export function Spinner({
+  label,
+  size = 'sm',
+  color,
+  className,
+  delayed = true,
+}: Readonly<SpinnerProps>) {
   const pixels = typeof size === 'number' ? size : sizes[size];
   const style = {
     '--sc-spinner-size': `${pixels}px`,
     '--indicator-color': color ?? 'currentColor',
   } as CSSProperties;
-  const glyph = <LoadingIndicator size={pixels} strokeWidth={pixels <= 14 ? 1.5 : 2} aria-hidden="true" />;
+  const glyph = (
+    <LoadingIndicator size={pixels} strokeWidth={pixels <= 14 ? 1.5 : 2} aria-hidden="true" />
+  );
   const slot = clsx(styles.spinner, className);
   if (!label) {
-    return <span aria-hidden className={slot} style={style} data-delayed={delayed || undefined}>{glyph}</span>;
+    return (
+      <span aria-hidden className={slot} style={style} data-delayed={delayed || undefined}>
+        {glyph}
+      </span>
+    );
   }
-  return <span role="status" aria-label={label} className={slot} style={style} data-delayed={delayed || undefined}>{glyph}</span>;
+  return (
+    <span
+      role="status"
+      aria-label={label}
+      className={slot}
+      style={style}
+      data-delayed={delayed || undefined}
+    >
+      {glyph}
+    </span>
+  );
 }

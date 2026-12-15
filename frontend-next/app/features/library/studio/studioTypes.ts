@@ -20,11 +20,20 @@ interface SlideFrame {
   h: number;
 }
 
-export type SlideElement = SlideFrame & (
-  | { kind: 'text'; text: string; fontSize: number; color?: string; fontFace?: string;
-      bold?: boolean; italic?: boolean; align?: 'left' | 'center' | 'right' }
-  | { kind: 'image'; src: string; alt?: string; fit?: 'cover' | 'contain' }
-);
+export type SlideElement = SlideFrame &
+  (
+    | {
+        kind: 'text';
+        text: string;
+        fontSize: number;
+        color?: string;
+        fontFace?: string;
+        bold?: boolean;
+        italic?: boolean;
+        align?: 'left' | 'center' | 'right';
+      }
+    | { kind: 'image'; src: string; alt?: string; fit?: 'cover' | 'contain' }
+  );
 
 export interface SlideComment {
   id: string;
@@ -33,7 +42,6 @@ export interface SlideComment {
   createdAt: string;
   resolved?: boolean;
 }
-
 
 export interface StudioSlide {
   id: string;
@@ -70,10 +78,16 @@ export interface WritingDocument {
 
 export type StudioDocument = ChecklistDocument | SlidesDocument | WritingDocument;
 
-export const STUDIO_TYPES = { checklist: 'studio-checklist', slides: 'studio-slides', writing: 'studio-writing' } as const;
+export const STUDIO_TYPES = {
+  checklist: 'studio-checklist',
+  slides: 'studio-slides',
+  writing: 'studio-writing',
+} as const;
 
 export function isStudioType(type: string) {
-  return type === STUDIO_TYPES.checklist || type === STUDIO_TYPES.slides || type === STUDIO_TYPES.writing;
+  return (
+    type === STUDIO_TYPES.checklist || type === STUDIO_TYPES.slides || type === STUDIO_TYPES.writing
+  );
 }
 
 export function studioPath(id: string) {

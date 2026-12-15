@@ -107,7 +107,7 @@ export function enforceServerSystemBoundary(messages: ProviderMessage[]): Provid
  * data, which the SERVER_SYSTEM_POLICY already labels untrusted.
  *
  * `PROJECT_INSTRUCTION_PREFIX` deliberately matches a literal substring
- * produced by `projectContextSuffix()` in frontend/src/main.ts. If
+ * produced by the production web project-context suffix. If
  * either side changes the prefix, change it here too. */
 const PROJECT_INSTRUCTION_PREFIX = 'Project instructions:';
 const CUSTOM_INSTRUCTION_PREFIX = '[User custom instructions]';

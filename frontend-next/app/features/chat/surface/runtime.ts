@@ -46,7 +46,9 @@ export function asText(value: unknown): string {
   return displayIntelligentUiValue(value);
 }
 
-export function childMap(nodes: ReadonlyArray<IntelligentUiNode>): Map<string, IntelligentUiNode[]> {
+export function childMap(
+  nodes: ReadonlyArray<IntelligentUiNode>,
+): Map<string, IntelligentUiNode[]> {
   const map = new Map<string, IntelligentUiNode[]>();
   for (const node of nodes) {
     if (!node.parent) continue;
@@ -85,7 +87,9 @@ export function resolveVisible(node: IntelligentUiNode, context: RenderContext):
 
 export function setBoundValue(context: RenderContext, key: string, value: unknown): void {
   if (!isSafeIntelligentUiStateKey(key)) return;
-  context.setState((previous) => (previous[key] === value ? previous : { ...previous, [key]: value }));
+  context.setState((previous) =>
+    previous[key] === value ? previous : { ...previous, [key]: value },
+  );
 }
 
 /** A `prompt` action hands the text to the composer the same way dictation
@@ -112,7 +116,11 @@ export function executeAction(action: UiAction, context: RenderContext): void {
     setBoundValue(context, action.key, resolve(action.value, context));
     return;
   }
-  if (type === 'increment' && typeof action.key === 'string' && isSafeIntelligentUiStateKey(action.key)) {
+  if (
+    type === 'increment' &&
+    typeof action.key === 'string' &&
+    isSafeIntelligentUiStateKey(action.key)
+  ) {
     const current = asNumber(context.state[action.key], 0);
     setBoundValue(context, action.key, current + asNumber(resolve(action.amount, context), 1));
     return;

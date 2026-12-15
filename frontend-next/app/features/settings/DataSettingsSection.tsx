@@ -82,10 +82,14 @@ export function DataSettingsSection() {
         >
           {account.data ? (
             isGuest ? (
-              <Alert color="primary" variant="soft" description={t({
-                en: 'Sign in to export your data. Guest sessions have no password to confirm the export.',
-                zh: '登录后可导出数据。访客账户没有用于确认导出的密码。',
-              })} />
+              <Alert
+                color="primary"
+                variant="soft"
+                description={t({
+                  en: 'Sign in to export your data. Guest sessions have no password to confirm the export.',
+                  zh: '登录后可导出数据。访客账户没有用于确认导出的密码。',
+                })}
+              />
             ) : (
               <form
                 onSubmit={(event) => {
@@ -106,13 +110,9 @@ export function DataSettingsSection() {
                     onChange={(event) => setPassword(event.currentTarget.value)}
                   />
                   <Group justify="flex-end">
-                    <Button
-                      type="submit"
-                      color="primary"
-                      loading={pending}
-                      disabled={!password}
-                    >
-                      <DownloadIcon size={16} />{t({ en: 'Download export', zh: '下载导出文件' })}
+                    <Button type="submit" color="primary" loading={pending} disabled={!password}>
+                      <DownloadIcon size={16} />
+                      {t({ en: 'Download export', zh: '下载导出文件' })}
                     </Button>
                   </Group>
                   {error ? (
@@ -136,10 +136,12 @@ export function DataSettingsSection() {
       <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
         <Group gap="xs">
           <ButtonLink as={Link} to="/library" color="secondary" variant="outline">
-            <LibraryIcon size={18} />{t({ en: 'Open Library', zh: '打开资料库' })}
+            <LibraryIcon size={18} />
+            {t({ en: 'Open Library', zh: '打开资料库' })}
           </ButtonLink>
           <ButtonLink as={Link} to="/plugins" color="secondary" variant="outline">
-            <PluginsIcon size={18} />{t({ en: 'Manage connections', zh: '管理连接' })}
+            <PluginsIcon size={18} />
+            {t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>
         </Group>
       </SettingsSection>

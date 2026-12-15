@@ -1,7 +1,6 @@
 /**
- * RN-2 turn module: thinking line + tool rows, DOM-free. The web shell
- * mounts these through react-native-web (frontend/src/react/tool-run);
- * other React Native hosts can reuse them as-is.
+ * Turn module for React DOM hosts: thinking line + tool rows. A React host
+ * can mount these directly and reuse them as-is.
  */
 export { ThinkingSurface, ThinkingTimeline, type ThinkingSurfaceProps } from './ThinkingSurface';
 export {

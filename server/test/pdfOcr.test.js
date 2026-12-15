@@ -78,7 +78,9 @@ describe('ocrPdfPages (render + OpenAI-compatible vision call)', () => {
     const mupdf = await import('mupdf');
     const doc = new mupdf.PDFDocument();
     const resources = doc.addObject({
-      Font: { F1: { Type: { name: 'Font' }, Subtype: { name: 'Type1' }, BaseFont: { name: 'Helvetica' } } },
+      Font: {
+        F1: { Type: { name: 'Font' }, Subtype: { name: 'Type1' }, BaseFont: { name: 'Helvetica' } },
+      },
     });
     for (const label of pages) {
       const contents = `BT /F1 24 Tf 100 700 Td (${label}) Tj ET`;
@@ -114,7 +116,11 @@ describe('ocrPdfPages (render + OpenAI-compatible vision call)', () => {
     const { server, port } = await stubVisionServer((body, res) => {
       sawModel = body.model;
       const parts = body.messages?.[0]?.content || [];
-      sawImage = parts.some((p) => p.type === 'image_url' && String(p.image_url?.url || '').startsWith('data:image/png;base64,'));
+      sawImage = parts.some(
+        (p) =>
+          p.type === 'image_url' &&
+          String(p.image_url?.url || '').startsWith('data:image/png;base64,'),
+      );
       res.setHeader('content-type', 'application/json');
       res.end(JSON.stringify({ choices: [{ message: { content: 'transcribed: HELLO SCAN' } }] }));
     });
@@ -123,7 +129,12 @@ describe('ocrPdfPages (render + OpenAI-compatible vision call)', () => {
         pdfPath,
         pages: [1],
         userId: 'u',
-        provider: { url: `http://127.0.0.1:${port}/v1`, model: 'stub-vlm', keyPlaintext: 'k', isMultimodal: true },
+        provider: {
+          url: `http://127.0.0.1:${port}/v1`,
+          model: 'stub-vlm',
+          keyPlaintext: 'k',
+          isMultimodal: true,
+        },
       });
       assert.equal(out.pageTexts.get(1), 'transcribed: HELLO SCAN');
       assert.equal(out.engine, 'stub-vlm');
@@ -146,7 +157,12 @@ describe('ocrPdfPages (render + OpenAI-compatible vision call)', () => {
         pdfPath,
         pages: [1],
         userId: 'u',
-        provider: { url: `http://127.0.0.1:${port}/v1`, model: 'stub-vlm', keyPlaintext: 'k', isMultimodal: true },
+        provider: {
+          url: `http://127.0.0.1:${port}/v1`,
+          model: 'stub-vlm',
+          keyPlaintext: 'k',
+          isMultimodal: true,
+        },
       });
       assert.equal(out.pageTexts.size, 0);
       assert.deepEqual(out.failedPages, [1]);
@@ -158,11 +174,21 @@ describe('ocrPdfPages (render + OpenAI-compatible vision call)', () => {
   test('non-multimodal or keyless provider short-circuits to null', async () => {
     const pdfPath = await makePdf(['X']);
     assert.equal(
-      await ocrPdfPages({ pdfPath, pages: [1], userId: 'u', provider: { url: 'http://x/v1', model: 'm', keyPlaintext: 'k', isMultimodal: false } }),
+      await ocrPdfPages({
+        pdfPath,
+        pages: [1],
+        userId: 'u',
+        provider: { url: 'http://x/v1', model: 'm', keyPlaintext: 'k', isMultimodal: false },
+      }),
       null,
     );
     assert.equal(
-      await ocrPdfPages({ pdfPath, pages: [1], userId: 'u', provider: { url: 'http://x/v1', model: 'm', keyPlaintext: null, isMultimodal: true } }),
+      await ocrPdfPages({
+        pdfPath,
+        pages: [1],
+        userId: 'u',
+        provider: { url: 'http://x/v1', model: 'm', keyPlaintext: null, isMultimodal: true },
+      }),
       null,
     );
   });

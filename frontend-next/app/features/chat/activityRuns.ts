@@ -10,10 +10,11 @@ export function webActivityKind(name: string) {
 
 function isTurnActivityPart(part: unknown) {
   return Boolean(
-    part && typeof part === 'object'
-      && (part as { type?: string }).type === 'data'
-      && (part as { name?: string }).name === 'turn-activity'
-      && !(part as { data?: { summary?: string } }).data?.summary?.trim(),
+    part &&
+    typeof part === 'object' &&
+    (part as { type?: string }).type === 'data' &&
+    (part as { name?: string }).name === 'turn-activity' &&
+    !(part as { data?: { summary?: string } }).data?.summary?.trim(),
   );
 }
 
@@ -38,13 +39,14 @@ export function activityRunAt(content: Content, index: number) {
     return next?.type === 'tool-call' && webActivityKind(next.toolName) === kind;
   };
   let start = index;
-  for (let p = adjacentToolCall(content, start, -1);
+  for (
+    let p = adjacentToolCall(content, start, -1);
     p !== -1 && sameKind(p);
-    p = adjacentToolCall(content, p, -1)) start = p;
+    p = adjacentToolCall(content, p, -1)
+  )
+    start = p;
   const parts: ToolCallPart[] = [];
-  for (let i = start;
-    i !== -1 && sameKind(i);
-    i = adjacentToolCall(content, i, 1)) {
+  for (let i = start; i !== -1 && sameKind(i); i = adjacentToolCall(content, i, 1)) {
     const member = content[i]!;
     if (member.type === 'tool-call') parts.push(member);
   }
@@ -65,7 +67,9 @@ export function traceContent(content: Content, foldedCallId: string | undefined)
   if (!foldedCallId) return content;
   return content.map((part) =>
     part.type === 'tool-call' && part.toolCallId === foldedCallId
-      ? { type: 'text' as const, text: '' } : part) as Content;
+      ? { type: 'text' as const, text: '' }
+      : part,
+  ) as Content;
 }
 
 /* The same-kind chain a web row leads: empty for a non-leader (the row is
@@ -74,5 +78,6 @@ export function webRun(content: Content, toolCallId: string, kind: 'search' | 'r
   const run = runForToolCall(content, toolCallId);
   const leader = run?.parts[0];
   return run && leader?.toolCallId === toolCallId && webActivityKind(leader.toolName) === kind
-    ? run.parts : [];
+    ? run.parts
+    : [];
 }

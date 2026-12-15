@@ -34,8 +34,8 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
   const label = view.label ? `${view.label}: ` : '';
   const text =
     view.reason === 'empty'
-        ? t({ en: 'No data to show at this time.', zh: '当前没有可显示的数据。' })
-        : t({ en: 'This view could not be drawn.', zh: '此视图无法绘制。' });
+      ? t({ en: 'No data to show at this time.', zh: '当前没有可显示的数据。' })
+      : t({ en: 'This view could not be drawn.', zh: '此视图无法绘制。' });
   return (
     <Text size="sm" c="dimmed" role="note">
       {label}
@@ -245,9 +245,15 @@ export function SimulationView({ view }: { view: SampledView }) {
     case 'scene':
       return <SceneFigure view={view} />;
     case 'field':
-      return <Suspense fallback={<FigureStatus>{t({ en: 'Drawing field…', zh: '正在绘制场视图…' })}</FigureStatus>}>
-        <SimulationField view={view} />
-      </Suspense>;
+      return (
+        <Suspense
+          fallback={
+            <FigureStatus>{t({ en: 'Drawing field…', zh: '正在绘制场视图…' })}</FigureStatus>
+          }
+        >
+          <SimulationField view={view} />
+        </Suspense>
+      );
     case 'metrics':
       return <MetricsView view={view} />;
     default:

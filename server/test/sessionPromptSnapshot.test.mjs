@@ -210,7 +210,10 @@ test('tool iteration counters do not invalidate the system prefix', async () => 
   assert.equal(prefix(first), prefix(second));
   assert.match(prefix(first), /Unified visual tool/);
   assert.match(prefix(first), /at or below \d+ points/);
-  assert.doesNotMatch(prefix(await appendToolRoutingHints(base, ['web_search'])), /Unified visual tool/);
+  assert.doesNotMatch(
+    prefix(await appendToolRoutingHints(base, ['web_search'])),
+    /Unified visual tool/,
+  );
   assert.notEqual(first[0].content, second[0].content);
   assert.match(first[0].content, /Tool rounds remaining including this round: 8/);
   assert.match(second[0].content, /Tool rounds remaining including this round: 7/);

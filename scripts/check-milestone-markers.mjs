@@ -27,7 +27,7 @@ const BASELINE = join(ROOT, 'scripts', 'milestone-markers.baseline.json');
 const UPDATE = process.argv.includes('--update');
 const baseline = JSON.parse(readFileSync(BASELINE, 'utf8'));
 
-const ROOTS = ['frontend/src', 'server/src', 'packages'];
+const ROOTS = ['frontend-next/app', 'server/src', 'packages'];
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',

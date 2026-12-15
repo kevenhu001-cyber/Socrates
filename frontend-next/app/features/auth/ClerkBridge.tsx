@@ -39,7 +39,10 @@ function ClerkSessionBridge() {
   return null;
 }
 
-export default function ClerkSignInOption({ publishableKey, redirectTo }: {
+export default function ClerkSignInOption({
+  publishableKey,
+  redirectTo,
+}: {
   publishableKey: string;
   redirectTo: string;
 }) {
@@ -55,7 +58,12 @@ export default function ClerkSignInOption({ publishableKey, redirectTo }: {
   return (
     <ClerkProvider publishableKey={publishableKey}>
       <ClerkSessionBridge />
-      <SignIn routing="hash" withSignUp forceRedirectUrl={redirectTo} signUpForceRedirectUrl={redirectTo} />
+      <SignIn
+        routing="hash"
+        withSignUp
+        forceRedirectUrl={redirectTo}
+        signUpForceRedirectUrl={redirectTo}
+      />
     </ClerkProvider>
   );
 }

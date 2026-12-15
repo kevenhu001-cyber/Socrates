@@ -14,7 +14,9 @@ describe('shared rich text', () => {
 
   it('typesets complete inline math inside compact labels', async () => {
     await preloadKatexPlugins();
-    const html = renderToString(h(RichText, { inline: true, text: 'Ratio $\\frac{V}{I}$ and vector $\\vec{v}$' }));
+    const html = renderToString(
+      h(RichText, { inline: true, text: 'Ratio $\\frac{V}{I}$ and vector $\\vec{v}$' }),
+    );
     expect(html).toContain('katex');
     expect(html).toContain('mfrac');
     expect(html).toContain('mover');
@@ -29,7 +31,9 @@ describe('shared rich text', () => {
   });
 
   it('keeps markup escaped rather than executable', () => {
-    const html = renderToString(h(RichText, { inline: true, text: '**safe** <img src=x onerror=alert(1)>' }));
+    const html = renderToString(
+      h(RichText, { inline: true, text: '**safe** <img src=x onerror=alert(1)>' }),
+    );
     expect(html).toContain('<strong>safe</strong>');
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img');

@@ -3,7 +3,7 @@
  * clientError — the severity policy behind /api/client-error.
  *
  * Regression coverage for a review finding: the SPA reports ~480 deliberately
- * swallowed catch sites (frontend/src/util/reportSwallow.ts), nearly all of
+ * swallowed catch sites (apps/socrates-android/renderer/web/src/util/reportSwallow.ts), nearly all of
  * them documented best-effort/optional, and every one of them used to land on
  * the server's `console.error`. A real uncaught error was therefore
  * indistinguishable from noise.
@@ -80,7 +80,10 @@ test('the frontend severity vocabulary and the server allow-list agree', async (
     assert.ok(src.includes(`'${severity}'`), `clientError.ts must list ${severity}`);
   }
   const reporter = readFileSync(
-    new URL('../../frontend/src/util/clientErrorReporter.ts', import.meta.url),
+    new URL(
+      '../../apps/socrates-android/renderer/web/src/util/clientErrorReporter.ts',
+      import.meta.url,
+    ),
     'utf8',
   );
   const union = reporter.match(/'expected'\s*\|\s*'recoverable'\s*\|\s*'invariant'/);

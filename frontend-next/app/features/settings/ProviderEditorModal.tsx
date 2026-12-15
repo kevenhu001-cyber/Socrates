@@ -1,12 +1,5 @@
 import { useState } from 'react';
-import {
-  Group,
-  Modal,
-  PasswordInput,
-  Select,
-  Stack,
-  Text,
-} from '@mantine/core';
+import { Group, Modal, PasswordInput, Select, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ChevronDownIcon, KeyIcon } from '../../ui/icons';
@@ -127,7 +120,12 @@ function ProviderEditorForm({
             })}
             data={presets.map((preset) => ({ value: preset.id, label: preset.label }))}
             leftSection={<ProviderMark providerId={presetId} />}
-            renderOption={({ option }) => <Group gap="sm" wrap="nowrap"><ProviderMark providerId={option.value} />{option.label}</Group>}
+            renderOption={({ option }) => (
+              <Group gap="sm" wrap="nowrap">
+                <ProviderMark providerId={option.value} />
+                {option.label}
+              </Group>
+            )}
             value={presetId}
             onChange={(value) => setPresetId(value ?? '')}
             allowDeselect={false}
@@ -177,29 +175,54 @@ function ProviderEditorForm({
 
         <div className={styles.field}>
           <label htmlFor="provider-model-id">{t({ en: 'Model ID', zh: '模型 ID' })}</label>
-          <Input id="provider-model-id" placeholder="model-id" value={model} required
-            onChange={(event) => setModel(event.currentTarget.value)} />
+          <Input
+            id="provider-model-id"
+            placeholder="model-id"
+            value={model}
+            required
+            onChange={(event) => setModel(event.currentTarget.value)}
+          />
         </div>
 
         {mode === 'edit' && (
-          <PreferenceRow htmlFor="provider-active" title={t({ en: 'Use this provider', zh: '使用此服务商' })}
-            description={t({ en: 'Use this connection for chat.', zh: '在对话中使用这个连接。' })}>
+          <PreferenceRow
+            htmlFor="provider-active"
+            title={t({ en: 'Use this provider', zh: '使用此服务商' })}
+            description={t({ en: 'Use this connection for chat.', zh: '在对话中使用这个连接。' })}
+          >
             <Switch id="provider-active" checked={isActive} onCheckedChange={setIsActive} />
           </PreferenceRow>
         )}
 
         <details className={styles.advanced}>
-          <summary>{t({ en: 'Optional settings', zh: '可选设置' })}<ChevronDownIcon size={14} /></summary>
+          <summary>
+            {t({ en: 'Optional settings', zh: '可选设置' })}
+            <ChevronDownIcon size={14} />
+          </summary>
           <Stack gap="sm">
             <div className={styles.field}>
               <label htmlFor="provider-label">{t({ en: 'Connection name', zh: '连接名称' })}</label>
-              <Input id="provider-label" maxLength={120} value={label}
+              <Input
+                id="provider-label"
+                maxLength={120}
+                value={label}
                 placeholder={t({ en: 'Defaults to the provider name', zh: '默认使用服务商名称' })}
-                onChange={(event) => setLabel(event.currentTarget.value)} />
+                onChange={(event) => setLabel(event.currentTarget.value)}
+              />
             </div>
-            <PreferenceRow htmlFor="provider-vision" title={t({ en: 'Vision capable', zh: '支持视觉输入' })}
-              description={t({ en: 'Enable if this model accepts images.', zh: '模型支持图片输入时启用。' })}>
-              <Switch id="provider-vision" checked={isMultimodal} onCheckedChange={setIsMultimodal} />
+            <PreferenceRow
+              htmlFor="provider-vision"
+              title={t({ en: 'Vision capable', zh: '支持视觉输入' })}
+              description={t({
+                en: 'Enable if this model accepts images.',
+                zh: '模型支持图片输入时启用。',
+              })}
+            >
+              <Switch
+                id="provider-vision"
+                checked={isMultimodal}
+                onCheckedChange={setIsMultimodal}
+              />
             </PreferenceRow>
             <Select
               label={t({ en: 'Instant-answer encoding', zh: '即时回答编码' })}
@@ -210,7 +233,9 @@ function ProviderEditorForm({
               data={INSTANT_ENCODINGS.map((option) => ({
                 value: option.value,
                 label:
-                  option.value === '' ? t({ en: 'Provider default', zh: '服务商默认' }) : option.label,
+                  option.value === ''
+                    ? t({ en: 'Provider default', zh: '服务商默认' })
+                    : option.label,
               }))}
               value={instantEncoding}
               onChange={(value) => setInstantEncoding(value ?? '')}
@@ -219,9 +244,7 @@ function ProviderEditorForm({
           </Stack>
         </details>
 
-        {formError ? (
-          <Alert color="danger" variant="soft" description={formError} />
-        ) : null}
+        {formError ? <Alert color="danger" variant="soft" description={formError} /> : null}
 
         <Group justify="flex-end">
           <Button color="secondary" variant="ghost" onClick={onClose} disabled={pending}>

@@ -61,7 +61,9 @@ export default function AuthPage() {
   const verification = useQuery({
     queryKey: ['verify-email', verifyToken],
     queryFn: async () => {
-      const result = await api<{ user?: Account }>(`/api/v2/auth/verify?token=${encodeURIComponent(verifyToken ?? '')}`);
+      const result = await api<{ user?: Account }>(
+        `/api/v2/auth/verify?token=${encodeURIComponent(verifyToken ?? '')}`,
+      );
       if (result.user) client.setQueryData(accountQuery.queryKey, result.user);
       return result;
     },
@@ -101,10 +103,13 @@ export default function AuthPage() {
       if (nativeLoginRequestExpired(request)) {
         throw new Error('Android sign-in request expired');
       }
-      const result = await api<{ url: string; expiresAt?: string }>('/api/v2/auth/mobile/browser/authorize', {
-        method: 'POST',
-        body: JSON.stringify({ state: request.state, codeChallenge: request.codeChallenge }),
-      });
+      const result = await api<{ url: string; expiresAt?: string }>(
+        '/api/v2/auth/mobile/browser/authorize',
+        {
+          method: 'POST',
+          body: JSON.stringify({ state: request.state, codeChallenge: request.codeChallenge }),
+        },
+      );
       const callback = validAndroidHandoff(result.url, request.state);
       if (!callback || !validServerHandoffExpiry(result.expiresAt)) {
         throw new Error('Invalid Android sign-in handoff');
@@ -175,7 +180,9 @@ export default function AuthPage() {
         </header>
         <main className={styles.form}>
           <Stack gap="md" role="status" aria-live="polite">
-            <Title order={1} className={styles.title}>{t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}</Title>
+            <Title order={1} className={styles.title}>
+              {t({ en: 'Sign in to Socrates Android', zh: '登录 Socrates Android' })}
+            </Title>
             <Text>
               {t({
                 en: `Use the current web account (${account.data.email}) to sign in to the Android app. Continue only if you just started sign-in from that app.`,
@@ -184,13 +191,25 @@ export default function AuthPage() {
             </Text>
             {androidHandoff.error && (
               <Alert color="red" role="alert">
-                {t({ en: 'Could not return to the Android app. Start sign-in again from Android.', zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。' })}
+                {t({
+                  en: 'Could not return to the Android app. Start sign-in again from Android.',
+                  zh: '无法返回 Android 应用。请从 Android 应用重新发起登录。',
+                })}
               </Alert>
             )}
-            <Button radius="xl" loading={androidHandoff.isPending} onClick={() => androidHandoff.mutate(nativeRequest)}>
+            <Button
+              radius="xl"
+              loading={androidHandoff.isPending}
+              onClick={() => androidHandoff.mutate(nativeRequest)}
+            >
               {t({ en: 'Continue in Android', zh: '继续登录 Android' })}
             </Button>
-            <Button radius="xl" variant="default" loading={switchNativeAccount.isPending} onClick={() => switchNativeAccount.mutate()}>
+            <Button
+              radius="xl"
+              variant="default"
+              loading={switchNativeAccount.isPending}
+              onClick={() => switchNativeAccount.mutate()}
+            >
               {t({ en: 'Use another account', zh: '使用其他账号' })}
             </Button>
             {switchNativeAccount.error && (
@@ -240,13 +259,23 @@ export default function AuthPage() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <Link className={styles.brand} to="/" aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}>
+        <Link
+          className={styles.brand}
+          to="/"
+          aria-label={t({ en: 'Socrates home', zh: 'Socrates 主页' })}
+        >
           <BrandMark size={28} />
           Socrates
         </Link>
         {!methodStep && !verifyToken && mode !== 'reset' && (
-          <Button type="button" size="sm" radius="xl" variant="subtle"
-            leftSection={<ArrowLeftIcon size={16} />} onClick={backToMethods}>
+          <Button
+            type="button"
+            size="sm"
+            radius="xl"
+            variant="subtle"
+            leftSection={<ArrowLeftIcon size={16} />}
+            onClick={backToMethods}
+          >
             {t({ en: 'Back', zh: '返回' })}
           </Button>
         )}
@@ -260,35 +289,72 @@ export default function AuthPage() {
               </Title>
               <Text className={styles.methodAgreement} size="sm">
                 {t({ en: 'Read our ', zh: '请阅读 Socrates 的' })}
-                <Anchor href="https://topodrive.top/terms" inherit>{t({ en: 'Terms of service', zh: '服务条款' })}</Anchor>
+                <Anchor href="https://topodrive.top/terms" inherit>
+                  {t({ en: 'Terms of service', zh: '服务条款' })}
+                </Anchor>
                 {t({ en: ' and ', zh: '与' })}
-                <Anchor href="https://topodrive.top/privacy" inherit>{t({ en: 'Privacy policy', zh: '隐私政策' })}</Anchor>
+                <Anchor href="https://topodrive.top/privacy" inherit>
+                  {t({ en: 'Privacy policy', zh: '隐私政策' })}
+                </Anchor>
                 {t({ en: '.', zh: '。' })}
               </Text>
             </div>
-            {oauthError && <Alert color="red" role="alert">{oauthError}</Alert>}
+            {oauthError && (
+              <Alert color="red" role="alert">
+                {oauthError}
+              </Alert>
+            )}
             <Stack gap="var(--sc-space-2-5)" className={styles.methodList}>
-              <Button component="a" href={githubStart} size="md" radius="xl" variant="default"
-                className={styles.signInAction} leftSection={<span className={styles.githubMark} aria-hidden="true" />}>
+              <Button
+                component="a"
+                href={githubStart}
+                size="md"
+                radius="xl"
+                variant="default"
+                className={styles.signInAction}
+                leftSection={<span className={styles.githubMark} aria-hidden="true" />}
+              >
                 {t({ en: 'Continue with GitHub', zh: '使用 GitHub 登录' })}
               </Button>
-              <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
-                leftSection={<MailIcon size={18} />} onClick={() => changeMode('code')}>
+              <Button
+                type="button"
+                size="md"
+                radius="xl"
+                variant="default"
+                className={styles.signInAction}
+                leftSection={<MailIcon size={18} />}
+                onClick={() => changeMode('code')}
+              >
                 {headings.code}
               </Button>
-              <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
-                leftSection={<KeyIcon size={18} />} onClick={() => changeMode('password')}>
+              <Button
+                type="button"
+                size="md"
+                radius="xl"
+                variant="default"
+                className={styles.signInAction}
+                leftSection={<KeyIcon size={18} />}
+                onClick={() => changeMode('password')}
+              >
                 {t({ en: 'Sign in with a password', zh: '使用密码登录' })}
               </Button>
               {clerkPublishableKey && (
                 <Suspense fallback={null}>
-                  <ClerkSignInOption publishableKey={clerkPublishableKey} redirectTo={oauthReturn} />
+                  <ClerkSignInOption
+                    publishableKey={clerkPublishableKey}
+                    redirectTo={oauthReturn}
+                  />
                 </Suspense>
               )}
             </Stack>
             <Text size="sm" className={styles.methodRegistration}>
               {t({ en: "Don't have an account? ", zh: '没有账户？' })}
-              <Anchor component="button" type="button" inherit onClick={() => changeMode('register')}>
+              <Anchor
+                component="button"
+                type="button"
+                inherit
+                onClick={() => changeMode('register')}
+              >
                 {t({ en: 'Create an account', zh: '注册' })}
               </Anchor>
             </Text>
@@ -313,7 +379,9 @@ export default function AuthPage() {
             ) : (
               <>
                 <Title order={1} ref={stepHeading} tabIndex={-1} className={styles.title}>
-                  {mode === 'password' ? t({ en: 'Sign in with email', zh: '使用邮箱登录' }) : headings[mode]}
+                  {mode === 'password'
+                    ? t({ en: 'Sign in with email', zh: '使用邮箱登录' })
+                    : headings[mode]}
                 </Title>
                 {(oauthError || action.error) && (
                   <Alert color="red" role="alert">
@@ -323,34 +391,96 @@ export default function AuthPage() {
                 {notice && <Alert role="status">{notice}</Alert>}
                 <form onSubmit={submit} className={styles.credentials}>
                   <Stack>
-                    {mode !== 'reset' && <TextInput size="md" name="email" label={t({ en: 'Email', zh: '邮箱' })} type="email" required autoComplete="email" />}
-                    {(mode === 'password' || mode === 'register' || mode === 'reset') && (
-                      <PasswordInput size="md" name="password" label={t({ en: 'Password', zh: '密码' })} required autoComplete={mode === 'password' ? 'current-password' : 'new-password'} />
+                    {mode !== 'reset' && (
+                      <TextInput
+                        size="md"
+                        name="email"
+                        label={t({ en: 'Email', zh: '邮箱' })}
+                        type="email"
+                        required
+                        autoComplete="email"
+                      />
                     )}
-                    {mode === 'password' && <Group justify="flex-end" className={styles.recovery}>
-                      <Anchor component="button" type="button" data-auth-link onClick={() => changeMode('forgot')}>{headings.forgot}</Anchor>
-                    </Group>}
-                    {mode === 'code' && (
-                      <Group align="end" wrap="nowrap">
-                        <TextInput flex={1} name="code" label={t({ en: 'Email code', zh: '邮箱验证码' })} required inputMode="text" autoCapitalize="characters" spellCheck={false}
-                          maxLength={8} autoComplete="one-time-code" />
-                        <Button variant="light" type="button" loading={action.isPending} onClick={(event) => {
-                          const email = event.currentTarget.form?.elements.namedItem('email');
-                          if (email instanceof HTMLInputElement && email.reportValidity()) {
-                            action.mutate({ route: 'send-code', data: { email: email.value } });
-                          }
-                        }}>{t({ en: 'Send code', zh: '发送验证码' })}</Button>
+                    {(mode === 'password' || mode === 'register' || mode === 'reset') && (
+                      <PasswordInput
+                        size="md"
+                        name="password"
+                        label={t({ en: 'Password', zh: '密码' })}
+                        required
+                        autoComplete={mode === 'password' ? 'current-password' : 'new-password'}
+                      />
+                    )}
+                    {mode === 'password' && (
+                      <Group justify="flex-end" className={styles.recovery}>
+                        <Anchor
+                          component="button"
+                          type="button"
+                          data-auth-link
+                          onClick={() => changeMode('forgot')}
+                        >
+                          {headings.forgot}
+                        </Anchor>
                       </Group>
                     )}
-                    <Button radius="xl" className={styles.signInAction} type="submit" loading={action.isPending}>{headings[mode]}</Button>
+                    {mode === 'code' && (
+                      <Group align="end" wrap="nowrap">
+                        <TextInput
+                          flex={1}
+                          name="code"
+                          label={t({ en: 'Email code', zh: '邮箱验证码' })}
+                          required
+                          inputMode="text"
+                          autoCapitalize="characters"
+                          spellCheck={false}
+                          maxLength={8}
+                          autoComplete="one-time-code"
+                        />
+                        <Button
+                          variant="light"
+                          type="button"
+                          loading={action.isPending}
+                          onClick={(event) => {
+                            const email = event.currentTarget.form?.elements.namedItem('email');
+                            if (email instanceof HTMLInputElement && email.reportValidity()) {
+                              action.mutate({ route: 'send-code', data: { email: email.value } });
+                            }
+                          }}
+                        >
+                          {t({ en: 'Send code', zh: '发送验证码' })}
+                        </Button>
+                      </Group>
+                    )}
+                    <Button
+                      radius="xl"
+                      className={styles.signInAction}
+                      type="submit"
+                      loading={action.isPending}
+                    >
+                      {headings[mode]}
+                    </Button>
                   </Stack>
                 </form>
                 {mode === 'password' && (
-                  <Button type="button" size="md" radius="xl" variant="default" className={styles.signInAction}
-                    onClick={() => changeMode('code')}>{headings.code}</Button>
+                  <Button
+                    type="button"
+                    size="md"
+                    radius="xl"
+                    variant="default"
+                    className={styles.signInAction}
+                    onClick={() => changeMode('code')}
+                  >
+                    {headings.code}
+                  </Button>
                 )}
                 {mode !== 'password' && mode !== 'reset' && (
-                  <Anchor component="button" data-auth-link type="button" onClick={() => changeMode('password')}>{headings.password}</Anchor>
+                  <Anchor
+                    component="button"
+                    data-auth-link
+                    type="button"
+                    onClick={() => changeMode('password')}
+                  >
+                    {headings.password}
+                  </Anchor>
                 )}
               </>
             )}

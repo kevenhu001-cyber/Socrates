@@ -1,7 +1,6 @@
 /**
- * RN-5 study panels, DOM-free: knowledge map, diagnostic and mistake book.
- * The web shell mounts them through react-native-web (frontend/src/react/
- * tutor); other React Native hosts can reuse them with their own host commands.
+ * Study panels for React DOM hosts: knowledge map, diagnostic and mistake
+ * book. Hosts provide command wiring and persistence.
  */
 export { KnowledgeMap, type KnowledgeMapProps } from './KnowledgeMap';
 export { KnowledgeGraphView } from './KnowledgeGraphView';

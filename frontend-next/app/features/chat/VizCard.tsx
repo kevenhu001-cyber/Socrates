@@ -2,7 +2,15 @@ import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
 import { Menu, Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, ExpandIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
+import {
+  AlertIcon,
+  CheckIcon,
+  CodeIcon,
+  CopyIcon,
+  ExpandIcon,
+  PreviewIcon,
+  ReloadIcon,
+} from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
@@ -88,13 +96,16 @@ function frameTheme(dark: boolean): string {
      shell edge to edge instead of showing a darker inset rectangle. */
   const bg = dark ? '#212121' : '#ffffff';
   const fg = dark ? '#ececec' : '#0d0d0d';
-  return `<meta name="color-scheme" content="${dark ? 'dark' : 'light'}">` + `<style>
+  return (
+    `<meta name="color-scheme" content="${dark ? 'dark' : 'light'}">` +
+    `<style>
 *,*::before,*::after{box-sizing:border-box}
 html{background:${bg};color:${fg};color-scheme:${dark ? 'dark' : 'light'}}
 body{margin:0;padding:0;background:${bg};color:${fg};font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;line-height:1.5}
 img,svg,canvas{max-width:100%}
 a{color:${dark ? '#7cb7ff' : '#2563eb'}}
-</style>`;
+</style>`
+  );
 }
 
 /** Reports readiness and content height so the parent can size the frame. */
@@ -190,34 +201,43 @@ function plotDocument(spec: string, dark: boolean): string {
   const parsed = parsePlotSpec(spec);
   let samples;
   try {
-    samples = sampleFunction(normalizeFunctionExpression(parsed.expr), [parsed.xMin, parsed.xMax], 760);
+    samples = sampleFunction(
+      normalizeFunctionExpression(parsed.expr),
+      [parsed.xMin, parsed.xMax],
+      760,
+    );
     if (!samples.points.some(([, y]) => y != null)) parsed.error = 'No finite values';
   } catch {
     parsed.error = 'Invalid expression or domain';
   }
   const payload = jsonForScript({
-    points: samples?.points, extent: samples?.extent,
+    points: samples?.points,
+    extent: samples?.extent,
     xMin: parsed.xMin,
     xMax: parsed.xMax,
     color: parsed.color,
     width: parsed.width,
     error: parsed.error,
   });
-  return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
-    + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
-    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + `${frameTheme(dark)}<script>window.__plot=${payload};</script></head><body>`
-    + '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>'
-    + `${PLOT_RUNTIME}${FRAME_MENU}</body></html>`;
+  return (
+    `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">` +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    `${frameTheme(dark)}<script>window.__plot=${payload};</script></head><body>` +
+    '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>' +
+    `${PLOT_RUNTIME}${FRAME_MENU}</body></html>`
+  );
 }
 
 /** All document labels share the math bridge, including embedded SVG. */
 function markupDocument(source: string, dark: boolean): string {
-  return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
-    + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
-    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>`
-    + `<body><div class="viz-host">${source}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`;
+  return (
+    `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">` +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>` +
+    `<body><div class="viz-host">${source}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`
+  );
 }
 
 export function vizDocument(language: string, source: string, dark: boolean): string {
@@ -235,15 +255,29 @@ const LABELS: Record<string, { en: string; zh: string }> = {
 
 function VizPending({ inline = false }: Readonly<{ inline?: boolean }>) {
   const t = useLanguage();
-  return <FigureStatus className={inline ? undefined : styles.vizPending}>
-    {t({ en: 'Rendering…', zh: '正在渲染…' })}
-  </FigureStatus>;
+  return (
+    <FigureStatus className={inline ? undefined : styles.vizPending}>
+      {t({ en: 'Rendering…', zh: '正在渲染…' })}
+    </FigureStatus>
+  );
 }
 
 const MermaidDiagram = lazy(() => import('./Mermaid'));
 
-function SandboxedPreview({ doc, language, title, expanded = false, onShowSource, onRepair }: Readonly<{
-  doc: string; language: string; title: string; expanded?: boolean; onShowSource: () => void; onRepair: () => void;
+function SandboxedPreview({
+  doc,
+  language,
+  title,
+  expanded = false,
+  onShowSource,
+  onRepair,
+}: Readonly<{
+  doc: string;
+  language: string;
+  title: string;
+  expanded?: boolean;
+  onShowSource: () => void;
+  onRepair: () => void;
 }>) {
   const t = useLanguage();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -253,21 +287,47 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
     setState('loading');
     if (parked) return;
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== 'null' || !frame.current?.contentWindow || event.source !== frame.current.contentWindow) return;
-      const data = event.data as { type?: string; height?: number; x?: number; y?: number; id?: unknown; source?: unknown } | null;
+      if (
+        event.origin !== 'null' ||
+        !frame.current?.contentWindow ||
+        event.source !== frame.current.contentWindow
+      )
+        return;
+      const data = event.data as {
+        type?: string;
+        height?: number;
+        x?: number;
+        y?: number;
+        id?: unknown;
+        source?: unknown;
+      } | null;
       if (data?.type === 'viz-context' && !expanded && frame.current) {
         const rect = frame.current.getBoundingClientRect();
-        if (typeof data.x !== 'number' || typeof data.y !== 'number'
-          || !(data.x >= 0 && data.x <= rect.width && data.y >= 0 && data.y <= rect.height)) return;
-        frame.current.dispatchEvent(new MouseEvent('contextmenu', {
-          bubbles: true, cancelable: true, clientX: rect.left + data.x, clientY: rect.top + data.y,
-        }));
+        if (
+          typeof data.x !== 'number' ||
+          typeof data.y !== 'number' ||
+          !(data.x >= 0 && data.x <= rect.width && data.y >= 0 && data.y <= rect.height)
+        )
+          return;
+        frame.current.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: rect.left + data.x,
+            clientY: rect.top + data.y,
+          }),
+        );
         return;
       }
       /* The svg math bridge: the frame posts a label, the parent typesets it
          and posts the HTML back. Same contract as the visualization surface. */
       if (data?.type === 'socrates-viz-math') {
-        if (!Number.isSafeInteger(data.id) || typeof data.source !== 'string' || data.source.length > 8_000) return;
+        if (
+          !Number.isSafeInteger(data.id) ||
+          typeof data.source !== 'string' ||
+          data.source.length > 8_000
+        )
+          return;
         const html = labelMathHtml(data.source, 'mathml');
         frame.current?.contentWindow?.postMessage(
           { type: 'socrates-viz-math-result', id: data.id, html: html ?? '' },
@@ -276,14 +336,22 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
         return;
       }
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
-      if (!expanded && language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
+      if (
+        !expanded &&
+        language !== 'plot' &&
+        typeof data.height === 'number' &&
+        Number.isFinite(data.height)
+      ) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
-        setHeight((current) => Math.abs(current - next) > 2 ? next : current);
+        setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
       }
       if (data.type === 'viz-ready') setState('ready');
     };
     window.addEventListener('message', onMessage);
-    const timer = setTimeout(() => setState((current) => current === 'loading' ? 'error' : current), 10_000);
+    const timer = setTimeout(
+      () => setState((current) => (current === 'loading' ? 'error' : current)),
+      10_000,
+    );
     return () => {
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
@@ -291,23 +359,39 @@ function SandboxedPreview({ doc, language, title, expanded = false, onShowSource
   }, [expanded, frame, language, parked]);
 
   const frameState = parked ? 'loading' : state;
-  return <div className={styles.vizBody} data-state={frameState} aria-busy={frameState === 'loading' || undefined}>
-    <iframe ref={frame} className={expanded ? `${styles.vizFrame} ${styles.vizExpandedFrame}` : styles.vizFrame}
-      title={title} sandbox="allow-scripts"
-      srcDoc={parked ? undefined : doc}
-      tabIndex={frameState !== 'ready' ? -1 : undefined} aria-hidden={frameState !== 'ready' || undefined}
-      onError={() => setState('error')} style={expanded ? undefined : { height }} />
-    {frameState === 'loading' && <VizPending />}
-    {frameState === 'error' && <div className={styles.vizFail}>
-      <span role="alert">{t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}</span>
-      <button type="button" className={styles.vizTab} onClick={onShowSource}>
-        {t({ en: 'View source', zh: '查看源码' })}
-      </button>
-      <button type="button" className={styles.vizTab} onClick={onRepair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </button>
-    </div>}
-  </div>;
+  return (
+    <div
+      className={styles.vizBody}
+      data-state={frameState}
+      aria-busy={frameState === 'loading' || undefined}
+    >
+      <iframe
+        ref={frame}
+        className={expanded ? `${styles.vizFrame} ${styles.vizExpandedFrame}` : styles.vizFrame}
+        title={title}
+        sandbox="allow-scripts"
+        srcDoc={parked ? undefined : doc}
+        tabIndex={frameState !== 'ready' ? -1 : undefined}
+        aria-hidden={frameState !== 'ready' || undefined}
+        onError={() => setState('error')}
+        style={expanded ? undefined : { height }}
+      />
+      {frameState === 'loading' && <VizPending />}
+      {frameState === 'error' && (
+        <div className={styles.vizFail}>
+          <span role="alert">
+            {t({ en: 'This visualization could not render.', zh: '这个可视化无法渲染。' })}
+          </span>
+          <button type="button" className={styles.vizTab} onClick={onShowSource}>
+            {t({ en: 'View source', zh: '查看源码' })}
+          </button>
+          <button type="button" className={styles.vizTab} onClick={onRepair}>
+            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // Each preview, including a newly opened dialog, owns its label observer.
@@ -315,7 +399,10 @@ function typesetDiagram(element: HTMLDivElement | null) {
   if (element) return installVisualizationMath(element);
 }
 
-export default function VizCard({ language, source }: Readonly<{ language: string; source: string }>) {
+export default function VizCard({
+  language,
+  source,
+}: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
   const [tick, setTick] = useState(0);
@@ -324,7 +411,10 @@ export default function VizCard({ language, source }: Readonly<{ language: strin
   const stageRef = useRef<HTMLDivElement>(null);
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
-  const doc = useMemo(() => diagram ? '' : vizDocument(language, source, dark), [dark, diagram, language, source]);
+  const doc = useMemo(
+    () => (diagram ? '' : vizDocument(language, source, dark)),
+    [dark, diagram, language, source],
+  );
   const title = t(LABELS[language] ?? LABELS.viz);
   const previewLabel = t({ en: 'Preview', zh: '预览' });
   const sourceLabel = t({ en: 'Source', zh: '源码' });
@@ -336,39 +426,113 @@ export default function VizCard({ language, source }: Readonly<{ language: strin
   let CopyGlyph = CopyIcon;
   if (status === 'copied') CopyGlyph = CheckIcon;
   if (status === 'failed') CopyGlyph = AlertIcon;
-  const renderDiagram = () => <Suspense fallback={<VizPending inline />}><MermaidDiagram code={source} fill /></Suspense>;
-  const repair = () => dispatchPrompt(t({
-    en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
-    zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
-  }));
-  const showPreviewSource = () => { setExpanded(false); setShowSource(true); };
+  const renderDiagram = () => (
+    <Suspense fallback={<VizPending inline />}>
+      <MermaidDiagram code={source} fill />
+    </Suspense>
+  );
+  const repair = () =>
+    dispatchPrompt(
+      t({
+        en: `This ${language} visualization could not render. Repair it and return one complete, self-contained \`${language}\` code block:\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+        zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
+      }),
+    );
+  const showPreviewSource = () => {
+    setExpanded(false);
+    setShowSource(true);
+  };
 
   let cardContent;
   if (showSource) {
-    cardContent = <pre className={styles.vizSource} tabIndex={0} role="textbox" aria-readonly="true"
-      aria-label={sourceLabel}><code>{source}</code></pre>;
+    cardContent = (
+      <pre
+        className={styles.vizSource}
+        tabIndex={0}
+        role="textbox"
+        aria-readonly="true"
+        aria-label={sourceLabel}
+      >
+        <code>{source}</code>
+      </pre>
+    );
   } else if (diagram) {
-    cardContent = <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>{renderDiagram()}</div>;
+    cardContent = (
+      <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>
+        {renderDiagram()}
+      </div>
+    );
   } else {
-    cardContent = <SandboxedPreview key={JSON.stringify([language, source, dark, tick])} doc={doc} language={language}
-      title={title} onShowSource={() => setShowSource(true)} onRepair={repair} />;
+    cardContent = (
+      <SandboxedPreview
+        key={JSON.stringify([language, source, dark, tick])}
+        doc={doc}
+        language={language}
+        title={title}
+        onShowSource={() => setShowSource(true)}
+        onRepair={repair}
+      />
+    );
   }
 
-  return <FigureCard stageRef={stageRef} label={title} language={language} actions={<>
-    <Menu.Item leftSection={showSource ? <PreviewIcon size={16} /> : <CodeIcon size={16} />}
-      onClick={() => setShowSource(!showSource)}>{showSource ? previewLabel : sourceLabel}</Menu.Item>
-    <Menu.Item leftSection={<CopyGlyph size={16} />} onClick={() => void copy(source)}>{copyLabel}</Menu.Item>
-    <Menu.Item leftSection={<ReloadIcon size={16} />} disabled={showSource}
-      onClick={() => setTick((value) => value + 1)}>{reload}</Menu.Item>
-    <Menu.Item leftSection={<ExpandIcon size={16} />} onClick={() => setExpanded(true)}>{expand}</Menu.Item>
-  </>}>
-    <VisuallyHidden><output>{status !== 'idle' ? copyLabel : ''}</output></VisuallyHidden>
-    <Modal opened={expanded} onClose={() => setExpanded(false)} returnFocus={false}
-      onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })} size="xl" padding={0} title={title}>
-      {diagram ? <div ref={typesetDiagram} className={`${styles.vizDiagram} ${styles.figureExpanded}`}>{renderDiagram()}</div>
-        : <SandboxedPreview key={doc} expanded doc={doc} language={language} title={title}
-          onShowSource={showPreviewSource} onRepair={repair} />}
-    </Modal>
-    {cardContent}
-  </FigureCard>;
+  return (
+    <FigureCard
+      stageRef={stageRef}
+      label={title}
+      language={language}
+      actions={
+        <>
+          <Menu.Item
+            leftSection={showSource ? <PreviewIcon size={16} /> : <CodeIcon size={16} />}
+            onClick={() => setShowSource(!showSource)}
+          >
+            {showSource ? previewLabel : sourceLabel}
+          </Menu.Item>
+          <Menu.Item leftSection={<CopyGlyph size={16} />} onClick={() => void copy(source)}>
+            {copyLabel}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<ReloadIcon size={16} />}
+            disabled={showSource}
+            onClick={() => setTick((value) => value + 1)}
+          >
+            {reload}
+          </Menu.Item>
+          <Menu.Item leftSection={<ExpandIcon size={16} />} onClick={() => setExpanded(true)}>
+            {expand}
+          </Menu.Item>
+        </>
+      }
+    >
+      <VisuallyHidden>
+        <output>{status !== 'idle' ? copyLabel : ''}</output>
+      </VisuallyHidden>
+      <Modal
+        opened={expanded}
+        onClose={() => setExpanded(false)}
+        returnFocus={false}
+        onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })}
+        size="xl"
+        padding={0}
+        title={title}
+      >
+        {diagram ? (
+          <div ref={typesetDiagram} className={`${styles.vizDiagram} ${styles.figureExpanded}`}>
+            {renderDiagram()}
+          </div>
+        ) : (
+          <SandboxedPreview
+            key={doc}
+            expanded
+            doc={doc}
+            language={language}
+            title={title}
+            onShowSource={showPreviewSource}
+            onRepair={repair}
+          />
+        )}
+      </Modal>
+      {cardContent}
+    </FigureCard>
+  );
 }

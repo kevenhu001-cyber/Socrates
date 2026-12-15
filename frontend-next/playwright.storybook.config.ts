@@ -7,7 +7,8 @@ export default defineConfig({
   outputDir: 'storybook-test-results',
   use: { baseURL: 'http://127.0.0.1:6006', trace: 'retain-on-failure' },
   webServer: {
-    command: 'vite preview --config .storybook/vite.config.ts --outDir storybook-static --host 127.0.0.1 --port 6006 --strictPort',
+    command:
+      'vite preview --config .storybook/vite.config.ts --outDir storybook-static --host 127.0.0.1 --port 6006 --strictPort',
     url: 'http://127.0.0.1:6006',
     reuseExistingServer: !process.env.CI,
   },

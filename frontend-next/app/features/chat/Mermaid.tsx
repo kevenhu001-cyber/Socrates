@@ -11,12 +11,20 @@ function fitDiagramBounds(diagram: SVGSVGElement) {
   const box = diagram.viewBox.baseVal;
   if (!box.width || !box.height) return;
   const bounds = diagram.getBBox();
-  if (!bounds.width || !bounds.height ||
-    ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return;
+  if (
+    !bounds.width ||
+    !bounds.height ||
+    ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
+  )
+    return;
   const slack = 1;
-  if (bounds.x >= box.x - slack && bounds.y >= box.y - slack &&
+  if (
+    bounds.x >= box.x - slack &&
+    bounds.y >= box.y - slack &&
     bounds.x + bounds.width <= box.x + box.width + slack &&
-    bounds.y + bounds.height <= box.y + box.height + slack) return;
+    bounds.y + bounds.height <= box.y + box.height + slack
+  )
+    return;
 
   // Mermaid's offscreen bounds can differ from the attached SVG. Frame
   // the painted artwork only when the vendor viewBox would clip it.
@@ -41,7 +49,8 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
   useEffect(() => {
     let cancelled = false;
     const measurementHost = document.createElement('div');
-    measurementHost.style.cssText = 'position:fixed;top:0;left:-10000px;width:1024px;pointer-events:none;visibility:hidden';
+    measurementHost.style.cssText =
+      'position:fixed;top:0;left:-10000px;width:1024px;pointer-events:none;visibility:hidden';
     document.body.appendChild(measurementHost);
     mermaid.initialize({
       startOnLoad: false,
@@ -51,11 +60,24 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
       fontFamily: VIZ_FONT_FAMILY,
       themeVariables: { fontFamily: VIZ_FONT_FAMILY },
     });
-    mermaid.render(renderId, code, measurementHost).then(
-      ({ svg: rendered }) => { if (!cancelled) { setSvg(rendered); setFailed(false); } },
-      () => { if (!cancelled) setFailed(true); },
-    ).finally(() => measurementHost.remove());
-    return () => { cancelled = true; measurementHost.remove(); };
+    mermaid
+      .render(renderId, code, measurementHost)
+      .then(
+        ({ svg: rendered }) => {
+          if (!cancelled) {
+            setSvg(rendered);
+            setFailed(false);
+          }
+        },
+        () => {
+          if (!cancelled) setFailed(true);
+        },
+      )
+      .finally(() => measurementHost.remove());
+    return () => {
+      cancelled = true;
+      measurementHost.remove();
+    };
   }, [code, renderId, scheme]);
 
   useLayoutEffect(() => {
@@ -67,24 +89,43 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
 
   /* A syntax error keeps the source visible and offers the same repair
      action as the legacy error card. */
-  const repair = () => dispatchPrompt(t({
-    en: `This Mermaid diagram has a syntax error. Fix it and return one complete, self-contained \`mermaid\` code block:\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
-    zh: `这个 Mermaid 图表有语法错误。请修复它，并返回一个完整、自包含的 \`mermaid\` 代码块：\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
-  }));
-  if (failed) return <>
-    <pre className={styles.mermaidFallback}><code>{code}</code></pre>
-    <Group gap={6}>
-      <Text size="xs" c="dimmed">{t({ en: 'Diagram syntax error', zh: '图表语法错误' })}</Text>
-      <Button size="compact-xs" variant="subtle" onClick={repair}>
-        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-      </Button>
-    </Group>
-  </>;
-  if (!svg) return <div className={styles.mermaidHost}>
-    <FigureStatus>{t({ en: 'Rendering diagram', zh: '正在渲染图表' })}</FigureStatus>
-  </div>;
+  const repair = () =>
+    dispatchPrompt(
+      t({
+        en: `This Mermaid diagram has a syntax error. Fix it and return one complete, self-contained \`mermaid\` code block:\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
+        zh: `这个 Mermaid 图表有语法错误。请修复它，并返回一个完整、自包含的 \`mermaid\` 代码块：\n\n\`\`\`mermaid\n${code.slice(0, 1500)}\n\`\`\``,
+      }),
+    );
+  if (failed)
+    return (
+      <>
+        <pre className={styles.mermaidFallback}>
+          <code>{code}</code>
+        </pre>
+        <Group gap={6}>
+          <Text size="xs" c="dimmed">
+            {t({ en: 'Diagram syntax error', zh: '图表语法错误' })}
+          </Text>
+          <Button size="compact-xs" variant="subtle" onClick={repair}>
+            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+          </Button>
+        </Group>
+      </>
+    );
+  if (!svg)
+    return (
+      <div className={styles.mermaidHost}>
+        <FigureStatus>{t({ en: 'Rendering diagram', zh: '正在渲染图表' })}</FigureStatus>
+      </div>
+    );
   /* Vendor SVG from the mermaid renderer; securityLevel 'strict' escapes labels. */
-  return <div className={styles.mermaidHost} data-mermaid ref={host}
-    // dom-html: vendor — mermaid's renderer emits a document string, React cannot own it
-    dangerouslySetInnerHTML={{ __html: svg }} />;
+  return (
+    <div
+      className={styles.mermaidHost}
+      data-mermaid
+      ref={host}
+      // dom-html: vendor — mermaid's renderer emits a document string, React cannot own it
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
 }

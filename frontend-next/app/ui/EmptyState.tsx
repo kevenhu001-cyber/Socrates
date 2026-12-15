@@ -20,12 +20,26 @@ export type EmptyStateProps = {
 };
 
 export function EmptyState({
-  icon, title, description, action, size = 'page', headingLevel = 2, className,
+  icon,
+  title,
+  description,
+  action,
+  size = 'page',
+  headingLevel = 2,
+  className,
 }: Readonly<EmptyStateProps>) {
-  return <div className={clsx(styles.root, className)} data-slot="empty" data-size={size}>
-    {icon && <span aria-hidden data-slot="empty-media" className={styles.icon}>{icon}</span>}
-    <Title order={headingLevel} data-slot="empty-title" className={styles.title}>{title}</Title>
-    <Text className={styles.hint}>{description}</Text>
-    {action}
-  </div>;
+  return (
+    <div className={clsx(styles.root, className)} data-slot="empty" data-size={size}>
+      {icon && (
+        <span aria-hidden data-slot="empty-media" className={styles.icon}>
+          {icon}
+        </span>
+      )}
+      <Title order={headingLevel} data-slot="empty-title" className={styles.title}>
+        {title}
+      </Title>
+      <Text className={styles.hint}>{description}</Text>
+      {action}
+    </div>
+  );
 }

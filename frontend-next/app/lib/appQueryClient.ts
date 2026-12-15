@@ -8,8 +8,7 @@ function createClient() {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        retry: (count, error) => count < 2 &&
-          (!(error instanceof ApiError) || error.status >= 500),
+        retry: (count, error) => count < 2 && (!(error instanceof ApiError) || error.status >= 500),
       },
     },
   });
@@ -19,5 +18,5 @@ function createClient() {
 // still creates a separate client per render; there is no shared auth cache.
 export function appQueryClient() {
   if (typeof window === 'undefined') return createClient();
-  return browserClient ??= createClient();
+  return (browserClient ??= createClient());
 }

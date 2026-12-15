@@ -78,7 +78,15 @@ export function MemorySettingsSection() {
               : t({ en: `${rows.length} saved`, zh: `${rows.length} 条` })}
           </Badge>
           {rows.length > 0 ? (
-            <Button size="xs" color="red" variant="subtle" onClick={() => { clearMemories.reset(); setConfirmClear(true); }}>
+            <Button
+              size="xs"
+              color="red"
+              variant="subtle"
+              onClick={() => {
+                clearMemories.reset();
+                setConfirmClear(true);
+              }}
+            >
               {t({ en: 'Clear all', zh: '清空全部' })}
             </Button>
           ) : null}
@@ -144,7 +152,11 @@ export function MemorySettingsSection() {
                     className={styles.record}
                   >
                     <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-                      <Text id={`memory-${memory.id}`} size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                      <Text
+                        id={`memory-${memory.id}`}
+                        size="sm"
+                        style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                      >
                         {memory.text}
                       </Text>
                       <Text size="xs" c="dimmed">
@@ -157,19 +169,35 @@ export function MemorySettingsSection() {
                     </Stack>
                     <ActionHint label={toggleLabel} disabled={busy}>
                       <div className={styles.recordSwitch}>
-                        <Switch aria-label={toggleLabel} aria-describedby={`memory-${memory.id}`}
-                          checked={memory.enabled} disabled={busy}
+                        <Switch
+                          aria-label={toggleLabel}
+                          aria-describedby={`memory-${memory.id}`}
+                          checked={memory.enabled}
+                          disabled={busy}
                           onCheckedChange={(enabled) => {
                             setActionError(null);
-                            setMemoryEnabled.mutate({ id: memory.id, enabled }, {
-                              onError: (error) => setActionError(readErrorMessage(error,
-                                t({ en: 'Could not update this memory.', zh: '未能更新这条记忆。' }))),
-                            });
-                          }} />
+                            setMemoryEnabled.mutate(
+                              { id: memory.id, enabled },
+                              {
+                                onError: (error) =>
+                                  setActionError(
+                                    readErrorMessage(
+                                      error,
+                                      t({
+                                        en: 'Could not update this memory.',
+                                        zh: '未能更新这条记忆。',
+                                      }),
+                                    ),
+                                  ),
+                              },
+                            );
+                          }}
+                        />
                       </div>
                     </ActionHint>
                     <ActionHint label={t({ en: 'Delete memory', zh: '删除记忆' })}>
-                      <IconButton compact
+                      <IconButton
+                        compact
                         color="red"
                         aria-label={t({ en: 'Delete memory', zh: '删除记忆' })}
                         aria-describedby={`memory-${memory.id}`}
@@ -178,8 +206,16 @@ export function MemorySettingsSection() {
                         onClick={() => {
                           setActionError(null);
                           deleteMemory.mutate(memory.id, {
-                            onError: (error) => setActionError(readErrorMessage(error,
-                              t({ en: 'Could not delete this memory.', zh: '未能删除这条记忆。' }))),
+                            onError: (error) =>
+                              setActionError(
+                                readErrorMessage(
+                                  error,
+                                  t({
+                                    en: 'Could not delete this memory.',
+                                    zh: '未能删除这条记忆。',
+                                  }),
+                                ),
+                              ),
                           });
                         }}
                       >
@@ -219,17 +255,28 @@ export function MemorySettingsSection() {
               zh: '这会从账户中删除全部已保存的记忆，且无法撤销。',
             })}
           </Text>
-          {clearMemories.isError && <Alert color="danger" variant="soft"
-            description={readErrorMessage(clearMemories.error,
-              t({ en: 'Some memories could not be deleted.', zh: '部分记忆未能删除。' }))} />}
+          {clearMemories.isError && (
+            <Alert
+              color="danger"
+              variant="soft"
+              description={readErrorMessage(
+                clearMemories.error,
+                t({ en: 'Some memories could not be deleted.', zh: '部分记忆未能删除。' }),
+              )}
+            />
+          )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
-            <Button color="red" loading={clearMemories.isPending} onClick={() => {
-              setActionError(null);
-              clearMemories.mutate(undefined, { onSuccess: () => setConfirmClear(false) });
-            }}>
+            <Button
+              color="red"
+              loading={clearMemories.isPending}
+              onClick={() => {
+                setActionError(null);
+                clearMemories.mutate(undefined, { onSuccess: () => setConfirmClear(false) });
+              }}
+            >
               {t({ en: 'Clear all', zh: '清空全部' })}
             </Button>
           </Group>

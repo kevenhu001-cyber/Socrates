@@ -3,11 +3,11 @@ val repositoryRoot = rootProject.projectDir.resolve("../..")
 val toolRendererAssets = layout.buildDirectory.dir("generated/toolRendererAssets")
 val toolRendererVendorAssets = layout.buildDirectory.dir("generated/toolRendererVendorAssets")
 val prepareToolRendererAssets by tasks.registering(Copy::class) {
-    from(repositoryRoot.resolve("frontend/src/vendor-files")) {
+    from(repositoryRoot.resolve("apps/socrates-android/renderer/vendor-files")) {
         include("echarts.min.js", "mermaid.min.js", "plotly.min.js", "katex/**")
         into("vendor-files")
     }
-    from(repositoryRoot.resolve("frontend/public/assets/fonts")) {
+    from(repositoryRoot.resolve("apps/socrates-android/renderer/assets/fonts")) {
         include("*.woff2")
         into("vendor-files/katex/fonts")
     }
@@ -16,22 +16,19 @@ val prepareToolRendererAssets by tasks.registering(Copy::class) {
 val bundleToolRenderer by tasks.registering(Exec::class) {
     val output = toolRendererAssets.get().file("render/tool-renderer.js").asFile
     workingDir(repositoryRoot)
-    // packages/ui intentionally has no node_modules. Match frontend/vite.config.js
-    // by resolving bare React dependencies from the frontend install and by
-    // compiling shared React Native components through react-native-web.
-    environment("NODE_PATH", repositoryRoot.resolve("frontend/node_modules").absolutePath)
-    // Vite 8/Rolldown no longer guarantees a top-level frontend/.bin/esbuild.
+    // Resolve the renderer's small dependency set from its own install; the
+    // Android WebView bundle no longer depends on the retired web SPA tree.
+    environment("NODE_PATH", repositoryRoot.resolve("apps/socrates-android/renderer/node_modules").absolutePath)
     // Pin the renderer bundler explicitly so Android builds do not depend on
-    // Vite's private dependency graph. npx reuses the npm cache on CI/local.
+    // another app's private dependency graph. npx reuses the npm cache on CI/local.
     // npx is a .cmd shim on Windows; CreateProcess cannot resolve the bare name.
     val npx = if (System.getProperty("os.name").startsWith("Windows")) "npx.cmd" else "npx"
     commandLine(npx, "--yes", "esbuild@0.25.12",
         "apps/socrates-android/renderer/toolRendererEntry.ts",
         "--bundle", "--minify", "--format=esm", "--platform=browser", "--target=es2020",
         "--define:process.env.NODE_ENV=\"production\"",
-        "--alias:react-native=react-native-web",
         "--resolve-extensions=.web.tsx,.web.ts,.web.mjs,.web.js,.mjs,.js,.mts,.ts,.jsx,.tsx,.json",
-        // The shared frontend graph now contains connector brand assets. Vite's
+        // The renderer graph contains connector brand assets. Vite's
         // `?raw` SVG imports evaluate to source text; esbuild's text loader is
         // the equivalent contract. PNG marks are self-contained as data URLs so
         // the Android WebView never depends on Vite-emitted hashed asset files.
@@ -40,25 +37,16 @@ val bundleToolRenderer by tasks.registering(Exec::class) {
         // never mounted on Android, so leave its module out of the bundle.
         "--external:./visualizationWhiteboard.ts", "--outfile=${output.absolutePath}")
     inputs.file(rootProject.file("renderer/toolRendererEntry.ts"))
-    inputs.dir(repositoryRoot.resolve("frontend/src"))
-    inputs.dir(repositoryRoot.resolve("frontend/node_modules/@socrates/core"))
-    inputs.file(repositoryRoot.resolve("frontend/package-lock.json"))
+    inputs.dir(repositoryRoot.resolve("apps/socrates-android/renderer/web/src"))
+    inputs.dir(repositoryRoot.resolve("packages/core/src"))
+    inputs.file(repositoryRoot.resolve("apps/socrates-android/renderer/package-lock.json"))
     outputs.file(output)
     outputs.file(toolRendererAssets.get().file("render/tool-renderer.css"))
     doFirst { output.parentFile.mkdirs() }
 }
-val spaAssets = layout.buildDirectory.dir("generated/spaAssets")
-val syncSpaAssets by tasks.registering(Sync::class) {
-    from(repositoryRoot.resolve("frontend/dist")) {
-        // The WebView reads the original assets. AGP treats .gz sidecars as duplicates.
-        exclude("**/*.gz", "**/*.br")
-    }
-    into(spaAssets)
-}
 android.sourceSets.getByName("main").assets.srcDir(toolRendererAssets)
 android.sourceSets.getByName("main").assets.srcDir(toolRendererVendorAssets)
-android.sourceSets.getByName("main").assets.srcDir(spaAssets)
-tasks.named("preBuild").configure { dependsOn(bundleToolRenderer, prepareToolRendererAssets, syncSpaAssets) }
+tasks.named("preBuild").configure { dependsOn(bundleToolRenderer, prepareToolRendererAssets) }
 android {
  namespace = "com.socrates.android"; compileSdk = 35
  defaultConfig { applicationId = "com.socrates.android"; minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "1.4"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }

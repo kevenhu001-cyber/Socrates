@@ -4,7 +4,7 @@
  *
  * The package owns the names, not the artwork. Each name maps to a role in the
  * host icon registry, and the host renders the OpenAI Apps SDK UI geometry for
- * it (`frontend/src/ui/icons`). Keeping the vocabulary here lets `@socrates/ui`
+ * it (the production web icon registry). Keeping the vocabulary here lets `@socrates/ui`
  * stay DOM-free while every product surface draws one glyph set instead of a
  * second hand-drawn one.
  */

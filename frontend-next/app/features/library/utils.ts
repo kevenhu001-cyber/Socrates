@@ -1,19 +1,22 @@
 import {
-  CodeIcon, DiagramIcon, FileArchiveIcon, FileAudioIcon, FileCodeIcon, FileIcon, FileImageIcon,
-  FilePresentationIcon, FileSpreadsheetIcon, FileTextIcon, FileVideoIcon, ImageIcon, type UiIcon,
+  CodeIcon,
+  DiagramIcon,
+  FileArchiveIcon,
+  FileAudioIcon,
+  FileCodeIcon,
+  FileIcon,
+  FileImageIcon,
+  FilePresentationIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  FileVideoIcon,
+  ImageIcon,
+  type UiIcon,
 } from '../../ui/icons';
 import type { LibraryEntry, Translate } from './types';
 
 export type PreviewKind =
-  | 'image'
-  | 'video'
-  | 'audio'
-  | 'pdf'
-  | 'docx'
-  | 'pptx'
-  | 'xlsx'
-  | 'text'
-  | 'unsupported';
+  'image' | 'video' | 'audio' | 'pdf' | 'docx' | 'pptx' | 'xlsx' | 'text' | 'unsupported';
 
 /** OOXML office formats render through local preview engines (see
     `preview/`); everything else keeps its media/text path. Checked before
@@ -156,11 +159,17 @@ export function getPreviewKind(entry: LibraryEntry): PreviewKind {
   const extension = fileExtension(entry.name);
   if (extension === 'pdf' || entry.kind === 'pdf') return 'pdf';
   if (Object.hasOwn(OFFICE_EXTENSION_KINDS, extension)) return OFFICE_EXTENSION_KINDS[extension];
-  if (entry.kind === 'image' || /^(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)$/.test(extension)) return 'image';
+  if (entry.kind === 'image' || /^(?:png|jpe?g|gif|webp|avif|bmp|svg|ico)$/.test(extension))
+    return 'image';
   if (entry.kind === 'video' || /^(?:mp4|webm|mov|m4v|ogv)$/.test(extension)) return 'video';
-  if (entry.kind === 'audio' || /^(?:mp3|wav|ogg|m4a|aac|flac|opus|oga)$/.test(extension)) return 'audio';
-  if (mime.startsWith('text/') || /^application\/(?:json|xml|javascript|x-yaml|.+\+json)$/.test(mime) ||
-    TEXT_EXTENSIONS.has(extension)) return 'text';
+  if (entry.kind === 'audio' || /^(?:mp3|wav|ogg|m4a|aac|flac|opus|oga)$/.test(extension))
+    return 'audio';
+  if (
+    mime.startsWith('text/') ||
+    /^application\/(?:json|xml|javascript|x-yaml|.+\+json)$/.test(mime) ||
+    TEXT_EXTENSIONS.has(extension)
+  )
+    return 'text';
   if (
     entry.kind === 'text' ||
     entry.kind === 'code' ||
@@ -177,11 +186,22 @@ export function isImageEntry(entry: LibraryEntry): boolean {
 }
 
 export type LibraryTypeFilter =
-  | 'all' | 'image' | 'document' | 'spreadsheet' | 'code' | 'audio' | 'video' | 'other';
+  'all' | 'image' | 'document' | 'spreadsheet' | 'code' | 'audio' | 'video' | 'other';
 export type LibraryDateFilter = 'any' | '7d' | '30d' | 'month';
 
 const DOCUMENT_EXTENSIONS = new Set([
-  'pdf', 'doc', 'docx', 'odt', 'rtf', 'epub', 'ppt', 'pptx', 'odp', 'txt', 'md', 'markdown',
+  'pdf',
+  'doc',
+  'docx',
+  'odt',
+  'rtf',
+  'epub',
+  'ppt',
+  'pptx',
+  'odp',
+  'txt',
+  'md',
+  'markdown',
 ]);
 const DOCUMENT_KINDS = new Set(['pdf', 'doc', 'docx', 'odt', 'rtf', 'epub', 'ppt', 'pptx', 'odp']);
 const SPREADSHEET_KINDS = new Set(['csv', 'xls', 'xlsx', 'ods']);
@@ -197,11 +217,17 @@ export function libraryTypeBucket(entry: LibraryEntry): Exclude<LibraryTypeFilte
   if (mime.startsWith('image/') || entry.kind === 'image') return 'image';
   if (mime.startsWith('audio/') || entry.kind === 'audio') return 'audio';
   if (mime.startsWith('video/') || entry.kind === 'video') return 'video';
-  if (SPREADSHEET_EXTENSIONS.has(extension) || SPREADSHEET_KINDS.has(entry.kind)) return 'spreadsheet';
+  if (SPREADSHEET_EXTENSIONS.has(extension) || SPREADSHEET_KINDS.has(entry.kind))
+    return 'spreadsheet';
   if (CODE_EXTENSIONS.has(extension) || entry.kind === 'code') return 'code';
-  if (DOCUMENT_KINDS.has(entry.kind) || DOCUMENT_EXTENSIONS.has(extension)
-    || entry.kind === 'text' || entry.kind === 'chart'
-    || mime === 'application/pdf') return 'document';
+  if (
+    DOCUMENT_KINDS.has(entry.kind) ||
+    DOCUMENT_EXTENSIONS.has(extension) ||
+    entry.kind === 'text' ||
+    entry.kind === 'chart' ||
+    mime === 'application/pdf'
+  )
+    return 'document';
   return 'other';
 }
 
@@ -224,13 +250,20 @@ export function libraryEntryIcon(entry: LibraryEntry): UiIcon {
   const extension = fileExtension(entry.name);
   if (/^(pptx?|odp)$/.test(extension) || entry.kind === 'pptx') return FilePresentationIcon;
   switch (libraryTypeBucket(entry)) {
-    case 'image': return FileImageIcon;
-    case 'video': return FileVideoIcon;
-    case 'audio': return FileAudioIcon;
-    case 'spreadsheet': return FileSpreadsheetIcon;
-    case 'code': return FileCodeIcon;
-    case 'document': return FileTextIcon;
-    default: return ARCHIVE_EXTENSIONS.has(extension) ? FileArchiveIcon : FileIcon;
+    case 'image':
+      return FileImageIcon;
+    case 'video':
+      return FileVideoIcon;
+    case 'audio':
+      return FileAudioIcon;
+    case 'spreadsheet':
+      return FileSpreadsheetIcon;
+    case 'code':
+      return FileCodeIcon;
+    case 'document':
+      return FileTextIcon;
+    default:
+      return ARCHIVE_EXTENSIONS.has(extension) ? FileArchiveIcon : FileIcon;
   }
 }
 

@@ -12,7 +12,12 @@ export class ApiError extends Error {
 }
 
 const csrfEndpoint = '/api/v2/auth/csrf-token';
-const legacyApiPaths = ['/api/mistakes', '/api/knowledge-boundary', '/api/web-search', '/api/fetch-batch'];
+const legacyApiPaths = [
+  '/api/mistakes',
+  '/api/knowledge-boundary',
+  '/api/web-search',
+  '/api/fetch-batch',
+];
 let csrfRequest: Promise<void> | undefined;
 
 function csrfToken() {
@@ -34,8 +39,11 @@ function initializeCsrf() {
 }
 
 async function readError(response: Response): Promise<ApiError> {
-  const body: { error?: string | { message?: string; code?: string }; message?: string; code?: string } =
-    await response.json().catch(() => ({}));
+  const body: {
+    error?: string | { message?: string; code?: string };
+    message?: string;
+    code?: string;
+  } = await response.json().catch(() => ({}));
   const detail = typeof body.error === 'object' ? body.error?.message : body.error;
   const code = typeof body.error === 'object' ? body.error?.code : body.code;
   return new ApiError(response.status, detail || body.message || response.statusText, code);
@@ -63,7 +71,8 @@ async function requestApi(path: string, init: RequestInit): Promise<Response> {
   let response = await request();
   if (response.status === 403 && mutating) {
     const error = await readError(response.clone());
-    if (error.code !== 'CSRF_TOKEN_MISMATCH' && error.code !== 'CSRF_TOKEN_PARTIAL') return response;
+    if (error.code !== 'CSRF_TOKEN_MISMATCH' && error.code !== 'CSRF_TOKEN_PARTIAL')
+      return response;
     await initializeCsrf();
     response = await request();
   }
@@ -92,8 +101,8 @@ export async function apiData<T>(response: Response): Promise<T> {
 /** Narrow compatibility boundary for endpoints not yet mounted at
  * `/api/v2`. Keep new app requests on the versioned API by default. */
 export async function apiLegacy<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const allowed = legacyApiPaths.some((prefix) =>
-    path === prefix || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}/`),
+  const allowed = legacyApiPaths.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}?`) || path.startsWith(`${prefix}/`),
   );
   if (!allowed) throw new Error('Unsupported legacy API path');
   const response = await requestApi(path, init);
