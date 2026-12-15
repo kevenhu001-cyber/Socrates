@@ -6051,7 +6051,7 @@
         "summary": "Mint a one-time WebView session hand-off URL",
         "security": [
           {
-            "bearerAuth": []
+            "mobileBearerAuth": []
           }
         ],
         "requestBody": {
@@ -9383,6 +9383,11 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "Socrates bearer credential (ma.* mobile access token, ak_* agent key, or at_* OAuth access token)"
+      },
+      "mobileBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "ma.* mobile access token only (agent keys and OAuth tokens are rejected)"
       }
     },
     "parameters": {
