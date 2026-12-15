@@ -45,8 +45,6 @@ export class WorkerSlot {
   busy: boolean;
   worker: Worker | null;
   ready: Promise<void> | null;
-  terminated: boolean;
-  failedBoots: number;
   customEntry?: WorkerEntry;
   _readyResolved: boolean;
   _readyReject: ((reason?: unknown) => void) | null;
@@ -61,8 +59,6 @@ export class WorkerSlot {
     this.busy = false;
     this.worker = null;
     this.ready = null;
-    this.terminated = false;
-    this.failedBoots = 0;
     this._readyResolved = false;
     this._readyReject = null;
     this._inflightReject = null;
@@ -73,18 +69,7 @@ export class WorkerSlot {
   spawn(): Promise<void> {
     if (this.worker && this.ready) return this.ready;
 
-    let entry: WorkerEntry;
-    if (this.customEntry) {
-      entry = this.customEntry;
-    } else {
-      try {
-        entry = resolveWorkerEntry();
-      } catch (err) {
-        this.failedBoots++;
-        return Promise.reject(err);
-      }
-    }
-
+    const entry = this.customEntry ?? resolveWorkerEntry();
     const w = new Worker(entry.file, {
       resourceLimits: {
         maxOldGenerationSizeMb: 512,
@@ -99,6 +84,7 @@ export class WorkerSlot {
     this.ready = new Promise<void>((resolve, reject) => {
       this._readyReject = reject;
       const onMessage = (msg: unknown) => {
+        if (this.worker !== w) return;
         if (msg && typeof msg === 'object' && 'type' in msg && msg.type === 'ready') {
           this._readyResolved = true;
           this._readyReject = null;
@@ -109,7 +95,7 @@ export class WorkerSlot {
       };
       w.on('message', onMessage);
       w.on('error', (err) => {
-        if (this._readyReject) {
+        if (this.worker === w && this._readyReject) {
           const r = this._readyReject;
           this._readyReject = null;
           r(err);
@@ -118,45 +104,34 @@ export class WorkerSlot {
     });
 
     w.on('exit', (code: number) => {
-      const isCurrentWorker = this.worker === w;
-      if (isCurrentWorker) {
-        this.worker = null;
-        this.ready = null;
-        this._readyResolved = false;
-        this.busy = false;
-        this.terminated = true;
-      }
+      // A timed-out worker may finish exiting after its replacement starts.
+      if (this.worker !== w) return;
+      this.worker = null;
+      this.ready = null;
+      this._readyResolved = false;
+      this.busy = false;
       if (this._readyReject) {
         const r = this._readyReject;
         this._readyReject = null;
         r(new Error(`file_parser_worker_exited_before_ready: code=${code}`));
       }
-      if (isCurrentWorker && this._inflightReject) {
+      if (this._inflightReject) {
         const r = this._inflightReject;
         this._inflightReject = null;
         r(new Error(`file_parser_worker_exited: code=${code}`));
       }
-      if (isCurrentWorker && this._releaseCurrent) {
+      if (this._releaseCurrent) {
         const r = this._releaseCurrent;
         this._releaseCurrent = null;
         r();
       }
-      if (code !== 0) this.failedBoots++;
     });
 
     return this.ready;
   }
 
   tryClaim(): boolean {
-    if (this.failedBoots > 3) return false;
-    if (this.busy) return false;
-    if (this.terminated) {
-      this.terminated = false;
-      this.failedBoots = 0;
-      this.spawn().catch(() => {});
-      return false;
-    }
-    if (!this.worker || !this._readyResolved) return false;
+    if (this.busy || !this.worker || !this._readyResolved) return false;
 
     this.busy = true;
     let resolveNextRelease!: () => void;
@@ -168,16 +143,11 @@ export class WorkerSlot {
   }
 
   async claim(): Promise<void> {
-    while (true) {
-      if (this.tryClaim()) return;
-      if (!this.worker && !this.terminated) {
-        try {
-          await this.spawn();
-        } catch {
-          // empty-catch: intentional — spawn failure falls through to the claim chain, which retries
-        }
-      }
-      await this._claimChain;
+    // Waiting on the already-resolved release promise during cold start
+    // starves the ready message (e.g. upload prewarm and an immediate read).
+    while (!this.tryClaim()) {
+      if (this.busy) await this._claimChain;
+      else await this.spawn();
     }
   }
 
@@ -242,9 +212,8 @@ export class WorkerSlot {
 
       timer = setTimeout(() => {
         if (settled) return;
-        settled = true;
+        cleanup();
         this.terminate();
-        this.release();
         reject(parseError('PARSE_TIMEOUT', `Extraction timed out after ${timeoutMs}ms`));
       }, timeoutMs);
       timer.unref?.();
@@ -255,7 +224,12 @@ export class WorkerSlot {
   }
 
   terminate() {
-    this.terminated = true;
+    if (this._readyReject || this._inflightReject) {
+      const error = parseError('PARSE_FAILED', 'file_parser_worker_stopped');
+      this._readyReject?.(error);
+      this._readyReject = null;
+      this._inflightReject?.(error);
+    }
     if (this.worker) {
       const old = this.worker;
       this.worker = null;

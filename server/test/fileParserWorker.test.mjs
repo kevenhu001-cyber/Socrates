@@ -30,6 +30,22 @@ test('fileParserWorker: extracts text in isolated worker thread', async () => {
   }
 });
 
+test('fileParserWorker: simultaneous reads can share a cold slot', async () => {
+  const pool = new FileParserPool(1);
+  try {
+    const results = await Promise.allSettled([
+      pool.extract('application/pdf', '/missing-1.pdf'),
+      pool.extract('application/pdf', '/missing-2.pdf'),
+    ]);
+    for (const read of results) {
+      assert.equal(read.status, 'rejected');
+      assert.equal(read.reason.code, 'ENOENT');
+    }
+  } finally {
+    await pool.stop();
+  }
+});
+
 test('fileParserWorker: handles parse errors gracefully from worker', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'socrates-worker-bad-'));
   const badFp = path.join(dir, 'corrupt.doc');
@@ -52,7 +68,9 @@ test('fileParserWorker: timeout terminates worker and throws PARSE_TIMEOUT', asy
     workerFile,
     `import { parentPort } from 'node:worker_threads';
 parentPort.postMessage({ type: 'ready' });
-parentPort.on('message', () => { /* ignore */ });`,
+parentPort.on('message', ({ id, filepath }) => {
+  if (filepath === '/ok.pdf') parentPort.postMessage({ id, ok: true, payload: { text: 'recovered' } });
+});`,
   );
 
   const pool = new FileParserPool(1);
@@ -63,6 +81,8 @@ parentPort.on('message', () => { /* ignore */ });`,
       slot.runOne('application/pdf', '/fake.pdf', 50),
       (err) => err.code === 'PARSE_TIMEOUT',
     );
+    const next = await slot.runOne('application/pdf', '/ok.pdf', 1000);
+    assert.equal(next.text, 'recovered');
   } finally {
     slot.terminate();
     await fs.rm(dir, { recursive: true, force: true });
