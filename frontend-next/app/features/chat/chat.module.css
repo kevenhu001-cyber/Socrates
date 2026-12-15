@@ -1212,8 +1212,50 @@
   .toolGlyphRunning {
     animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
   }
+  /* Per-tool running motions — the glyph acts out what the tool does. */
+  .toolAnimFlip {
+    animation: magnifier-flip var(--sc-motion-activity-scan) ease-in-out var(--sc-motion-activity-delay) infinite;
+  }
+  .toolAnimSpin {
+    animation: globe-spin var(--sc-motion-activity-spin) linear var(--sc-motion-activity-delay) infinite;
+  }
+  .toolAnimBlink {
+    animation: cursor-blink var(--sc-motion-activity-blink) steps(1, end) var(--sc-motion-activity-delay) infinite;
+  }
+  .toolAnimPage {
+    animation: page-turn var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
+  }
+  .toolAnimScan {
+    animation: telescope-scan var(--sc-motion-activity-scan) ease-in-out var(--sc-motion-activity-delay) infinite;
+  }
+  .toolAnimDraw {
+    animation: node-draw var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
+  }
 }
 @keyframes breathe { 50% { opacity: .65; } }
+/* the magnifier turns to look the other way, as if scanning the next result */
+@keyframes magnifier-flip {
+  0%, 100% { transform: scaleX(1) rotate(0deg); }
+  50% { transform: scaleX(-1) rotate(-10deg); }
+}
+@keyframes globe-spin { to { transform: rotate(1turn); } }
+/* a terminal cursor: hard on/off, no fade */
+@keyframes cursor-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .22; } }
+/* a page lifting and tilting as it turns */
+@keyframes page-turn {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-12deg) translateY(-1.5px); }
+}
+/* the research telescope sweeps left and right */
+@keyframes telescope-scan {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+/* a node graph growing toward the view */
+@keyframes node-draw {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(.8); opacity: .65; }
+}
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: var(--sc-font-size-ui); line-height: 1.6; overflow-wrap: anywhere; }
 .toolMark { flex: none; border-radius: 4px; background: white; }
 .surfacePreview { pointer-events: none; }

@@ -18,7 +18,7 @@ import {
   PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
   WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, ResearchIcon, type UiIcon,
 } from '../../ui/icons';
-import { formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import { clipText, formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
@@ -407,12 +407,28 @@ function toolVisualization({ nodes, isError, visualTool, toolRecords, toolCallId
   return visualizationOf(input);
 }
 
+/* Settled rows say what was done, not what was requested — "Ran code"
+ * and "已读取文件" read as the fact; the verb form stays for running rows. */
+const DONE_TITLES = {
+  code_interpreter: { en: 'Ran code', zh: '已运行代码' },
+  read_attachment: { en: 'Read file', zh: '已读取文件' },
+  save_memory: { en: 'Memory saved', zh: '已保存记忆' },
+  schedule_task: { en: 'Task scheduled', zh: '已设置定时任务' },
+  create_document: { en: 'Document drafted', zh: '已起草文档' },
+  image_search: { en: 'Image search', zh: '已搜索图片' },
+  get_ui_contract: { en: 'Component requirements loaded', zh: '已读取组件规范' },
+  web_fetch: { en: 'Read page', zh: '已阅读网页' },
+} as const;
+
 function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
   state: ActivityState;
   descriptiveName: { en: string; zh: string } | undefined;
   toolName: string;
   t: Translate;
 }>) {
+  if (state === 'done' && Object.hasOwn(DONE_TITLES, toolName)) {
+    return t(DONE_TITLES[toolName as keyof typeof DONE_TITLES]);
+  }
   if (toolName === 'update_knowledge_map') {
     if (state === 'error') return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
     if (state === 'stopped') return t({ en: 'Knowledge network update stopped', zh: '已停止更新知识网络' });
@@ -427,15 +443,20 @@ function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
   return toolLabel(toolName);
 }
 
-function glyphForTool(toolName: string, web: boolean, visualTool: boolean): UiIcon {
-  if (toolName === 'start_deep_research') return ResearchIcon;
-  if (web) return GlobeIcon;
-  if (visualTool) return DiagramIcon;
-  if (/code_interpreter|bash|terminal|shell|execute/.test(toolName)) return TerminalIcon;
-  if (/search|find/.test(toolName)) return SearchIcon;
-  if (/file|directory|attachment/.test(toolName)) return ProjectsIcon;
-  if (/read|library/.test(toolName)) return LibraryIcon;
-  return WrenchIcon;
+type ToolAnim = 'flip' | 'spin' | 'blink' | 'page' | 'scan' | 'draw' | 'breathe';
+
+/** Glyph + the running animation that reads as the tool's own motion
+ * (magnifier flips over while searching, terminal cursor blinks while
+ * code executes, the globe turns while a page downloads…). */
+function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon; anim: ToolAnim } {
+  if (toolName === 'start_deep_research') return { Glyph: ResearchIcon, anim: 'scan' };
+  if (web) return { Glyph: GlobeIcon, anim: 'spin' };
+  if (visualTool) return { Glyph: DiagramIcon, anim: 'draw' };
+  if (/code_interpreter|bash|terminal|shell|execute/.test(toolName)) return { Glyph: TerminalIcon, anim: 'blink' };
+  if (/search|find/.test(toolName)) return { Glyph: SearchIcon, anim: 'flip' };
+  if (/file|directory|attachment/.test(toolName)) return { Glyph: ProjectsIcon, anim: 'page' };
+  if (/read|library/.test(toolName)) return { Glyph: LibraryIcon, anim: 'page' };
+  return { Glyph: WrenchIcon, anim: 'breathe' };
 }
 
 function toolCaption(state: ActivityState, t: Translate) {
@@ -460,6 +481,25 @@ function elapsedLabel(ms: number | undefined, t: Translate) {
   if (!ms || ms < 1000) return '';
   const time = formatDurationMs(ms);
   return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
+}
+
+/** `12.4k` for compact char counts in a tool summary. */
+function compactChars(n: number) {
+  return n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
+/** schedule_task's result output is a JSON string {id,title,frequency,…}. */
+function scheduledTaskTarget(result: unknown) {
+  const output = result && typeof result === 'object' ? (result as { output?: unknown }).output : null;
+  if (typeof output !== 'string' || !output) return '';
+  try {
+    const parsed = JSON.parse(output) as { title?: unknown; frequency?: unknown };
+    const title = typeof parsed?.title === 'string' ? clipText(parsed.title, 32) : '';
+    const frequency = typeof parsed?.frequency === 'string' ? parsed.frequency : '';
+    return [title, frequency].filter(Boolean).join(' · ');
+  } catch {
+    return '';
+  }
 }
 
 // Adjacent requests may run concurrently. Show their wall-clock span, not a
@@ -531,7 +571,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
     : t({ en: 'Search finished', zh: '搜索完成' });
   return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title}
     status={!compactLive && state === 'done' ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t) : undefined}
-    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} anim="flip" />}
     detail={!stopped && <Trace>{searches.filter((search) => search.state !== 'stopped').map((search) =>
       <div key={search.id} className={styles.searchStep}>
         <TraceLine status={search.state === 'running' ? 'running' : undefined}>
@@ -584,7 +624,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
     : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
     : t({ en: 'Read pages', zh: '阅读网页' });
   return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
-    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} anim="spin" />}
     detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
 }
 
@@ -621,15 +661,17 @@ function ToolDrawing({ input, visualization, running }: Readonly<{
   </Suspense>;
 }
 
-function ToolSummaryIcon({ isError, running, markUrl, Glyph }: Readonly<{
+function ToolSummaryIcon({ isError, running, markUrl, Glyph, anim = 'breathe' }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
   markUrl?: string;
   Glyph: UiIcon;
+  anim?: ToolAnim;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
   if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
-  return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
+  const animClass = anim === 'breathe' ? styles.toolGlyphRunning : styles[`toolAnim${anim[0]!.toUpperCase()}${anim.slice(1)}` as keyof typeof styles];
+  return <Glyph size={18} className={running ? animClass : undefined} aria-hidden />;
 }
 
 function KnowledgeMapNote({ state }: Readonly<{ state: ActivityState }>) {
@@ -802,18 +844,40 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
       ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
       : t({ en: 'No matching tools', zh: '未找到匹配的工具' });
   } else if (spec && state === 'done') title = t({ en: 'Tool instructions loaded', zh: '已读取工具说明' });
-  else if (toolName === 'read_attachment' && state === 'done') title = t({ en: 'Read file', zh: '已读取文件' });
-  else if (imageSearch && state === 'done') title = t({ en: 'Image search', zh: '图片搜索' });
   const fileCount = execution?.artifacts.length ?? 0;
   let target = '';
   if (researchStart && typeof input?.query === 'string') {
     target = input.query.split('\n')[0]!.trim();
   } else if (toolName === 'read_attachment' && typeof record?.fileName === 'string') {
+    /* The record carries what actually happened: which file, whether the
+       call was a search or a page read, and how much text came back. */
     target = record.fileName;
+    if (state === 'done') {
+      const query = typeof record.searchQuery === 'string' ? record.searchQuery.trim() : '';
+      const hits = typeof record.searchHits === 'number' ? record.searchHits : 0;
+      const got = typeof record.returnedChars === 'number' ? record.returnedChars : 0;
+      const total = typeof record.totalChars === 'number' ? record.totalChars : 0;
+      if (query) {
+        target += t({
+          en: ` · "${clipText(query, 24)}" · ${hits} hit${hits === 1 ? '' : 's'}`,
+          zh: ` · “${clipText(query, 24)}” · ${hits} 处命中`,
+        });
+      } else if (total) {
+        target += t({
+          en: ` · ${compactChars(got)} of ${compactChars(total)} chars`,
+          zh: ` · ${compactChars(got)}/${compactChars(total)} 字`,
+        });
+      }
+    }
   } else if (spec && typeof input?.tool === 'string') {
     target = toolTitle({ state, descriptiveName: knownTool(input.tool), toolName: input.tool, t });
   } else if (executionTool) {
     if (fileCount) target = t({ en: `${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `${fileCount} 个文件` });
+    else if (running) target = toolInputPreview(toolName, input);
+  } else if (toolName === 'schedule_task' && state === 'done') {
+    target = scheduledTaskTarget(result);
+  } else if (imageSearch && state === 'done' && nodes?.length) {
+    target = t({ en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`, zh: `${nodes.length} 张图片` });
   } else if (!unknown && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
@@ -833,7 +897,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
     </Text>}
   </>;
   else if (matches?.length) detail = <ul className={activityStyles.matches}>{matches.map((name) => {
-    const Glyph = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
+    const { Glyph } = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
     return <li key={name}><Glyph size={16} aria-hidden />
       {toolTitle({ state, descriptiveName: knownTool(name), toolName: name, t })}
     </li>;
@@ -846,7 +910,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
     <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} target={target}
       status={caption || elapsedLabel(timing?.durationMs, t)}
       icon={<ToolSummaryIcon isError={state === 'error'} running={running} markUrl={toolMark(toolName)}
-        Glyph={glyphForTool(toolName, toolName === 'web_fetch', visualTool)} />}
+        {...glyphForTool(toolName, toolName === 'web_fetch', visualTool)} />}
       detail={detail} />
     {resultView}
   </>;
