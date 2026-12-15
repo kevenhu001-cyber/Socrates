@@ -34,7 +34,6 @@ import {
   FilePresentationIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
-  LibraryIcon,
   ListIcon,
   ListFilterIcon,
   MoreAppsIcon,

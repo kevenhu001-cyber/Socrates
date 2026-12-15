@@ -147,22 +147,24 @@ export function PersonalizationSettingsSection() {
         })}
       >
         <Stack gap="md">
-          <PreferenceRow
-            title={t({ en: 'Response tone', zh: '回答语气' })}
-            htmlFor="settings-tone"
-            description={t(selectedTone.description)}
-          >
-            <PreferenceSelect
-              id="settings-tone"
-              label={t({ en: 'Response tone', zh: '回答语气' })}
-              value={tone}
-              options={TONE_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(option.label),
-              }))}
-              onChange={changeTone}
-            />
-          </PreferenceRow>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
+            <PreferenceRow
+              title={t({ en: 'Response tone', zh: '回答语气' })}
+              htmlFor="settings-tone"
+              description={t(selectedTone.description)}
+            >
+              <PreferenceSelect
+                id="settings-tone"
+                label={t({ en: 'Response tone', zh: '回答语气' })}
+                value={tone}
+                options={TONE_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.label),
+                }))}
+                onChange={changeTone}
+              />
+            </PreferenceRow>
+          </div>
           {deviceNotice ? (
             <Text size="xs" c="orange">
               {deviceNotice}
@@ -192,7 +194,7 @@ export function PersonalizationSettingsSection() {
                 </label>
                 <Textarea
                   id="settings-response-instructions"
-                  variant="outline"
+                  variant="soft"
                   rows={3}
                   autoResize
                   maxRows={8}
@@ -211,7 +213,7 @@ export function PersonalizationSettingsSection() {
                 </label>
                 <Textarea
                   id="settings-about-instructions"
-                  variant="outline"
+                  variant="soft"
                   rows={3}
                   autoResize
                   maxRows={8}

@@ -553,6 +553,118 @@ test('directory skeletons use a smooth shimmer while loading', async ({ page }) 
   expect(errors).toEqual([]);
 });
 
+test('library first use keeps direct upload visible across phone and desktop', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto('/library');
+    const upload = page.getByRole('button', { name: 'Upload files' });
+    await expect(upload).toBeVisible();
+    const card = page.locator('[data-slot="library-first-use-card"]');
+    if (width === 390) {
+      await expect(card).toBeVisible();
+      const box = await card.boundingBox();
+      expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`library-first-use-${width}.png`), animations: 'disabled' });
+  }
+  const upload = page.getByRole('button', { name: 'Upload files' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  expect(chooser.isMultiple()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('learning diagnosis topic control stays usable across narrow and desktop widths', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/mistakes**', (route) => route.fulfill({ json: { items: [], total: 0 } }));
+  await page.route('**/api/knowledge-boundary**', (route) => route.fulfill({
+    json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+  }));
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto('/learning/knowledge');
+    const input = page.getByLabel('Topic');
+    const start = page.getByRole('button', { name: 'Start diagnosis' });
+    await expect(input).toBeVisible();
+    await expect(start).toBeVisible();
+    await input.fill('Limits');
+    await expect(start).toBeEnabled();
+    const startStyles = await start.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { backgroundColor: styles.backgroundColor, color: styles.color };
+    });
+    expect(startStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(startStyles.color).not.toBe(startStyles.backgroundColor);
+    const inputBox = await input.boundingBox();
+    const startBox = await start.boundingBox();
+    expect(inputBox!.width).toBeGreaterThan(width === 1440 ? 500 : 200);
+    if (width === 320) expect(startBox!.y).toBeGreaterThan(inputBox!.y + inputBox!.height - 1);
+    if (width === 1440) expect(startBox!.y).toBe(inputBox!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`learning-diagnosis-${width}.png`), animations: 'disabled' });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('mobile settings detail groups preferences into continuous cards', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings/general');
+  const group = page.locator('[data-settings-section="general"] [data-slot="settings-preference-group"]').first();
+  await expect(group).toBeVisible();
+  const groupStyles = await group.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return {
+      backgroundColor: styles.backgroundColor,
+      borderTopWidth: styles.borderTopWidth,
+      radius: Number.parseFloat(styles.borderTopLeftRadius),
+    };
+  });
+  expect(groupStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(groupStyles.borderTopWidth).toBe('0px');
+  expect(groupStyles.radius).toBeGreaterThanOrEqual(12);
+  const rows = group.locator(':scope > div');
+  await expect(rows).toHaveCount(2);
+  const groupBox = await group.boundingBox();
+  const rowBox = await rows.first().boundingBox();
+  expect(rowBox!.width).toBe(groupBox!.width);
+  const separator = await rows.nth(1).evaluate((element) => {
+    const rowStyles = getComputedStyle(element);
+    const lineStyles = getComputedStyle(element, '::before');
+    return {
+      rowBorderTopWidth: rowStyles.borderTopWidth,
+      lineBorderTopWidth: lineStyles.borderTopWidth,
+      lineLeft: Number.parseFloat(lineStyles.left),
+      lineRight: Number.parseFloat(lineStyles.right),
+    };
+  });
+  expect(separator.rowBorderTopWidth).toBe('0px');
+  expect(separator.lineBorderTopWidth).toBe('1px');
+  expect(separator.lineLeft).toBeGreaterThan(0);
+  expect(separator.lineRight).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('settings-general-mobile-grouped.png'), animations: 'disabled' });
+
+  await page.route('**/api/v2/account/usage', (route) => route.fulfill({ json: {
+    user: { cancelAtPeriodEnd: false, subscriptionEnd: null },
+    plan: { name: 'Pro', price: 0 },
+    usage: { sessionCount: 2, providerCount: 0, graphNodes: 0, beagleUsed: 0, beagleLimit: 0 },
+  } }));
+  await page.goto('/settings/account');
+  const usage = page.locator('[data-slot="settings-usage-group"]');
+  await expect(usage).toBeVisible();
+  const usageStyles = await usage.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return { backgroundColor: styles.backgroundColor, radius: Number.parseFloat(styles.borderTopLeftRadius) };
+  });
+  expect(usageStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(usageStyles.radius).toBeGreaterThanOrEqual(12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('settings-account-mobile-grouped.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
 test('incognito streams ephemeral requests without creating a session or durable turn binding', async ({
   page,
 }) => {

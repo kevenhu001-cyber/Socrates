@@ -68,7 +68,7 @@ export function GeneralSettingsSection() {
           onRetry={() => void account.refetch()}
           loadingLabel={t({ en: 'Loading account preferences', zh: '正在加载账户偏好' })}
         >
-          <div className={styles.preferenceGroup}>
+          <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
               title={colorLabel}
               htmlFor="settings-color-mode"
@@ -136,7 +136,7 @@ export function GeneralSettingsSection() {
           zh: '这些偏好只保存在当前浏览器。',
         })}
       >
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           <PreferenceRow title={themeStyleLabel} htmlFor="settings-theme-style">
             <PreferenceSelect
               id="settings-theme-style"
@@ -243,7 +243,7 @@ export function DisplaySettingsSection() {
         </div>
       </figure>
       <SettingsSection title={t({ en: 'Reading & layout', zh: '阅读与版式' })}>
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           <PreferenceRow
             title={sizeLabel}
             description={t({

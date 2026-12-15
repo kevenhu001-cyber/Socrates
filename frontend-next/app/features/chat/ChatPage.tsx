@@ -493,6 +493,7 @@ function ConversationBody({
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const [voiceHost, setVoiceHost] = useState<HTMLDivElement | null>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
@@ -1263,6 +1264,7 @@ function ConversationComposer({
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
+  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>

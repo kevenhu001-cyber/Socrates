@@ -1,4 +1,5 @@
 import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
 import {
   useEffect,
@@ -9,7 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -745,6 +746,7 @@ export function DictationButton({
   onSend,
 }: Readonly<{
   onSend?: (text: string) => void;
+  header?: HTMLDivElement | null;
   composer: RefObject<HTMLFormElement | null>;
 }>) {
   const t = useLanguage();
