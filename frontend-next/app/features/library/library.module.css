@@ -242,22 +242,8 @@
 .entries:not([data-selecting]) .check, .entries :is(.actions, .size) { opacity: 0; }
 .entries tr:is([data-selected], :hover, :focus-within, :has(button[aria-expanded='true'])) :is(.check, .actions, .size) { opacity: 1; }
 
-.scopeMenu.scopeMenu { padding: .375rem; max-inline-size: calc(100vw - 1.5rem); }
 .scopeMenu [data-current-scope] { background: var(--sc-active); }
-.entryMenu.entryMenu {
-  min-inline-size: min(11rem, calc(100vw - 2rem));
-  padding: .375rem;
-}
-:is(.entryMenu, .scopeMenu) :global(.mantine-Menu-item) {
-  min-block-size: 2.375rem;
-  padding-inline: .625rem;
-  border-radius: var(--sc-radius-row);
-}
-.entryMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: .625rem; }
-.entryMenu :global(.mantine-Menu-divider) { margin: .3125rem .25rem; }
-@media (pointer: coarse) {
-  :is(.entryMenu, .scopeMenu) :global(.mantine-Menu-item) { min-block-size: var(--sc-control-touch); }
-}
+.entryMenu.entryMenu { min-inline-size: min(11rem, calc(100dvw - 2 * var(--sc-view-gutter))); }
 .skeleton[data-view='grid'], .entries[data-view='grid'] tbody {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));

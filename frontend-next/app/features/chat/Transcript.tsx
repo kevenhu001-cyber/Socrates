@@ -11,6 +11,7 @@ import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
+import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
@@ -1192,7 +1193,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     {!assistant && <ActionBarPrimitive.Edit asChild>
       <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 } }}>
+    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}>
       <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
       <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
         {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Stack, Group } from '@mantine/core';
+import { Stack, Group, Menu } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useState } from 'react';
 import { IconButton } from '../app/ui/IconButton';
@@ -83,5 +83,21 @@ export const ResultHeading: Story = {
       </OutcomeHeading>
       <MarkdownDownload title="课程报告与复习计划" body="# 课程报告与复习计划" />
     </Group>
+  ),
+};
+
+export const ActionMenu: Story = {
+  render: () => (
+    <Menu width="target">
+      <Menu.Target>
+        <Button color="secondary" variant="soft">File actions</Button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <Menu.Item leftSection={<FileTextIcon />}>Open preview</Menu.Item>
+        <Menu.Item leftSection={<CopyIcon />}>Copy link</Menu.Item>
+        <Menu.Divider />
+        <Menu.Item color="red">Remove from library</Menu.Item>
+      </Menu.Dropdown>
+    </Menu>
   ),
 };
