@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { runChatStreamPipeline } from '../src/routes/chat/pipeline/runChatStreamPipeline.js';
 import { shutdownPubsub } from '../src/lib/pubsub.js';
+/* These tests count every fetch as an upstream pipeline hop; the generated
+   tool-row caption would add one non-streaming call per executed tool. */
+process.env.CHAT_TOOL_SUMMARY = '0';
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = originalFetch;
