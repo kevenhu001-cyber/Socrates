@@ -3947,7 +3947,16 @@
         ],
         "operationId": "replaceFileContent",
         "summary": "Replace a file's bytes in place, optionally renaming it",
-        "description": "Multipart save used by studio Office editors. The replacement goes\nthrough the same MIME verification, size limit, quota accounting and\nsha256 lifecycle as an upload; the file id remains stable.\n",
+        "description": "Multipart save used by studio Office editors. The replacement goes\nthrough the same MIME verification, size limit, quota accounting and\nsha256 lifecycle as an upload; the file id remains stable.\n\nBrowser cookie callers must send `X-CSRF-Token` with the same value as\nthe readable CSRF cookie. Mobile bearer credentials do not use the\nbrowser CSRF pair.\n",
+        "security": [
+          {
+            "cookieAuth": [],
+            "csrfHeader": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3989,11 +3998,31 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "description": "CSRF cookie/header pair missing or mismatched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
           "413": {
             "description": "File too large or storage quota exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Upload rate limit exceeded",
             "content": {
               "application/json": {
                 "schema": {
@@ -4188,14 +4217,7 @@
                 "properties": {
                   "type": {
                     "type": "string",
-                    "enum": [
-                      "html",
-                      "react",
-                      "svg",
-                      "mermaid",
-                      "code",
-                      "markdown"
-                    ]
+                    "description": "Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing."
                   },
                   "title": {
                     "type": "string",
@@ -6029,7 +6051,7 @@
         "summary": "Mint a one-time WebView session hand-off URL",
         "security": [
           {
-            "bearerAuth": []
+            "mobileBearerAuth": []
           }
         ],
         "requestBody": {
@@ -9354,12 +9376,18 @@
       "csrfHeader": {
         "type": "apiKey",
         "in": "header",
-        "name": "X-CSRF-Token"
+        "name": "X-CSRF-Token",
+        "description": "Must match the readable CSRF cookie (`csrf` or `__Host-socrates-csrf`) on cookie-authenticated writes."
       },
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "Socrates mobile access token (ma.<pair>.<secret>)"
+        "bearerFormat": "Socrates bearer credential (ma.* mobile access token, ak_* agent key, or at_* OAuth access token)"
+      },
+      "mobileBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "ma.* mobile access token only (agent keys and OAuth tokens are rejected)"
       }
     },
     "parameters": {
@@ -10835,24 +10863,42 @@
               "video",
               "audio",
               "pdf",
+              "docx",
+              "xlsx",
+              "pptx",
+              "doc",
+              "xls",
+              "ppt",
+              "epub",
+              "rtf",
+              "odt",
+              "ods",
+              "odp",
               "text",
               "code",
               "csv",
+              "chart",
               "other"
             ]
           },
           "width": {
-            "type": "integer",
-            "nullable": true,
+            "type": [
+              "integer",
+              "null"
+            ],
             "description": "For images / video"
           },
           "height": {
-            "type": "integer",
-            "nullable": true
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "pages": {
-            "type": "integer",
-            "nullable": true,
+            "type": [
+              "integer",
+              "null"
+            ],
             "description": "For PDFs"
           },
           "sha256": {
@@ -10863,9 +10909,11 @@
             "format": "date-time"
           },
           "thumbnailUrl": {
-            "type": "string",
-            "format": "uri",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
           },
           "url": {
             "type": "string",
@@ -10925,14 +10973,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "html",
-              "react",
-              "svg",
-              "mermaid",
-              "code",
-              "markdown"
-            ]
+            "description": "Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing."
           },
           "title": {
             "type": "string"
@@ -10941,23 +10982,31 @@
             "type": "string"
           },
           "language": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sessionId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "messageId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
           },
           "visibility": {
             "type": "string",
@@ -10968,8 +11017,10 @@
             ]
           },
           "shareToken": {
-            "type": "string",
-            "nullable": true
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
             "type": "integer"
