@@ -777,7 +777,18 @@ function FigureDataSection({ data }: Readonly<{ data: FigureData }>) {
   </div>;
 }
 
-export default function Visualization({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Readonly<Props>) {
+// Incomplete tool arguments may only paint through the inert SVG renderer.
+// Committed nodes and historical documents share the validated card path.
+export default function Visualization({ streaming, ...props }: Readonly<Props & { streaming?: boolean }>) {
+  if (streaming) {
+    const source = props.payload.source;
+    if (props.template !== 'svg_illustration' || typeof source !== 'string') return null;
+    return <LiveFigure source={source} streaming />;
+  }
+  return <VisualizationCard {...props} />;
+}
+
+function VisualizationCard({ template, title, payload, caption, accessibilitySummary, showTitle, chartHeight }: Readonly<Props>) {
   const t = useLanguage();
   const workspace = useContext(InteractiveDialogContext);
   const stage = useRef<HTMLDivElement>(null);
@@ -835,7 +846,7 @@ export default function Visualization({ template, title, payload, caption, acces
   if (spec.template === 'svg_illustration' && isStaticDrawing(source)
     && standaloneSvgSource(source) && extensionIsSafe(source, false)) {
     return <Suspense fallback={engineFallback}>
-      <LiveFigure source={source} title={name} description={spec.accessibilitySummary} caption={captionContent} />
+      <LiveFigure source={source} title={name} description={accessibilitySummary?.trim() || name} caption={captionContent} />
     </Suspense>;
   }
   const table = showData && data ? <FigureDataSection data={data} /> : null;

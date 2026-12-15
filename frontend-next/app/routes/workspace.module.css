@@ -98,7 +98,7 @@ html[data-show-grid='true'] .main {
   height: 100dvh;
   border: 0;
   border-inline-end: 1px solid var(--sc-sidebar-line);
-  /* Width is driven by the AppShell navbar prop (260px / 52px collapsed);
+  /* Width is driven by the AppShell navbar prop (fluid / 52px collapsed);
      animate the step so collapsing reads as the panel gliding shut. */
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
@@ -652,6 +652,7 @@ html[data-show-grid='true'] .main {
 .paletteResult[aria-selected='true'] { background: var(--sc-nav-active); }
 
 /* A portalled menu moves focus off its row; keep its origin visible. */
+.newChat[aria-current='page'],
 .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
 .recentLink[aria-current='page'],
 .accountTrigger[aria-expanded='true'] {
@@ -1061,4 +1062,28 @@ html[data-show-grid='true'] .main {
   padding-inline: var(--sc-space-4);
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+@media (min-width: 48em) {
+  .rail .nav:not([data-collapsed]) {
+    --sc-nav-text: color-mix(in srgb, var(--sc-text) 84%, var(--sc-sidebar));
+    --sc-nav-active: color-mix(in srgb, var(--sc-text) 10%, transparent);
+  }
+  .rail .brand { font-size: var(--sc-font-size-xl); letter-spacing: -.035em; }
+  .rail .navHeader { height: 56px; }
+  .rail .navHeaderActions { gap: 6px; }
+  .rail .navHeaderActions svg { width: 20px; height: 20px; }
+  .rail .navRows :is(.navLink, .newChat), .rail .recentLink {
+    font-size: var(--sc-font-size-ui);
+    min-height: 38px;
+    border-radius: var(--sc-radius-control);
+  }
+  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
+    height: 34px;
+    min-height: 34px;
+    gap: 8px;
+  }
+  .rail .navRows svg { width: 19px; height: 19px; color: inherit; }
+  .rail .navScroll { padding-block-start: clamp(14px, 3vh, 32px); }
+  .rail .sectionLabel { font-size: var(--sc-font-size-md); }
 }

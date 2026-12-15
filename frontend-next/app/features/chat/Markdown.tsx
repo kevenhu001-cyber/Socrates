@@ -21,7 +21,6 @@ import { PendingFigure } from './PendingFigure';
 import OpenUiView from './surface/openui/OpenUiView';
 import { isFileReference, TranscriptFileLink, TranscriptImage } from './ExecutionArtifacts';
 
-const LiveFigure = lazy(() => import('./LiveFigure'));
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
 
@@ -47,12 +46,12 @@ function useKatexPlugins(active: boolean) {
 
 /** Fences that render as their own card own their chrome: a code header strip
  *  above the card would repeat the same language label twice. */
-const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'svg', 'mermaid', 'pendingfigure']);
+const CARD_LANGUAGES = new Set(['plot', 'html', 'viz', 'mermaid', 'pendingfigure']);
 
 /* Assistant fences in the legacy socrates-ui/sui dialects render through the
    same committed Surface renderer as tool outputs; every other message keeps
    the plain highlighted source. */
-const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui']);
+const SURFACE_LANGUAGES = new Set(['socrates-ui', 'sui', 'openui', 'svg']);
 
 function CodeHeader({ language, code }: Readonly<{ language?: string; code: string }>) {
   const assistant = useAuiState((state) => state.message.role === 'assistant');
@@ -78,7 +77,12 @@ function SurfaceSyntax(props: Readonly<SyntaxHighlighterProps>) {
     {t({ en: 'Preparing interactive result…', zh: '正在准备交互结果…' })}
   </output>;
   if (streaming) return pending;
-  return <Suspense fallback={pending}><Surface source={props.code} tools={tools} /></Suspense>;
+  // Older assistant messages used SVG fences. Replay them as one Intelligent UI node.
+  const source = props.language === 'svg' ? JSON.stringify({ version: 1, nodes: [{
+    id: 'illustration', type: 'visualization', template: 'svg_illustration',
+    title: t({ en: 'Diagram', zh: '示意图' }), payload: { source: props.code },
+  }] }) : props.code;
+  return <Suspense fallback={pending}><Surface source={source} tools={tools} /></Suspense>;
 }
 
 function MarkdownTable({ children }: Readonly<ComponentPropsWithoutRef<'table'>>) {
@@ -129,13 +133,10 @@ const deferIncompleteFigures: Plugin<[], Root> = () => (tree, file) => {
   visit(tree);
 };
 
-/* Show a growing SVG until the complete document can run in its sandbox. */
 function vizSyntax(language: string) {
   return function FigureFence({ code }: { code: string }) {
-    const pending = useAuiState(state => language === 'svg' && state.part.status.type === 'running'
-      && !/<\/svg>\s*$/i.test(code));
     return <Suspense fallback={<PendingFigure />}>
-      {language === 'svg' && pending ? <LiveFigure source={code} streaming /> : <VizCard language={language} source={code} />}
+      <VizCard language={language} source={code} />
     </Suspense>;
   };
 }
@@ -146,7 +147,7 @@ const componentsByLanguage = {
   plot: { SyntaxHighlighter: vizSyntax('plot') },
   html: { SyntaxHighlighter: vizSyntax('html') },
   viz: { SyntaxHighlighter: vizSyntax('viz') },
-  svg: { SyntaxHighlighter: vizSyntax('svg') },
+  svg: { SyntaxHighlighter: SurfaceSyntax },
   'socrates-ui': { SyntaxHighlighter: SurfaceSyntax },
   sui: { SyntaxHighlighter: SurfaceSyntax },
   openui: { SyntaxHighlighter: SurfaceSyntax },

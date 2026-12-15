@@ -13,7 +13,7 @@ import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
 
 /**
- * Sandboxed visual cards for ```plot / ```html / ```viz / ```svg fences.
+ * Sandboxed visual cards for ```plot / ```html / ```viz fences.
  *
  * Ported from the legacy renderer (`frontend/src/render/vizStubs.ts`): the
  * fence body never runs in the app document. It is wrapped in its own
@@ -212,28 +212,24 @@ function plotDocument(spec: string, dark: boolean): string {
 }
 
 /** All document labels share the math bridge, including embedded SVG. */
-function markupDocument(source: string, language: string, dark: boolean): string {
-  const shell = language === 'svg'
-    ? '<div style="display:flex;align-items:center;justify-content:center;min-height:120px;padding:8px">' + source + '</div>'
-    : source;
+function markupDocument(source: string, dark: boolean): string {
   return `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">`
     + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">`
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
     + `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>`
-    + `<body><div class="viz-host">${shell}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`;
+    + `<body><div class="viz-host">${source}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`;
 }
 
 export function vizDocument(language: string, source: string, dark: boolean): string {
-  return language === 'plot' ? plotDocument(source, dark) : markupDocument(source, language, dark);
+  return language === 'plot' ? plotDocument(source, dark) : markupDocument(source, dark);
 }
 
-export const VIZ_LANGUAGES = ['plot', 'html', 'viz', 'svg', 'mermaid'] as const;
+export const VIZ_LANGUAGES = ['plot', 'html', 'viz', 'mermaid'] as const;
 
 const LABELS: Record<string, { en: string; zh: string }> = {
   plot: { en: 'Function plot', zh: '函数图像' },
   html: { en: 'Visualization', zh: '可视化' },
   viz: { en: 'Visualization', zh: '可视化' },
-  svg: { en: 'Vector graphic', zh: '矢量图' },
   mermaid: { en: 'Mermaid diagram', zh: 'Mermaid 图表' },
 };
 

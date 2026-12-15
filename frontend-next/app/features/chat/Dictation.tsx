@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { toast } from '../../ui/toast';
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, VoiceIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -89,6 +89,7 @@ interface Session {
   base: string;
   final: string;
   error: string;
+  onSend?: (text: string) => void;
   discard: boolean;
   finished: boolean;
   stopRequested: boolean;
@@ -156,6 +157,7 @@ interface RecorderSession {
   mimeType: string;
   base: string;
   error: string;
+  onSend?: (text: string) => void;
   discard: boolean;
   finished: boolean;
   stopRequested: boolean;
@@ -222,6 +224,9 @@ function finishSession(session: Session, sessionRef: RefObject<Session | null>, 
   if (sessionRef.current === session) sessionRef.current = null;
   setPhase('idle');
   void notifyError(session, copy, setDenied);
+  if (!session.discard && !session.error && session.final.trim()) {
+    session.onSend?.((session.base + session.final).trim());
+  }
 }
 
 function transcriptParts(event: SpeechEventLike) {
@@ -416,7 +421,9 @@ async function submitRecording(session: RecorderSession, actions: RecorderAction
     serverSttState = 'unavailable';
     toast({ message: copy.serverUnavailable, tone: 'error' });
   } else if (result.text) {
-    setComposerText(composer.current, `${session.base}${result.text}`.trim());
+    const text = (session.base + result.text).trim();
+    if (session.onSend) session.onSend(text);
+    else setComposerText(composer.current, text);
   } else {
     toast({ message: copy.transcribeFailed, tone: 'error' });
   }
@@ -571,17 +578,12 @@ function controlLabel({ unavailable, denied, processing, recording, copy, t }: R
   return t({ en: 'Dictate', zh: '语音输入' });
 }
 
-/* Live input-level waveform drawn on canvas: the MediaStream feeds an
-   AnalyserNode and the bars follow the low-frequency energy voice lives in.
-   Without a stream (browser-engine fallback) the bars idle on a gentle
-   synthetic wave so the affordance never looks dead. */
 function VoiceWaveform({ stream, processing }: Readonly<{ stream: MediaStream | null; processing: boolean }>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx2d = canvas?.getContext('2d');
     if (!canvas || !ctx2d) return undefined;
-    let raf = 0;
     let audioCtx: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
     let bins: Uint8Array | null = null;
@@ -593,69 +595,55 @@ function VoiceWaveform({ stream, processing }: Readonly<{ stream: MediaStream | 
         if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {});
         const source = audioCtx.createMediaStreamSource(stream);
         analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        analyser.smoothingTimeConstant = 0.5;
+        analyser.fftSize = 2048;
         source.connect(analyser);
-        bins = new Uint8Array(analyser.frequencyBinCount);
-      } catch { /* fall through to the synthetic wave */ }
+        bins = new Uint8Array(analyser.fftSize);
+      } catch { /* Keep the quiet baseline when audio samples are unavailable. */ }
     }
-    const draw = (time: number) => {
-      raf = requestAnimationFrame(draw);
+    // Each dot represents one interval of microphone history, newest on the right.
+    const history: number[] = [];
+    const draw = () => {
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      if (!width || !height) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const cssWidth = canvas.clientWidth;
-      const cssHeight = canvas.clientHeight;
-      if (!cssWidth || !cssHeight) return;
-      if (canvas.width !== cssWidth * dpr || canvas.height !== cssHeight * dpr) {
-        canvas.width = cssWidth * dpr;
-        canvas.height = cssHeight * dpr;
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
       }
-      ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, width, height);
       ctx2d.fillStyle = getComputedStyle(canvas).color;
-      const gap = 3 * dpr;
-      const barWidth = 2.5 * dpr;
-      const count = Math.max(8, Math.floor((cssWidth * dpr + gap) / (barWidth + gap)));
-      const totalWidth = count * barWidth + (count - 1) * gap;
-      const startX = (canvas.width - totalWidth) / 2;
-      const midY = canvas.height / 2;
-      const maxBar = canvas.height * 0.86;
-      if (analyser && bins) {
-        analyser.getByteFrequencyData(bins);
-      }
-      for (let i = 0; i < count; i += 1) {
-        let level: number;
-        if (analyser && bins) {
-          /* Voice energy concentrates in the first ~40 of 128 bins; sample
-             them centered so the silhouette peaks mid-bar like a voiceprint. */
-          const position = i / (count - 1);
-          const bin = 2 + Math.floor(position * 38);
-          level = Math.min(1, (bins[bin] / 255) * 1.7) ** 1.2;
-        } else {
-          /* Synthetic idle: two beating sines per bar, calm while the clip
-             is being transcribed, livelier while recording. */
-          const speed = processing ? 0.0016 : 0.0032;
-          const envelope = Math.sin((i / count) * Math.PI);
-          const wave = Math.sin(time * speed + i * 0.55) * 0.5 + Math.sin(time * speed * 1.7 + i * 0.23) * 0.5;
-          level = (0.14 + 0.2 * Math.abs(wave)) * envelope;
-        }
-        const barHeight = Math.max(2 * dpr, level * maxBar);
-        const x = startX + i * (barWidth + gap);
-        const y = midY - barHeight / 2;
-        const radius = Math.min(barWidth / 2, barHeight / 2);
+      const count = Math.floor(width / 5);
+      for (let i = 0; i < count; i++) {
+        const h = 2 + (history.at(-1 - i) ?? 0) * (height - 2);
         ctx2d.beginPath();
-        ctx2d.roundRect(x, y, barWidth, barHeight, radius);
+        ctx2d.roundRect(width - 4 - i * 5, (height - h) / 2, 2, h, 1);
         ctx2d.fill();
       }
     };
-    raf = requestAnimationFrame(draw);
+    const resize = new ResizeObserver(draw);
+    resize.observe(canvas);
+    const timer = analyser && bins ? window.setInterval(() => {
+      let energy = 0;
+      analyser.getByteTimeDomainData(bins);
+      for (const sample of bins) energy += ((sample - 128) / 128) ** 2;
+      const rms = Math.sqrt(energy / bins.length);
+      history.push(Math.min(1, Math.max(0, rms - 0.008) * 7));
+      if (history.length > canvas.clientWidth / 5) history.shift();
+      draw();
+    }, 45) : undefined;
     return () => {
-      cancelAnimationFrame(raf);
+      resize.disconnect();
+      window.clearInterval(timer);
       if (audioCtx) void audioCtx.close().catch(() => {});
     };
   }, [stream, processing]);
   return <canvas ref={canvasRef} className={styles.voiceCanvas} aria-hidden />;
 }
 
-export function DictationButton({ header, composer }: Readonly<{
+export function DictationButton({ header, composer, onSend }: Readonly<{
+  onSend?: (text: string) => void;
   header?: HTMLDivElement | null;
   composer: RefObject<HTMLFormElement | null>;
 }>) {
@@ -688,6 +676,7 @@ export function DictationButton({ header, composer }: Readonly<{
   useEffect(() => () => {
     const session = sessionRef.current;
     if (session?.stopFallbackId) clearTimeout(session.stopFallbackId);
+    if (session) session.discard = true;
     session?.recognition?.abort();
     const recorderSession = recorderRef.current;
     if (recorderSession) {
@@ -756,6 +745,12 @@ export function DictationButton({ header, composer }: Readonly<{
       stopDictation(sessionRef, setPhase, finish);
     }
   };
+  const send = () => {
+    const session = recorderRef.current ?? sessionRef.current;
+    if (!session || session.finished || session.discard) return;
+    session.onSend = onSend;
+    stop();
+  };
   const cancel = () => {
     if (recorderRef.current) cancelRecording(recorderRef, composer, setPhase);
     else cancelDictation(sessionRef, composer, finish);
@@ -771,6 +766,8 @@ export function DictationButton({ header, composer }: Readonly<{
   const processing = phase === 'processing';
   const review = phase === 'review';
   const confirm = t({ en: 'Transcribe recording', zh: '转写录音' });
+  const stopLabel = review ? confirm : t({ en: 'Stop and transcribe', zh: '停止并转写' });
+  const sendLabel = t({ en: 'Transcribe and send', zh: '转写并发送' });
   const label = review ? confirm : controlLabel({ unavailable, denied, processing, recording, copy, t });
   let glyph = <MicIcon />;
   if (processing) glyph = <XmarkIcon />;
@@ -803,13 +800,16 @@ export function DictationButton({ header, composer }: Readonly<{
       </span> : <VoiceWaveform stream={liveStream} processing={processing} />}
       {processing
         ? <span className={styles.voiceBarPending} aria-hidden><Spinner size={18} /></span>
-        : <Button type="button" color="primary" size="md" iconSize="sm" uniform pill
-            className={styles.voiceBarConfirm}
-            aria-label={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
-            title={review ? confirm : t({ en: 'Finish voice input', zh: '完成语音输入' })}
-            onClick={stop}>
-            <CheckIcon />
+        : <>
+          <Button type="button" variant="ghost" color="secondary" size="md" uniform pill
+            className={styles.voiceBarButton} aria-label={stopLabel} title={stopLabel} onClick={stop}>
+            {review ? <CheckIcon /> : <StopIcon />}
+          </Button>
+          {onSend && <Button type="button" color="primary" size="md" uniform pill
+            className={styles.voiceBarConfirm} aria-label={sendLabel} title={sendLabel} onClick={send}>
+            <ArrowUpIcon />
           </Button>}
+        </>}
     </div>}
     {/* Unavailable states stay clickable: the toast explains what is wrong,
         which a disabled control never can. */}

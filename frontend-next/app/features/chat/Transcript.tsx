@@ -5,7 +5,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import { Anchor, Group, Menu, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
@@ -28,7 +28,6 @@ import { useLanguage, usePreferences } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
-import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
@@ -61,7 +60,6 @@ function TurnActionButton({ 'aria-label': label, ...props }: Omit<ButtonProps, k
   </ActionHint>;
 }
 
-const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const WritingCard = lazy(() => import('./WritingCard'));
@@ -688,20 +686,6 @@ function StreamingToolPreview({ nodes, toolRecords }: Readonly<{ nodes: unknown[
   </div>;
 }
 
-function ToolDrawing({ input, visualization, running }: Readonly<{
-  input: Record<string, JsonValue> | undefined;
-  visualization: VisualizationData | null;
-  running: boolean;
-}>) {
-  const pending = <PendingFigure exercise={input?.exercise === true} />;
-  const drawing = visualization?.payload.source ?? input?.drawing;
-  if (typeof drawing !== 'string' || !drawing) return pending;
-  return <Suspense fallback={pending}>
-    <LiveFigure source={drawing} streaming={running} title={visualization?.title}
-      description={visualization?.accessibilitySummary} caption={visualization?.caption} />
-  </Suspense>;
-}
-
 function ToolSummaryIcon({ isError, running, markUrl, Glyph }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
@@ -787,13 +771,6 @@ function ToolDetails({ args, argsText, input, result, execution, state, knowledg
   </Suspense>;
 }
 
-type VisualizationData = NonNullable<ReturnType<typeof visualizationOf>>;
-
-function staticSvgVisualization(visualization: VisualizationData | null, stopped: boolean): VisualizationData | null {
-  if (stopped || visualization?.template !== 'svg_illustration') return null;
-  return isStaticDrawing(visualization.payload.source) ? visualization : null;
-}
-
 function rejectionNote(record: Record<string, JsonValue> | undefined, t: Translate) {
   const code = record?.errorCode || record?.error;
   switch (code) {
@@ -840,7 +817,11 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const imageSearch = toolName === 'image_search';
   const visualTool = imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
-  const state = toolState(committedSurface ? null : result, isError, timing, status);
+  // In older completed turns the visualization arguments were the entire
+  // result. Do not treat a missing return value as an interrupted drawing.
+  const legacyFigure = toolName === 'render_visualization' && status?.type === 'complete'
+    && result === undefined && visualizationOf(input);
+  const state = toolState(committedSurface || legacyFigure ? null : result, isError, timing, status);
   const running = state === 'running';
   const researchStart = toolName === 'start_deep_research';
   useEffect(() => {
@@ -852,7 +833,6 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const interrupted = state === 'error' || state === 'stopped' || state === 'unreturned';
   const visualization = toolVisualization({ nodes, isError: interrupted, visualTool, toolRecords, toolCallId, toolName, input });
   const site = ownsConversation && toolName === 'create_site' && state === 'done' ? siteArtifact(result) : null;
-  const drawing = staticSvgVisualization(visualization, interrupted);
 
   // Tool status participates in history; usable results never do. Keep the
   // streaming and committed result on the original Markdown block boundary.
@@ -862,8 +842,11 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   } else if (site) resultView = <SiteResult site={site} />;
   else if (streamingSurface && running && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  } else if (drawing || (running && visualTool && typeof input?.drawing === 'string')) {
-    resultView = <ToolDrawing input={input} visualization={drawing} running={running} />;
+  } else if (running && visualTool && typeof input?.drawing === 'string') {
+    const pending = <PendingFigure exercise={input.exercise === true} />;
+    resultView = input.drawing ? <Suspense fallback={pending}>
+      <Visualization template="svg_illustration" title="" payload={{ source: input.drawing }} streaming />
+    </Suspense> : pending;
   } else if (visualTool && !interrupted && (visualization || nodes?.length)) {
     resultView = <div className={styles.inlineResult}>
       <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
@@ -1039,6 +1022,13 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
 const TouchActions = createContext(false);
 const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
 
+// The edit composer replaces the whole message, including its focus target.
+type EditOrigin = { id: string; top: number; fromMenu: boolean };
+const EditOriginContext = createContext<{
+  origin: RefObject<EditOrigin | null>;
+  viewport?: RefObject<HTMLDivElement | null>;
+} | null>(null);
+
 function MessageActions({ text, variant, switchVariant }: Readonly<{
   text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
 }>) {
@@ -1074,6 +1064,11 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const history = !assistant && touch && !latest;
   const hasMenu = assistant ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
     : touch || Boolean(actions?.branch || actions?.remove);
+  const editOrigin = useContext(EditOriginContext);
+  const rememberEdit = (fromMenu: boolean) => {
+    const viewport = editOrigin?.viewport?.current;
+    if (editOrigin && viewport) editOrigin.origin.current = { id, top: viewport.scrollTop, fromMenu };
+  };
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
   const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
@@ -1091,6 +1086,29 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
   const bar = { className: styles.bottom, 'data-turn-actions': true, 'data-slot': 'message-footer' };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
+  const moreMenu = hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}>
+      <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
+      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
+        {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
+        {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
+        {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item onClickCapture={() => rememberEdit(true)} leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
+        {canRegenerate && <ActionBarPrimitive.Reload asChild>
+          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
+        </ActionBarPrimitive.Reload>}
+        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
+          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
+
+        {hasRevisionActions && actions?.branch && <Menu.Divider />}
+        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
+          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
+        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
+          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
+        {actions?.remove && <>
+          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
+          <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
+        </>}
+      </Menu.Dropdown>
+    </Menu>;
   return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined} data-feedback-error={rating.failed || undefined}>
     {assistant && variant && <div className={styles.versionGroup} role="group" data-slot="message-branch"
       aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
@@ -1102,6 +1120,7 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
         <ChevronRightIcon size={16} data-no-autosize />
       </TurnActionButton>
     </div>}
+    {!assistant && moreMenu}
     {text && <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</TurnActionButton>}
     {text && <output><VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden></output>}
     {!assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
@@ -1120,32 +1139,10 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
       <ShareIcon size={16} data-no-autosize />
     </TurnActionButton>}
     {!assistant && <ActionBarPrimitive.Edit asChild>
-      <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
+      <TurnActionButton aria-label={edit} data-edit-trigger onClickCapture={() => rememberEdit(false)}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
     </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}>
-      <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
-      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
-        {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
-        {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
-        {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
-        {canRegenerate && <ActionBarPrimitive.Reload asChild>
-          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
-        </ActionBarPrimitive.Reload>}
-        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
-          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
-
-        {hasRevisionActions && actions?.branch && <Menu.Divider />}
-        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
-          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
-        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
-          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
-        {actions?.remove && <>
-          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
-          <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
-        </>}
-      </Menu.Dropdown>
-    </Menu>}
-    {!touch && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
+    {assistant && moreMenu}
+    {!touch && (assistant || !hasMenu) && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
     {rating.failed && <span role="alert" className={styles.feedbackError}>
       {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}
     </span>}
@@ -1154,13 +1151,44 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
 
 function EditMessage() {
   const t = useLanguage();
-  return <ComposerPrimitive.Root className={styles.edit}>
-    <ComposerPrimitive.Input asChild>
-      <Textarea autosize minRows={2} aria-label={t({ en: 'Edit message', zh: '编辑消息' })} />
-    </ComposerPrimitive.Input>
-    <Group justify="flex-end" mt="xs">
-      <ComposerPrimitive.Cancel asChild><Button color="secondary" variant="ghost" size="sm" pill>{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
-      <ComposerPrimitive.Send asChild><Button color="primary" size="sm" pill>{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
+  const editor = useRef<HTMLFormElement>(null);
+  const editOrigin = useContext(EditOriginContext);
+  const restoreOnCancel = () => {
+    const viewport = editOrigin?.viewport?.current;
+    const saved = editOrigin?.origin.current;
+    if (!viewport || !saved) return;
+    editOrigin.origin.current = null;
+    requestAnimationFrame(() => {
+      if (!viewport.isConnected) return;
+      const message = viewport.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(saved.id)}"]`);
+      const target = message?.querySelector<HTMLElement>(saved.fromMenu ? '[data-slot="message-content"]' : '[data-edit-trigger]');
+      target?.focus({ preventScroll: true });
+      viewport.scrollTop = saved.top;
+    });
+  };
+  useEffect(() => {
+    const form = editor.current;
+    if (!form) return;
+    const observer = new ResizeObserver(() => {
+      if (form.contains(document.activeElement)) form.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, []);
+  return <ComposerPrimitive.Root ref={editor} className={styles.edit} onKeyDownCapture={(event) => {
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) restoreOnCancel();
+  }}>
+    <ComposerPrimitive.Input autoFocus minRows={1} maxRows={12} className={styles.editInput}
+      aria-label={t({ en: 'Edit message', zh: '编辑消息' })} />
+    <Group justify="flex-end" gap={6}>
+      <ComposerPrimitive.Cancel asChild>
+        <Button onClickCapture={restoreOnCancel} color="secondary" variant="outline" size="lg" pill>{t({ en: 'Cancel', zh: '取消' })}</Button>
+      </ComposerPrimitive.Cancel>
+      <ComposerPrimitive.Send asChild>
+        <Button color="primary" size="lg" pill title={t({ en: 'Send in new branch', zh: '发送到新分支' })}>
+          {t({ en: 'Send', zh: '发送' })}
+        </Button>
+      </ComposerPrimitive.Send>
     </Group>
   </ComposerPrimitive.Root>;
 }
@@ -1441,6 +1469,8 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const count = useAuiState((state) => state.thread.messages.length);
+  const origin = useRef<EditOrigin | null>(null);
+  const editOrigin = useMemo(() => ({ origin, viewport }), [viewport]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
   const steps = useMemo(() => toolTraceIndex(storedMessages), [storedMessages]);
@@ -1461,6 +1491,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     <MessageActionsContext.Provider value={messageActions ?? null}>
     <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
     <VariantContext.Provider value={variantContext}>
+    <EditOriginContext.Provider value={editOrigin}>
     <TouchActions.Provider value={Boolean(touch)}>
     <FreshMessagesContext.Provider value={freshMessages}>
     <ToolTraceContext.Provider value={steps}>
@@ -1497,6 +1528,7 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
     </ToolTraceContext.Provider>
     </FreshMessagesContext.Provider>
     </TouchActions.Provider>
+    </EditOriginContext.Provider>
     </VariantContext.Provider>
     </TranscriptReadOnlyContext.Provider>
     </MessageActionsContext.Provider>

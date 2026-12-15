@@ -1,7 +1,7 @@
 import { AssistantRuntimeProvider, AuiIf, ComposerPrimitive, ThreadPrimitive, useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import {
   Alert, Anchor, Button, Center, Drawer, Group, Modal,
-  Menu, Popover, Radio, Stack, Text, TextInput, Textarea, Title,
+  Menu, Radio, Stack, Text, Textarea, Title,
 } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { Collapsible } from 'radix-ui';
@@ -123,14 +123,11 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const t = useLanguage();
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const chat = useChatOptions((state) => state.mode === 'chat');
-  let greeting: string;
-  if (mobile) {
-    greeting = t({ en: chat ? 'What’s on your mind?' : 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
-  } else {
-    greeting = name
-      ? t({ en: chat ? `What’s on your mind, ${name}?` : `What would you like to learn, ${name}?`, zh: chat ? '我们从哪里开始？' : `今天想学些什么，${name}？` })
-      : t({ en: chat ? 'What’s on your mind?' : 'What would you like to learn?', zh: chat ? '我们从哪里开始？' : '今天想学些什么？' });
-  }
+  const greeting = chat
+    ? t({ en: 'Ready when you are.', zh: '随时可以开始。' })
+    : name && !mobile
+      ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
+      : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return <div className={styles.homeGreeting}>
     <Title key={greeting} ref={markModeEntrance} order={1} className={styles.homeTitle}>{greeting}</Title>
   </div>;
@@ -829,30 +826,7 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
     },
     onManage: templatesDisclosure.open,
   });
-  /* Markdown micro-formatting: wrap the current selection (or insert an
-     empty marker pair) without leaving the keyboard flow. */
-  const [hasSelection, setHasSelection] = useState(false);
-  const [linkEditorOpen, setLinkEditorOpen] = useState(false);
-  const [linkUrl, setLinkUrl] = useState('');
-  const wrapSelection = (before: string, after: string = before) => {
-    const textarea = root.current?.querySelector('textarea');
-    if (!(textarea instanceof HTMLTextAreaElement)) return;
-    const { selectionStart: start, selectionEnd: end, value } = textarea;
-    if (start == null || end == null) return;
-    const selected = value.slice(start, end) || 'text';
-    const next = `${value.slice(0, start)}${before}${selected}${after}${value.slice(end)}`;
-    setComposerText(root.current, next);
-    textarea.focus();
-    textarea.setSelectionRange(start + before.length, start + before.length + selected.length);
-  };
-  const applyLink = () => {
-    const raw = linkUrl.trim();
-    if (!raw || /^(javascript|data|vbscript):/i.test(raw)) return;
-    const url = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
-    wrapSelection('[', `](${url})`);
-    setLinkEditorOpen(false);
-    setLinkUrl('');
-  };
+  const starter = presetForDirective(directive);
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask anything', zh: '有什么想问的？' });
@@ -876,6 +850,16 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
     {slash.menu}
     {!incognito && userId && draftKey && <DraftAttachmentRecovery key={`${userId}:${draftKey}`}
       scope={`${userId}:${draftKey}`} addLibraryFile={addLibraryFile} />}
+    {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled &&
+      <button type="button" key={starter.id} className={styles.starter}
+        onClick={() => {
+          if (aui.composer.getState().text) return;
+          setComposerText(root.current, t(starter.example));
+          root.current?.querySelector('textarea')?.focus();
+        }}>
+        <starter.Icon size={16} aria-hidden />
+        <span>{t(starter.example)}</span>
+      </button>}
     <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
     <ComposerPrimitive.Root className={styles.composer} data-composer-root data-slot="input-group" ref={root}
       data-inline-app={inlineApp || undefined}
@@ -901,7 +885,7 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
           placeholder={composerPlaceholder} aria-label={inputLabel}
           submitMode={mobile ? 'ctrlEnter' : 'enter'} cancelOnEscape={!slash.menu}
           onFocus={() => setEditing(true)}
-          onSelect={({ currentTarget: field }) => setHasSelection(field.selectionStart !== field.selectionEnd)}
+
           onKeyDown={(event) => {
             slash.inputProps.onKeyDown(event);
             if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
@@ -937,51 +921,13 @@ function ConversationComposer({ voiceHost, disabled, followUp, conversation, ini
           onClick={() => toggleConnector(connector)}>{connector.name}</Button>)}
       </div>
       <div className={styles.composerOptions}>
-        {hasSelection && <>
-          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Bold', zh: '加粗' })}
-            onClick={() => wrapSelection('**')}><Text fw={700} size="sm">B</Text></SdkButton>
-          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Italic', zh: '斜体' })}
-            onClick={() => wrapSelection('*')}><Text fs="italic" size="sm">I</Text></SdkButton>
-          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Underline', zh: '下划线' })}
-            onClick={() => wrapSelection('__')}><Text td="underline" size="sm">U</Text></SdkButton>
-          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Strikethrough', zh: '删除线' })}
-            onClick={() => wrapSelection('~~')}><Text td="line-through" size="sm">S</Text></SdkButton>
-          <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton} aria-label={t({ en: 'Code', zh: '代码' })}
-            onClick={() => wrapSelection('`')}><Text ff="monospace" size="sm">{'</>'}</Text></SdkButton>
-          <Popover opened={linkEditorOpen} onChange={setLinkEditorOpen} position="top-start" withinPortal>
-            <Popover.Target>
-              <SdkButton color="secondary" variant="ghost" size="sm" uniform className={styles.formatButton}
-                aria-label={t({ en: 'Insert link', zh: '插入链接' })}
-                onClick={() => { setLinkUrl(''); setLinkEditorOpen((open) => !open); }}>
-                <LinkIcon size={14} />
-              </SdkButton>
-            </Popover.Target>
-            <Popover.Dropdown data-composer-popup p="xs">
-              <Stack gap={6}>
-                <TextInput size="xs" placeholder="https://…" aria-label={t({ en: 'Link URL', zh: '链接地址' })}
-                  value={linkUrl} autoFocus
-                  onChange={(event) => setLinkUrl(event.currentTarget.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
-                    if (event.key === 'Escape') setLinkEditorOpen(false);
-                  }} />
-                <Group gap={6} justify="flex-end">
-                  <SdkButton color="secondary" variant="ghost" size="xs"
-                    onClick={() => setLinkEditorOpen(false)}>
-                    {t({ en: 'Cancel', zh: '取消' })}
-                  </SdkButton>
-                  <SdkButton color="primary" variant="soft" size="xs" disabled={!linkUrl.trim()}
-                    onClick={applyLink}>
-                    {t({ en: 'Apply', zh: '应用' })}
-                  </SdkButton>
-                </Group>
-              </Stack>
-            </Popover.Dropdown>
-          </Popover>
-        </>}
         {!mobile && !followUp && <ComposerModelControls />}
         {mobile && !followUp && <ComposerModelControls mobile />}
-        <DictationButton header={voiceHost ?? (voiceReady ? voiceSlot : null)} composer={root} />
+        <DictationButton header={voiceHost ?? (voiceReady ? voiceSlot : null)} composer={root}
+          onSend={disabled || sendBlocked || rejectedAttachments || preparingSend ? undefined : (text) => {
+            aui.composer.setText(text);
+            if (aui.composer.getState().canSend && !aui.thread.getState().isSendDisabled) aui.composer.send();
+          }} />
       </div>
       <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-slot="input-group-addon" data-align="inline-end">
         {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
@@ -1094,6 +1040,7 @@ function LearningModeChip({ value, onChange }: Readonly<{
 
 const MODE_PRESETS = [
   {
+    example: { en: 'Compare the cost and lifespan of three home energy storage options', zh: '比较三种家庭储能方案的成本与使用寿命' },
     id: 'research',
     Icon: ResearchIcon,
     label: { en: 'Deep research', zh: '深度调研' },
@@ -1101,6 +1048,7 @@ const MODE_PRESETS = [
     instruction: RESEARCH_MODE,
   },
   {
+    example: { en: 'Find this week’s science discoveries and link the original sources', zh: '查找本周值得关注的科学发现，附上原始来源' },
     id: 'web',
     Icon: GlobeIcon,
     label: { en: 'Web search', zh: '网页搜索' },
@@ -1111,6 +1059,7 @@ const MODE_PRESETS = [
     },
   },
   {
+    example: { en: 'Draft a short invitation to a book club for my team', zh: '写一封邀请同事参加读书会的简短邮件' },
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
@@ -1118,6 +1067,7 @@ const MODE_PRESETS = [
     instruction: writingInstruction,
   },
   {
+    example: { en: 'Explore different perspectives on free will', zh: '从不同角度探讨自由意志是否存在' },
     id: 'explore',
     Icon: DiagramIcon,
     label: { en: 'Explore', zh: '探索' },
@@ -1128,6 +1078,7 @@ const MODE_PRESETS = [
     },
   },
   {
+    example: { en: 'How many cups must a café sell each day to break even?', zh: '分析一家咖啡店每天卖多少杯才能收支平衡' },
     id: 'analyze',
     Icon: ListIcon,
     label: { en: 'Analyze', zh: '分析' },
@@ -1138,6 +1089,7 @@ const MODE_PRESETS = [
     },
   },
   {
+    example: { en: 'Plan my first week of studying probability', zh: '为零基础学习概率论安排一周学习计划' },
     id: 'study',
     Icon: NotebookIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
@@ -1148,6 +1100,7 @@ const MODE_PRESETS = [
     },
   },
   {
+    example: { en: 'Paint a watercolor of a seaside lighthouse at sunrise', zh: '画一幅清晨海边灯塔的水彩画' },
     id: 'image',
     Icon: ImageIcon,
     label: { en: 'Create image', zh: '生成图像' },
@@ -1158,6 +1111,7 @@ const MODE_PRESETS = [
     },
   },
   {
+    example: { en: 'Build a minimal photography portfolio homepage', zh: '创建一个简洁的摄影作品集首页' },
     id: 'site',
     Icon: PreviewIcon,
     label: { en: 'Create site', zh: '创建站点' },
@@ -1246,7 +1200,11 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
     return <Menu.Item key={item.id} data-preset={item.id} role="menuitemradio" aria-checked={active}
       leftSection={<item.Icon size={20} />}
       rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
-      onClick={() => setDirective(active ? null : instruction)}>
+      onClick={() => {
+        setDirective(active ? null : instruction);
+        if (!mobile) requestAnimationFrame(() =>
+          toolsTrigger.current?.closest('[data-composer-root]')?.querySelector('textarea')?.focus());
+      }}>
       <span className={styles.menuRow}>
         <span className={styles.menuRowTitle}>{t(item.label)}</span>
         <span className={styles.menuRowSub}>{t(item.sub)}</span>
@@ -1259,7 +1217,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
     <input type="file" ref={files} className={styles.fileInput} multiple onChange={(event) => void addImages(event)} />
     <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
-      offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -8 }}
+      offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -9 }}
       transitionProps={{
         transition: toolsTransition, duration: reduceMotion ? 0 : motion.overlay, exitDuration: reduceMotion ? 0 : 120,
         timingFunction: 'var(--sc-ease-out)',
@@ -1293,7 +1251,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         borderColor: 'var(--sc-phone-editor-edge, var(--sc-line))',
         boxShadow: '0 3px 12px rgb(0 0 0 / 12%)',
       } : {
-        backgroundColor: 'var(--chat-glass-tint, var(--sc-composer-bg))',
+        backgroundColor: 'var(--sc-desktop-menu, var(--sc-panel))',
         borderColor: 'var(--sc-composer-line)',
       } }}>
       <Menu.Target><SdkButton ref={toolsTrigger} color="secondary" variant="ghost" size="lg" uniform pill className={styles.composerIconButton} aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}>
@@ -1301,16 +1259,23 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
       </SdkButton></Menu.Target>
       <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
         {incognito && <Menu.Label>{t({ en: 'Attachments, projects and deep research are off in incognito', zh: '隐秘聊天中不可用附件、项目和深度调研' })}</Menu.Label>}
-        {mobile && <Menu.Item leftSection={<PhotosIcon size={16} />} disabled={incognito} onClick={() => images.current?.click()}>
-          {t({ en: 'Photos', zh: '照片' })}
-        </Menu.Item>}
-        <Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito} onClick={openFilePicker}>
-          {mobile ? t({ en: 'Files', zh: '文件' }) : <span className={styles.menuRow}>
+        {mobile ? <div className={styles.captureRow}>
+          <Menu.Item leftSection={<CameraIcon size={20} />} disabled={incognito} onClick={() => camera.current?.click()}>
+            {t({ en: 'Camera', zh: '相机' })}
+          </Menu.Item>
+          <Menu.Item leftSection={<PhotosIcon size={20} />} disabled={incognito} onClick={() => images.current?.click()}>
+            {t({ en: 'Photos', zh: '照片' })}
+          </Menu.Item>
+          <Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito} onClick={openFilePicker}>
+            {t({ en: 'Files', zh: '文件' })}
+          </Menu.Item>
+        </div> : <Menu.Item leftSection={<PaperclipIcon size={20} />} disabled={incognito} onClick={openFilePicker}>
+          <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add photos and files', zh: '添加照片和文件' })}</span>
             <span className={styles.menuRowSub}>{t({ en: 'Upload from your computer', zh: '从计算机上传' })}</span>
             <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-          </span>}
-        </Menu.Item>
+          </span>
+        </Menu.Item>}
         <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Add from library', zh: '从资料空间添加' })}</span>
@@ -1319,6 +1284,7 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         </Menu.Item>
         {preset('image')}
         {preset('web')}
+        {preset('write')}
         <Menu.Item component={Link} to="/projects" leftSection={<ProjectsIcon size={20} />} disabled={incognito}>
           <span className={styles.menuRow}>
             <span className={styles.menuRowTitle}>{t({ en: 'Chat in a project', zh: '在项目中聊天' })}</span>
@@ -1339,9 +1305,6 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
             <span className={styles.menuRowSub}>{t({ en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' })}</span>
           </span>
         </Menu.CheckboxItem>
-        {mobile && <Menu.Item leftSection={<CameraIcon size={16} />} disabled={incognito} onClick={() => camera.current?.click()}>
-          {t({ en: 'Camera', zh: '相机' })}
-        </Menu.Item>}
         {mobile && <Menu.Item leftSection={<MoreAppsIcon size={16} />} onClick={onWorkspace}>
           {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
         </Menu.Item>}
@@ -1380,7 +1343,6 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
         </Menu.Item>
         <Menu.Divider />
         <Menu.Label>{t({ en: 'Create & analyze', zh: '创作与分析' })}</Menu.Label>
-        {preset('write')}
         {preset('analyze')}
         {preset('explore')}
         {preset('site')}

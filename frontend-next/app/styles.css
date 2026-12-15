@@ -495,6 +495,28 @@ html [data-chat-header] {
   }
 }
 
+/* Fade the blur itself beyond the desktop toolbar without masking its controls. */
+@supports (mask-image: linear-gradient(black, transparent)) {
+  @media (min-width: 48em) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+    html [data-chat-header] {
+      background: transparent;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    html [data-chat-header]::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 -20px;
+      z-index: -1;
+      pointer-events: none;
+      background: color-mix(in srgb, var(--sc-canvas) 90%, transparent);
+      -webkit-backdrop-filter: blur(9px);
+      backdrop-filter: blur(9px);
+      mask-image: linear-gradient(to bottom, #000, #000e 40%, #000a 60%, #0003 84%, transparent);
+    }
+  }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   html [data-chat-header] {
     background: var(--sc-canvas);

@@ -321,7 +321,7 @@ export default function Workspace() {
       data-tabbed={tabbed || undefined} data-phone-chat={(keyboardAware && tabbed) || undefined}
       transitionDuration={reduceMotion ? 0 : motion.panel} transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
-      navbar={{ width: collapsed ? 52 : 260, breakpoint: 'sm', collapsed: { mobile: true } }}>
+      navbar={{ width: collapsed ? 52 : 'clamp(248px, 20vw, 304px)', breakpoint: 'sm', collapsed: { mobile: true } }}>
       <a className={styles.skipLink} href="#workspace-main">{t({ en: 'Skip to content', zh: '跳到主要内容' })}</a>
       {!settingsPage && <AppShell.Header className={styles.header} hiddenFrom="sm"
         data-chat-header={homePage || activeThread || undefined} data-thread={activeThread || undefined}>
@@ -479,7 +479,7 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
       {!mobile && (
         <div className={styles.navRows}>
           {rowTip(newChat,
-            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-label={newChat}>
+            <Link to="/" onClick={onNavigate} className={styles.newChat} aria-current={location.pathname === '/' ? 'page' : undefined} aria-label={newChat}>
               <NewChatIcon size={20} /><span>{newChat}</span>
             </Link>)}
           {collapsed && rowTip(search,
@@ -975,7 +975,7 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
   return (
     <nav className={styles.recents} aria-label={label}>
       <Group justify="space-between" gap="xs" className={mobile ? styles.drawerHeading : undefined}>
-        <p className={styles.sectionLabel}>{label}</p>
+        <p className={styles.sectionLabel}>{byProject ? label : t({ en: 'Recent', zh: '最近' })}</p>
         {user && <Group gap={mobile ? 0 : 2}>
           {!mobile && <ActionHint label={filterLabel}>
             <SdkButton ref={filterButton} color="secondary" variant="ghost" uniform size="md" className={styles.chromeButton}
@@ -1019,7 +1019,7 @@ function RecentConversations({ user, close, mobile }: Readonly<{ user: string; c
         const items = groups.get(group);
         if (!items?.length) return null;
         return <section key={group} className={styles.recentGroup} aria-label={groupLabel(group)}>
-          <p title={groupLabel(group)}>{groupLabel(group)}</p>
+          {(byProject || groups.size > 1 || group === 'pinned') && <p title={groupLabel(group)}>{groupLabel(group)}</p>}
           {items.map((row) => <RecentLink key={row.id} row={row} user={user} close={close} mobile={mobile} />)}
         </section>;
       })}

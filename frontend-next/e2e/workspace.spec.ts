@@ -864,6 +864,32 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
+test('tools open directly without a scrollbar and preserve editable drafts', async ({ page }) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 794, height: 781 });
+  await page.goto('/');
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await tools.click();
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('searchbox')).toHaveCount(0);
+  await expect(menu).toHaveCSS('scrollbar-width', 'none');
+  const templates = menu.getByText('Prompt templates', { exact: true });
+  await templates.scrollIntoViewIfNeeded();
+  await expect(templates).toBeInViewport();
+  await menu.getByText('Write', { exact: true }).click();
+  const example = page.getByRole('button', { name: /Draft a short invitation/ });
+  await example.click();
+  await expect(input).toHaveValue(/book club/);
+  await expect(input).toBeFocused();
+  await input.fill('Keep this draft');
+  await tools.click();
+  await menu.getByText('Web search', { exact: true }).click();
+  await expect(input).toHaveValue('Keep this draft');
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('empty mobile composer uses one line and shrinks after clearing', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
@@ -1850,6 +1876,55 @@ test('the phone plugin directory searches, filters and opens connection details'
   expect(errors).toEqual([]);
 });
 
+test('user messages edit in place across the reading column', async ({ page }, testInfo) => {
+  const chat = await fixture(page);
+  await seedMediumEffort(page);
+  await page.setViewportSize({ width: 857, height: 781 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`/chat/${richId}`);
+  const user = page.locator('[data-author="user"]').first();
+  await user.hover();
+  const viewport = page.locator('[data-chat-viewport]');
+  const trigger = user.getByRole('button', { name: 'Edit message', exact: true });
+  const position = () => viewport.evaluate((node) => node.scrollTop);
+  await viewport.evaluate((node) => { node.scrollTop = 12; });
+  const before = await position();
+  expect(before).toBeGreaterThan(0);
+  await page.screenshot({ path: testInfo.outputPath('bubble.png'), animations: 'disabled' });
+  await user.getByRole('button', { name: 'Edit message', exact: true }).click();
+  const edit = page.getByRole('textbox', { name: 'Edit message' });
+  await expect(edit).toHaveValue('What is a derivative?');
+  await expect(edit).toBeFocused();
+  const form = page.locator('form').filter({ has: edit });
+  await expect(form.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  const answer = page.locator('[data-author="assistant"]').first();
+  await expect(answer).toBeVisible();
+  expect(Math.abs((await form.boundingBox())!.width - (await answer.boundingBox())!.width)).toBeLessThan(3);
+  await edit.fill('Explain derivatives geometrically.\nUse a tangent line.');
+  await expect.poll(async () => (await form.boundingBox())!.y).toBeGreaterThanOrEqual(52);
+  await page.screenshot({ path: testInfo.outputPath('edit.png'), animations: 'disabled' });
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(user).toContainText('What is a derivative?');
+  await expect(edit).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect.poll(position).toBe(before);
+  await page.screenshot({ path: testInfo.outputPath('cancel.png'), animations: 'disabled' });
+  await trigger.click();
+  await edit.fill('One\nTwo\nThree\nFour\nFive');
+  await edit.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect.poll(position).toBe(before);
+  await expect(user).toContainText('What is a derivative?');
+  expect(chat.wasSent()).toBe(false);
+  await user.hover();
+  await user.getByRole('button', { name: 'Edit message', exact: true }).click();
+  await edit.fill('Explain the tangent line.');
+  const fork = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/v2/sessions');
+  await form.getByRole('button', { name: 'Send', exact: true }).click();
+  expect((await fork).postDataJSON().branchedFrom.sessionId).toBe(richId);
+  await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('Explain the tangent line.');
+});
+
 test('document and Mermaid figures keep utilities off the reading surface', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
@@ -1875,14 +1950,18 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({
     json: { id: richId, title: 'Figures', messages: [
       { id: 'figures-user', role: 'user', rawText: 'Show two figures.' },
-      { id: 'figures-reply', role: 'assistant', rawText: ['```svg',
+      { id: 'figures-reply', role: 'assistant', rawText: ['```html', '<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="20"/></svg>', '```', '', '```svg',
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90"><circle cx="80" cy="45" r="30" fill="#3a83f7"/></svg>',
         '```', '', '```mermaid', 'flowchart LR', '  A[Input] --> B[Output]', '```'].join('\n') },
     ] },
   }));
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
-  const vector = page.getByRole('region', { name: 'Vector graphic' });
+  const illustration = page.getByRole('region', { name: 'Diagram', exact: true });
+  await expect(illustration.frameLocator('iframe').locator('circle')).toBeAttached({ timeout: 20000 });
+  await expect(illustration.locator('iframe')).toHaveAttribute('sandbox', 'allow-same-origin');
+  await expect(page.locator('[data-viz-language="svg"]')).toHaveCount(0);
+  const vector = page.getByRole('region', { name: 'Visualization', exact: true });
   const diagram = page.getByRole('region', { name: 'Mermaid diagram' });
   const frame = vector.locator('iframe');
   await expect(vector.frameLocator('iframe').locator('circle')).toBeAttached();
@@ -3235,7 +3314,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(page.locator('[data-surface] strong').first()).toHaveText('Resistance');
     const chart = page.getByRole('img', { name: 'Current versus voltage' });
     await expect(chart.locator('svg')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('[data-surface]').getByRole('img', { name: /Motion scene|运动场景/ })).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('[data-surface]').getByRole('img', { name: /Scientific scene|科学场景/ })).toBeVisible({ timeout: 10000 });
     await expect(page.locator('[data-openui] strong')).toHaveText('Conclusion');
     await expect(page.locator('[data-openui] .katex')).toHaveCount(1);
     const instance = await chart.getAttribute('_echarts_instance_');
@@ -3456,4 +3535,61 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await githubTile.click();
   await expect(page.getByRole('button', { name: 'Remove GitHub from next message' })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('voice strip separates cancel, draft transcription and send', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 784, height: 781 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  const chat = await fixture(page);
+  let uploads = 0;
+  await page.route('**/api/v2/stt', (route) => {
+    if (route.request().method() === 'POST') uploads++;
+    return route.fulfill({ json: { text: 'spoken' } });
+  });
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const out = ctx.createMediaStreamDestination();
+      const tone = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.12);
+      gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3);
+      tone.connect(gain).connect(out);
+      tone.start();
+      tone.stop(ctx.currentTime + 0.4);
+      return out.stream;
+    };
+  });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const form = page.locator('[data-composer-root]');
+  await input.fill('draft');
+  await input.selectText();
+  await expect(form.getByRole('button', { name: 'Bold' })).toHaveCount(0);
+  const record = async () => {
+    await page.getByRole('button', { name: 'Dictate', exact: true }).click();
+    await expect(input).toBeHidden();
+    await expect(form.locator('canvas')).toBeVisible();
+    await expect(form).toHaveCSS('height', '52px');
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-composer-root] canvas');
+      return canvas && canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height / 2 - 2).data.some(Boolean);
+    });
+    await form.screenshot({ path: testInfo.outputPath('recording-' + page.viewportSize()?.width + '.png') });
+  };
+  await record();
+  await form.getByRole('button', { name: 'Cancel voice input' }).click();
+  await expect(input).toHaveValue('draft');
+  expect(uploads).toBe(0);
+  await record();
+  await form.getByRole('button', { name: 'Stop and transcribe' }).click();
+  await expect(input).toHaveValue('draft spoken');
+  expect(chat.wasSent()).toBe(false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await record();
+  await form.getByRole('button', { name: 'Transcribe and send' }).click();
+  await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('draft spoken spoken');
+  expect(uploads).toBe(2);
+  expect(chat.errors).toEqual([]);
 });

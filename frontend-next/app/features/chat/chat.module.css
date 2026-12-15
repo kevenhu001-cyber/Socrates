@@ -74,7 +74,7 @@
 /* The reference keeps the resting segment dimmed against the track and the
    selected one white; the track/thumb differ by only a few points. */
 :is(.headerMode, .homeMode) :is([role='radio'][data-state='off']) {
-  color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 42%, transparent);
+  color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
 }
 :is(.headerMode, .homeMode) :is([role='radio'][data-state='on']) { color: var(--sc-text); }
 
@@ -346,6 +346,8 @@
   padding: 6px;
   --chat-glass-base: var(--sc-composer-bg);
 }
+.composerMenu.toolsMenu { scrollbar-width: none; }
+.toolsMenu::-webkit-scrollbar { display: none; }
 .composerMenu[data-position^='top'] { --tool-menu-nudge: 4px; }
 .composerMenu :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
   min-height: var(--sc-control);
@@ -587,26 +589,40 @@
 }
 .composerContext:empty { display: none; }
 
-/* Voice bar: while a clip is open the control row becomes cancel / live
-   waveform / confirm, matching the phone voice-composer paradigm. */
 .voiceBar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex: 1 1 auto;
+  gap: 8px;
+  flex: 1;
   min-width: 0;
-  min-height: var(--sc-control-touch);
 }
 .voiceCanvas {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  height: 34px;
+  height: 32px;
+  margin-inline: 4px;
   color: var(--sc-text);
-  opacity: .92;
+  opacity: .5;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 55%) 5%, black 60%, black 96%, transparent);
 }
-.voiceBarButton, .voiceBarConfirm {
+.voiceBar :is(.voiceBarButton, .voiceBarConfirm) {
   flex: none;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
 }
+.voiceBar .voiceBarButton {
+  color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-desktop-edge, var(--sc-composer-line));
+}
+.voiceBar .voiceBarConfirm {
+  color: var(--sc-on-saturated);
+  background: var(--sc-phone-send, var(--sc-action));
+}
+.voiceBar .voiceBarConfirm::before { background: transparent; }
+.voiceBar .voiceBarConfirm:hover { filter: brightness(1.1); }
+.voiceBar button svg { width: 20px; height: 20px; }
 .voiceReview {
   flex: 1;
   min-width: 0;
@@ -620,25 +636,23 @@
   height: 36px;
   flex: none;
 }
-/* While a clip is open the control row becomes the voice bar: input stays
-   on its own row above, siblings leave the row, and the options cell spans
-   the full width so the waveform can breathe. */
-.composer[data-voice] {
-  grid-template-areas:
-    "files files files files"
-    "input input input input"
-    "add context options send";
+/* Keep the draft mounted while the recording occupies the entire field. */
+.thread .footer .composer[data-voice] {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px;
+  border-radius: 26px;
+  background: var(--sc-dark-inset-surface, var(--sc-composer-bg));
+  border-color: var(--sc-phone-stage-edge, var(--sc-composer-line));
 }
-.composer[data-voice] :is(.addControl, .sendControl, .composerContext) { display: none; }
-.composer[data-voice] .composerOptions {
-  grid-column: 1 / -1;
-  width: 100%;
-}
+.composeArea:has(.composer[data-voice]) .starter,
+.composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) { display: none; }
-
-
-/* Format controls appear for a text selection, never for simple focus. */
-.composer:not(:focus-within) .formatButton { display: none; }
+.composer[data-voice] .composerOptions {
+  width: 100%;
+  min-height: 36px;
+}
 
 /* Borderless transparent pills, matching the shipped composer rail. */
 .composerChip {
@@ -989,7 +1003,7 @@
 
 .userMessage {
   padding: var(--sc-space-2-5) var(--sc-space-4);
-  border-radius: var(--sc-radius-bubble);
+  border-radius: 24px;
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
   font-size: var(--sc-font-size-body);
@@ -1202,11 +1216,43 @@
 .verbatim, .reasoningBody { white-space: pre-wrap; }
 
 .edit {
+  display: grid;
+  gap: 12px;
   width: 100%;
-  padding: var(--sc-space-2-5);
-  border: 1px solid var(--sc-action, var(--sc-line));
-  border-radius: var(--sc-radius-bubble);
-  background: var(--sc-panel);
+  min-width: 0;
+  padding: 12px;
+  border-radius: 24px;
+  background: var(--sc-edit-surface, var(--sc-soft));
+  color: var(--sc-text);
+  --color-background-primary-solid: var(--sc-text);
+  --color-text-primary-solid: var(--sc-canvas);
+}
+
+.editInput {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  max-height: 42dvh;
+  resize: none;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--sc-font-size-base);
+  line-height: 1.625;
+}
+
+.edit:has(.editInput:focus-visible) { box-shadow: inset 0 0 0 1px var(--sc-line-soft); }
+.edit button { min-height: 36px; padding-inline: 13px; font-size: var(--sc-font-size-md); }
+@media (prefers-reduced-motion: no-preference) {
+  .edit { animation: greeting-in var(--sc-motion-fast) var(--sc-ease-out); }
+}
+@media (min-width: 48em) {
+  .message[data-author='user'] .bottom { --turn-action-size: 32px; gap: 0; }
+  .message[data-author='user'] .bottom button { border-radius: 9px; }
+  .message[data-author='user'] .bottom button svg { width: 18px; height: 18px; }
 }
 
 @supports selector(details::details-content) {
@@ -1513,29 +1559,29 @@
   .assistantMessage .markdown:has(+ [data-visible='true']) { margin-block-end: var(--sc-space-3); }
   .assistantMessage [data-visible='true'] + .markdown { margin-block-start: var(--sc-space-3); }
   .headerMode {
-    width: 11rem;
-    height: 30px;
+    width: 14rem;
+    height: 36px;
     padding: 0;
     --color-text: var(--sc-text);
   }
-  .headerMode button { font-size: var(--sc-font-size-sm); font-weight: var(--sc-weight-medium); }
+  .headerMode button { font-size: var(--sc-font-size-ui); font-weight: var(--sc-weight-medium); }
   .threadActions button { color: var(--chat-ink); }
   .threadActions button[aria-pressed='false'] { color: var(--sc-dimmed); }
-  .threadActions svg { width: 16px; height: 16px; }
+  .threadActions svg { width: 20px; height: 20px; }
 
   /* Balance the header, greeting and gap above the empty editor. */
   .viewport[data-empty] {
-    gap: 16px;
-    padding-block: 12px calc(46px + 12px + 1.75rem * 1.286 + 16px + 26px);
+    gap: clamp(22px, 4vh, 36px);
+    padding-block: 12px clamp(64px, 15vh, 160px);
   }
   .homeGreeting { --greeting-size: clamp(1.5rem, 3.2vw, 1.75rem); }
-  .homeTitle { color: var(--chat-ink); }
-  .footer[data-empty] { max-width: clamp(33rem, 51.5vw, 40rem); }
+  .homeTitle { color: var(--sc-text); }
+  .footer[data-empty] { max-width: clamp(38rem, 59vw, 47rem); }
   .composer {
-    min-height: 44px;
-    padding: 7px;
-    column-gap: 5px;
-    border-radius: 22px;
+    min-height: 52px;
+    padding: 8px;
+    column-gap: 6px;
+    border-radius: 26px;
     box-shadow: none;
   }
   .thread .composer { border-color: var(--sc-desktop-edge, var(--sc-composer-line)); }
@@ -1543,20 +1589,20 @@
     border-color: var(--sc-composer-focus);
     box-shadow: 0 0 0 1px var(--sc-line-soft);
   }
-  .composer .input textarea, .composer .inputMirror { font-size: var(--sc-font-size-md); color: var(--chat-ink); }
+  .composer .input textarea, .composer .inputMirror { font-size: var(--sc-font-size-base); color: var(--chat-ink); }
   .composer .input textarea::placeholder { color: var(--sc-desktop-subtle, var(--sc-placeholder)); }
-  .addControl, .sendControl, .composerOptions { min-height: 28px; }
+  .addControl, .sendControl, .composerOptions { min-height: 34px; }
   .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
     --color-text-secondary-ghost: var(--chat-ink);
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
   }
   .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) svg {
-    width: 16px;
-    height: 16px;
+    width: 19px;
+    height: 19px;
   }
   .composer .sendButton:not([data-generating]) svg { width: 20px; height: 20px; }
   .composerIconButton[aria-expanded='true'] svg { transform: none; }
@@ -1571,13 +1617,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    height: 28px;
+    height: 34px;
     min-width: 31px;
     padding-inline: 9px;
     border-radius: var(--sc-radius-pill);
     background: transparent;
     color: var(--sc-desktop-subtle, var(--sc-dimmed));
-    font-size: var(--sc-font-size-sm);
+    font-size: var(--sc-font-size-ui);
     font-weight: var(--sc-weight-regular);
     white-space: nowrap;
     transition: background-color var(--sc-motion-fast) var(--sc-ease-out), color var(--sc-motion-fast) var(--sc-ease-out);
@@ -1616,28 +1662,27 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: min(var(--tool-menu-available, 72dvh), 16.5rem);
-    border-radius: var(--sc-radius-menu);
+    max-height: min(var(--tool-menu-available, 72dvh), 27rem);
+    border-radius: 20px;
     box-shadow: var(--sc-shadow-composer);
-    scrollbar-color: var(--sc-active) transparent;
+    padding: 8px;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 29px;
-    padding: 4px 8px;
+    min-height: 39px;
+    padding: 6px 10px;
     border-radius: 11px;
     color: var(--sc-desktop-ink, var(--sc-text));
-    font-size: var(--sc-font-size-sm);
+    font-size: var(--sc-font-size-md);
     line-height: var(--sc-leading-normal);
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: 16px;
-    margin-inline-end: 6px;
+    inline-size: 20px;
+    margin-inline-end: 10px;
     color: var(--sc-dimmed);
   }
   .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
-  .toolsMenu svg { width: 15px; height: 15px; }
+  .toolsMenu svg { width: 18px; height: 18px; }
   .toolsMenu [data-preset='web'] svg, .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
-  .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .toolsMenu .menuRow { gap: 8px; }
   .toolsMenu .menuRowSub { color: var(--sc-desktop-subtle, var(--sc-dimmed)); }
@@ -1700,26 +1745,6 @@
 .virtualTranscript { position: relative; width: 100%; }
 .virtualRow { position: absolute; inset: 0 0 auto; display: flex; flex-direction: column; }
 
-
-@media (min-width: 48em) and (max-width: 68em) and (pointer: fine) {
-  .threadHeader { min-height: 38px; }
-  .viewport[data-empty] { padding-block-end: 122px; }
-  .footer[data-empty] .composer { min-height: 36px; padding-block: 5px; }
-  .footer[data-empty] :is(.addControl, .sendControl, .composerOptions) { min-height: 24px; }
-  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .voiceShortcut button) {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-  }
-  .footer[data-empty] .composer .input textarea, .footer[data-empty] .composer .inputMirror { font-size: var(--sc-font-size-xs); }
-  .composerMenu.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 24px;
-    padding-block: 3px;
-    font-size: var(--sc-font-size-xs);
-  }
-  .toolsMenu .menuRowSub { font-size: inherit; }
-  .toolsMenu svg { width: 13px; height: 13px; }
-}
 
 @media (max-width: 47.999em) {
   .threadHeader { display: none; }
@@ -1861,10 +1886,9 @@
     border-radius: var(--sc-radius-dialog);
     --chat-glass-filter: none;
     color: var(--sc-text);
-    scrollbar-width: thin;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 40px;
+    min-height: 44px;
     padding: 6px 8px;
     font-size: var(--sc-font-size-md);
     border-radius: var(--sc-radius-panel);
@@ -1872,22 +1896,35 @@
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) { margin-inline-end: 12px; }
   .toolsMenu :global(.mantine-Menu-divider), .toolsMenu :global(.mantine-Menu-label):not(:first-child) { display: none; }
   .toolsMenu svg { width: 20px; height: 20px; flex: none; }
+  .captureRow {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 2px 2px 8px;
+  }
+  .captureRow [role='menuitem'] {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 72px;
+    gap: 6px;
+    background: var(--sc-phone-control);
+    font-size: var(--sc-font-size-sm);
+  }
+  .toolsMenu .captureRow :global(.mantine-Menu-itemSection[data-position='left']) { margin: 0; }
+  .captureRow :global(.mantine-Menu-itemLabel) { flex: none; }
+
   .toolsMenu .menuRow { gap: 12px; }
   .toolsMenu .menuRowTitle { font-weight: var(--sc-weight-regular); }
   .toolsMenu .menuRowSub { font-size: inherit; color: var(--sc-phone-muted, var(--sc-dimmed)); }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
   .composerIconButton[aria-expanded='true']::before { background: var(--sc-phone-selected, var(--sc-active)); }
   .toolsMenu [data-preset='web'] svg, .toolsMenu [data-preset='image'] svg, .toolsMenu [data-preset='explore'] svg { color: var(--mantine-color-cyan-5); }
-  .toolsMenu [data-preset='write'] svg { color: var(--mantine-color-blue-5); }
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .guestHome { padding-block: var(--sc-space-4); }
   .transcript {
     padding-block-start: var(--sc-space-3);
     gap: var(--sc-space-6);
     width: min(calc(100% - 32px), var(--sc-content-width));
-  }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
-    --sc-bubble: color-mix(in srgb, var(--sc-phone-new) 23%, var(--sc-phone-black-stage));
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-control);
@@ -2010,7 +2047,6 @@
   /* Keep every chip at natural width: overflow belongs to the strip's
      scroll, not to squished siblings clipped to a sliver. */
   .composerContext > * { flex: none; }
-  .composer .formatButton { display: none; }
   .composerOptions {
     gap: 4px;
     flex-wrap: nowrap;
@@ -4058,4 +4094,30 @@
   .composerOptions { view-transition-name: chat-options; }
   .sendControl { view-transition-name: chat-send; }
   .chipSlot { view-transition-name: chat-learning; }
+}
+
+.toolsMenu [data-preset='study'] svg { color: var(--mantine-color-yellow-6); }
+.toolsMenu [data-preset='write'] svg { color: var(--mantine-color-pink-5); }
+.toolsMenu [data-preset='site'] svg { color: var(--mantine-color-violet-5); }
+.starter {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  margin: 0 auto 14px;
+  max-width: 100%;
+  padding: 9px 14px;
+  border: 1px solid var(--sc-line);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: var(--sc-font-size-md);
+  cursor: pointer;
+  text-align: start;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.starter svg { flex: none; color: var(--sc-link); }
+.starter:is(:hover, :focus-visible) { color: var(--sc-text); background: var(--sc-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .starter { animation: greeting-in var(--sc-motion-standard) var(--sc-ease-out) both; }
 }

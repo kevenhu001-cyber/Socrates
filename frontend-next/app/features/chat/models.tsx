@@ -228,7 +228,7 @@ export function ChatModeSwitch({ className }: { className: string }) {
   return <SegmentedControl size="md" pill block className={className} value={mode}
     onChange={(next) => { if (next === 'chat' || next === 'tutor') changeMode(next); }}
     aria-label={t({ en: 'Conversation mode', zh: '对话模式' })}>
-    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '对话' })}</SegmentedControl.Option>
+    <SegmentedControl.Option value="chat">{t({ en: 'Chat', zh: '聊天' })}</SegmentedControl.Option>
     <SegmentedControl.Option value="tutor">{t({ en: 'Tutor', zh: '辅导' })}</SegmentedControl.Option>
   </SegmentedControl>;
 }

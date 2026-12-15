@@ -546,10 +546,12 @@ export default function PluginsPage() {
         </div>
       </Stack>}
 
-      {mobile && <Modal opened={Boolean(detail)} fullScreen withCloseButton={false}
-        onClose={closeDetail} aria-label={selectedConnector?.name} classNames={{ body: styles.detailSheet }}>
-        {detail}
-      </Modal>}
+      {mobile && <Modal.Root opened={Boolean(detail)} fullScreen onClose={closeDetail}>
+        <Modal.Overlay />
+        <Modal.Content aria-label={selectedConnector?.name}>
+          <Modal.Body className={styles.detailSheet}>{detail}</Modal.Body>
+        </Modal.Content>
+      </Modal.Root>}
 
       <Modal
         opened={Boolean(credentialTarget)}

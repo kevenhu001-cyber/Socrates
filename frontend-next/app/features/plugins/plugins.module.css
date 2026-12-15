@@ -1,5 +1,5 @@
 .page.page {
-  background: var(--sc-desktop-chat, var(--sc-canvas));
+  background: var(--sc-canvas);
 }
 .page > :not(.detail) {
   width: 100%;
@@ -166,7 +166,6 @@
   .page.page {
     padding-block-start: 13px;
     padding-inline: max(20px, var(--sc-view-gutter));
-    background: var(--sc-phone-chat);
   }
   .header { padding-inline: 0 12px; }
   .headerActions { gap: 0; }
