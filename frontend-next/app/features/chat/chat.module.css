@@ -1241,6 +1241,9 @@
 }
 
 .userMessage {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
   padding: var(--sc-space-2-5) var(--sc-space-4);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
@@ -2663,24 +2666,6 @@
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-y: auto;
     white-space: pre-wrap;
-  }
-  .footer:not([data-empty])
-    .composer:not([data-has-context], [data-voice], :has(.attachmentList:not(:empty))) {
-    grid-template-areas: 'files files files files' 'add input options send';
-    border-radius: var(--sc-radius-composer);
-    .input {
-      align-self: center;
-      padding-block: var(--sc-space-1);
-    }
-    .input textarea {
-      padding-inline: var(--sc-space-1);
-    }
-    &:not([data-draft]) .input textarea::placeholder {
-      text-align: center;
-    }
-    .composerOptions {
-      align-self: end;
-    }
   }
   .addControl,
   .sendControl,

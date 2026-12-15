@@ -1324,6 +1324,66 @@ test('empty mobile composer uses one line and shrinks after clearing', async ({ 
   await expect.poll(height).toBe(empty);
 });
 
+test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  const image = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#456"/></svg>',
+  )}`;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Attachment layout',
+        messages: [
+          {
+            id: 'with-image',
+            role: 'user',
+            rawText: '看看这个',
+            attachments: [
+              {
+                id: 'local-image',
+                name: 'reference.svg',
+                kind: 'image',
+                mime: 'image/svg+xml',
+                size: 128,
+                dataUrl: image,
+              },
+            ],
+          },
+          { id: 'reply', role: 'assistant', rawText: '看到了。' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const userTurn = page.locator('[data-author="user"]').first();
+  const bubble = userTurn.locator('[data-slot="message-content"]');
+  const attachment = userTurn.locator('[data-attachment-image]').first();
+  await expect(bubble).toHaveText('看看这个');
+  await expect(attachment).toBeVisible();
+  const bubbleBox = await bubble.boundingBox();
+  const attachmentBox = await attachment.boundingBox();
+  const turnBox = await userTurn.boundingBox();
+  expect(bubbleBox!.width).toBeLessThan(attachmentBox!.width * 0.65);
+  expect(Math.abs(bubbleBox!.x + bubbleBox!.width - (turnBox!.x + turnBox!.width))).toBeLessThan(1);
+
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
+  const inputBox = await input.boundingBox();
+  const toolsBox = await tools.boundingBox();
+  expect(toolsBox!.y).toBeGreaterThan(inputBox!.y + 12);
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
+    animations: 'disabled',
+  });
+  expect(errors).toEqual([]);
+});
+
 test('image search renders saved proxy images with sources inline', async ({ page }) => {
   await fixture(page);
   await page.route('**/api/v2/intelligent-ui/image?*', (route) =>

@@ -668,7 +668,7 @@ export default function PluginsPage() {
       {mobile && (
         <Modal.Root opened={Boolean(detail)} fullScreen onClose={closeDetail}>
           <Modal.Overlay />
-          <Modal.Content aria-label={selectedConnector?.name}>
+          <Modal.Content className={styles.detailModal} aria-label={selectedConnector?.name}>
             <Modal.Body className={styles.detailSheet}>{detail}</Modal.Body>
           </Modal.Content>
         </Modal.Root>
@@ -787,30 +787,25 @@ export default function PluginsPage() {
   );
 }
 
-const promptPalettes = [
-  ['#2861ff', '#20d5f7'], // ultramarine / ice
-  ['#4255f5', '#cb64ff'], // iris / orchid
-  ['#09bbc9', '#9de843'], // turquoise / lime
-  ['#ed506e', '#ffb52e'], // guava / amber
-  ['#175df2', '#28e9b0'], // ocean / mint
-  ['#8d36ee', '#ff5899'], // violet / pink
-  ['#ef4e5d', '#ffb840'], // coral / apricot
-  ['#6645f2', '#42caff'], // indigo / sky
-] as const;
-
 function promptGradient(id: string): CSSProperties {
   // Stable across reloads, catalog sorting, and server rendering.
   let hash = 2166136261;
   for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
   const seed = hash >>> 0;
-  const [cool, warm] = promptPalettes[(seed >>> 8) % promptPalettes.length];
+  const pick = (shift: number, min: number, span: number) => min + ((seed >>> shift) % span);
   return {
-    '--prompt-cool': cool,
-    '--prompt-warm': warm,
-    '--prompt-warm-x': `${5 + (seed % 26)}%`,
-    '--prompt-warm-y': `${90 + ((seed >>> 11) % 31)}%`,
-    '--prompt-cool-x': `${71 + ((seed >>> 16) % 25)}%`,
-    '--prompt-cool-y': `${-32 + ((seed >>> 24) % 30)}%`,
+    '--prompt-cool': '#3558ff',
+    '--prompt-warm': '#ff3f2e',
+    '--prompt-bridge': '#f42bd2',
+    '--prompt-highlight': '#ff9f00',
+    '--prompt-warm-x': `${pick(0, 4, 24)}%`,
+    '--prompt-warm-y': `${pick(5, 92, 24)}%`,
+    '--prompt-cool-x': `${pick(10, 76, 23)}%`,
+    '--prompt-cool-y': `${pick(15, -26, 28)}%`,
+    '--prompt-bridge-x': `${pick(19, 38, 28)}%`,
+    '--prompt-bridge-y': `${pick(23, 84, 27)}%`,
+    '--prompt-highlight-x': `${pick(3, 8, 28)}%`,
+    '--prompt-highlight-y': `${pick(8, -24, 27)}%`,
   } as CSSProperties;
 }
 
