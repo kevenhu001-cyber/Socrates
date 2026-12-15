@@ -49,7 +49,7 @@ describe('codeInterpreter.execute — input guard rails', () => {
     assert.match(workerSource, /import \{ parentPort \} from 'node:worker_threads'/);
     assert.match(
       workerSource,
-      /import \{ PYODIDE_PACKAGE_CACHE_DIR \} from '\.\/codeInterpreter\/config\.js'/,
+      /import \{[^}]*\bPYODIDE_PACKAGE_CACHE_DIR\b[^}]*\} from '\.\/codeInterpreter\/config\.js'/,
     );
   });
 

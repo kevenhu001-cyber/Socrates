@@ -15,6 +15,8 @@ export interface ExecutedToolCall {
   textOffset?: number;
   results?: Array<{ url: string; title: string }>;
   output?: unknown;
+  /** Generated one-line caption the row settles on (toolRunSummary). */
+  summary?: string;
   isError?: boolean;
   status?: string;
   errorCode?: string | null;

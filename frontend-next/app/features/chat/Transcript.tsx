@@ -828,7 +828,7 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   }
 
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const record = state === 'error' || toolName === 'read_attachment'
+  const record = state === 'error' || state === 'done' || toolName === 'read_attachment'
     ? inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId)) : undefined;
   const rejection = state === 'error' && rejectionNote(record, t);
   const spec = toolName === 'get_connector_spec';
@@ -839,6 +839,12 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   if (researchStart && state === 'running') title = t({ en: 'Starting deep research', zh: '正在启动深度调研' });
   else if (researchStart && state === 'done') title = t({ en: 'Deep research started', zh: '深度调研已启动' });
   else if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
+  /* The model writes the settled caption itself — a `tool_summary` patch
+     carries what the call actually did (not its request). Deterministic
+     titles below are the fallback until it lands or if it never does. */
+  else if (state === 'done' && typeof record?.summary === 'string' && record.summary.trim()) {
+    title = record.summary.trim();
+  }
   else if (matches) {
     title = matches.length
       ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })

@@ -331,6 +331,7 @@ async function executeChatStreamPipeline(
         name === 'turn_event' ||
         name === 'tool_use' ||
         name === 'tool_result' ||
+        name === 'tool_summary' ||
         name === 'execution_start' ||
         name === 'error'
       ) {
@@ -441,6 +442,7 @@ async function executeChatStreamPipeline(
     sessionIdFromQuery,
     projectIdFromBody,
     provider,
+    userPrompt,
     finalMessages,
     safeExtraBody,
     mode,

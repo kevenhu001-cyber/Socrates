@@ -428,6 +428,7 @@ export async function saveSession(
                       stderr: tc.stderr == null ? null : String(tc.stderr),
                       errorText: tc.errorText == null ? null : String(tc.errorText),
                       userMessage: tc.userMessage == null ? null : String(tc.userMessage),
+                      summary: tc.summary == null ? null : String(tc.summary).slice(0, 200),
                       detail: tc.detail == null ? null : String(tc.detail),
                       retryable: tc.retryable === true,
                       artifacts: Array.isArray(tc.artifacts)

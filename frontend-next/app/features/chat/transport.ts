@@ -1109,6 +1109,9 @@ function applyDurableFrame(frame: ChatTurnEventFrame, state: StreamState): void 
     case 'tool_result':
       applyToolResult(state, data);
       break;
+    case 'tool_summary':
+      applyToolSummary(state, data);
+      break;
     case 'execution_start':
       safeCall(state.handlers.onExecutionStart, data);
       break;
@@ -1242,6 +1245,7 @@ function createStreamState(
 const LIVE_CALLBACKS: Record<string, keyof ChatStreamHandlers> = {
   tool_use: 'onToolUse',
   tool_result: 'onToolResult',
+  tool_summary: 'onToolResult',
   tool_progress: 'onToolProgress',
   tool_call_delta: 'onToolCallDelta',
   execution_start: 'onExecutionStart',
@@ -1328,6 +1332,7 @@ function processCallbackEvent(
   // These handlers already dispatch the anchored call / deduplicated result.
   if (eventName === 'tool_use') return applyLiveToolUse(state, payload);
   if (eventName === 'tool_result') return applyToolResult(state, payload);
+  if (eventName === 'tool_summary') return applyToolSummary(state, payload);
   if (eventName === 'tool_call_delta' && isRecord(payload) && typeof payload.id === 'string') {
     const id = payload.id;
     if (typeof payload.argumentsDelta === 'string') {
@@ -1493,6 +1498,18 @@ function applyToolResult(state: StreamState, payload: unknown): void {
     noteArtifactToolResult(state, payload);
   }
   safeCall(state.handlers.onToolResult, payload);
+}
+
+/* A `tool_summary` patch frame carries only {id, name, summary} — it updates
+   the settled row's caption without touching the result fields. Sent through
+   onToolResult so the live tools map merges it by id like any other patch. */
+function applyToolSummary(state: StreamState, payload: unknown): void {
+  const patch = isRecord(payload) ? payload : null;
+  const id = patch && typeof patch.id === 'string' ? patch.id : '';
+  const summary = patch && typeof patch.summary === 'string' ? patch.summary.trim() : '';
+  if (!id || !summary) return;
+  upsertToolCall(state, { id, summary });
+  safeCall(state.handlers.onToolResult, { id, name: patch?.name, summary });
 }
 
 function upsertToolCall(state: StreamState, call: Record<string, unknown>): void {

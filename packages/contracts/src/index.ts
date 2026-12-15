@@ -680,6 +680,7 @@ export type ChatSseEventName =
   | 'turn_summary'
   | 'tool_use'
   | 'tool_result'
+  | 'tool_summary'
   | 'tool_progress'
   | 'tool_call_delta'
   | 'execution_start'

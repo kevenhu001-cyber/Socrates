@@ -160,6 +160,38 @@ describe('chat transport', () => {
     expect(onTurnSummary).toHaveBeenCalledWith({ summary: 'A short answer' });
   });
 
+  it('merges a tool_summary patch into the matching call without touching its result', async () => {
+    const onToolResult = vi.fn();
+    const result = await streamChat(BASE_REQUEST, {
+      fetch: async () =>
+        sseResponse([
+          sseEvent('tool_use', [{ id: 'call-1', name: 'read_attachment', input: { fileId: 'f-1' } }]),
+          sseEvent('tool_result', { id: 'call-1', name: 'read_attachment', ok: true, status: 'completed', output: 'page text' }),
+          /* The generated caption lands after the result — the row patches
+             in place instead of appearing as a second call. */
+          sseEvent('tool_summary', { id: 'call-1', name: 'read_attachment', summary: '读取了合同第 3 页' }),
+          'data: [DONE]\n\n',
+        ]),
+      onToolResult,
+    });
+    expect(result.toolCalls).toEqual([
+      {
+        id: 'call-1',
+        name: 'read_attachment',
+        input: { fileId: 'f-1' },
+        ok: true,
+        status: 'completed',
+        output: 'page text',
+        textOffset: 0,
+        summary: '读取了合同第 3 页',
+      },
+    ]);
+    /* The result callback sees the patch too, so the live tools map merges it. */
+    expect(onToolResult).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'call-1', summary: '读取了合同第 3 页' }),
+    );
+  });
+
   it('omits the durable client-turn binding for ephemeral streams', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = [];
     const fetchMock: ChatFetch = async (url, init) => {

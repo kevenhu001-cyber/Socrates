@@ -53,6 +53,14 @@ export interface ToolRunnerDeps {
   onResult?: (toolCallId: string, result: import('./types.js').ToolResult) => void;
   /** Preserve the existing durable display output separately from the model preview. */
   onDisplayOutput?: (toolCallId: string, content: string) => void;
+  /* Called once per executed (non-rejected) call with its final result, so
+     the loop can schedule the generated row caption off the critical path. */
+  onExecutedCall?: (call: {
+    id: string;
+    name: string;
+    args: unknown;
+    result: import('./types.js').ToolResult;
+  }) => void;
   schemaForTool: (
     name: string,
   ) => import('../../../services/tools/toolCallSafety.js').JsonSchemaNode | null;
@@ -317,6 +325,7 @@ export function createToolRunner(deps: ToolRunnerDeps): ToolRunner {
 
     const result: ToolResult = normalizeToolResultRetryability(outcome.result);
     deps.onResult?.(tc.id, result);
+    deps.onExecutedCall?.({ id: tc.id, name: toolName, args: entry.args, result });
     recordToolOutcome({
       tool: toolName,
       outcome:

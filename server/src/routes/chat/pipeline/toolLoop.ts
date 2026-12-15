@@ -38,6 +38,7 @@ import {
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
 import { createToolRunner } from './toolRunner.js';
+import { summarizeToolRun } from '../../../services/tools/toolRunSummary.js';
 import type { StreamToolContext } from './toolContext.js';
 import type { createTurnEventController } from '../../../services/turnEvents.js';
 import type { createTurnActivityController } from '../../../services/turnActivity.js';
@@ -60,6 +61,8 @@ export interface ToolLoopInput {
   sessionIdFromQuery: string | null;
   projectIdFromBody: string | null;
   provider: ChatStreamPipelineContext['prep']['payload']['provider'];
+  /* The user's message — read only for the generated tool-row caption's language. */
+  userPrompt?: string;
   finalMessages: StreamMessage[];
   safeExtraBody: Record<string, unknown> | undefined;
   mode: 'tutor' | 'chat';
@@ -88,6 +91,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     sessionIdFromQuery,
     projectIdFromBody,
     provider,
+    userPrompt,
     finalMessages,
     safeExtraBody,
     mode,
@@ -112,6 +116,34 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
   let usageCompletionTotal = 0;
   let sawProviderUsage = false;
   const executedToolCalls = state.executedToolCalls;
+  /* Generated row captions run off the critical path: each resolves into a
+     `tool_summary` SSE patch (live + replay) and stamps the executed call
+     so a reload keeps the caption. Drained briefly at loop end so a fast
+     finish does not strand one mid-flight. */
+  const pendingToolSummaries = new Set<Promise<void>>();
+  const toolSummaries = new Map<string, string>();
+  const scheduleToolSummary = (call: {
+    id: string;
+    name: string;
+    args: unknown;
+    result: import('./types.js').ToolResult;
+  }) => {
+    if (call.result.status !== 'completed') return;
+    const task = summarizeToolRun(
+      { toolName: call.name, args: call.args, result: call.result, userPrompt: userPrompt ?? '' },
+      { provider, signal: abortController.signal },
+    )
+      .then((summary) => {
+        if (!summary) return;
+        toolSummaries.set(call.id, summary);
+        const entry = executedToolCalls.find((c) => c.id === call.id);
+        if (entry) entry.summary = summary;
+        emitter.event('tool_summary', { id: call.id, name: call.name, summary });
+      })
+      .catch(() => {});
+    pendingToolSummaries.add(task);
+    void task.finally(() => pendingToolSummaries.delete(task));
+  };
 
   function addProviderUsage(raw: unknown): void {
     const usage = normalizeProviderUsage(raw);
@@ -175,6 +207,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       schemaForTool,
       onResult: (id, result) => executionResults.set(id, result),
       onDisplayOutput: (id, content) => displayOutputs.set(id, content),
+      onExecutedCall: scheduleToolSummary,
       connectorConnectionsByProvider,
       projectConnectorConnectionsByProvider,
       connectorCatalog,
@@ -651,6 +684,12 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           name: prepCall.toolName,
           input: prepCall.args,
           textOffset,
+          /* The caption usually resolves while the next hop streams — a
+             resolved one is stamped here, a still-flying one stamps the
+             entry by reference when it lands. */
+          ...(toolSummaries.has(prepCall.call.id)
+            ? { summary: toolSummaries.get(prepCall.call.id) }
+            : {}),
           ...(searchPages.length ? { results: searchPages } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
@@ -677,5 +716,17 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       sawProviderUsage,
       executedToolCalls,
     });
+  }
+
+  /* Captions still in flight when the turn ends land as `tool_summary`
+     frames after the final event — pointless on this connection but still
+     stamped for the reload. A short drain catches the common fast-finish
+     without holding the stream open for a slow provider. */
+  if (pendingToolSummaries.size) {
+    const drain = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 2500);
+      timer.unref?.();
+    });
+    await Promise.race([Promise.allSettled([...pendingToolSummaries]), drain]);
   }
 }

@@ -83,6 +83,8 @@ export const SessionMessageSchema = z.object({
         name: z.string().max(100),
         input: z.unknown().optional().nullable(),
         output: z.string().max(500_000).optional().nullable(),
+        /* Generated one-line caption the row settles on (toolRunSummary). */
+        summary: z.string().max(200).optional().nullable(),
         isError: z.boolean().optional().nullable(),
         /* Preserve structured native-tool output and bounded execution metadata
          * so a reload has the same cards as the live SSE stream. */
@@ -286,6 +288,7 @@ export function sanitizeSessionPayload(body: unknown): unknown {
           x.stderr = clipStr(x.stderr, 500_000);
           x.errorText = clipStr(x.errorText, 100_000);
           x.userMessage = clipStr(x.userMessage, 500_000);
+          x.summary = clipStr(x.summary, 200);
           /* detail must be a STRING per the schema — a structured value
              (e.g. the issue list planning tools return) used to sail
              through the sanitizer and then 400 the whole save. */
