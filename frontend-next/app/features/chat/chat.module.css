@@ -448,9 +448,8 @@
 .menuRowSub {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-font-size-sm);
   color: var(--sc-dimmed);
 }
 /* ChatGPT-style two-line rows: title over a dimmed description, so each
@@ -691,12 +690,6 @@
     min-height: var(--sc-control-touch);
     font-size: var(--sc-font-size-ui);
   }
-  .menuRow {
-    gap: 0.6rem;
-  }
-  .menuRowSub {
-    font-size: var(--sc-font-size-sm);
-  }
 }
 
 .composerOptions {
@@ -838,9 +831,6 @@
   --button-hover-color: var(--sc-link);
   max-width: 10rem;
   flex: 0 0 auto;
-}
-.contextChip :global(.mantine-Button-label) {
-  overflow: visible;
 }
 .contextChip :global(.mantine-Button-section) {
   flex: none;
@@ -2199,9 +2189,6 @@
     min-height: 28px;
     max-width: min(10rem, 24cqi);
   }
-  .composer[data-inline-app] .contextChip :global(.mantine-Button-label) {
-    overflow: hidden;
-  }
   .composer[data-inline-app] .contextChip :global(.mantine-Button-section[data-position='left']) {
     margin-inline-end: 4px;
   }
@@ -2265,8 +2252,12 @@
   .toolsMenu [data-preset='analyze'] svg {
     color: var(--mantine-color-green-6);
   }
-  .toolsMenu .menuRow {
-    gap: 8px;
+  /* Match the inline checkbox glyph to Mantine's leading icon slot. */
+  .toolsMenu .menuRow > svg {
+    width: var(--sc-space-5);
+  }
+  .toolsMenu .menuRowTitle {
+    flex-basis: 11em;
   }
   .toolsMenu .menuRowSub {
     color: var(--sc-desktop-subtle, var(--sc-dimmed));
@@ -2583,14 +2574,19 @@
     flex: none;
   }
 
+  /* Keep the hint under its title, including rows with an inline checkbox icon. */
   .toolsMenu .menuRow {
-    gap: 12px;
+    display: grid;
+    gap: var(--sc-space-0-5) var(--sc-space-3);
+    line-height: var(--sc-leading-normal);
   }
-  .toolsMenu .menuRowTitle {
-    font-weight: var(--sc-weight-regular);
+  .toolsMenu .menuRow:has(> svg) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .toolsMenu .menuRow > svg {
+    grid-row: span 2;
   }
   .toolsMenu .menuRowSub {
-    font-size: inherit;
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
@@ -2783,6 +2779,18 @@
   }
   .composerContext > button {
     max-width: 100%;
+  }
+  /* Give the mode label room to shrink without pushing its clear action outside the chip. */
+  @container compose (max-width: 21rem) {
+    .composerContext > button {
+      padding-inline: var(--sc-space-2);
+    }
+    .contextChip :global(.mantine-Button-section[data-position='right']) {
+      margin-inline-start: var(--sc-space-1);
+    }
+    .composer[data-has-context] .mobileSettingsTrigger > span {
+      padding-inline: var(--sc-space-1);
+    }
   }
   /* Chips absorb overflow through their own ellipsis and horizontal scroll;
      wrapping or a dedicated row would grow the composer mid-control. */
