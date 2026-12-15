@@ -1068,7 +1068,7 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
     if (id && state.seenToolResultIds.has(id)) continue;
     if (id) state.seenToolResultIds.add(id);
 
-    const result = { ...call, ok: !call.isError };
+    const result = { ...call, ok: !call.isError && isSuccessfulToolResult(call) };
     state.semanticActivity = true;
     if (result.ok) {
       state.hasToolOutput = true;
@@ -1160,6 +1160,11 @@ function terminalResult(state: StreamState, turnId: string): ChatStreamResult {
     );
   }
   if (state.streamError) return failureResult(state, turnId, state.streamError);
+  if (!hasAnswer(state)) {
+    return failureResult(state, turnId, new ChatTransportError(
+      'The model did not return a visible answer.', { code: 'NO_ANSWER' },
+    ));
+  }
   return resultFromState(state, 'completed', null, turnId);
 }
 
@@ -1588,7 +1593,8 @@ function recordTruncatedStreamError(state: StreamState, payload: string): void {
 }
 
 function hasAnswer(state: StreamState): boolean {
-  return state.full.trim().length > 0 || state.html !== null || state.hasVisibleArtifact;
+  return Boolean(state.full.replace(/[\u200B\u2060\uFEFF]/g, '').trim() || state.html?.trim()
+    || state.hasVisibleArtifact || state.turnRuntime?.uiSurfaces?.some((surface) => surface.phase === 'committed'));
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

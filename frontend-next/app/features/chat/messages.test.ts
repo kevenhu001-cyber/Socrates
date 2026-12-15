@@ -81,3 +81,14 @@ describe('toThreadMessage formatted-HTML answers', () => {
     expect(htmlOf(message)).toBe(html);
   });
 });
+
+it('keeps a search after the progress sentence without splitting Markdown code', () => {
+  const parts = (prefix: string, suffix: string) => toThreadMessage({
+    id: 'answer', role: 'assistant', rawText: prefix + suffix,
+    toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: prefix.length }],
+  }).content;
+  expect(parts('我先查一下。', '实际结果如下。')).toMatchObject([
+    { text: '我先查一下。' }, { toolCallId: 'lookup' }, { text: '实际结果如下。' },
+  ]);
+  expect(parts('```txt\nCheck.', ' More.\n```')).toMatchObject([{ type: 'text' }, { toolCallId: 'lookup' }]);
+});

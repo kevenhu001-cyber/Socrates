@@ -328,7 +328,7 @@ export default function Workspace() {
         <IconButton className={styles.chromeButton} onClick={open}
           aria-label={t({ en: 'Open navigation', zh: '打开导航' })} aria-expanded={drawerOpened}
           aria-haspopup="dialog">
-          {homePage || activeThread || pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
+          {pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
         </IconButton>
         <MobileHeaderContent showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
           account={account.data} pending={account.isPending} signIn={signIn} setMobileHeaderSlot={setMobileHeaderSlot} />

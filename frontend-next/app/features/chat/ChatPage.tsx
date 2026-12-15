@@ -68,7 +68,7 @@ export default function ChatPage() {
   const [search] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeState = location.state as { composePrompt?: unknown; composeSend?: unknown; adoptedFrom?: unknown } | null;
+  const routeState = location.state as { composePrompt?: unknown; composeSend?: unknown; adoptedFrom?: unknown; newDraft?: boolean } | null;
   const initialPrompt = typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
   const initialAutoSend = routeState?.composeSend === true;
   const adoptedFrom = typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
@@ -78,9 +78,10 @@ export default function ChatPage() {
      fresh ephemeral (or fresh standard) draft, never carrying content across. */
   const incognito = useIncognito((state) => state.on);
   const [draftGen, setDraftGen] = useState(0);
-  const [prevPath, setPrevPath] = useState(location.pathname);
-  if (prevPath !== location.pathname) {
-    setPrevPath(location.pathname);
+  const draftRoute = routeState?.newDraft ? location.key : location.pathname;
+  const [prevPath, setPrevPath] = useState(draftRoute);
+  if (prevPath !== draftRoute) {
+    setPrevPath(draftRoute);
     if (!chatId) setDraftGen((generation) => generation + 1);
   }
   const session = useQuery({
@@ -135,7 +136,8 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   </div>;
 }
 
-function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpen, onFind, setFindButton, outputFiles, onPreview }: Readonly<{
+function ThreadHeader({ setVoiceHost, workspaceOpen, onWorkspace, session, modeLocked, findOpen, onFind, setFindButton, outputFiles, onPreview }: Readonly<{
+  setVoiceHost: (node: HTMLDivElement | null) => void;
   session?: SessionDetail;
   workspaceOpen: boolean;
   onWorkspace: () => void;
@@ -172,8 +174,7 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
   const outputsButton = <ConversationOutputsMenu files={outputFiles} onPreview={onPreview} />;
   if (mobile) {
     if (!mobileHeaderSlot) return null;
-    if (!session && modeLocked) return null;
-    if (!session) return createPortal(<>
+    if (!modeLocked) return createPortal(<>
       <ChatModeSwitch className={styles.homeMode} />
       <IconButton aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })} aria-pressed={incognito}
         onClick={() => useIncognito.getState().setIncognito(!incognito)}>
@@ -183,33 +184,27 @@ function ThreadHeader({ workspaceOpen, onWorkspace, session, modeLocked, findOpe
       {workspaceOpen && workspaceButton}
       {outputsButton}
     </>, mobileHeaderSlot);
-    /* Thread chrome: compose pencil joins the drawer button on the left;
-       the centered title is flanked by the overflow menu and share. */
     return createPortal(<>
-      <IconButton aria-label={newChatLabel} title={newChatLabel} onClick={() => navigate('/')}>
-        <NewChatIcon size={20} />
-      </IconButton>
-      <Title order={1} className={styles.mobileThreadTitle}>
-        <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}><RichBlock inline text={title} /></Suspense>
-      </Title>
-      <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
-        <Menu.Target>
-          <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
-            <MoreActionsIcon size={24} />
-          </IconButton>
-        </Menu.Target>
-        <Menu.Dropdown className={styles.messageActionMenu}>
-          <Menu.Label className={styles.threadMenuTitle}><Text size="sm" lineClamp={2}>{title}</Text></Menu.Label>
-          <Menu.Divider />
-          {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
-          <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
-          {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
-        </Menu.Dropdown>
-      </Menu>
-      {showShare && <IconButton aria-label={shareLabel} title={shareLabel} onClick={showShare}>
-        <ShareIcon size={20} />
-      </IconButton>}
+      <Title order={1} className={styles.mobileThreadTitle}>{title}</Title>
       {outputsButton}
+      <div className={styles.threadPill} data-thread-actions>
+        <div className={styles.threadVoice} ref={setVoiceHost} />
+        <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
+          <Menu.Target>
+            <IconButton ref={setFindButton} aria-label={t({ en: 'Conversation options', zh: '对话选项' })}>
+              <MoreActionsIcon size={24} />
+            </IconButton>
+          </Menu.Target>
+          <Menu.Dropdown className={styles.messageActionMenu}>
+            <Menu.Label className={styles.threadMenuTitle}><Text size="sm" lineClamp={2}>{title}</Text></Menu.Label>
+            <Menu.Divider />
+            <Menu.Item leftSection={<NewChatIcon size={16} />} onClick={() => navigate('/', { state: { newDraft: true } })}>{newChatLabel}</Menu.Item>
+            {parentPath && <Menu.Item component={Link} to={parentPath}>{parentLabel}</Menu.Item>}
+            <Menu.Item leftSection={<SearchIcon size={16} />} onClick={onFind}>{findLabel}</Menu.Item>
+            {showShare && <Menu.Item leftSection={<ShareIcon size={16} />} onClick={showShare}>{shareLabel}</Menu.Item>}
+          </Menu.Dropdown>
+        </Menu>
+      </div>
     </>, mobileHeaderSlot);
   }
   return <header className={styles.threadHeader} data-chat-header>
@@ -274,6 +269,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const [voiceHost, setVoiceHost] = useState<HTMLDivElement | null>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
@@ -443,8 +439,8 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
     <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
       <HistoryReveal initial={Boolean(session?.messages?.length)}>
       <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
-        <ThreadHeader workspaceOpen={workspaceOpen} onWorkspace={workspaceOpen ? workspace.close : openWorkspace}
-          session={session} modeLocked={Boolean(sessionId)} findOpen={findOpen} onFind={openFind}
+        <ThreadHeader setVoiceHost={setVoiceHost} workspaceOpen={workspaceOpen} onWorkspace={workspaceOpen ? workspace.close : openWorkspace}
+          session={session} modeLocked={!home} findOpen={findOpen} onFind={openFind}
           outputFiles={outputs} onPreview={openPreview}
           setFindButton={(node) => { findButtonRef.current = node; }} />
         <ThreadPrimitive.Viewport ref={viewport} className={styles.viewport} data-chat-viewport data-empty={home || undefined}>
@@ -464,7 +460,7 @@ function ConversationBody({ session, userId, userName, projectId, initialPrompt,
               <TurnNotices conversation={conversation} />
               <QueueBanner items={conversation.queued} onRecall={recallQueued}
                 onRemove={conversation.removeQueued} onClear={conversation.clearQueued} />
-              <ConversationComposer disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
+              <ConversationComposer voiceHost={voiceHost} disabled={noModel} followUp={Boolean(sessionId)} conversation={conversation}
                 draftKey={draftKey} userId={userId}
                 initialPrompt={pendingInitialPrompt?.text} initialAutoSend={pendingInitialPrompt?.autoSend}
                 onInitialPromptConsumed={consumeInitialPrompt} onOpenCanvas={openCanvas} onWorkspace={openWorkspace} />
@@ -670,7 +666,8 @@ function QueueBanner({ items, onRecall, onRemove, onClear }: Readonly<{
   </Collapsible.Root>;
 }
 
-function ConversationComposer({ disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
+function ConversationComposer({ voiceHost, disabled, followUp, conversation, initialPrompt, initialAutoSend = false, onInitialPromptConsumed, draftKey, userId, onOpenCanvas, onWorkspace }: Readonly<{
+  voiceHost: HTMLDivElement | null;
   disabled: boolean;
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
@@ -869,11 +866,11 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
   const contextCount = Number(chipMounted) + Number(Boolean(directive)) + selectedConnectors.length;
   let composerPlaceholder = placeholder;
   if (!incognito) {
-    if (conversation.running) composerPlaceholder = t({ en: 'Queue a follow-up', zh: '排队追问' });
+    if (conversation.running) composerPlaceholder = t({ en: mobile ? 'Follow up' : 'Queue a follow-up', zh: '继续跟进' });
     else if (isResearchDirective(directive)) composerPlaceholder = t({
       en: 'Describe what you want researched', zh: '说说你想调研的问题',
     });
-    else if (!mobile && followUp) composerPlaceholder = inputLabel;
+    else if (followUp) composerPlaceholder = inputLabel;
   }
   return <div className={styles.composeArea}>
     {slash.menu}
@@ -897,6 +894,7 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           onOpenConnectors={connectorsDisclosure.open}
           onOpenTemplates={templatesDisclosure.open}
           onOpenCanvas={onOpenCanvas} onWorkspace={onWorkspace} />
+        {mobile && followUp && <ComposerModelControls mobile compact />}
       </div>
       <div className={styles.input}>
         <ComposerPrimitive.Input {...slash.inputProps} data-slot="input-group-control" minRows={1} maxRows={8}
@@ -982,8 +980,8 @@ function ConversationComposer({ disabled, followUp, conversation, initialPrompt,
           </Popover>
         </>}
         {!mobile && !followUp && <ComposerModelControls />}
-        {mobile && <ComposerModelControls mobile />}
-        <DictationButton header={voiceReady ? voiceSlot : null} composer={root} />
+        {mobile && !followUp && <ComposerModelControls mobile />}
+        <DictationButton header={voiceHost ?? (voiceReady ? voiceSlot : null)} composer={root} />
       </div>
       <div className={`${styles.sendControl} ${composerUi.sendActions}`} data-slot="input-group-addon" data-align="inline-end">
         {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
@@ -1108,8 +1106,8 @@ const MODE_PRESETS = [
     label: { en: 'Web search', zh: '网页搜索' },
     sub: { en: 'Find current information', zh: '查找实时新闻和信息' },
     instruction: {
-      en: 'Search the web for current information and cite the sources you used. If search is unavailable, say so.',
-      zh: '请搜索网页获取最新信息，附上实际使用的来源。如果无法搜索，请说明。',
+      en: '[web_search]\nSearch the web for current information and cite the sources you used. If search is unavailable, say so.',
+      zh: '[web_search]\n请搜索网页获取最新信息，附上实际使用的来源。如果无法搜索，请说明。',
     },
   },
   {

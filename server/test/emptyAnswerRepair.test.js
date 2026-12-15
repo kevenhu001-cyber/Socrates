@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
 import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
+import { WEB_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { GET_UI_CONTRACT_TOOL } from '../src/services/uiContract.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
 import { createTurnWatchdog, turnWatchdogLimits } from '../src/lib/turnWatchdog.js';
@@ -63,8 +64,9 @@ function createEmitter() {
   };
 }
 
+/** @param {boolean | string} visual */
 function createToolContext(visual = false) {
-  const defs = visual ? [GET_UI_CONTRACT_TOOL] : [];
+  const defs = visual === 'web' ? [WEB_SEARCH_TOOL] : visual ? [GET_UI_CONTRACT_TOOL] : [];
   const names = defs.map((def) => def.function.name);
   return {
     toolPolicy: createToolTurnPolicy({ reasoningEffort: 'low' }),
@@ -85,8 +87,10 @@ function createToolContext(visual = false) {
 /**
  * One loop run; `bodies` collects every upstream request body.
  * @param {string[]} replies
+ * @param {boolean | string} [visual]
+ * @param {object} [body]
  */
-async function runTurn(replies, visual = false) {
+async function runTurn(replies, visual = false, body = {}) {
   process.env.CHAT_TOOL_SUMMARY = '0';
   /** @type {Record<string, any>[]} */
   const bodies = [];
@@ -96,12 +100,13 @@ async function runTurn(replies, visual = false) {
   ) => {
     bodies.push(JSON.parse(String(options?.body)));
     const body = replies[Math.min(bodies.length - 1, replies.length - 1)];
+    if (body === 'reject-choice') return new Response('unsupported tool_choice', { status: 400 });
     return new Response(body);
   };
   const emitter = createEmitter();
   const state = createToolLoopState();
   const outcome = await runToolLoop({
-    req: /** @type {any} */ ({ userId: 'user-test', body: {} }),
+    req: /** @type {any} */ ({ userId: 'user-test', body }),
     emitter: /** @type {any} */ (emitter),
     timing: createChatTiming(),
     watchdog: createTurnWatchdog(turnWatchdogLimits()),
@@ -234,4 +239,28 @@ test('a repair hop that stays silent does not loop', { timeout: 5000 }, async ()
 
   assert.equal(bodies.length, 2, 'exactly one repair attempt');
   assert.equal(state.fullText, '');
+});
+
+test('a progress sentence before discovery cannot mask an empty final hop', async () => {
+  const call = {
+    index: 0, id: 'discovery', type: 'function',
+    function: { name: 'get_ui_contract', arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }) },
+  };
+  const start = frame({ choices: [{ delta: { content: 'I will check.' } }] })
+    + frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) + 'data: [DONE]\n\n';
+  const { bodies, state } = await runTurn([start, stopFrame('\u200B'), stopFrame('Here is the result.')], true);
+  assert.equal(bodies.length, 3);
+  assert.equal(bodies[2].tools, undefined);
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.match(state.fullText, /Here is the result/);
+});
+
+test('explicit search requests retain native tools after a tool_choice rejection', async () => {
+  const messages = [{ role: 'system', content: '[User custom instructions]\n[web_search]\nSearch.' }];
+  const { bodies } = await runTurn(['reject-choice', stopFrame('Unavailable.')], 'web', { webSearch: true, messages });
+  assert.deepEqual(bodies[0].tool_choice, { type: 'function', function: { name: 'web_search' } });
+  assert.equal(bodies[1].tool_choice, undefined);
+  assert.equal(bodies[1].tools[0].function.name, 'web_search');
+  const ordinary = await runTurn([stopFrame('Hello.')], 'web', { webSearch: true });
+  assert.equal(ordinary.bodies[0].tool_choice, 'auto');
 });

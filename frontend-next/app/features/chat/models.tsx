@@ -237,7 +237,7 @@ type PickerView = 'model' | 'effort';
 
 /* The shadcn Model Selector separates the model and effort choices. Here
    they share one anchored surface rather than stacking popovers on mobile. */
-function ModelPicker({ entry, mobile = false }: { entry: 'header' | 'composer' | 'exam'; mobile?: boolean }) {
+function ModelPicker({ entry, mobile = false, compact = false }: { entry: 'header' | 'composer' | 'exam'; mobile?: boolean; compact?: boolean }) {
   const t = useLanguage();
   const { model, models, pending } = useModels();
   const select = useChatOptions((state) => state.setModel);
@@ -317,15 +317,15 @@ function ModelPicker({ entry, mobile = false }: { entry: 'header' | 'composer' |
   const triggerLabel = composer ? `${effortLabel}: ${effort}` : `${modelLabel}: ${modelTitle}`;
   const triggerProps = { ref: trigger, 'aria-label': triggerLabel, onKeyDown: handleTriggerKey, onClick: () => toggle(!opened) };
   return <Popover opened={opened} onChange={toggle} onDismiss={() => toggle(false)}
-    position={mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'} width={264} offset={offset}
+    position={compact ? 'top-start' : mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'} width={264} offset={offset}
     floatingStrategy="fixed" trapFocus closeOnEscape={false}
     middlewares={{ shift: { padding: mobile ? 16 : 8 }, flip: mobile && { crossAxis: false, padding: 8 }, size: { padding: 8 } }}
     styles={pickerStyles}>
     <Popover.Target>
       {composer ? <UnstyledButton {...triggerProps} type="button"
-        className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
+        className={compact ? styles.compactSettings : mobile ? styles.mobileSettingsTrigger : styles.effortButton}
         title={`${modelTitle} · ${triggerLabel}`}>
-        {mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span><ChevronDownIcon size={14} aria-hidden /></span> : effort}
+        {compact ? <MemoryIcon size={21} aria-hidden /> : mobile ? <span><span className={styles.mobileSettingsValue}>{effort}</span><ChevronDownIcon size={14} aria-hidden /></span> : effort}
       </UnstyledButton> : <Button {...triggerProps} variant={header ? 'subtle' : 'default'} size="sm"
         className={header ? styles.headerModel : undefined}
         leftSection={!header && model && <ProviderMark providerId={model.providerId} size={17} />}
@@ -377,8 +377,8 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
   return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
 }
 
-export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
-  return <ModelPicker entry="composer" mobile={mobile} />;
+export function ComposerModelControls({ mobile = false, compact = false }: { mobile?: boolean; compact?: boolean }) {
+  return <ModelPicker entry="composer" mobile={mobile} compact={compact} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

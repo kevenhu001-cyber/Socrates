@@ -146,6 +146,15 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
     });
   }
   if (hasTools) {
+    // Some gateways support tools but reject an explicit tool_choice.
+    if (withTools.tool_choice) {
+      const { tool_choice: _choice, ...automatic } = withTools;
+      variants.push({
+        body: automatic,
+        reason: 'provider-400-with-tool-choice',
+        speedApplied: variants[0].speedApplied,
+      });
+    }
     const { tools: _tools, tool_choice: _toolChoice, ...withoutTools } = compatibilityBase;
     // A tools-specific fallback must not contaminate reasoning/usage fallbacks.
     variants.push({

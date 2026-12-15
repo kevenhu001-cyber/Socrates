@@ -247,7 +247,19 @@ function toolPlacement(text: string, calls: unknown[]) {
     return offsets.map(() => 0);
   }
   const boundaries = blocks.map((block) => block.position?.start.offset ?? 0);
-  return offsets.map((offset) => offset ? boundaries.find((start) => start >= offset) ?? text.length : 0);
+  return offsets.map((offset) => {
+    if (!offset) return 0;
+    // Providers often resume directly after a progress sentence. Preserve
+    // that boundary even if Markdown sees one paragraph across both hops.
+    if (/[。！？.!?]\s*$/.test(text.slice(0, offset))) {
+      const paragraph = blocks.find((block) => block.type === 'paragraph'
+        && (block.position?.start.offset ?? 0) < offset && (block.position?.end.offset ?? 0) >= offset);
+      if (paragraph?.type === 'paragraph' && paragraph.children.some((child) =>
+        child.type === 'text' && (child.position?.start.offset ?? 0) < offset
+        && (child.position?.end.offset ?? 0) >= offset)) return offset;
+    }
+    return boundaries.find((start) => start >= offset) ?? text.length;
+  });
 }
 
 export type TurnObservationPart = {

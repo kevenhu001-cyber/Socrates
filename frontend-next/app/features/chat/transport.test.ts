@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createChatStream,
   interruptChatTurn,
+  resumeChatTurn,
   streamChat,
   type ChatFetch,
   type ChatStreamRequest,
@@ -61,6 +62,19 @@ function readBody(init: RequestInit | undefined): Record<string, unknown> {
 }
 
 describe('chat transport', () => {
+  it('rejects a recovered empty completion while preserving real artifacts and interrupts', async () => {
+    const resume = (turn: object) => resumeChatTurn('saved', {
+      fetch: async () => jsonResponse({ turn: { status: 'completed', ...turn } }),
+    });
+    const lookup = { id: 's', name: 'web_search', status: 'completed' };
+    expect(await resume({ fullText: '\u200B', toolCalls: [lookup] }))
+      .toMatchObject({ status: 'failed', error: { code: 'NO_ANSWER' } });
+    const chart = { id: 'v', name: 'render_intelligent_ui' };
+    expect((await resume({ toolCalls: [{ ...chart, ok: false }] })).status).toBe('failed');
+    expect((await resume({ toolCalls: [{ ...chart, status: 'completed' }] })).status).toBe('completed');
+    expect((await resume({ status: 'interrupted' })).status).toBe('cancelled');
+  });
+
   it('reassembles interleaved tool suffixes and recovers from a missing offset at final', async () => {
     const snapshots: string[] = [];
     const frame = (data: object) => sseEvent('tool_call_delta', data);

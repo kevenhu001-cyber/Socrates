@@ -951,11 +951,12 @@ test('tool discovery shows useful matches and explains a rejected call', async (
   expect(errors).toEqual([]);
 });
 
-test('short tool bursts keep one stable activity and do not collapse open history', async ({ page }) => {
+test('short tool bursts keep search details and focus stable across later steps', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.addInitScript(() => {
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
     const original = window.fetch.bind(window);
     window.fetch = (input, init) => {
       if (!String(input).endsWith('/api/v2/chat/stream')) return original(input, init);
@@ -974,6 +975,7 @@ test('short tool bursts keep one stable activity and do not collapse open histor
             emit('tool_result', { id, ok: true, status: 'completed',
               results: [{ url: 'https://' + host, title: host }] });
           };
+          controller.enqueue(encoder.encode('data: ' + JSON.stringify({ delta: '我会先查阅资料，核实不同来源的说法。' }) + '\n\n'));
           search('search-one', 'first.test');
           window.addEventListener('fixture-tool-burst', () => {
             for (let index = 0; index < 6; index += 1) {
@@ -1007,16 +1009,17 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   await composer.fill('Compare these sources');
   await page.getByRole('button', { name: 'Send message' }).click();
   const assistant = page.locator('[data-author="assistant"]').last();
-  await expect(assistant.getByRole('button', { name: 'Searching the web', exact: true })).toBeVisible();
+  const first = assistant.getByRole('button', { name: /Searched 1 site/ });
+  await first.click();
+  const link = assistant.getByRole('link', { name: /first\.test/ });
+  await expect(link).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
-  const toggle = assistant.getByRole('button', { name: /Show earlier activity/ });
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await toggle.click();
-  const hide = assistant.getByRole('button', { name: /Hide earlier activity/ });
-  await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await expect(assistant.locator('[data-activity-id]')).toHaveCount(2);
   const search = assistant.getByRole('button', { name: /Searched 7 sites/ });
-  await expect(search).toBeVisible();
+  await expect(search).toHaveAttribute('aria-expanded', 'true');
+  await expect(search).toBeFocused();
+  await expect(link).toBeVisible();
+  await search.click();
   await expect(assistant.getByText('Preparing the response')).toHaveCount(0);
   const summary = assistant.getByRole('button', { name: 'Thoughts', exact: true });
   await summary.click();
@@ -1025,17 +1028,16 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
   await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
   await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
-  await expect(hide).toHaveAttribute('aria-expanded', 'true');
   await expect(summary).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-recovered')));
   await expect(assistant.getByText('The alternative supports this finding.')).toBeVisible();
-  await expect(hide).toHaveAttribute('aria-expanded', 'true');
-  await hide.click();
-  await expect(toggle).toBeFocused();
-  await expect(search).toBeHidden();
+  await expect(summary).toBeFocused();
+  await expect(assistant.locator('p').first()).toHaveText('我会先查阅资料，核实不同来源的说法。');
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const toggle = assistant.getByRole('button', { name: /Show earlier activity/ });
   await toggle.click();
-  await expect(search).toBeVisible();
+  await expect(assistant.getByRole('button', { name: /Hide earlier activity/ })).toBeFocused();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
   const disclosureDuration = await search.locator('xpath=ancestor::*[@data-visible][1]').evaluate(
     (element) => Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)));
   expect(disclosureDuration).toBeLessThan(0.001);
@@ -1046,18 +1048,20 @@ test('short tool bursts keep one stable activity and do not collapse open histor
   expect(errors).toEqual([]);
 });
 
-test('web activity shows only useful pages after a mixed read', async ({ page }) => {
+test('web activity shows only useful pages after a mixed read', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  const intro = '我会先查阅公开的设计指南，再检查当前聊天界面的交互状态和动效实现。\n\n重点看三个地方：发送消息时的布局变化、工具调用的展示方式，以及回复结束时的滚动位置。';
   const calls = [
     { id: 'search-one', name: 'web_search', status: 'completed', input: { query: 'Sources' },
-      results: [{ url: 'https://news.test/one', title: 'Research notes' }] },
+      results: [{ url: 'https://developer.mozilla.org/', title: 'MDN' },
+        { url: 'https://web.dev/', title: 'Web performance' }, { url: 'https://www.w3.org/', title: 'W3C' }] },
     { id: 'read-one', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/one' },
       url: 'https://news.test/one', title: 'Research notes', output: 'Saved page text' },
     { id: 'read-batch', name: 'web_fetch', status: 'completed', input: { urls: ['https://news.test/two', 'https://broken.test/'] },
-      pages: [{ url: 'https://news.test/two', title: 'Methodology', ok: true },
-        { url: 'https://broken.test/', ok: false, error: 'raw failure' }], output: 'Batch output' },
+      results: [{ url: 'https://news.test/two', title: 'Methodology' }], output: 'Batch output' },
     { id: 'read-retry', name: 'web_fetch', status: 'completed', input: { url: 'https://news.test/two#next' },
       url: 'https://news.test/two#next', title: 'Methodology', output: 'More page text' },
     { id: 'search-failed', name: 'web_search', status: 'failed', ok: false,
@@ -1065,13 +1069,13 @@ test('web activity shows only useful pages after a mixed read', async ({ page })
   ];
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) => route.fulfill({ json: {
     id: richId, title: 'Evidence review', messages: [
-      { id: 'evidence-question', role: 'user', rawText: 'Compare the evidence.' },
-      { id: 'evidence-answer', role: 'assistant', rawText: 'The sources agree.', toolCalls: calls },
+      { id: 'evidence-question', role: 'user', rawText: '请对照设计规范，看看 Socrates 的聊天界面还能怎样改进。\n\n尤其是工具调用和生成回复时的体验。' },
+      { id: 'evidence-answer', role: 'assistant', rawText: intro + '\n\n建议先稳定正文的位置，再把搜索结果收进可展开的来源列表。', toolCalls: calls.map((call) => ({ ...call, textOffset: intro.length })) },
     ],
   } }));
   await page.goto(`/chat/${richId}`);
   const answer = page.locator('[data-author="assistant"]').last();
-  await expect(answer.getByText('The sources agree.')).toBeVisible();
+  await expect(answer.getByText('建议先稳定正文的位置，再把搜索结果收进可展开的来源列表。')).toBeVisible();
   await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
   const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
   await expect(reads).toBeVisible();
@@ -1086,8 +1090,51 @@ test('web activity shows only useful pages after a mixed read', async ({ page })
   await expect(answer.getByText('raw failure')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await reads.click();
-  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toBeHidden();
-  await expect(reads).toBeFocused();
+  const search = answer.getByRole('button', { name: /Searched 3 sites/ });
+  await search.click();
+  await expect(answer.getByRole('link', { name: /MDN/ })).toBeVisible();
+  await expect(answer.getByRole('button', { name: /Search sources/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Voice input' })).toBeVisible();
+  await page.getByRole('button', { name: 'Conversation options' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const settings = page.getByRole('button', { name: 'Reasoning effort: Auto' });
+  await settings.click();
+  await expect(page.getByRole('group', { name: 'Reasoning effort' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(2, 400);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+      await expect(search).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('[data-composer-root]')).toBeInViewport();
+      await page.locator('[data-chat-viewport]').evaluate((element) => { element.scrollTop = 0; });
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: testInfo.outputPath(`activity-${width}-${colorScheme}.png`), animations: 'disabled' });
+    }
+  }
+  await search.click();
+  await expect(answer.getByRole('link', { name: /MDN/ })).toBeHidden();
+  await expect(search).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('navigation', { name: 'Chat shortcuts' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Conversation options' }).click();
+  await page.getByRole('menuitem', { name: 'New chat', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-web-preferences', JSON.stringify({ state: { language: 'zh' }, version: 0 }));
+  });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(`/chat/${richId}`);
+  await answer.getByRole('button', { name: /已搜索 3 个网站/ }).click();
+  await expect(answer.getByRole('link', { name: /MDN/ })).toBeVisible();
+  await page.mouse.move(2, 400);
+  await page.locator('[data-chat-viewport]').evaluate((element) => { element.scrollTop = 0; });
+  await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 

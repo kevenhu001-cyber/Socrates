@@ -138,6 +138,7 @@ function humanError(error: { message: string; code?: string | null }, t: (text: 
       return t({ en: 'Could not recover the interrupted response. Please send again.', zh: '无法恢复中断的回复，请重新发送。' });
     case 'TURN_CONFLICT':
       return t({ en: 'This conversation is already generating a response.', zh: '该对话已有进行中的回复。' });
+    case 'CHAT_NO_ANSWER':
     case 'NO_ANSWER':
       return t({ en: 'The model finished without an answer. Please try again.', zh: '模型未给出回复，请重试。' });
     default:
@@ -899,8 +900,8 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
     // An unavailable preference defaults to following the user's input.
   }
   const directives = [
-    instructions?.trim(),
     modeDirective?.trim() || undefined,
+    instructions?.trim(),
     connectors?.length
       ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
       : undefined,

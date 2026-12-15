@@ -961,6 +961,27 @@ html[data-show-grid='true'] .main {
     height: 100%;
     gap: 4px;
   }
+  .shell[data-phone-chat]:has([data-thread-actions]) { --sc-topbar-height: 68px; }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .shell[data-phone-chat]:has([data-thread-actions]) {
+    --sc-phone-chat: var(--sc-phone-black-stage);
+  }
+  .shell[data-phone-chat] .header:has([data-thread-actions]) {
+    padding-inline: max(.875rem, env(safe-area-inset-left)) max(.875rem, env(safe-area-inset-right));
+    background: linear-gradient(var(--sc-phone-chat), color-mix(in srgb, var(--sc-phone-chat) 65%, transparent) 55%, transparent);
+  }
+  .shell[data-phone-chat] .header:has([data-thread-actions]) .headerSlot {
+    justify-content: flex-end;
+    gap: var(--sc-space-2);
+    pointer-events: none;
+  }
+  .shell[data-phone-chat] .headerSlot > [data-thread-actions] { pointer-events: auto; }
+  .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton {
+    border-radius: var(--sc-radius-circle);
+    background: var(--sc-phone-control);
+    box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+    color: var(--sc-text);
+  }
+  .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg { width: 24px; height: 24px; }
   .shell[data-phone-chat] .headerSlot:empty { display: none; }
   /* Direct icon children only — the segmented control inside the slot has
      its own option buttons, which these circle metrics would crush. */

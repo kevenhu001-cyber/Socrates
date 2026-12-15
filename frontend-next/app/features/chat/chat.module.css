@@ -88,20 +88,31 @@
 .workspaceTrigger svg { transform: scaleX(-1); }
 
 .threadHeader .threadTitle { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-/* Mobile chat chrome: pencil, centered title, overflow menu, share —
-   the title reads in the slot instead of hiding for screen readers. */
+/* The title remains the page heading and is visible inside the menu. */
 .mobileThreadTitle {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--sc-font-size-base);
-  font-weight: var(--sc-weight-medium);
-  text-align: center;
+  position: absolute;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
+.threadPill {
+  display: flex;
+  align-items: center;
+  color: var(--sc-text);
+  background: var(--sc-phone-control);
+  border-radius: var(--sc-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+}
+.threadVoice { display: flex; }
+.threadPill button {
+  width: var(--sc-control-touch);
+  height: var(--sc-control-touch);
+  border-radius: var(--sc-radius-circle);
+  --color-text-secondary-ghost: var(--sc-text);
+  color: var(--sc-text);
+}
+.threadPill button svg { width: 23px; height: 23px; }
 .threadHeading {
   min-width: 0;
   text-align: start;
@@ -986,8 +997,12 @@
   white-space: pre-wrap;
 }
 
-/* Desktop keeps timestamps in the action bar; the phone groups turns under
-   a centered day/time divider (see the mobile override below). */
+/* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
+.userMessage .markdown { white-space: normal; }
+.userMessage .markdown p { white-space: pre-wrap; margin-block: 0; }
+.userMessage .markdown p + p { margin-block-start: 1em; }
+
+/* A single subtle divider marks a change of day on phones. */
 .dayDivider { display: none; }
 
 /* Voice-mode entry: a blue circle where the send arrow would sit. Desktop
@@ -1036,7 +1051,8 @@
 }
 .markdown a:not(.citationLink):is(:hover, :focus-visible) { text-decoration-color: currentColor; }
 .markdown :where(p, ul, ol, blockquote, pre, .tableScroll) { margin-block: 1em; }
-.markdown p { text-wrap: pretty; }
+/* Keep earlier lines fixed when a streamed paragraph gains another word. */
+.markdown p { text-wrap: wrap; }
 .markdown :where(strong, b) { font-weight: var(--sc-weight-bold); }
 .markdown :where(kbd, samp) {
   padding: .1em .38em;
@@ -1095,8 +1111,8 @@
 }
 
 @keyframes stream-block-in {
-  from { opacity: 0; transform: translateY(5px) scale(.99); }
-  to { opacity: 1; transform: none; }
+  from { opacity: .55; }
+  to { opacity: 1; }
 }
 .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
   content: '';
@@ -1215,50 +1231,8 @@
   .toolGlyphRunning {
     animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
   }
-  /* Per-tool running motions — the glyph acts out what the tool does. */
-  .toolAnimFlip {
-    animation: magnifier-flip var(--sc-motion-activity-scan) ease-in-out var(--sc-motion-activity-delay) infinite;
-  }
-  .toolAnimSpin {
-    animation: globe-spin var(--sc-motion-activity-spin) linear var(--sc-motion-activity-delay) infinite;
-  }
-  .toolAnimBlink {
-    animation: cursor-blink var(--sc-motion-activity-blink) steps(1, end) var(--sc-motion-activity-delay) infinite;
-  }
-  .toolAnimPage {
-    animation: page-turn var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
-  }
-  .toolAnimScan {
-    animation: telescope-scan var(--sc-motion-activity-scan) ease-in-out var(--sc-motion-activity-delay) infinite;
-  }
-  .toolAnimDraw {
-    animation: node-draw var(--sc-motion-activity-pulse) var(--sc-ease-out) var(--sc-motion-activity-delay) infinite;
-  }
 }
 @keyframes breathe { 50% { opacity: .65; } }
-/* the magnifier turns to look the other way, as if scanning the next result */
-@keyframes magnifier-flip {
-  0%, 100% { transform: scaleX(1) rotate(0deg); }
-  50% { transform: scaleX(-1) rotate(-10deg); }
-}
-@keyframes globe-spin { to { transform: rotate(1turn); } }
-/* a terminal cursor: hard on/off, no fade */
-@keyframes cursor-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .22; } }
-/* a page lifting and tilting as it turns */
-@keyframes page-turn {
-  0%, 100% { transform: rotate(0deg) translateY(0); }
-  50% { transform: rotate(-12deg) translateY(-1.5px); }
-}
-/* the research telescope sweeps left and right */
-@keyframes telescope-scan {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(10deg); }
-}
-/* a node graph growing toward the view */
-@keyframes node-draw {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(.8); opacity: .65; }
-}
 .reasoningBody { margin: 0; color: var(--sc-dimmed); font-size: var(--sc-font-size-ui); line-height: 1.6; overflow-wrap: anywhere; }
 .toolMark { flex: none; border-radius: 4px; background: white; }
 .surfacePreview { pointer-events: none; }
@@ -1521,7 +1495,23 @@
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
   }
-  .threadHeader { min-height: 46px; padding-inline: 8px; }
+  .threadHeader { min-height: 52px; padding-inline: var(--sc-space-4); }
+  .threadHeader .headerModel { font-size: var(--sc-font-size-base); }
+  .footer:not([data-empty]) .composer {
+    padding: var(--sc-space-2);
+    min-height: 54px;
+    border-radius: var(--sc-radius-composer);
+    column-gap: var(--sc-space-2);
+  }
+  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
+  }
+  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton) svg { width: 21px; height: 21px; }
+  .footer:not([data-empty]) .composer :is(.input textarea, .inputMirror) { font-size: var(--sc-font-size-base); }
+  .assistantMessage .markdown:has(+ [data-visible='true']) { margin-block-end: var(--sc-space-3); }
+  .assistantMessage [data-visible='true'] + .markdown { margin-block-start: var(--sc-space-3); }
   .headerMode {
     width: 11rem;
     height: 30px;
@@ -1733,6 +1723,57 @@
 
 @media (max-width: 47.999em) {
   .threadHeader { display: none; }
+  .thread .footer:not([data-empty]) {
+    padding-block-end: max(var(--sc-space-2), env(safe-area-inset-bottom));
+    width: min(calc(100% - 40px), var(--sc-content-width));
+  }
+  .footer:not([data-empty]) .composer {
+    box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
+    border-color: transparent;
+  }
+  .footer:not([data-empty]) .composer:has(textarea:focus-visible) {
+    box-shadow: inset 0 0 0 1px var(--sc-composer-focus);
+  }
+  .footer:not([data-empty]) .composer .input textarea {
+    font-size: var(--sc-font-size-base);
+  }
+  .footer:not([data-empty]) .composer .sendButton[data-generating] svg { width: 16px; height: 16px; }
+  .footer:not([data-empty]) .composer .sendButton[data-generating]::before { inset: var(--sc-space-1-5); }
+  .thread .assistantMessage .markdown:not([data-rich-text]) {
+    line-height: var(--sc-leading-normal);
+    font-size: var(--sc-font-size-base);
+  }
+  .thread .assistantMessage .markdown > p + p { margin-block-start: 1.25em; }
+  .thread .assistantMessage .markdown:has(+ [data-visible='true']) { margin-block-end: var(--sc-space-3); }
+  .thread .assistantMessage [data-visible='true'] + .markdown { margin-block-start: var(--sc-space-3); }
+  .thread .message[data-author='assistant'] .bottom { --turn-action-size: var(--sc-control); }
+  .thread .message[data-author='assistant'] .bottom button svg { width: 18px; height: 18px; }
+  .thread .message[data-author='user'] { position: relative; }
+  .thread .message[data-author='user'] .bottom {
+    position: absolute;
+    inset-inline-end: 0;
+    inset-block-start: calc(100% + var(--sc-space-1));
+    z-index: 2;
+    padding: var(--sc-space-1);
+    background: var(--sc-phone-control);
+    box-shadow: var(--sc-shadow-float);
+    border-radius: var(--sc-radius-pill);
+    flex-wrap: nowrap;
+    visibility: hidden;
+    --turn-action-size: var(--sc-control-touch);
+  }
+  .thread .message[data-author='user']:focus-within,
+  .thread .message[data-author='user']:has([aria-expanded='true']) { z-index: 2; }
+  .thread .message[data-author='user']:is(:focus-within, :has([aria-expanded='true'])) .bottom {
+    visibility: visible;
+    opacity: 1;
+  }
+  .thread .message[data-author='user'] .bottom > time { display: none; }
+  .thread .message[data-author='user'] .userMessage {
+    font-size: var(--sc-font-size-base);
+    padding: var(--sc-space-3) var(--sc-space-4);
+    border-radius: var(--sc-radius-bubble);
+  }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
     --sc-phone-editor: var(--sc-dark-inset-surface);
     --sc-phone-editor-edge: var(--sc-phone-stage-edge);
@@ -1841,12 +1882,17 @@
   .toolsMenu [data-preset='analyze'] svg { color: var(--mantine-color-green-6); }
   .guestHome { padding-block: var(--sc-space-4); }
   .transcript {
-    padding-block-start: .875rem;
-    gap: .875rem;
+    padding-block-start: var(--sc-space-3);
+    gap: var(--sc-space-6);
     width: min(calc(100% - 32px), var(--sc-content-width));
   }
-  /* ChatGPT phone parity: the user's own turn is a neutral pill. The blue
-     circle belongs to voice mode, not to the message surface. */
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
+    --sc-bubble: color-mix(in srgb, var(--sc-phone-new) 23%, var(--sc-phone-black-stage));
+  }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .footer:not([data-empty]) {
+    --sc-composer-bg: var(--sc-phone-control);
+    --sc-phone-editor-edge: var(--sc-phone-edge);
+  }
   .userMessage {
     line-height: var(--sc-leading-normal);
     padding: var(--sc-space-3) var(--sc-space-4);
@@ -1868,12 +1914,16 @@
   .message[data-author='user']:has(> .dayDivider) { width: 100%; max-width: none; }
   .message[data-author='user']:has(> .dayDivider) .userMessage {
     width: fit-content;
-    max-width: min(70%, 42rem);
+    max-width: min(78%, 42rem);
     margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) { font-size: var(--sc-font-size-body); line-height: var(--sc-leading-prose); }
   .assistantMessage .markdown :not(pre) > code { padding: 0; background: transparent; color: var(--sc-dimmed); }
-  .assistantMessage .sourceLink { background-color: var(--sc-phone-control); }
+  .assistantMessage .sourceLink {
+    min-height: var(--sc-control-touch);
+    border-block: var(--sc-space-1-5) solid transparent;
+    background-color: var(--sc-phone-control);
+  }
   .assistantMessage .sourceHost { font-size: var(--sc-font-size-sm); color: var(--sc-dimmed); }
   .assistantMessage .markdown h2:not(:first-child) { margin-block: 1.1em .55em; }
   .assistantMessage .markdown :where(h1, h2, h3) { line-height: var(--sc-leading-snug); }
@@ -1884,10 +1934,8 @@
   .assistantMessage .markdown :global(.katex-display) { padding-block: .25em; }
   .message[data-author='user'] { max-width: 78%; }
   .waiting { min-height: var(--sc-control-touch); }
-  /* Phone composer: the input always owns its row above the control row —
-     the shape never depends on focus, so the caret never jumps. Mode chips
-     stay inside the single control row and scroll sideways when they
-     outgrow the flexible middle cell; a dedicated row detaches the actions. */
+  /* Attachments and mode chips retain their own row. A plain follow-up
+     grows in place, without a focus or line-count driven grid change. */
   .composer {
     grid-template-areas:
       "files files files files"
@@ -1926,9 +1974,15 @@
     overflow-y: auto;
     white-space: pre-wrap;
   }
-  .composer .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-phone-new);
-    --color-text-primary-solid: white;
+  .footer:not([data-empty]) .composer:not([data-has-context], [data-voice], :has(.attachmentList:not(:empty))) {
+    grid-template-areas: "files files files files" "add input options send";
+    border-radius: var(--sc-radius-composer);
+    .input { align-self: center; padding-block: var(--sc-space-1); }
+    .input textarea { padding-inline: var(--sc-space-1); }
+    &:not([data-draft]) .input textarea::placeholder {
+      text-align: center;
+    }
+    .composerOptions { align-self: end; }
   }
   .addControl, .sendControl, .composerOptions { min-height: var(--sc-control-touch); }
   .addControl button, .sendControl .sendButton, .dictationButton {
@@ -1981,12 +2035,24 @@
 
 
   .addControl, .sendControl { align-self: end; }
+  .addControl { grid-auto-flow: column; }
+  .compactSettings {
+    display: grid;
+    place-items: center;
+    color: var(--sc-text);
+    border-radius: var(--sc-radius-circle);
+  }
+  .compactSettings[aria-expanded='true'] { background: var(--sc-group); }
   .sendControl .sendButton,
   .sendControl .sendButton[data-generating] {
     --color-background-primary-solid: var(--sc-composer-action);
     --color-background-primary-solid-hover: color-mix(in srgb, var(--sc-composer-action), var(--sc-on-composer-action) 12%);
     --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
     --color-text-primary-solid: var(--sc-on-composer-action);
+  }
+  .sendControl .sendButton[data-generating] {
+    --color-background-primary-solid: var(--sc-phone-new);
+    --color-text-primary-solid: var(--sc-on-saturated);
   }
   .mobileSettingsTrigger {
     min-width: 60px;
@@ -2213,7 +2279,7 @@
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .vizTab { transition: none; }
 }
-@keyframes rich-content-in { from { opacity: .45; transform: translateY(2px); } }
+@keyframes rich-content-in { from { opacity: .55; } }
 
 /* Queued follow-up: the banner rides on the composer's top edge, mirroring the
    attachment chips row, and cancels without touching the live stream. */
@@ -3870,7 +3936,7 @@
 }
 
 @keyframes fresh-user-in {
-  from { opacity: .65; translate: 0 5px; }
+  from { opacity: .65; }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {

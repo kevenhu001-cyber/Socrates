@@ -7,10 +7,10 @@
 .entry [data-slot='trace-collapsible-trigger'] {
   inline-size: fit-content;
   min-block-size: var(--sc-control-small);
-  border-radius: var(--sc-radius-compact);
+  border-radius: var(--sc-radius-panel);
   padding-inline: var(--sc-space-1) var(--sc-space-1-5);
   margin-inline-start: calc(-1 * var(--sc-space-1));
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-space-1);
 }
 /* The trigger already owns the hit target, so a line inside it adds no height. */
 .entry [data-slot='trace-line'] { min-block-size: var(--sc-control-small, 32px); padding-block: 0; }
@@ -19,9 +19,6 @@
 .entry[data-status='error'] :is([data-slot='trace-icon'],
   :is([data-slot='trace-line'], [data-slot='trace-collapsible-trigger']) > [data-slot='trace-description']) {
   color: var(--sc-text-danger);
-}
-.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] {
-  background-color: var(--sc-hover);
 }
 .entry [data-slot='trace-collapsible-trigger']:focus-visible { background-color: var(--sc-hover); }
 .title {
@@ -50,12 +47,12 @@
 .entry[data-status='running'] { color: var(--sc-text); }
 .entry[data-status='running'] [data-slot='trace-icon'] { color: var(--sc-text); }
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title { white-space: normal; }
-.entry .details { max-inline-size: 100%; margin-block: 0; }
+
 .detailFlow {
   display: grid;
   gap: .625rem;
   min-inline-size: 0;
-  padding-block: .25rem .625rem;
+  padding-block: 0 var(--sc-space-2);
 }
 .history {
   display: inline-flex;
@@ -86,45 +83,44 @@
 }
 
 .parts { display: contents; }
-.reveal { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
-.reveal[data-visible='true'] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
-.revealInner {
-  display: flow-root;
-  min-block-size: 0;
-  min-inline-size: 0;
-  overflow: clip;
-  overflow-clip-margin: .25rem;
-}
+.reveal[data-visible='false'] { display: none; }
+.revealInner { min-inline-size: 0; display: flow-root; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .reveal {
-    transition: grid-template-rows var(--sc-motion-standard) var(--sc-ease-out),
-      opacity var(--sc-motion-fast) var(--sc-ease-out),
-      visibility var(--sc-motion-standard) step-end;
-  }
-  .reveal[data-visible='true'] { transition-timing-function: var(--sc-ease-out), var(--sc-ease-out), step-start; }
-  .entry .details[data-state] { animation-duration: var(--sc-motion-standard); }
+  /* Only explicit detail expansion animates height. Stream updates never
+     interpolate the scrollport's content height between activity rows. */
+  .entry .details[data-state] { animation-duration: var(--sc-motion-fast); }
 }
 
-.sourceList { list-style: none; padding: 0; margin: 0; min-inline-size: 0; }
-.sourceList a {
-  inline-size: 100%;
-  height: auto;
-  min-block-size: var(--sc-control-small);
-  padding-block: var(--sc-space-1);
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  background: transparent;
+/* Keep the glyph and text on the reading edge as a disclosure opens. */
+.entry [data-slot='trace-line'] {
+  font-size: var(--sc-font-size-ui);
+  gap: var(--sc-space-2);
 }
-.sourceCopy { display: grid; flex: 1; min-inline-size: 0; }
-.sourceTitle {
-  order: -1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--sc-text);
-  font-size: var(--sc-font-size-sm);
-  font-weight: var(--sc-weight-medium);
+.entry [data-slot='trace-title'] { font-weight: var(--sc-weight-regular); }
+.entry [data-slot='trace-icon'] {
+  justify-content: center;
+  inline-size: var(--sc-space-5);
+}
+.entry .details {
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.entry [data-slot='trace-collapsible-trigger'] > svg { rotate: 90deg; }
+.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] > svg { rotate: -90deg; }
+.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] { background: transparent; }
+.detailFlow > :is(.outcome, .matches, p) {
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-soft);
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .sourceList a { min-block-size: var(--sc-control-touch); }
+  .entry [data-slot='trace-line'] {
+    min-block-size: var(--sc-control-touch);
+    font-size: var(--sc-font-size-base);
+    color: var(--sc-phone-muted, var(--sc-dimmed));
+  }
+  .entry [data-slot='trace-collapsible-trigger'], .history { min-block-size: var(--sc-control-touch); }
+  .entry [data-slot='trace-icon'] > svg { width: 19px; height: 19px; }
 }
