@@ -101,10 +101,16 @@ export function registerStreamRoute(router: Router) {
         const ephemeral = payload.ephemeral === true;
         if (
           ephemeral &&
-          (sessionIdFromQuery || projectIdFromBody || payload.ragSessionId ||
-            req.query.turnId || req.body?.turnId || req.body?.clientTurn)
+          (sessionIdFromQuery ||
+            projectIdFromBody ||
+            payload.ragSessionId ||
+            req.query.turnId ||
+            req.body?.turnId ||
+            req.body?.clientTurn)
         ) {
-          throw new BadRequest('Ephemeral chat cannot use a persisted session, project or turn binding');
+          throw new BadRequest(
+            'Ephemeral chat cannot use a persisted session, project or turn binding',
+          );
         }
 
         /* write SSE status + headers + 32 KB

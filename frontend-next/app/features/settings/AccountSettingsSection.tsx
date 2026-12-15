@@ -41,23 +41,33 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
   const canSave = Boolean(trimmed && trimmed !== user.displayName && !updateProfile.isPending);
 
   return (
-    <PreferenceRow title={label} description={t({ en: 'The name on your account.', zh: '与你的账户关联的名字。' })}>
+    <PreferenceRow
+      title={label}
+      description={t({ en: 'The name on your account.', zh: '与你的账户关联的名字。' })}
+    >
       {draft === null ? (
         <div className={styles.nameDisplay}>
           <span className={styles.detailValue}>{user.displayName || '—'}</span>
           <ActionHint label={editLabel}>
-            <Button ref={editButton} color="secondary" variant="ghost" size="md" uniform
+            <Button
+              ref={editButton}
+              color="secondary"
+              variant="ghost"
+              size="md"
+              uniform
               aria-label={editLabel}
               onClick={() => {
                 updateProfile.reset();
                 setDraft(user.displayName ?? '');
-              }}>
+              }}
+            >
               <PencilIcon size={16} />
             </Button>
           </ActionHint>
         </div>
       ) : (
-        <form className={styles.nameEdit}
+        <form
+          className={styles.nameEdit}
           onSubmit={(event) => {
             event.preventDefault();
             if (canSave && trimmed) {
@@ -65,26 +75,57 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
             }
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing && !updateProfile.isPending) finishEditing();
-          }}>
-          <TextInput autoFocus aria-label={label} placeholder={t({ en: 'Your name', zh: '你的名字' })}
-            value={draft} maxLength={50} disabled={updateProfile.isPending}
-            onChange={(event) => setDraft(event.currentTarget.value)} />
-          <Button type="button" color="secondary" variant="ghost" size="sm"
-            disabled={updateProfile.isPending} onClick={finishEditing}>
+            if (
+              event.key === 'Escape' &&
+              !event.nativeEvent.isComposing &&
+              !updateProfile.isPending
+            )
+              finishEditing();
+          }}
+        >
+          <TextInput
+            autoFocus
+            aria-label={label}
+            placeholder={t({ en: 'Your name', zh: '你的名字' })}
+            value={draft}
+            maxLength={50}
+            disabled={updateProfile.isPending}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+          />
+          <Button
+            type="button"
+            color="secondary"
+            variant="ghost"
+            size="sm"
+            disabled={updateProfile.isPending}
+            onClick={finishEditing}
+          >
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
-          <Button type="submit" color="primary" size="sm" disabled={!canSave} loading={updateProfile.isPending}>
+          <Button
+            type="submit"
+            color="primary"
+            size="sm"
+            disabled={!canSave}
+            loading={updateProfile.isPending}
+          >
             {t({ en: 'Save', zh: '保存' })}
           </Button>
-          {updateProfile.isError && <Text role="alert" size="sm" className="scTextDanger">
-            {readErrorMessage(updateProfile.error, t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }))}
-          </Text>}
+          {updateProfile.isError && (
+            <Text role="alert" size="sm" className="scTextDanger">
+              {readErrorMessage(
+                updateProfile.error,
+                t({ en: 'Could not save the display name.', zh: '未能保存显示名称。' }),
+              )}
+            </Text>
+          )}
         </form>
       )}
-      {updateProfile.isSuccess && <span role="status" className={styles.srOnly}>
-        {t({ en: 'Display name saved.', zh: '显示名称已保存。' })}
-      </span>}
+      {updateProfile.isSuccess && (
+        <span role="status" className={styles.srOnly}>
+          {t({ en: 'Display name saved.', zh: '显示名称已保存。' })}
+        </span>
+      )}
     </PreferenceRow>
   );
 }
@@ -109,7 +150,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
         loadingLabel={t({ en: 'Loading plan and usage', zh: '正在加载方案与用量' })}
       >
         {usage.data ? (
-          <Stack gap="md">
+          <Stack gap="md" className={styles.usageGroup} data-slot="settings-usage-group">
             <Group justify="space-between" align="flex-start">
               <div>
                 <Text fw={600}>{usage.data.plan.name}</Text>
@@ -198,9 +239,7 @@ export function AccountSettingsSection() {
 
   if (!account.data) {
     return (
-      <SettingsSection
-        title={t({ en: 'Account status', zh: '账户状态' })}
-      >
+      <SettingsSection title={t({ en: 'Account status', zh: '账户状态' })}>
         <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
           <Stack gap="sm" align="flex-start">
             <Text size="sm">
@@ -212,7 +251,12 @@ export function AccountSettingsSection() {
             <Text size="xs" c="dimmed">
               {readErrorMessage(account.error, '')}
             </Text>
-            <Button size="sm" color="secondary" variant="outline" onClick={() => void account.refetch()}>
+            <Button
+              size="sm"
+              color="secondary"
+              variant="outline"
+              onClick={() => void account.refetch()}
+            >
               {t({ en: 'Check again', zh: '重新检查' })}
             </Button>
           </Stack>
@@ -229,21 +273,40 @@ export function AccountSettingsSection() {
     <Stack gap="md">
       <SettingsSection
         title={t({ en: 'Details', zh: '详细信息' })}
-        action={<span className={styles.detailValue}>
-          {isGuest ? t({ en: 'Guest session', zh: '访客会话' }) : t({ en: 'Signed in', zh: '已登录' })}
-        </span>}
+        action={
+          <span className={styles.detailValue}>
+            {isGuest
+              ? t({ en: 'Guest session', zh: '访客会话' })
+              : t({ en: 'Signed in', zh: '已登录' })}
+          </span>
+        }
       >
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           {isGuest ? (
-            <PreferenceRow title={t({ en: 'Display name', zh: '显示名称' })}
-              description={t({ en: 'Sign in to manage your profile.', zh: '登录后可管理个人资料。' })}>
-              <span className={styles.detailValue}>{user.displayName || t({ en: 'Guest', zh: '访客' })}</span>
+            <PreferenceRow
+              title={t({ en: 'Display name', zh: '显示名称' })}
+              description={t({
+                en: 'Sign in to manage your profile.',
+                zh: '登录后可管理个人资料。',
+              })}
+            >
+              <span className={styles.detailValue}>
+                {user.displayName || t({ en: 'Guest', zh: '访客' })}
+              </span>
             </PreferenceRow>
-          ) : <DisplayNameForm key={user.id} user={user} />}
-          <PreferenceRow title={t({ en: 'Email', zh: '电子邮箱' })}
-            description={user.email ? (user.verifiedAt
-              ? t({ en: 'Verified email address.', zh: '邮箱地址已验证。' })
-              : t({ en: 'Email address not verified.', zh: '邮箱地址尚未验证。' })) : undefined}>
+          ) : (
+            <DisplayNameForm key={user.id} user={user} />
+          )}
+          <PreferenceRow
+            title={t({ en: 'Email', zh: '电子邮箱' })}
+            description={
+              user.email
+                ? user.verifiedAt
+                  ? t({ en: 'Verified email address.', zh: '邮箱地址已验证。' })
+                  : t({ en: 'Email address not verified.', zh: '邮箱地址尚未验证。' })
+                : undefined
+            }
+          >
             <span className={styles.detailValue}>{user.email || '—'}</span>
           </PreferenceRow>
           <PreferenceRow title={t({ en: 'Plan tier', zh: '方案等级' })}>
@@ -260,9 +323,7 @@ export function AccountSettingsSection() {
 
       <UsageSection enabled={!isGuest} />
 
-      <SettingsSection
-        title={t({ en: 'Account security', zh: '账户安全' })}
-      >
+      <SettingsSection title={t({ en: 'Account security', zh: '账户安全' })}>
         <div className={styles.preferenceGroup}>
           {isGuest ? (
             <Text size="sm" c="dimmed">
@@ -274,19 +335,27 @@ export function AccountSettingsSection() {
           ) : (
             <PreferenceRow
               title={t({ en: 'Password', zh: '密码' })}
-              description={t({ en: 'Changing it signs out every other device.', zh: '修改后其他设备会被退出登录。' })}
+              description={t({
+                en: 'Changing it signs out every other device.',
+                zh: '修改后其他设备会被退出登录。',
+              })}
             >
               <Button color="secondary" variant="outline" onClick={() => setPasswordOpen(true)}>
                 {t({ en: 'Change password', zh: '更改密码' })}
               </Button>
             </PreferenceRow>
           )}
-          {passwordNotice && <p className={styles.status} role="status">
-            {t({ en: 'Password changed.', zh: '密码已更改。' })}
-          </p>}
+          {passwordNotice && (
+            <p className={styles.status} role="status">
+              {t({ en: 'Password changed.', zh: '密码已更改。' })}
+            </p>
+          )}
           <PreferenceRow
             title={t({ en: 'This device', zh: '当前设备' })}
-            description={t({ en: 'Other devices stay signed in.', zh: '退出后，其他设备仍保持登录。' })}
+            description={t({
+              en: 'Other devices stay signed in.',
+              zh: '退出后，其他设备仍保持登录。',
+            })}
           >
             <Button color="secondary" variant="outline" onClick={() => setSignOutOpen(true)}>
               {t({ en: 'Sign out', zh: '退出登录' })}
@@ -295,9 +364,17 @@ export function AccountSettingsSection() {
           {!isGuest && (
             <PreferenceRow
               title={t({ en: 'Delete account', zh: '删除账户' })}
-              description={t({ en: 'Permanently removes this account and its data.', zh: '永久删除此账户及其全部数据。' })}
+              description={t({
+                en: 'Permanently removes this account and its data.',
+                zh: '永久删除此账户及其全部数据。',
+              })}
             >
-              <Button color="danger" variant="outline" aria-label={t({ en: 'Delete account', zh: '删除账户' })} onClick={() => setDeleteOpen(true)}>
+              <Button
+                color="danger"
+                variant="outline"
+                aria-label={t({ en: 'Delete account', zh: '删除账户' })}
+                onClick={() => setDeleteOpen(true)}
+              >
                 {t({ en: 'Delete', zh: '删除' })}
               </Button>
             </PreferenceRow>

@@ -152,7 +152,7 @@ export function checkServiceBoundaries(serverDir = fileURLToPath(new URL('..', i
   const forbidden = (file) =>
     ['routes', 'middleware', 'boot'].some((name) => within(join(src, name), file)) ||
     /^(?:app|index(?:\.runtime)?)\.[cm]?[jt]s$/.test(relative(src, file)) ||
-    ['frontend', 'apps', 'packages/ui'].some((name) => within(join(repo, name), file));
+    ['frontend-next', 'apps', 'packages/ui'].some((name) => within(join(repo, name), file));
   if (!files.some(protectedFile))
     throw new Error('No services/lib/db source files found; refusing an empty boundary check');
   const api = new API({ cwd: serverDir });

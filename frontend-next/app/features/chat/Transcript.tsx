@@ -1,11 +1,29 @@
 import {
-  ActionBarPrimitive, AuiIf, ComposerPrimitive, MessagePrimitive,
-  ThreadPrimitive, useAuiState, type DataMessagePartProps, type ThreadMessage, type ToolCallMessagePartProps,
+  ActionBarPrimitive,
+  AuiIf,
+  ComposerPrimitive,
+  MessagePrimitive,
+  ThreadPrimitive,
+  useAuiState,
+  type DataMessagePartProps,
+  type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Anchor, Group, Menu, Stack, Text, Textarea, VisuallyHidden } from '@mantine/core';
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { Anchor, Group, Menu, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { LoadingIndicator } from '@openai/apps-sdk-ui/components/Indicator';
 import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
@@ -15,11 +33,40 @@ import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon, ArrowDownIcon, BranchIcon, BulbIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DiagramIcon, EllipsisIcon, GlobeIcon,
-  PencilIcon, ReadAloudIcon, ReloadIcon, ShareIcon, StopReadingIcon, TerminalIcon, ThumbsDownIcon, ThumbsUpIcon, TrashIcon,
-  WrenchIcon, SearchIcon, ProjectsIcon, LibraryIcon, ResearchIcon, type UiIcon,
+  AlertIcon,
+  ArrowDownIcon,
+  BranchIcon,
+  BulbIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  DiagramIcon,
+  EllipsisIcon,
+  GlobeIcon,
+  PencilIcon,
+  ReadAloudIcon,
+  ReloadIcon,
+  ShareIcon,
+  StopReadingIcon,
+  TerminalIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+  TrashIcon,
+  WrenchIcon,
+  SearchIcon,
+  ProjectsIcon,
+  LibraryIcon,
+  ResearchIcon,
+  type UiIcon,
 } from '../../ui/icons';
-import { clipText, formatDurationMs, sourceCardsOf, toolTargetOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import {
+  clipText,
+  formatDurationMs,
+  sourceCardsOf,
+  toolTargetOf,
+  type SourceCardView,
+} from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
@@ -28,7 +75,6 @@ import { useLanguage, usePreferences } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
-import { isStaticDrawing } from './drawingPreview';
 import { PendingFigure } from './PendingFigure';
 import { stripCitationMarkers } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
@@ -36,32 +82,70 @@ import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
-import { isSearchTool, messageId, toolId, type StoredMessage, type TurnObservationPart } from './messages';
-import { activityRunAt, runForToolCall, traceContent, webActivityKind, webRun } from './activityRuns';
+import {
+  isSearchTool,
+  messageId,
+  toolId,
+  type StoredMessage,
+  type TurnObservationPart,
+} from './messages';
+import { activityRunAt, traceContent, webActivityKind, webRun } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import { FindInConversation } from './FindInConversation';
-import { Trace, TraceChevron, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
-  TraceDescription, TraceIcon, TraceLine, TraceTitle, type TraceLineStatus } from '../../ui/ai/Trace';
+import {
+  Trace,
+  TraceChevron,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+  type TraceLineStatus,
+} from '../../ui/ai/Trace';
 import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
-import { MessageActionsContext, emptyToolRecords, MessageToolRecordsContext, SessionIdContext, ShareConversationContext, TranscriptReadOnlyContext, type MessageActionHandlers } from './sessionContext';
+import {
+  MessageActionsContext,
+  emptyToolRecords,
+  MessageToolRecordsContext,
+  SessionIdContext,
+  ShareConversationContext,
+  TranscriptReadOnlyContext,
+  type MessageActionHandlers,
+} from './sessionContext';
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
 import { BrandLoading } from '../../ui/BrandMark';
 import styles from './chat.module.css';
 
-const turnAction = { color: 'secondary', variant: 'ghost', size: 'sm', iconSize: 'sm', uniform: true, pill: true } as const;
+const turnAction = {
+  color: 'secondary',
+  variant: 'ghost',
+  size: 'sm',
+  iconSize: 'sm',
+  uniform: true,
+  pill: true,
+} as const;
 
-function TurnActionButton({ 'aria-label': label, ...props }: Omit<ButtonProps, keyof typeof turnAction> & { 'aria-label': string }) {
-  return <ActionHint label={label} disabled={props.disabled || props.loading || props['aria-expanded'] === true}>
-    <Button {...turnAction} {...props} aria-label={label} />
-  </ActionHint>;
+function TurnActionButton({
+  'aria-label': label,
+  ...props
+}: Omit<ButtonProps, keyof typeof turnAction> & { 'aria-label': string }) {
+  return (
+    <ActionHint
+      label={label}
+      disabled={props.disabled || props.loading || props['aria-expanded'] === true}
+    >
+      <Button {...turnAction} {...props} aria-label={label} />
+    </ActionHint>
+  );
 }
 
-const LiveFigure = lazy(() => import('./LiveFigure'));
 const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const WritingCard = lazy(() => import('./WritingCard'));
@@ -89,31 +173,46 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   /* Stored tutor turns can carry inline <quiz>/<flashcard>/… scaffold
      markup; split it into prose + native learning cards. */
   if (role === 'assistant' && hasScaffoldMarkup(text)) {
-    return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
-      <ScaffoldText text={text} />
-    </Suspense>;
+    return (
+      <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
+        <ScaffoldText text={text} />
+      </Suspense>
+    );
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
-  return <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
-    <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
-  </Suspense>;
+  return (
+    <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
+      <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
+    </Suspense>
+  );
 }
 
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
-const ActivityVisibility = createContext<{ latest?: string; sourceOnlySearch?: string; showHistory: boolean; running?: boolean }>({ showHistory: true });
+const ActivityVisibility = createContext<{
+  latest?: string;
+  recent?: Set<string>;
+  sourceOnlySearch?: string;
+  showHistory: boolean;
+  running?: boolean;
+}>({ showHistory: true });
 
 /* Connector results and model-written tool summaries often carry Markdown
    (headings, bullets, links or math) inside one plain string. Console output
    stays preformatted; only clear prose markup takes the rich path. */
-const TOOL_MARKDOWN_HINT = /(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s)|\[[^\]\n]+\]\([^)\n]+\)|\|[^\n]+\||(?:\*\*|__|~~|\x60)/;
+const TOOL_MARKDOWN_HINT =
+  /(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s)|\[[^\]\n]+\]\([^)\n]+\)|\|[^\n]+\||(?:\*\*|__|~~|\x60)/;
 function markdownToolResult(text: string) {
   return MATH_HINT.test(text) || TOOL_MARKDOWN_HINT.test(text);
 }
 
 function InlineToolText({ text }: Readonly<{ text: string }>) {
   if (!markdownToolResult(text)) return <>{text}</>;
-  return <Suspense fallback={text}><RichBlock inline text={text} /></Suspense>;
+  return (
+    <Suspense fallback={text}>
+      <RichBlock inline text={text} />
+    </Suspense>
+  );
 }
 
 /** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
@@ -125,7 +224,16 @@ function lineStatus(state: ActivityState): TraceLineStatus | undefined {
 
 /** The same Trace line for a status, a summary and a tool. Only real details
  * add a trigger, so unfinished work doesn't expose an empty disclosure. */
-function ActivityRow({ id, state = 'done', icon, title, target, status, detail, openWhenLatest = false }: Readonly<{
+function ActivityRow({
+  id,
+  state = 'done',
+  icon,
+  title,
+  target,
+  status,
+  detail,
+  openWhenLatest = false,
+}: Readonly<{
   id?: string;
   state?: ActivityState;
   icon: ReactNode;
@@ -135,53 +243,103 @@ function ActivityRow({ id, state = 'done', icon, title, target, status, detail, 
   detail?: ReactNode;
   openWhenLatest?: boolean;
 }>) {
-  const { latest, showHistory, running } = useContext(ActivityVisibility);
-  const visible = !id || showHistory || latest === id;
-  const line = <>
-    <TraceIcon>{icon}</TraceIcon>
-    <TraceTitle className={activityStyles.title}>
-      {state === 'running' && typeof title === 'string' ? <ShimmerText as="span" className={activityStyles.label}>{title}</ShimmerText>
-        : <span className={activityStyles.label}>{title}</span>}
-      {target && <TraceDescription className={activityStyles.target} title={target}>{target}</TraceDescription>}
-    </TraceTitle>
-    {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
-  </>;
-  const row = <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
-    {detail ? <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
-      <TraceCollapsibleTrigger>
+  const { latest, recent, showHistory, running } = useContext(ActivityVisibility);
+  const visible = !id || showHistory || latest === id || recent?.has(id);
+  const line = (
+    <>
+      <TraceIcon>{icon}</TraceIcon>
+      <TraceTitle className={activityStyles.title}>
+        {state === 'running' && typeof title === 'string' ? (
+          <ShimmerText as="span" className={activityStyles.label}>
+            {title}
+          </ShimmerText>
+        ) : (
+          <span className={activityStyles.label}>{title}</span>
+        )}
+        {target && (
+          <TraceDescription className={activityStyles.target} title={target}>
+            {target}
+          </TraceDescription>
+        )}
+      </TraceTitle>
+      {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
+    </>
+  );
+  const row = (
+    <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
+      {detail ? (
+        <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
+          <TraceCollapsibleTrigger>
+            <TraceLine status={lineStatus(state)}>{line}</TraceLine>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className={activityStyles.details}>
+            <div className={activityStyles.detailFlow}>{detail}</div>
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      ) : (
         <TraceLine status={lineStatus(state)}>{line}</TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent className={activityStyles.details}>
-        <div className={activityStyles.detailFlow}>{detail}</div>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
-      : <TraceLine status={lineStatus(state)}>{line}</TraceLine>}
-  </Trace>;
-  return id ? <div className={activityStyles.reveal} data-visible={visible}
-    aria-hidden={!visible || undefined} inert={!visible}>
-    <div className={activityStyles.revealInner}>{row}</div>
-  </div> : row;
+      )}
+    </Trace>
+  );
+  return id ? (
+    <div
+      className={activityStyles.reveal}
+      data-visible={visible}
+      aria-hidden={!visible || undefined}
+      inert={!visible}
+    >
+      <div className={activityStyles.revealInner}>{row}</div>
+    </div>
+  ) : (
+    row
+  );
 }
 
 function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPart['data']>>) {
   const t = useLanguage();
   const { phase, durationMs, summary, kind } = data;
-  const state = phase === 'failed' ? 'error' : phase === 'stopped' || phase === 'running' ? phase : 'done';
+  const state =
+    phase === 'failed' ? 'error' : phase === 'stopped' || phase === 'running' ? phase : 'done';
   let label: string;
   if (kind === 'synthesis') {
-    label = state === 'running' ? t({ en: 'Preparing the response', zh: '正在整理回复' })
-      : t({ en: 'Preparing the response', zh: '整理回复' });
+    label =
+      state === 'running'
+        ? t({ en: 'Preparing the response', zh: '正在整理回复' })
+        : t({ en: 'Preparing the response', zh: '整理回复' });
   } else {
-    label = state === 'running' ? t({ en: 'Thinking', zh: '正在思考' }) : t({ en: 'Thoughts', zh: '思考' });
+    label =
+      state === 'running'
+        ? t({ en: 'Thinking', zh: '正在思考' })
+        : t({ en: 'Thoughts', zh: '思考' });
     const duration = elapsedLabel(durationMs, t);
-    if (state === 'done' && duration) label = t({ en: `Thought for ${duration}`, zh: `思考了 ${duration}` });
+    if (state === 'done' && duration)
+      label = t({ en: `Thought for ${duration}`, zh: `思考了 ${duration}` });
   }
-  return <ActivityRow id={id} state={state} title={label} openWhenLatest
-    icon={<BulbIcon size={16} className={state === 'running' ? styles.toolGlyphRunning : undefined} aria-hidden />}
-    status={state === 'running' || state === 'done' ? undefined : toolCaption(state, t)}
-    detail={summary && <div className={styles.reasoningBody}>
-      <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}><RichBlock text={summary} /></Suspense>
-    </div>} />;
+  return (
+    <ActivityRow
+      id={id}
+      state={state}
+      title={label}
+      openWhenLatest
+      icon={
+        <BulbIcon
+          size={16}
+          className={state === 'running' ? styles.toolGlyphRunning : undefined}
+          aria-hidden
+        />
+      }
+      status={state === 'running' || state === 'done' ? undefined : toolCaption(state, t)}
+      detail={
+        summary && (
+          <div className={styles.reasoningBody}>
+            <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+              <RichBlock text={summary} />
+            </Suspense>
+          </div>
+        )
+      }
+    />
+  );
 }
 
 const toolNames = {
@@ -198,9 +356,12 @@ const toolNames = {
   save_memory: { en: 'Save memory', zh: '保存记忆' },
   image_search: { en: 'Search images', zh: '搜索图片' },
   gitee_list_repos: { en: 'Search Gitee repositories', zh: '搜索 Gitee 仓库' },
-  web_search: { en: 'Web search', zh: '搜索网页' }, web_fetch: { en: 'Read page', zh: '阅读网页' },
-  read_attachment: { en: 'Read file', zh: '读取文件' }, code_interpreter: { en: 'Run code', zh: '运行代码' },
-  create_document: { en: 'Draft document', zh: '创建文档' }, arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
+  web_search: { en: 'Web search', zh: '搜索网页' },
+  web_fetch: { en: 'Read page', zh: '阅读网页' },
+  read_attachment: { en: 'Read file', zh: '读取文件' },
+  code_interpreter: { en: 'Run code', zh: '运行代码' },
+  create_document: { en: 'Draft document', zh: '创建文档' },
+  arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
   render_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
   patch_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
   render_visualization: { en: 'Visualization', zh: '可视化' },
@@ -221,9 +382,10 @@ function inputOf(args: unknown): Record<string, JsonValue> | undefined {
   if (typeof raw === 'string') {
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, JsonValue>;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
+        return parsed as Record<string, JsonValue>;
     } catch {
-      // A snapshot cut off mid-write is not arguments; keep the wrapper.
+      // empty-catch: intentional — a snapshot cut off mid-write is not arguments; keep the wrapper.
     }
   }
   return record;
@@ -242,7 +404,8 @@ function visualizationOf(input: Record<string, unknown> | undefined) {
     title: typeof input.title === 'string' ? input.title : '',
     payload: payload as Record<string, unknown>,
     caption: typeof input.caption === 'string' ? input.caption : undefined,
-    accessibilitySummary: typeof input.accessibilitySummary === 'string' ? input.accessibilitySummary : undefined,
+    accessibilitySummary:
+      typeof input.accessibilitySummary === 'string' ? input.accessibilitySummary : undefined,
   };
 }
 
@@ -261,7 +424,12 @@ type SearchResultItem = { url?: unknown; title?: unknown };
 
 function searchResultItems(result: unknown): SearchResultItem[] {
   if (Array.isArray(result)) return result as SearchResultItem[];
-  if (result && typeof result === 'object' && 'results' in result && Array.isArray(result.results)) {
+  if (
+    result &&
+    typeof result === 'object' &&
+    'results' in result &&
+    Array.isArray(result.results)
+  ) {
     return result.results as SearchResultItem[];
   }
   return [];
@@ -269,23 +437,43 @@ function searchResultItems(result: unknown): SearchResultItem[] {
 
 function searchSources(result: unknown) {
   const items = searchResultItems(result);
-  return uniquePages(sourceCardsOf(items.flatMap((item) => {
-    if (!item || typeof item !== 'object' || typeof item.url !== 'string') return [];
-    let url: URL;
-    try { url = new URL(item.url); } catch { return []; }
-    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password) return [];
-    const title = typeof item.title === 'string' ? item.title.trim() : '';
-    // A missing title must not make two different pages on one site look identical.
-    return [{ url: url.href, title: title || url.href.replace(/^https?:\/\/(?:www\.)?/i, '') }];
-  })));
+  return uniquePages(
+    sourceCardsOf(
+      items.flatMap((item) => {
+        if (!item || typeof item !== 'object' || typeof item.url !== 'string') return [];
+        let url: URL;
+        try {
+          url = new URL(item.url);
+        } catch {
+          return [];
+        }
+        if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.username || url.password)
+          return [];
+        const title = typeof item.title === 'string' ? item.title.trim() : '';
+        // A missing title must not make two different pages on one site look identical.
+        return [{ url: url.href, title: title || url.href.replace(/^https?:\/\/(?:www\.)?/i, '') }];
+      }),
+    ),
+  );
 }
 
 function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
   const [failed, setFailed] = useState(false);
-  return <span className={styles.siteMark} aria-hidden>
-    {failed || !source.favicon ? source.monogram :
-      <img src={source.favicon} loading="lazy" decoding="async" alt="" onError={() => setFailed(true)} />}
-  </span>;
+  return (
+    <span className={styles.siteMark} aria-hidden>
+      {failed || !source.favicon ? (
+        source.monogram
+      ) : (
+        <img
+          src={source.favicon}
+          loading="lazy"
+          decoding="async"
+          alt=""
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
+  );
 }
 
 /** The closed summary counts sites; the expanded evidence lists pages. */
@@ -299,27 +487,43 @@ function uniqueHosts(sources: LinkedSource[]) {
   });
 }
 
-function SourceList({ sources, showTitles = false, activity = false }: Readonly<{
-  sources: LinkedSource[]; showTitles?: boolean; activity?: boolean;
+function SourceList({
+  sources,
+  showTitles = false,
+}: Readonly<{
+  sources: LinkedSource[];
+  showTitles?: boolean;
 }>) {
   const counts = new Map<string, number>();
   for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
-  return <ul className={activity ? activityStyles.sourceList : styles.sourceList}>
-    {sources.map((source) => {
-      const fullLabel = `${source.title} — ${source.host}`;
-      const repeatedHost = (counts.get(source.host) ?? 0) > 1;
-      return <li key={source.url}>
-        <a href={source.url} target="_blank" rel="noopener noreferrer" className={styles.sourceLink}
-          title={fullLabel} aria-label={fullLabel}>
-          <SiteMark source={source} />
-          <span className={activity ? activityStyles.sourceCopy : styles.sourceCopy}>
-            <span className={styles.sourceHost}>{source.host}</span>
-            {(showTitles || repeatedHost) && <span className={activity ? activityStyles.sourceTitle : styles.sourceTitle}>{source.title}</span>}
-          </span>
-        </a>
-      </li>;
-    })}
-  </ul>;
+  return (
+    <ul className={styles.sourceList}>
+      {sources.map((source) => {
+        const fullLabel = `${source.title} — ${source.host}`;
+        const repeatedHost = (counts.get(source.host) ?? 0) > 1;
+        return (
+          <li key={source.url}>
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.sourceLink}
+              title={fullLabel}
+              aria-label={fullLabel}
+            >
+              <SiteMark source={source} />
+              <span className={styles.sourceCopy}>
+                <span className={styles.sourceHost}>{source.host}</span>
+                {(showTitles || repeatedHost) && (
+                  <span className={styles.sourceTitle}>{source.title}</span>
+                )}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function ResponseSources() {
@@ -327,11 +531,24 @@ function ResponseSources() {
   const parts = useAuiState((state) => state.message.content);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   if (running) return null;
-  const pages = uniquePages(parts.flatMap((part) => part.type === 'tool-call'
-    && !part.isError && isSearchTool(part.toolName) ? searchSources(part.result) : []));
+  // Multi-step searches already own their pages inline, including in history.
+  if (parts.filter((part) => part.type === 'tool-call').length !== 1) return null;
+  const pages = uniquePages(
+    parts.flatMap((part) =>
+      part.type === 'tool-call' && !part.isError && isSearchTool(part.toolName)
+        ? searchSources(part.result)
+        : [],
+    ),
+  );
   if (!pages.length) return null;
-  return <ActivityRow title={t({ en: 'Search sources', zh: '检索来源' })} icon={<GlobeIcon size={16} aria-hidden />}
-    status={String(uniqueHosts(pages).length)} detail={<SourceList sources={pages} showTitles />} />;
+  return (
+    <ActivityRow
+      title={t({ en: 'Search sources', zh: '检索来源' })}
+      icon={<GlobeIcon size={16} aria-hidden />}
+      status={String(uniqueHosts(pages).length)}
+      detail={<SourceList sources={pages} showTitles />}
+    />
+  );
 }
 
 function prettyArgs(args: unknown, argsText: string | undefined) {
@@ -345,25 +562,37 @@ function prettyArgs(args: unknown, argsText: string | undefined) {
     try {
       return JSON.stringify(args, null, 2);
     } catch {
-      // A cyclic or otherwise unserialisable preview falls back to raw text.
+      // empty-catch: intentional — a cyclic or otherwise unserialisable preview falls back to raw text.
     }
   }
   return argsText && argsText !== '{}' ? argsText : '';
 }
 
-function ToolCardSkeleton({ label, chart = false, compact = false, waiting = false }: Readonly<{
+function ToolCardSkeleton({
+  label,
+  chart = false,
+  compact = false,
+  waiting = false,
+}: Readonly<{
   label: string;
   chart?: boolean;
   compact?: boolean;
   waiting?: boolean;
 }>) {
-  return <output data-typesetting={!waiting || undefined} className={styles.toolSkeleton} data-compact={compact || undefined} aria-label={label}>
-    <VisuallyHidden>{label}</VisuallyHidden>
-    <Skeleton className={styles.toolSkeletonTitle} aria-hidden />
-    {chart ? <Skeleton className={styles.toolSkeletonStage} aria-hidden /> : null}
-    <Skeleton className={styles.toolSkeletonLine} data-width="86" aria-hidden />
-    {!compact && <Skeleton className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
-  </output>;
+  return (
+    <output
+      data-typesetting={!waiting || undefined}
+      className={styles.toolSkeleton}
+      data-compact={compact || undefined}
+      aria-label={label}
+    >
+      <VisuallyHidden>{label}</VisuallyHidden>
+      <Skeleton className={styles.toolSkeletonTitle} aria-hidden />
+      {chart ? <Skeleton className={styles.toolSkeletonStage} aria-hidden /> : null}
+      <Skeleton className={styles.toolSkeletonLine} data-width="86" aria-hidden />
+      {!compact && <Skeleton className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
+    </output>
+  );
 }
 
 type ToolTrace = { phase?: string; startedAt?: number; endedAt?: number; durationMs?: number };
@@ -379,7 +608,8 @@ function toolTraceIndex(messages?: StoredMessage[]) {
     for (const call of message.toolCalls ?? []) {
       const record = inputOf(call);
       if (!record) continue;
-      const phase = record.status === 'cancelled' || record.status === 'stopped' ? 'stopped' : undefined;
+      const phase =
+        record.status === 'cancelled' || record.status === 'stopped' ? 'stopped' : undefined;
       const durationMs = typeof record.durationMs === 'number' ? record.durationMs : undefined;
       if (phase || durationMs != null) steps.set(stepKey(id, toolId(call)), { phase, durationMs });
     }
@@ -388,8 +618,10 @@ function toolTraceIndex(messages?: StoredMessage[]) {
       const { startedAt, endedAt } = entry;
       const key = stepKey(id, entry.toolCallId);
       const previous = steps.get(key);
-      const durationMs = startedAt != null && endedAt != null && endedAt > startedAt
-        ? endedAt - startedAt : previous?.durationMs;
+      const durationMs =
+        startedAt != null && endedAt != null && endedAt > startedAt
+          ? endedAt - startedAt
+          : previous?.durationMs;
       steps.set(key, { phase: previous?.phase ?? entry.phase, startedAt, endedAt, durationMs });
     }
   }
@@ -397,21 +629,6 @@ function toolTraceIndex(messages?: StoredMessage[]) {
 }
 
 function Tool(props: ToolCallMessagePartProps) {
-  const { content } = useAuiState((state) => state.message);
-  const { sourceOnlySearch } = useContext(ActivityVisibility);
-  /* A contiguous run of calls is one work segment: the leader renders the
-     group; every later member is absorbed (renders nothing here). Uniform
-     web runs keep their dedicated "Searched N sites"/"Read N pages" rows. */
-  const run = runForToolCall(traceContent(content, sourceOnlySearch), props.toolCallId);
-  if (run && run.parts.length > 1) {
-    if (run.parts[0]!.toolCallId !== props.toolCallId) return null;
-    const kind = webActivityKind(run.parts[0]!.toolName);
-    const uniform = kind !== undefined
-      && run.parts.every((part) => webActivityKind(part.toolName) === kind) ? kind : undefined;
-    if (uniform === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
-    if (uniform === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
-    return <ToolRunGroup run={run.parts} />;
-  }
   const kind = webActivityKind(props.toolName);
   if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
   if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
@@ -420,7 +637,15 @@ function Tool(props: ToolCallMessagePartProps) {
 
 type Translate = ReturnType<typeof useLanguage>;
 
-function toolVisualization({ nodes, isError, visualTool, toolRecords, toolCallId, toolName, input }: Readonly<{
+function toolVisualization({
+  nodes,
+  isError,
+  visualTool,
+  toolRecords,
+  toolCallId,
+  toolName,
+  input,
+}: Readonly<{
   nodes: unknown[] | undefined;
   isError: boolean | undefined;
   visualTool: boolean;
@@ -430,7 +655,9 @@ function toolVisualization({ nodes, isError, visualTool, toolRecords, toolCallId
   input: Record<string, JsonValue> | undefined;
 }>) {
   if (nodes?.length || isError || !visualTool) return null;
-  const saved = visualizationOf(savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)));
+  const saved = visualizationOf(
+    savedVisualization(toolRecords.find((call) => toolId(call) === toolCallId)),
+  );
   if (saved) return saved;
   if (toolName !== 'render_visualization') return null;
   return visualizationOf(input);
@@ -449,8 +676,13 @@ const DONE_TITLES = {
   web_fetch: { en: 'Read page', zh: '已阅读网页' },
 } as const;
 
-function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
-  state: ActivityState;
+function toolTitle({
+  state,
+  descriptiveName,
+  toolName,
+  t,
+}: Readonly<{
+  state?: ActivityState;
   descriptiveName: { en: string; zh: string } | undefined;
   toolName: string;
   t: Translate;
@@ -459,33 +691,35 @@ function toolTitle({ state, descriptiveName, toolName, t }: Readonly<{
     return t(DONE_TITLES[toolName as keyof typeof DONE_TITLES]);
   }
   if (toolName === 'update_knowledge_map') {
-    if (state === 'error') return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
-    if (state === 'stopped') return t({ en: 'Knowledge network update stopped', zh: '已停止更新知识网络' });
+    if (state === 'error')
+      return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
+    if (state === 'stopped')
+      return t({ en: 'Knowledge network update stopped', zh: '已停止更新知识网络' });
     if (state === 'running') return t({ en: 'Updating knowledge network', zh: '正在更新知识网络' });
     if (state === 'done') return t({ en: 'Knowledge network updated', zh: '知识网络已更新' });
     return t({ en: 'Knowledge network update', zh: '更新知识网络' });
   }
   if (descriptiveName) return t(descriptiveName);
-  if (!toolName || toolName === 'Tool' || toolName === 'unknown_tool' || Object.hasOwn(Object.prototype, toolName)) {
+  if (
+    !toolName ||
+    toolName === 'Tool' ||
+    toolName === 'unknown_tool' ||
+    Object.hasOwn(Object.prototype, toolName)
+  ) {
     return t({ en: 'Tool request', zh: '工具请求' });
   }
   return toolLabel(toolName);
 }
 
-type ToolAnim = 'flip' | 'spin' | 'blink' | 'page' | 'scan' | 'draw' | 'breathe';
-
-/** Glyph + the running animation that reads as the tool's own motion
- * (magnifier flips over while searching, terminal cursor blinks while
- * code executes, the globe turns while a page downloads…). */
-function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon; anim: ToolAnim } {
-  if (toolName === 'start_deep_research') return { Glyph: ResearchIcon, anim: 'scan' };
-  if (web) return { Glyph: GlobeIcon, anim: 'spin' };
-  if (visualTool) return { Glyph: DiagramIcon, anim: 'draw' };
-  if (/code_interpreter|bash|terminal|shell|execute/.test(toolName)) return { Glyph: TerminalIcon, anim: 'blink' };
-  if (/search|find/.test(toolName)) return { Glyph: SearchIcon, anim: 'flip' };
-  if (/file|directory|attachment/.test(toolName)) return { Glyph: ProjectsIcon, anim: 'page' };
-  if (/read|library/.test(toolName)) return { Glyph: LibraryIcon, anim: 'page' };
-  return { Glyph: WrenchIcon, anim: 'breathe' };
+function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon } {
+  if (toolName === 'start_deep_research') return { Glyph: ResearchIcon };
+  if (web) return { Glyph: GlobeIcon };
+  if (visualTool) return { Glyph: DiagramIcon };
+  if (/code_interpreter|bash|terminal|shell|execute/.test(toolName)) return { Glyph: TerminalIcon };
+  if (/search|find/.test(toolName)) return { Glyph: SearchIcon };
+  if (/file|directory|attachment/.test(toolName)) return { Glyph: ProjectsIcon };
+  if (/read|library/.test(toolName)) return { Glyph: LibraryIcon };
+  return { Glyph: WrenchIcon };
 }
 
 function toolCaption(state: ActivityState, t: Translate) {
@@ -496,8 +730,12 @@ function toolCaption(state: ActivityState, t: Translate) {
   return '';
 }
 
-function toolState(result: unknown, isError: boolean | undefined, step: ToolTrace | undefined,
-  turn?: { type: string; reason?: string }): ActivityState {
+function toolState(
+  result: unknown,
+  isError: boolean | undefined,
+  step: ToolTrace | undefined,
+  turn?: { type: string; reason?: string },
+): ActivityState {
   if (step?.phase === 'stopped') return 'stopped';
   if (isError || step?.phase === 'failed') return 'error';
   if (result !== undefined || step?.phase === 'done') return 'done';
@@ -514,12 +752,17 @@ function elapsedLabel(ms: number | undefined, t: Translate) {
 
 /** `12.4k` for compact char counts in a tool summary. */
 function compactChars(n: number) {
-  return n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+  return n >= 10_000
+    ? `${Math.round(n / 1000)}k`
+    : n >= 1000
+      ? `${(n / 1000).toFixed(1)}k`
+      : String(n);
 }
 
 /** schedule_task's result output is a JSON string {id,title,frequency,…}. */
 function scheduledTaskTarget(result: unknown) {
-  const output = result && typeof result === 'object' ? (result as { output?: unknown }).output : null;
+  const output =
+    result && typeof result === 'object' ? (result as { output?: unknown }).output : null;
   if (typeof output !== 'string' || !output) return '';
   try {
     const parsed = JSON.parse(output) as { title?: unknown; frequency?: unknown };
@@ -554,43 +797,81 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
-  const { sourceOnlySearch, showHistory } = useContext(ActivityVisibility);
+  const { sourceOnlySearch } = useContext(ActivityVisibility);
 
   if (toolCallId === sourceOnlySearch) return null;
   const run = webRun(content, toolCallId, 'search');
   if (!run.length) return null;
-  const searches = run.map((part) => {
-    const timing = steps.get(stepKey(id, part.toolCallId));
-    const input = inputOf(part.args);
-    return {
-      id: part.toolCallId, timing, sources: searchSources(part.result),
-      query: toolInputPreview(part.toolName, input) || toolTargetOf(part.toolName, input)
-        || t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
-      state: toolState(part.result, part.isError, timing, status),
-    };
-  }).filter(({ state }) => visibleWebState(state));
+  const searches = run
+    .map((part) => {
+      const timing = steps.get(stepKey(id, part.toolCallId));
+      const input = inputOf(part.args);
+      return {
+        id: part.toolCallId,
+        timing,
+        sources: searchSources(part.result),
+        query:
+          toolInputPreview(part.toolName, input) ||
+          toolTargetOf(part.toolName, input) ||
+          t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
+        state: toolState(part.result, part.isError, timing, status),
+      };
+    })
+    .filter(({ state }) => visibleWebState(state));
   if (!searches.length) return null;
 
-  const sites = uniqueHosts(searches.flatMap((search) => search.sources));
+  const pages = uniquePages(searches.flatMap((search) => search.sources));
+  const sites = uniqueHosts(pages);
   const pending = searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
-  const compactLive = status?.type === 'running' && !showHistory;
   const count = sites.length;
-  const title = compactLive || pending ? t({ en: 'Searching the web', zh: '正在搜索网页' })
-    : stopped ? t({ en: 'Search stopped', zh: '搜索已停止' })
-    : count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
-    : t({ en: 'Search finished', zh: '搜索完成' });
-  return <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title}
-    status={!compactLive && state === 'done' ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t) : undefined}
-    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} anim="flip" />}
-    detail={!stopped && <Trace>{searches.filter((search) => search.state !== 'stopped').map((search) =>
-      <div key={search.id} className={styles.searchStep}>
-        <TraceLine status={search.state === 'running' ? 'running' : undefined}>
-          <TraceTitle>{search.query}</TraceTitle>
-        </TraceLine>
-        {search.sources.length > 0 && <SourceList sources={search.sources} showTitles activity />}
-      </div>)}</Trace>} />;
+  const title =
+    pending && count
+      ? t({
+          en: `Searching the web · ${count} site${count === 1 ? '' : 's'} found`,
+          zh: `正在搜索 · 已找到 ${count} 个网站`,
+        })
+      : pending
+        ? t({ en: 'Searching the web', zh: '正在搜索网页' })
+        : stopped
+          ? t({ en: 'Search stopped', zh: '搜索已停止' })
+          : count > 0
+            ? t({
+                en: `Searched ${count} site${count === 1 ? '' : 's'}`,
+                zh: `已搜索 ${count} 个网站`,
+              })
+            : t({ en: 'Search finished', zh: '搜索完成' });
+  return (
+    <ActivityRow
+      id={toolActivityId(toolCallId)}
+      state={state}
+      title={title}
+      status={
+        status?.type !== 'running' && state === 'done'
+          ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t)
+          : undefined
+      }
+      icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} />}
+      detail={
+        !stopped && (
+          <div className={styles.searchStep}>
+            {pages.length > 0 && <SourceList sources={pages} />}
+            {searches
+              .filter(
+                (search) =>
+                  search.state === 'running' || (!pages.length && search.state === 'done'),
+              )
+              .map((search) => (
+                <TraceLine key={search.id}>
+                  <TraceTitle>{search.query}</TraceTitle>
+                </TraceLine>
+              ))}
+          </div>
+        )
+      }
+    />
+  );
 }
 
 function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
@@ -598,7 +879,6 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const { id, content, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-  const { showHistory } = useContext(ActivityVisibility);
   const run = webRun(content, toolCallId, 'read');
   if (!run.length) return null;
 
@@ -606,16 +886,24 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const visibleStates: ActivityState[] = [];
   for (const part of run) {
     const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
-    const state = toolState(part.result, part.isError, steps.get(stepKey(id, part.toolCallId)), status);
+    const state = toolState(
+      part.result,
+      part.isError,
+      steps.get(stepKey(id, part.toolCallId)),
+      status,
+    );
     if (!visibleWebState(state)) continue;
     visibleStates.push(state);
     if (state !== 'done') continue;
     const input = inputOf(part.args);
     const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
-    const metadata = Array.isArray(record?.pages) && record.pages.length
-      ? record.pages.map(inputOf)
-      : typeof record?.url === 'string' && state === 'done'
-        ? [record] : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
+    const savedPages = Array.isArray(record?.pages) ? record.pages : record?.results;
+    const metadata =
+      Array.isArray(savedPages) && savedPages.length
+        ? savedPages.map(inputOf)
+        : typeof record?.url === 'string' && state === 'done'
+          ? [record]
+          : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
     for (const page of metadata) {
       // Reuse the search source projection for safe links and theme-aware favicons.
       const [source] = searchSources(page && page.ok !== false ? [page] : []);
@@ -629,40 +917,40 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const sources = [...pages.values()];
   const pending = visibleStates.includes('running');
   const stopped = !pending && visibleStates.every((state) => state === 'stopped');
-  const compactLive = status?.type === 'running' && !showHistory;
   const count = sources.length;
-  const title = compactLive || pending ? t({ en: 'Reading pages', zh: '正在阅读网页' })
-    : stopped ? t({ en: 'Reading stopped', zh: '已停止阅读' })
-    : count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
-    : t({ en: 'Read pages', zh: '阅读网页' });
-  return <ActivityRow id={toolActivityId(toolCallId)} state={pending ? 'running' : stopped ? 'stopped' : 'done'} title={title}
-    icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} anim="spin" />}
-    detail={count > 0 && <SourceList sources={sources} showTitles activity />} />;
-}
-
-/* Pages a completed web_fetch produced, projected as sources — the same
-   extraction ReadActivity applies per part, factored for group steps. */
-function fetchedPageSources(record: Record<string, JsonValue> | undefined, input: Record<string, JsonValue> | undefined) {
-  const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
-  const metadata = Array.isArray(record?.pages) && record.pages.length
-    ? record.pages.map(inputOf)
-    : typeof record?.url === 'string' ? [record] : fallbackUrls.map((url) => ({ url }));
-  const sources: LinkedSource[] = [];
-  for (const page of metadata) {
-    const [source] = searchSources(page && (page as { ok?: unknown }).ok !== false ? [page] : []);
-    if (!source) continue;
-    const key = new URL(source.url);
-    key.hash = '';
-    sources.push({ ...source, url: key.href });
-  }
-  return sources;
+  const title = pending
+    ? t({ en: 'Reading pages', zh: '正在阅读网页' })
+    : stopped
+      ? t({ en: 'Reading stopped', zh: '已停止阅读' })
+      : count
+        ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
+        : t({ en: 'Read pages', zh: '阅读网页' });
+  return (
+    <ActivityRow
+      id={toolActivityId(toolCallId)}
+      state={pending ? 'running' : stopped ? 'stopped' : 'done'}
+      title={title}
+      icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
+      detail={count > 0 && <SourceList sources={sources} />}
+    />
+  );
 }
 
 /** The drill-down a single call exposes inside its row — a rejection
  *  explanation, the discovery matches, or the input/output blocks. Shared by
  *  the standalone row and the run-group steps so folding calls into one
  *  segment never costs the audit trail the row used to carry. */
-function toolDetailView({ toolName, args, argsText, input, result, state, record, detailsSuppressed, t }: Readonly<{
+function toolDetailView({
+  toolName,
+  args,
+  argsText,
+  input,
+  result,
+  state,
+  record,
+  detailsSuppressed,
+  t,
+}: Readonly<{
   toolName: string;
   args: unknown;
   argsText?: string;
@@ -674,142 +962,74 @@ function toolDetailView({ toolName, args, argsText, input, result, state, record
   t: Translate;
 }>): ReactNode {
   const executionTool = toolName === 'code_interpreter';
-  const execution = executionTool ? result as ExecutionResult | undefined : undefined;
+  const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
   const spec = toolName === 'get_connector_spec';
   const discovery = toolName === 'search_connectors';
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
   const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
   const rejection = state === 'error' && rejectionNote(record, t);
   const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
-  const hasInput = Boolean((input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'));
-  const hasOutput = execution ? Boolean(execution.text || execution.message) : result != null && result !== '';
-  const note = rejection || (toolName === 'image_search' && state === 'error'
-    ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
-    : state === 'error' && !hasOutput && typeof record?.userMessage === 'string' ? record.userMessage : '');
-  if (note) return <>
-    <Text size="sm">{note}</Text>
-    {unknown && toolName !== 'unknown_tool' && <Text size="xs" c="dimmed" className={activityStyles.outcome}>
-      {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
-    </Text>}
-  </>;
-  if (matches?.length) return <ul className={activityStyles.matches}>{matches.map((name) => {
-    const { Glyph } = glyphForTool(name, false, name === 'render_intelligent_ui' || name === 'patch_intelligent_ui');
-    return <li key={name}><Glyph size={16} aria-hidden />
-      {toolTitle({ state, descriptiveName: knownTool(name), toolName: name, t })}
-    </li>;
-  })}</ul>;
-  const hasDetails = toolName !== 'start_deep_research'
-    && (knowledgeMapUpdate || (!detailsSuppressed && Boolean(hasOutput || (hasInput && executionTool))));
+  const hasInput = Boolean(
+    (input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'),
+  );
+  const hasOutput = execution
+    ? Boolean(execution.text || execution.message)
+    : result != null && result !== '';
+  const note =
+    rejection ||
+    (toolName === 'image_search' && state === 'error'
+      ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
+      : state === 'error' && !hasOutput && typeof record?.userMessage === 'string'
+        ? record.userMessage
+        : '');
+  if (note)
+    return (
+      <>
+        <Text size="sm">{note}</Text>
+        {unknown && toolName !== 'unknown_tool' && (
+          <Text size="xs" c="dimmed" className={activityStyles.outcome}>
+            {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
+          </Text>
+        )}
+      </>
+    );
+  if (matches?.length)
+    return (
+      <ul className={activityStyles.matches}>
+        {matches.map((name) => {
+          const { Glyph } = glyphForTool(
+            name,
+            false,
+            name === 'render_intelligent_ui' || name === 'patch_intelligent_ui',
+          );
+          return (
+            <li key={name}>
+              <Glyph size={16} aria-hidden />
+              {toolTitle({ descriptiveName: knownTool(name), toolName: name, t })}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  const hasDetails =
+    toolName !== 'start_deep_research' &&
+    (knowledgeMapUpdate ||
+      (!detailsSuppressed && Boolean(hasOutput || (hasInput && executionTool))));
   if (hasDetails && !spec && !discovery) {
-    return <ToolDetails args={args} argsText={argsText} input={input} result={result}
-      execution={execution} state={state} knowledgeMapUpdate={knowledgeMapUpdate} executionTool={executionTool} />;
+    return (
+      <ToolDetails
+        args={args}
+        argsText={argsText}
+        input={input}
+        result={result}
+        execution={execution}
+        state={state}
+        knowledgeMapUpdate={knowledgeMapUpdate}
+        executionTool={executionTool}
+      />
+    );
   }
   return null;
-}
-
-/** A contiguous run of two or more trace calls settles as ONE group —
- *  the "Searched N websites" model applied to every kind. The header shows
- *  the live step's status while working and an aggregate once settled;
- *  each call inside keeps its own icon and generated caption. */
-function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][number], { type: 'tool-call' }>[] }>) {
-  const t = useLanguage();
-  const steps = useContext(ToolTraceContext);
-  const { id, status } = useAuiState((state) => state.message);
-  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-
-  const items = run.map((part) => {
-    const timing = steps.get(stepKey(id, part.toolCallId));
-    const state = toolState(part.result, part.isError, timing, status);
-    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
-    const input = inputOf(part.args);
-    const summary = typeof record?.summary === 'string' && record.summary.trim()
-      ? <InlineToolText text={record.summary.trim()} /> : '';
-    return { part, timing, state, record, input, summary };
-    /* Errored web calls are noise the visibility model absorbs everywhere
-       else — an errored search or read never becomes a row of its own — so
-       they leave the segment as well: no step, no count, no failed header.
-       The answer (or the turn's own failure state) is what speaks for them. */
-  }).filter((item) => !(item.state === 'error' && webActivityKind(item.part.toolName)));
-
-  if (!items.length) return null;
-  const runningItem = items.filter((item) => item.state === 'running').at(-1);
-  const pending = items.some((item) => item.state === 'running');
-  const stopped = !pending && items.every((item) => item.state === 'stopped');
-  const errored = !pending && !stopped && items.some((item) => item.state === 'error');
-  const state: ActivityState = pending ? 'running' : errored ? 'error' : stopped ? 'stopped' : 'done';
-
-  const searchItems = items.filter((item) => webActivityKind(item.part.toolName) === 'search');
-  const readItems = items.filter((item) => webActivityKind(item.part.toolName) === 'read');
-  const uniformKind = items.every((item) => webActivityKind(item.part.toolName) === 'search') ? 'search'
-    : items.every((item) => webActivityKind(item.part.toolName) === 'read') ? 'read' : undefined;
-
-  let title: string;
-  if (runningItem) {
-    title = toolTitle({ state: 'running', descriptiveName: knownTool(runningItem.part.toolName), toolName: runningItem.part.toolName, t });
-  } else if (stopped) {
-    title = t({ en: 'Work stopped', zh: '已停止' });
-  } else if (uniformKind === 'search') {
-    const count = uniqueHosts(searchItems.flatMap((item) => searchSources(item.part.result))).length;
-    title = count > 0 ? t({ en: `Searched ${count} site${count === 1 ? '' : 's'}`, zh: `已搜索 ${count} 个网站` })
-      : t({ en: 'Search finished', zh: '搜索完成' });
-  } else if (uniformKind === 'read') {
-    const count = readItems.reduce(
-      (total, item) => total + fetchedPageSources(item.record, item.input).length, 0);
-    title = count ? t({ en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`, zh: `已阅读 ${count} 个网页` })
-      : t({ en: 'Read pages', zh: '阅读网页' });
-  } else {
-    title = t({ en: `Used ${items.length} tools`, zh: `使用了 ${items.length} 个工具` });
-  }
-
-  const head = runningItem ?? items[items.length - 1]!;
-  const { Glyph, anim } = glyphForTool(head.part.toolName, head.part.toolName === 'web_fetch', false);
-  return <ActivityRow id={toolActivityId(run[0]!.toolCallId)} state={state} title={title}
-    status={state === 'error' ? toolCaption('error', t) : state === 'stopped' ? toolCaption('stopped', t)
-      : !pending ? elapsedLabel(searchDuration(items.map((item) => item.timing)), t) : undefined}
-    icon={<ToolSummaryIcon isError={errored} running={pending} markUrl={toolMark(head.part.toolName)} Glyph={Glyph} anim={anim} />}
-    detail={<Trace>{items.map((item) => {
-      const { Glyph: StepGlyph, anim: stepAnim } = glyphForTool(
-        item.part.toolName, item.part.toolName === 'web_fetch', false);
-      const kind = webActivityKind(item.part.toolName);
-      const toolName = item.part.toolName;
-      const unknown = (item.record?.errorCode ?? item.record?.error) === 'unknown_tool';
-      const matches = toolName === 'search_connectors' && item.state === 'done'
-        ? discoveryMatches(item.part.result) : undefined;
-      const label = item.summary || (kind === 'search'
-        ? toolInputPreview(toolName, item.input) || toolTargetOf(toolName, item.input)
-        : unknown ? t({ en: 'Tool not found', zh: '未找到对应工具' })
-        : matches ? matches.length
-          ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
-          : t({ en: 'No matching tools', zh: '未找到匹配的工具' })
-        : toolName === 'get_connector_spec' && item.state === 'done'
-          ? t({ en: 'Tool instructions loaded', zh: '已读取工具说明' })
-        : toolTitle({ state: item.state, descriptiveName: knownTool(toolName), toolName, t }));
-      const sources = item.state === 'done' && kind === 'search' ? searchSources(item.part.result)
-        : item.state === 'done' && kind === 'read' ? fetchedPageSources(item.record, item.input) : [];
-      const stepDetail = toolDetailView({ toolName, args: item.part.args, argsText: item.part.argsText,
-        input: item.input, result: item.part.result, state: item.state, record: item.record, t });
-      const interrupted = item.state === 'error' || item.state === 'stopped' || item.state === 'unreturned';
-      /* Web failures already read as noise in the visibility model; inside
-         the audit view the glyph is enough. Other kinds keep their caption. */
-      const rejected = item.state === 'error' && rejectionNote(item.record, t);
-      const caption = interrupted && !kind
-        ? rejected ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(item.state, t) : '';
-      const line = <TraceLine status={item.state === 'running' ? 'running' : item.state === 'error' ? 'error' : undefined}>
-        <TraceIcon><ToolSummaryIcon isError={item.state === 'error'} running={item.state === 'running'}
-          markUrl={toolMark(toolName)} Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
-        <TraceTitle>{item.state === 'running' && typeof label === 'string' ? <ShimmerText as="span">{label}</ShimmerText> : label}</TraceTitle>
-        {caption && <TraceDescription>{caption}</TraceDescription>}
-      </TraceLine>;
-      return <div key={item.part.toolCallId} className={styles.searchStep}>
-        {stepDetail ? <TraceCollapsible>
-          <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className={activityStyles.details}>
-            <div className={activityStyles.detailFlow}>{stepDetail}</div>
-          </TraceCollapsibleContent>
-        </TraceCollapsible> : line}
-        {sources.length > 0 && <SourceList sources={sources} showTitles activity />}
-      </div>;
-    })}</Trace>} />;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -821,56 +1041,67 @@ function surfaceSource(nodes: unknown[]) {
   return source;
 }
 
-function StreamingToolPreview({ nodes, toolRecords }: Readonly<{ nodes: unknown[]; toolRecords: unknown[] }>) {
-  return <div inert aria-busy="true" className={styles.surfacePreview}>
-    <TranscriptReadOnlyContext.Provider value>
-      <Suspense fallback={<PendingFigure />}>
-        <Surface source={surfaceSource(nodes)} tools={toolRecords} />
-      </Suspense>
-    </TranscriptReadOnlyContext.Provider>
-  </div>;
+function StreamingToolPreview({
+  nodes,
+  toolRecords,
+}: Readonly<{ nodes: unknown[]; toolRecords: unknown[] }>) {
+  return (
+    <div inert aria-busy="true" className={styles.surfacePreview}>
+      <TranscriptReadOnlyContext.Provider value>
+        <Suspense fallback={<PendingFigure />}>
+          <Surface source={surfaceSource(nodes)} tools={toolRecords} />
+        </Suspense>
+      </TranscriptReadOnlyContext.Provider>
+    </div>
+  );
 }
 
-function ToolDrawing({ input, visualization, running }: Readonly<{
-  input: Record<string, JsonValue> | undefined;
-  visualization: VisualizationData | null;
-  running: boolean;
-}>) {
-  const pending = <PendingFigure exercise={input?.exercise === true} />;
-  const drawing = visualization?.payload.source ?? input?.drawing;
-  if (typeof drawing !== 'string' || !drawing) return pending;
-  return <Suspense fallback={pending}>
-    <LiveFigure source={drawing} streaming={running} title={visualization?.title}
-      description={visualization?.accessibilitySummary} caption={visualization?.caption} />
-  </Suspense>;
-}
-
-function ToolSummaryIcon({ isError, running, markUrl, Glyph, anim = 'breathe' }: Readonly<{
+function ToolSummaryIcon({
+  isError,
+  running,
+  markUrl,
+  Glyph,
+}: Readonly<{
   isError: boolean | undefined;
   running: boolean;
   markUrl?: string;
   Glyph: UiIcon;
-  anim?: ToolAnim;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (markUrl) return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
-  const animClass = anim === 'breathe' ? styles.toolGlyphRunning : styles[`toolAnim${anim[0]!.toUpperCase()}${anim.slice(1)}` as keyof typeof styles];
-  return <Glyph size={18} className={running ? animClass : undefined} aria-hidden />;
+  if (markUrl)
+    return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
+  return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
 
 function KnowledgeMapNote({ state }: Readonly<{ state: ActivityState }>) {
   const t = useLanguage();
   let text: string;
   if (state === 'error' || state === 'stopped') {
-    text = t({ en: 'The knowledge network was not updated. The conversation is still available.', zh: '知识网络未能更新，对话内容仍然保留。' });
+    text = t({
+      en: 'The knowledge network was not updated. The conversation is still available.',
+      zh: '知识网络未能更新，对话内容仍然保留。',
+    });
   } else if (state === 'unreturned') {
-    text = t({ en: 'No update was confirmed. The conversation is still available.', zh: '未确认知识网络已更新，对话内容仍然保留。' });
+    text = t({
+      en: 'No update was confirmed. The conversation is still available.',
+      zh: '未确认知识网络已更新，对话内容仍然保留。',
+    });
   } else if (state === 'running') {
-    text = t({ en: 'Saving concepts, evidence and relationships from this Tutor session.', zh: '正在保存本次导师对话中的概念、依据与关系。' });
+    text = t({
+      en: 'Saving concepts, evidence and relationships from this Tutor session.',
+      zh: '正在保存本次导师对话中的概念、依据与关系。',
+    });
   } else {
-    text = t({ en: 'Concepts, evidence and relationships were saved for this Tutor session.', zh: '本次导师对话中的概念、依据与关系已保存到知识网络。' });
+    text = t({
+      en: 'Concepts, evidence and relationships were saved for this Tutor session.',
+      zh: '本次导师对话中的概念、依据与关系已保存到知识网络。',
+    });
   }
-  return <Text size="sm" c="dimmed">{text}</Text>;
+  return (
+    <Text size="sm" c="dimmed">
+      {text}
+    </Text>
+  );
 }
 
 function nodesHaveChart(nodes: unknown[]) {
@@ -880,26 +1111,54 @@ function nodesHaveChart(nodes: unknown[]) {
   });
 }
 
-function ToolVisualDetails({ nodes, toolRecords, visualization, t }: Readonly<{
+function ToolVisualDetails({
+  nodes,
+  toolRecords,
+  visualization,
+  t,
+}: Readonly<{
   nodes: unknown[] | undefined;
   toolRecords: unknown[];
   visualization: NonNullable<ReturnType<typeof visualizationOf>> | null;
   t: Translate;
 }>) {
-  return <>
-    {nodes && <Suspense fallback={<ToolCardSkeleton chart={nodesHaveChart(nodes)}
-      label={t({ en: 'Rendering component…', zh: '正在渲染组件…' })} />}>
-      <Surface source={surfaceSource(nodes)} tools={toolRecords} />
-    </Suspense>}
-    {visualization && <Suspense fallback={<ToolCardSkeleton chart
-      label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />}>
-      <Visualization {...visualization} showTitle />
-    </Suspense>}
-  </>;
+  return (
+    <>
+      {nodes && (
+        <Suspense
+          fallback={
+            <ToolCardSkeleton
+              chart={nodesHaveChart(nodes)}
+              label={t({ en: 'Rendering component…', zh: '正在渲染组件…' })}
+            />
+          }
+        >
+          <Surface source={surfaceSource(nodes)} tools={toolRecords} />
+        </Suspense>
+      )}
+      {visualization && (
+        <Suspense
+          fallback={
+            <ToolCardSkeleton chart label={t({ en: 'Rendering chart…', zh: '正在渲染图表…' })} />
+          }
+        >
+          <Visualization {...visualization} showTitle />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
-
-function ToolDetails({ args, argsText, input, result, execution, state, knowledgeMapUpdate, executionTool }: Readonly<{
+function ToolDetails({
+  args,
+  argsText,
+  input,
+  result,
+  execution,
+  state,
+  knowledgeMapUpdate,
+  executionTool,
+}: Readonly<{
   args: unknown;
   argsText?: string;
   input?: Record<string, JsonValue>;
@@ -914,29 +1173,58 @@ function ToolDetails({ args, argsText, input, result, execution, state, knowledg
   const code = executionTool ? input?.code : undefined;
   const hasCode = typeof code === 'string' && Boolean(code);
   const inputText = hasCode ? code : executionTool ? prettyArgs(input ?? args, argsText) : '';
-  const language = hasCode ? (typeof input?.language === 'string' ? input.language : 'python') : 'json';
-  const output = execution?.text ?? (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
+  const language = hasCode
+    ? typeof input?.language === 'string'
+      ? input.language
+      : 'python'
+    : 'json';
+  const output =
+    execution?.text ??
+    (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
   const error = state === 'error' && !execution;
-  if (!executionTool && typeof result === 'string' && result.length <= 20_000 && !/^\s*[[{]/.test(result)) {
-    if (!markdownToolResult(result)) return <Text size="sm" className={activityStyles.outcome}>{result}</Text>;
-    return <div className={activityStyles.outcome}>
-      <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}><RichBlock text={result} /></Suspense>
-    </div>;
+  if (
+    !executionTool &&
+    typeof result === 'string' &&
+    result.length <= 20_000 &&
+    !/^\s*[[{]/.test(result)
+  ) {
+    if (!markdownToolResult(result))
+      return (
+        <Text size="sm" className={activityStyles.outcome}>
+          {result}
+        </Text>
+      );
+    return (
+      <div className={activityStyles.outcome}>
+        <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+          <RichBlock text={result} />
+        </Suspense>
+      </div>
+    );
   }
-  return <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
-    {inputText && <CodeBlock code={inputText} language={language}
-      label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })} />}
-    {execution?.message && <Text size="sm" c="dimmed">{execution.message}</Text>}
-    {output && <CodeBlock code={output} language={typeof result === 'object' && !execution ? 'json' : undefined}
-      label={error ? t({ en: 'Error', zh: '错误' }) : t({ en: 'Output', zh: '输出' })} />}
-  </Suspense>;
-}
-
-type VisualizationData = NonNullable<ReturnType<typeof visualizationOf>>;
-
-function staticSvgVisualization(visualization: VisualizationData | null, stopped: boolean): VisualizationData | null {
-  if (stopped || visualization?.template !== 'svg_illustration') return null;
-  return isStaticDrawing(visualization.payload.source) ? visualization : null;
+  return (
+    <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+      {inputText && (
+        <CodeBlock
+          code={inputText}
+          language={language}
+          label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })}
+        />
+      )}
+      {execution?.message && (
+        <Text size="sm" c="dimmed">
+          {execution.message}
+        </Text>
+      )}
+      {output && (
+        <CodeBlock
+          code={output}
+          language={typeof result === 'object' && !execution ? 'json' : undefined}
+          label={error ? t({ en: 'Error', zh: '错误' }) : t({ en: 'Output', zh: '输出' })}
+        />
+      )}
+    </Suspense>
+  );
 }
 
 function rejectionNote(record: Record<string, JsonValue> | undefined, t: Translate) {
@@ -944,17 +1232,29 @@ function rejectionNote(record: Record<string, JsonValue> | undefined, t: Transla
   switch (code) {
     case 'unknown_tool':
     case 'unknown_connector_tool':
-      return t({ en: 'No available tool matched this name. Nothing ran.', zh: '没有匹配此名称的可用工具，本次请求未执行。' });
+      return t({
+        en: 'No available tool matched this name. Nothing ran.',
+        zh: '没有匹配此名称的可用工具，本次请求未执行。',
+      });
     case 'tool_not_available':
       return record?.retryable
-        ? t({ en: 'This tool needs its instructions loaded first.', zh: '需要先读取工具说明，才能执行这一步。' })
+        ? t({
+            en: 'This tool needs its instructions loaded first.',
+            zh: '需要先读取工具说明，才能执行这一步。',
+          })
         : t({ en: 'This tool is unavailable for this request.', zh: '当前请求无法使用此工具。' });
     case 'arguments_schema_failed':
     case 'arguments_parse_failed':
     case 'arguments_too_large':
-      return t({ en: 'The input did not meet the tool requirements. Nothing ran.', zh: '输入不符合工具要求，本次请求未执行。' });
+      return t({
+        en: 'The input did not meet the tool requirements. Nothing ran.',
+        zh: '输入不符合工具要求，本次请求未执行。',
+      });
     case 'duplicate_tool_call':
-      return t({ en: 'This request was already made. The duplicate was skipped.', zh: '已跳过重复请求。' });
+      return t({
+        en: 'This request was already made. The duplicate was skipped.',
+        zh: '已跳过重复请求。',
+      });
     default:
       return '';
   }
@@ -970,7 +1270,14 @@ function discoveryMatches(result: unknown) {
   return names.length ? names : undefined;
 }
 
-function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: ToolCallMessagePartProps) {
+function ToolRow({
+  toolName,
+  toolCallId,
+  args,
+  argsText,
+  result,
+  isError,
+}: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const nodes = useContext(SurfaceIndexContext).get(toolCallId);
@@ -980,12 +1287,25 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
   const timing = useContext(ToolTraceContext).get(stepKey(id, toolCallId));
   const toolRecords = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   const executionTool = toolName === 'code_interpreter';
-  const execution = executionTool ? result as ExecutionResult | undefined : undefined;
+  const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
   const input = inputOf(args);
   const imageSearch = toolName === 'image_search';
-  const visualTool = imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  const visualTool =
+    imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
-  const state = toolState(committedSurface ? null : result, isError, timing, status);
+  // In older completed turns the visualization arguments were the entire
+  // result. Do not treat a missing return value as an interrupted drawing.
+  const legacyFigure =
+    toolName === 'render_visualization' &&
+    status?.type === 'complete' &&
+    result === undefined &&
+    visualizationOf(input);
+  const state = toolState(
+    committedSurface || legacyFigure ? null : result,
+    isError,
+    timing,
+    status,
+  );
   const running = state === 'running';
   const researchStart = toolName === 'start_deep_research';
   useEffect(() => {
@@ -995,49 +1315,96 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
     void queryClient.invalidateQueries({ queryKey: ['research-jobs'] });
   }, [queryClient, researchStart, state, toolCallId]);
   const interrupted = state === 'error' || state === 'stopped' || state === 'unreturned';
-  const visualization = toolVisualization({ nodes, isError: interrupted, visualTool, toolRecords, toolCallId, toolName, input });
-  const site = ownsConversation && toolName === 'create_site' && state === 'done' ? siteArtifact(result) : null;
-  const drawing = staticSvgVisualization(visualization, interrupted);
+  const visualization = toolVisualization({
+    nodes,
+    isError: interrupted,
+    visualTool,
+    toolRecords,
+    toolCallId,
+    toolName,
+    input,
+  });
+  const site =
+    ownsConversation && toolName === 'create_site' && state === 'done'
+      ? siteArtifact(result)
+      : null;
 
   // Tool status participates in history; usable results never do. Keep the
   // streaming and committed result on the original Markdown block boundary.
   let resultView: ReactNode = null;
   if (imageSearch && state === 'done' && !nodes?.length) {
-    resultView = <Text size="sm" c="dimmed">{t({ en: 'No images to display.', zh: '没有可展示的图片。' })}</Text>;
+    resultView = (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'No images to display.', zh: '没有可展示的图片。' })}
+      </Text>
+    );
   } else if (site) resultView = <SiteResult site={site} />;
   else if (streamingSurface && running && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  } else if (drawing || (running && visualTool && typeof input?.drawing === 'string')) {
-    resultView = <ToolDrawing input={input} visualization={drawing} running={running} />;
+  } else if (
+    running &&
+    visualTool &&
+    typeof input?.drawing === 'string' &&
+    (input.drawing || input.exercise === true)
+  ) {
+    // A tool-call prefix alone does not tell us the shape of the result.
+    // Let the activity row carry that wait; reserve space for typed output.
+    const pending = <PendingFigure exercise={input.exercise === true} />;
+    resultView = input.drawing ? (
+      <Suspense fallback={pending}>
+        <Visualization
+          template="svg_illustration"
+          title=""
+          payload={{ source: input.drawing }}
+          streaming
+        />
+      </Suspense>
+    ) : (
+      pending
+    );
   } else if (visualTool && !interrupted && (visualization || nodes?.length)) {
-    resultView = <div className={styles.inlineResult}>
-      <ToolVisualDetails nodes={nodes} toolRecords={toolRecords} visualization={visualization} t={t} />
-    </div>;
+    resultView = (
+      <div className={styles.inlineResult}>
+        <ToolVisualDetails
+          nodes={nodes}
+          toolRecords={toolRecords}
+          visualization={visualization}
+          t={t}
+        />
+      </div>
+    );
   }
 
   const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const record = state === 'error' || state === 'done' || toolName === 'read_attachment'
-    ? inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId)) : undefined;
+  const record =
+    state === 'error' || state === 'done' || toolName === 'read_attachment'
+      ? inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId))
+      : undefined;
   const rejection = state === 'error' && rejectionNote(record, t);
   const spec = toolName === 'get_connector_spec';
   const discovery = toolName === 'search_connectors';
   const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
   const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
   let title: ReactNode = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
-  if (researchStart && state === 'running') title = t({ en: 'Starting deep research', zh: '正在启动深度调研' });
-  else if (researchStart && state === 'done') title = t({ en: 'Deep research started', zh: '深度调研已启动' });
+  if (researchStart && state === 'running')
+    title = t({ en: 'Starting deep research', zh: '正在启动深度调研' });
+  else if (researchStart && state === 'done')
+    title = t({ en: 'Deep research started', zh: '深度调研已启动' });
   else if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
   /* The model writes the settled caption itself — a `tool_summary` patch
      carries what the call actually did (not its request). Deterministic
      titles below are the fallback until it lands or if it never does. */
   else if (state === 'done' && typeof record?.summary === 'string' && record.summary.trim()) {
     title = <InlineToolText text={record.summary.trim()} />;
-  }
-  else if (matches) {
+  } else if (matches) {
     title = matches.length
-      ? t({ en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`, zh: `找到 ${matches.length} 个工具` })
+      ? t({
+          en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`,
+          zh: `找到 ${matches.length} 个工具`,
+        })
       : t({ en: 'No matching tools', zh: '未找到匹配的工具' });
-  } else if (spec && state === 'done') title = t({ en: 'Tool instructions loaded', zh: '已读取工具说明' });
+  } else if (spec && state === 'done')
+    title = t({ en: 'Tool instructions loaded', zh: '已读取工具说明' });
   const fileCount = execution?.artifacts.length ?? 0;
   let target = '';
   if (researchStart && typeof input?.query === 'string') {
@@ -1064,32 +1431,65 @@ function ToolRow({ toolName, toolCallId, args, argsText, result, isError }: Tool
       }
     }
   } else if (spec && typeof input?.tool === 'string') {
-    target = toolTitle({ state, descriptiveName: knownTool(input.tool), toolName: input.tool, t });
+    target = toolTitle({ descriptiveName: knownTool(input.tool), toolName: input.tool, t });
   } else if (executionTool) {
-    if (fileCount) target = t({ en: `${fileCount} file${fileCount === 1 ? '' : 's'}`, zh: `${fileCount} 个文件` });
+    if (fileCount)
+      target = t({
+        en: `${fileCount} file${fileCount === 1 ? '' : 's'}`,
+        zh: `${fileCount} 个文件`,
+      });
     else if (running) target = toolInputPreview(toolName, input);
   } else if (toolName === 'schedule_task' && state === 'done') {
     target = scheduledTaskTarget(result);
   } else if (imageSearch && state === 'done' && nodes?.length) {
-    target = t({ en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`, zh: `${nodes.length} 张图片` });
+    target = t({
+      en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`,
+      zh: `${nodes.length} 张图片`,
+    });
   } else if (!unknown && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
   const caption = rejection ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(state, t);
-  const detail = toolDetailView({ toolName, args, argsText, input, result, state, record,
-    detailsSuppressed: Boolean(resultView), t });
-  return <>
-    <ActivityRow id={toolActivityId(toolCallId)} state={state} title={title} target={target}
-      status={caption || elapsedLabel(timing?.durationMs, t)}
-      icon={<ToolSummaryIcon isError={state === 'error'} running={running} markUrl={toolMark(toolName)}
-        {...glyphForTool(toolName, toolName === 'web_fetch', visualTool)} />}
-      detail={detail} />
-    {resultView}
-  </>;
+  const detail = toolDetailView({
+    toolName,
+    args,
+    argsText,
+    input,
+    result,
+    state,
+    record,
+    detailsSuppressed: Boolean(resultView),
+    t,
+  });
+  return (
+    <>
+      <ActivityRow
+        id={toolActivityId(toolCallId)}
+        state={state}
+        title={title}
+        target={target}
+        status={caption || elapsedLabel(timing?.durationMs, t)}
+        icon={
+          <ToolSummaryIcon
+            isError={state === 'error'}
+            running={running}
+            markUrl={toolMark(toolName)}
+            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool)}
+          />
+        }
+        detail={detail}
+      />
+      {resultView}
+    </>
+  );
 }
 
-const parts = { Text: MarkdownPart, data: { by_name: { 'turn-activity': Reasoning } }, tools: { Fallback: Tool } };
+const parts = {
+  Text: MarkdownPart,
+  data: { by_name: { 'turn-activity': Reasoning } },
+  tools: { Fallback: Tool },
+};
 
 type MessageRating = 'up' | 'down' | 'none';
 
@@ -1103,12 +1503,15 @@ function useReadAloud(text: string) {
   const [playing, setPlaying] = useState(false);
   const ownUtterance = useRef<SpeechSynthesisUtterance | null>(null);
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
-  useEffect(() => () => {
-    if (activeReading?.utterance === ownUtterance.current) {
-      activeReading = null;
-      window.speechSynthesis.cancel();
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (activeReading?.utterance === ownUtterance.current) {
+        activeReading = null;
+        window.speechSynthesis.cancel();
+      }
+    },
+    [],
+  );
   const toggle = () => {
     if (activeReading) {
       const stopOnly = activeReading.utterance === ownUtterance.current;
@@ -1131,7 +1534,9 @@ function useReadAloud(text: string) {
     setPlaying(true);
     window.speechSynthesis.speak(utterance);
   };
-  const label = playing ? t({ en: 'Stop reading', zh: '停止朗读' }) : t({ en: 'Read aloud', zh: '朗读' });
+  const label = playing
+    ? t({ en: 'Stop reading', zh: '停止朗读' })
+    : t({ en: 'Read aloud', zh: '朗读' });
   return { available: supported && Boolean(text.trim()), playing, toggle, label };
 }
 
@@ -1161,22 +1566,33 @@ function useMessageRating(id: string, save: MessageActionHandlers['saveFeedback'
 
 function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const t = useLanguage();
-  const reason = useAuiState((state) => state.message.status?.type === 'incomplete' ? state.message.status.reason : null);
+  const reason = useAuiState((state) =>
+    state.message.status?.type === 'incomplete' ? state.message.status.reason : null,
+  );
   const failure = useAuiState((state) => state.message.metadata.custom?.failure);
   if (reason !== 'error' && reason !== 'cancelled') return null;
   const failed = reason === 'error';
   let notice = t({ en: 'Stopped generating', zh: '已停止生成' });
   if (failed) {
-    notice = typeof failure === 'string' && failure ? failure : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
+    notice =
+      typeof failure === 'string' && failure
+        ? failure
+        : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
-  return <div className={styles.turnRecovery}>
-    <Marker tone={failed ? 'error' : 'status'}><MarkerContent>{notice}</MarkerContent></Marker>
-    {!readOnly && <ActionBarPrimitive.Reload asChild>
-      <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
-        {t({ en: 'Try again', zh: '重试' })}
-      </Button>
-    </ActionBarPrimitive.Reload>}
-  </div>;
+  return (
+    <div className={styles.turnRecovery}>
+      <Marker tone={failed ? 'error' : 'status'}>
+        <MarkerContent>{notice}</MarkerContent>
+      </Marker>
+      {!readOnly && (
+        <ActionBarPrimitive.Reload asChild>
+          <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
+            {t({ en: 'Try again', zh: '重试' })}
+          </Button>
+        </ActionBarPrimitive.Reload>
+      )}
+    </div>
+  );
 }
 
 /* Touch history has no hover. Keep a discoverable More target instead of a
@@ -1184,8 +1600,21 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
 const TouchActions = createContext(false);
 const FreshMessagesContext = createContext<ReadonlySet<string>>(new Set());
 
-function MessageActions({ text, variant, switchVariant }: Readonly<{
-  text: string; variant?: VariantInfo; switchVariant: (parentKey: string, direction: 1 | -1) => void;
+// The edit composer replaces the whole message, including its focus target.
+type EditOrigin = { id: string; top: number; fromMenu: boolean };
+const EditOriginContext = createContext<{
+  origin: RefObject<EditOrigin | null>;
+  viewport?: RefObject<HTMLDivElement | null>;
+} | null>(null);
+
+function MessageActions({
+  text,
+  variant,
+  switchVariant,
+}: Readonly<{
+  text: string;
+  variant?: VariantInfo;
+  switchVariant: (parentKey: string, direction: 1 | -1) => void;
 }>) {
   const t = useLanguage();
   const showShare = useContext(ShareConversationContext);
@@ -1201,8 +1630,11 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
     return false;
   });
   const running = useAuiState((s) => s.message.status?.type === 'running');
-  const recovery = useAuiState((s) => s.message.status?.type === 'incomplete' &&
-    (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'));
+  const recovery = useAuiState(
+    (s) =>
+      s.message.status?.type === 'incomplete' &&
+      (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'),
+  );
   const createdAtMs = useAuiState((s) => s.message.createdAt?.getTime() ?? null);
   const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
   const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
@@ -1213,20 +1645,45 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   let copyLabel = t({ en: 'Copy message', zh: '复制消息' });
   if (status === 'copied') copyLabel = t({ en: 'Copied', zh: '已复制' });
   else if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
-  const copyGlyph = status === 'copied' ? <CheckIcon size={16} data-no-autosize /> : <CopyIcon size={16} data-no-autosize />;
-  const speechGlyph = speech.playing ? <StopReadingIcon size={16} data-no-autosize /> : <ReadAloudIcon size={16} data-no-autosize />;
+  const copyGlyph =
+    status === 'copied' ? (
+      <CheckIcon size={16} data-no-autosize />
+    ) : (
+      <CopyIcon size={16} data-no-autosize />
+    );
+  const speechGlyph = speech.playing ? (
+    <StopReadingIcon size={16} data-no-autosize />
+  ) : (
+    <ReadAloudIcon size={16} data-no-autosize />
+  );
   const reading = assistant && speech.available;
   const history = !assistant && touch && !latest;
-  const hasMenu = assistant ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
+  const hasMenu = assistant
+    ? !recovery || Boolean(actions?.branch || actions?.reExplain || actions?.remove)
     : touch || Boolean(actions?.branch || actions?.remove);
+  const editOrigin = useContext(EditOriginContext);
+  const rememberEdit = (fromMenu: boolean) => {
+    const viewport = editOrigin?.viewport?.current;
+    if (editOrigin && viewport)
+      editOrigin.origin.current = { id, top: viewport.scrollTop, fromMenu };
+  };
   const edit = t({ en: 'Edit message', zh: '编辑消息' });
   const lastInThread = useAuiState((s) => s.thread.messages.at(-1)?.id === s.message.id);
   const canRegenerate = assistant && !recovery && (!incognito || lastInThread);
   const hasRevisionActions = !assistant || canRegenerate || Boolean(actions?.reExplain);
-  const retry = lastInThread ? t({ en: 'Regenerate', zh: '重新生成' })
+  const retry = lastInThread
+    ? t({ en: 'Regenerate', zh: '重新生成' })
     : t({ en: 'Regenerate in new chat', zh: '在新对话中重新生成' });
-  const up = t(rating.accepted === 'up' ? { en: 'Remove positive feedback', zh: '撤回有用评价' } : { en: 'Good response', zh: '回答有用' });
-  const down = t(rating.accepted === 'down' ? { en: 'Remove negative feedback', zh: '撤回负面评价' } : { en: 'Poor response', zh: '回答欠佳' });
+  const up = t(
+    rating.accepted === 'up'
+      ? { en: 'Remove positive feedback', zh: '撤回有用评价' }
+      : { en: 'Good response', zh: '回答有用' },
+  );
+  const down = t(
+    rating.accepted === 'down'
+      ? { en: 'Remove negative feedback', zh: '撤回负面评价' }
+      : { en: 'Poor response', zh: '回答欠佳' },
+  );
   const previous = t({ en: 'Previous version', zh: '上一个版本' });
   const next = t({ en: 'Next version', zh: '下一个版本' });
   const more = t({ en: 'More actions', zh: '更多操作' });
@@ -1234,80 +1691,266 @@ function MessageActions({ text, variant, switchVariant }: Readonly<{
   const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
   const reExplainLabel = t({ en: 'Re-explain from a different angle', zh: '换个角度重新解释' });
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
-  const bar = { className: styles.bottom, 'data-turn-actions': true, 'data-slot': 'message-footer' };
+  const bar = {
+    className: styles.bottom,
+    'data-turn-actions': true,
+    'data-slot': 'message-footer',
+  };
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
-  return <ActionBarPrimitive.Root {...bar} data-speaking={speech.playing || undefined} data-feedback-error={rating.failed || undefined}>
-    {assistant && variant && <div className={styles.versionGroup} role="group" data-slot="message-branch"
-      aria-label={t({ en: 'Reply versions', zh: '回复版本' })}>
-      <TurnActionButton aria-label={previous} onClick={() => switchVariant(variant.parentKey, -1)}>
-        <ChevronLeftIcon size={16} data-no-autosize />
-      </TurnActionButton>
-      <span aria-live="polite">{variant.index}/{variant.total}</span>
-      <TurnActionButton aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}>
-        <ChevronRightIcon size={16} data-no-autosize />
-      </TurnActionButton>
-    </div>}
-    {text && <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>{copyGlyph}</TurnActionButton>}
-    {text && <output><VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden></output>}
-    {!assistant && showShare && <TurnActionButton aria-label={share} onClick={showShare}>
-      <ShareIcon size={16} data-no-autosize />
-    </TurnActionButton>}
-    {assistant && !incognito && actions?.saveFeedback && <div className={styles.ratingGroup} role="group"
-      aria-label={t({ en: 'Response feedback', zh: '回复评价' })}>
-      <TurnActionButton aria-label={up} aria-disabled={rating.pending} selected={rating.accepted === 'up'} aria-pressed={rating.accepted === 'up'}
-        onClick={() => void rating.vote('up')}><ThumbsUpIcon size={16} data-no-autosize /></TurnActionButton>
-      <TurnActionButton aria-label={down} aria-disabled={rating.pending} selected={rating.accepted === 'down'} aria-pressed={rating.accepted === 'down'}
-        onClick={() => void rating.vote('down')}><ThumbsDownIcon size={16} data-no-autosize /></TurnActionButton>
-    </div>}
-    {reading && <TurnActionButton selected={speech.playing} aria-pressed={speech.playing} aria-label={speech.label}
-      onClick={speech.toggle}>{speechGlyph}</TurnActionButton>}
-    {assistant && showShare && <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
-      <ShareIcon size={16} data-no-autosize />
-    </TurnActionButton>}
-    {!assistant && <ActionBarPrimitive.Edit asChild>
-      <TurnActionButton aria-label={edit}><PencilIcon size={16} data-no-autosize /></TurnActionButton>
-    </ActionBarPrimitive.Edit>}
-    {hasMenu && <Menu position="bottom-end" shadow="md" withinPortal middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}>
-      <Menu.Target><TurnActionButton aria-label={more}><EllipsisIcon size={16} data-no-autosize /></TurnActionButton></Menu.Target>
+  const moreMenu = hasMenu && (
+    <Menu
+      position="bottom-end"
+      shadow="md"
+      withinPortal
+      middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
+    >
+      <Menu.Target>
+        <TurnActionButton aria-label={more}>
+          <EllipsisIcon size={16} data-no-autosize />
+        </TurnActionButton>
+      </Menu.Target>
       <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
-        {!assistant && timeLabel && <Menu.Label><time dateTime={date?.toISOString()}>{timeLabel}</time></Menu.Label>}
-        {!assistant && history && text && <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>{copyLabel}</Menu.Item>}
-        {!assistant && <ActionBarPrimitive.Edit asChild><Menu.Item leftSection={<PencilIcon size={16} />}>{edit}</Menu.Item></ActionBarPrimitive.Edit>}
-        {canRegenerate && <ActionBarPrimitive.Reload asChild>
-          <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
-        </ActionBarPrimitive.Reload>}
-        {assistant && actions?.reExplain && <Menu.Item leftSection={<BulbIcon size={16} />}
-          onClick={() => actions.reExplain?.(id)}>{reExplainLabel}</Menu.Item>}
+        {!assistant && timeLabel && (
+          <Menu.Label>
+            <time dateTime={date?.toISOString()}>{timeLabel}</time>
+          </Menu.Label>
+        )}
+        {!assistant && history && text && (
+          <Menu.Item leftSection={copyGlyph} onClick={() => void copy(text)}>
+            {copyLabel}
+          </Menu.Item>
+        )}
+        {!assistant && (
+          <ActionBarPrimitive.Edit asChild>
+            <Menu.Item
+              onClickCapture={() => rememberEdit(true)}
+              leftSection={<PencilIcon size={16} />}
+            >
+              {edit}
+            </Menu.Item>
+          </ActionBarPrimitive.Edit>
+        )}
+        {canRegenerate && (
+          <ActionBarPrimitive.Reload asChild>
+            <Menu.Item leftSection={<ReloadIcon size={16} />}>{retry}</Menu.Item>
+          </ActionBarPrimitive.Reload>
+        )}
+        {assistant && actions?.reExplain && (
+          <Menu.Item leftSection={<BulbIcon size={16} />} onClick={() => actions.reExplain?.(id)}>
+            {reExplainLabel}
+          </Menu.Item>
+        )}
 
         {hasRevisionActions && actions?.branch && <Menu.Divider />}
-        {actions?.branch && <Menu.Item leftSection={<BranchIcon size={16} />}
-          onClick={() => actions.branch?.(id)}>{branchLabel}</Menu.Item>}
-        {assistant && showShare && <Menu.Item className={styles.menuTurnShare}
-          leftSection={<ShareIcon size={16} />} onClick={showShare}>{share}</Menu.Item>}
-        {actions?.remove && <>
-          {(hasRevisionActions || actions.branch) && <Menu.Divider />}
-          <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={() => actions.remove?.(id)}>{deleteLabel}</Menu.Item>
-        </>}
+        {actions?.branch && (
+          <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>
+            {branchLabel}
+          </Menu.Item>
+        )}
+        {assistant && showShare && (
+          <Menu.Item
+            className={styles.menuTurnShare}
+            leftSection={<ShareIcon size={16} />}
+            onClick={showShare}
+          >
+            {share}
+          </Menu.Item>
+        )}
+        {actions?.remove && (
+          <>
+            {(hasRevisionActions || actions.branch) && <Menu.Divider />}
+            <Menu.Item
+              leftSection={<TrashIcon size={16} />}
+              color="red"
+              onClick={() => actions.remove?.(id)}
+            >
+              {deleteLabel}
+            </Menu.Item>
+          </>
+        )}
       </Menu.Dropdown>
-    </Menu>}
-    {!touch && timeLabel && <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>{timeLabel}</Text>}
-    {rating.failed && <span role="alert" className={styles.feedbackError}>
-      {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}
-    </span>}
-  </ActionBarPrimitive.Root>;
+    </Menu>
+  );
+  return (
+    <ActionBarPrimitive.Root
+      {...bar}
+      data-speaking={speech.playing || undefined}
+      data-feedback-error={rating.failed || undefined}
+    >
+      {assistant && variant && (
+        <div
+          className={styles.versionGroup}
+          role="group"
+          data-slot="message-branch"
+          aria-label={t({ en: 'Reply versions', zh: '回复版本' })}
+        >
+          <TurnActionButton
+            aria-label={previous}
+            onClick={() => switchVariant(variant.parentKey, -1)}
+          >
+            <ChevronLeftIcon size={16} data-no-autosize />
+          </TurnActionButton>
+          <span aria-live="polite">
+            {variant.index}/{variant.total}
+          </span>
+          <TurnActionButton aria-label={next} onClick={() => switchVariant(variant.parentKey, 1)}>
+            <ChevronRightIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </div>
+      )}
+      {!assistant && moreMenu}
+      {text && (
+        <TurnActionButton aria-label={copyLabel} onClick={() => void copy(text)}>
+          {copyGlyph}
+        </TurnActionButton>
+      )}
+      {text && (
+        <output>
+          <VisuallyHidden>{status === 'idle' ? '' : copyLabel}</VisuallyHidden>
+        </output>
+      )}
+      {!assistant && showShare && (
+        <TurnActionButton aria-label={share} onClick={showShare}>
+          <ShareIcon size={16} data-no-autosize />
+        </TurnActionButton>
+      )}
+      {assistant && !incognito && actions?.saveFeedback && (
+        <div
+          className={styles.ratingGroup}
+          role="group"
+          aria-label={t({ en: 'Response feedback', zh: '回复评价' })}
+        >
+          <TurnActionButton
+            aria-label={up}
+            aria-disabled={rating.pending}
+            selected={rating.accepted === 'up'}
+            aria-pressed={rating.accepted === 'up'}
+            onClick={() => void rating.vote('up')}
+          >
+            <ThumbsUpIcon size={16} data-no-autosize />
+          </TurnActionButton>
+          <TurnActionButton
+            aria-label={down}
+            aria-disabled={rating.pending}
+            selected={rating.accepted === 'down'}
+            aria-pressed={rating.accepted === 'down'}
+            onClick={() => void rating.vote('down')}
+          >
+            <ThumbsDownIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </div>
+      )}
+      {reading && (
+        <TurnActionButton
+          selected={speech.playing}
+          aria-pressed={speech.playing}
+          aria-label={speech.label}
+          onClick={speech.toggle}
+        >
+          {speechGlyph}
+        </TurnActionButton>
+      )}
+      {assistant && showShare && (
+        <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
+          <ShareIcon size={16} data-no-autosize />
+        </TurnActionButton>
+      )}
+      {!assistant && (
+        <ActionBarPrimitive.Edit asChild>
+          <TurnActionButton
+            aria-label={edit}
+            data-edit-trigger
+            onClickCapture={() => rememberEdit(false)}
+          >
+            <PencilIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </ActionBarPrimitive.Edit>
+      )}
+      {assistant && moreMenu}
+      {!touch && (assistant || !hasMenu) && timeLabel && (
+        <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>
+          {timeLabel}
+        </Text>
+      )}
+      {rating.failed && (
+        <span role="alert" className={styles.feedbackError}>
+          {t({ en: 'Feedback not saved. Try again.', zh: '反馈未保存，请重试。' })}
+        </span>
+      )}
+    </ActionBarPrimitive.Root>
+  );
 }
 
 function EditMessage() {
   const t = useLanguage();
-  return <ComposerPrimitive.Root className={styles.edit}>
-    <ComposerPrimitive.Input asChild>
-      <Textarea autosize minRows={2} aria-label={t({ en: 'Edit message', zh: '编辑消息' })} />
-    </ComposerPrimitive.Input>
-    <Group justify="flex-end" mt="xs">
-      <ComposerPrimitive.Cancel asChild><Button color="secondary" variant="ghost" size="sm" pill>{t({ en: 'Cancel', zh: '取消' })}</Button></ComposerPrimitive.Cancel>
-      <ComposerPrimitive.Send asChild><Button color="primary" size="sm" pill>{t({ en: 'Send in new branch', zh: '发送到新分支' })}</Button></ComposerPrimitive.Send>
-    </Group>
-  </ComposerPrimitive.Root>;
+  const editor = useRef<HTMLFormElement>(null);
+  const editOrigin = useContext(EditOriginContext);
+  const restoreOnCancel = () => {
+    const viewport = editOrigin?.viewport?.current;
+    const saved = editOrigin?.origin.current;
+    if (!viewport || !saved) return;
+    editOrigin.origin.current = null;
+    requestAnimationFrame(() => {
+      if (!viewport.isConnected) return;
+      const message = viewport.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(saved.id)}"]`,
+      );
+      const target = message?.querySelector<HTMLElement>(
+        saved.fromMenu ? '[data-slot="message-content"]' : '[data-edit-trigger]',
+      );
+      target?.focus({ preventScroll: true });
+      viewport.scrollTop = saved.top;
+    });
+  };
+  useEffect(() => {
+    const form = editor.current;
+    if (!form) return;
+    const observer = new ResizeObserver(() => {
+      if (form.contains(document.activeElement)) form.scrollIntoView({ block: 'nearest' });
+    });
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <ComposerPrimitive.Root
+      ref={editor}
+      className={styles.edit}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) restoreOnCancel();
+      }}
+    >
+      <ComposerPrimitive.Input
+        autoFocus
+        minRows={1}
+        maxRows={12}
+        className={styles.editInput}
+        aria-label={t({ en: 'Edit message', zh: '编辑消息' })}
+      />
+      <Group justify="flex-end" gap={6}>
+        <ComposerPrimitive.Cancel asChild>
+          <Button
+            onClickCapture={restoreOnCancel}
+            color="secondary"
+            variant="outline"
+            size="lg"
+            pill
+          >
+            {t({ en: 'Cancel', zh: '取消' })}
+          </Button>
+        </ComposerPrimitive.Cancel>
+        <ComposerPrimitive.Send asChild>
+          <Button
+            color="primary"
+            size="lg"
+            pill
+            title={t({ en: 'Send in new branch', zh: '发送到新分支' })}
+          >
+            {t({ en: 'Send', zh: '发送' })}
+          </Button>
+        </ComposerPrimitive.Send>
+      </Group>
+    </ComposerPrimitive.Root>
+  );
 }
 
 function formatMessageTime(value: Date | undefined, locale: string): string {
@@ -1316,7 +1959,12 @@ function formatMessageTime(value: Date | undefined, locale: string): string {
   const sameDay = value.toDateString() === now.toDateString();
   return sameDay
     ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
-    : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(value);
+    : new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(value);
 }
 
 interface LinkPreviewResult {
@@ -1336,40 +1984,70 @@ function trimLinkEnd(url: string) {
  *  same fetch-batch endpoint the legacy client pre-reads for context.
  *  Capped at three links per message; failures degrade to the plain link. */
 function LinkPreviews({ text }: Readonly<{ text: string }>) {
-  const urls = [...new Set((text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? []).map(trimLinkEnd))].slice(0, 3);
+  const urls = [
+    ...new Set((text.match(/https?:\/\/[^\s<>()[\]{}"']+/g) ?? []).map(trimLinkEnd)),
+  ].slice(0, 3);
   const preview = useQuery({
     queryKey: ['link-previews', urls.join('\n')],
-    queryFn: ({ signal }) => api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
-      method: 'POST', signal, body: JSON.stringify({ urls }),
-    }),
+    queryFn: ({ signal }) =>
+      api<{ results?: LinkPreviewResult[] }>('/api/v2/fetch-batch', {
+        method: 'POST',
+        signal,
+        body: JSON.stringify({ urls }),
+      }),
     enabled: urls.length > 0,
     staleTime: Infinity,
     retry: false,
   });
-  const byUrl = new Map((preview.data?.results ?? []).flatMap((entry) =>
-    entry?.ok && entry.url ? [[entry.url, entry] as const] : []));
+  const byUrl = new Map(
+    (preview.data?.results ?? []).flatMap((entry) =>
+      entry?.ok && entry.url ? [[entry.url, entry] as const] : [],
+    ),
+  );
   const cards = urls.flatMap((url) => {
     const fetched = byUrl.get(url);
     const title = fetched?.title?.trim();
     const content = fetched?.content?.trim();
     if (!title && !content) return [];
     let host: string;
-    try { host = new URL(url).hostname.replace(/^www\./, ''); }
-    catch { return []; }
+    try {
+      host = new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return [];
+    }
     return [{ url, title: title || host, content, host }];
   });
   // The original link in the message remains usable during loading or when
   // preview metadata is missing. Do not render a duplicate error card.
   if (!cards.length) return null;
-  return <Stack gap="xs" mt="xs">
-    {cards.map(({ url, title, content, host }) => <div key={url} className={styles.linkCard} data-slot="link-preview">
-      <Anchor href={url} target="_blank" rel="noopener noreferrer" size="sm" fw={500} lineClamp={1}>{title}</Anchor>
-      {title !== host && <Text size="xs" c="dimmed">{host}</Text>}
-      {content && <Text size="xs" c="dimmed" lineClamp={2}>
-        {content.length > 220 ? content.slice(0, 220) + '…' : content}
-      </Text>}
-    </div>)}
-  </Stack>;
+  return (
+    <Stack gap="xs" mt="xs">
+      {cards.map(({ url, title, content, host }) => (
+        <div key={url} className={styles.linkCard} data-slot="link-preview">
+          <Anchor
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            size="sm"
+            fw={500}
+            lineClamp={1}
+          >
+            {title}
+          </Anchor>
+          {title !== host && (
+            <Text size="xs" c="dimmed">
+              {host}
+            </Text>
+          )}
+          {content && (
+            <Text size="xs" c="dimmed" lineClamp={2}>
+              {content.length > 220 ? content.slice(0, 220) + '…' : content}
+            </Text>
+          )}
+        </div>
+      ))}
+    </Stack>
+  );
 }
 
 /* A centered divider stamps the turn's time over the first user message of
@@ -1379,31 +2057,45 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   const sameDay = value.toDateString() === now.toDateString();
   const yesterdayDate = new Date(now);
   yesterdayDate.setDate(now.getDate() - 1);
-  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value);
+  const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+    value,
+  );
   if (sameDay) return time;
   if (value.toDateString() === yesterdayDate.toDateString()) return `${yesterday} ${time}`;
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
-
-// Ignore bursts of transient progress without holding back the answer or its results.
-const ACTIVITY_SETTLE_MS = 360;
 
 function AssistantParts() {
   const t = useLanguage();
   const { content, status, id: message } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
   const [showHistory, setShowHistory] = useState(false);
-  const [settledLatest, setSettledLatest] = useState<string>();
   const [focusWithin, setFocusWithin] = useState<string>();
   const steps = useContext(ToolTraceContext);
-  const searches = content.filter((part) => part.type === 'tool-call' && isSearchTool(part.toolName));
-  const onlySearch = searches.length === 1 ? searches[0] : undefined;
+  const searches = content.filter(
+    (part) => part.type === 'tool-call' && isSearchTool(part.toolName),
+  );
+  const onlySearch =
+    searches.length === 1 &&
+    !content.some((part) => part.type === 'tool-call' && !isSearchTool(part.toolName))
+      ? searches[0]
+      : undefined;
   // A completed quick lookup already has a Sources disclosure under its answer.
   // Do not collapse a stopped turn or a lookup without actual links.
-  const sourceOnlySearch = status?.type === 'complete' && onlySearch?.type === 'tool-call'
-    && content.some((part) => part.type === 'text' && part.text.trim())
-    && toolState(onlySearch.result, onlySearch.isError, steps.get(stepKey(message, onlySearch.toolCallId)), status) === 'done'
-    && searchSources(onlySearch.result).length > 0 ? onlySearch.toolCallId : undefined;
+  const sourceOnlySearch =
+    status?.type === 'complete' &&
+    onlySearch?.type === 'tool-call' &&
+    focusWithin !== toolActivityId(onlySearch.toolCallId) &&
+    content.some((part) => part.type === 'text' && part.text.trim()) &&
+    toolState(
+      onlySearch.result,
+      onlySearch.isError,
+      steps.get(stepKey(message, onlySearch.toolCallId)),
+      status,
+    ) === 'done' &&
+    searchSources(onlySearch.result).length > 0
+      ? onlySearch.toolCallId
+      : undefined;
   type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
   const traced = traceContent(content, sourceOnlySearch);
@@ -1426,59 +2118,77 @@ function AssistantParts() {
       candidates.push({ id: toolActivityId(members[0]!.toolCallId), urgent, visible });
     } else if (part.type === 'data' && part.name === 'turn-activity' && part.id) {
       const { phase } = part.data as TurnObservationPart['data'];
-      candidates.push({ id: part.id, urgent: phase === 'failed' || phase === 'stopped', visible: true });
+      candidates.push({
+        id: part.id,
+        urgent: phase === 'failed' || phase === 'stopped',
+        visible: true,
+      });
     }
   }
   const rows = candidates.filter(({ visible }) => visible);
-  const candidate = rows.at(-1);
-  const candidateId = candidate?.id;
-  const candidateUrgent = candidate?.urgent;
-  useEffect(() => {
-    if (!running || !candidateId) return;
-    const timer = window.setTimeout(() => setSettledLatest(candidateId), ACTIVITY_SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [candidateId, running]);
-
-  /* Progressive recession: once the answer is on screen the whole trace
-     folds behind one disclosure — a finished "Thought for 4s" or "已读取文件"
-     is audit material, not conversation. A stopped/errored row stays up;
-     everything else, a focused row included, survives behind 查看活动记录. */
+  // Keep recent actions in place as more tools arrive. A focused disclosure
+  // must never hide the live step, or disappear when the answer settles.
+  const tools = rows.filter((row) => row.id.startsWith('activity:tool:'));
+  const keepTools = running || searches.length > 0;
+  const recent = new Set((keepTools ? tools.slice(-3) : []).map((row) => row.id));
+  for (const row of rows) if (row.urgent) recent.add(row.id);
   const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
-  const summarized = status?.type === 'complete' && rows.length > 0 && hasAnswer;
-  const urgentRow = rows.filter((row) => row.urgent).at(-1);
-  const persistent = summarized && urgentRow ? urgentRow.id : undefined;
-  /* The final fallback keeps an interrupted turn's last row up: a cancelled
-     message is never summarized, so without it a reloaded partial turn hid
-     every row with no disclosure to reach them — the trace the interruption
-     makes most relevant became unreachable. */
-  const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
-    summarized ? persistent : running || candidateUrgent ? candidateId :
-      rows.some(({ id }) => id === settledLatest) ? settledLatest : candidateId;
-  const history = rows.length - (summarized ? (persistent ? 1 : 0) : 1);
+  const summarized = status?.type === 'complete' && hasAnswer && !recent.size;
+  const latest = status?.type === 'complete' && hasAnswer ? undefined : rows.at(-1)?.id;
+  if (latest) recent.add(latest);
+  const history = rows.length - recent.size;
+  if (focusWithin && rows.some((row) => row.id === focusWithin)) recent.add(focusWithin);
   const historyLabel = summarized
-    ? (showHistory ? t({ en: 'Hide activity', zh: '收起活动记录' }) : t({ en: 'View activity', zh: '查看活动记录' }))
-    : (showHistory ? t({ en: 'Hide earlier activity', zh: '收起此前活动' }) : t({ en: 'Show earlier activity', zh: '查看此前活动' }));
-  return <ActivityVisibility.Provider value={{ latest, sourceOnlySearch, showHistory, running }}>
-    {history > 0 && <button type="button" className={activityStyles.history} aria-expanded={showHistory}
-      onClick={() => setShowHistory(!showHistory)}>
-      <span>{historyLabel}</span>
-      {!running && <TraceDescription>{history}</TraceDescription>}
-      <TraceChevron />
-    </button>}
-    {running && candidates.length > 0 && !latest && (!showHistory || rows.length === 0) && <Trace className={activityStyles.entry}>
-      <TraceLine status="running" role="status"><TraceIcon><LoadingIndicator size={14} aria-hidden="true" /></TraceIcon>
-        <TraceTitle><ShimmerText as="span">{t({ en: 'Working', zh: '正在处理' })}</ShimmerText></TraceTitle>
-      </TraceLine>
-    </Trace>}
-    <div className={activityStyles.parts} onFocus={(event) => {
-      const row = (event.target as HTMLElement).closest<HTMLElement>('[data-activity-id]');
-      setFocusWithin(row?.dataset.activityId);
-    }} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(undefined);
-    }}>
-      <MessagePrimitive.Parts components={parts} />
-    </div>
-  </ActivityVisibility.Provider>;
+    ? showHistory
+      ? t({ en: 'Hide activity', zh: '收起活动记录' })
+      : t({ en: 'View activity', zh: '查看活动记录' })
+    : showHistory
+      ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
+      : t({ en: 'Show earlier activity', zh: '查看此前活动' });
+  return (
+    <ActivityVisibility.Provider value={{ latest, recent, sourceOnlySearch, showHistory, running }}>
+      {(history > 0 || showHistory) && (
+        <button
+          type="button"
+          className={activityStyles.history}
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory(!showHistory)}
+        >
+          <span>{historyLabel}</span>
+          {!running && <TraceDescription>{history}</TraceDescription>}
+          <TraceChevron />
+        </button>
+      )}
+      {running &&
+        !hasAnswer &&
+        candidates.length > 0 &&
+        !latest &&
+        (!showHistory || rows.length === 0) && (
+          <Trace className={activityStyles.entry}>
+            <TraceLine status="running" role="status">
+              <TraceIcon>
+                <LoadingIndicator size={14} aria-hidden="true" />
+              </TraceIcon>
+              <TraceTitle>
+                <ShimmerText as="span">{t({ en: 'Working', zh: '正在处理' })}</ShimmerText>
+              </TraceTitle>
+            </TraceLine>
+          </Trace>
+        )}
+      <div
+        className={activityStyles.parts}
+        onFocus={(event) => {
+          const row = (event.target as HTMLElement).closest<HTMLElement>('[data-activity-id]');
+          setFocusWithin(row?.dataset.activityId);
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocusWithin(undefined);
+        }}
+      >
+        <MessagePrimitive.Parts components={parts} />
+      </div>
+    </ActivityVisibility.Provider>
+  );
 }
 
 function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
@@ -1486,72 +2196,126 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
   const role = useAuiState((state) => state.message.role);
   const running = useAuiState((state) => state.message.status?.type === 'running');
   const completed = useAuiState((state) => state.message.status?.type === 'complete');
-  const filteredMarkup = useAuiState((state) => state.message.metadata?.custom?.filteredToolMarkup === true);
-  /* First message of the thread, or the first turn after an hour of quiet —
-     mirroring the phone client's centered group stamps. */
+  const filteredMarkup = useAuiState(
+    (state) => state.message.metadata?.custom?.filteredToolMarkup === true,
+  );
+  // Keep the reading flow uninterrupted within a day.
   const divider = useAuiState((state) => {
     if (state.message.role !== 'user') return '';
     const created = state.message.createdAt;
     if (!created) return '';
     const rows = state.thread.messages;
     const index = rows.findIndex((row) => row.id === state.message.id);
-    if (index < 0) return '';
-    if (index === 0) return created;
+    if (index <= 0) return '';
     const previous = rows[index - 1]!.createdAt;
-    if (!previous) return created;
-    const gap = created.getTime() - previous.getTime();
+    if (!previous) return '';
     const newDay = created.toDateString() !== previous.toDateString();
-    return gap >= 60 * 60_000 || newDay ? created : '';
+    return newDay ? created : '';
   });
-  const pending = useAuiState((state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()));
+  const pending = useAuiState(
+    (state) => !state.message.content.some((part) => part.type !== 'text' || part.text.trim()),
+  );
   const id = useAuiState((state) => state.message.id);
   const fresh = useContext(FreshMessagesContext).has(id);
   const variant = useContext(VariantContext).info.get(id);
   const onSwitchVariant = useContext(VariantContext).onSwitch;
-  const text = useAuiState((state) => state.message.content
-    .filter((part) => part.type === 'text').map((part) => part.text).join(''));
+  const text = useAuiState((state) =>
+    state.message.content
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text)
+      .join(''),
+  );
   const html = useAuiState((state) => {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;
   });
   return (
     <TurnFilesProvider id={id}>
-    <MessagePrimitive.Root className={styles.message} data-slot="message" data-align={role === 'user' ? 'end' : 'start'}
-      data-author={role} data-message-id={id} data-running={running || undefined} data-fresh={fresh || undefined}>
-      {divider && <div className={styles.dayDivider}><time dateTime={divider.toISOString()}>
-        {formatDividerTime(divider, t({ en: 'en', zh: 'zh' }), t({ en: 'Yesterday', zh: '昨天' }))}
-      </time></div>}
-      {role === 'user' && <MessageFiles id={id} />}
-      {(role !== 'user' || !pending) && <div data-slot="message-content" data-slot-surface={role === 'user' ? 'bubble' : 'plain'}
-        className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
-        {role === 'assistant' ? <AssistantParts key={id} />
-          : <MessagePrimitive.Parts components={parts} />}
-        {completed && filteredMarkup && <Text size="sm" c="dimmed">
-          {t({ en: 'This reply contained an invalid tool request. No answer was returned.',
-            zh: '这条回复中的工具请求格式异常，未返回正文。' })}
-        </Text>}
-        {/* A formatted-HTML answer has no text part; render it in the same
+      <MessagePrimitive.Root
+        className={styles.message}
+        data-slot="message"
+        data-align={role === 'user' ? 'end' : 'start'}
+        data-author={role}
+        data-message-id={id}
+        data-running={running || undefined}
+        data-fresh={fresh || undefined}
+      >
+        {divider && (
+          <div className={styles.dayDivider}>
+            <time dateTime={divider.toISOString()}>
+              {formatDividerTime(
+                divider,
+                t({ en: 'en', zh: 'zh' }),
+                t({ en: 'Yesterday', zh: '昨天' }),
+              )}
+            </time>
+          </div>
+        )}
+        {role === 'user' && <MessageFiles id={id} />}
+        {(role !== 'user' || !pending) && (
+          <div
+            tabIndex={role === 'user' && !readOnly ? 0 : undefined}
+            data-slot="message-content"
+            data-slot-surface={role === 'user' ? 'bubble' : 'plain'}
+            className={role === 'user' ? styles.userMessage : styles.assistantMessage}
+          >
+            {role === 'assistant' ? (
+              <AssistantParts key={id} />
+            ) : (
+              <MessagePrimitive.Parts components={parts} />
+            )}
+            {completed && filteredMarkup && (
+              <Text size="sm" c="dimmed">
+                {t({
+                  en: 'This reply contained an invalid tool request. No answer was returned.',
+                  zh: '这条回复中的工具请求格式异常，未返回正文。',
+                })}
+              </Text>
+            )}
+            {/* A formatted-HTML answer has no text part; render it in the same
             sandboxed frame as ```html fences instead of an empty bubble. */}
-        {html && role === 'assistant' && <Suspense fallback={<ToolCardSkeleton
-          label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}>
-          <VizCard language="html" source={html} />
-        </Suspense>}
+            {html && role === 'assistant' && (
+              <Suspense
+                fallback={<ToolCardSkeleton label={t({ en: 'Rendering…', zh: '正在渲染…' })} />}
+              >
+                <VizCard language="html" source={html} />
+              </Suspense>
+            )}
 
-        {role === 'user' && text && <LinkPreviews text={text} />}
-        {pending && running && !html && <Marker className={styles.waiting}
-          label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}>
-          <MarkerIcon><BrandLoading delayed size={18} label={t({ en: 'Waiting for a response', zh: '正在等待回复' })} /></MarkerIcon>
-        </Marker>}
-      </div>}
-      {role === 'assistant' && <ResponseSources />}
-      {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) &&
-        <Suspense fallback={null}><WritingCard key={id} text={text} /></Suspense>}
-      {!readOnly && role === 'assistant' && !running && text && /^research-[0-9a-f-]{36}$/i.test(id)
-        && <ResearchReportActions text={text} />}
-      {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
-      {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
-      {!readOnly && <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />}
-    </MessagePrimitive.Root>
+            {role === 'user' && text && <LinkPreviews text={text} />}
+            {pending && running && !html && (
+              <Marker
+                className={styles.waiting}
+                label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
+              >
+                <MarkerIcon>
+                  <BrandLoading
+                    delayed
+                    size={18}
+                    label={t({ en: 'Waiting for a response', zh: '正在等待回复' })}
+                  />
+                </MarkerIcon>
+              </Marker>
+            )}
+          </div>
+        )}
+        {role === 'assistant' && <ResponseSources />}
+        {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) && (
+          <Suspense fallback={null}>
+            <WritingCard key={id} text={text} />
+          </Suspense>
+        )}
+        {!readOnly &&
+          role === 'assistant' &&
+          !running &&
+          text &&
+          /^research-[0-9a-f-]{36}$/i.test(id) && <ResearchReportActions text={text} />}
+        {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
+        {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
+        {!readOnly && (
+          <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />
+        )}
+      </MessagePrimitive.Root>
     </TurnFilesProvider>
   );
 }
@@ -1585,9 +2349,24 @@ function toolRecordsIndex(messages: StoredMessage[] | undefined): Map<string, un
   return index;
 }
 
-export function Transcript({ readOnly, viewport, sessionId, storedMessages, freshIds, findOpen = false,
-  onFindClose, hasEarlier = false, loadAllEarlier, variantInfo, onSwitchVariant, messageActions, onPreview }: Readonly<{
-  readOnly?: boolean; viewport?: RefObject<HTMLDivElement | null>; sessionId?: string;
+export function Transcript({
+  readOnly,
+  viewport,
+  sessionId,
+  storedMessages,
+  freshIds,
+  findOpen = false,
+  onFindClose,
+  hasEarlier = false,
+  loadAllEarlier,
+  variantInfo,
+  onSwitchVariant,
+  messageActions,
+  onPreview,
+}: Readonly<{
+  readOnly?: boolean;
+  viewport?: RefObject<HTMLDivElement | null>;
+  sessionId?: string;
   storedMessages?: StoredMessage[];
   freshIds?: ReadonlySet<string>;
   findOpen?: boolean;
@@ -1602,6 +2381,8 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const count = useAuiState((state) => state.thread.messages.length);
+  const origin = useRef<EditOrigin | null>(null);
+  const editOrigin = useMemo(() => ({ origin, viewport }), [viewport]);
   const rootRef = useRef<HTMLDivElement>(null);
   const [findQuery, setFindQuery] = useState('');
   const steps = useMemo(() => toolTraceIndex(storedMessages), [storedMessages]);
@@ -1609,71 +2390,93 @@ export function Transcript({ readOnly, viewport, sessionId, storedMessages, fres
   const streamingSurfaces = useMemo(() => streamingSurfaceIds(storedMessages), [storedMessages]);
   const toolRecords = useMemo(() => toolRecordsIndex(storedMessages), [storedMessages]);
   const finding = Boolean(findOpen && findQuery.trim());
-  const variantContext = useMemo(() => ({
-    info: variantInfo ?? new Map<string, VariantInfo>(),
-    onSwitch: onSwitchVariant ?? (() => {}),
-  }), [variantInfo, onSwitchVariant]);
+  const variantContext = useMemo(
+    () => ({
+      info: variantInfo ?? new Map<string, VariantInfo>(),
+      onSwitch: onSwitchVariant ?? (() => {}),
+    }),
+    [variantInfo, onSwitchVariant],
+  );
   const freshMessages = useMemo(() => freshIds ?? new Set<string>(), [freshIds]);
   const messageComponents = readOnly ? sharedMessages : messages;
   useEffect(() => {
     if (!findOpen) setFindQuery('');
   }, [findOpen]);
-  return <SessionIdContext.Provider value={sessionId}>
-    <MessageActionsContext.Provider value={messageActions ?? null}>
-    <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
-    <VariantContext.Provider value={variantContext}>
-    <TouchActions.Provider value={Boolean(touch)}>
-    <FreshMessagesContext.Provider value={freshMessages}>
-    <ToolTraceContext.Provider value={steps}>
-    <SurfaceIndexContext.Provider value={surfaces}>
-    <StreamingSurfaceContext.Provider value={streamingSurfaces}>
-    <MessageToolRecordsContext.Provider value={toolRecords}>
-    <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
-    <div className={styles.transcript} ref={rootRef}>
-    {findOpen && onFindClose && <FindInConversation
-      open={findOpen}
-      query={findQuery}
-      onQueryChange={setFindQuery}
-      onClose={onFindClose}
-      rootRef={rootRef}
-      messages={storedMessages ?? []}
-      hasEarlier={hasEarlier}
-      loadAllEarlier={loadAllEarlier ?? (async () => {})}
-    />}
-    <AuiIf condition={(state) => state.thread.hasEarlier}>
-      <ThreadPrimitive.LoadEarlier asChild>
-        <Button color="secondary" variant="ghost" size="sm" pill className={styles.earlierButton}>{t({ en: 'Load earlier messages', zh: '加载较早消息' })}</Button>
-      </ThreadPrimitive.LoadEarlier>
-    </AuiIf>
-    {viewport && count >= 100 && !finding ? (
-      <VirtualTranscript viewport={viewport} readOnly={readOnly} />
-    ) : (
-      <ThreadPrimitive.Messages components={messageComponents} />
-    )}
-    </div>
-    </TranscriptFilesProvider>
-    </MessageToolRecordsContext.Provider>
-    </StreamingSurfaceContext.Provider>
-    </SurfaceIndexContext.Provider>
-    </ToolTraceContext.Provider>
-    </FreshMessagesContext.Provider>
-    </TouchActions.Provider>
-    </VariantContext.Provider>
-    </TranscriptReadOnlyContext.Provider>
-    </MessageActionsContext.Provider>
-  </SessionIdContext.Provider>;
+  return (
+    <SessionIdContext.Provider value={sessionId}>
+      <MessageActionsContext.Provider value={messageActions ?? null}>
+        <TranscriptReadOnlyContext.Provider value={Boolean(readOnly)}>
+          <VariantContext.Provider value={variantContext}>
+            <EditOriginContext.Provider value={editOrigin}>
+              <TouchActions.Provider value={Boolean(touch)}>
+                <FreshMessagesContext.Provider value={freshMessages}>
+                  <ToolTraceContext.Provider value={steps}>
+                    <SurfaceIndexContext.Provider value={surfaces}>
+                      <StreamingSurfaceContext.Provider value={streamingSurfaces}>
+                        <MessageToolRecordsContext.Provider value={toolRecords}>
+                          <TranscriptFilesProvider messages={storedMessages} onPreview={onPreview}>
+                            <div className={styles.transcript} ref={rootRef}>
+                              {findOpen && onFindClose && (
+                                <FindInConversation
+                                  open={findOpen}
+                                  query={findQuery}
+                                  onQueryChange={setFindQuery}
+                                  onClose={onFindClose}
+                                  rootRef={rootRef}
+                                  messages={storedMessages ?? []}
+                                  hasEarlier={hasEarlier}
+                                  loadAllEarlier={loadAllEarlier ?? (async () => {})}
+                                />
+                              )}
+                              <AuiIf condition={(state) => state.thread.hasEarlier}>
+                                <ThreadPrimitive.LoadEarlier asChild>
+                                  <Button
+                                    color="secondary"
+                                    variant="ghost"
+                                    size="sm"
+                                    pill
+                                    className={styles.earlierButton}
+                                  >
+                                    {t({ en: 'Load earlier messages', zh: '加载较早消息' })}
+                                  </Button>
+                                </ThreadPrimitive.LoadEarlier>
+                              </AuiIf>
+                              {viewport && count >= 100 && !finding ? (
+                                <VirtualTranscript viewport={viewport} readOnly={readOnly} />
+                              ) : (
+                                <ThreadPrimitive.Messages components={messageComponents} />
+                              )}
+                            </div>
+                          </TranscriptFilesProvider>
+                        </MessageToolRecordsContext.Provider>
+                      </StreamingSurfaceContext.Provider>
+                    </SurfaceIndexContext.Provider>
+                  </ToolTraceContext.Provider>
+                </FreshMessagesContext.Provider>
+              </TouchActions.Provider>
+            </EditOriginContext.Provider>
+          </VariantContext.Provider>
+        </TranscriptReadOnlyContext.Provider>
+      </MessageActionsContext.Provider>
+    </SessionIdContext.Provider>
+  );
 }
 
 function useStableThreadMessageIds() {
   const messages = useAuiState((state) => state.thread.messages);
   const previous = useRef<readonly string[]>([]);
   const ids = messages.map((message) => message.id);
-  const same = previous.current.length === ids.length && previous.current.every((id, index) => id === ids[index]);
+  const same =
+    previous.current.length === ids.length &&
+    previous.current.every((id, index) => id === ids[index]);
   if (!same) previous.current = ids;
   return previous.current;
 }
 
-function VirtualTranscript({ viewport, readOnly }: Readonly<{ viewport: RefObject<HTMLDivElement | null>; readOnly?: boolean }>) {
+function VirtualTranscript({
+  viewport,
+  readOnly,
+}: Readonly<{ viewport: RefObject<HTMLDivElement | null>; readOnly?: boolean }>) {
   const ids = useStableThreadMessageIds();
   const getScrollElement = useCallback(() => viewport.current, [viewport]);
   const getItemKey = useCallback((index: number) => ids[index], [ids]);
@@ -1685,22 +2488,47 @@ function VirtualTranscript({ viewport, readOnly }: Readonly<{ viewport: RefObjec
     overscan: 8,
     gap: 20,
   });
-  return <div className={styles.virtualTranscript} style={{ height: rows.getTotalSize() }} data-virtual-transcript>
-    {rows.getVirtualItems().map((row) => (
-      <div className={styles.virtualRow} key={row.key} data-index={row.index} data-last={row.index === ids.length - 1 || undefined}
-        ref={rows.measureElement}
-        style={{ transform: `translateY(${row.start}px)` }}>
-        <ThreadPrimitive.MessageByIndex index={row.index} components={readOnly ? sharedMessages : messages} />
-      </div>
-    ))}
-  </div>;
+  return (
+    <div
+      className={styles.virtualTranscript}
+      style={{ height: rows.getTotalSize() }}
+      data-virtual-transcript
+    >
+      {rows.getVirtualItems().map((row) => (
+        <div
+          className={styles.virtualRow}
+          key={row.key}
+          data-index={row.index}
+          data-last={row.index === ids.length - 1 || undefined}
+          ref={rows.measureElement}
+          style={{ transform: `translateY(${row.start}px)` }}
+        >
+          <ThreadPrimitive.MessageByIndex
+            index={row.index}
+            components={readOnly ? sharedMessages : messages}
+          />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function ScrollToBottom() {
   const t = useLanguage();
   const allowMotion = !useMotionSuppressed();
-  return <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
-    <Button color="secondary" variant="outline" size="lg" uniform pill className={styles.scrollToBottom}
-      aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}><ArrowDownIcon size={17} /></Button>
-  </ThreadPrimitive.ScrollToBottom>;
+  return (
+    <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
+      <Button
+        color="secondary"
+        variant="outline"
+        size="lg"
+        uniform
+        pill
+        className={styles.scrollToBottom}
+        aria-label={t({ en: 'Jump to latest message', zh: '跳转到最新消息' })}
+      >
+        <ArrowDownIcon size={17} />
+      </Button>
+    </ThreadPrimitive.ScrollToBottom>
+  );
 }

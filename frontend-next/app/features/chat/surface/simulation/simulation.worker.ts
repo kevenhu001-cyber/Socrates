@@ -91,13 +91,12 @@ function samplePlot(
     throw new Error('Logarithmic axes need positive bounds');
   const sliceY = plot?.sliceY === undefined ? 0 : read(rt, plot.sliceY, time);
   if (sliceY === null) throw new Error('Slice coordinate must be finite');
-  const source: DemonstrationCurve[] =
-    plot?.curves ?? [
-      {
-        expression: (view as DemonstrationTrajectory).vertical,
-        color: (view as DemonstrationTrajectory).color,
-      },
-    ];
+  const source: DemonstrationCurve[] = plot?.curves ?? [
+    {
+      expression: (view as DemonstrationTrajectory).vertical,
+      color: (view as DemonstrationTrajectory).color,
+    },
+  ];
   const curves: Curve[] = source
     .filter((curve) => curve.interpolation !== 'stem')
     .map((curve) => {
@@ -169,9 +168,7 @@ function sampleScene(view: DemonstrationScene, rt: DemonstrationRuntime, time: n
   const point = (pair: DemonstrationPoint): Pair | null => {
     const px = read(rt, pair[0], time);
     const py = read(rt, pair[1], time);
-    return px != null && py != null && Math.abs(px) <= 1e9 && Math.abs(py) <= 1e9
-      ? [px, py]
-      : null;
+    return px != null && py != null && Math.abs(px) <= 1e9 && Math.abs(py) <= 1e9 ? [px, py] : null;
   };
   const positiveSize = (expression: DemonstrationValue): number | null => {
     const value = read(rt, expression, time);
@@ -253,7 +250,11 @@ function sampleScene(view: DemonstrationScene, rt: DemonstrationRuntime, time: n
   return { kind: 'scene', label: view.label, x, y, shapes, partial };
 }
 
-function sampleMetrics(view: DemonstrationMetrics, rt: DemonstrationRuntime, time: number): MetricsView {
+function sampleMetrics(
+  view: DemonstrationMetrics,
+  rt: DemonstrationRuntime,
+  time: number,
+): MetricsView {
   return {
     kind: 'metrics',
     label: view.label,
@@ -275,7 +276,10 @@ function sampleView(view: DemonstrationView, rt: DemonstrationRuntime, time: num
       let result = work.next();
       while (!result.done) result = work.next();
       return {
-        kind: 'field', label: view.label, height: view.height, unit: view.unit,
+        kind: 'field',
+        label: view.label,
+        height: view.height,
+        unit: view.unit,
         style: view.surfaceStyle ?? (view.presentation === 'isosurface' ? 'shaded' : undefined),
         sample: result.value,
       };
@@ -413,8 +417,9 @@ port.onmessage = (event: MessageEvent<SimulationRequest>) => {
       return;
     }
     const result = frame(request.values ?? {}, request.time);
-    const pixels = result.views.flatMap((view) => view.kind === 'field' && view.sample.pixels.byteLength
-      ? [view.sample.pixels] : []);
+    const pixels = result.views.flatMap((view) =>
+      view.kind === 'field' && view.sample.pixels.byteLength ? [view.sample.pixels] : [],
+    );
     port.postMessage({ type: 'frame', id: request.id, frame: result }, pixels);
   } catch (error) {
     port.postMessage({

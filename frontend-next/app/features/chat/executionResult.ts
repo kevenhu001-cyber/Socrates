@@ -21,7 +21,9 @@ export function validFileId(id: string) {
 
 export function executionArtifactsOf(tool: Record<string, unknown>) {
   const artifacts = toolArtifacts({
-    id: '', name: 'code_interpreter', artifacts: tool.artifacts as ToolCall['artifacts'],
+    id: '',
+    name: 'code_interpreter',
+    artifacts: tool.artifacts as ToolCall['artifacts'],
   });
   const seen = new Set<string>();
   return artifacts.filter(({ id }) => {
@@ -42,8 +44,16 @@ export function executionResultOf(
     ? text(tool.userMessage) || text(tool.errorText) || text(tool.error) || text(tool.detail)
     : '';
   const files = executionArtifactsOf(tool);
-  if (result == null && !stderr && !message && !files.length && !isError
-    && tool.ok !== true && tool.status !== 'completed') return undefined;
+  if (
+    result == null &&
+    !stderr &&
+    !message &&
+    !files.length &&
+    !isError &&
+    tool.ok !== true &&
+    tool.status !== 'completed'
+  )
+    return undefined;
   return {
     text: toolOutputText({ id: '', name: 'code_interpreter', output, stderr }),
     message: message === output || message === stderr ? '' : message,

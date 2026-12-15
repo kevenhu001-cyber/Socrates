@@ -6,8 +6,10 @@ import { fileExtension, getPreviewKind, rawFileUrl, type PreviewKind } from '../
    the raw endpoint already authorizes session-linked files, so previews read
    bounded bytes directly. Markup gets a static sanitized frame downstream. */
 export function isExecutionMarkup(entry: LibraryEntry) {
-  return /^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i.test(entry.mimeType ?? '')
-    || /\.(?:html?|xhtml)$/i.test(entry.name);
+  return (
+    /^(?:text\/html|application\/xhtml\+xml)(?:;|$)/i.test(entry.mimeType ?? '') ||
+    /\.(?:html?|xhtml)$/i.test(entry.name)
+  );
 }
 
 /* The library's text fallback assumes the server extractor decoded the file;

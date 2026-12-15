@@ -110,12 +110,20 @@ function measure() {
   const staticChunks = scripts.map((reference) => {
     const path = assetFile(reference);
     if (!existsSync(path)) throw new Error(`Missing static entry asset: ${reference}`);
-    return { file: reference.replace(/^\/+/, ''), rawBytes: statSync(path).size, gzipBytes: gzipFile(path) };
+    return {
+      file: reference.replace(/^\/+/, ''),
+      rawBytes: statSync(path).size,
+      gzipBytes: gzipFile(path),
+    };
   });
   const staticStyles = styles.map((reference) => {
     const path = assetFile(reference);
     if (!existsSync(path)) throw new Error(`Missing linked stylesheet: ${reference}`);
-    return { file: reference.replace(/^\/+/, ''), rawBytes: statSync(path).size, gzipBytes: gzipFile(path) };
+    return {
+      file: reference.replace(/^\/+/, ''),
+      rawBytes: statSync(path).size,
+      gzipBytes: gzipFile(path),
+    };
   });
   const sum = (items, key) => items.reduce((total, item) => total + item[key], 0);
   const inventoryResult = inventory(DIST);
@@ -149,30 +157,38 @@ function measure() {
 
 const result = measure();
 if (!result) {
-  console.error('frontend-next bundle size: build/client/index.html is missing — run npm run build first.');
+  console.error(
+    'frontend-next bundle size: build/client/index.html is missing — run npm run build first.',
+  );
   process.exit(1);
 }
 
 const { measurement, details } = result;
-console.log('frontend-next static entry (gzip bytes):', JSON.stringify({
-  htmlGzipBytes: measurement.htmlGzipBytes,
-  staticJsGzipBytes: measurement.staticJsGzipBytes,
-  linkedCssGzipBytes: measurement.linkedCssGzipBytes,
-  staticTotalGzipBytes: measurement.staticTotalGzipBytes,
-  staticJsChunks: measurement.staticJsChunkCount,
-  staticCssFiles: measurement.staticCssFileCount,
-}));
-console.log('frontend-next dist inventory (bytes):', JSON.stringify({
-  totalRawBytes: measurement.totalRawBytes,
-  jsRawBytes: measurement.jsRawBytes,
-  jsGzipBytes: measurement.jsGzipBytes,
-  cssRawBytes: measurement.cssRawBytes,
-  cssGzipBytes: measurement.cssGzipBytes,
-  fontRawBytes: measurement.fontRawBytes,
-  fileCount: details.inventory.fileCount,
-  largestFile: [measurement.largestFileBytes, details.inventory.largestFileName],
-  byExtension: Object.fromEntries([...details.inventory.byExtension].sort((a, b) => b[1] - a[1])),
-}));
+console.log(
+  'frontend-next static entry (gzip bytes):',
+  JSON.stringify({
+    htmlGzipBytes: measurement.htmlGzipBytes,
+    staticJsGzipBytes: measurement.staticJsGzipBytes,
+    linkedCssGzipBytes: measurement.linkedCssGzipBytes,
+    staticTotalGzipBytes: measurement.staticTotalGzipBytes,
+    staticJsChunks: measurement.staticJsChunkCount,
+    staticCssFiles: measurement.staticCssFileCount,
+  }),
+);
+console.log(
+  'frontend-next dist inventory (bytes):',
+  JSON.stringify({
+    totalRawBytes: measurement.totalRawBytes,
+    jsRawBytes: measurement.jsRawBytes,
+    jsGzipBytes: measurement.jsGzipBytes,
+    cssRawBytes: measurement.cssRawBytes,
+    cssGzipBytes: measurement.cssGzipBytes,
+    fontRawBytes: measurement.fontRawBytes,
+    fileCount: details.inventory.fileCount,
+    largestFile: [measurement.largestFileBytes, details.inventory.largestFileName],
+    byExtension: Object.fromEntries([...details.inventory.byExtension].sort((a, b) => b[1] - a[1])),
+  }),
+);
 
 const ceilings = [
   ['htmlGzipBytes', 'HTML gzip'],
@@ -207,7 +223,9 @@ if (!budget) {
     note: 'Ceiling for the production frontend-next build. Raise with --update in the same commit as intentional growth.',
     generatedBy: 'check-frontend-next-bundle-size.mjs --update',
   });
-  console.log('frontend-next bundle size: no budget found — wrote scripts/frontend-next-bundle-size.baseline.json from the current build.');
+  console.log(
+    'frontend-next bundle size: no budget found — wrote scripts/frontend-next-bundle-size.baseline.json from the current build.',
+  );
   process.exit(0);
 }
 
@@ -219,10 +237,12 @@ if (UPDATE) {
     note: budget.note,
     generatedBy: 'check-frontend-next-bundle-size.mjs --update',
   });
-  if (!over.length) console.log('frontend-next bundle size: budget unchanged (the current build fits).');
+  if (!over.length)
+    console.log('frontend-next bundle size: budget unchanged (the current build fits).');
   else {
     console.log('frontend-next bundle size: budget raised for:');
-    for (const [key, label] of over) console.log(`  ${key} (${label}): ${budget[key]} -> ${measurement[key]}`);
+    for (const [key, label] of over)
+      console.log(`  ${key} (${label}): ${budget[key]} -> ${measurement[key]}`);
   }
   process.exit(0);
 }
@@ -240,7 +260,9 @@ if (over.length) {
   for (const item of details.inventory.largestFiles.slice(0, 12)) {
     console.error(`  ${item.bytes}  ${item.file}`);
   }
-  console.error('Reduce the payload, or run `node scripts/check-frontend-next-bundle-size.mjs --update` in the same commit as intentional growth.');
+  console.error(
+    'Reduce the payload, or run `node scripts/check-frontend-next-bundle-size.mjs --update` in the same commit as intentional growth.',
+  );
   process.exit(1);
 }
 

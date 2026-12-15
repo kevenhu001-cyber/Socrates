@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type KeyboardEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CompositionEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { IconButton } from '../../ui/IconButton';
 import { ChevronDownIcon, SearchIcon, XmarkIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
@@ -34,7 +42,11 @@ function matchesFor(root: HTMLElement, query: string): FindMatch[] {
       const text = node.nodeValue;
       const parent = node.parentElement;
       if (!text?.trim() || !parent?.closest('[data-message-id]')) return NodeFilter.FILTER_REJECT;
-      if (parent.closest('script,style,textarea,input,select,button,[data-find-control],[aria-hidden="true"]')) {
+      if (
+        parent.closest(
+          'script,style,textarea,input,select,button,[data-find-control],[aria-hidden="true"]',
+        )
+      ) {
         return NodeFilter.FILTER_REJECT;
       }
       return NodeFilter.FILTER_ACCEPT;
@@ -92,13 +104,16 @@ function installHighlights(matches: FindMatch[], activeIndex: number) {
     try {
       range.surroundContents(mark);
     } catch {
-      // Row changed under us; the next pass rebuilds the ranges.
+      // empty-catch: intentional — the row changed under us; the next pass rebuilds the ranges.
     }
   }
 }
 
 function reveal(match: FindMatch | undefined) {
-  match?.message.scrollIntoView({ block: 'center', behavior: shouldReduceMotion() ? 'instant' : 'smooth' });
+  match?.message.scrollIntoView({
+    block: 'center',
+    behavior: shouldReduceMotion() ? 'instant' : 'smooth',
+  });
 }
 
 function findMutationTargetInControl(mutation: MutationRecord) {
@@ -109,8 +124,10 @@ function findMutationTargetInControl(mutation: MutationRecord) {
 
 function mutationListHasFindMarkup(mutations: MutationRecord[]) {
   return mutations.some((mutation) =>
-    [...mutation.addedNodes, ...mutation.removedNodes].some((node) =>
-      node instanceof HTMLElement && node.matches('mark[data-find-mark]')));
+    [...mutation.addedNodes, ...mutation.removedNodes].some(
+      (node) => node instanceof HTMLElement && node.matches('mark[data-find-mark]'),
+    ),
+  );
 }
 
 function transcriptMutations(mutations: MutationRecord[]) {
@@ -157,7 +174,9 @@ export function FindInConversation({
   const [draft, setDraft] = useState(query);
   const [activeIndex, setActiveIndex] = useState(0);
   const [matchCount, setMatchCount] = useState(0);
-  const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'partial' | 'ready'>('idle');
+  const [historyStatus, setHistoryStatus] = useState<'idle' | 'loading' | 'partial' | 'ready'>(
+    'idle',
+  );
   const [transcriptRevision, setTranscriptRevision] = useState(0);
 
   useEffect(() => {
@@ -200,10 +219,13 @@ export function FindInConversation({
   /* A pending scan survives message updates (throttled rescan covers the
      latest DOM) but is canceled when the query, history lifecycle or the
      panel itself changes. */
-  useEffect(() => () => {
-    if (pendingScan.current !== null) window.clearTimeout(pendingScan.current);
-    pendingScan.current = null;
-  }, [open, query, historyStatus]);
+  useEffect(
+    () => () => {
+      if (pendingScan.current !== null) window.clearTimeout(pendingScan.current);
+      pendingScan.current = null;
+    },
+    [open, query, historyStatus],
+  );
 
   useEffect(() => {
     const needle = query.trim();
@@ -224,13 +246,16 @@ export function FindInConversation({
       const revision = ++requestRevision.current;
       const request = loadPromise.current ?? loadAllEarlier();
       loadPromise.current = request;
-      void request.then(() => {
-        if (requestRevision.current === revision) setHistoryStatus('ready');
-      }).catch(() => {
-        if (requestRevision.current === revision) setHistoryStatus('partial');
-      }).finally(() => {
-        if (loadPromise.current === request) loadPromise.current = null;
-      });
+      void request
+        .then(() => {
+          if (requestRevision.current === revision) setHistoryStatus('ready');
+        })
+        .catch(() => {
+          if (requestRevision.current === revision) setHistoryStatus('partial');
+        })
+        .finally(() => {
+          if (loadPromise.current === request) loadPromise.current = null;
+        });
       return;
     }
 
@@ -254,12 +279,24 @@ export function FindInConversation({
       installHighlights(found, index);
       if (firstScan) reveal(found[index]);
     }, 90);
-  }, [open, query, messages, hasEarlier, loadAllEarlier, historyStatus, rootRef, transcriptRevision]);
+  }, [
+    open,
+    query,
+    messages,
+    hasEarlier,
+    loadAllEarlier,
+    historyStatus,
+    rootRef,
+    transcriptRevision,
+  ]);
 
-  useEffect(() => () => {
-    requestRevision.current += 1;
-    clearHighlights();
-  }, []);
+  useEffect(
+    () => () => {
+      requestRevision.current += 1;
+      clearHighlights();
+    },
+    [],
+  );
 
   function commitQuery(value: string) {
     onQueryChange(value);
@@ -311,46 +348,69 @@ export function FindInConversation({
 
   let status = '';
   if (query.trim()) {
-    if (historyStatus === 'loading') status = t({ en: 'Searching earlier messages…', zh: '正在搜索较早的消息…' });
-    else if (historyStatus === 'partial') status = t({ en: 'Some earlier messages could not be searched.', zh: '部分较早消息无法搜索。' });
+    if (historyStatus === 'loading')
+      status = t({ en: 'Searching earlier messages…', zh: '正在搜索较早的消息…' });
+    else if (historyStatus === 'partial')
+      status = t({
+        en: 'Some earlier messages could not be searched.',
+        zh: '部分较早消息无法搜索。',
+      });
     else if (!matchCount) status = t({ en: 'No matches', zh: '没有匹配项' });
   }
 
-  return <div className={styles.findBar} data-find-control>
-    <SearchIcon size={16} aria-hidden className={styles.findIcon} />
-    <input
-      ref={inputRef}
-      className={styles.findInput}
-      type="search"
-      value={draft}
-      placeholder={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-      aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
-      autoComplete="off"
-      spellCheck={false}
-      onChange={handleChange}
-      onCompositionStart={() => { composing.current = true; }}
-      onCompositionEnd={handleCompositionEnd}
-      onKeyDown={handleKeyDown}
-    />
-    <output className={styles.findCount} title={status || undefined}>
-      {matchCount ? `${activeIndex + 1}/${matchCount}` : status}
-    </output>
-    <div className={styles.findActions}>
-      <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
-        aria-label={t({ en: 'Previous match', zh: '上一处' })} title={t({ en: 'Previous match', zh: '上一处' })}
-        onKeyDown={handleKeyDown} onClick={() => moveMatch(-1)}>
-        <ChevronDownIcon size={16} className={styles.findPrevious} />
-      </IconButton>
-      <IconButton compact disabled={!matchCount || historyStatus === 'loading'}
-        aria-label={t({ en: 'Next match', zh: '下一处' })} title={t({ en: 'Next match', zh: '下一处' })}
-        onKeyDown={handleKeyDown} onClick={() => moveMatch(1)}>
-        <ChevronDownIcon size={16} />
-      </IconButton>
-      <IconButton compact
-        aria-label={t({ en: 'Close find', zh: '关闭查找' })} title={t({ en: 'Close find', zh: '关闭查找' })}
-        onKeyDown={handleKeyDown} onClick={onClose}>
-        <XmarkIcon size={15} />
-      </IconButton>
+  return (
+    <div className={styles.findBar} data-find-control>
+      <SearchIcon size={16} aria-hidden className={styles.findIcon} />
+      <input
+        ref={inputRef}
+        className={styles.findInput}
+        type="search"
+        value={draft}
+        placeholder={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+        aria-label={t({ en: 'Find in conversation', zh: '查找对话内容' })}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={handleChange}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={handleCompositionEnd}
+        onKeyDown={handleKeyDown}
+      />
+      <output className={styles.findCount} title={status || undefined}>
+        {matchCount ? `${activeIndex + 1}/${matchCount}` : status}
+      </output>
+      <div className={styles.findActions}>
+        <IconButton
+          compact
+          disabled={!matchCount || historyStatus === 'loading'}
+          aria-label={t({ en: 'Previous match', zh: '上一处' })}
+          title={t({ en: 'Previous match', zh: '上一处' })}
+          onKeyDown={handleKeyDown}
+          onClick={() => moveMatch(-1)}
+        >
+          <ChevronDownIcon size={16} className={styles.findPrevious} />
+        </IconButton>
+        <IconButton
+          compact
+          disabled={!matchCount || historyStatus === 'loading'}
+          aria-label={t({ en: 'Next match', zh: '下一处' })}
+          title={t({ en: 'Next match', zh: '下一处' })}
+          onKeyDown={handleKeyDown}
+          onClick={() => moveMatch(1)}
+        >
+          <ChevronDownIcon size={16} />
+        </IconButton>
+        <IconButton
+          compact
+          aria-label={t({ en: 'Close find', zh: '关闭查找' })}
+          title={t({ en: 'Close find', zh: '关闭查找' })}
+          onKeyDown={handleKeyDown}
+          onClick={onClose}
+        >
+          <XmarkIcon size={15} />
+        </IconButton>
+      </div>
     </div>
-  </div>;
+  );
 }

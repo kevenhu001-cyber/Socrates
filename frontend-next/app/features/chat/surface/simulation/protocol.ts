@@ -119,7 +119,14 @@ export type ScenePrimitive =
 export type SampledView =
   | { kind: 'controls' }
   | { kind: 'note'; reason: 'partialScene' | 'empty' | 'failed'; label?: string; detail?: string }
-  | { kind: 'field'; label?: string; height?: number; unit?: string; style?: DemonstrationField['surfaceStyle']; sample: FieldSample }
+  | {
+      kind: 'field';
+      label?: string;
+      height?: number;
+      unit?: string;
+      style?: DemonstrationField['surfaceStyle'];
+      sample: FieldSample;
+    }
   | {
       kind: 'plot';
       label?: string;

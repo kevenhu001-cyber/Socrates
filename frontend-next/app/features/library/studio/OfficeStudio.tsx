@@ -6,14 +6,26 @@ import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useBeforeUnload, useNavigate } from 'react-router';
 import { useLanguage } from '../../../lib/language';
-import { ArrowLeftIcon, ChatIcon, CheckCircleIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
+import {
+  ArrowLeftIcon,
+  ChatIcon,
+  CheckCircleIcon,
+  DownloadIcon,
+  FileTextIcon,
+} from '../../../ui/icons';
 import { Skeleton } from '../../../ui/Skeleton';
 import { Spinner } from '../../../ui/Spinner';
 import { LIBRARY_QUERY_KEY } from '../api';
 import { WritingAssistant } from './WritingAssistant';
 import {
-  DOCX_MIME, PPTX_MIME, getOfficeFileBytes, getOfficeFileText, isDocxMime,
-  saveOfficeFile, type OfficeEditorHandle, type OfficeFileMeta,
+  DOCX_MIME,
+  PPTX_MIME,
+  getOfficeFileBytes,
+  getOfficeFileText,
+  isDocxMime,
+  saveOfficeFile,
+  type OfficeEditorHandle,
+  type OfficeFileMeta,
 } from './officeApi';
 import { capturePptxAiTarget } from './officePptxAi';
 import styles from './studio.module.css';
@@ -21,8 +33,12 @@ import './officeTheme.css';
 import '@docx-editor.dev/react/styles.css';
 import '@pptx-editor.dev/react/styles.css';
 
-const OfficeDocxSurface = lazy(() => import('./OfficeDocxSurface').then((m) => ({ default: m.OfficeDocxSurface })));
-const OfficePptxSurface = lazy(() => import('./OfficePptxSurface').then((m) => ({ default: m.OfficePptxSurface })));
+const OfficeDocxSurface = lazy(() =>
+  import('./OfficeDocxSurface').then((m) => ({ default: m.OfficeDocxSurface })),
+);
+const OfficePptxSurface = lazy(() =>
+  import('./OfficePptxSurface').then((m) => ({ default: m.OfficePptxSurface })),
+);
 
 const EXT = { [DOCX_MIME]: '.docx', [PPTX_MIME]: '.pptx' } as const;
 const stripExt = (name: string) => name.replace(/\.(docx|pptx)$/i, '');
@@ -79,9 +95,18 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
   useEffect(() => {
     let live = true;
     getOfficeFileBytes(file.id)
-      .then((data) => { if (live) { readyAt.current = Date.now(); setBytes(data); } })
-      .catch((error) => { if (live) setLoadError(error instanceof Error ? error.message : String(error)); });
-    return () => { live = false; };
+      .then((data) => {
+        if (live) {
+          readyAt.current = Date.now();
+          setBytes(data);
+        }
+      })
+      .catch((error) => {
+        if (live) setLoadError(error instanceof Error ? error.message : String(error));
+      });
+    return () => {
+      live = false;
+    };
   }, [file.id]);
 
   const save = useCallback(async () => {
@@ -95,7 +120,10 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     setSavedTick(false);
     try {
       const out = await handle.save();
-      if (!out || !out.byteLength) throw new Error(t({ en: 'The editor returned an empty document.', zh: '编辑器返回了空文档。' }));
+      if (!out || !out.byteLength)
+        throw new Error(
+          t({ en: 'The editor returned an empty document.', zh: '编辑器返回了空文档。' }),
+        );
       const meta = await saveOfficeFile(file.id, snapshotName + ext, file.mimeType, out);
       // Edits made during serialization or upload belong to the next save.
       if (revision.current === snapshotRevision) {
@@ -126,7 +154,9 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
       anchor.download = (nameRef.current.trim() || 'document') + ext;
       anchor.click();
       URL.revokeObjectURL(url);
-    } catch { /* download is best-effort */ }
+    } catch {
+      /* empty-catch: intentional — download is best-effort */
+    }
   }, [ext, file.mimeType]);
 
   const askSocrates = useCallback(async () => {
@@ -134,12 +164,15 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     try {
       const result = await getOfficeFileText(file.id);
       text = result.text ?? '';
-    } catch { /* context is best-effort */ }
+    } catch {
+      /* empty-catch: intentional — document context is best-effort */
+    }
     if (text.length > 28000) text = text.slice(0, 28000) + '\n…';
-    const prompt = t({
-      en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
-      zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
-    }) + text;
+    const prompt =
+      t({
+        en: 'Help me with this document. You can suggest edits, answer questions about it, or rewrite sections — I will apply changes in the editor.\n\nDocument text:\n',
+        zh: '请帮我处理这份文档。你可以给出修改建议、回答相关问题或改写段落——我会在编辑器里应用修改。\n\n文档内容：\n',
+      }) + text;
     void navigate('/', { state: { composePrompt: prompt } });
   }, [file.id, navigate, t]);
 
@@ -148,7 +181,10 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
       return capturePptxAiTarget(editorRef.current?.getEditor(), {
         notReady: t({ en: 'Editor is not ready.', zh: '编辑器尚未就绪。' }),
         refused: t({ en: 'The editor refused this edit.', zh: '编辑器拒绝了这次修改。' }),
-        changed: t({ en: 'The document changed since the text was captured. Capture it again.', zh: '文档在抓取文字后已被修改，请重新抓取。' }),
+        changed: t({
+          en: 'The document changed since the text was captured. Capture it again.',
+          zh: '文档在抓取文字后已被修改，请重新抓取。',
+        }),
       });
     }
     const facade = editorRef.current?.getEditor() as DocxFacade | null;
@@ -156,29 +192,45 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
     try {
       const result = facade?.query?.({ type: 'selectedText' });
       if (typeof result === 'string') text = result;
-    } catch { /* no selection readable */ }
+    } catch {
+      /* empty-catch: intentional — no selection is readable */
+    }
     return {
       text,
       apply: (proposal: string) => {
-        if (!facade?.exec) throw new Error(t({ en: 'Editor is not ready.', zh: '编辑器尚未就绪。' }));
+        if (!facade?.exec)
+          throw new Error(t({ en: 'Editor is not ready.', zh: '编辑器尚未就绪。' }));
         const result = facade.exec({ type: 'pasteWithoutFormatting', text: proposal });
         if (result && result.ok === false) {
-          throw new Error(result.reason || t({ en: 'The editor refused this edit.', zh: '编辑器拒绝了这次修改。' }));
+          throw new Error(
+            result.reason ||
+              t({ en: 'The editor refused this edit.', zh: '编辑器拒绝了这次修改。' }),
+          );
         }
       },
     };
   }, [docx, t]);
 
-  useHotkeys([['mod+s', (event) => {
-    event.preventDefault();
-    void save();
-  }]], []);
+  useHotkeys(
+    [
+      [
+        'mod+s',
+        (event) => {
+          event.preventDefault();
+          void save();
+        },
+      ],
+    ],
+    [],
+  );
 
-  useBeforeUnload(useCallback((event) => {
-    if (!dirtyRef.current) return;
-    event.preventDefault();
-    event.returnValue = '';
-  }, []));
+  useBeforeUnload(
+    useCallback((event) => {
+      if (!dirtyRef.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }, []),
+  );
   const blocker = useBlocker(dirty);
   useEffect(() => {
     if (!dirty && blocker.state === 'blocked') blocker.proceed();
@@ -186,16 +238,24 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
 
   const title = name.trim() || t({ en: 'Untitled', zh: '未命名' });
   const fileType = docx ? 'DOCX' : 'PPTX';
-  const status = saving ? t({ en: 'Saving…', zh: '正在保存…' })
-    : saveError ? t({ en: 'Not saved', zh: '尚未保存' })
-      : dirty ? t({ en: 'Unsaved changes', zh: '有未保存的修改' })
-        : savedTick ? t({ en: 'Saved', zh: '已保存' })
+  const status = saving
+    ? t({ en: 'Saving…', zh: '正在保存…' })
+    : saveError
+      ? t({ en: 'Not saved', zh: '尚未保存' })
+      : dirty
+        ? t({ en: 'Unsaved changes', zh: '有未保存的修改' })
+        : savedTick
+          ? t({ en: 'Saved', zh: '已保存' })
           : t({ en: 'Saved', zh: '已保存' });
 
   return (
     <section className={`${styles.studio} officeScope`} data-studio-kind="office">
       <header className={styles.topbar}>
-        <Link to="/library" className={styles.back} aria-label={t({ en: 'Back to library', zh: '返回资料空间' })}>
+        <Link
+          to="/library"
+          className={styles.back}
+          aria-label={t({ en: 'Back to library', zh: '返回资料空间' })}
+        >
           <ArrowLeftIcon size={18} />
         </Link>
         <span className={styles.fileTitle} title={title}>
@@ -210,37 +270,81 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           />
         </span>
         <span className={styles.status} role="status">
-          {!saving && !saveError && (dirty || savedTick)
-            ? (dirty ? status : <CheckCircleIcon size={15} aria-label={status} />)
-            : status}
+          {!saving && !saveError && (dirty || savedTick) ? (
+            dirty ? (
+              status
+            ) : (
+              <CheckCircleIcon size={15} aria-label={status} />
+            )
+          ) : (
+            status
+          )}
         </span>
         <div className={styles.actions}>
-          <Button size="sm" color="secondary" variant="ghost" pill
+          <Button
+            size="sm"
+            color="secondary"
+            variant="ghost"
+            pill
             aria-label={t({ en: 'Continue in chat', zh: '在对话中继续' })}
-            onClick={() => void askSocrates()}>
-            <ChatIcon size={16} /><span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
+            onClick={() => void askSocrates()}
+          >
+            <ChatIcon size={16} />
+            <span>{t({ en: 'Ask Socrates', zh: '询问 Socrates' })}</span>
           </Button>
           <WritingAssistant capture={captureAi} format="word" />
-          <Button size="sm" color="secondary" variant="outline" pill onClick={() => void download()}>
-            <DownloadIcon size={16} /><span>{fileType}</span>
+          <Button
+            size="sm"
+            color="secondary"
+            variant="outline"
+            pill
+            onClick={() => void download()}
+          >
+            <DownloadIcon size={16} />
+            <span>{fileType}</span>
           </Button>
-          <Button size="sm" color="primary" pill loading={saving} disabled={!dirty && !saveError} onClick={() => void save()}>
+          <Button
+            size="sm"
+            color="primary"
+            pill
+            loading={saving}
+            disabled={!dirty && !saveError}
+            onClick={() => void save()}
+          >
             {t({ en: 'Save', zh: '保存' })}
           </Button>
         </div>
       </header>
 
-      {saveError && <Alert className={styles.notice} color="red" role="alert">{saveError}</Alert>}
-      {loadError && <Alert className={styles.notice} color="red" role="alert">
-        {t({ en: 'Could not open this file.', zh: '无法打开这个文件。' })} {loadError}
-      </Alert>}
+      {saveError && (
+        <Alert className={styles.notice} color="red" role="alert">
+          {saveError}
+        </Alert>
+      )}
+      {loadError && (
+        <Alert className={styles.notice} color="red" role="alert">
+          {t({ en: 'Could not open this file.', zh: '无法打开这个文件。' })} {loadError}
+        </Alert>
+      )}
 
       <div className={styles.surface}>
-        <Suspense fallback={
-          <Center style={{ height: '100%' }}><Spinner size="md" label={t({ en: 'Loading editor', zh: '正在加载编辑器' })} /></Center>
-        }>
+        <Suspense
+          fallback={
+            <Center style={{ height: '100%' }}>
+              <Spinner size="md" label={t({ en: 'Loading editor', zh: '正在加载编辑器' })} />
+            </Center>
+          }
+        >
           {!bytes ? (
-            loadError ? null : <div className={styles.loading} role="status" aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}><Skeleton style={{ height: '100%' }} /></div>
+            loadError ? null : (
+              <div
+                className={styles.loading}
+                role="status"
+                aria-label={t({ en: 'Loading editor', zh: '正在加载编辑器' })}
+              >
+                <Skeleton style={{ height: '100%' }} />
+              </div>
+            )
           ) : docx ? (
             <OfficeDocxSurface
               ref={editorRef}
@@ -266,16 +370,25 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
         </Suspense>
       </div>
 
-      <Modal opened={blocker.state === 'blocked'} onClose={() => blocker.state === 'blocked' && blocker.reset()}
-        title={t({ en: 'Unsaved changes', zh: '有未保存的修改' })} centered>
+      <Modal
+        opened={blocker.state === 'blocked'}
+        onClose={() => blocker.state === 'blocked' && blocker.reset()}
+        title={t({ en: 'Unsaved changes', zh: '有未保存的修改' })}
+        centered
+      >
         <p>{t({ en: 'Save this file before leaving?', zh: '是否先保存再离开？' })}</p>
         {saveError && <Alert color="red">{saveError}</Alert>}
         <div className={styles.leave}>
           <UnstyledButton onClick={() => blocker.state === 'blocked' && blocker.reset()}>
             {t({ en: 'Keep editing', zh: '继续编辑' })}
           </UnstyledButton>
-          <Button size="sm" color="secondary" variant="outline" disabled={saving}
-            onClick={() => blocker.state === 'blocked' && blocker.proceed()}>
+          <Button
+            size="sm"
+            color="secondary"
+            variant="outline"
+            disabled={saving}
+            onClick={() => blocker.state === 'blocked' && blocker.proceed()}
+          >
             {t({ en: 'Leave without saving', zh: '不保存离开' })}
           </Button>
           <Button size="sm" color="primary" loading={saving} onClick={() => void save()}>

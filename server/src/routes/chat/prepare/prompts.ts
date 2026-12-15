@@ -23,6 +23,7 @@ import {
 import {
   getCodeInterpreterPrompt,
   getToolDiscoveryPrompt,
+  getWebSearchRoutingPrompt,
   getVisualizationPrompt,
 } from '../../../lib/prompts.js';
 import {
@@ -277,9 +278,6 @@ const GET_UI_CONTRACT_ROUTING_HINT =
 const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
 \`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers store files on the server; call \`read_attachment\` with the fileId to read on demand: documents return extracted text page by page (advance \`offset\` until hasMore is false; or pass \`question\` to search the document for matching passages with offsets), images a visual description (focusable via \`question\`), media/binary files metadata. When \`code_interpreter\` is available the same files are also staged as copies at \`/uploads/\`; prefer that path for data files that need real computation (pandas on CSV/XLSX, binary parsing). Always read an attachment before answering about its contents; prefer native image content when present.`;
 
-const WEB_SEARCH_ROUTING_HINT = `## Web search
-When \`web_search\` is supplied, call it only for real-time information, current facts, or looking up URLs, not stable definitions or arithmetic. Use one concise query for a simple lookup; for complex research, search distinct unresolved questions or seek independent evidence; never repeat a successful query for confirmation. \`query\` is a concise search string (1-6 words; never \`q\` or \`keyword\`); optional \`count\` (1-12, default 6).`;
-
 const IMAGE_SEARCH_ROUTING_HINT = `## Image search
 When \`image_search\` is supplied, use it for requested real photos or illustrative public web images; results render in the answer with source links. When possible, finish the paragraph or section it supports before calling. Do not duplicate results with Markdown, raw URLs or \`render_intelligent_ui\`; if search fails, continue in prose and never invent an image.`;
 
@@ -293,11 +291,16 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
-  if (nameSet.has('web_search')) blocks.push(WEB_SEARCH_ROUTING_HINT);
+  if (nameSet.has('web_search')) {
+    const search = (await getWebSearchRoutingPrompt())?.trim();
+    if (search) blocks.push(search);
+  }
   if (nameSet.has('image_search')) blocks.push(IMAGE_SEARCH_ROUTING_HINT);
   if (nameSet.has('web_fetch')) blocks.push(WEB_FETCH_ROUTING_HINT);
   if (nameSet.has('web_search') || nameSet.has('web_fetch')) {
-    blocks.push('Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.');
+    blocks.push(
+      'Keep lookup recovery offstage: switch sources or revise the query when evidence is missing; do not narrate retries, diagnostics, or error codes. State a material unverified claim as a limitation without implying a successful lookup.',
+    );
   }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     const discovery = (await getToolDiscoveryPrompt())?.trim();

@@ -56,11 +56,14 @@ interface StoredSubscription {
   keys?: { p256dh?: unknown; auth?: unknown };
 }
 
-function parseSubscription(token: string): { endpoint: string; keys: { p256dh: string; auth: string } } | null {
+function parseSubscription(
+  token: string,
+): { endpoint: string; keys: { p256dh: string; auth: string } } | null {
   try {
     const parsed = JSON.parse(token) as StoredSubscription;
     if (typeof parsed.endpoint !== 'string') return null;
-    if (typeof parsed.keys?.p256dh !== 'string' || typeof parsed.keys?.auth !== 'string') return null;
+    if (typeof parsed.keys?.p256dh !== 'string' || typeof parsed.keys?.auth !== 'string')
+      return null;
     return {
       endpoint: parsed.endpoint,
       keys: { p256dh: parsed.keys.p256dh, auth: parsed.keys.auth },
@@ -88,16 +91,18 @@ export async function sendPushToUser(userId: string, payload: PushPayload): Prom
     body: payload.body ?? '',
     url: payload.url ?? '/',
   });
-  await Promise.allSettled(webRows.map(async (row) => {
-    const subscription = parseSubscription(row.token);
-    if (!subscription) return;
-    try {
-      await sendNotification(subscription, body);
-    } catch (error) {
-      const status = (error as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) {
-        await db.delete(notificationTokens).where(eq(notificationTokens.id, row.id));
+  await Promise.allSettled(
+    webRows.map(async (row) => {
+      const subscription = parseSubscription(row.token);
+      if (!subscription) return;
+      try {
+        await sendNotification(subscription, body);
+      } catch (error) {
+        const status = (error as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+          await db.delete(notificationTokens).where(eq(notificationTokens.id, row.id));
+        }
       }
-    }
-  }));
+    }),
+  );
 }

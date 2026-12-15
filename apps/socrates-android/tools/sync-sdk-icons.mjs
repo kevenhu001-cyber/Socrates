@@ -5,8 +5,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
-const frontend = resolve(app, '../../frontend');
-const require = createRequire(resolve(frontend, 'package.json'));
+const renderer = resolve(app, 'renderer');
+const require = createRequire(resolve(renderer, 'package.json'));
 const { createElement } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const sdk = dirname(require.resolve('@openai/apps-sdk-ui/components/Icon'));

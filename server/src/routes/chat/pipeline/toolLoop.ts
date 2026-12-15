@@ -10,7 +10,8 @@
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeTurnSource } from '@socrates/core/turnEvidence';
 import { createToolMarkupFilter } from '@socrates/core/turnRuntimeText';
-import { getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
+import { requestMessages as clientMessages } from './requestBody.js';
+import { getAnswerRecoveryPrompt, getToolProtocolRecoveryPrompt } from '../../../lib/prompts.js';
 import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import {
   estimateTokens,
@@ -214,6 +215,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       connectorActivation,
     });
 
+    // Only the explicit composer preset requests a native first-hop search.
+    // webSearch=true alone means permission, including in ordinary chat.
+    const first = clientMessages(req.body)[0];
+    const searchPreset =
+      req.body?.webSearch === true &&
+      first?.role === 'system' &&
+      typeof first.content === 'string' &&
+      first.content.startsWith('[User custom instructions]\n[web_search]\n');
     /* Kept structurally loose to match the legacy `finalMessages` shape that
        appendNativeToolContract / prependCodeInterpreterPrompt accept. */
     let workingMessages: StreamMessage[] = [...finalMessages];
@@ -347,9 +356,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               ...(toolsAllowed && activeToolDefs.length > 0
                 ? {
                     tools: activeToolDefs,
-                    /* Let the model choose a tool from the user's intent;
-                 there is no client-side switch or forced first hop. */
-                    tool_choice: 'auto',
+                    tool_choice:
+                      iter === 0 && searchPreset && activeToolNames.includes(TOOL_NAMES.webSearch)
+                        ? { type: 'function', function: { name: TOOL_NAMES.webSearch } }
+                        : 'auto',
                   }
                 : {}),
             } as Parameters<typeof streamChatCompletion>[0],
@@ -487,13 +497,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           if (!prompt?.trim()) break;
           markupRepairHop = iter + 1;
           continuingAnswer = !toolsAllowed;
-          if (iterContent.trim()) workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
+          if (iterContent.trim())
+            workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
           workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
           continue;
         }
         if (
           iterFinishReason === 'length' &&
-          iterContent &&
+          iterContent.trim() &&
           lengthContinues < MAX_LENGTH_CONTINUES &&
           !abortController.signal.aborted
         ) {
@@ -513,20 +524,15 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          * no answer to persist yet. Ask once more, with tools withdrawn so the
          * model has to write prose, before the turn is allowed to fail. */
         if (
-          iter !== markupRepairHop &&
           emptyAnswerRepairs < MAX_EMPTY_ANSWER_REPAIRS &&
           !abortController.signal.aborted &&
           !hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls })
         ) {
+          const prompt = await getAnswerRecoveryPrompt();
+          if (!prompt?.trim()) break;
           emptyAnswerRepairs += 1;
           continuingAnswer = true;
-          workingMessages = workingMessages.concat([
-            {
-              role: 'user',
-              content:
-                '[System note: this turn has not produced a reader-facing answer yet. Write it now from the results already gathered. No tool is available on this step, so do not plan, request permission, or ask the user to retry.]',
-            },
-          ]);
+          workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
           continue;
         }
         break;
@@ -672,10 +678,16 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           (message) => 'tool_call_id' in message && message.tool_call_id === prepCall.call.id,
         );
         const execution = executionResults.get(prepCall.call.id);
-        const searchPages =
-          prepCall.toolName === TOOL_NAMES.webSearch && Array.isArray(execution?.results)
+        const sourcePages =
+          (prepCall.toolName === TOOL_NAMES.webSearch ||
+            prepCall.toolName === TOOL_NAMES.webFetch) &&
+          Array.isArray(execution?.results)
             ? execution.results.slice(0, 80).flatMap((item) => {
-                const source = normalizeTurnSource({ id: 'page', url: item?.url, title: item?.title });
+                const source = normalizeTurnSource({
+                  id: 'page',
+                  url: item?.url,
+                  title: item?.title,
+                });
                 return source ? [{ url: source.url, title: source.title }] : [];
               })
             : [];
@@ -690,7 +702,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ...(toolSummaries.has(prepCall.call.id)
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
-          ...(searchPages.length ? { results: searchPages } : {}),
+          ...(sourcePages.length ? { results: sourcePages } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,

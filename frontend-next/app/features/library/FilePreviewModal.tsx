@@ -13,11 +13,21 @@ import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { fetchFileContent } from './api';
 import { canOpenOriginal, downloadLibraryEntry } from './preview/download';
-import { fetchExecutionText, getExecutionPreviewKind, isExecutionMarkup } from './preview/executionFile';
+import {
+  fetchExecutionText,
+  getExecutionPreviewKind,
+  isExecutionMarkup,
+} from './preview/executionFile';
 import { PdfPreview } from './preview/PdfPreview';
 import type { PreviewEngine } from './preview/types';
 import type { LibraryEntry, Translate } from './types';
-import { fileExtension, getPreviewKind, inlineFileUrl, libraryEntryIcon, rawFileUrl } from './utils';
+import {
+  fileExtension,
+  getPreviewKind,
+  inlineFileUrl,
+  libraryEntryIcon,
+  rawFileUrl,
+} from './utils';
 import chatStyles from '../chat/chat.module.css';
 import styles from './preview/viewer.module.css';
 
@@ -38,54 +48,128 @@ interface FilePreviewModalProps {
 type FileProps = { entry: LibraryEntry; t: Translate; generated?: boolean; localFile?: File };
 
 function Loading({ t, media = false }: { t: Translate; media?: boolean }) {
-  return <div className={styles.loading} role="status">
-    <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
-    {media ? <Skeleton className={styles.placeholder} /> : <SkeletonGroup>
-      {[48, 94, 86, 76].map(width => <Skeleton key={width} style={{ width: width + '%' }} />)}
-    </SkeletonGroup>}
-  </div>;
+  return (
+    <div className={styles.loading} role="status">
+      <VisuallyHidden>{t({ en: 'Loading preview', zh: '正在加载预览' })}</VisuallyHidden>
+      {media ? (
+        <Skeleton className={styles.placeholder} />
+      ) : (
+        <SkeletonGroup>
+          {[48, 94, 86, 76].map((width) => (
+            <Skeleton key={width} style={{ width: width + '%' }} />
+          ))}
+        </SkeletonGroup>
+      )}
+    </div>
+  );
 }
 
 function Unavailable({ entry, t, retry }: FileProps & { retry?: () => void }) {
   const Icon = libraryEntryIcon(entry);
-  return <div className={styles.notice} role="status">
-    <Icon size={32} />
-    {retry ? t({ en: 'Preview failed. Try again or download the original.', zh: '预览失败，请重试或下载原文件。' })
-      : t({ en: 'Download the original to view this file.', zh: '此格式暂不支持预览，请下载原文件查看。' })}
-    {retry && <Button color="secondary" variant="soft" size="md" onClick={retry}>{t({ en: 'Retry', zh: '重试' })}</Button>}
-  </div>;
+  return (
+    <div className={styles.notice} role="status">
+      <Icon size={32} />
+      {retry
+        ? t({
+            en: 'Preview failed. Try again or download the original.',
+            zh: '预览失败，请重试或下载原文件。',
+          })
+        : t({
+            en: 'Download the original to view this file.',
+            zh: '此格式暂不支持预览，请下载原文件查看。',
+          })}
+      {retry && (
+        <Button color="secondary" variant="soft" size="md" onClick={retry}>
+          {t({ en: 'Retry', zh: '重试' })}
+        </Button>
+      )}
+    </div>
+  );
 }
 
-function MediaPreview({ entry, t, kind, src }: FileProps & { kind: 'image' | 'video' | 'audio'; src: string }) {
+function MediaPreview({
+  entry,
+  t,
+  kind,
+  src,
+}: FileProps & { kind: 'image' | 'video' | 'audio'; src: string }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [zoom, setZoom] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const loaded = () => setStatus('ready');
   const failed = () => setStatus('error');
-  if (status === 'error') return <Unavailable entry={entry} t={t} retry={() => setStatus('loading')} />;
-  const action = zoom ? t({ en: 'Fit image', zh: '适应窗口' }) : t({ en: 'Zoom in', zh: '放大图片' });
-  return <div ref={viewport} className={styles.media} data-kind={kind} data-loading={status === 'loading' || undefined}>
-    {kind === 'image' && status === 'loading' && <Loading t={t} media />}
-    {kind === 'image' ? <button className={styles.picture} type="button" title={action} aria-label={action}
-      data-zoom={zoom || undefined} onClick={(event) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
-        const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
-        setZoom(!zoom);
-        requestAnimationFrame(() => {
-          const el = viewport.current;
-          if (el) el.scrollTo(zoom ? 0 : el.scrollWidth * x - el.clientWidth / 2,
-            zoom ? 0 : el.scrollHeight * y - el.clientHeight / 2);
-        });
-      }}>
-      <img src={src} alt={entry.name} draggable={false} decoding="async" onError={failed} onLoad={({ currentTarget: image }) => {
-        viewport.current?.style.setProperty('--ratio', String(image.naturalWidth / image.naturalHeight));
-        loaded();
-      }} />
-    </button> : kind === 'video' ?
-      <video controls playsInline preload="metadata" aria-label={entry.name} src={src} onLoadedMetadata={loaded} onError={failed} />
-      : <audio controls preload="metadata" aria-label={entry.name} src={src} onLoadedMetadata={loaded} onError={failed} />}
-  </div>;
+  if (status === 'error')
+    return <Unavailable entry={entry} t={t} retry={() => setStatus('loading')} />;
+  const action = zoom
+    ? t({ en: 'Fit image', zh: '适应窗口' })
+    : t({ en: 'Zoom in', zh: '放大图片' });
+  return (
+    <div
+      ref={viewport}
+      className={styles.media}
+      data-kind={kind}
+      data-loading={status === 'loading' || undefined}
+    >
+      {kind === 'image' && status === 'loading' && <Loading t={t} media />}
+      {kind === 'image' ? (
+        <button
+          className={styles.picture}
+          type="button"
+          title={action}
+          aria-label={action}
+          data-zoom={zoom || undefined}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const x = event.detail ? (event.clientX - rect.left) / rect.width : 0.5;
+            const y = event.detail ? (event.clientY - rect.top) / rect.height : 0.5;
+            setZoom(!zoom);
+            requestAnimationFrame(() => {
+              const el = viewport.current;
+              if (el)
+                el.scrollTo(
+                  zoom ? 0 : el.scrollWidth * x - el.clientWidth / 2,
+                  zoom ? 0 : el.scrollHeight * y - el.clientHeight / 2,
+                );
+            });
+          }}
+        >
+          <img
+            src={src}
+            alt={entry.name}
+            draggable={false}
+            decoding="async"
+            onError={failed}
+            onLoad={({ currentTarget: image }) => {
+              viewport.current?.style.setProperty(
+                '--ratio',
+                String(image.naturalWidth / image.naturalHeight),
+              );
+              loaded();
+            }}
+          />
+        </button>
+      ) : kind === 'video' ? (
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={entry.name}
+          src={src}
+          onLoadedMetadata={loaded}
+          onError={failed}
+        />
+      ) : (
+        <audio
+          controls
+          preload="metadata"
+          aria-label={entry.name}
+          src={src}
+          onLoadedMetadata={loaded}
+          onError={failed}
+        />
+      )}
+    </div>
+  );
 }
 
 async function officeBytes(id: string, signal: AbortSignal, localFile?: File) {
@@ -95,7 +179,13 @@ async function officeBytes(id: string, signal: AbortSignal, localFile?: File) {
   return response.arrayBuffer();
 }
 
-function OfficePreview({ entry, t, generated, kind, localFile }: FileProps & { kind: 'docx' | 'pptx' | 'xlsx' }) {
+function OfficePreview({
+  entry,
+  t,
+  generated,
+  kind,
+  localFile,
+}: FileProps & { kind: 'docx' | 'pptx' | 'xlsx' }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, retry] = useState(0);
@@ -109,8 +199,12 @@ function OfficePreview({ entry, t, generated, kind, localFile }: FileProps & { k
     const { signal } = controller;
     let engine: PreviewEngine | undefined;
     const callbacks = {
-      onReady: () => { if (!signal.aborted) setStatus('ready'); },
-      onError: () => { if (!signal.aborted) setStatus('error'); },
+      onReady: () => {
+        if (!signal.aborted) setStatus('ready');
+      },
+      onError: () => {
+        if (!signal.aborted) setStatus('error');
+      },
     };
     void (async () => {
       const data = await officeBytes(entry.id, signal, localFile);
@@ -123,20 +217,43 @@ function OfficePreview({ entry, t, generated, kind, localFile }: FileProps & { k
         if (!signal.aborted) engine = await loadPptxEngine(data, host, callbacks);
       } else {
         const { loadXlsxEngine } = await import('./preview/xlsxEngine');
-        if (!signal.aborted) engine = await loadXlsxEngine(data, host, callbacks, { sheetsLabel, sheetId });
+        if (!signal.aborted)
+          engine = await loadXlsxEngine(data, host, callbacks, { sheetsLabel, sheetId });
       }
       if (signal.aborted) engine?.destroy();
     })().catch(callbacks.onError);
-    return () => { controller.abort(); engine?.destroy(); };
+    return () => {
+      controller.abort();
+      engine?.destroy();
+    };
   }, [entry.id, kind, localFile, sheetId, sheetsLabel, attempt]);
 
-  if (status === 'error') return generated || localFile
-    ? <Unavailable entry={entry} t={t} retry={() => { setStatus('loading'); retry(attempt + 1); }} />
-    : <TextPreview entry={entry} t={t} extracted />;
-  return <>
-    {status === 'loading' && <Loading t={t} />}
-    <div className={styles.office} role="region" aria-label={entry.name} ref={hostRef} hidden={status !== 'ready'} tabIndex={0} />
-  </>;
+  if (status === 'error')
+    return generated || localFile ? (
+      <Unavailable
+        entry={entry}
+        t={t}
+        retry={() => {
+          setStatus('loading');
+          retry(attempt + 1);
+        }}
+      />
+    ) : (
+      <TextPreview entry={entry} t={t} extracted />
+    );
+  return (
+    <>
+      {status === 'loading' && <Loading t={t} />}
+      <div
+        className={styles.office}
+        role="region"
+        aria-label={entry.name}
+        ref={hostRef}
+        hidden={status !== 'ready'}
+        tabIndex={0}
+      />
+    </>
+  );
 }
 
 // Never execute markup in the app or grant it network access. Only the preview
@@ -147,71 +264,160 @@ function StaticMarkup({ name, text }: { name: string; text: string }) {
     FORBID_TAGS: ['meta', 'base', 'link', 'iframe', 'frame', 'object', 'embed', 'form', 'script'],
     FORBID_ATTR: ['href', 'xlink:href', 'ping', 'srcset', 'action', 'formaction'],
   });
-  const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
+  const csp =
+    "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
   const head = `<meta http-equiv="Content-Security-Policy" content="${csp}"><style>body>svg:only-child{display:block;max-width:100%;height:auto;margin:auto}</style>`;
-  const doc = '<!doctype html>' + (/<head(?:\s[^>]*)?>/i.test(sanitized)
-    ? sanitized.replace(/<head(?:\s[^>]*)?>/i, tag => tag + head) : head + sanitized);
-  return <iframe className={styles.frame} title={name} sandbox="" referrerPolicy="no-referrer" srcDoc={doc} />;
+  const doc =
+    '<!doctype html>' +
+    (/<head(?:\s[^>]*)?>/i.test(sanitized)
+      ? sanitized.replace(/<head(?:\s[^>]*)?>/i, (tag) => tag + head)
+      : head + sanitized);
+  return (
+    <iframe
+      className={styles.frame}
+      title={name}
+      sandbox=""
+      referrerPolicy="no-referrer"
+      srcDoc={doc}
+    />
+  );
 }
 
 const LOCAL_TEXT_LIMIT = 256 * 1024;
 
 async function readLocalText(file: File) {
-  return { text: await file.slice(0, LOCAL_TEXT_LIMIT).text(), truncated: file.size > LOCAL_TEXT_LIMIT };
+  return {
+    text: await file.slice(0, LOCAL_TEXT_LIMIT).text(),
+    truncated: file.size > LOCAL_TEXT_LIMIT,
+  };
 }
-
 
 function MarkdownPreview({ text, t }: { text: string; t: Translate }) {
-  const components = useMemo<Components>(() => ({
-    table: ({ children }) => <div className={chatStyles.tableScroll} role="region" tabIndex={0}
-      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}><table>{children}</table></div>,
-  }), [t]);
-  return <div className={styles.markdownPreview} dir="auto">
-    <RichText text={text} className={chatStyles.markdown} skeletonClassName={chatStyles.proseSkeleton}
-      components={components} />
-  </div>;
+  const components = useMemo<Components>(
+    () => ({
+      table: ({ children }) => (
+        <div
+          className={chatStyles.tableScroll}
+          role="region"
+          tabIndex={0}
+          aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}
+        >
+          <table>{children}</table>
+        </div>
+      ),
+    }),
+    [t],
+  );
+  return (
+    <div className={styles.markdownPreview} dir="auto">
+      <RichText
+        text={text}
+        className={chatStyles.markdown}
+        skeletonClassName={chatStyles.proseSkeleton}
+        components={components}
+      />
+    </div>
+  );
 }
 
-function TextPreview({ entry, t, generated, extracted, localFile }: FileProps & { extracted?: boolean }) {
+function TextPreview({
+  entry,
+  t,
+  generated,
+  extracted,
+  localFile,
+}: FileProps & { extracted?: boolean }) {
   const [view, setView] = useState<'preview' | 'source'>('preview');
   const artifact = entry.source === 'artifact';
   const content = useQuery({
-    queryKey: ['library', localFile ? 'local-draft-text' : generated ? 'execution-text' : 'file-content', entry.id],
-    queryFn: ({ signal }) => localFile ? readLocalText(localFile)
-      : generated ? fetchExecutionText(entry.id, signal) : fetchFileContent(entry.id),
+    queryKey: [
+      'library',
+      localFile ? 'local-draft-text' : generated ? 'execution-text' : 'file-content',
+      entry.id,
+    ],
+    queryFn: ({ signal }) =>
+      localFile
+        ? readLocalText(localFile)
+        : generated
+          ? fetchExecutionText(entry.id, signal)
+          : fetchFileContent(entry.id),
     enabled: !artifact,
     gcTime: generated || localFile ? 0 : undefined,
     retry: false,
   });
   if (!artifact && content.isPending) return <Loading t={t} />;
-  if (!artifact && content.isError) return <Unavailable entry={entry} t={t} retry={() => void content.refetch()} />;
+  if (!artifact && content.isError)
+    return <Unavailable entry={entry} t={t} retry={() => void content.refetch()} />;
 
   const text = artifact ? entry.sourceText : content.data?.text;
-  if (!text) return <p className={styles.notice}>{t({ en: 'No readable text.', zh: '此文件没有可读文本。' })}</p>;
+  if (!text)
+    return (
+      <p className={styles.notice}>{t({ en: 'No readable text.', zh: '此文件没有可读文本。' })}</p>
+    );
   const language = (entry.language || entry.kind).toLowerCase();
   const truncated = !artifact && content.data?.truncated;
   const diagram = artifact && language === 'mermaid';
-  const markup = !localFile && !truncated && (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
-  const markdown = !truncated && (/^(?:md|markdown)$/.test(language) || /^(?:md|markdown)$/.test(entry.kind)
-    || /^(?:md|markdown)$/.test(fileExtension(entry.name)));
+  const markup =
+    !localFile &&
+    !truncated &&
+    (artifact ? /^(?:html?|svg)$/.test(language) : isExecutionMarkup(entry));
+  const markdown =
+    !truncated &&
+    (/^(?:md|markdown)$/.test(language) ||
+      /^(?:md|markdown)$/.test(entry.kind) ||
+      /^(?:md|markdown)$/.test(fileExtension(entry.name)));
   const hasPreview = diagram || markup || markdown;
-  const plain = extracted || (!hasPreview && (entry.kind === 'text' || /^(?:txt|md|markdown|rtf|odt|epub)$/.test(fileExtension(entry.name))));
-  return <div className={styles.document}>
-    {hasPreview && <div className={styles.switch}>
-      <SegmentedControl pill size="md" value={view} onChange={setView} aria-label={t({ en: 'View', zh: '视图' })}>
-        <SegmentedControl.Option value="preview">{t({ en: 'Preview', zh: '预览' })}</SegmentedControl.Option>
-        <SegmentedControl.Option value="source">{t({ en: 'Source', zh: '源码' })}</SegmentedControl.Option>
-      </SegmentedControl>
-    </div>}
-    {extracted && <small>{t({ en: 'Text-only preview', zh: '仅预览正文' })}</small>}
-    {hasPreview && view === 'preview' ? markdown
-      ? <MarkdownPreview text={text} t={t} />
-      : diagram
-        ? <Suspense fallback={<Loading t={t} />}><MermaidDiagram code={text} /></Suspense>
-        : <StaticMarkup name={entry.name} text={text} />
-      : <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>{text}</pre>}
-    {truncated && <small>{t({ en: 'Partial preview. Download for the full file.', zh: '仅预览部分内容，下载可查看完整文件。' })}</small>}
-  </div>;
+  const plain =
+    extracted ||
+    (!hasPreview &&
+      (entry.kind === 'text' ||
+        /^(?:txt|md|markdown|rtf|odt|epub)$/.test(fileExtension(entry.name))));
+  return (
+    <div className={styles.document}>
+      {hasPreview && (
+        <div className={styles.switch}>
+          <SegmentedControl
+            pill
+            size="md"
+            value={view}
+            onChange={setView}
+            aria-label={t({ en: 'View', zh: '视图' })}
+          >
+            <SegmentedControl.Option value="preview">
+              {t({ en: 'Preview', zh: '预览' })}
+            </SegmentedControl.Option>
+            <SegmentedControl.Option value="source">
+              {t({ en: 'Source', zh: '源码' })}
+            </SegmentedControl.Option>
+          </SegmentedControl>
+        </div>
+      )}
+      {extracted && <small>{t({ en: 'Text-only preview', zh: '仅预览正文' })}</small>}
+      {hasPreview && view === 'preview' ? (
+        markdown ? (
+          <MarkdownPreview text={text} t={t} />
+        ) : diagram ? (
+          <Suspense fallback={<Loading t={t} />}>
+            <MermaidDiagram code={text} />
+          </Suspense>
+        ) : (
+          <StaticMarkup name={entry.name} text={text} />
+        )
+      ) : (
+        <pre className={styles.text} data-plain={plain || undefined} dir="auto" tabIndex={0}>
+          {text}
+        </pre>
+      )}
+      {truncated && (
+        <small>
+          {t({
+            en: 'Partial preview. Download for the full file.',
+            zh: '仅预览部分内容，下载可查看完整文件。',
+          })}
+        </small>
+      )}
+    </div>
+  );
 }
 
 function FileContents(props: FileProps & { localUrl?: string }) {
@@ -249,45 +455,132 @@ function useDraftPreviewUrl(file?: File) {
 
 /** The desktop chat and workbench supply their own title/actions. Library and
  * narrow chat use a focus-trapped dialog around the exact same renderer. */
-export function FilePreviewModal({ opened, entry, t, onClose, generated, embedded, localFile }: FilePreviewModalProps) {
+export function FilePreviewModal({
+  opened,
+  entry,
+  t,
+  onClose,
+  generated,
+  embedded,
+  localFile,
+}: FilePreviewModalProps) {
   const localUrl = useDraftPreviewUrl(opened ? localFile : undefined);
-  const preview = opened && entry ? <div key={entry.key} className={styles.viewer}>
-    <FileContents entry={entry} generated={generated} t={t} localFile={localFile} localUrl={localUrl} />
-  </div> : null;
+  const preview =
+    opened && entry ? (
+      <div key={entry.key} className={styles.viewer}>
+        <FileContents
+          entry={entry}
+          generated={generated}
+          t={t}
+          localFile={localFile}
+          localUrl={localUrl}
+        />
+      </div>
+    ) : null;
   if (embedded) return preview;
-  return <PreviewDialog opened={opened} entry={entry} t={t} onClose={onClose} localFile={localFile} localUrl={localUrl}>{preview}</PreviewDialog>;
+  return (
+    <PreviewDialog
+      opened={opened}
+      entry={entry}
+      t={t}
+      onClose={onClose}
+      localFile={localFile}
+      localUrl={localUrl}
+    >
+      {preview}
+    </PreviewDialog>
+  );
 }
 
-function PreviewDialog({ opened, entry, t, onClose, children, localFile, localUrl }:
-  FilePreviewModalProps & { children: React.ReactNode; localUrl?: string }) {
+function PreviewDialog({
+  opened,
+  entry,
+  t,
+  onClose,
+  children,
+  localFile,
+  localUrl,
+}: FilePreviewModalProps & { children: React.ReactNode; localUrl?: string }) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
   const open = t({ en: 'Open original', zh: '打开原文件' });
   const download = t({ en: 'Download', zh: '下载' });
-  const expand = expanded ? t({ en: 'Restore', zh: '还原窗口' }) : t({ en: 'Expand', zh: '全屏预览' });
+  const expand = expanded
+    ? t({ en: 'Restore', zh: '还原窗口' })
+    : t({ en: 'Expand', zh: '全屏预览' });
   const close = t({ en: 'Close preview', zh: '关闭预览' });
-  return <Modal.Root opened={opened && Boolean(entry)} onClose={onClose} centered fullScreen={mobile || expanded}
-    onExitTransitionEnd={() => setExpanded(false)} size="min(62rem, 90vw)" radius="var(--sc-radius-dialog)" padding={0}
-    transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : 165 }}>
-    <Modal.Overlay backgroundOpacity={0.38} />
-    <Modal.Content className={styles.dialog}>
-      <Modal.Header className={styles.header}>
-        <Modal.Title className={styles.name} title={entry?.name}>{entry?.name}</Modal.Title>
-        {entry && <div className={styles.actions}>
-          {!localFile && canOpenOriginal(entry) && <a href={inlineFileUrl(entry.id)} target="_blank" rel="noopener noreferrer"
-            title={open} aria-label={open}><ExternalLinkIcon size={18} /></a>}
-          {localFile
-            ? localUrl && <a href={localUrl} download={localFile.name} title={download} aria-label={download}><DownloadIcon size={19} /></a>
-            : <IconButton title={download} aria-label={download}
-              disabled={entry.source === 'artifact' && entry.sourceText == null}
-              onClick={() => downloadLibraryEntry(entry)}><DownloadIcon size={19} /></IconButton>}
-        </div>}
-        {!mobile && <IconButton className={styles.round} title={expand} aria-label={expand}
-          aria-pressed={expanded} onClick={() => setExpanded(!expanded)}><ExpandIcon size={18} /></IconButton>}
-        <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}><XmarkIcon size={18} /></IconButton>
-      </Modal.Header>
-      <Modal.Body className={styles.body}>{children}</Modal.Body>
-    </Modal.Content>
-  </Modal.Root>;
+  return (
+    <Modal.Root
+      opened={opened && Boolean(entry)}
+      onClose={onClose}
+      centered
+      fullScreen={mobile || expanded}
+      onExitTransitionEnd={() => setExpanded(false)}
+      size="min(62rem, 90vw)"
+      radius="var(--sc-radius-dialog)"
+      padding={0}
+      transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : 165 }}
+    >
+      <Modal.Overlay backgroundOpacity={0.38} />
+      <Modal.Content className={styles.dialog}>
+        <Modal.Header className={styles.header}>
+          <Modal.Title className={styles.name} title={entry?.name}>
+            {entry?.name}
+          </Modal.Title>
+          {entry && (
+            <div className={styles.actions}>
+              {!localFile && canOpenOriginal(entry) && (
+                <a
+                  href={inlineFileUrl(entry.id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={open}
+                  aria-label={open}
+                >
+                  <ExternalLinkIcon size={18} />
+                </a>
+              )}
+              {localFile ? (
+                localUrl && (
+                  <a
+                    href={localUrl}
+                    download={localFile.name}
+                    title={download}
+                    aria-label={download}
+                  >
+                    <DownloadIcon size={19} />
+                  </a>
+                )
+              ) : (
+                <IconButton
+                  title={download}
+                  aria-label={download}
+                  disabled={entry.source === 'artifact' && entry.sourceText == null}
+                  onClick={() => downloadLibraryEntry(entry)}
+                >
+                  <DownloadIcon size={19} />
+                </IconButton>
+              )}
+            </div>
+          )}
+          {!mobile && (
+            <IconButton
+              className={styles.round}
+              title={expand}
+              aria-label={expand}
+              aria-pressed={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <ExpandIcon size={18} />
+            </IconButton>
+          )}
+          <IconButton className={styles.round} title={close} aria-label={close} onClick={onClose}>
+            <XmarkIcon size={18} />
+          </IconButton>
+        </Modal.Header>
+        <Modal.Body className={styles.body}>{children}</Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
+  );
 }

@@ -560,11 +560,7 @@ function Results({
                     alignItems: 'center',
                   }}
                 >
-                  <UiText
-                    variant="labelSm"
-                    tone="secondary"
-                    style={{ letterSpacing: 0 }}
-                  >
+                  <UiText variant="labelSm" tone="secondary" style={{ letterSpacing: 0 }}>
                     {familiar ? screen.statusLabels.fuzzy : screen.statusLabels.blank}
                   </UiText>
                 </span>

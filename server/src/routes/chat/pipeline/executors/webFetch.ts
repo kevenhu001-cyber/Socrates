@@ -228,7 +228,12 @@ export const executeWebFetch: ToolExecutor = async (
         },
       ])[0];
       const citedBlock = source ? `Source ID: ${source.id}\n${block}` : block;
-      const result: ToolResult = { status: 'completed', output: citedBlock, retryable: false };
+      const result: ToolResult = {
+        status: 'completed',
+        output: citedBlock,
+        results: [{ url: page.url || targetUrl, title: page.title || '' }],
+        retryable: false,
+      };
       emitter.event('tool_result', {
         id: call.id,
         ok: true,
@@ -308,7 +313,13 @@ export const executeWebFetch: ToolExecutor = async (
   }
 
   const output = blocks.join('\n\n---\n\n');
-  const result: ToolResult = { status: 'completed', output, retryable: false };
+  const result: ToolResult = {
+    status: 'completed',
+    output,
+    // Persist only successful links. Failed attempts stay in the model feedback.
+    results: summary.filter((page) => page.ok).map(({ url, title }) => ({ url, title })),
+    retryable: false,
+  };
   emitter.event('tool_result', {
     id: call.id,
     ok: true,

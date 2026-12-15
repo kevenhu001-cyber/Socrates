@@ -9,15 +9,15 @@ import { dirname, join, resolve } from 'node:path';
 const __filename = fileURLToPath(import.meta.url);
 const rootDir = resolve(dirname(__filename), '..');
 
-test('run-affected-tests: dry-run on markdownBoundary.ts maps to frontend render tests', () => {
+test('run-affected-tests: dry-run on transport.ts maps to production frontend chat tests', () => {
   const result = spawnSync(
     process.execPath,
-    ['scripts/run-affected-tests.mjs', 'frontend/src/render/markdownBoundary.ts', '--dry-run'],
+    ['scripts/run-affected-tests.mjs', 'frontend-next/app/features/chat/transport.ts', '--dry-run'],
     { cwd: rootDir, encoding: 'utf8' },
   );
 
   assert.equal(result.status, 0);
-  assert.match(result.stdout, /Frontend \(\d+\):.*mathMarkdownBoundary\.test\.mjs/);
+  assert.match(result.stdout, /Frontend \(\d+\):.*transport\.test\.ts/);
   assert.match(result.stdout, /Dry-run complete/);
 });
 

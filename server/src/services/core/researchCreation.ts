@@ -13,8 +13,7 @@ const researchArguments = z
 const deliverableGuidance = {
   zh: {
     report: '',
-    comparison:
-      '成果形式：方案对比。用同一组标准比较各个选项，并附一张简洁的对照表。',
+    comparison: '成果形式：方案对比。用同一组标准比较各个选项，并附一张简洁的对照表。',
     brief: '成果形式：证据简报。先给简短结论，再区分最有力的证据与仍待回答的问题。',
   },
   en: {

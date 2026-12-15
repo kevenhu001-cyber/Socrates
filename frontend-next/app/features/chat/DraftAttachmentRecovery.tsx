@@ -15,13 +15,20 @@ type Selection = (string | null)[];
 function readSelection(key: string): Selection {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
-    return Array.isArray(raw) ? raw.filter(id => id === null || (typeof id === 'string' && /^[\w-]+$/.test(id))) : [];
-  } catch { return []; }
+    return Array.isArray(raw)
+      ? raw.filter((id) => id === null || (typeof id === 'string' && /^[\w-]+$/.test(id)))
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 // Mount keyed by account + draft, outside incognito. Recovery is opt-in:
 // a route can auto-send a prompt and must never pick up an old attachment.
-export function DraftAttachmentRecovery({ scope, addLibraryFile }: Readonly<{
+export function DraftAttachmentRecovery({
+  scope,
+  addLibraryFile,
+}: Readonly<{
   scope: string;
   addLibraryFile: (file: StoredAttachment) => Promise<boolean>;
 }>) {
@@ -33,17 +40,17 @@ export function DraftAttachmentRecovery({ scope, addLibraryFile }: Readonly<{
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const trackedLocal = useRef(new Set<string>());
-  const files = useAuiState(state => state.composer.attachments);
-  const submitting = useAuiState(state => !!state.composer.submission);
+  const files = useAuiState((state) => state.composer.attachments);
+  const submitting = useAuiState((state) => !!state.composer.submission);
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (submitting) return; // assistant-ui temporarily detaches the draft during upload
-    const localIds = files.flatMap(file => file.status.type === 'complete' ? [] : [file.id]);
-    let newLocal = localIds.filter(id => !trackedLocal.current.has(id)).length;
+    const localIds = files.flatMap((file) => (file.status.type === 'complete' ? [] : [file.id]));
+    let newLocal = localIds.filter((id) => !trackedLocal.current.has(id)).length;
     trackedLocal.current = new Set(localIds);
-    const live = files.map(file => file.status.type === 'complete' ? file.id : null);
-    const remaining = pending.filter(id => {
+    const live = files.map((file) => (file.status.type === 'complete' ? file.id : null));
+    const remaining = pending.filter((id) => {
       if (id !== null) return !live.includes(id);
       if (newLocal === 0) return true;
       newLocal -= 1;
@@ -54,7 +61,9 @@ export function DraftAttachmentRecovery({ scope, addLibraryFile }: Readonly<{
     try {
       if (selection.length) sessionStorage.setItem(key, JSON.stringify(selection));
       else sessionStorage.removeItem(key);
-    } catch { /* Optional when the browser blocks storage. */ }
+    } catch {
+      /* empty-catch: intentional — recovery persistence is optional when the browser blocks storage */
+    }
   }, [files, key, pending, submitting]);
 
   function dismiss() {
@@ -66,7 +75,7 @@ export function DraftAttachmentRecovery({ scope, addLibraryFile }: Readonly<{
   });
 
   if (!pending.length || submitting) return null;
-  const ids = pending.filter(id => id !== null);
+  const ids = pending.filter((id) => id !== null);
   const local = pending.length - ids.length;
   async function restore() {
     const controller = new AbortController();
@@ -74,28 +83,66 @@ export function DraftAttachmentRecovery({ scope, addLibraryFile }: Readonly<{
     const { signal } = controller;
     setLoading(true);
     setFailed(false);
-    const results = await Promise.allSettled(ids.map(async id => {
-      const file = await api<FileItem>('/api/v2/files/' + encodeURIComponent(id), { signal });
-      const composer = aui.composer.getState();
-      if (signal.aborted || composer.submission || file.id !== id) return false;
-      if (composer.attachments.some(item => item.id === id)) return true;
-      return addLibraryFile({ id, fileId: id, name: file.name, kind: file.kind, mime: file.mimeType, size: file.size });
-    }));
+    const results = await Promise.allSettled(
+      ids.map(async (id) => {
+        const file = await api<FileItem>('/api/v2/files/' + encodeURIComponent(id), { signal });
+        const composer = aui.composer.getState();
+        if (signal.aborted || composer.submission || file.id !== id) return false;
+        if (composer.attachments.some((item) => item.id === id)) return true;
+        return addLibraryFile({
+          id,
+          fileId: id,
+          name: file.name,
+          kind: file.kind,
+          mime: file.mimeType,
+          size: file.size,
+        });
+      }),
+    );
     if (!signal.aborted) {
-      setFailed(results.some(result => result.status === 'rejected' || !result.value));
+      setFailed(results.some((result) => result.status === 'rejected' || !result.value));
       setLoading(false);
     }
   }
 
-  return <Group gap={4} mb={6} align="center" role="status">
-    {local > 0 && <Text size="xs" c="dimmed">
-      {t({ en: 'Reselect local attachments (' + local + ')', zh: '请重新选择 ' + local + ' 个本地附件' })}
-    </Text>}
-    {ids.length > 0 && <Button color="secondary" variant="soft" size="sm" pill loading={loading} onClick={() => void restore()}>
-      {failed ? t({ en: 'Restore failed · retry', zh: '恢复失败 · 重试' })
-        : t({ en: 'Restore from Library (' + ids.length + ')', zh: '恢复 ' + ids.length + ' 个资料附件' })}
-    </Button>}
-    <Button color="secondary" variant="ghost" size="sm" uniform pill onClick={dismiss}
-      aria-label={t({ en: 'Dismiss attachment recovery', zh: '忽略附件恢复提示' })}><XmarkIcon size={15} /></Button>
-  </Group>;
+  return (
+    <Group gap={4} mb={6} align="center" role="status">
+      {local > 0 && (
+        <Text size="xs" c="dimmed">
+          {t({
+            en: 'Reselect local attachments (' + local + ')',
+            zh: '请重新选择 ' + local + ' 个本地附件',
+          })}
+        </Text>
+      )}
+      {ids.length > 0 && (
+        <Button
+          color="secondary"
+          variant="soft"
+          size="sm"
+          pill
+          loading={loading}
+          onClick={() => void restore()}
+        >
+          {failed
+            ? t({ en: 'Restore failed · retry', zh: '恢复失败 · 重试' })
+            : t({
+                en: 'Restore from Library (' + ids.length + ')',
+                zh: '恢复 ' + ids.length + ' 个资料附件',
+              })}
+        </Button>
+      )}
+      <Button
+        color="secondary"
+        variant="ghost"
+        size="sm"
+        uniform
+        pill
+        onClick={dismiss}
+        aria-label={t({ en: 'Dismiss attachment recovery', zh: '忽略附件恢复提示' })}
+      >
+        <XmarkIcon size={15} />
+      </Button>
+    </Group>
+  );
 }

@@ -6,7 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { initDb, getDb, closeDb } from '../src/db/index.js';
 import { users, sessions, messages, files } from '../src/db/schema/index.js';
-import { stageSessionUploads, safeUploadName } from '../src/services/codeInterpreter/sessionUploads.js';
+import {
+  stageSessionUploads,
+  safeUploadName,
+} from '../src/services/codeInterpreter/sessionUploads.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 
@@ -62,11 +65,22 @@ describe('stageSessionUploads', { skip: !databaseUrl }, () => {
     });
     // Leg 2: file uploaded before the session existed — only reachable
     // through the message attachments pointer.
-    const referenced = await insertFile(db, { userId, name: 'ref.pdf', mimeType: 'application/pdf', kind: 'pdf' });
+    const referenced = await insertFile(db, {
+      userId,
+      name: 'ref.pdf',
+      mimeType: 'application/pdf',
+      kind: 'pdf',
+    });
     // Trap: same id referenced in a message but owned by another user.
     const foreign = await insertFile(db, { userId: otherUserId, name: 'foreign.txt' });
     // Same-name collision under a different fileId.
-    const dupe = await insertFile(db, { userId, sessionId, name: 'linked.csv', mimeType: 'text/csv', kind: 'csv' });
+    const dupe = await insertFile(db, {
+      userId,
+      sessionId,
+      name: 'linked.csv',
+      mimeType: 'text/csv',
+      kind: 'csv',
+    });
 
     await db.insert(messages).values({
       sessionId,
@@ -90,7 +104,10 @@ describe('stageSessionUploads', { skip: !databaseUrl }, () => {
     const secondBody = await fs.readFile(path.join(uploadsDir, 'linked-2.csv'), 'utf8');
     assert.equal(firstBody, `body-of-${linked.id}`);
     assert.equal(secondBody, `body-of-${dupe.id}`);
-    assert.equal(await fs.readFile(path.join(uploadsDir, 'ref.pdf'), 'utf8'), `body-of-${referenced.id}`);
+    assert.equal(
+      await fs.readFile(path.join(uploadsDir, 'ref.pdf'), 'utf8'),
+      `body-of-${referenced.id}`,
+    );
 
     const manifest = JSON.parse(await fs.readFile(path.join(uploadsDir, '.manifest.json'), 'utf8'));
     assert.equal(manifest['linked.csv'].fileId, linked.id);

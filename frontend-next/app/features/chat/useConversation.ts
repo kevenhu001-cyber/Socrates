@@ -1,7 +1,11 @@
 import { openingSubject, refineTitle } from './sessionTitle';
 import { isWritingDirective, isWritingReply, writingInstruction } from './writing';
 import { drawingPreview } from './drawingPreview';
-import { MessageNotSentError, useExternalStoreRuntime, type AppendMessage } from '@assistant-ui/react';
+import {
+  MessageNotSentError,
+  useExternalStoreRuntime,
+  type AppendMessage,
+} from '@assistant-ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -9,11 +13,37 @@ import { api, apiResponse } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
-import { buildProviderHistory, createAttachmentAdapter, isVisibleMessage, messageId, textOf, toAttachment, toThreadMessage, type HistoryCursor, type SessionDetail, type StoredAttachment, type StoredMessage, type UploadProgress } from './messages';
+import {
+  buildProviderHistory,
+  createAttachmentAdapter,
+  isVisibleMessage,
+  messageId,
+  textOf,
+  toAttachment,
+  toThreadMessage,
+  type HistoryCursor,
+  type SessionDetail,
+  type StoredAttachment,
+  type StoredMessage,
+  type UploadProgress,
+} from './messages';
 import { useIncognito } from './incognito';
 import { type Model, useChatOptions } from './models';
-import { createChatStream, interruptChatTurn, resumeChatTurn, type ChatStreamController, type ChatStreamHandlers, type ChatStreamResult } from './transport';
-import { conversationQuery, insertRow, rekeyRow, removeRow, type SessionsInfiniteData } from './sessionQueries';
+import {
+  createChatStream,
+  interruptChatTurn,
+  resumeChatTurn,
+  type ChatStreamController,
+  type ChatStreamHandlers,
+  type ChatStreamResult,
+} from './transport';
+import {
+  conversationQuery,
+  insertRow,
+  rekeyRow,
+  removeRow,
+  type SessionsInfiniteData,
+} from './sessionQueries';
 
 type Pending = { turnId: string; assistantId: string };
 
@@ -22,14 +52,22 @@ export interface VariantInfo {
   total: number;
   parentKey: string;
 }
-export type QueuedPrompt = { id: string; text: string; directive: string | null; attachments: StoredAttachment[]; connectors: readonly ComposeConnector[] };
+export type QueuedPrompt = {
+  id: string;
+  text: string;
+  directive: string | null;
+  attachments: StoredAttachment[];
+  connectors: readonly ComposeConnector[];
+};
 
 function pendingTurn(sessionId: string): Pending | null {
   try {
     const data = sessionStorage.getItem(`socrates-next-turn:${sessionId}`);
     if (!data) return null;
     const parsed: Pending = JSON.parse(data);
-    return typeof parsed.turnId === 'string' && typeof parsed.assistantId === 'string' ? parsed : null;
+    return typeof parsed.turnId === 'string' && typeof parsed.assistantId === 'string'
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -41,7 +79,7 @@ function savePendingTurn(sessionId: string, value?: Pending) {
     if (value) sessionStorage.setItem(key, JSON.stringify(value));
     else sessionStorage.removeItem(key);
   } catch {
-    // The durable turn remains on the server when the browser blocks storage.
+    // empty-catch: intentional — the durable turn remains on the server when the browser blocks storage.
   }
 }
 
@@ -56,22 +94,36 @@ function hasScheduleTaskResult(value: unknown): boolean {
    contain; both the turn-starting fork and the branch-only fork share it. */
 function forkMessageRows(history: StoredMessage[]) {
   return history.map((message) => ({
-    role: message.role, clientId: messageId(message), rawText: textOf(message),
-    content: textOf(message), type: message.role, reasoningContent: message.reasoningContent,
-    summary: message.summary, attachments: message.attachments, toolCalls: message.toolCalls,
+    role: message.role,
+    clientId: messageId(message),
+    rawText: textOf(message),
+    content: textOf(message),
+    type: message.role,
+    reasoningContent: message.reasoningContent,
+    summary: message.summary,
+    attachments: message.attachments,
+    toolCalls: message.toolCalls,
     turnRuntime: message.turnRuntime,
     ...(message.html ? { html: message.html } : {}),
   }));
 }
 
-const REEXPLAIN_PROMPT = 'Please re-explain that from a different angle. Use a different approach, analogy, or teaching method to help me understand better.';
+const REEXPLAIN_PROMPT =
+  'Please re-explain that from a different angle. Use a different approach, analogy, or teaching method to help me understand better.';
 
 function makeAssistant(id: string): StoredMessage {
-  return { id, clientId: id, role: 'assistant', rawText: '', state: 'working', createdAt: new Date().toISOString() };
+  return {
+    id,
+    clientId: id,
+    role: 'assistant',
+    rawText: '',
+    state: 'working',
+    createdAt: new Date().toISOString(),
+  };
 }
 
 function patchMessages(rows: StoredMessage[], id: string, change: Partial<StoredMessage>) {
-  return rows.map((message) => messageId(message) === id ? { ...message, ...change } : message);
+  return rows.map((message) => (messageId(message) === id ? { ...message, ...change } : message));
 }
 
 type StreamText = Pick<Partial<StoredMessage>, 'rawText' | 'reasoningContent'>;
@@ -100,17 +152,28 @@ function createStreamPaint(paint: (change: StreamText) => void) {
         seen.add(key);
         drain();
       }
-      if (frame === undefined) frame = requestAnimationFrame(() => {
-        frame = undefined;
-        drain();
-      });
+      if (frame === undefined)
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          drain();
+        });
     },
-    flush() { cancelFrame(); drain(); },
-    dispose() { disposed = true; cancelFrame(); pending = {}; },
+    flush() {
+      cancelFrame();
+      drain();
+    },
+    dispose() {
+      disposed = true;
+      cancelFrame();
+      pending = {};
+    },
   };
 }
 
-function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>): Partial<StoredMessage> {
+function resultPatch(
+  result: ChatStreamResult,
+  t: ReturnType<typeof useLanguage>,
+): Partial<StoredMessage> {
   return {
     rawText: result.text,
     reasoningContent: result.reasoning,
@@ -127,19 +190,38 @@ function resultPatch(result: ChatStreamResult, t: ReturnType<typeof useLanguage>
 
 /** Localized copy for transport failure codes; unknown codes keep the
  *  server message so a new backend failure stays diagnosable. */
-function humanError(error: { message: string; code?: string | null }, t: (text: { en: string; zh: string }) => string) {
+function humanError(
+  error: { message: string; code?: string | null },
+  t: (text: { en: string; zh: string }) => string,
+) {
   switch (error.code) {
     case 'NO_STREAM_BODY':
     case 'EMPTY_STREAM':
-      return t({ en: 'The model returned an empty response. Please try again.', zh: '模型返回了空响应，请重试。' });
+      return t({
+        en: 'The model returned an empty response. Please try again.',
+        zh: '模型返回了空响应，请重试。',
+      });
     case 'STREAM_INTERRUPTED':
-      return t({ en: 'The connection was interrupted. Please send again.', zh: '连接中断，请重新发送。' });
+      return t({
+        en: 'The connection was interrupted. Please send again.',
+        zh: '连接中断，请重新发送。',
+      });
     case 'RESUME_TIMEOUT':
-      return t({ en: 'Could not recover the interrupted response. Please send again.', zh: '无法恢复中断的回复，请重新发送。' });
+      return t({
+        en: 'Could not recover the interrupted response. Please send again.',
+        zh: '无法恢复中断的回复，请重新发送。',
+      });
     case 'TURN_CONFLICT':
-      return t({ en: 'This conversation is already generating a response.', zh: '该对话已有进行中的回复。' });
+      return t({
+        en: 'This conversation is already generating a response.',
+        zh: '该对话已有进行中的回复。',
+      });
+    case 'CHAT_NO_ANSWER':
     case 'NO_ANSWER':
-      return t({ en: 'The model finished without an answer. Please try again.', zh: '模型未给出回复，请重试。' });
+      return t({
+        en: 'The model finished without an answer. Please try again.',
+        zh: '模型未给出回复，请重试。',
+      });
     default:
       return error.message;
   }
@@ -155,7 +237,11 @@ export const learningModes = [
 ];
 
 export function useConversation({
-  session, userId, model, projectId, conversationKey,
+  session,
+  userId,
+  model,
+  projectId,
+  conversationKey,
 }: {
   session?: SessionDetail;
   userId: string;
@@ -181,13 +267,21 @@ export function useConversation({
   const queuedRef = useRef<QueuedPrompt[]>([]);
   const [learningMode, setLearningMode] = useState<string | null>(null);
   const [selectedConnectors, setSelectedConnectors] = useState<readonly ComposeConnector[]>([]);
-  const toggleConnector = (connector: ComposeConnector) => setSelectedConnectors((items) =>
-    items.some((item) => item.id === connector.id) ? items.filter((item) => item.id !== connector.id) : [...items, connector]);
-  const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(null);
+  const toggleConnector = (connector: ComposeConnector) =>
+    setSelectedConnectors((items) =>
+      items.some((item) => item.id === connector.id)
+        ? items.filter((item) => item.id !== connector.id)
+        : [...items, connector],
+    );
+  const [retryNotice, setRetryNotice] = useState<{ attempt: number; maxAttempts: number } | null>(
+    null,
+  );
   const [approvalWaiting, setApprovalWaiting] = useState(false);
   const [variantSelection, setVariantSelection] = useState<Record<string, string>>({});
   const [speedFallback, setSpeedFallback] = useState(false);
-  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== 'undefined' && !navigator.onLine,
+  );
   const selectedMode = useChatOptions((store) => store.mode);
   const incognito = useIncognito((store) => store.on);
   const reasoning = useChatOptions((store) => store.reasoning);
@@ -196,7 +290,11 @@ export function useConversation({
   const mode = session?.mode ?? selectedMode;
   const active = useRef<ChatStreamController | null>(null);
   const preparing = useRef<AbortController | null>(null);
-  const recovery = useRef<{ abort: AbortController; pending: Pending; paint: ReturnType<typeof createStreamPaint> } | null>(null);
+  const recovery = useRef<{
+    abort: AbortController;
+    pending: Pending;
+    paint: ReturnType<typeof createStreamPaint>;
+  } | null>(null);
   const busy = useRef(false);
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
@@ -213,8 +311,10 @@ export function useConversation({
       return next;
     });
   }, []);
-  const attachments = useMemo(() => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito, t, reportUpload),
-    [incognito, session?.id, t, reportUpload]);
+  const attachments = useMemo(
+    () => createAttachmentAdapter(uploadedFiles.current, session?.id, incognito, t, reportUpload),
+    [incognito, session?.id, t, reportUpload],
+  );
 
   const publish = useCallback((id: string, change: Partial<StoredMessage>) => {
     setMessages((previous) => patchMessages(previous, id, change));
@@ -245,90 +345,125 @@ export function useConversation({
     };
   }, []);
 
-  const streamHandlers = useCallback((id: string) => {
-    let offset = 0;
-    const tools = new Map<string, Record<string, unknown>>();
-    /* Calls without any stable id used to merge by tool name, collapsing
+  const streamHandlers = useCallback(
+    (id: string) => {
+      let offset = 0;
+      const tools = new Map<string, Record<string, unknown>>();
+      /* Calls without any stable id used to merge by tool name, collapsing
        two same-name calls into one row. Mint one ordinal per unnamed
        tool_use and reuse it for that name's progress/result events. */
-    const anonymousOrdinal = new Map<string, number>();
-    const lastAnonymous = new Map<string, string>();
-    function keyFor(value: Record<string, unknown>, fresh: boolean) {
-      /* toolId() falls back to the tool name; only its id fields count as a
+      const anonymousOrdinal = new Map<string, number>();
+      const lastAnonymous = new Map<string, string>();
+      function keyFor(value: Record<string, unknown>, fresh: boolean) {
+        /* toolId() falls back to the tool name; only its id fields count as a
          stable call identity here. */
-      const explicit = value.id ?? value.toolCallId ?? value.callId ?? value.tool_use_id ?? value.executionId;
-      if (typeof explicit === 'string' && explicit) return explicit;
-      const name = String(value.name ?? value.tool ?? value.toolName ?? 'tool');
-      if (fresh || !lastAnonymous.has(name)) {
-        const ordinal = (anonymousOrdinal.get(name) ?? 0) + 1;
-        anonymousOrdinal.set(name, ordinal);
-        const key = `${name}~anon-${ordinal}`;
-        lastAnonymous.set(name, key);
-        return key;
+        const explicit =
+          value.id ?? value.toolCallId ?? value.callId ?? value.tool_use_id ?? value.executionId;
+        if (typeof explicit === 'string' && explicit) return explicit;
+        const name = String(value.name ?? value.tool ?? value.toolName ?? 'tool');
+        if (fresh || !lastAnonymous.has(name)) {
+          const ordinal = (anonymousOrdinal.get(name) ?? 0) + 1;
+          anonymousOrdinal.set(name, ordinal);
+          const key = `${name}~anon-${ordinal}`;
+          lastAnonymous.set(name, key);
+          return key;
+        }
+        return lastAnonymous.get(name)!;
       }
-      return lastAnonymous.get(name)!;
-    }
-    function tool(fresh: boolean) {
-      return (value: unknown) => {
-        paint.flush();
-        for (const item of Array.isArray(value) ? value : [value]) {
-          if (!item || typeof item !== 'object') continue;
-          const record = item as Record<string, unknown>;
-          const key = keyFor(record, fresh);
-          const previous = tools.get(key);
-          tools.set(key, { textOffset: offset, ...previous, ...record, draft: false, id: previous?.id ?? key });
-        }
-        publish(id, { toolCalls: [...tools.values()] });
+      function tool(fresh: boolean) {
+        return (value: unknown) => {
+          paint.flush();
+          for (const item of Array.isArray(value) ? value : [value]) {
+            if (!item || typeof item !== 'object') continue;
+            const record = item as Record<string, unknown>;
+            const key = keyFor(record, fresh);
+            const previous = tools.get(key);
+            tools.set(key, {
+              textOffset: offset,
+              ...previous,
+              ...record,
+              draft: false,
+              id: previous?.id ?? key,
+            });
+          }
+          publish(id, { toolCalls: [...tools.values()] });
+        };
+      }
+      const paint = createStreamPaint((change) => {
+        if (!mounted.current) return;
+        if (change.rawText !== undefined) setRetryNotice(null);
+        publish(id, change);
+      });
+      const handlers: ChatStreamHandlers = {
+        onDelta: (_delta, rawText) => {
+          offset = rawText.length;
+          paint.queue('rawText', rawText);
+        },
+        onReasoning: (_delta, reasoningContent) =>
+          paint.queue('reasoningContent', reasoningContent),
+        onTurnSummary: ({ summary }) => publish(id, { summary }),
+        onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
+        onToolCallDelta: (value) => {
+          if (!value || typeof value !== 'object') return;
+          const { id: key, name, arguments: args } = value as Record<string, unknown>;
+          if (
+            typeof key !== 'string' ||
+            !key ||
+            typeof args !== 'string' ||
+            (name !== 'render_intelligent_ui' && name !== 'render_visualization')
+          )
+            return;
+          const last = tools.get(key);
+          if (last && !last.draft) return;
+          const source = drawingPreview(args);
+          // Incomplete tags cannot paint yet. Reuse the last frame until a
+          // complete element is available, even across split JSON escapes.
+          const drawing = source.slice(0, source.lastIndexOf('>') + 1) || last?.drawing || '';
+          const exercise = /"type"\s*:\s*"learning"/.test(args);
+          if (last && last.drawing === drawing && last.exercise === exercise) return;
+          paint.flush();
+          tools.set(key, {
+            id: key,
+            name,
+            textOffset: last?.textOffset ?? offset,
+            draft: true,
+            drawing,
+            exercise,
+          });
+          publish(id, { toolCalls: [...tools.values()] });
+        },
+        onToolUse: tool(true),
+        onToolProgress: tool(false),
+        onToolResult: (value) => {
+          if (hasScheduleTaskResult(value))
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+          tool(false)(value);
+        },
+        onRetry: (notice) => {
+          paint.flush();
+          setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
+        },
+        onToolApproval: () => setApprovalWaiting(true),
+        onPreferenceFallback: (payload) => {
+          if (!payload || typeof payload !== 'object') return;
+          const detail = payload as {
+            preference?: unknown;
+            requested?: unknown;
+            applied?: unknown;
+          };
+          if (
+            detail.preference === 'response_speed' &&
+            detail.requested === 'fast' &&
+            detail.applied === 'standard'
+          ) {
+            setSpeedFallback(true);
+          }
+        },
       };
-    }
-    const paint = createStreamPaint((change) => {
-      if (!mounted.current) return;
-      if (change.rawText !== undefined) setRetryNotice(null);
-      publish(id, change);
-    });
-    const handlers: ChatStreamHandlers = {
-      onDelta: (_delta, rawText) => { offset = rawText.length; paint.queue('rawText', rawText); },
-      onReasoning: (_delta, reasoningContent) => paint.queue('reasoningContent', reasoningContent),
-      onTurnSummary: ({ summary }) => publish(id, { summary }),
-      onTurnRuntime: (turnRuntime) => publish(id, { turnRuntime }),
-      onToolCallDelta: (value) => {
-        if (!value || typeof value !== 'object') return;
-        const { id: key, name, arguments: args } = value as Record<string, unknown>;
-        if (typeof key !== 'string' || !key || typeof args !== 'string' ||
-          (name !== 'render_intelligent_ui' && name !== 'render_visualization')) return;
-        const last = tools.get(key);
-        if (last && !last.draft) return;
-        const source = drawingPreview(args);
-        // Incomplete tags cannot paint yet. Reuse the last frame until a
-        // complete element is available, even across split JSON escapes.
-        const drawing = source.slice(0, source.lastIndexOf('>') + 1) || last?.drawing || '';
-        const exercise = /"type"\s*:\s*"learning"/.test(args);
-        if (last && last.drawing === drawing && last.exercise === exercise) return;
-        paint.flush();
-        tools.set(key, { id: key, name, textOffset: last?.textOffset ?? offset, draft: true, drawing, exercise });
-        publish(id, { toolCalls: [...tools.values()] });
-      },
-      onToolUse: tool(true),
-      onToolProgress: tool(false),
-      onToolResult: (value) => {
-        if (hasScheduleTaskResult(value)) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
-        tool(false)(value);
-      },
-      onRetry: (notice) => {
-        paint.flush();
-        setRetryNotice({ attempt: notice.attempt, maxAttempts: notice.maxAttempts });
-      },
-      onToolApproval: () => setApprovalWaiting(true),
-      onPreferenceFallback: (payload) => {
-        if (!payload || typeof payload !== 'object') return;
-        const detail = payload as { preference?: unknown; requested?: unknown; applied?: unknown };
-        if (detail.preference === 'response_speed' && detail.requested === 'fast' && detail.applied === 'standard') {
-          setSpeedFallback(true);
-        }
-      },
-    };
-    return { handlers, paint };
-  }, [publish, queryClient]);
+      return { handlers, paint };
+    },
+    [publish, queryClient],
+  );
 
   useEffect(() => {
     mounted.current = true;
@@ -344,28 +479,39 @@ export function useConversation({
       recovery.current = { abort, pending, paint };
       busy.current = true;
       setRunning(true);
-      setMessages((previous) => previous.some((message) => messageId(message) === pending.assistantId)
-        ? previous : [...previous, makeAssistant(pending.assistantId)]);
+      setMessages((previous) =>
+        previous.some((message) => messageId(message) === pending.assistantId)
+          ? previous
+          : [...previous, makeAssistant(pending.assistantId)],
+      );
       void resumeChatTurn(pending.turnId, {
-        ...handlers, signal: abort.signal, fetch: apiResponse,
-      }).then((result) => {
-        paint.dispose();
-        if (abort.signal.aborted) return;
-        publish(pending.assistantId, resultPatch(result, t));
-        savePendingTurn(id);
-      }).catch((err: unknown) => {
-        if (!abort.signal.aborted) {
-          paint.flush();
-          publish(pending.assistantId, { state: 'failed', failure: err instanceof Error ? err.message : String(err) });
+        ...handlers,
+        signal: abort.signal,
+        fetch: apiResponse,
+      })
+        .then((result) => {
+          paint.dispose();
+          if (abort.signal.aborted) return;
+          publish(pending.assistantId, resultPatch(result, t));
           savePendingTurn(id);
-        }
-      }).finally(() => {
-        paint.dispose();
-        if (recovery.current?.abort !== abort) return;
-        recovery.current = null;
-        busy.current = false;
-        setRunning(false);
-      });
+        })
+        .catch((err: unknown) => {
+          if (!abort.signal.aborted) {
+            paint.flush();
+            publish(pending.assistantId, {
+              state: 'failed',
+              failure: err instanceof Error ? err.message : String(err),
+            });
+            savePendingTurn(id);
+          }
+        })
+        .finally(() => {
+          paint.dispose();
+          if (recovery.current?.abort !== abort) return;
+          recovery.current = null;
+          busy.current = false;
+          setRunning(false);
+        });
     }
 
     return () => {
@@ -385,7 +531,11 @@ export function useConversation({
     if (earlierPageRequest.current) return earlierPageRequest.current;
 
     const request = (async () => {
-      const query = new URLSearchParams({ before: pageCursor.createdAt, beforeId: pageCursor.id, limit: '40' });
+      const query = new URLSearchParams({
+        before: pageCursor.createdAt,
+        beforeId: pageCursor.id,
+        limit: '40',
+      });
       const page = await api<{ messages: StoredMessage[]; cursor: HistoryCursor | null }>(
         `/api/v2/sessions/${encodeURIComponent(session.id)}/messages?${query}`,
       );
@@ -393,9 +543,18 @@ export function useConversation({
       setCursor(page.cursor);
       setMessages((current) => {
         const ids = new Set(current.map(messageId));
-        return [...page.messages.filter((message) => isVisibleMessage(message) && !ids.has(messageId(message))), ...current];
+        return [
+          ...page.messages.filter(
+            (message) => isVisibleMessage(message) && !ids.has(messageId(message)),
+          ),
+          ...current,
+        ];
       });
-      return !page.cursor || page.cursor.id !== pageCursor.id || page.cursor.createdAt !== pageCursor.createdAt;
+      return (
+        !page.cursor ||
+        page.cursor.id !== pageCursor.id ||
+        page.cursor.createdAt !== pageCursor.createdAt
+      );
     })();
     earlierPageRequest.current = request;
     try {
@@ -422,200 +581,299 @@ export function useConversation({
     }
   }, [fetchEarlierPage]);
 
-  const start = useCallback(async (history: StoredMessage[], options: {
-    fork?: boolean; assistantId?: string; restoreDraft?: boolean; branchClientId?: string;
-    keepTranscript?: boolean; selectVariantFor?: string; directive?: string | null;
-    connectors?: readonly ComposeConnector[]; onAccepted?: () => void;
-  } = {}) => {
-    if (!model || busy.current || !history.length) return;
-    busy.current = true;
-    setRunning(true);
-    setError('');
-    setRetryNotice(null);
-    setApprovalWaiting(false);
-    setSpeedFallback(false);
-    const turnDirective = options.directive === undefined ? directive : options.directive;
-    const assistantId = options.assistantId || (isWritingDirective(turnDirective) ? 'writing-' : '') + crypto.randomUUID();
-    const lastUser = history.at(-1);
-    let id = sessionId.current;
-    const newId = crypto.randomUUID();
-    const opening = !id || options.fork;
-    const optimisticTranscript = Boolean(opening && !incognito);
-    const previousMessages = messagesRef.current;
-    const sessionsKey = ['sessions', userId] as const;
-    let openingTitle = session?.title;
-    let optimisticList = false;
-    let controller: ChatStreamController | undefined;
-    let stream: ReturnType<typeof streamHandlers> | undefined;
-    let hasAssistant = false;
-    let accepted = false;
-    const preparation = new AbortController();
-    preparing.current = preparation;
-    const showAssistant = () => {
-      const assistant = makeAssistant(assistantId);
-      let next = [...history, assistant];
-      if (!opening && options.keepTranscript) {
-        // The visible history is the model's input, not a replacement for
-        // the stored transcript. Keep hidden reply variants when sending.
-        const previousIds = new Set(previousMessages.map(messageId));
-        next = previousIds.has(assistantId)
-          ? previousMessages.map((row) => messageId(row) === assistantId
-            ? { ...assistant, parentId: row.parentId, createdAt: row.createdAt }
-            : row)
-          : [...previousMessages, ...history.filter((row) => !previousIds.has(messageId(row))), assistant];
-      }
-      const variantParent = options.selectVariantFor;
-      if (variantParent) {
-        setVariantSelection((current) => ({ ...current, [variantParent]: assistantId }));
-      }
-      messagesRef.current = next;
-      setMessages(next);
-      hasAssistant = true;
-      if (!options.assistantId) markFresh([assistantId]);
-    };
-    const rollbackOpening = () => {
-      if (!optimisticTranscript) return;
-      messagesRef.current = previousMessages;
-      setMessages(previousMessages);
-      if (optimisticList) {
-        queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => removeRow(old, newId));
-      }
-    };
-    try {
-      if (opening) {
-        if (optimisticTranscript) showAssistant();
-        if (incognito) {
-          /* No session or durable-turn row: the live transcript is not written
+  const start = useCallback(
+    async (
+      history: StoredMessage[],
+      options: {
+        fork?: boolean;
+        assistantId?: string;
+        restoreDraft?: boolean;
+        branchClientId?: string;
+        keepTranscript?: boolean;
+        selectVariantFor?: string;
+        directive?: string | null;
+        connectors?: readonly ComposeConnector[];
+        onAccepted?: () => void;
+      } = {},
+    ) => {
+      if (!model || busy.current || !history.length) return;
+      busy.current = true;
+      setRunning(true);
+      setError('');
+      setRetryNotice(null);
+      setApprovalWaiting(false);
+      setSpeedFallback(false);
+      const turnDirective = options.directive === undefined ? directive : options.directive;
+      const assistantId =
+        options.assistantId ||
+        (isWritingDirective(turnDirective) ? 'writing-' : '') + crypto.randomUUID();
+      const lastUser = history.at(-1);
+      let id = sessionId.current;
+      const newId = crypto.randomUUID();
+      const opening = !id || options.fork;
+      const optimisticTranscript = Boolean(opening && !incognito);
+      const previousMessages = messagesRef.current;
+      const sessionsKey = ['sessions', userId] as const;
+      let openingTitle = session?.title;
+      let optimisticList = false;
+      let controller: ChatStreamController | undefined;
+      let stream: ReturnType<typeof streamHandlers> | undefined;
+      let hasAssistant = false;
+      let accepted = false;
+      const preparation = new AbortController();
+      preparing.current = preparation;
+      const showAssistant = () => {
+        const assistant = makeAssistant(assistantId);
+        let next = [...history, assistant];
+        if (!opening && options.keepTranscript) {
+          // The visible history is the model's input, not a replacement for
+          // the stored transcript. Keep hidden reply variants when sending.
+          const previousIds = new Set(previousMessages.map(messageId));
+          next = previousIds.has(assistantId)
+            ? previousMessages.map((row) =>
+                messageId(row) === assistantId
+                  ? { ...assistant, parentId: row.parentId, createdAt: row.createdAt }
+                  : row,
+              )
+            : [
+                ...previousMessages,
+                ...history.filter((row) => !previousIds.has(messageId(row))),
+                assistant,
+              ];
+        }
+        const variantParent = options.selectVariantFor;
+        if (variantParent) {
+          setVariantSelection((current) => ({ ...current, [variantParent]: assistantId }));
+        }
+        messagesRef.current = next;
+        setMessages(next);
+        hasAssistant = true;
+        if (!options.assistantId) markFresh([assistantId]);
+      };
+      const rollbackOpening = () => {
+        if (!optimisticTranscript) return;
+        messagesRef.current = previousMessages;
+        setMessages(previousMessages);
+        if (optimisticList) {
+          queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
+            removeRow(old, newId),
+          );
+        }
+      };
+      try {
+        if (opening) {
+          if (optimisticTranscript) showAssistant();
+          if (incognito) {
+            /* No session or durable-turn row: the live transcript is not written
              to chat/session persistence. Attachments are disabled for the same
              reason; explicit external tool side effects can still exist. */
-          id = newId;
-        } else {
-          // The server's session fork is durable and uses the same contract as
-          // the existing app. Only persist rows explicitly included in the fork.
-          const title = session?.title || openingSubject(textOf(lastUser!)) ||
-            lastUser?.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' });
-          openingTitle = title;
-          const now = new Date().toISOString();
-          await queryClient.cancelQueries({ queryKey: sessionsKey });
-          queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => insertRow(old, {
-            id: newId, title, mode, kind: mode, projectId, createdAt: now, updatedAt: now,
-          }));
-          optimisticList = true;
-          const saved = await api<{ id: string }>('/api/v2/sessions', {
-            method: 'POST',
-            signal: preparation.signal,
-            body: JSON.stringify({
-              id: newId, title, mode, kind: mode, phase: 'chat', projectId,
-              ...(options.fork && id ? {
-                branchedFrom: { sessionId: id, clientId: options.branchClientId ?? messageId(lastUser!) },
-                messages: forkMessageRows(history),
-              } : {}),
-            }),
-          });
-          id = saved.id;
-          if (saved.id !== newId) {
-            queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) => rekeyRow(old, newId, saved.id));
+            id = newId;
+          } else {
+            // The server's session fork is durable and uses the same contract as
+            // the existing app. Only persist rows explicitly included in the fork.
+            const title =
+              session?.title ||
+              openingSubject(textOf(lastUser!)) ||
+              lastUser?.attachments?.[0]?.name ||
+              t({ en: 'Untitled conversation', zh: '未命名对话' });
+            openingTitle = title;
+            const now = new Date().toISOString();
+            await queryClient.cancelQueries({ queryKey: sessionsKey });
+            queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
+              insertRow(old, {
+                id: newId,
+                title,
+                mode,
+                kind: mode,
+                projectId,
+                createdAt: now,
+                updatedAt: now,
+              }),
+            );
+            optimisticList = true;
+            const saved = await api<{ id: string }>('/api/v2/sessions', {
+              method: 'POST',
+              signal: preparation.signal,
+              body: JSON.stringify({
+                id: newId,
+                title,
+                mode,
+                kind: mode,
+                phase: 'chat',
+                projectId,
+                ...(options.fork && id
+                  ? {
+                      branchedFrom: {
+                        sessionId: id,
+                        clientId: options.branchClientId ?? messageId(lastUser!),
+                      },
+                      messages: forkMessageRows(history),
+                    }
+                  : {}),
+              }),
+            });
+            id = saved.id;
+            if (saved.id !== newId) {
+              queryClient.setQueryData<SessionsInfiniteData | undefined>(sessionsKey, (old) =>
+                rekeyRow(old, newId, saved.id),
+              );
+            }
           }
+          sessionId.current = id;
+          setActiveSessionId(id);
+          if (!incognito) void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
         }
-        sessionId.current = id;
-        setActiveSessionId(id);
-        if (!incognito) void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
-      }
-      if (!mounted.current) return;
-      if (!id || preparation.signal.aborted) {
-        rollbackOpening();
-        if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
-        return;
-      }
-      const currentId = id;
-      if (!hasAssistant) showAssistant();
-      accepted = true;
-      options.onAccepted?.();
-      stream = streamHandlers(assistantId);
-      controller = createChatStream({
-        messages: applyTurnInstructions(history, customInstructions, turnDirective, options.connectors),
-        webSearch: true,
-        ...(incognito ? { ephemeral: true } : {}),
-        response_speed: speed,
-        sessionId: incognito ? undefined : currentId,
-        ragSessionId: incognito ? undefined : currentId,
-        projectId: incognito ? undefined : projectId,
-        assistantId: session?.assistantId || undefined,
-        providerId: model.id,
-        mode,
-        reasoning_effort: reasoning === 'auto' ? undefined : reasoning,
-        learningMode: mode === 'tutor' ? learningMode ?? undefined : undefined,
-        clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      }, {
-        fetch: apiResponse,
-        clientTurn: {
-          assistantClientId: assistantId,
-          userClientId: lastUser && messageId(lastUser),
-          input: { text: lastUser ? textOf(lastUser) : '' },
-        },
-        ...stream.handlers,
-        onTurnBound: (turnId) => savePendingTurn(currentId, { turnId, assistantId }),
-      });
-      active.current = controller;
-      const result = await controller.result;
-      /* The settled result already carries the full text, including for an
-         error or a cancel; a queued frame must not paint over it. */
-      stream.paint.dispose();
-      if (!mounted.current || active.current !== controller) return;
-      if (!result.error?.retryable) savePendingTurn(currentId);
-      const completionPatch = resultPatch(result, t);
-      publish(assistantId, completionPatch);
-      setRetryNotice(null);
-      const adoptsRoute = !incognito && (opening || !session?.id) && result.status === 'completed' && queuedRef.current.length === 0;
-      if (!incognito) {
-        if (adoptsRoute) {
-          const detail: SessionDetail = {
-            id: currentId,
-            title: openingTitle,
+        if (!mounted.current) return;
+        if (!id || preparation.signal.aborted) {
+          rollbackOpening();
+          if (preparation.signal.aborted && options.restoreDraft) throw new MessageNotSentError();
+          return;
+        }
+        const currentId = id;
+        if (!hasAssistant) showAssistant();
+        accepted = true;
+        options.onAccepted?.();
+        stream = streamHandlers(assistantId);
+        controller = createChatStream(
+          {
+            messages: applyTurnInstructions(
+              history,
+              customInstructions,
+              turnDirective,
+              options.connectors,
+            ),
+            webSearch: true,
+            ...(incognito ? { ephemeral: true } : {}),
+            response_speed: speed,
+            sessionId: incognito ? undefined : currentId,
+            ragSessionId: incognito ? undefined : currentId,
+            projectId: incognito ? undefined : projectId,
+            assistantId: session?.assistantId || undefined,
+            providerId: model.id,
             mode,
-            kind: mode,
-            ...(projectId ? { projectId } : {}),
-            ...(options.fork && session?.id ? { branchedFrom: { sessionId: session.id } } : {}),
-            messages: patchMessages([...history, makeAssistant(assistantId)], assistantId, completionPatch),
-          };
-          queryClient.setQueryData(['conversation', userId, currentId], detail);
+            reasoning_effort: reasoning === 'auto' ? undefined : reasoning,
+            learningMode: mode === 'tutor' ? (learningMode ?? undefined) : undefined,
+            clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+          {
+            fetch: apiResponse,
+            clientTurn: {
+              assistantClientId: assistantId,
+              userClientId: lastUser && messageId(lastUser),
+              input: { text: lastUser ? textOf(lastUser) : '' },
+            },
+            ...stream.handlers,
+            onTurnBound: (turnId) => savePendingTurn(currentId, { turnId, assistantId }),
+          },
+        );
+        active.current = controller;
+        const result = await controller.result;
+        /* The settled result already carries the full text, including for an
+         error or a cancel; a queued frame must not paint over it. */
+        stream.paint.dispose();
+        if (!mounted.current || active.current !== controller) return;
+        if (!result.error?.retryable) savePendingTurn(currentId);
+        const completionPatch = resultPatch(result, t);
+        publish(assistantId, completionPatch);
+        setRetryNotice(null);
+        const adoptsRoute =
+          !incognito &&
+          (opening || !session?.id) &&
+          result.status === 'completed' &&
+          queuedRef.current.length === 0;
+        if (!incognito) {
+          if (adoptsRoute) {
+            const detail: SessionDetail = {
+              id: currentId,
+              title: openingTitle,
+              mode,
+              kind: mode,
+              ...(projectId ? { projectId } : {}),
+              ...(options.fork && session?.id ? { branchedFrom: { sessionId: session.id } } : {}),
+              messages: patchMessages(
+                [...history, makeAssistant(assistantId)],
+                assistantId,
+                completionPatch,
+              ),
+            };
+            queryClient.setQueryData(['conversation', userId, currentId], detail);
+          }
+          void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
+          void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
+          if (mode === 'tutor')
+            void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
         }
-        void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
-        void queryClient.invalidateQueries({ queryKey: ['conversation', userId, currentId] });
-        if (mode === 'tutor') void queryClient.invalidateQueries({ queryKey: ['learning', 'knowledge'] });
+        if (
+          opening &&
+          !incognito &&
+          !options.fork &&
+          result.status === 'completed' &&
+          openingTitle &&
+          lastUser
+        ) {
+          void refineTitle(
+            queryClient,
+            userId,
+            currentId,
+            model.id,
+            textOf(lastUser),
+            openingTitle,
+          );
+        }
+        if (adoptsRoute) {
+          void navigate(`/chat/${encodeURIComponent(currentId)}`, {
+            state: { adoptedFrom: conversationKey },
+          });
+        }
+      } catch (err) {
+        if (!mounted.current) return;
+        if (preparation.signal.aborted) {
+          if (!accepted) rollbackOpening();
+          if (options.restoreDraft && !accepted) throw new MessageNotSentError();
+          return;
+        }
+        stream?.paint.flush();
+        const failure = err instanceof Error ? err.message : String(err);
+        if (!accepted) {
+          rollbackOpening();
+          setError(failure);
+          if (options.restoreDraft) throw new MessageNotSentError(failure);
+        } else if (hasAssistant) publish(assistantId, { state: 'failed', failure });
+        else {
+          setError(failure);
+          if (options.restoreDraft) throw new MessageNotSentError(failure);
+        }
+      } finally {
+        stream?.paint.dispose();
+        busy.current = false;
+        if (preparing.current === preparation) preparing.current = null;
+        if (active.current === controller) active.current = null;
+        if (mounted.current) setRunning(false);
       }
-      if (opening && !incognito && !options.fork && result.status === 'completed' && openingTitle && lastUser) {
-        void refineTitle(queryClient, userId, currentId, model.id, textOf(lastUser), openingTitle);
-      }
-      if (adoptsRoute) {
-        void navigate(`/chat/${encodeURIComponent(currentId)}`, { state: { adoptedFrom: conversationKey } });
-      }
-    } catch (err) {
-      if (!mounted.current) return;
-      if (preparation.signal.aborted) {
-        if (!accepted) rollbackOpening();
-        if (options.restoreDraft && !accepted) throw new MessageNotSentError();
-        return;
-      }
-      stream?.paint.flush();
-      const failure = err instanceof Error ? err.message : String(err);
-      if (!accepted) {
-        rollbackOpening();
-        setError(failure);
-        if (options.restoreDraft) throw new MessageNotSentError(failure);
-      } else if (hasAssistant) publish(assistantId, { state: 'failed', failure });
-      else {
-        setError(failure);
-        if (options.restoreDraft) throw new MessageNotSentError(failure);
-      }
-    } finally {
-      stream?.paint.dispose();
-      busy.current = false;
-      if (preparing.current === preparation) preparing.current = null;
-      if (active.current === controller) active.current = null;
-      if (mounted.current) setRunning(false);
-    }
-  }, [customInstructions, directive, incognito, learningMode, mode, model, navigate, reasoning, speed, projectId, publish, queryClient, session?.assistantId, session?.id, session?.title, streamHandlers, t, userId, conversationKey, markFresh]);
+    },
+    [
+      customInstructions,
+      directive,
+      incognito,
+      learningMode,
+      mode,
+      model,
+      navigate,
+      reasoning,
+      speed,
+      projectId,
+      publish,
+      queryClient,
+      session?.assistantId,
+      session?.id,
+      session?.title,
+      streamHandlers,
+      t,
+      userId,
+      conversationKey,
+      markFresh,
+    ],
+  );
 
   // Group alternatives under the same user turn, including older records
   // that store the parent's database ID rather than its client ID.
@@ -631,7 +889,8 @@ export function useConversation({
         continue;
       }
       if (row.role !== 'assistant') continue;
-      const key = (row.parentId && (parentKeys.get(row.parentId) || row.parentId)) || lastUserKey || 'root';
+      const key =
+        (row.parentId && (parentKeys.get(row.parentId) || row.parentId)) || lastUserKey || 'root';
       const list = groups.get(key) ?? [];
       list.push(messageId(row));
       groups.set(key, list);
@@ -642,8 +901,10 @@ export function useConversation({
     const hidden = new Set<string>();
     for (const [key, ids] of variantGroups) {
       if (ids.length <= 1) continue;
-      const chosen = variantSelection[key] && ids.includes(variantSelection[key])
-        ? variantSelection[key] : ids[ids.length - 1]!;
+      const chosen =
+        variantSelection[key] && ids.includes(variantSelection[key])
+          ? variantSelection[key]
+          : ids[ids.length - 1]!;
       for (const id of ids) if (id !== chosen) hidden.add(id);
     }
     return hidden.size ? messages.filter((row) => !hidden.has(messageId(row))) : messages;
@@ -652,56 +913,90 @@ export function useConversation({
     const info = new Map<string, VariantInfo>();
     for (const [key, ids] of variantGroups) {
       if (ids.length <= 1) continue;
-      ids.forEach((id, index) => info.set(id, { index: index + 1, total: ids.length, parentKey: key }));
+      ids.forEach((id, index) =>
+        info.set(id, { index: index + 1, total: ids.length, parentKey: key }),
+      );
     }
     return info;
   }, [variantGroups]);
-  const switchVariant = useCallback((parentKey: string, direction: 1 | -1) => {
-    const ids = variantGroups.get(parentKey);
-    if (!ids?.length) return;
-    const current = variantSelection[parentKey] && ids.includes(variantSelection[parentKey])
-      ? variantSelection[parentKey] : ids[ids.length - 1]!;
-    const next = ids[(ids.indexOf(current) + direction + ids.length) % ids.length]!;
-    setVariantSelection((state) => ({ ...state, [parentKey]: next }));
-  }, [variantGroups, variantSelection]);
+  const switchVariant = useCallback(
+    (parentKey: string, direction: 1 | -1) => {
+      const ids = variantGroups.get(parentKey);
+      if (!ids?.length) return;
+      const current =
+        variantSelection[parentKey] && ids.includes(variantSelection[parentKey])
+          ? variantSelection[parentKey]
+          : ids[ids.length - 1]!;
+      const next = ids[(ids.indexOf(current) + direction + ids.length) % ids.length]!;
+      setVariantSelection((state) => ({ ...state, [parentKey]: next }));
+    },
+    [variantGroups, variantSelection],
+  );
 
-  const append = useCallback(async (message: AppendMessage, editing: boolean) => {
-    const at = message.parentId ? visibleMessages.findIndex((row) => messageId(row) === message.parentId) : -1;
-    const history = editing ? visibleMessages.slice(0, at + 1) : visibleMessages;
-    const text = message.content.flatMap((part) => part.type === 'text' ? [part.text] : []).join('\n');
-    const files = [
-      ...visibleMessages.flatMap((row) => row.attachments ?? []),
-      ...uploadedFiles.current.values(),
-    ];
-    const attached = (message.attachments ?? []).flatMap((attachment) => {
-      const file = files.find((stored) => (stored.fileId || stored.id) === attachment.id);
-      return file ? [file] : [];
-    });
-    if (!editing && attached.length) setProgress(new Map());
-    const connectors = editing ? [] : selectedConnectors;
-    const clearSelection = () => {
-      if (connectors.length) setSelectedConnectors((items) => items === connectors ? [] : items);
-    };
-    if (!editing && (busy.current || running)) {
-      /* Follow-ups while the model is streaming queue in order rather than
+  const append = useCallback(
+    async (message: AppendMessage, editing: boolean) => {
+      const at = message.parentId
+        ? visibleMessages.findIndex((row) => messageId(row) === message.parentId)
+        : -1;
+      const history = editing ? visibleMessages.slice(0, at + 1) : visibleMessages;
+      const text = message.content
+        .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+        .join('\n');
+      const files = [
+        ...visibleMessages.flatMap((row) => row.attachments ?? []),
+        ...uploadedFiles.current.values(),
+      ];
+      const attached = (message.attachments ?? []).flatMap((attachment) => {
+        const file = files.find((stored) => (stored.fileId || stored.id) === attachment.id);
+        return file ? [file] : [];
+      });
+      if (!editing && attached.length) setProgress(new Map());
+      const connectors = editing ? [] : selectedConnectors;
+      const clearSelection = () => {
+        if (connectors.length)
+          setSelectedConnectors((items) => (items === connectors ? [] : items));
+      };
+      if (!editing && (busy.current || running)) {
+        /* Follow-ups while the model is streaming queue in order rather than
          dropping the stream or each other: the head leaves once the live
          turn finishes. */
-      const item: QueuedPrompt = { id: crypto.randomUUID(), text, directive, attachments: attached, connectors };
-      queuedRef.current = [...queuedRef.current, item];
-      setQueued(queuedRef.current);
-      clearSelection();
-      return;
-    }
-    const id = crypto.randomUUID();
-    markFresh([id]);
-    await start([...history, { id, clientId: id, role: 'user', rawText: text, attachments: attached, createdAt: new Date().toISOString() }], {
-      fork: editing && Boolean(sessionId.current),
-      keepTranscript: !editing,
-      restoreDraft: true,
-      connectors,
-      onAccepted: clearSelection,
-    });
-  }, [visibleMessages, running, start, selectedConnectors, markFresh, directive]);
+        const item: QueuedPrompt = {
+          id: crypto.randomUUID(),
+          text,
+          directive,
+          attachments: attached,
+          connectors,
+        };
+        queuedRef.current = [...queuedRef.current, item];
+        setQueued(queuedRef.current);
+        clearSelection();
+        return;
+      }
+      const id = crypto.randomUUID();
+      markFresh([id]);
+      await start(
+        [
+          ...history,
+          {
+            id,
+            clientId: id,
+            role: 'user',
+            rawText: text,
+            attachments: attached,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        {
+          fork: editing && Boolean(sessionId.current),
+          keepTranscript: !editing,
+          restoreDraft: true,
+          connectors,
+          onAccepted: clearSelection,
+        },
+      );
+    },
+    [visibleMessages, running, start, selectedConnectors, markFresh, directive],
+  );
 
   const removeQueued = useCallback((id: string) => {
     queuedRef.current = queuedRef.current.filter((item) => item.id !== id);
@@ -733,80 +1028,132 @@ export function useConversation({
     setQueued(queuedRef.current);
     const id = crypto.randomUUID();
     markFresh([id]);
-    void start([...visibleMessages, { id, clientId: id, role: 'user', rawText: next.text, attachments: next.attachments, createdAt: new Date().toISOString() }], { connectors: next.connectors, directive: next.directive, keepTranscript: true });
+    void start(
+      [
+        ...visibleMessages,
+        {
+          id,
+          clientId: id,
+          role: 'user',
+          rawText: next.text,
+          attachments: next.attachments,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      { connectors: next.connectors, directive: next.directive, keepTranscript: true },
+    );
   }, [running, visibleMessages, start, markFresh]);
 
-  const reload = useCallback(async (parentId: string | null) => {
-    const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
-    if (index === -1) return;
-    const next = visibleMessages[index + 1];
-    // Only the last reply can be regenerated without changing the context
-    // of later messages. Historical regeneration explicitly opens a fork.
-    const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
-    const continueFailed = latestReply && (next.state === 'failed' || next.state === 'cancelled');
-    await start(visibleMessages.slice(0, index + 1), {
-      fork: !latestReply && Boolean(sessionId.current),
-      keepTranscript: latestReply,
-      selectVariantFor: latestReply ? messageId(visibleMessages[index]!) : undefined,
-      assistantId: continueFailed ? messageId(next) : undefined,
-      directive: next && isWritingReply(messageId(next)) ? t(writingInstruction)
-        : isWritingDirective(directive) ? null : directive,
-    });
-  }, [visibleMessages, start, directive, t]);
+  const reload = useCallback(
+    async (parentId: string | null) => {
+      const index = visibleMessages.findIndex((row) => messageId(row) === parentId);
+      if (index === -1) return;
+      const next = visibleMessages[index + 1];
+      // Only the last reply can be regenerated without changing the context
+      // of later messages. Historical regeneration explicitly opens a fork.
+      const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
+      const continueFailed = latestReply && (next.state === 'failed' || next.state === 'cancelled');
+      await start(visibleMessages.slice(0, index + 1), {
+        fork: !latestReply && Boolean(sessionId.current),
+        keepTranscript: latestReply,
+        selectVariantFor: latestReply ? messageId(visibleMessages[index]!) : undefined,
+        assistantId: continueFailed ? messageId(next) : undefined,
+        directive:
+          next && isWritingReply(messageId(next))
+            ? t(writingInstruction)
+            : isWritingDirective(directive)
+              ? null
+              : directive,
+      });
+    },
+    [visibleMessages, start, directive, t],
+  );
 
   /* Branch from a message forks the conversation at that row into a new
      session — the legacy client's branchFromMessage contract. Re-explain
      additionally sends the pedagogical follow-up as the branch's first turn;
      a plain branch lands on the new session so the user can continue freely. */
-  const branchAt = useCallback(async (targetId: string, opts: { reExplain?: boolean } = {}) => {
-    if (incognito || !sessionId.current || busy.current) return;
-    const index = visibleMessages.findIndex((row) => messageId(row) === targetId);
-    if (index === -1) return;
-    const history = visibleMessages.slice(0, index + 1);
-    const branchPoint = messageId(history.at(-1)!);
-    if (opts.reExplain) {
-      const prompt: StoredMessage = {
-        id: crypto.randomUUID(), clientId: crypto.randomUUID(), role: 'user',
-        rawText: REEXPLAIN_PROMPT, createdAt: new Date().toISOString(),
-      };
-      await start([...history, prompt], { fork: true, branchClientId: branchPoint });
-      return;
-    }
-    const last = history.at(-1)!;
-    const newId = crypto.randomUUID();
-    const title = `${session?.title || openingSubject(textOf(last)) ||
-      last.attachments?.[0]?.name || t({ en: 'Untitled conversation', zh: '未命名对话' })} (branch)`;
-    const saved = await api<{ id: string }>('/api/v2/sessions', {
-      method: 'POST',
-      body: JSON.stringify({
-        id: newId, title, mode, kind: mode, phase: 'chat', projectId,
-        branchedFrom: { sessionId: sessionId.current, clientId: branchPoint },
-        messages: forkMessageRows(history),
-      }),
-    });
-    void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
-    void navigate(`/chat/${encodeURIComponent(saved.id)}`);
-  }, [incognito, visibleMessages, start, session?.title, mode, projectId, queryClient, userId, navigate, t]);
+  const branchAt = useCallback(
+    async (targetId: string, opts: { reExplain?: boolean } = {}) => {
+      if (incognito || !sessionId.current || busy.current) return;
+      const index = visibleMessages.findIndex((row) => messageId(row) === targetId);
+      if (index === -1) return;
+      const history = visibleMessages.slice(0, index + 1);
+      const branchPoint = messageId(history.at(-1)!);
+      if (opts.reExplain) {
+        const prompt: StoredMessage = {
+          id: crypto.randomUUID(),
+          clientId: crypto.randomUUID(),
+          role: 'user',
+          rawText: REEXPLAIN_PROMPT,
+          createdAt: new Date().toISOString(),
+        };
+        await start([...history, prompt], { fork: true, branchClientId: branchPoint });
+        return;
+      }
+      const last = history.at(-1)!;
+      const newId = crypto.randomUUID();
+      const title = `${
+        session?.title ||
+        openingSubject(textOf(last)) ||
+        last.attachments?.[0]?.name ||
+        t({ en: 'Untitled conversation', zh: '未命名对话' })
+      } (branch)`;
+      const saved = await api<{ id: string }>('/api/v2/sessions', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: newId,
+          title,
+          mode,
+          kind: mode,
+          phase: 'chat',
+          projectId,
+          branchedFrom: { sessionId: sessionId.current, clientId: branchPoint },
+          messages: forkMessageRows(history),
+        }),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['sessions', userId] });
+      void navigate(`/chat/${encodeURIComponent(saved.id)}`);
+    },
+    [
+      incognito,
+      visibleMessages,
+      start,
+      session?.title,
+      mode,
+      projectId,
+      queryClient,
+      userId,
+      navigate,
+      t,
+    ],
+  );
 
   /* Delete removes the row locally first, then mirrors it on the server. A
      failed call restores the snapshot so a reload cannot resurrect it. */
-  const deleteMessage = useCallback(async (targetId: string) => {
-    const previous = messagesRef.current;
-    const row = previous.find((message) => messageId(message) === targetId);
-    if (!row) return;
-    const next = previous.filter((message) => messageId(message) !== targetId);
-    messagesRef.current = next;
-    setMessages(next);
-    const sid = sessionId.current;
-    if (incognito || !sid) return;
-    try {
-      await api(`/api/v2/messages/${encodeURIComponent(messageId(row))}?sessionId=${encodeURIComponent(sid)}`, { method: 'DELETE' });
-    } catch (err) {
-      messagesRef.current = previous;
-      setMessages(previous);
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, [incognito]);
+  const deleteMessage = useCallback(
+    async (targetId: string) => {
+      const previous = messagesRef.current;
+      const row = previous.find((message) => messageId(message) === targetId);
+      if (!row) return;
+      const next = previous.filter((message) => messageId(message) !== targetId);
+      messagesRef.current = next;
+      setMessages(next);
+      const sid = sessionId.current;
+      if (incognito || !sid) return;
+      try {
+        await api(
+          `/api/v2/messages/${encodeURIComponent(messageId(row))}?sessionId=${encodeURIComponent(sid)}`,
+          { method: 'DELETE' },
+        );
+      } catch (err) {
+        messagesRef.current = previous;
+        setMessages(previous);
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [incognito],
+  );
 
   const cancel = useCallback(async () => {
     if (active.current) active.current.stop();
@@ -840,24 +1187,36 @@ export function useConversation({
     adapters: { attachments },
   });
 
-  const saveFeedback = useCallback(async (id: string, rating: 'up' | 'down' | 'none') => {
-    const conversationId = sessionId.current;
-    if (!conversationId || incognito) throw new Error('No saved conversation');
-    await api(`/api/v2/messages/${encodeURIComponent(id)}/feedback?sessionId=${encodeURIComponent(conversationId)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ rating }),
-    });
-    const change = { feedback: rating === 'none' ? null : rating };
-    setMessages((rows) => patchMessages(rows, id, change));
-    queryClient.setQueryData<SessionDetail>(conversationQuery(userId, conversationId).queryKey,
-      (detail) => detail && { ...detail, messages: patchMessages(detail.messages, id, change) });
-  }, [incognito, queryClient, userId]);
+  const saveFeedback = useCallback(
+    async (id: string, rating: 'up' | 'down' | 'none') => {
+      const conversationId = sessionId.current;
+      if (!conversationId || incognito) throw new Error('No saved conversation');
+      await api(
+        `/api/v2/messages/${encodeURIComponent(id)}/feedback?sessionId=${encodeURIComponent(conversationId)}`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ rating }),
+        },
+      );
+      const change = { feedback: rating === 'none' ? null : rating };
+      setMessages((rows) => patchMessages(rows, id, change));
+      queryClient.setQueryData<SessionDetail>(
+        conversationQuery(userId, conversationId).queryKey,
+        (detail) => detail && { ...detail, messages: patchMessages(detail.messages, id, change) },
+      );
+    },
+    [incognito, queryClient, userId],
+  );
 
   async function addLibraryFile(file: StoredAttachment) {
     const id = file.fileId || file.id;
     if (incognito) return false;
     const composer = runtime.thread.composer.getState();
-    if (composer.attachments.some((item) => item.id === id) || composer.submission?.attachments.some((item) => item.id === id)) return true;
+    if (
+      composer.attachments.some((item) => item.id === id) ||
+      composer.submission?.attachments.some((item) => item.id === id)
+    )
+      return true;
     uploadedFiles.current.set(id, file);
     try {
       await runtime.thread.composer.addAttachment(toAttachment(file));
@@ -870,10 +1229,34 @@ export function useConversation({
 
   return {
     uploads: { progress, files: uploadedFiles.current },
-    runtime, visibleMessages, running, mode, learningMode, setLearningMode, error, addLibraryFile, queued, removeQueued, clearQueued, mergeConnectors,
-    messages, hasEarlier: Boolean(cursor), loadAllEarlier, activeSessionId, freshIds,
-    retryNotice, approvalWaiting, speedFallback, offline, variantInfo, switchVariant, selectedConnectors, toggleConnector,
-    branchAt, deleteMessage, saveFeedback,
+    runtime,
+    visibleMessages,
+    running,
+    mode,
+    learningMode,
+    setLearningMode,
+    error,
+    addLibraryFile,
+    queued,
+    removeQueued,
+    clearQueued,
+    mergeConnectors,
+    messages,
+    hasEarlier: Boolean(cursor),
+    loadAllEarlier,
+    activeSessionId,
+    freshIds,
+    retryNotice,
+    approvalWaiting,
+    speedFallback,
+    offline,
+    variantInfo,
+    switchVariant,
+    selectedConnectors,
+    toggleConnector,
+    branchAt,
+    deleteMessage,
+    saveFeedback,
   };
 }
 
@@ -881,14 +1264,22 @@ export function useConversation({
    settings surface persists the choice under `socrates-tone`; these texts
    are the consumer. "default" adds nothing so the server voice stands. */
 const TONE_VOICE: Record<string, string> = {
-  friendly: 'Speak warmly and approachably, like a knowledgeable friend. Use plain language and analogies where they help; never condescend.',
-  efficient: 'Be direct and efficient: answer the question at hand with minimal preamble and no filler.',
-  professional: 'Write in a formal, precise register with exact terminology. Separate verified facts from inference and state material uncertainty.',
-  candid: 'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
+  friendly:
+    'Speak warmly and approachably, like a knowledgeable friend. Use plain language and analogies where they help; never condescend.',
+  efficient:
+    'Be direct and efficient: answer the question at hand with minimal preamble and no filler.',
+  professional:
+    'Write in a formal, precise register with exact terminology. Separate verified facts from inference and state material uncertainty.',
+  candid:
+    'Be candid and straightforward with no flattery or unnecessary pleasantries. Say plainly when the user is wrong or the answer is unknown.',
 };
 
-function applyTurnInstructions(history: StoredMessage[], instructions?: string | null,
-  modeDirective?: string | null, connectors?: readonly ComposeConnector[]) {
+function applyTurnInstructions(
+  history: StoredMessage[],
+  instructions?: string | null,
+  modeDirective?: string | null,
+  connectors?: readonly ComposeConnector[],
+) {
   const messages = buildProviderHistory(history);
   let language: string | null = null;
   let tone: string | null = null;
@@ -896,11 +1287,11 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
     language = localStorage.getItem('socrates-reply-language');
     tone = localStorage.getItem('socrates-tone');
   } catch {
-    // An unavailable preference defaults to following the user's input.
+    // empty-catch: intentional — an unavailable preference defaults to following the user's input.
   }
   const directives = [
-    instructions?.trim(),
     modeDirective?.trim() || undefined,
+    instructions?.trim(),
     connectors?.length
       ? `Use my connected app context when relevant to this request: ${connectors.map(({ name }) => name).join(', ')}.`
       : undefined,
@@ -908,6 +1299,9 @@ function applyTurnInstructions(history: StoredMessage[], instructions?: string |
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
   return directives.length
-    ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }, ...messages.slice(-99)]
+    ? [
+        { role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` },
+        ...messages.slice(-99),
+      ]
     : messages;
 }

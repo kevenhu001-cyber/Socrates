@@ -4,12 +4,9 @@ import { strToU8, zipSync } from 'fflate';
 /* Minimal OOXML fixtures: just the parts the preview parsers read, so the
    engines are exercised against real zip/XML bytes in a real browser. */
 
-const DOCX_MIME =
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const XLSX_MIME =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const PPTX_MIME =
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 
 function docxBytes(): Uint8Array {
   return zipSync({
@@ -80,9 +77,30 @@ function pptxBytes(): Uint8Array {
 }
 
 const FILES = [
-  { id: 'docx-1', name: 'report.docx', mimeType: DOCX_MIME, contentType: DOCX_MIME, bytes: docxBytes, marker: 'Office preview works' },
-  { id: 'xlsx-1', name: 'budget.xlsx', mimeType: XLSX_MIME, contentType: XLSX_MIME, bytes: xlsxBytes, marker: 'Alpha' },
-  { id: 'pptx-1', name: 'deck.pptx', mimeType: PPTX_MIME, contentType: PPTX_MIME, bytes: pptxBytes, marker: 'Hello slides' },
+  {
+    id: 'docx-1',
+    name: 'report.docx',
+    mimeType: DOCX_MIME,
+    contentType: DOCX_MIME,
+    bytes: docxBytes,
+    marker: 'Office preview works',
+  },
+  {
+    id: 'xlsx-1',
+    name: 'budget.xlsx',
+    mimeType: XLSX_MIME,
+    contentType: XLSX_MIME,
+    bytes: xlsxBytes,
+    marker: 'Alpha',
+  },
+  {
+    id: 'pptx-1',
+    name: 'deck.pptx',
+    mimeType: PPTX_MIME,
+    contentType: PPTX_MIME,
+    bytes: pptxBytes,
+    marker: 'Hello slides',
+  },
 ] as const;
 
 async function fixture(page: Page) {
@@ -103,9 +121,21 @@ async function fixture(page: Page) {
     }
     switch (url.pathname) {
       case '/api/v2/auth/me':
-        return route.fulfill({ json: { user: { id: 'fixture-user', email: 'student@example.test', displayName: 'Student', preferences: {} } } });
+        return route.fulfill({
+          json: {
+            user: {
+              id: 'fixture-user',
+              email: 'student@example.test',
+              displayName: 'Student',
+              preferences: {},
+            },
+          },
+        });
       case '/api/v2/auth/csrf-token':
-        return route.fulfill({ json: { ok: true }, headers: { 'set-cookie': 'csrf=fixture-token; Path=/; SameSite=Lax' } });
+        return route.fulfill({
+          json: { ok: true },
+          headers: { 'set-cookie': 'csrf=fixture-token; Path=/; SameSite=Lax' },
+        });
       case '/api/v2/config':
         return route.fulfill({ json: { hasBeagleKey: true } });
       case '/api/v2/sessions':

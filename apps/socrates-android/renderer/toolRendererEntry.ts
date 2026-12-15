@@ -1,10 +1,10 @@
-import { mountVisualization } from '../../../frontend/src/render/visualization.ts';
-import { asVisualizationSpec } from '../../../frontend/src/render/visualizationSpec.ts';
-import { ensureKatex, ensureMermaid } from '../../../frontend/src/vendor/lazy.ts';
-import { MATH_LABEL_TRIGGER } from '../../../frontend/src/render/latex.ts';
-import { renderMathLabelHtml } from '../../../frontend/src/render/inlineMath.ts';
-import { visualizationSandboxMath } from '../../../frontend/src/render/visualizationSandboxMath.ts';
-import { installVisualizationMath } from '../../../frontend/src/render/visualizationMath.ts';
+import { mountVisualization } from './web/src/render/visualization.ts';
+import { asVisualizationSpec } from './web/src/render/visualizationSpec.ts';
+import { ensureKatex, ensureMermaid } from './web/src/vendor/lazy.ts';
+import { MATH_LABEL_TRIGGER } from './web/src/render/latex.ts';
+import { renderMathLabelHtml } from './web/src/render/inlineMath.ts';
+import { visualizationSandboxMath } from './web/src/render/visualizationSandboxMath.ts';
+import { installVisualizationMath } from './web/src/render/visualizationMath.ts';
 import { sampleFunction } from '../../../packages/core/src/visualizationMath.js';
 import { normalizeFunctionExpression } from '../../../packages/core/src/visualizationNormalize.js';
 

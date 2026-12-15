@@ -176,6 +176,14 @@ export function permitsCompatibilityFallback(body: string, reason: string): bool
     )
   )
     return false;
+  if (reason === 'provider-400-with-tool-choice') {
+    return (
+      /tool[_ -]?choice/i.test(body) &&
+      /unsupported|not supported|unknown|unrecognized|unexpected|not allowed|not permitted|extra (?:input|field)|reject|only supports?/i.test(
+        body,
+      )
+    );
+  }
   const field =
     reason === 'provider-400-without-priority'
       ? 'service_tier|priority'

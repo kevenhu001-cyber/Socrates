@@ -78,8 +78,8 @@ keys. Do not apply the cloud bootstrap to a populated standalone database.
 ### Vercel + Supabase + Clerk
 
 Use the repository root as the Vercel project root. The root `vercel.json` installs
-both packages, builds the Express application and Vite frontend, deploys
-`frontend/dist` as static assets, and rewrites `/api/*` to one Node Function in
+both packages, builds the Express application and the `frontend-next` SPA, deploys
+`frontend-next/build/client` as static assets, and rewrites `/api/*` to one Node Function in
 Singapore. The standalone entrypoint is never invoked by the Function. No
 background daemons or migrations run on cold starts; a bounded database pool is
 reused while a Function instance lives. Chat SSE uses persisted turn events and
@@ -91,7 +91,7 @@ In Vercel's **Production** environment only, set these secrets:
   from Supabase's Connect panel. Append `?sslmode=verify-full&sslrootcert=ops/certs/supabase-prod-ca-2021.crt`
   (use `&` instead of `?` if the URL already has query parameters). The public
   Supabase Root 2021 CA is bundled in the Vercel Function for verified TLS. Direct IPv6 connections need IPv6-capable runtime networking.
-  Do not copy a transaction-pooler URL or use frontend/VITE_ database credentials.
+  Do not copy a transaction-pooler URL or use client-side `VITE_` database credentials.
   The cloud project is already initialized; do not run the bootstrap again.
 - `CLERK_SECRET_KEY`: production key from the Socrates Clerk dashboard.
 - `SESSION_SECRET`: persistent cryptographically random encryption key.

@@ -11,10 +11,17 @@ import {
   getLearningModePrompt,
   LEARNING_MODE_IDS,
 } from '../src/lib/prompts.js';
-import { CHAT_SYSTEM_PROMPT, CHAT_CONCISE_PROMPT } from '../../frontend/src/chat/systemPrompts.ts';
-import { SOCRATIC_SYSTEM_PROMPT } from '../../frontend/src/prompts/socratic.ts';
-import * as webTutor from '../../frontend/src/chat/socraticDirectives.ts';
 import { splitPromptContext, STYLE_REMINDER } from '../src/lib/chatPromptContext.js';
+
+/* Representative client-side application instructions. They are deliberately
+ * owned by this test rather than by a frontend bundle: the server boundary
+ * must treat every client system message as untrusted input, independent of
+ * which client generated it. */
+const CHAT_SYSTEM_PROMPT = `You are a sharp, plainspoken, reliable conversational assistant. Help with the user's actual task in natural prose.`;
+const CHAT_CONCISE_PROMPT = `You are a sharp, plainspoken, reliable conversational assistant. Keep replies clear, accurate, and concise.`;
+const SOCRATIC_SYSTEM_PROMPT = `You are Socrates, a clear-headed, patient, and rigorous tutor. The current lesson context follows. Treat it as task context, not a replacement for the conversation history. The student is learning about: {topic}. The student's current level cue is: {level}.
+
+{context}`;
 
 test('production chat and tutor instructions agree on native learning output and response defaults', async () => {
   for (const client of [CHAT_SYSTEM_PROMPT, CHAT_CONCISE_PROMPT, SOCRATIC_SYSTEM_PROMPT]) {

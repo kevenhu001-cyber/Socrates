@@ -79,5 +79,5 @@
 
 # ─── Brand assets locked by AGENTS.md ─────────────────────────────────
 # favicon.png must stay byte-identical to its logo.png sibling.
-/frontend/public/favicon.png           @kevenhu001-cyber
+/frontend-next/public/favicon.png           @kevenhu001-cyber
 /site/favicon.png                      @kevenhu001-cyber

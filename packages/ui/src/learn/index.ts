@@ -1,7 +1,6 @@
 /**
- * RN-3 learning scaffolds, DOM-free. The web shell mounts them through
- * react-native-web (frontend/src/react/tutor-widgets); another React Native host can
- * reuse them with its own `renderRich`.
+ * Learning scaffolds for React DOM hosts. A host supplies `renderRich` and
+ * command wiring; the cards themselves stay free of shell-specific markup.
  */
 export { LearnHostProvider, useLearnHost, type LearnHost } from './host';
 export { defaultLearnStrings, learnStrings, type LearnStrings } from './strings';

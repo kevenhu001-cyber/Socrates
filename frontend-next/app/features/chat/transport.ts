@@ -44,7 +44,7 @@ import {
   retryReason,
   type ChatStreamErrorDetails,
   type ChatTransportErrorInit,
-} from './transportErrors.ts';
+} from '@socrates/core/chatTransportErrors';
 import { createInlineThinkScanner, type InlineThinkScanner } from './thinkScanner.ts';
 
 export { ChatTransportError };
@@ -486,9 +486,10 @@ async function executeAttempts(context: StreamContext): Promise<ChatStreamResult
        delay doubles per attempt, also capped. */
     const serverDelay = outcome.error.retryAfterMs;
     const backoff = Math.min(context.config.retryDelayMs * 2 ** (attempt - 1), 30_000);
-    const delayMs = serverDelay != null && Number.isFinite(serverDelay) && serverDelay >= 0
-      ? Math.min(serverDelay, 60_000)
-      : backoff;
+    const delayMs =
+      serverDelay != null && Number.isFinite(serverDelay) && serverDelay >= 0
+        ? Math.min(serverDelay, 60_000)
+        : backoff;
     safeCall(context.options.onRetry, {
       attempt,
       maxAttempts,
@@ -774,10 +775,7 @@ function cancelledOutcome(state: StreamState, context: StreamContext): AttemptOu
   return { kind: 'cancelled', result, state };
 }
 
-function failureOutcome(
-  state: StreamState,
-  error: ChatTransportError,
-): AttemptOutcome {
+function failureOutcome(state: StreamState, error: ChatTransportError): AttemptOutcome {
   return { kind: 'failure', error, state };
 }
 
@@ -1068,7 +1066,7 @@ function applySnapshotToolCalls(state: StreamState, calls: unknown[]): void {
     if (id && state.seenToolResultIds.has(id)) continue;
     if (id) state.seenToolResultIds.add(id);
 
-    const result = { ...call, ok: !call.isError };
+    const result = { ...call, ok: !call.isError && isSuccessfulToolResult(call) };
     state.semanticActivity = true;
     if (result.ok) {
       state.hasToolOutput = true;
@@ -1160,6 +1158,13 @@ function terminalResult(state: StreamState, turnId: string): ChatStreamResult {
     );
   }
   if (state.streamError) return failureResult(state, turnId, state.streamError);
+  if (!hasAnswer(state)) {
+    return failureResult(
+      state,
+      turnId,
+      new ChatTransportError('The model did not return a visible answer.', { code: 'NO_ANSWER' }),
+    );
+  }
   return resultFromState(state, 'completed', null, turnId);
 }
 
@@ -1341,10 +1346,15 @@ function processCallbackEvent(
       if (base === undefined || payload.offset !== base.length) return;
       payload.arguments = base + payload.argumentsDelta;
     }
-    if (payload.final || typeof payload.arguments !== 'string' || payload.arguments.length > 256_000) {
+    if (
+      payload.final ||
+      typeof payload.arguments !== 'string' ||
+      payload.arguments.length > 256_000
+    ) {
       state.argumentBases.delete(id);
     } else {
-      if (!state.argumentBases.has(id) && state.argumentBases.size >= 16) state.argumentBases.clear();
+      if (!state.argumentBases.has(id) && state.argumentBases.size >= 16)
+        state.argumentBases.clear();
       state.argumentBases.set(id, payload.arguments);
     }
   }
@@ -1474,7 +1484,10 @@ function applyDurableToolUse(state: StreamState, data: Record<string, unknown>):
     const id = typeof call.id === 'string' ? call.id : '';
     if (id && state.seenToolUseIds.has(id)) continue;
     if (id) state.seenToolUseIds.add(id);
-    const entry = { textOffset: state.replayFromStart ? state.replayContentLength : state.full.length, ...call };
+    const entry = {
+      textOffset: state.replayFromStart ? state.replayContentLength : state.full.length,
+      ...call,
+    };
     upsertToolCall(state, entry);
     unseen.push(entry);
   }
@@ -1588,7 +1601,12 @@ function recordTruncatedStreamError(state: StreamState, payload: string): void {
 }
 
 function hasAnswer(state: StreamState): boolean {
-  return state.full.trim().length > 0 || state.html !== null || state.hasVisibleArtifact;
+  return Boolean(
+    state.full.replace(/[\u200B\u2060\uFEFF]/g, '').trim() ||
+    state.html?.trim() ||
+    state.hasVisibleArtifact ||
+    state.turnRuntime?.uiSurfaces?.some((surface) => surface.phase === 'committed'),
+  );
 }
 
 /* ──────────────────────────────────────────────────────────────────────────

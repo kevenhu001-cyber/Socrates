@@ -33,5 +33,7 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .scActionMenu.scActionMenu { --sc-action-menu-row: var(--sc-control-touch); }
+  .scActionMenu.scActionMenu {
+    --sc-action-menu-row: var(--sc-control-touch);
+  }
 }

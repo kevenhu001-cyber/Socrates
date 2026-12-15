@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
@@ -17,31 +17,6 @@ const localApiStub = () =>
     localAuthBypass: LOCAL_AUTH_BYPASS,
     forceAuthBypass: process.env.FORCE_LOCAL_AUTH_BYPASS === '1',
   });
-
-/* The production vhost and external bookmarks expect brand assets at the
-   origin root (/favicon.png, /logo.png, /provider-marks/*), which is where
-   the legacy build put them. Copy the canonical files from frontend/public
-   (the logo owner) into build/client at bundle time so the two trees can
-   never drift into separate copies. */
-function brandAssets(): Plugin {
-  return {
-    name: 'socrates-brand-assets',
-    closeBundle() {
-      const sourceRoot = resolve(import.meta.dirname, '../frontend/public');
-      const destRoot = resolve(import.meta.dirname, 'build/client');
-      mkdirSync(destRoot, { recursive: true });
-      for (const file of ['favicon.png', 'logo.png', 'logo-256.png', 'logo-tray.png']) {
-        const source = resolve(sourceRoot, file);
-        if (existsSync(source)) copyFileSync(source, resolve(destRoot, file));
-      }
-      const marksSource = resolve(sourceRoot, 'provider-marks');
-      if (existsSync(marksSource)) {
-        mkdirSync(resolve(destRoot, 'provider-marks'), { recursive: true });
-        cpSync(marksSource, resolve(destRoot, 'provider-marks'), { recursive: true });
-      }
-    },
-  };
-}
 
 /* maplibre ships one stylesheet for every control it supports. This app only
    instantiates zoom controls, so drop the icon-heavy rules for controls that
@@ -61,8 +36,8 @@ function trimMaplibreCss(): Plugin {
       if (!id.endsWith('node_modules/maplibre-gl/dist/maplibre-gl.css')) return null;
       const root = postcss.parse(code);
       root.walkRules((rule) => {
-        const kept = rule.selectors.filter((selector) =>
-          !unusedControls.some((control) => selector.includes(control)),
+        const kept = rule.selectors.filter(
+          (selector) => !unusedControls.some((control) => selector.includes(control)),
         );
         if (kept.length === 0) rule.remove();
         else if (kept.length !== rule.selectors.length) rule.selectors = kept;
@@ -110,7 +85,8 @@ function katexCdnFonts(): Plugin {
     closeBundle() {
       mkdirSync(destination, { recursive: true });
       for (const file of readdirSync(source)) {
-        if (file.endsWith('.woff2')) copyFileSync(resolve(source, file), resolve(destination, file));
+        if (file.endsWith('.woff2'))
+          copyFileSync(resolve(source, file), resolve(destination, file));
       }
     },
   };
@@ -130,7 +106,8 @@ function pdfRuntimeAssets(): Plugin {
      correct MIME type even on a stock nginx, and embedding the pdfjs version
      keeps the URL immutable-cache safe: upgrades change the URL, so no CDN or
      browser cache can ever pin a stale worker. */
-  const workerVersion = JSON.parse(readFileSync(resolve(source, 'package.json'), 'utf8')).version as string;
+  const workerVersion = JSON.parse(readFileSync(resolve(source, 'package.json'), 'utf8'))
+    .version as string;
   const workerName = `pdf.worker.${workerVersion}.js`;
   return {
     name: 'socrates-pdf-runtime-assets',
@@ -142,12 +119,20 @@ function pdfRuntimeAssets(): Plugin {
           res.end(readFileSync(resolve(source, 'build/pdf.worker.min.mjs')));
           return;
         }
-        const file = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.\w+)$/.exec(pathname);
+        const file = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.\w+)$/.exec(
+          pathname,
+        );
         if (!file) return next();
         try {
           const body = readFileSync(resolve(source, file[1], file[2]));
-          res.setHeader('Content-Type', file[2].endsWith('.wasm') ? 'application/wasm'
-            : file[2].endsWith('.js') || file[2].endsWith('.mjs') ? 'text/javascript' : 'application/octet-stream');
+          res.setHeader(
+            'Content-Type',
+            file[2].endsWith('.wasm')
+              ? 'application/wasm'
+              : file[2].endsWith('.js') || file[2].endsWith('.mjs')
+                ? 'text/javascript'
+                : 'application/octet-stream',
+          );
           res.end(body);
         } catch {
           res.statusCode = 404;
@@ -171,7 +156,8 @@ function pdfRuntimeAssets(): Plugin {
  * when rendered. Unused re-exports must not preload the icon catalogue
  * through Button on the prerendered shell. */
 function treeShakeSdkIcons(): Plugin {
-  const sdkPureModule = /\/node_modules\/@openai\/apps-sdk-ui\/dist\/es\/components\/(?:Icon\/(?:index|svg\/[^/]+)|Button\/CopyButton)\.js$/;
+  const sdkPureModule =
+    /\/node_modules\/@openai\/apps-sdk-ui\/dist\/es\/components\/(?:Icon\/(?:index|svg\/[^/]+)|Button\/CopyButton)\.js$/;
   return {
     name: 'socrates-sdk-icon-tree-shaking',
     transform(code, id) {
@@ -181,11 +167,26 @@ function treeShakeSdkIcons(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), treeShakeSdkIcons(), brandAssets(), katexCdnFonts(), pdfRuntimeAssets()],
+  plugins: [
+    localApiStub(),
+    tailwindcss(),
+    reactRouter(),
+    trimMaplibreCss(),
+    treeShakeSdkIcons(),
+    katexCdnFonts(),
+    pdfRuntimeAssets(),
+  ],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
-    // The pure OpenUI function catalog is shared with the legacy client.
-    dedupe: ['react', 'react-dom', '@openuidev/react-lang', '@openuidev/lang-core', 'zod', 'maplibre-gl'],
+    // Keep renderer/runtime package copies unified across the route graph.
+    dedupe: [
+      'react',
+      'react-dom',
+      '@openuidev/react-lang',
+      '@openuidev/lang-core',
+      'zod',
+      'maplibre-gl',
+    ],
     alias: { '@socrates/core': resolve(import.meta.dirname, '../packages/core/src') },
   },
   server: {
@@ -218,7 +219,8 @@ export default defineConfig({
             id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
             id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
             id.includes('node_modules/react-merge-refs/')
-          ) return 'shared-motion-utils';
+          )
+            return 'shared-motion-utils';
           return undefined;
         },
       },

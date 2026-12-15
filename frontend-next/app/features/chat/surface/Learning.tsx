@@ -1,17 +1,37 @@
 import { Box, Button, Group, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useContext, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useContext,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
-import { learningUiIssues, normalizeLearningUiNode, type LearningUiNode } from '@socrates/core/learningUi';
+import {
+  learningUiIssues,
+  normalizeLearningUiNode,
+  type LearningUiNode,
+} from '@socrates/core/learningUi';
 import type { ScaffoldBlock } from '@socrates/core/learn';
 import {
-  derivationStepSource, formatAnswerKey, gradeQuiz, hintLevels, initialQuizState, learnStrings,
-  parseAnswerKey, quizOptionMark, quizReducer, splitDerivationSteps,
+  derivationStepSource,
+  formatAnswerKey,
+  gradeQuiz,
+  hintLevels,
+  initialQuizState,
+  learnStrings,
+  parseAnswerKey,
+  quizOptionMark,
+  quizReducer,
+  splitDerivationSteps,
 } from '@socrates/core/learn';
 import { useLanguage, usePreferences } from '../../../lib/language';
 import { apiLegacy } from '../../../lib/api';
 import { SessionIdContext, TranscriptReadOnlyContext } from '../sessionContext';
-import { RichText } from '../Markdown';
+import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 import { ReloadIcon } from '../../../ui/icons';
 
@@ -30,16 +50,30 @@ function useStrings() {
   return useMemo(() => learnStrings(language === 'zh' ? 'zh' : 'en'), [language]);
 }
 
-function Frame({ kind, label, title, children }: {
-  kind: string; label: string; title?: string; children: ReactNode;
+function Frame({
+  kind,
+  label,
+  title,
+  children,
+}: {
+  kind: string;
+  label: string;
+  title?: string;
+  children: ReactNode;
 }) {
-  return <Box className={styles.surfaceLearn} data-learn-kind={kind}>
-    <Group gap={8} wrap="nowrap" className={styles.surfaceLearnHead}>
-      <span className={styles.surfaceLearnKind}>{label}</span>
-      {title && <Text className={styles.surfaceLearnTitle}><RichText inline text={title} /></Text>}
-    </Group>
-    {children}
-  </Box>;
+  return (
+    <Box className={styles.surfaceLearn} data-learn-kind={kind}>
+      <Group gap={8} wrap="nowrap" className={styles.surfaceLearnHead}>
+        <span className={styles.surfaceLearnKind}>{label}</span>
+        {title && (
+          <Text className={styles.surfaceLearnTitle}>
+            <RichText inline text={title} />
+          </Text>
+        )}
+      </Group>
+      {children}
+    </Box>
+  );
 }
 
 function Quiz({ card }: { card: LearningUiNode }) {
@@ -59,10 +93,12 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const saveIncorrectAnswer = async (answer: readonly string[]) => {
     if (savedMistakeId.current || recordState === 'saving') return;
     setRecordState('saving');
-    const userAnswer = answer.map((letter) => {
-      const option = options.find((item) => item.letter === letter);
-      return option ? `${letter}. ${option.text}` : letter;
-    }).join('\n');
+    const userAnswer = answer
+      .map((letter) => {
+        const option = options.find((item) => item.letter === letter);
+        return option ? `${letter}. ${option.text}` : letter;
+      })
+      .join('\n');
     try {
       const saved = await apiLegacy<{ id: string }>('/api/mistakes', {
         method: 'POST',
@@ -107,77 +143,147 @@ function Quiz({ card }: { card: LearningUiNode }) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const typed = event.key.toLowerCase();
     const index = /^[1-9]$/.test(typed) ? Number(typed) - 1 : -1;
-    const option = index >= 0 ? options[index]
-      : options.find((item) => item.letter.toLowerCase() === typed);
+    const option =
+      index >= 0 ? options[index] : options.find((item) => item.letter.toLowerCase() === typed);
     if (!option) return;
     event.preventDefault();
     pick(option.letter);
     const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button[data-letter]');
     for (const button of buttons) {
-      if (button.dataset.letter === option.letter) { button.focus(); break; }
+      if (button.dataset.letter === option.letter) {
+        button.focus();
+        break;
+      }
     }
   };
   function tSaveLabel(kind: 'saving' | 'saved' | 'failed' | 'retry') {
-    return ({
+    return {
       saving: t({ en: 'Saving to Mistake Book…', zh: '正在保存到错题本…' }),
       saved: t({ en: 'Saved to Mistake Book', zh: '已保存到错题本' }),
       failed: t({ en: 'Could not save this answer.', zh: '未能保存这次答题。' }),
       retry: t({ en: 'Retry', zh: '重试' }),
-    })[kind];
+    }[kind];
   }
-  return <Frame kind="quiz" label={strings.label.quiz}>
-    {card.q && <div className={styles.surfaceLearnBody}><RichText text={card.q} /></div>}
-    {multi && <Text size="xs" c="dimmed">{strings.quizMulti}</Text>}
-    <div className={styles.surfaceLearnOptions} role="group"
-      aria-label={t({ en: 'Answer choices', zh: '选项' })} onKeyDown={pickByKey}>
-      {options.map((option) => {
-        const mark = quizOptionMark(option.letter, state, key);
-        return <button key={option.letter} type="button" className={styles.surfaceLearnOption}
-          data-mark={mark} data-letter={option.letter}
-          aria-pressed={state.selected.includes(option.letter)}
-          aria-keyshortcuts={option.letter}
-          onClick={() => pick(option.letter)}>
-          <span className={styles.surfaceLearnLetter}>{option.letter}</span>
-          <span className={styles.surfaceLearnOptionText}><RichText text={option.text} inline /></span>
-        </button>;
-      })}
-    </div>
-    {!answered && (key.length > 0 || multi) && <Group gap={6}>
-      <Button size="compact-sm" radius="xl" disabled={!state.selected.length} onClick={settle}>
-        {strings.quizSubmit}
-      </Button>
-    </Group>}
-    {answered && <div className={styles.surfaceLearnFeedback}>
-      {state.verdict === 'correct' && <Text size="sm" className="scTextSuccess" role="status">{strings.quizCorrect}</Text>}
-      {state.verdict === 'incorrect' && <Text size="sm" className="scTextDanger" role="status">{strings.quizIncorrect}</Text>}
-      {key.length > 0 && <Text size="sm">{strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}</Text>}
-      {picked.map((option) => option.explanation
-        ? <div key={option.letter} className={styles.surfaceLearnNote}>
-          <Text size="xs" c="dimmed">{strings.quizExplanation} · {option.letter}</Text>
-          <RichText text={option.explanation} />
+  return (
+    <Frame kind="quiz" label={strings.label.quiz}>
+      {card.q && (
+        <div className={styles.surfaceLearnBody}>
+          <RichText text={card.q} />
         </div>
-        : null)}
-      {card.explanation && <div className={styles.surfaceLearnNote}>
-        <Text size="xs" c="dimmed">{strings.quizExplanation}</Text>
-        <RichText text={card.explanation} />
-      </div>}
-      {recordState === 'saving' && <Text size="xs" c="dimmed" role="status">
-        {tSaveLabel('saving')}
-      </Text>}
-      {recordState === 'saved' && <Text size="xs" c="dimmed" role="status">
-        {tSaveLabel('saved')}
-      </Text>}
-      {recordState === 'failed' && <Group gap={6} role="status">
-        <Text size="xs" c="dimmed">{tSaveLabel('failed')}</Text>
-        <Button size="compact-xs" variant="subtle" radius="xl"
-          onClick={() => void saveIncorrectAnswer(state.selected)}>{tSaveLabel('retry')}</Button>
-      </Group>}
-      {state.verdict === 'incorrect' && <Group gap={6}>
-        <Button size="compact-xs" variant="subtle" radius="xl"
-          onClick={() => dispatch({ type: 'retry' })}>{strings.quizRetry}</Button>
-      </Group>}
-    </div>}
-  </Frame>;
+      )}
+      {multi && (
+        <Text size="xs" c="dimmed">
+          {strings.quizMulti}
+        </Text>
+      )}
+      <div
+        className={styles.surfaceLearnOptions}
+        role="group"
+        aria-label={t({ en: 'Answer choices', zh: '选项' })}
+        onKeyDown={pickByKey}
+      >
+        {options.map((option) => {
+          const mark = quizOptionMark(option.letter, state, key);
+          return (
+            <button
+              key={option.letter}
+              type="button"
+              className={styles.surfaceLearnOption}
+              data-mark={mark}
+              data-letter={option.letter}
+              aria-pressed={state.selected.includes(option.letter)}
+              aria-keyshortcuts={option.letter}
+              onClick={() => pick(option.letter)}
+            >
+              <span className={styles.surfaceLearnLetter}>{option.letter}</span>
+              <span className={styles.surfaceLearnOptionText}>
+                <RichText text={option.text} inline />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!answered && (key.length > 0 || multi) && (
+        <Group gap={6}>
+          <Button size="compact-sm" radius="xl" disabled={!state.selected.length} onClick={settle}>
+            {strings.quizSubmit}
+          </Button>
+        </Group>
+      )}
+      {answered && (
+        <div className={styles.surfaceLearnFeedback}>
+          {state.verdict === 'correct' && (
+            <Text size="sm" className="scTextSuccess" role="status">
+              {strings.quizCorrect}
+            </Text>
+          )}
+          {state.verdict === 'incorrect' && (
+            <Text size="sm" className="scTextDanger" role="status">
+              {strings.quizIncorrect}
+            </Text>
+          )}
+          {key.length > 0 && (
+            <Text size="sm">{strings.quizAnswerIs.replace('{answer}', formatAnswerKey(key))}</Text>
+          )}
+          {picked.map((option) =>
+            option.explanation ? (
+              <div key={option.letter} className={styles.surfaceLearnNote}>
+                <Text size="xs" c="dimmed">
+                  {strings.quizExplanation} · {option.letter}
+                </Text>
+                <RichText text={option.explanation} />
+              </div>
+            ) : null,
+          )}
+          {card.explanation && (
+            <div className={styles.surfaceLearnNote}>
+              <Text size="xs" c="dimmed">
+                {strings.quizExplanation}
+              </Text>
+              <RichText text={card.explanation} />
+            </div>
+          )}
+          {recordState === 'saving' && (
+            <Text size="xs" c="dimmed" role="status">
+              {tSaveLabel('saving')}
+            </Text>
+          )}
+          {recordState === 'saved' && (
+            <Text size="xs" c="dimmed" role="status">
+              {tSaveLabel('saved')}
+            </Text>
+          )}
+          {recordState === 'failed' && (
+            <Group gap={6} role="status">
+              <Text size="xs" c="dimmed">
+                {tSaveLabel('failed')}
+              </Text>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                radius="xl"
+                onClick={() => void saveIncorrectAnswer(state.selected)}
+              >
+                {tSaveLabel('retry')}
+              </Button>
+            </Group>
+          )}
+          {state.verdict === 'incorrect' && (
+            <Group gap={6}>
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                radius="xl"
+                onClick={() => dispatch({ type: 'retry' })}
+              >
+                {strings.quizRetry}
+              </Button>
+            </Group>
+          )}
+        </div>
+      )}
+    </Frame>
+  );
 }
 
 function Flashcard({ card }: { card: LearningUiNode }) {
@@ -185,67 +291,124 @@ function Flashcard({ card }: { card: LearningUiNode }) {
   const [turns, setTurns] = useState(0);
   const back = turns % 2 === 1;
   const action = back ? strings.flashcardFlipBack : strings.flashcardFlip;
-  return <Frame kind="flashcard" label={strings.label.flashcard} title={card.title}>
-    <div className={styles.surfaceLearnFlash} data-face={back ? 'back' : 'front'}>
-      <div key={turns} className={styles.surfaceLearnFlashFace} data-revealed={turns > 0 || undefined}>
-        <Text size="xs" c="dimmed">{back ? strings.flashcardBack : strings.flashcardFront}</Text>
-        <div className={styles.surfaceLearnBody}><RichText text={(back ? card.back : card.front) ?? ''} /></div>
+  return (
+    <Frame kind="flashcard" label={strings.label.flashcard} title={card.title}>
+      <div className={styles.surfaceLearnFlash} data-face={back ? 'back' : 'front'}>
+        <div
+          key={turns}
+          className={styles.surfaceLearnFlashFace}
+          data-revealed={turns > 0 || undefined}
+        >
+          <Text size="xs" c="dimmed">
+            {back ? strings.flashcardBack : strings.flashcardFront}
+          </Text>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={(back ? card.back : card.front) ?? ''} />
+          </div>
+        </div>
+        <Button
+          size="compact-sm"
+          variant="light"
+          className={styles.surfaceLearnFlip}
+          onClick={() => setTurns((value) => value + 1)}
+          rightSection={<ReloadIcon size={14} aria-hidden />}
+        >
+          {action}
+        </Button>
       </div>
-      <Button size="compact-sm" variant="light" className={styles.surfaceLearnFlip} onClick={() => setTurns((value) => value + 1)}
-        rightSection={<ReloadIcon size={14} aria-hidden />}>{action}</Button>
-    </div>
-  </Frame>;
+    </Frame>
+  );
 }
 
 function Practice({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
   const hints = hintLevels({ hint: card.hint, hints: card.hints });
   const [shown, setShown] = useState(0);
-  return <Frame kind="practice" label={strings.label.practice} title={card.title}>
-    {card.problem && <div className={styles.surfaceLearnBody}><RichText text={card.problem} /></div>}
-    {hints.slice(0, shown).map((hint, index) => <div key={index} className={styles.surfaceLearnNote}>
-      <Text size="xs" c="dimmed">{strings.hintLevel.replace('{n}', String(index + 1))}</Text>
-      <RichText text={hint} />
-    </div>)}
-    <Group gap={6}>
-      {shown < hints.length && <Button size="compact-xs" variant="subtle" radius="xl"
-        onClick={() => setShown((value) => value + 1)}>
-        {shown
-          ? strings.hintNext.replace('{n}', String(shown + 1)).replace('{total}', String(hints.length))
-          : strings.hintShow}
-      </Button>}
-      {card.solution && <details className={styles.surfaceLearnDetails}>
-        <summary>{strings.solutionShow}</summary>
-        <div className={styles.surfaceLearnBody}><RichText text={card.solution} /></div>
-      </details>}
-    </Group>
-  </Frame>;
+  return (
+    <Frame kind="practice" label={strings.label.practice} title={card.title}>
+      {card.problem && (
+        <div className={styles.surfaceLearnBody}>
+          <RichText text={card.problem} />
+        </div>
+      )}
+      {hints.slice(0, shown).map((hint, index) => (
+        <div key={index} className={styles.surfaceLearnNote}>
+          <Text size="xs" c="dimmed">
+            {strings.hintLevel.replace('{n}', String(index + 1))}
+          </Text>
+          <RichText text={hint} />
+        </div>
+      ))}
+      <Group gap={6}>
+        {shown < hints.length && (
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            radius="xl"
+            onClick={() => setShown((value) => value + 1)}
+          >
+            {shown
+              ? strings.hintNext
+                  .replace('{n}', String(shown + 1))
+                  .replace('{total}', String(hints.length))
+              : strings.hintShow}
+          </Button>
+        )}
+        {card.solution && (
+          <details className={styles.surfaceLearnDetails}>
+            <summary>{strings.solutionShow}</summary>
+            <div className={styles.surfaceLearnBody}>
+              <RichText text={card.solution} />
+            </div>
+          </details>
+        )}
+      </Group>
+    </Frame>
+  );
 }
 
 function Example({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
   const hints = hintLevels({ hint: card.hint, hints: card.hints });
-  return <Frame kind="example" label={strings.label.example} title={card.title}>
-    {card.problem && <div className={styles.surfaceLearnBody}><RichText text={card.problem} /></div>}
-    {hints.map((hint, index) => <div key={index} className={styles.surfaceLearnNote}>
-      <Text size="xs" c="dimmed">{strings.hintLevel.replace('{n}', String(index + 1))}</Text>
-      <RichText text={hint} />
-    </div>)}
-    {card.solution && <details className={styles.surfaceLearnDetails}>
-      <summary>{strings.solutionShow}</summary>
-      <div className={styles.surfaceLearnBody}><RichText text={card.solution} /></div>
-    </details>}
-  </Frame>;
+  return (
+    <Frame kind="example" label={strings.label.example} title={card.title}>
+      {card.problem && (
+        <div className={styles.surfaceLearnBody}>
+          <RichText text={card.problem} />
+        </div>
+      )}
+      {hints.map((hint, index) => (
+        <div key={index} className={styles.surfaceLearnNote}>
+          <Text size="xs" c="dimmed">
+            {strings.hintLevel.replace('{n}', String(index + 1))}
+          </Text>
+          <RichText text={hint} />
+        </div>
+      ))}
+      {card.solution && (
+        <details className={styles.surfaceLearnDetails}>
+          <summary>{strings.solutionShow}</summary>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={card.solution} />
+          </div>
+        </details>
+      )}
+    </Frame>
+  );
 }
 
 function Proof({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
-  return <Frame kind="proof" label={strings.label.proof} title={card.title}>
-    <details className={styles.surfaceLearnDetails}>
-      <summary>{strings.proofShow}</summary>
-      <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
-    </details>
-  </Frame>;
+  return (
+    <Frame kind="proof" label={strings.label.proof} title={card.title}>
+      <details className={styles.surfaceLearnDetails}>
+        <summary>{strings.proofShow}</summary>
+        <div className={styles.surfaceLearnBody}>
+          <RichText text={card.body ?? ''} />
+        </div>
+      </details>
+    </Frame>
+  );
 }
 
 function Derivation({ card }: { card: LearningUiNode }) {
@@ -255,43 +418,75 @@ function Derivation({ card }: { card: LearningUiNode }) {
      card's badges would number them a second time. */
   const numbered = /^\s*(?:\d+[.)]|[-*])\s+\S/m.test(body);
   const steps = numbered ? [] : splitDerivationSteps(body);
-  return <Frame kind="derivation" label={strings.label.derivation} title={card.title}>
-    {steps.length > 1
-      ? <ol className={styles.surfaceLearnSteps}>
-        {steps.map((step, index) => <li key={index}>
-          <span className={styles.surfaceStepIndex}>{index + 1}</span>
-          <div className={styles.surfaceLearnBody}><RichText text={derivationStepSource(step)} /></div>
-        </li>)}
-      </ol>
-      : <div className={styles.surfaceLearnBody}><RichText text={body} /></div>}
-  </Frame>;
+  return (
+    <Frame kind="derivation" label={strings.label.derivation} title={card.title}>
+      {steps.length > 1 ? (
+        <ol className={styles.surfaceLearnSteps}>
+          {steps.map((step, index) => (
+            <li key={index}>
+              <span className={styles.surfaceStepIndex}>{index + 1}</span>
+              <div className={styles.surfaceLearnBody}>
+                <RichText text={derivationStepSource(step)} />
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className={styles.surfaceLearnBody}>
+          <RichText text={body} />
+        </div>
+      )}
+    </Frame>
+  );
 }
 
 export function LearningCard({ card }: { card: LearningUiNode }) {
   const strings = useStrings();
   switch (card.kind) {
-    case 'quiz': return <Quiz card={card} />;
-    case 'flashcard': return <Flashcard card={card} />;
-    case 'practice': return <Practice card={card} />;
-    case 'example': return <Example card={card} />;
-    case 'proof': return <Proof card={card} />;
-    case 'derivation': return <Derivation card={card} />;
+    case 'quiz':
+      return <Quiz card={card} />;
+    case 'flashcard':
+      return <Flashcard card={card} />;
+    case 'practice':
+      return <Practice card={card} />;
+    case 'example':
+      return <Example card={card} />;
+    case 'proof':
+      return <Proof card={card} />;
+    case 'derivation':
+      return <Derivation card={card} />;
     case 'theorem':
-      return <Frame kind="theorem" label={strings.label.theorem} title={card.title}>
-        <div className={styles.surfaceLearnBody}><RichText text={card.statement ?? card.body ?? ''} /></div>
-      </Frame>;
+      return (
+        <Frame kind="theorem" label={strings.label.theorem} title={card.title}>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={card.statement ?? card.body ?? ''} />
+          </div>
+        </Frame>
+      );
     case 'definition':
-      return <Frame kind="definition" label={strings.label.definition} title={card.term || card.title}>
-        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
-      </Frame>;
+      return (
+        <Frame kind="definition" label={strings.label.definition} title={card.term || card.title}>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={card.body ?? ''} />
+          </div>
+        </Frame>
+      );
     case 'step':
-      return <Frame kind="step" label={strings.label.step} title={card.title}>
-        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
-      </Frame>;
+      return (
+        <Frame kind="step" label={strings.label.step} title={card.title}>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={card.body ?? ''} />
+          </div>
+        </Frame>
+      );
     case 'key-point':
-      return <Frame kind="key-point" label={strings.label.keyPoint} title={card.title}>
-        <div className={styles.surfaceLearnBody}><RichText text={card.body ?? ''} /></div>
-      </Frame>;
+      return (
+        <Frame kind="key-point" label={strings.label.keyPoint} title={card.title}>
+          <div className={styles.surfaceLearnBody}>
+            <RichText text={card.body ?? ''} />
+          </div>
+        </Frame>
+      );
     default:
       return null;
   }
@@ -301,11 +496,14 @@ export default function Learning({ node }: { node: IntelligentUiNode }) {
   const t = useLanguage();
   const card = useMemo(() => {
     const normalized = normalizeLearningUiNode(node);
-    return learningUiIssues(normalized).length ? null : normalized as LearningUiNode;
+    return learningUiIssues(normalized).length ? null : (normalized as LearningUiNode);
   }, [node]);
-  if (!card) return <Text size="sm" c="dimmed">
-    {t({ en: 'This learning card could not be read.', zh: '这张学习卡片无法解析。' })}
-  </Text>;
+  if (!card)
+    return (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'This learning card could not be read.', zh: '这张学习卡片无法解析。' })}
+      </Text>
+    );
   return <LearningCard card={card} />;
 }
 
@@ -321,7 +519,10 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
     case 'quiz': {
       const parsed = block.parsed;
       return {
-        ...base, kind: 'quiz', q: parsed.q, options: parsed.options,
+        ...base,
+        kind: 'quiz',
+        q: parsed.q,
+        options: parsed.options,
         ...(parsed.correct ? { correct: parsed.correct } : {}),
         ...(parsed.multi ? { multi: true } : {}),
         ...(parsed.explanation ? { explanation: parsed.explanation } : {}),
@@ -330,7 +531,10 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
     case 'practice': {
       const parsed = block.parsed;
       return {
-        ...base, kind: 'practice', title: parsed.title, problem: parsed.problem,
+        ...base,
+        kind: 'practice',
+        title: parsed.title,
+        problem: parsed.problem,
         ...(parsed.hint ? { hint: parsed.hint } : {}),
         ...(parsed.hints ? { hints: parsed.hints } : {}),
         ...(parsed.solution ? { solution: parsed.solution } : {}),
@@ -339,8 +543,12 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
     case 'example': {
       const parsed = block.parsed;
       return {
-        ...base, kind: 'example', title: parsed.title, problem: parsed.problem,
-        solution: parsed.solution, ...(parsed.hints ? { hints: parsed.hints } : {}),
+        ...base,
+        kind: 'example',
+        title: parsed.title,
+        problem: parsed.problem,
+        solution: parsed.solution,
+        ...(parsed.hints ? { hints: parsed.hints } : {}),
       };
     }
     case 'definition':
@@ -356,7 +564,9 @@ export function scaffoldToLearningNode(block: ScaffoldBlock, index: number): Lea
     case 'theorem': {
       const parsed = block.parsed;
       return {
-        ...base, kind: 'theorem', title: parsed.title,
+        ...base,
+        kind: 'theorem',
+        title: parsed.title,
         statement: parsed.proofBody
           ? `${parsed.statement}\n\n**${parsed.proofTitle || 'Proof'}.** ${parsed.proofBody}`
           : parsed.statement,

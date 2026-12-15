@@ -5,8 +5,37 @@
     "Refresh with: node scripts/audit-ratchet.mjs <project> --update"
   ],
   "projects": {
-    "frontend": {
-      "accepted": []
+    "frontend-next": {
+      "accepted": [
+        {
+          "name": "@openai/apps-sdk-ui",
+          "severity": "high",
+          "direct": true,
+          "range": "*",
+          "reason": "Umbrella advisory for the pinned OpenAI UI package through its transitive dependencies; no fixed 0.x release exists. Concrete exploit-relevant entries are tracked separately below."
+        },
+        {
+          "name": "image-size",
+          "severity": "high",
+          "direct": false,
+          "range": "0.6.3 - 2.0.2",
+          "reason": "Reached only through browser-local PPTX export. A malicious image can hang the exporting user's own tab, but is not executed server-side and does not cross accounts; no compatible fixed pptxgenjs/image-size release is currently available."
+        },
+        {
+          "name": "lodash",
+          "severity": "high",
+          "direct": false,
+          "range": "4.0.0 - 4.17.23",
+          "reason": "Transitive dependency of @openai/apps-sdk-ui. Its distributed ES build imports only lodash/clamp and lodash/round, not the vulnerable template, unset, omit, or pullAt helpers; no fixed lodash 4.x release exists."
+        },
+        {
+          "name": "pptxgenjs",
+          "severity": "high",
+          "direct": true,
+          "range": ">=4.0.1-beta.0",
+          "reason": "Direct export library flagged solely because it depends on the vulnerable image-size versions; see the image-size exception for exposure. Upstream has no fixed compatible release."
+        }
+      ]
     },
     "server": {
       "accepted": []

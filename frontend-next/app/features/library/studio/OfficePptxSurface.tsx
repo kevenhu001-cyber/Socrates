@@ -20,13 +20,17 @@ export const OfficePptxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
   function OfficePptxSurface({ bytes, colorMode, chinese, onChange }, ref) {
     const inner = useRef<PptxEditorRef>(null);
     const fonts = useFonts(packagedFonts(), officeGoogleFonts());
-    useImperativeHandle(ref, () => ({
-      save: async () => {
-        const out = inner.current?.save();
-        return out ? new Uint8Array(out) : null;
-      },
-      getEditor: () => inner.current?.getEditor() ?? null,
-    }), []);
+    useImperativeHandle(
+      ref,
+      () => ({
+        save: async () => {
+          const out = inner.current?.save();
+          return out ? new Uint8Array(out) : null;
+        },
+        getEditor: () => inner.current?.getEditor() ?? null,
+      }),
+      [],
+    );
     return (
       <PptxEditor
         ref={inner}

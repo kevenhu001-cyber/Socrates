@@ -77,9 +77,7 @@ async function sessionUploadFiles(userId: string, sessionId: string): Promise<Up
     const list = Array.isArray(row.attachments) ? row.attachments : [];
     for (const item of list) {
       const id =
-        item && typeof item === 'object'
-          ? (item as Record<string, unknown>).fileId
-          : undefined;
+        item && typeof item === 'object' ? (item as Record<string, unknown>).fileId : undefined;
       if (typeof id === 'string' && isUuid(id) && !have.has(id) && !refIds.includes(id)) {
         refIds.push(id);
       }
@@ -113,7 +111,7 @@ export async function stageSessionUploads(
     const parsed = JSON.parse(await fs.readFile(path.join(dir, MANIFEST_NAME), 'utf8'));
     if (parsed && typeof parsed === 'object') manifest = parsed as Record<string, StagedEntry>;
   } catch {
-    /* no manifest yet — treat every staged name as fresh */
+    /* empty-catch: intentional — no manifest yet; treat every staged name as fresh */
   }
 
   const wanted = await sessionUploadFiles(userId, sessionId);
@@ -150,7 +148,7 @@ export async function stageSessionUploads(
       await fs.copyFile(row.storagePath, path.join(dir, name));
       manifest[name] = { fileId: row.id, size: row.size };
     } catch {
-      /* source vanished between listing and copy — skip this file */
+      /* empty-catch: intentional — the source vanished between listing and copy; skip this file */
     }
   }
 

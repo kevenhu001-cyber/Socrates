@@ -147,7 +147,8 @@ function formatNumericTick(value: number): string {
 
 /* Canvas/SVG renderers need a concrete family list. Keep it aligned with
    themes.css so chart labels use the same Inter, platform-CJK and Noto faces as the UI. */
-export const VIZ_FONT_FAMILY = "'Inter','Noto Sans SC','Source Han Sans SC','PingFang SC',SimHei,sans-serif";
+export const VIZ_FONT_FAMILY =
+  "'Inter','Noto Sans SC','Source Han Sans SC','PingFang SC',SimHei,sans-serif";
 
 function legendOptions(
   series: readonly unknown[],
@@ -733,12 +734,23 @@ function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string):
         symbolSize: 9,
         itemStyle: { color },
         label: labelText
-          ? { show: true, formatter: labelText, color, fontFamily, fontSize: 12, fontWeight: 500, position: 'top', distance: 6 }
+          ? {
+              show: true,
+              formatter: labelText,
+              color,
+              fontFamily,
+              fontSize: 12,
+              fontWeight: 500,
+              position: 'top',
+              distance: 6,
+            }
           : { show: false },
       });
     } else if (note.kind === 'line') {
       const onX = note.axis !== 'y';
-      const value = onX ? (finite(note.value) ?? finite(note.x)) : (finite(note.value) ?? finite(note.y));
+      const value = onX
+        ? (finite(note.value) ?? finite(note.x))
+        : (finite(note.value) ?? finite(note.y));
       if (value == null) continue;
       lines.push({
         ...(onX ? { xAxis: value } : { yAxis: value }),
@@ -872,5 +884,12 @@ export function optionForChart(spec: VizSpec, colors: VizColors, animate: boolea
   else
     baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
 
-  return { ...chartAnimationOptions(animate), ...baseOption, aria: { enabled: true, label: { description: spec.accessibilitySummary || spec.title || undefined } } };
+  return {
+    ...chartAnimationOptions(animate),
+    ...baseOption,
+    aria: {
+      enabled: true,
+      label: { description: spec.accessibilitySummary || spec.title || undefined },
+    },
+  };
 }

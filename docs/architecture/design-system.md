@@ -1,6 +1,8 @@
+> **历史文档（2026-12-15 起）：** legacy `frontend/` 树已删除。本文只保留为迁移与设计决策背景；当前生产前端契约以根目录 `DESIGN.md`、`frontend-next/AGENTS.md` 和 `frontend-next/design/COMPONENTS.md` 为准。文中具体 legacy 路径不可再作为现役入口引用。
+
 # Socrates 设计规范与主题
 
-本文是 SPA 设计实现的查找入口，描述当前产品的视觉语言与代码归属。具体令牌值和组件行为以代码为准；修改它们时同步维护本文。客户端边界及样式加载顺序见 [UI 结构](ui-structure.md)，工程约束与验证预算见 [AGENTS.md](../../AGENTS.md)。
+本文是 SPA 设计实现的查找入口，描述当前产品的视觉语言与代码归属。具体令牌值和组件行为以代码为准；修改它们时同步维护本文。客户端边界及样式加载顺序见 [UI 结构](ui-structure.md)，工程约束与验证预算见 [frontend/AGENTS.md](../../frontend/AGENTS.md)。
 
 > **范围（2026-12-10）：本文只约束 legacy `frontend/` 树。** 当前生产前端遵循 [DESIGN.md](../../DESIGN.md) 与 [frontend-next/AGENTS.md](../../frontend-next/AGENTS.md)。旧版详细规范见 [DESIGN.legacy.md](../../DESIGN.legacy.md)。当前生产前端 `frontend-next/` 使用独立的 Mantine 主题（`frontend-next/app/lib/theme.ts`）、全局样式（`frontend-next/app/styles.css`）与自身 UI 约定（其 README 的 “UI conventions” 一节）；两套令牌、密度阶梯与主题维度（legacy 为模式 × socrates/philosophy 双维）互不通用，legacy 的守卫（surface ladder、focus ring 等）也不适用于 `frontend-next/`。改新前端样式时以其主题文件为准，不要套用本文的 parity owner 与令牌。
 
@@ -89,10 +91,10 @@ OpenAI 官方 [Apps SDK UI](https://github.com/openai/apps-sdk-ui) 与 [公开 U
 
 1. 先确定目标表面的 owner、现有组件与参考状态；区分产品现状、历史截图和新的设计意图。
 2. 用现有组件和语义令牌实现；只有跨表面确有共同含义时才新增共享令牌。检查浅色、深色、两种风格、较窄视口、较大字号和焦点 / 禁用等受影响状态，不靠硬编码特定截图数据。
-3. 依据 `AGENTS.md` 的验证预算运行类型检查和适用的单项检查；触及受保护表面时选择规定的一个 Playwright spec。视觉变更检查截图，并说明未覆盖的主题或视口。完整 lint 和视觉套件属于发布 / CI 范围，不作为每次改动的默认步骤。
+3. 依据 `frontend/AGENTS.md` 的验证预算运行类型检查和适用的单项检查；触及受保护表面时选择规定的一个 Playwright spec。视觉变更检查截图，并说明未覆盖的主题或视口。完整 lint 和视觉套件属于发布 / CI 范围，不作为每次改动的默认步骤。
 4. 变更共享视觉契约时，同步更新本文、相关参考与适用守卫；只改变单一表面时记录其范围，避免把局部选择写成全局规则。
 
-现有自动守卫包括 CSS cascade 与债务、surface ownership、mobile CSS、背景阶梯、焦点环、控件尺寸、字重和中文标点字体；完整列表与当前验证规则见 [AGENTS.md](../../AGENTS.md)。守卫能限制漂移，但不能替代视觉检查与交互审查。
+现有自动守卫包括 CSS cascade 与债务、surface ownership、mobile CSS、背景阶梯、焦点环、控件尺寸、字重和中文标点字体；完整列表见 [guards.md](guards.md)，验证规则见 [frontend/AGENTS.md](../../frontend/AGENTS.md)。守卫能限制漂移，但不能替代视觉检查与交互审查。
 
 
 ## 公开设计系统对照与组件收敛清单

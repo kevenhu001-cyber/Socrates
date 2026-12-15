@@ -13,6 +13,7 @@ Everything else under `docs/` is **history**, not specification:
 | `docs/audits/` | Dated, immutable review snapshots | History and rationale only — see `docs/audits/README.md` |
 | `docs/plans/` | Dated plans and handoff notes | History and intent only |
 | `docs/reviews/`, `docs/ref/` | Point-in-time UI reviews and reference captures | The specific measurement they record, at its date |
+| `docs/design/` | Design audits, reference captures and superseded specs | Dated snapshots plus legacy-tree documents — banners mark which is which. The current contract is the root [`DESIGN.md`](../../DESIGN.md) and `frontend-next/` |
 
 **Rule:** for current behaviour read this directory and the root `AGENTS.md`.
 For the reasoning behind a decision read `docs/adr/`. For "what did we used to
@@ -22,20 +23,17 @@ describe structures that no longer exist.
 
 ## Which frontend is current (read first)
 
-The repository has **two frontend trees**, and this directory describes the legacy one:
+`frontend-next/` is the **only production frontend tree** (React Router + Mantine).
+Its architecture, conventions, and remaining parity gaps are documented in
+[`frontend-next/README.md`](../../frontend-next/README.md); its design contract is
+[`frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md) and the root
+[`DESIGN.md`](../../DESIGN.md).
 
-- `frontend-next/` — **the current production frontend** (React Router + Mantine). `deploy.sh`
-  builds it by default (`SPA_SOURCE=frontend-next`) since 2026-12-08 (commit `849a08226`). Its
-  architecture, conventions, and parity gaps are documented in
-  [`frontend-next/README.md`](../../frontend-next/README.md) and its theme lives in
-  `frontend-next/app/lib/theme.ts`.
-- `frontend/` — the original Vite SPA, retained only as the `SPA_SOURCE=frontend` fallback.
-  **Everything in this directory (mental model, UI structure, design system, debt ledger) and
-  the architecture guards in root `AGENTS.md` describe this legacy tree.**
-
-Do not apply this directory's paths, tokens, CSS owners, or guard baselines to `frontend-next/`,
-and do not treat legacy-tree counts as production-frontend status. When a task says "the
-frontend" without qualification, it means `frontend-next/`.
+The legacy Vite `frontend/` tree has been deleted. Several documents in this
+directory were written while that tree was current and still contain detailed
+legacy UI paths and guard names. Treat those passages as historical migration
+context unless they also describe server, package, or protocol behaviour that
+still exists. Do not resurrect legacy paths from them.
 
 ## Files in this directory
 
@@ -48,18 +46,21 @@ frontend" without qualification, it means `frontend-next/`.
 - [`naming.md`](./naming.md) — the naming and file-layout rules: what
   `.store.ts` / `.service.ts` / `.bridge.ts` / `.impl.ts` mean, the canonical
   message and turn shapes, and the dialects that are forbidden in new code.
-- [`design-system.md`](./design-system.md) — the current SPA design language,
-  theme and token ownership, surface boundaries, and change workflow (Chinese).
-- [`ui-structure.md`](./ui-structure.md) — the frontend UI architecture in
-  detail (Chinese): client responsibilities, the SPA entry point and
-  dependency direction, React root lifecycle, the page-loading protocol,
-  transcript/share protocol, styling ownership, and the remaining migration
-  debt with its processing order.
+- [`guards.md`](./guards.md) — the catalog of `check-*.mjs` architecture
+  guards that run inside each tree's `npm run lint`, what each enforces, and
+  the baseline/`--update` conventions.
+- [`design-system.md`](./design-system.md) — historical legacy-SPA design
+  language and migration context (Chinese). It is not the production contract;
+  use the root `DESIGN.md` and `frontend-next/AGENTS.md` for current work.
+- [`ui-structure.md`](./ui-structure.md) — historical legacy-SPA UI
+  architecture and migration context (Chinese). Current frontend ownership is
+  documented in `frontend-next/README.md` and `frontend-next/AGENTS.md`.
 
 ## Related entry points
 
-- [`../../AGENTS.md`](../../AGENTS.md) — repository ownership, risk routes,
-  the architecture-guard ratchets, and the incremental testing rules.
+- [`../../AGENTS.md`](../../AGENTS.md) — repository ownership, global rules,
+  and the verification budget. The production frontend contract lives in
+  [`../../frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md).
 - [`../../README.md`](../../README.md) / [`../../README.zh.md`](../../README.zh.md)
   — product overview, repository layout, and quick start.
 - [`../adr/README.md`](../adr/README.md) — how to write and read an ADR.
@@ -73,9 +74,9 @@ frontend" without qualification, it means `frontend-next/`.
 
 ## A note on language
 
-`mental-model.md` and `naming.md` are written in English; `ui-structure.md`
-is written in Chinese. Both are kept, and both are maintained — pick the one
-you read faster, but treat them as equally binding.
+`mental-model.md` and `naming.md` are written in English and are current.
+`ui-structure.md` and `design-system.md` are written in Chinese and retained
+as clearly marked legacy context.
 
 ## Keeping this directory truthful
 

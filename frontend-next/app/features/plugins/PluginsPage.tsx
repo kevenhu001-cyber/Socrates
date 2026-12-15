@@ -1,5 +1,10 @@
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
-import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySearch, DirectorySegments } from '../workspace/DirectoryFrame';
+import {
+  DirectoryEmpty,
+  DirectoryRowsSkeleton,
+  DirectorySearch,
+  DirectorySegments,
+} from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,7 +28,20 @@ import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useLanguage } from '../../lib/language';
 import { warmRoute } from '../../lib/routeWarmup';
 import { IconButton } from '../../ui/IconButton';
-import { AlertIcon, ArrowLeftIcon, ArrowUpRightIcon, EllipsisIcon, GearIcon, InfoIcon, PluginsIcon, PlusIcon, ReloadIcon, SearchIcon, SecurityIcon, UnlinkIcon } from '../../ui/icons';
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  EllipsisIcon,
+  GearIcon,
+  InfoIcon,
+  PluginsIcon,
+  PlusIcon,
+  ReloadIcon,
+  SearchIcon,
+  SecurityIcon,
+  UnlinkIcon,
+} from '../../ui/icons';
 import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { connectorMark, connectorMarkIsMono } from './connectorMarks';
 import {
@@ -59,7 +77,6 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Something went wrong. Please try again.', zh: '出了点问题，请重试。' });
 }
 
-
 function connectorInitial(connector: Connector): string {
   return (connector.name || connector.id).trim().slice(0, 1).toUpperCase() || '?';
 }
@@ -68,9 +85,17 @@ function ConnectorLogo({ connector, large }: { connector: Connector; large?: boo
   const key = connector.service || connector.id;
   const mark = connectorMark(key);
   return (
-    <span className={styles.mark} data-large={large || undefined}
-      data-mono={(mark && connectorMarkIsMono(key)) || undefined} aria-hidden>
-      {mark ? <img src={mark} loading={large ? 'eager' : 'lazy'} alt="" /> : connectorInitial(connector)}
+    <span
+      className={styles.mark}
+      data-large={large || undefined}
+      data-mono={(mark && connectorMarkIsMono(key)) || undefined}
+      aria-hidden
+    >
+      {mark ? (
+        <img src={mark} loading={large ? 'eager' : 'lazy'} alt="" />
+      ) : (
+        connectorInitial(connector)
+      )}
     </span>
   );
 }
@@ -82,8 +107,11 @@ function toolLabel(action: ConnectorAction, t: Translate) {
 
 function summary(connector: Connector, t: Translate) {
   if (!connector.chatActions) return connector.description || authMethodLabel(connector, t);
-  if (!connector.chatActions.length) return t({ en: 'No chat tools · Manage connection', zh: '暂无对话工具，可管理连接' });
-  return connector.chatActions.map((action) => toolLabel(action, t)).join(t({ en: ' · ', zh: '、' }));
+  if (!connector.chatActions.length)
+    return t({ en: 'No chat tools · Manage connection', zh: '暂无对话工具，可管理连接' });
+  return connector.chatActions
+    .map((action) => toolLabel(action, t))
+    .join(t({ en: ' · ', zh: '、' }));
 }
 
 function ConnectorRow({
@@ -109,12 +137,22 @@ function ConnectorRow({
   const name = connector.name;
   const connected = isConnected(connector);
   let action = {
-    Icon: InfoIcon, label: t({ en: `${name} unavailable, view details`, zh: `${name} 暂不可连接，查看详情` }), activate: onOpen,
+    Icon: InfoIcon,
+    label: t({ en: `${name} unavailable, view details`, zh: `${name} 暂不可连接，查看详情` }),
+    activate: onOpen,
   };
   if (connected) {
-    action = { Icon: EllipsisIcon, label: t({ en: `Manage ${name}`, zh: `管理 ${name}` }), activate: onOpen };
+    action = {
+      Icon: EllipsisIcon,
+      label: t({ en: `Manage ${name}`, zh: `管理 ${name}` }),
+      activate: onOpen,
+    };
   } else if (isAwaitingAuthorization(connector)) {
-    action = { Icon: ReloadIcon, label: t({ en: `Refresh ${name} status`, zh: `刷新 ${name} 状态` }), activate: onRefresh };
+    action = {
+      Icon: ReloadIcon,
+      label: t({ en: `Refresh ${name} status`, zh: `刷新 ${name} 状态` }),
+      activate: onRefresh,
+    };
   } else if (connectable) {
     action = {
       Icon: PlusIcon,
@@ -129,13 +167,20 @@ function ConnectorRow({
       <UnstyledButton className={styles.rowDetails} onClick={onOpen}>
         <ConnectorLogo connector={connector} />
         <span className={styles.rowText}>
-          <span className={styles.rowName}>{name}{status && !connected && <small> · {status}</small>}</span>
+          <span className={styles.rowName}>
+            {name}
+            {status && !connected && <small> · {status}</small>}
+          </span>
           <span className={styles.description}>{summary(connector, t)}</span>
           {status && <VisuallyHidden>{status}</VisuallyHidden>}
         </span>
       </UnstyledButton>
       <IconButton
-        loading={connecting || refreshing} onClick={action.activate} aria-label={action.label} title={action.label}>
+        loading={connecting || refreshing}
+        onClick={action.activate}
+        aria-label={action.label}
+        title={action.label}
+      >
         <action.Icon />
       </IconButton>
     </li>
@@ -145,7 +190,9 @@ function ConnectorRow({
 export { ignoreViewOnlySearch as shouldRevalidate } from '../../lib/routeWarmup';
 
 export function clientLoader({ request }: { request: Request }) {
-  return warmRoute(request, (client) => client.prefetchQuery({ queryKey: CONNECTORS_QUERY_KEY, queryFn: fetchConnectors }));
+  return warmRoute(request, (client) =>
+    client.prefetchQuery({ queryKey: CONNECTORS_QUERY_KEY, queryFn: fetchConnectors }),
+  );
 }
 
 export default function PluginsPage() {
@@ -234,7 +281,8 @@ export default function PluginsPage() {
   const visibleConnectors = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return connectors.filter((connector) => {
-      if (tab === 'connected' ? !hasConnection(connector) : !hasChatActions(connector)) return false;
+      if (tab === 'connected' ? !hasConnection(connector) : !hasChatActions(connector))
+        return false;
       if (!needle) return true;
       const searchable = [
         connector.name,
@@ -256,7 +304,10 @@ export default function PluginsPage() {
   }, [connectors, query, tab, t]);
 
   const selectedConnector = selectedId
-    ? (connectors.find((connector) => connector.id === selectedId && (hasChatActions(connector) || hasConnection(connector))) ?? null)
+    ? (connectors.find(
+        (connector) =>
+          connector.id === selectedId && (hasChatActions(connector) || hasConnection(connector)),
+      ) ?? null)
     : null;
   const credentialFields = credentialTarget?.credentialInput?.fields ?? [];
   const credentialsComplete = credentialFields.every(
@@ -313,61 +364,103 @@ export default function PluginsPage() {
     setSelectedId(null);
   }
 
-  const detail = selectedConnector && <ConnectorDetail
-    connector={selectedConnector}
-    connectable={canConnect(selectedConnector)}
-    connecting={connectMutation.isPending}
-    connectError={connectMutation.isError && !credentialTarget && connectMutation.variables?.connector.id === selectedConnector.id
-      ? readableError(connectMutation.error, t)
-      : statusMutation.isError && statusMutation.variables === selectedConnector.id ? readableError(statusMutation.error, t) : null}
-    refreshing={statusMutation.isPending && statusMutation.variables === selectedConnector.id}
-    onBack={closeDetail}
-    onConnect={() => startConnect(selectedConnector)}
-    onRefresh={() => refresh(selectedConnector)}
-    onDisconnect={() => {
-      disconnectMutation.reset();
-      setDisconnectTarget(selectedConnector);
-    }}
-    onPrompt={(prompt) => void navigate('/', { state: { composePrompt: prompt } })}
-    t={t}
-  />;
-  const search = <DirectorySearch label={t({ en: 'Search plugins', zh: '搜索插件' })} value={query} onChange={setQuery} />;
-  const connectionCandidates = connectors.filter((connector) => canConnect(connector) && !isConnected(connector) && !isAwaitingAuthorization(connector));
+  const detail = selectedConnector && (
+    <ConnectorDetail
+      connector={selectedConnector}
+      connectable={canConnect(selectedConnector)}
+      connecting={connectMutation.isPending}
+      connectError={
+        connectMutation.isError &&
+        !credentialTarget &&
+        connectMutation.variables?.connector.id === selectedConnector.id
+          ? readableError(connectMutation.error, t)
+          : statusMutation.isError && statusMutation.variables === selectedConnector.id
+            ? readableError(statusMutation.error, t)
+            : null
+      }
+      refreshing={statusMutation.isPending && statusMutation.variables === selectedConnector.id}
+      onBack={closeDetail}
+      onConnect={() => startConnect(selectedConnector)}
+      onRefresh={() => refresh(selectedConnector)}
+      onDisconnect={() => {
+        disconnectMutation.reset();
+        setDisconnectTarget(selectedConnector);
+      }}
+      onPrompt={(prompt) => void navigate('/', { state: { composePrompt: prompt } })}
+      t={t}
+    />
+  );
+  const search = (
+    <DirectorySearch
+      label={t({ en: 'Search plugins', zh: '搜索插件' })}
+      value={query}
+      onChange={setQuery}
+    />
+  );
+  const connectionCandidates = connectors.filter(
+    (connector) =>
+      canConnect(connector) && !isConnected(connector) && !isAwaitingAuthorization(connector),
+  );
   const connectionsLabel = t({ en: 'My connections', zh: '我的连接' });
   const heading = (
     <header className={styles.header}>
-      <Title order={1} className={styles.title}>{t({ en: 'Plugins', zh: '插件' })}</Title>
+      <Title order={1} className={styles.title}>
+        {t({ en: 'Plugins', zh: '插件' })}
+      </Title>
       <div className={styles.headerActions}>
         {!mobile && <div className={styles.search}>{search}</div>}
         <Menu position="bottom-end" width={200}>
-          <Menu.Target><IconButton
-            aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
-            <GearIcon size={20} />
-          </IconButton></Menu.Target>
+          <Menu.Target>
+            <IconButton aria-label={t({ en: 'Plugin settings', zh: '插件设置' })}>
+              <GearIcon size={20} />
+            </IconButton>
+          </Menu.Target>
           <Menu.Dropdown>
-            <Menu.Item leftSection={<ReloadIcon size={16} />} onClick={() => void connectorsQuery.refetch()}>
+            <Menu.Item
+              leftSection={<ReloadIcon size={16} />}
+              onClick={() => void connectorsQuery.refetch()}
+            >
               {t({ en: 'Refresh plugins', zh: '刷新插件' })}
             </Menu.Item>
-            <Menu.Item leftSection={<PluginsIcon size={16} />} onClick={() => { setQuery(''); setTab('connected'); }}>
+            <Menu.Item
+              leftSection={<PluginsIcon size={16} />}
+              onClick={() => {
+                setQuery('');
+                setTab('connected');
+              }}
+            >
               {connectionsLabel}
             </Menu.Item>
           </Menu.Dropdown>
         </Menu>
         <Menu position="bottom-end" width={256} classNames={{ dropdown: styles.addMenu }}>
-          <Menu.Target><SdkButton color="primary" pill uniform={mobile || undefined} size={mobile ? '2xl' : 'lg'}
-            className={mobile ? styles.addPlugin : undefined}
-            aria-label={t({ en: 'Add plugin', zh: '添加插件' })}>
-            <PlusIcon size={mobile ? 20 : 18} />
-            {!mobile && t({ en: 'Add plugin', zh: '添加插件' })}
-          </SdkButton></Menu.Target>
+          <Menu.Target>
+            <SdkButton
+              color="primary"
+              pill
+              uniform={mobile || undefined}
+              size={mobile ? '2xl' : 'lg'}
+              className={mobile ? styles.addPlugin : undefined}
+              aria-label={t({ en: 'Add plugin', zh: '添加插件' })}
+            >
+              <PlusIcon size={mobile ? 20 : 18} />
+              {!mobile && t({ en: 'Add plugin', zh: '添加插件' })}
+            </SdkButton>
+          </Menu.Target>
           <Menu.Dropdown>
             <Menu.Label>{t({ en: 'Connect a plugin', zh: '连接插件' })}</Menu.Label>
-            {connectionCandidates.map((connector) => <Menu.Item key={connector.id} onClick={() => setSelectedId(connector.id)}>
-              {connector.name}
-            </Menu.Item>)}
-            {!connectionCandidates.length && <Menu.Label>{connectorsQuery.isFetching
-              ? t({ en: 'Loading plugins…', zh: '正在加载插件…' })
-              : t({ en: 'No plugins to connect', zh: '没有可连接的插件' })}</Menu.Label>}
+            {connectionCandidates.map((connector) => (
+              <Menu.Item key={connector.id} onClick={() => setSelectedId(connector.id)}>
+                {connector.name}
+              </Menu.Item>
+            ))}
+            {!connectionCandidates.length && (
+              <Menu.Label>
+                {connectorsQuery.isFetching
+                  ? t({ en: 'Loading plugins…', zh: '正在加载插件…' })
+                  : t({ en: 'No plugins to connect', zh: '没有可连接的插件' })}
+              </Menu.Label>
+            )}
           </Menu.Dropdown>
         </Menu>
       </div>
@@ -375,98 +468,114 @@ export default function PluginsPage() {
   );
   return (
     <div className={`${directory.page} ${styles.page}`}>
-      {detail && !mobile ? detail : <Stack gap={mobile ? '1.25rem' : 'lg'}>
-        {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
+      {detail && !mobile ? (
+        detail
+      ) : (
+        <Stack gap={mobile ? '1.25rem' : 'lg'}>
+          {mobile && mobileHeaderSlot ? createPortal(heading, mobileHeaderSlot) : heading}
 
-        {data && !configured ? (
-          <Alert
-            color="yellow"
-            icon={<AlertIcon size={18} />}
-            title={t({ en: 'Connector service is not configured', zh: '连接器服务尚未配置' })}
-          >
-            {t({
-              en: 'The server has no connector gateway credentials, so apps cannot be connected right now. The catalog is still shown for reference.',
-              zh: '服务器没有连接网关凭据，因此暂时无法连接应用。目录仍会显示以供参考。',
-            })}
-          </Alert>
-        ) : null}
+          {data && !configured ? (
+            <Alert
+              color="yellow"
+              icon={<AlertIcon size={18} />}
+              title={t({ en: 'Connector service is not configured', zh: '连接器服务尚未配置' })}
+            >
+              {t({
+                en: 'The server has no connector gateway credentials, so apps cannot be connected right now. The catalog is still shown for reference.',
+                zh: '服务器没有连接网关凭据，因此暂时无法连接应用。目录仍会显示以供参考。',
+              })}
+            </Alert>
+          ) : null}
 
-        {returnConnectorId ? (
-          <Alert
-            color={returnStatusQuery.isError ? 'red' : returnColor}
-            icon={<AlertIcon size={18} />}
-            title={
-              returnStatusQuery.isError
-                ? t({ en: 'Could not check the connection', zh: '无法检查连接' })
-                : returnTitle
-            }
-          >
-            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-              <Text size="sm">
-                {returnStatusQuery.isPending
-                  ? t({ en: 'Checking the pending connection…', zh: '正在检查待处理的连接…' })
-                  : returnStatus === 'connected'
-                    ? t({ en: 'The app is ready to use in chat.', zh: '此应用已可在对话中使用。' })
-                    : isRecoverableStatus(returnStatus)
+          {returnConnectorId ? (
+            <Alert
+              color={returnStatusQuery.isError ? 'red' : returnColor}
+              icon={<AlertIcon size={18} />}
+              title={
+                returnStatusQuery.isError
+                  ? t({ en: 'Could not check the connection', zh: '无法检查连接' })
+                  : returnTitle
+              }
+            >
+              <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                <Text size="sm">
+                  {returnStatusQuery.isPending
+                    ? t({ en: 'Checking the pending connection…', zh: '正在检查待处理的连接…' })
+                    : returnStatus === 'connected'
                       ? t({
-                          en: 'Authorization did not complete. Try connecting again.',
-                          zh: '授权未完成，请重新连接。',
+                          en: 'The app is ready to use in chat.',
+                          zh: '此应用已可在对话中使用。',
                         })
-                      : t({
-                          en: 'Finish the authorization in the service, then refresh the status.',
-                          zh: '请在服务中完成授权，然后刷新状态。',
-                        })}
-              </Text>
-              <Button
-                size="xs"
-                variant="light"
-                leftSection={<ReloadIcon size={16} />}
-                loading={returnStatusQuery.isFetching}
-                onClick={() => void returnStatusQuery.refetch()}
+                      : isRecoverableStatus(returnStatus)
+                        ? t({
+                            en: 'Authorization did not complete. Try connecting again.',
+                            zh: '授权未完成，请重新连接。',
+                          })
+                        : t({
+                            en: 'Finish the authorization in the service, then refresh the status.',
+                            zh: '请在服务中完成授权，然后刷新状态。',
+                          })}
+                </Text>
+                <Button
+                  size="xs"
+                  variant="light"
+                  leftSection={<ReloadIcon size={16} />}
+                  loading={returnStatusQuery.isFetching}
+                  onClick={() => void returnStatusQuery.refetch()}
+                >
+                  {t({ en: 'Refresh status', zh: '刷新状态' })}
+                </Button>
+              </Group>
+            </Alert>
+          ) : null}
+
+          {statusMutation.isError ? (
+            <Alert color="red" icon={<AlertIcon size={18} />}>
+              {readableError(statusMutation.error, t)}
+            </Alert>
+          ) : null}
+          {connectMutation.isError && !credentialTarget && !selectedConnector ? (
+            <Alert color="red" icon={<AlertIcon size={18} />}>
+              {readableError(connectMutation.error, t)}
+            </Alert>
+          ) : null}
+          {disconnectMutation.isError && !disconnectTarget ? (
+            <Alert color="red" icon={<AlertIcon size={18} />}>
+              {readableError(disconnectMutation.error, t)}
+            </Alert>
+          ) : null}
+
+          {mobile && search}
+
+          <DirectorySegments
+            value={tab}
+            onChange={(value) => setTab(value)}
+            aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}
+          >
+            <DirectorySegments.Option value="all">
+              {t({ en: 'All apps', zh: '目录' })}
+            </DirectorySegments.Option>
+            <DirectorySegments.Option value="connected">
+              {connectionsLabel}
+            </DirectorySegments.Option>
+          </DirectorySegments>
+
+          <div className={styles.results}>
+            {connectorsQuery.isRefetchError && data && (
+              <Alert
+                color="red"
+                role="alert"
+                title={t({
+                  en: 'Could not refresh. Showing your last loaded results.',
+                  zh: '刷新失败，仍显示上次加载的结果。',
+                })}
               >
-                {t({ en: 'Refresh status', zh: '刷新状态' })}
-              </Button>
-            </Group>
-          </Alert>
-        ) : null}
-
-        {statusMutation.isError ? (
-          <Alert color="red" icon={<AlertIcon size={18} />}>
-            {readableError(statusMutation.error, t)}
-          </Alert>
-        ) : null}
-        {connectMutation.isError && !credentialTarget && !selectedConnector ? (
-          <Alert color="red" icon={<AlertIcon size={18} />}>
-            {readableError(connectMutation.error, t)}
-          </Alert>
-        ) : null}
-        {disconnectMutation.isError && !disconnectTarget ? (
-          <Alert color="red" icon={<AlertIcon size={18} />}>
-            {readableError(disconnectMutation.error, t)}
-          </Alert>
-        ) : null}
-
-        {mobile && search}
-
-        <DirectorySegments
-          value={tab} onChange={(value) => setTab(value)}
-          aria-label={t({ en: 'Plugin directory', zh: '插件目录' })}>
-          <DirectorySegments.Option value="all">
-            {t({ en: 'All apps', zh: '目录' })}
-          </DirectorySegments.Option>
-          <DirectorySegments.Option value="connected">
-            {connectionsLabel}
-          </DirectorySegments.Option>
-        </DirectorySegments>
-
-        <div className={styles.results}>
-          {connectorsQuery.isRefetchError && data && <Alert color="red" role="alert"
-            title={t({ en: 'Could not refresh. Showing your last loaded results.', zh: '刷新失败，仍显示上次加载的结果。' })}>
-            <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
-              {t({ en: 'Retry', zh: '重试' })}
-            </Button>
-          </Alert>}
-          {connectorsQuery.isPending ? (
+                <Button size="xs" variant="light" onClick={() => void connectorsQuery.refetch()}>
+                  {t({ en: 'Retry', zh: '重试' })}
+                </Button>
+              </Alert>
+            )}
+            {connectorsQuery.isPending ? (
               <DirectoryRowsSkeleton label={t({ en: 'Loading plugins', zh: '正在加载插件' })} />
             ) : connectorsQuery.isError && !data ? (
               <Alert
@@ -523,9 +632,13 @@ export default function PluginsPage() {
               />
             ) : (
               <>
-                <Title order={2} className={styles.sectionTitle}>{query.trim()
-                  ? t({ en: 'Search results', zh: '搜索结果' })
-                  : tab === 'connected' ? connectionsLabel : t({ en: 'Browse plugins', zh: '浏览插件' })}</Title>
+                <Title order={2} className={styles.sectionTitle}>
+                  {query.trim()
+                    ? t({ en: 'Search results', zh: '搜索结果' })
+                    : tab === 'connected'
+                      ? connectionsLabel
+                      : t({ en: 'Browse plugins', zh: '浏览插件' })}
+                </Title>
                 <ul className={styles.list}>
                   {visibleConnectors.map((connector) => (
                     <ConnectorRow
@@ -533,8 +646,13 @@ export default function PluginsPage() {
                       connector={connector}
                       t={t}
                       connectable={canConnect(connector)}
-                      connecting={connectMutation.isPending && connectMutation.variables?.connector.id === connector.id}
-                      refreshing={statusMutation.isPending && statusMutation.variables === connector.id}
+                      connecting={
+                        connectMutation.isPending &&
+                        connectMutation.variables?.connector.id === connector.id
+                      }
+                      refreshing={
+                        statusMutation.isPending && statusMutation.variables === connector.id
+                      }
                       onOpen={() => setSelectedId(connector.id)}
                       onConnect={() => startConnect(connector)}
                       onRefresh={() => refresh(connector)}
@@ -543,13 +661,18 @@ export default function PluginsPage() {
                 </ul>
               </>
             )}
-        </div>
-      </Stack>}
+          </div>
+        </Stack>
+      )}
 
-      {mobile && <Modal opened={Boolean(detail)} fullScreen withCloseButton={false}
-        onClose={closeDetail} aria-label={selectedConnector?.name} classNames={{ body: styles.detailSheet }}>
-        {detail}
-      </Modal>}
+      {mobile && (
+        <Modal.Root opened={Boolean(detail)} fullScreen onClose={closeDetail}>
+          <Modal.Overlay />
+          <Modal.Content aria-label={selectedConnector?.name}>
+            <Modal.Body className={styles.detailSheet}>{detail}</Modal.Body>
+          </Modal.Content>
+        </Modal.Root>
+      )}
 
       <Modal
         opened={Boolean(credentialTarget)}
@@ -693,17 +816,53 @@ function promptGradient(id: string): CSSProperties {
 
 // Examples are anchored to reviewed tools, never to a provider's wider API.
 const examples: Record<string, { zh: string; en: string }> = {
-  'github.get_current_user': { zh: '我现在连接的是哪个 GitHub 账号？', en: 'Which GitHub account is connected?' },
-  'gitlab.get_current_user': { zh: '帮我核对 GitLab 账号的用户名和个人资料。', en: 'Check my connected GitLab username and profile.' },
-  'gmail.search_threads': { zh: '在 Gmail 中找出最近的会议邀请，按日期整理。', en: 'Find recent meeting invitations in Gmail and sort them by date.' },
-  'qq_mail.search_threads': { zh: '在 QQ 邮箱里搜索与报销相关的邮件，列出待办事项。', en: 'Search QQ Mail for reimbursement threads and summarize my next steps.' },
-  'google_calendar.list_events': { zh: '根据明天的 Google 日历，找出适合专心工作的一小时。', en: 'Find a free hour for focused work in my Google Calendar tomorrow.' },
-  'todoist.list_tasks': { zh: '把 Todoist 里今天到期的任务按优先级排好。', en: 'Prioritize my Todoist tasks due today.' },
-  'amap.search_places': { zh: '用高德地图找几家西安交通大学附近的咖啡馆。', en: 'Find coffee shops near Xi’an Jiaotong University with Amap.' },
-  'zhihu.hot_list': { zh: '今天知乎热榜上有哪些科技话题？', en: 'Which tech topics are trending on Zhihu today?' },
+  'github.get_current_user': {
+    zh: '我现在连接的是哪个 GitHub 账号？',
+    en: 'Which GitHub account is connected?',
+  },
+  'gitlab.get_current_user': {
+    zh: '帮我核对 GitLab 账号的用户名和个人资料。',
+    en: 'Check my connected GitLab username and profile.',
+  },
+  'gmail.search_threads': {
+    zh: '在 Gmail 中找出最近的会议邀请，按日期整理。',
+    en: 'Find recent meeting invitations in Gmail and sort them by date.',
+  },
+  'qq_mail.search_threads': {
+    zh: '在 QQ 邮箱里搜索与报销相关的邮件，列出待办事项。',
+    en: 'Search QQ Mail for reimbursement threads and summarize my next steps.',
+  },
+  'google_calendar.list_events': {
+    zh: '根据明天的 Google 日历，找出适合专心工作的一小时。',
+    en: 'Find a free hour for focused work in my Google Calendar tomorrow.',
+  },
+  'todoist.list_tasks': {
+    zh: '把 Todoist 里今天到期的任务按优先级排好。',
+    en: 'Prioritize my Todoist tasks due today.',
+  },
+  'amap.search_places': {
+    zh: '用高德地图找几家西安交通大学附近的咖啡馆。',
+    en: 'Find coffee shops near Xi’an Jiaotong University with Amap.',
+  },
+  'zhihu.hot_list': {
+    zh: '今天知乎热榜上有哪些科技话题？',
+    en: 'Which tech topics are trending on Zhihu today?',
+  },
 };
 
-function ConnectorDetail({ connector, connectable, connecting, connectError, refreshing, onBack, onConnect, onRefresh, onDisconnect, onPrompt, t }: Readonly<{
+function ConnectorDetail({
+  connector,
+  connectable,
+  connecting,
+  connectError,
+  refreshing,
+  onBack,
+  onConnect,
+  onRefresh,
+  onDisconnect,
+  onPrompt,
+  t,
+}: Readonly<{
   connector: Connector;
   connectable: boolean;
   connecting: boolean;
@@ -721,89 +880,210 @@ function ConnectorDetail({ connector, connectable, connecting, connectError, ref
   const badge = connectionBadge(connector, t);
   const ready = connected && connector.available !== false && Boolean(actions?.length);
   const showConnect = connectable && !connected && !isAwaitingAuthorization(connector);
-  const prompts = actions?.slice(0, 3).map((action) => {
-    const example = examples[action.name];
-    if (example) return t(example);
-    const label = toolLabel(action, t);
-    return t({ zh: `用 ${name} ${label}，缺少必要信息时先问我。`, en: `Use ${name} to ${label.toLowerCase()}. Ask me for missing details first.` });
-  }) ?? [];
+  const prompts =
+    actions?.slice(0, 3).map((action) => {
+      const example = examples[action.name];
+      if (example) return t(example);
+      const label = toolLabel(action, t);
+      return t({
+        zh: `用 ${name} ${label}，缺少必要信息时先问我。`,
+        en: `Use ${name} to ${label.toLowerCase()}. Ask me for missing details first.`,
+      });
+    }) ?? [];
 
-  return <>
-    <nav className={styles.crumb} aria-label={t({ en: 'Plugin navigation', zh: '插件导航' })}>
-      <UnstyledButton onClick={onBack} data-autofocus><ArrowLeftIcon size={18} />{t({ en: 'Plugins', zh: '插件' })}</UnstyledButton>
-      <span aria-hidden>/</span><span aria-current="page">{name}</span>
-    </nav>
-    <article className={styles.detail}>
-      <div className={styles.detailHead}>
-        <ConnectorLogo connector={connector} large />
-        <div className={styles.detailHeadText}>
-          <Title order={1} className={styles.title}>{name}</Title>
-          <Text size="sm" c="dimmed">{summary(connector, t)}</Text>
+  return (
+    <>
+      <nav className={styles.crumb} aria-label={t({ en: 'Plugin navigation', zh: '插件导航' })}>
+        <UnstyledButton onClick={onBack} data-autofocus>
+          <ArrowLeftIcon size={18} />
+          {t({ en: 'Plugins', zh: '插件' })}
+        </UnstyledButton>
+        <span aria-hidden>/</span>
+        <span aria-current="page">{name}</span>
+      </nav>
+      <article className={styles.detail}>
+        <div className={styles.detailHead}>
+          <ConnectorLogo connector={connector} large />
+          <div className={styles.detailHeadText}>
+            <Title order={1} className={styles.title}>
+              {name}
+            </Title>
+            <Text size="sm" c="dimmed">
+              {summary(connector, t)}
+            </Text>
+          </div>
+          {showConnect ? (
+            <SdkButton color="primary" pill loading={connecting} onClick={onConnect}>
+              {isRecoverableStatus(connector.connection?.status)
+                ? t({ en: 'Reconnect', zh: '重新连接' })
+                : t({ en: 'Connect', zh: '连接' })}
+            </SdkButton>
+          ) : ready ? (
+            <SdkButton color="primary" pill onClick={() => onPrompt(prompts[0])}>
+              {t({ en: 'Try now', zh: '立即试用' })}
+            </SdkButton>
+          ) : null}
         </div>
-        {showConnect ? <SdkButton color="primary" pill loading={connecting} onClick={onConnect}>
-          {isRecoverableStatus(connector.connection?.status) ? t({ en: 'Reconnect', zh: '重新连接' }) : t({ en: 'Connect', zh: '连接' })}
-        </SdkButton> : ready ? <SdkButton color="primary" pill onClick={() => onPrompt(prompts[0])}>
-          {t({ en: 'Try now', zh: '立即试用' })}
-        </SdkButton> : null}
-      </div>
 
-      {connectError && <Alert color="red" icon={<AlertIcon size={18} />}>{connectError}</Alert>}
-      {prompts.length > 0 && <section className={styles.promptList} style={promptGradient(connector.id)} aria-label={t({ en: 'Try asking', zh: '试着这样问' })}>
-        {prompts.map((prompt) => ready ?
-          <UnstyledButton key={prompt} className={styles.promptRow} onClick={() => onPrompt(prompt)}>
-            <span>{prompt}</span><ArrowUpRightIcon size={17} aria-hidden />
-          </UnstyledButton> : <div className={styles.promptRow} key={prompt}>{prompt}</div>)}
-      </section>}
+        {connectError && (
+          <Alert color="red" icon={<AlertIcon size={18} />}>
+            {connectError}
+          </Alert>
+        )}
+        {prompts.length > 0 && (
+          <section
+            className={styles.promptList}
+            style={promptGradient(connector.id)}
+            aria-label={t({ en: 'Try asking', zh: '试着这样问' })}
+          >
+            {prompts.map((prompt) =>
+              ready ? (
+                <UnstyledButton
+                  key={prompt}
+                  className={styles.promptRow}
+                  onClick={() => onPrompt(prompt)}
+                >
+                  <span>{prompt}</span>
+                  <ArrowUpRightIcon size={17} aria-hidden />
+                </UnstyledButton>
+              ) : (
+                <div className={styles.promptRow} key={prompt}>
+                  {prompt}
+                </div>
+              ),
+            )}
+          </section>
+        )}
 
-      <section className={styles.detailSection}>
-        <Title order={2} className={styles.sectionTitle}>{t({ en: 'About', zh: '关于' })}</Title>
-        <p>{actions?.length
-          ? t({ zh: `通过 ${name}，你可以在对话里${summary(connector, t)}。`, en: `In chat, use ${name} to ${actions.map((a) => toolLabel(a, t).toLowerCase()).join(', ')}.` })
-          : actions ? t({ zh: '此应用暂未提供对话工具。你仍然可以在下方管理已有连接。', en: 'No chat tools are available. You can still manage this connection below.' })
-          : connector.description || t({ en: 'The server did not report which tools are available.', zh: '服务器尚未提供工具清单。' })}</p>
-        {actions?.length ? <p>{ready
-          ? t({ en: 'Choose an example to place it in your draft. Review and edit it before sending.', zh: '选择上方示例，即可将问题填入输入框。你可以先修改，再决定是否发送。' })
-          : t({ en: 'Once connected, mention this app and the details of your request in chat.', zh: '连接后，在对话里提到应用名，并说明你想查询的内容。' })}</p> : null}
-      </section>
+        <section className={styles.detailSection}>
+          <Title order={2} className={styles.sectionTitle}>
+            {t({ en: 'About', zh: '关于' })}
+          </Title>
+          <p>
+            {actions?.length
+              ? t({
+                  zh: `通过 ${name}，你可以在对话里${summary(connector, t)}。`,
+                  en: `In chat, use ${name} to ${actions.map((a) => toolLabel(a, t).toLowerCase()).join(', ')}.`,
+                })
+              : actions
+                ? t({
+                    zh: '此应用暂未提供对话工具。你仍然可以在下方管理已有连接。',
+                    en: 'No chat tools are available. You can still manage this connection below.',
+                  })
+                : connector.description ||
+                  t({
+                    en: 'The server did not report which tools are available.',
+                    zh: '服务器尚未提供工具清单。',
+                  })}
+          </p>
+          {actions?.length ? (
+            <p>
+              {ready
+                ? t({
+                    en: 'Choose an example to place it in your draft. Review and edit it before sending.',
+                    zh: '选择上方示例，即可将问题填入输入框。你可以先修改，再决定是否发送。',
+                  })
+                : t({
+                    en: 'Once connected, mention this app and the details of your request in chat.',
+                    zh: '连接后，在对话里提到应用名，并说明你想查询的内容。',
+                  })}
+            </p>
+          ) : null}
+        </section>
 
-      <section className={styles.detailSection}>
-        <div className={styles.toolHeader}>
-          <Title order={2} className={styles.sectionTitle}>{t({ en: 'Available tools', zh: '可用工具' })} {actions && <span>{actions.length}</span>}</Title>
-          {badge ? <Badge variant="light" color={badge.color} radius="xl">{badge.label}</Badge>
-            : <Text size="sm" c="dimmed">{t({ en: 'Not connected', zh: '未连接' })}</Text>}
-        </div>
-        {actions?.map((action) => <div key={action.name} className={styles.tool}>
-          <strong>{toolLabel(action, t)}</strong>
-          <Text size="sm" c="dimmed">{action.description}</Text>
-        </div>)}
-        {!actions && <Text size="sm" c="dimmed">{t({ en: 'Tool list unavailable', zh: '工具清单暂不可用' })}</Text>}
-      </section>
+        <section className={styles.detailSection}>
+          <div className={styles.toolHeader}>
+            <Title order={2} className={styles.sectionTitle}>
+              {t({ en: 'Available tools', zh: '可用工具' })}{' '}
+              {actions && <span>{actions.length}</span>}
+            </Title>
+            {badge ? (
+              <Badge variant="light" color={badge.color} radius="xl">
+                {badge.label}
+              </Badge>
+            ) : (
+              <Text size="sm" c="dimmed">
+                {t({ en: 'Not connected', zh: '未连接' })}
+              </Text>
+            )}
+          </div>
+          {actions?.map((action) => (
+            <div key={action.name} className={styles.tool}>
+              <strong>{toolLabel(action, t)}</strong>
+              <Text size="sm" c="dimmed">
+                {action.description}
+              </Text>
+            </div>
+          ))}
+          {!actions && (
+            <Text size="sm" c="dimmed">
+              {t({ en: 'Tool list unavailable', zh: '工具清单暂不可用' })}
+            </Text>
+          )}
+        </section>
 
-      <section className={styles.detailSection}>
-        <Title order={2} className={styles.sectionTitle}>{t({ en: 'Connection and permissions', zh: '连接与权限' })}</Title>
-        <div className={styles.privacyRow}>
-          <SecurityIcon size={16} aria-hidden />
-          <Text size="sm" c="dimmed">{authMethodDescription(connector, t)}</Text>
-        </div>
-        {hasConnection(connector) && <>
-          {connectorAccount(connector) && <Text size="sm">{t({ en: 'Account', zh: '账户' })}: {connectorAccount(connector)}</Text>}
-          {connector.connection?.updatedAt && <Text size="sm" c="dimmed">
-            {t({ en: 'Updated', zh: '更新时间' })}: {formatConnectionDate(connector.connection.updatedAt, t)}
-          </Text>}
-          {connector.connection?.lastError && <Alert color="red" icon={<AlertIcon size={18} />}>{connector.connection.lastError}</Alert>}
-          <Group gap="sm">
-            <Button variant="default" radius="xl" size="sm" leftSection={<ReloadIcon size={16} />} loading={refreshing} onClick={onRefresh}>
-              {t({ en: 'Refresh status', zh: '刷新状态' })}
-            </Button>
-            <Button variant="subtle" radius="xl" color="red" size="sm" leftSection={<UnlinkIcon size={16} />} onClick={onDisconnect}>
-              {t({ en: 'Disconnect', zh: '断开连接' })}
-            </Button>
-          </Group>
-        </>}
-        {!connectable && hasChatActions(connector) && <Text size="sm" c="dimmed">
-          {t({ en: 'This service is unavailable on this server.', zh: '当前服务器暂未提供此服务。' })}
-        </Text>}
-      </section>
-    </article>
-  </>;
+        <section className={styles.detailSection}>
+          <Title order={2} className={styles.sectionTitle}>
+            {t({ en: 'Connection and permissions', zh: '连接与权限' })}
+          </Title>
+          <div className={styles.privacyRow}>
+            <SecurityIcon size={16} aria-hidden />
+            <Text size="sm" c="dimmed">
+              {authMethodDescription(connector, t)}
+            </Text>
+          </div>
+          {hasConnection(connector) && (
+            <>
+              {connectorAccount(connector) && (
+                <Text size="sm">
+                  {t({ en: 'Account', zh: '账户' })}: {connectorAccount(connector)}
+                </Text>
+              )}
+              {connector.connection?.updatedAt && (
+                <Text size="sm" c="dimmed">
+                  {t({ en: 'Updated', zh: '更新时间' })}:{' '}
+                  {formatConnectionDate(connector.connection.updatedAt, t)}
+                </Text>
+              )}
+              {connector.connection?.lastError && (
+                <Alert color="red" icon={<AlertIcon size={18} />}>
+                  {connector.connection.lastError}
+                </Alert>
+              )}
+              <Group gap="sm">
+                <Button
+                  variant="default"
+                  radius="xl"
+                  size="sm"
+                  leftSection={<ReloadIcon size={16} />}
+                  loading={refreshing}
+                  onClick={onRefresh}
+                >
+                  {t({ en: 'Refresh status', zh: '刷新状态' })}
+                </Button>
+                <Button
+                  variant="subtle"
+                  radius="xl"
+                  color="red"
+                  size="sm"
+                  leftSection={<UnlinkIcon size={16} />}
+                  onClick={onDisconnect}
+                >
+                  {t({ en: 'Disconnect', zh: '断开连接' })}
+                </Button>
+              </Group>
+            </>
+          )}
+          {!connectable && hasChatActions(connector) && (
+            <Text size="sm" c="dimmed">
+              {t({
+                en: 'This service is unavailable on this server.',
+                zh: '当前服务器暂未提供此服务。',
+              })}
+            </Text>
+          )}
+        </section>
+      </article>
+    </>
+  );
 }

@@ -7,16 +7,23 @@ import { zhCN } from '@docx-editor.dev/i18n';
 import type { OfficeEditorHandle, OfficeSurfaceProps } from './officeApi';
 
 export const OfficeDocxSurface = forwardRef<OfficeEditorHandle, OfficeSurfaceProps>(
-  function OfficeDocxSurface({ bytes, title, colorMode, chinese, onChange, onTitleChange, onRequestSave }, ref) {
+  function OfficeDocxSurface(
+    { bytes, title, colorMode, chinese, onChange, onTitleChange, onRequestSave },
+    ref,
+  ) {
     const inner = useRef<DocxEditorRef>(null);
     const fonts = useFonts(packagedFonts(), officeGoogleFonts());
-    useImperativeHandle(ref, () => ({
-      save: async () => {
-        const out = await inner.current?.save();
-        return out ? new Uint8Array(out) : null;
-      },
-      getEditor: () => inner.current?.getEditor() ?? null,
-    }), []);
+    useImperativeHandle(
+      ref,
+      () => ({
+        save: async () => {
+          const out = await inner.current?.save();
+          return out ? new Uint8Array(out) : null;
+        },
+        getEditor: () => inner.current?.getEditor() ?? null,
+      }),
+      [],
+    );
     return (
       <DocxEditor
         ref={inner}
@@ -27,7 +34,9 @@ export const OfficeDocxSurface = forwardRef<OfficeEditorHandle, OfficeSurfacePro
         colorMode={colorMode}
         i18n={chinese ? zhCN : undefined}
         fonts={fonts}
-        onChange={(change) => { if (!change?.source) onChange(); }}
+        onChange={(change) => {
+          if (!change?.source) onChange();
+        }}
       />
     );
   },

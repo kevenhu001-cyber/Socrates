@@ -5,6 +5,7 @@
  * and the accumulated usage totals therefore live in one object rather than
  * in a dozen closure variables.
  */
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { TurnRuntime } from '@socrates/contracts';
 import { normalizeProviderUsage } from '../../../services/core/usageTracker.js';
 
@@ -77,6 +78,20 @@ const VISIBLE_ARTIFACT_TOOLS = new Set([
   'render_visualization',
 ]);
 
+// A progress sentence before a lookup cannot report what the lookup found.
+// Metadata writes (citations, memory) can legitimately follow a complete answer.
+const EVIDENCE_TOOLS = new Set<string>([
+  TOOL_NAMES.webSearch,
+  TOOL_NAMES.webFetch,
+  TOOL_NAMES.readAttachment,
+  TOOL_NAMES.readToolResult,
+  TOOL_NAMES.searchConnectors,
+  TOOL_NAMES.getConnectorSpec,
+  TOOL_NAMES.getUiContract,
+  TOOL_NAMES.codeInterpreter,
+  'arxiv_search',
+]);
+
 function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number {
   const surfaces = runtime && Array.isArray(runtime.uiSurfaces) ? runtime.uiSurfaces : [];
   return surfaces.filter((surface) => surface && surface.phase === 'committed').length;
@@ -94,11 +109,26 @@ function committedSurfaceCount(runtime: TurnRuntime | null | undefined): number 
 export function hasVisibleAnswer(input: {
   fullText: string;
   turnRuntime: TurnRuntime | null | undefined;
-  executedToolCalls: ReadonlyArray<Pick<ExecutedToolCall, 'name' | 'isError'>>;
+  executedToolCalls: ReadonlyArray<
+    Pick<ExecutedToolCall, 'name' | 'isError' | 'textOffset' | 'status'>
+  >;
 }): boolean {
-  if (String(input.fullText || '').trim().length > 0) return true;
+  let offset = 0;
+  for (const call of input.executedToolCalls) {
+    if (EVIDENCE_TOOLS.has(call.name) && call.textOffset != null) offset = call.textOffset;
+  }
+  if (
+    input.fullText
+      .slice(offset)
+      .replace(/[\u200B\u2060\uFEFF]/g, '')
+      .trim()
+  )
+    return true;
   if (committedSurfaceCount(input.turnRuntime) > 0) return true;
   return input.executedToolCalls.some(
-    (call) => call && !call.isError && VISIBLE_ARTIFACT_TOOLS.has(String(call.name || '')),
+    (call) =>
+      !call.isError &&
+      (!call.status || call.status === 'completed') &&
+      VISIBLE_ARTIFACT_TOOLS.has(call.name),
   );
 }

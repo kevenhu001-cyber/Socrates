@@ -10,7 +10,7 @@
     "build": "react-router build",
     "preview": "vite preview --outDir build/client",
     "typecheck": "react-router typegen && tsc --noEmit",
-    "lint": "eslint app e2e design .storybook *.ts && npm run lint:design",
+    "lint": "eslint app e2e design .storybook *.ts && npm run lint:design && npm run check:openui && npm run lint:shared-guards",
     "test": "vitest run",
     "test:e2e": "playwright test --workers=1",
     "lint:bundle": "node ../scripts/check-frontend-next-bundle-size.mjs",
@@ -18,7 +18,10 @@
     "test:design": "node --test scripts/check-design.test.mjs",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --disable-telemetry",
-    "test:storybook": "playwright test --config=playwright.storybook.config.ts --workers=1"
+    "test:storybook": "playwright test --config=playwright.storybook.config.ts --workers=1",
+    "generate:openui": "node --experimental-strip-types scripts/generate-openui-prompt.mjs",
+    "check:openui": "node --experimental-strip-types scripts/generate-openui-prompt.mjs --check",
+    "lint:shared-guards": "node ../scripts/check-explicit-any.mjs && node ../scripts/check-empty-catch.mjs && node ../scripts/check-import-cycles.mjs && node ../scripts/gen-csp-hashes.mjs && node ../scripts/check-packages-dom.mjs && node ../scripts/check-doc-paths.mjs && node ../scripts/check-forwarding-shims.mjs"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.38",
