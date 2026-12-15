@@ -1014,14 +1014,8 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui'],
     );
-    assert.match(
-      out[0].content,
-      /Use `render_intelligent_ui` for requested charts, diagrams/,
-    );
-    assert.match(
-      out[0].content,
-      /Add one focused visual on your own/,
-    );
+    assert.match(out[0].content, /Use `render_intelligent_ui` for requested charts, diagrams/);
+    assert.match(out[0].content, /Add one focused visual on your own/);
     assert.match(out[0].content, /Prefer native nodes to OpenUI/);
     assert.match(out[0].content, /"nodes":\[\{"type":"visualization","template":"bar"/);
     assert.doesNotMatch(out[0].content, /declare \$step = 0|Table\(columns, rows, caption, true\)/);
@@ -1085,7 +1079,10 @@ describe('appendToolRoutingHints', () => {
     assert.match(out[0].content, /call `get_connector_spec`/);
     assert.match(out[0].content, /Never guess a connector tool name/);
 
-    const without = await appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
+    const without = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      ['web_search'],
+    );
     assert.doesNotMatch(without[0].content, /Connected app connectors/);
   });
 });
@@ -1274,14 +1271,20 @@ test('Instant controls pass validation and the provider option allowlist', () =>
 test('tool guidance is deterministic, capability gated and encourages label math', async () => {
   const base = [{ role: 'system', content: 'base' }];
   const visual = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
-  assert.deepEqual(visual, await appendToolRoutingHints(base, ['web_search', 'render_intelligent_ui']));
+  assert.deepEqual(
+    visual,
+    await appendToolRoutingHints(base, ['web_search', 'render_intelligent_ui']),
+  );
   assert.match(visual[0].content, /Use LaTeX for reader-facing mathematical expressions/);
   assert.ok(visual[0].content.includes('**Voltage** $U_{AN}$'));
   assert.ok(visual[0].content.includes('\\\\frac{U_{AB}}{\\\\sqrt{3}}'));
   assert.match(visual[0].content, /one payload\.functions array/);
   assert.match(visual[0].content, /Static figures need no controls/);
   assert.match(visual[0].content, /Keep executable expressions/);
-  assert.deepEqual(visual, await appendToolRoutingHints(visual, ['web_search', 'render_intelligent_ui']));
+  assert.deepEqual(
+    visual,
+    await appendToolRoutingHints(visual, ['web_search', 'render_intelligent_ui']),
+  );
   assert.deepEqual(await appendToolRoutingHints(base, []), base);
   const common = enforceServerSystemBoundary([{ role: 'user', content: 'hello' }]);
   assert.doesNotMatch(

@@ -34,7 +34,9 @@ export function NotificationSettingsSection() {
   const [requestError, setRequestError] = useState<string | null>(null);
   const [pushKey, setPushKey] = useState<string | null>(null);
   const [pushKeyChecked, setPushKeyChecked] = useState(false);
-  const [pushState, setPushState] = useState<'idle' | 'working' | 'subscribed' | 'unavailable'>('idle');
+  const [pushState, setPushState] = useState<'idle' | 'working' | 'subscribed' | 'unavailable'>(
+    'idle',
+  );
   const pushAttemptedFor = useRef<string | null>(null);
 
   /* The server reports its VAPID public key (or null when push delivery is
@@ -42,10 +44,18 @@ export function NotificationSettingsSection() {
   useEffect(() => {
     let cancelled = false;
     api<{ publicKey: string | null }>('/api/v2/notifications/public-key')
-      .then((data) => { if (!cancelled) setPushKey(data.publicKey); })
-      .catch(() => { if (!cancelled) setPushKey(null); })
-      .finally(() => { if (!cancelled) setPushKeyChecked(true); });
-    return () => { cancelled = true; };
+      .then((data) => {
+        if (!cancelled) setPushKey(data.publicKey);
+      })
+      .catch(() => {
+        if (!cancelled) setPushKey(null);
+      })
+      .finally(() => {
+        if (!cancelled) setPushKeyChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const subscribePush = async () => {
@@ -57,28 +67,40 @@ export function NotificationSettingsSection() {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js');
       const existing = await registration.pushManager.getSubscription();
-      const subscription = existing ?? await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
-      });
+      const subscription =
+        existing ??
+        (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(pushKey) as BufferSource,
+        }));
       const endpoint = subscription.endpoint;
       let registered: string | null = null;
-      try { registered = localStorage.getItem(PUSH_ENDPOINT_KEY); } catch { registered = null; }
+      try {
+        registered = localStorage.getItem(PUSH_ENDPOINT_KEY);
+      } catch {
+        registered = null;
+      }
       if (registered !== endpoint) {
         await api('/api/v2/notifications/register', {
           method: 'POST',
           body: JSON.stringify({ token: JSON.stringify(subscription.toJSON()), platform: 'web' }),
         });
-        try { localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint); } catch { /* best-effort */ }
+        try {
+          localStorage.setItem(PUSH_ENDPOINT_KEY, endpoint);
+        } catch {
+          /* empty-catch: intentional — endpoint persistence is best-effort */
+        }
       }
       pushAttemptedFor.current = endpoint;
       setPushState('subscribed');
     } catch {
       setPushState('unavailable');
-      setRequestError(t({
-        en: 'Push subscription failed in this browser.',
-        zh: '此浏览器中推送订阅失败。',
-      }));
+      setRequestError(
+        t({
+          en: 'Push subscription failed in this browser.',
+          zh: '此浏览器中推送订阅失败。',
+        }),
+      );
     }
   };
 
@@ -89,7 +111,11 @@ export function NotificationSettingsSection() {
       const subscription = await registration?.pushManager.getSubscription();
       await subscription?.unsubscribe();
       await api('/api/v2/notifications/unregister', { method: 'DELETE' });
-      try { localStorage.removeItem(PUSH_ENDPOINT_KEY); } catch { /* best-effort */ }
+      try {
+        localStorage.removeItem(PUSH_ENDPOINT_KEY);
+      } catch {
+        /* empty-catch: intentional — endpoint persistence is best-effort */
+      }
       pushAttemptedFor.current = null;
       setPushState('idle');
     } catch {
@@ -135,18 +161,26 @@ export function NotificationSettingsSection() {
   const permissionColor =
     permission === 'granted' ? 'success' : permission === 'denied' ? 'danger' : 'secondary';
 
-  const notificationsEnabled = Boolean(account.data && account.data.user.preferences.notifications !== false);
+  const notificationsEnabled = Boolean(
+    account.data && account.data.user.preferences.notifications !== false,
+  );
 
   const saveNotifications = (enabled: boolean) => {
-    patchPreferences.mutate({ notifications: enabled }, {
-      onSuccess: () => { if (!enabled) void unsubscribePush(); },
-    });
+    patchPreferences.mutate(
+      { notifications: enabled },
+      {
+        onSuccess: () => {
+          if (!enabled) void unsubscribePush();
+        },
+      },
+    );
   };
 
   /* Already-granted permission + enabled preference: make sure this
      browser actually holds a subscription (idempotent per endpoint). */
   useEffect(() => {
-    if (permission !== 'granted' || !notificationsEnabled || !pushKey || pushAttemptedFor.current) return;
+    if (permission !== 'granted' || !notificationsEnabled || !pushKey || pushAttemptedFor.current)
+      return;
     void subscribePush();
     // subscribePush reads pushKey/permission from closure state at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,13 +190,15 @@ export function NotificationSettingsSection() {
     <Stack gap="md">
       <SettingsSection
         title={t({ en: 'Browser permission', zh: '浏览器权限' })}
-        action={<Badge color={permissionColor} pill>{permissionLabel}</Badge>}
+        action={
+          <Badge color={permissionColor} pill>
+            {permissionLabel}
+          </Badge>
+        }
       >
         <Stack gap="md">
           <Group>
-            {permission === 'denied'
-              ? <NotificationOffIcon />
-              : <NotificationIcon />}
+            {permission === 'denied' ? <NotificationOffIcon /> : <NotificationIcon />}
             <Text size="sm" style={{ flex: 1 }}>
               {permission === 'unsupported'
                 ? t({
@@ -185,20 +221,21 @@ export function NotificationSettingsSection() {
                       })}
             </Text>
             {permission === 'default' ? (
-              <Button color="secondary" variant="outline" loading={requesting} onClick={() => void requestPermission()}>
+              <Button
+                color="secondary"
+                variant="outline"
+                loading={requesting}
+                onClick={() => void requestPermission()}
+              >
                 {t({ en: 'Allow notifications', zh: '允许通知' })}
               </Button>
             ) : null}
           </Group>
-          {requestError ? (
-            <Alert color="danger" variant="soft" description={requestError} />
-          ) : null}
+          {requestError ? <Alert color="danger" variant="soft" description={requestError} /> : null}
         </Stack>
       </SettingsSection>
 
-      <SettingsSection
-        title={t({ en: 'Notification preference', zh: '通知偏好' })}
-      >
+      <SettingsSection title={t({ en: 'Notification preference', zh: '通知偏好' })}>
         <QueryBoundary
           loading={account.isPending}
           error={account.error}
@@ -207,13 +244,20 @@ export function NotificationSettingsSection() {
         >
           {account.data ? (
             <Stack gap="md">
-              <PreferenceRow title={t({ en: 'Allow notifications', zh: '允许通知' })} htmlFor="settings-notifications"
+              <PreferenceRow
+                title={t({ en: 'Allow notifications', zh: '允许通知' })}
+                htmlFor="settings-notifications"
                 description={t({
                   en: 'Updates about scheduled tasks and your account. Browser permission is also required.',
                   zh: '接收任务和账户通知。还需在浏览器中允许通知。',
-                })}>
-                <Switch id="settings-notifications" checked={notificationsEnabled} disabled={patchPreferences.isPending}
-                  onCheckedChange={saveNotifications} />
+                })}
+              >
+                <Switch
+                  id="settings-notifications"
+                  checked={notificationsEnabled}
+                  disabled={patchPreferences.isPending}
+                  onCheckedChange={saveNotifications}
+                />
               </PreferenceRow>
               {pushKeyChecked && !pushKey && permission === 'granted' && (
                 <Text size="xs" c="dimmed">
@@ -225,20 +269,28 @@ export function NotificationSettingsSection() {
               )}
               {pushState === 'subscribed' && (
                 <Text size="xs" className="scTextSuccess">
-                  {t({ en: 'This browser is subscribed to push notifications.', zh: '此浏览器已订阅推送通知。' })}
+                  {t({
+                    en: 'This browser is subscribed to push notifications.',
+                    zh: '此浏览器已订阅推送通知。',
+                  })}
                 </Text>
               )}
               {pushState === 'unavailable' && pushKey && (
                 <Text size="xs" c="dimmed">
-                  {t({ en: 'Push is unavailable in this browser context (a secure context is required).', zh: '此浏览器上下文不支持推送（需要安全上下文）。' })}
+                  {t({
+                    en: 'Push is unavailable in this browser context (a secure context is required).',
+                    zh: '此浏览器上下文不支持推送（需要安全上下文）。',
+                  })}
                 </Text>
               )}
-              <MutationStatus {...patchPreferences}
+              <MutationStatus
+                {...patchPreferences}
                 onRetry={() => {
                   const enabled = patchPreferences.variables?.notifications;
                   if (enabled !== undefined) saveNotifications(enabled);
                 }}
-                savedLabel={t({ en: 'Notification preference saved.', zh: '通知偏好已保存。' })} />
+                savedLabel={t({ en: 'Notification preference saved.', zh: '通知偏好已保存。' })}
+              />
             </Stack>
           ) : (
             <Text size="sm" c="dimmed">

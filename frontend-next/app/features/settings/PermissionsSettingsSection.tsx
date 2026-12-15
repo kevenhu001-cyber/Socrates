@@ -412,10 +412,14 @@ export function PermissionsSettingsSection() {
                         </Stack>
                         {status === 'active' ? (
                           <ActionHint label={t({ en: 'Revoke key', zh: '撤销密钥' })}>
-                            <IconButton compact
+                            <IconButton
+                              compact
                               color="red"
                               aria-label={t({ en: 'Revoke key', zh: '撤销密钥' })}
-                              onClick={() => { revokeKey.reset(); setRevokeTarget(key); }}
+                              onClick={() => {
+                                revokeKey.reset();
+                                setRevokeTarget(key);
+                              }}
                             >
                               <TrashIcon size={16} />
                             </IconButton>
@@ -453,16 +457,24 @@ export function PermissionsSettingsSection() {
           </Text>
           {revokeKey.isError && (
             <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
-              {readErrorMessage(revokeKey.error, t({ en: 'Could not revoke this key.', zh: '未能撤销此密钥。' }))}
+              {readErrorMessage(
+                revokeKey.error,
+                t({ en: 'Could not revoke this key.', zh: '未能撤销此密钥。' }),
+              )}
             </Alert>
           )}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setRevokeTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
-            <Button color="red" loading={revokeKey.isPending} onClick={() => {
-              if (revokeTarget) revokeKey.mutate(revokeTarget.id, { onSuccess: () => setRevokeTarget(null) });
-            }}>
+            <Button
+              color="red"
+              loading={revokeKey.isPending}
+              onClick={() => {
+                if (revokeTarget)
+                  revokeKey.mutate(revokeTarget.id, { onSuccess: () => setRevokeTarget(null) });
+              }}
+            >
               {t({ en: 'Revoke key', zh: '撤销密钥' })}
             </Button>
           </Group>

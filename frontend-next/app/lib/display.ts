@@ -39,7 +39,8 @@ function getThemeStyle(): ThemeStyle {
 function subscribeThemeStyle(listener: () => void) {
   const storageChanged = (event: StorageEvent) => {
     if (event.key !== themeStyleStorageKey && event.key !== null) return;
-    document.documentElement.dataset.themeStyle = event.newValue === 'philosophy' ? 'philosophy' : 'socrates';
+    document.documentElement.dataset.themeStyle =
+      event.newValue === 'philosophy' ? 'philosophy' : 'socrates';
     listener();
   };
   window.addEventListener(appearanceEvent, listener);
@@ -85,17 +86,23 @@ function transitionPalette(update: () => void) {
 
 export function useAppearance() {
   const { colorScheme, setColorScheme } = useMantineColorScheme({ keepTransitions: true });
-  const themeStyle = useSyncExternalStore(subscribeThemeStyle, getThemeStyle, () => 'socrates' as const);
-  const changeColorScheme = (value: MantineColorScheme) => transitionPalette(() => setColorScheme(value));
-  const setThemeStyle = (style: ThemeStyle) => transitionPalette(() => {
-    document.documentElement.dataset.themeStyle = style;
-    try {
-      localStorage.setItem(themeStyleStorageKey, style);
-    } catch {
-      // The current page can still use the chosen palette.
-    }
-    window.dispatchEvent(new Event(appearanceEvent));
-  });
+  const themeStyle = useSyncExternalStore(
+    subscribeThemeStyle,
+    getThemeStyle,
+    () => 'socrates' as const,
+  );
+  const changeColorScheme = (value: MantineColorScheme) =>
+    transitionPalette(() => setColorScheme(value));
+  const setThemeStyle = (style: ThemeStyle) =>
+    transitionPalette(() => {
+      document.documentElement.dataset.themeStyle = style;
+      try {
+        localStorage.setItem(themeStyleStorageKey, style);
+      } catch {
+        // empty-catch: intentional — the current page can still use the chosen palette.
+      }
+      window.dispatchEvent(new Event(appearanceEvent));
+    });
   return { colorScheme, changeColorScheme, themeStyle, setThemeStyle };
 }
 
@@ -130,10 +137,20 @@ const COLUMN_WIDTH: Record<ContentWidth, string> = {
    default". The derivation is mirrored by a compact copy inside the head
    bootstrap script in root.tsx; keep the two in sync. */
 const CUSTOM_CANVAS_VARS = [
-  '--sc-canvas', '--sc-panel', '--sc-soft', '--sc-group', '--sc-sidebar',
-  '--sc-float', '--sc-dialog', '--sc-composer-bg',
-  '--sc-phone-chat', '--sc-phone-sheet', '--sc-phone-control',
-  '--sc-phone-card', '--sc-phone-drawer', '--sc-phone-backdrop',
+  '--sc-canvas',
+  '--sc-panel',
+  '--sc-soft',
+  '--sc-group',
+  '--sc-sidebar',
+  '--sc-float',
+  '--sc-dialog',
+  '--sc-composer-bg',
+  '--sc-phone-chat',
+  '--sc-phone-sheet',
+  '--sc-phone-control',
+  '--sc-phone-card',
+  '--sc-phone-drawer',
+  '--sc-phone-backdrop',
 ] as const;
 
 function hexLightness(hex: string): number | null {
@@ -157,7 +174,9 @@ export function customCanvasVars(hex: string, dark: boolean): Record<string, str
   if (!dark) {
     page = l;
     if (l >= 95) {
-      raised = 96; surface = 88; control = 76;
+      raised = 96;
+      surface = 88;
+      control = 76;
     } else {
       raised = Math.min(l + 4, 97);
       surface = Math.max(l - 6, 3);
@@ -166,7 +185,9 @@ export function customCanvasVars(hex: string, dark: boolean): Record<string, str
   } else {
     page = l;
     if (l <= 5) {
-      raised = 8; surface = 14; control = 22;
+      raised = 8;
+      surface = 14;
+      control = 22;
     } else {
       raised = Math.min(l + 3.5, 95);
       surface = Math.max(l - 2.7, 0);
@@ -207,7 +228,9 @@ export function applyDisplayPrefs(
   root.style.fontSize = FONT_SIZE[fontScale];
   root.style.setProperty('--sc-content-width', COLUMN_WIDTH[contentWidth]);
   const dark = root.dataset.mantineColorScheme === 'dark';
-  const vars = canvas ? customCanvasVars(dark ? canvas.backgroundDark : canvas.backgroundLight, dark) : null;
+  const vars = canvas
+    ? customCanvasVars(dark ? canvas.backgroundDark : canvas.backgroundLight, dark)
+    : null;
   for (const name of CUSTOM_CANVAS_VARS) {
     const value = vars?.[name];
     if (value) root.style.setProperty(name, value);
@@ -230,21 +253,35 @@ function readPersistedDisplayPrefs(): {
   showGrid: boolean;
 } {
   const fallback = {
-    fontScale: 'm' as FontScale, contentWidth: 'normal' as ContentWidth, showMath: true,
-    backgroundDark: '', backgroundLight: '', showGrid: false,
+    fontScale: 'm' as FontScale,
+    contentWidth: 'normal' as ContentWidth,
+    showMath: true,
+    backgroundDark: '',
+    backgroundLight: '',
+    showGrid: false,
   };
   try {
     const raw = localStorage.getItem('socrates-web-display');
     if (!raw) return fallback;
-    const state = (JSON.parse(raw) as {
-      state?: {
-        fontScale?: unknown; contentWidth?: unknown; showMath?: unknown;
-        backgroundDark?: unknown; backgroundLight?: unknown; showGrid?: unknown;
-      };
-    })?.state;
+    const state = (
+      JSON.parse(raw) as {
+        state?: {
+          fontScale?: unknown;
+          contentWidth?: unknown;
+          showMath?: unknown;
+          backgroundDark?: unknown;
+          backgroundLight?: unknown;
+          showGrid?: unknown;
+        };
+      }
+    )?.state;
     if (!state || typeof state !== 'object') return fallback;
-    const fontScale: FontScale = state.fontScale === 's' || state.fontScale === 'l' ? state.fontScale : 'm';
-    const contentWidth: ContentWidth = state.contentWidth === 'narrow' || state.contentWidth === 'wide' ? state.contentWidth : 'normal';
+    const fontScale: FontScale =
+      state.fontScale === 's' || state.fontScale === 'l' ? state.fontScale : 'm';
+    const contentWidth: ContentWidth =
+      state.contentWidth === 'narrow' || state.contentWidth === 'wide'
+        ? state.contentWidth
+        : 'normal';
     return {
       fontScale,
       contentWidth,

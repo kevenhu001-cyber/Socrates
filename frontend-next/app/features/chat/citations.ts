@@ -1,4 +1,8 @@
-import { normalizeTurnCitation, normalizeTurnClaim, normalizeTurnSource } from '@socrates/core/turnEvidence';
+import {
+  normalizeTurnCitation,
+  normalizeTurnClaim,
+  normalizeTurnSource,
+} from '@socrates/core/turnEvidence';
 import type { TurnRuntime } from '@socrates/contracts';
 import type { Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import type { Plugin } from 'unified';
@@ -6,25 +10,44 @@ import type { Plugin } from 'unified';
 export type TurnEvidenceView = Pick<TurnRuntime, 'claims' | 'citations' | 'sources'>;
 export type CitationPart = {
   text: string;
-  ranges: Array<{ start: number; end: number; quote: string; links: Array<{ url: string; title: string; host: string }> }>;
+  ranges: Array<{
+    start: number;
+    end: number;
+    quote: string;
+    links: Array<{ url: string; title: string; host: string }>;
+  }>;
 };
 
-export function verifiedCitationRanges(evidence: TurnEvidenceView | null | undefined): CitationPart['ranges'] {
+export function verifiedCitationRanges(
+  evidence: TurnEvidenceView | null | undefined,
+): CitationPart['ranges'] {
   if (!evidence?.claims?.length) return [];
-  const sources = new Map(evidence.sources?.flatMap((source) => {
-    const valid = normalizeTurnSource(source);
-    return valid ? [[valid.id, valid] as const] : [];
-  }));
-  const citations = new Map(evidence.citations?.flatMap((citation) => {
-    const valid = normalizeTurnCitation(citation);
-    return valid ? [[valid.id, valid.sourceId] as const] : [];
-  }));
+  const sources = new Map(
+    evidence.sources?.flatMap((source) => {
+      const valid = normalizeTurnSource(source);
+      return valid ? [[valid.id, valid] as const] : [];
+    }),
+  );
+  const citations = new Map(
+    evidence.citations?.flatMap((citation) => {
+      const valid = normalizeTurnCitation(citation);
+      return valid ? [[valid.id, valid.sourceId] as const] : [];
+    }),
+  );
   return evidence.claims.flatMap((input) => {
     const claim = normalizeTurnClaim(input);
     if (!claim) return [];
     const links = claim.citationIds.flatMap((id) => {
       const source = sources.get(citations.get(id) ?? '');
-      return source ? [{ url: source.url, title: source.title, host: new URL(source.url).hostname.replace(/^www\./, '') }] : [];
+      return source
+        ? [
+            {
+              url: source.url,
+              title: source.title,
+              host: new URL(source.url).hostname.replace(/^www\./, ''),
+            },
+          ]
+        : [];
     });
     return links.length ? [{ start: claim.start, end: claim.end, quote: claim.quote, links }] : [];
   });
@@ -32,13 +55,23 @@ export function verifiedCitationRanges(evidence: TurnEvidenceView | null | undef
 
 type SourceLink = CitationPart['ranges'][number]['links'][number];
 
-function insertCitations(node: Paragraph, text: string, ranges: CitationPart['ranges'], className: string) {
+function insertCitations(
+  node: Paragraph,
+  text: string,
+  ranges: CitationPart['ranges'],
+  className: string,
+) {
   const start = node.position?.start.offset;
   const end = node.position?.end.offset;
   if (start === undefined || end === undefined) return;
   const insertions = new Map<number, Map<string, SourceLink>>();
   for (const range of ranges) {
-    if (range.start < start || range.end > end || text.slice(range.start, range.end) !== range.quote) continue;
+    if (
+      range.start < start ||
+      range.end > end ||
+      text.slice(range.start, range.end) !== range.quote
+    )
+      continue;
     const child = node.children.find((item) => {
       const from = item.position?.start.offset;
       const to = item.position?.end.offset;
@@ -47,8 +80,12 @@ function insertCitations(node: Paragraph, text: string, ranges: CitationPart['ra
     if (!child) continue;
     // Never split a link, code span or formatted node. Text can be split only
     // when its raw Markdown offsets match the displayed characters.
-    if (child.position?.end.offset !== range.end &&
-      (child.type !== 'text' || text.slice(child.position?.start.offset, child.position?.end.offset) !== child.value)) continue;
+    if (
+      child.position?.end.offset !== range.end &&
+      (child.type !== 'text' ||
+        text.slice(child.position?.start.offset, child.position?.end.offset) !== child.value)
+    )
+      continue;
     const links = insertions.get(range.end) ?? new Map();
     for (const link of range.links) links.set(link.url, link);
     insertions.set(range.end, links);
@@ -66,37 +103,48 @@ function insertCitations(node: Paragraph, text: string, ranges: CitationPart['ra
     let cursor = from;
     for (const [offset, links] of points) {
       if (child.type === 'text' && offset < to) {
-        if (offset > cursor) result.push({ type: 'text', value: child.value.slice(cursor - from, offset - from) });
+        if (offset > cursor)
+          result.push({ type: 'text', value: child.value.slice(cursor - from, offset - from) });
       } else if (child.type !== 'text' || cursor === from) result.push(child);
       else result.push({ type: 'text', value: child.value.slice(cursor - from) });
       for (const source of links.values()) {
         const title = source.title.replace(/\s+/g, ' ').trim() || source.host;
         result.push({
-          type: 'link', url: source.url, title,
+          type: 'link',
+          url: source.url,
+          title,
           children: [{ type: 'text', value: source.host }],
-          data: { hProperties: { className: [className], target: '_blank', rel: ['noopener', 'noreferrer'],
-            ariaLabel: title === source.host ? source.host : `${title} · ${source.host}` } },
+          data: {
+            hProperties: {
+              className: [className],
+              target: '_blank',
+              rel: ['noopener', 'noreferrer'],
+              ariaLabel: title === source.host ? source.host : `${title} · ${source.host}`,
+            },
+          },
         });
       }
       cursor = offset;
     }
-    if (child.type === 'text' && cursor < to) result.push({ type: 'text', value: child.value.slice(cursor - from) });
+    if (child.type === 'text' && cursor < to)
+      result.push({ type: 'text', value: child.value.slice(cursor - from) });
     return result;
   });
 }
 
 /** Render only server-confirmed claims at their exact safe inline boundary.
  * Unknown or unsafe placements leave the separate Sources list unchanged. */
-export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], Root> = (ranges, className) => (tree, file) => {
-  const text = String(file.value);
-  const visit = (node: Root | RootContent) => {
-    if (node.type === 'link' || node.type === 'linkReference') return;
-    if (node.type === 'paragraph') insertCitations(node, text, ranges, className);
-    if (node.type === 'text') node.value = stripCitationMarkers(node.value);
-    if ('children' in node) for (const child of node.children) visit(child as RootContent);
+export const remarkVerifiedCitations: Plugin<[CitationPart['ranges'], string], Root> =
+  (ranges, className) => (tree, file) => {
+    const text = String(file.value);
+    const visit = (node: Root | RootContent) => {
+      if (node.type === 'link' || node.type === 'linkReference') return;
+      if (node.type === 'paragraph') insertCitations(node, text, ranges, className);
+      if (node.type === 'text') node.value = stripCitationMarkers(node.value);
+      if ('children' in node) for (const child of node.children) visit(child as RootContent);
+    };
+    visit(tree);
   };
-  visit(tree);
-};
 
 /**
  * Remove `[1]` / `[2,3]` / `【1】` web-search citation markers from assistant
@@ -134,5 +182,8 @@ export function stripCitationMarkers(value: string): string {
       return ok ? '' : match;
     },
   );
-  return text.replace(/\uE000SOCRATES_CITE_(\d+)\uE001/g, (_match, id: string) => stash[Number(id)] ?? '');
+  return text.replace(
+    /\uE000SOCRATES_CITE_(\d+)\uE001/g,
+    (_match, id: string) => stash[Number(id)] ?? '',
+  );
 }

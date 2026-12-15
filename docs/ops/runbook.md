@@ -6,7 +6,7 @@
 
 1. **确认变更与回退条件。** 检查 `git status`、提交差异、迁移和环境变量影响；记录 commit SHA、操作者、窗口、验证人。确认有可用 DB/密钥备份且恢复凭据可用；不把密钥放入终端历史、工单或仓库。
 2. **分支保护（待人工核验/配置）：** 在 GitHub 仓库设置 `main` 分支保护/规则集：禁止直接推送，要求 PR、至少一名审查者、要求相关 CI 检查通过、限制管理员绕过；检查实际规则与必需检查名并记录。仓库文件本身不能证明远端规则已启用。
-3. **CI 与静态门禁：** PR/待发提交应通过仓库工作流（`.github/workflows/ci.yml`、`server-ci.yml`、`security.yml` 等）；本地可运行 按各包锁文件安装依赖并生成 WASM 后运行 `npm run verify`（typecheck、lint、共享测试），再运行 `npm run test:unit`、`npm run openapi:check`、`npm run test:openapi`、`node --test scripts/test-verify-sbom.mjs`、`bash scripts/test-deploy-flow.sh`；前端 build 后运行完整 `parity:check` 和相关 Playwright 套件。服务端迁移改动另核对 `server` 包脚本与 Drizzle schema；不要将本地通过等同于远端必需检查已通过。
+3. **CI 与静态门禁：** PR/待发提交应通过仓库工作流（`.github/workflows/ci.yml`、`server-ci.yml`、`security.yml` 等）；本地可运行 按各包锁文件安装依赖并生成 WASM 后运行 `npm run verify`（typecheck、lint、共享测试），再运行 `npm run test:unit`、`npm run openapi:check`、`npm run test:openapi`、`node --test scripts/test-verify-sbom.mjs`、`bash scripts/test-deploy-flow.sh`；前端 build 后运行相关 Playwright 套件。服务端迁移改动另核对 `server` 包脚本与 Drizzle schema；不要将本地通过等同于远端必需检查已通过。
 4. **CodeQL（待人工 triage）：** 检查 GitHub Security/Code scanning 中默认分支与待发提交的 CodeQL 结果；每项告警由维护者判定、修复或按流程记录误报/接受风险，未 triage 不视为“通过”。仓库有 `security.yml` 不代表扫描已运行、无告警或已处理。
 5. **部署脚本预检：** 在目标部署主机、正确 checkout 与授权账户下审阅 `./deploy.sh --help` 与 `./deploy.sh --site-only --dry-run`（校验营销站目录、不写任何文件）。`--dry-run` 只在 `--site-only` 下可用；单独使用会被直接拒绝，因为它过去实际含义是"跳过合并门禁然后照样全量发布"。核实 `git`/`gh` 登录可用，确保 `deploy.sh` 的提交 CI gate 对**当前 commit**为绿。脚本缺少 `git`/`gh`、无法解析 HEAD、查询失败、无已完成成功结果时均默认拒绝发布；`DEPLOY_SKIP_CI_CHECK=1`（完全跳过检查）与 `--no-ci-check` / `DEPLOY_REQUIRE_CI_CHECK=0`（检查但不强制）都是有审计记录的绕过，不是常规做法。生产脚本要求 `sudo -n` 可用、`flock` 可用。
 6. **staging（待建立/验证）：** 人工确认有隔离的 staging 主机、数据库、域名、独立密钥和证书，部署同一 SHA，执行 API/登录/核心聊天与迁移兼容性冒烟，再记录结果。仓库未证明 staging 已存在；未验证前标为阻塞/风险接受，不能声称已通过 staging。
@@ -14,7 +14,7 @@
 
 ## 2. 正常发布与回滚边界
 
-生产部署脚本 `deploy.sh` 默认路径指向 `/home/ubuntu/User/Socrates/{frontend,server}`，站点根 `/var/www/...`，nginx 配置 `/etc/nginx/sites-available/app.topodrive.top`。仅在核对主机、路径、SHA 和门禁后，由授权维护者运行：
+生产部署脚本 `deploy.sh` 默认路径指向 `/home/ubuntu/User/Socrates/{frontend-next,server}`，站点根 `/var/www/...`，nginx 配置 `/etc/nginx/sites-available/app.topodrive.top`。仅在核对主机、路径、SHA 和门禁后，由授权维护者运行：
 
 ```bash
 cd /home/ubuntu/User/Socrates

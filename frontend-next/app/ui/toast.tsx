@@ -19,9 +19,10 @@ const useToastStore = create<{
   dismiss: (id: string) => void;
 }>()((set) => ({
   items: [],
-  close: (id) => set((state) => ({
-    items: state.items.map((item) => item.id === id ? { ...item, leaving: true } : item),
-  })),
+  close: (id) =>
+    set((state) => ({
+      items: state.items.map((item) => (item.id === id ? { ...item, leaving: true } : item)),
+    })),
   dismiss: (id) => set((state) => ({ items: state.items.filter((item) => item.id !== id) })),
 }));
 
@@ -52,22 +53,42 @@ function ToastView({ item }: { item: ToastItem }) {
     const timer = setTimeout(() => dismiss(item.id), 220);
     return () => clearTimeout(timer);
   }, [dismiss, item.id, item.leaving]);
-  return <div className={styles.toast} data-tone={item.tone === 'error' ? 'error' : undefined}
-    data-leaving={item.leaving || undefined}
-    role="status" aria-live="polite"
-    onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)}
-    onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-    <span className={styles.message}>{item.message}</span>
-    {item.action && <button type="button" className={styles.action} onClick={() => {
-      item.action?.onClick();
-      close(item.id);
-    }}>{item.action.label}</button>}
-  </div>;
+  return (
+    <div
+      className={styles.toast}
+      data-tone={item.tone === 'error' ? 'error' : undefined}
+      data-leaving={item.leaving || undefined}
+      role="status"
+      aria-live="polite"
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <span className={styles.message}>{item.message}</span>
+      {item.action && (
+        <button
+          type="button"
+          className={styles.action}
+          onClick={() => {
+            item.action?.onClick();
+            close(item.id);
+          }}
+        >
+          {item.action.label}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function Toaster() {
   const items = useToastStore((state) => state.items);
-  return <div className={styles.viewport}>
-    {items.map((item) => <ToastView key={item.id} item={item} />)}
-  </div>;
+  return (
+    <div className={styles.viewport}>
+      {items.map((item) => (
+        <ToastView key={item.id} item={item} />
+      ))}
+    </div>
+  );
 }

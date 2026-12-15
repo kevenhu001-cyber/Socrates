@@ -4,7 +4,7 @@
  * proof, derivation, key-point).
  *
  * The parsers are the canonical copies of the web shell's widget parsers
- * (`frontend/src/render/widgetParsers.ts` re-exports them). Field values stay
+ * (the production web widget parser re-exports them). Field values stay
  * raw markdown with entities decoded, so the host can run them through its
  * own markdown + KaTeX renderer. Optional extensions (several <hint> levels,
  * multi-answer quizzes, a quiz <explain>) only add keys when present, so the

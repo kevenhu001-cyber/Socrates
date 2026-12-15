@@ -29,7 +29,8 @@ export const accountQuery = queryOptions({
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) return null;
       // Don't silently spend another two full timeouts on automatic retries.
-      if (controller.signal.aborted && !signal.aborted) throw new ApiError(408, 'Account request timed out');
+      if (controller.signal.aborted && !signal.aborted)
+        throw new ApiError(408, 'Account request timed out');
       throw error;
     } finally {
       clearTimeout(timer);

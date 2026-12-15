@@ -364,7 +364,10 @@ const SEARCH_INDEXES = new WeakMap<Extracted, ReturnType<typeof buildRagIndex<Ra
 function searchIndexFor(extracted: Extracted) {
   let index = SEARCH_INDEXES.get(extracted);
   if (!index) {
-    index = buildRagIndex(chunkText(extracted.text, { maxChars: SEARCH_CHUNK_MAX_CHARS }), (c) => c.text);
+    index = buildRagIndex(
+      chunkText(extracted.text, { maxChars: SEARCH_CHUNK_MAX_CHARS }),
+      (c) => c.text,
+    );
     SEARCH_INDEXES.set(extracted, index);
   }
   return index;
@@ -375,9 +378,16 @@ function searchIndexFor(extracted: Extracted) {
  * labelled with their char offsets in the extracted text so the model can
  * page into the surrounding context with a plain `offset` read.
  */
-export function searchExtractedText(extracted: Extracted, query: string, charBudget: number): AttachmentSearch {
+export function searchExtractedText(
+  extracted: Extracted,
+  query: string,
+  charBudget: number,
+): AttachmentSearch {
   const index = searchIndexFor(extracted);
-  const ranked = searchRagIndex(index, query, { limit: SEARCH_HIT_MAX, minScore: SEARCH_MIN_SCORE });
+  const ranked = searchRagIndex(index, query, {
+    limit: SEARCH_HIT_MAX,
+    minScore: SEARCH_MIN_SCORE,
+  });
   const hits: AttachmentSearchHit[] = [];
   let used = 0;
   for (const hit of ranked) {
@@ -611,7 +621,9 @@ export async function readAttachmentForUser(input: {
   /* The question shapes the extraction only for images (it focuses the
      vision prompt); keying the cache by it for text files would store one
      copy of the same extraction per query. */
-  const isImage = String(file.mimeType || '').toLowerCase().startsWith('image/');
+  const isImage = String(file.mimeType || '')
+    .toLowerCase()
+    .startsWith('image/');
   const extracted = await extractCached(file, isImage ? question : undefined);
   const total = extracted.text.length;
 
@@ -686,18 +698,24 @@ export function formatAttachmentReadOutput(page: AttachmentPage): string {
   if (page.search) {
     const query = page.search.query.replace(/\s+/g, ' ').slice(0, 120);
     if (!page.search.hitCount) {
-      const why = page.totalChars > EXTRACT_CACHE_TEXT_CAP
-        ? 'the file is too large for in-file search'
-        : 'no passages matched';
-      return `${header}\n${metaLine}${noteLine}[search: ${why} for "${query}" — the document is still readable ` +
-        `linearly; call read_attachment again without \`question\` to page with offset (totalChars=${page.totalChars})]`;
+      const why =
+        page.totalChars > EXTRACT_CACHE_TEXT_CAP
+          ? 'the file is too large for in-file search'
+          : 'no passages matched';
+      return (
+        `${header}\n${metaLine}${noteLine}[search: ${why} for "${query}" — the document is still readable ` +
+        `linearly; call read_attachment again without \`question\` to page with offset (totalChars=${page.totalChars})]`
+      );
     }
     const count = page.search.hitCount;
     const blocks = page.search.hits.map(
-      (hit, i) => `[match ${i + 1}/${count} — chars ${hit.start}–${hit.end}, score ${hit.score.toFixed(2)}]\n${hit.excerpt}`,
+      (hit, i) =>
+        `[match ${i + 1}/${count} — chars ${hit.start}–${hit.end}, score ${hit.score.toFixed(2)}]\n${hit.excerpt}`,
     );
-    return `${header}\n${metaLine}${noteLine}[search: "${query}" — ${count} matching passage(s); ` +
-      `read the surrounding context with offset=<match start>]\n${blocks.join('\n\n')}`;
+    return (
+      `${header}\n${metaLine}${noteLine}[search: "${query}" — ${count} matching passage(s); ` +
+      `read the surrounding context with offset=<match start>]\n${blocks.join('\n\n')}`
+    );
   }
   if (!page.readable) {
     return `${header}\n${page.note || 'This file has no readable text representation.'}`;

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const env = { ...process.env, VITE_SOCRATES_RUNTIME: 'vercel' };
-for (const part of ['server', 'frontend']) {
+for (const part of ['server', 'frontend-next']) {
   execFileSync('npm', ['run', 'build', '--prefix', part], { cwd: root, env, stdio: 'inherit' });
 }
 

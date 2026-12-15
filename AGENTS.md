@@ -4,15 +4,13 @@ Engineering contract for anyone — human or agent — changing this repository.
 `CLAUDE.md` points here. For how the system works today read
 [`docs/architecture/`](docs/architecture/README.md); for why a decision was
 made read [`docs/adr/`](docs/adr/README.md). Subtrees with their own contract:
-[`frontend-next/AGENTS.md`](frontend-next/AGENTS.md) (production frontend) and
-[`frontend/AGENTS.md`](frontend/AGENTS.md) (legacy fallback).
+[`frontend-next/AGENTS.md`](frontend-next/AGENTS.md) (production frontend).
 
 ## Repo map — where work belongs
 
 | Path | What it is | Verify with |
 |---|---|---|
-| `frontend-next/` | **Current production frontend** — React Router SPA (Mantine + TanStack Query + assistant-ui). `deploy.sh` builds it by default (`SPA_SOURCE=frontend-next`). "The frontend" means this tree. | `cd frontend-next && npm run typecheck && npm run lint && npm test` |
-| `frontend/` | Legacy Vite SPA, kept only as the `SPA_SOURCE=frontend` deploy fallback. New product work belongs in `frontend-next/` unless the task targets legacy. | `frontend/AGENTS.md` |
+| `frontend-next/` | **Current production frontend** — React Router SPA (Mantine + TanStack Query + assistant-ui). `deploy.sh` builds it. "The frontend" means this tree. | `cd frontend-next && npm run typecheck && npm run lint && npm test` |
 | `server/` | Express API, Drizzle/PostgreSQL, LLM + tool execution, Python sandbox. Entry `src/index.runtime.ts` (`index.js` is a systemd shim). `routes/` = HTTP, `services/` = domain (must not import HTTP composition), `lib/` = neutral primitives. Single test file: `node --import tsx --import ./scripts/test-env.mjs --test test/<file>`; `npm run test:db:memory` runs PGlite suites. | `npm run typecheck`, `npm run lint:boundaries` |
 | `packages/` | Shared TS packages (`@socrates/core`, `contracts`, `theme`, `ui`), published by path, DOM-free. `packages/core/src/toolRun.ts` is the single tool-run lifecycle — do not add alternate engines. | root `npm run lint` guards |
 | `apps/socrates-android/` | Kotlin + Compose client on the same `/api/v2`; preserve wire compatibility including unknown session/message fields. | `./gradlew assembleDebug testDebugUnitTest lintDebug` |
@@ -22,7 +20,7 @@ made read [`docs/adr/`](docs/adr/README.md). Subtrees with their own contract:
 
 Retired — do not resurrect or document as current components: `mobile/`,
 `capacitor/`, `open-connector/`, `apps/socrates/` (Expo), the `desktop/` web
-export. `docs/audits/**` and `docs/plans/**` are dated snapshots, not current
+export, and the legacy Vite `frontend/` tree. `docs/audits/**` and `docs/plans/**` are dated snapshots, not current
 state.
 
 ## Never
@@ -36,7 +34,7 @@ state.
 - Put `"*"` in `allowScripts` — entries are named per package and justified in
   the commit. CI installs with `--ignore-scripts` where possible.
 - Replace `favicon.png` with anything but a byte-copy of its `logo.png`
-  sibling in the same directory (`frontend/public/`, `site/`).
+  sibling in the same directory (`frontend-next/public/`, `site/`).
 - Report migration/cleanup work as done without the machine-checked count
   from [`docs/architecture/debt.md`](docs/architecture/debt.md).
 
@@ -45,13 +43,12 @@ state.
 | Working on | Read / know first |
 |---|---|
 | Any change | [`docs/architecture/README.md`](docs/architecture/README.md) — what is current vs. history |
-| `frontend/` legacy tree | [`frontend/AGENTS.md`](frontend/AGENTS.md), [`docs/architecture/design-system.md`](docs/architecture/design-system.md), [`DESIGN.legacy.md`](DESIGN.legacy.md) |
 | `frontend-next/` | [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md) + [`README.md`](frontend-next/README.md), [`DESIGN.md`](DESIGN.md), [`design/COMPONENTS.md`](frontend-next/design/COMPONENTS.md) |
 | Server or schema | migration and rollback implications; [`docs/api/openapi.yaml`](docs/api/openapi.yaml) for API changes — check Android and `packages/contracts` compatibility |
 | `deploy.sh`, `server/src/app.ts`, `server/src/boot/`, auth, migrations | the code itself — deploy stays single-writer with `dist.previous` rollback; the CI merge gate is advisory unless `DEPLOY_REQUIRE_CI_CHECK=1`, verdict recorded in `.deploy-state.json` |
-| `.github/workflows/` | the workflow files — the legacy `frontend` lane's two deep browser tiers are advisory by owner decision; do not extend that without the same explicit decision |
+| `.github/workflows/` | the workflow files — product browser lanes are blocking unless a workflow documents a narrower owner-approved exception |
 | Model capabilities / provider contracts | [`docs/plans/2026-10-23-stability-hardening-handoff.md`](docs/plans/2026-10-23-stability-hardening-handoff.md) |
-| UI design | production: [`DESIGN.md`](DESIGN.md); legacy fallback only: `docs/architecture/design-system.md` |
+| UI design | [`DESIGN.md`](DESIGN.md) |
 
 ## Guards and verification
 

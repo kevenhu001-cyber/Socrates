@@ -11,7 +11,9 @@ import '../app/styles.css';
 function ThemeFrame({ children, mode }: { children: ReactNode; mode: 'light' | 'dark' }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = mode;
-    return () => { delete document.documentElement.dataset.theme; };
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
   }, [mode]);
   return (
     <MantineProvider theme={theme} forceColorScheme={mode}>
@@ -29,9 +31,13 @@ const preview: Preview = {
     },
   },
   initialGlobals: { theme: 'light' },
-  decorators: [(Story, context) => (
-    <ThemeFrame mode={context.globals.theme === 'dark' ? 'dark' : 'light'}><Story /></ThemeFrame>
-  )],
+  decorators: [
+    (Story, context) => (
+      <ThemeFrame mode={context.globals.theme === 'dark' ? 'dark' : 'light'}>
+        <Story />
+      </ThemeFrame>
+    ),
+  ],
 };
 
 export default preview;

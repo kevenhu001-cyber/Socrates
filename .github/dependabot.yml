@@ -43,7 +43,7 @@ updates:
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
-    directory: "/frontend"
+    directory: "/frontend-next"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -54,11 +54,11 @@ updates:
       tiptap:
         patterns: ["@tiptap/*"]
         update-types: ["minor", "patch"]
-      frontend-runtime:
+      web-runtime:
         dependency-type: "production"
         update-types: ["minor", "patch"]
         exclude-patterns: ["@tiptap/*"]
-      frontend-tooling:
+      web-tooling:
         dependency-type: "development"
         update-types: ["minor", "patch"]
     ignore:

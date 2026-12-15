@@ -58,7 +58,12 @@ function useAccountPatch<Patch, Response>(
     scope: { id: `settings-account:${owner}` },
     mutationFn: (patch: Patch) => {
       if (!owner || owner !== client.getQueryData<AccountUser | null>(settingsKeys.account)?.id) {
-        throw new Error(t({ en: 'Your account changed. Reopen settings to save.', zh: '账户已切换，请重新打开设置后保存。' }));
+        throw new Error(
+          t({
+            en: 'Your account changed. Reopen settings to save.',
+            zh: '账户已切换，请重新打开设置后保存。',
+          }),
+        );
       }
       return api<Response>(path, { method: 'PATCH', body: JSON.stringify(patch) });
     },
@@ -87,7 +92,9 @@ export function useUpdateProfileMutation() {
     (user, data, patch) => ({
       ...user,
       ...(patch.displayName !== undefined && { displayName: data.displayName }),
-      ...(patch.customInstructions !== undefined && { customInstructions: data.customInstructions }),
+      ...(patch.customInstructions !== undefined && {
+        customInstructions: data.customInstructions,
+      }),
     }),
   );
 }

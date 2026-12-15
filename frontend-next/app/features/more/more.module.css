@@ -4,7 +4,9 @@
   font-size: var(--sc-font-size-ui);
 }
 
-.heading { display: block; }
+.heading {
+  display: block;
+}
 
 .list {
   display: grid;
@@ -24,7 +26,9 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.row:last-child { border-bottom: 0; }
+.row:last-child {
+  border-bottom: 0;
+}
 
 .icon {
   display: grid;
@@ -58,7 +62,9 @@
   white-space: nowrap;
 }
 
-.glyph { display: none; }
+.glyph {
+  display: none;
+}
 
 .chevron {
   flex: none;
@@ -66,7 +72,9 @@
   color: var(--sc-faint);
 }
 
-.searchDock { display: none; }
+.searchDock {
+  display: none;
+}
 
 .searchPill {
   position: relative;
@@ -92,7 +100,9 @@
 }
 
 @media (hover: hover) {
-  .row:hover { background: var(--sc-hover); }
+  .row:hover {
+    background: var(--sc-hover);
+  }
 }
 
 @media (max-width: 47.999em) {
@@ -128,11 +138,15 @@
     background: var(--sc-phone-card, var(--sc-soft));
   }
 
-  .row:active { background: var(--sc-active, var(--sc-soft)); }
+  .row:active {
+    background: var(--sc-active, var(--sc-soft));
+  }
 
   .icon,
   .description,
-  .chevron { display: none; }
+  .chevron {
+    display: none;
+  }
 
   .glyph {
     display: flex;

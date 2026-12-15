@@ -30,7 +30,8 @@ router.get('/resolve/:id', async (req, res, next) => {
       .from(files)
       .where(and(eq(files.id, req.params.id), eq(files.userId, req.userId!)))
       .limit(1);
-    if (file) return res.json({ kind: 'file', file: { ...file, name: displayFileName(file.name) } });
+    if (file)
+      return res.json({ kind: 'file', file: { ...file, name: displayFileName(file.name) } });
     throw new NotFound('Studio document not found');
   } catch (err) {
     next(err);

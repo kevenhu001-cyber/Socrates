@@ -5,13 +5,21 @@ import styles from './chat.module.css';
 
 export function HistorySkeleton() {
   const t = useLanguage();
-  return <div className={`${styles.historySkeleton} ${SKELETON_GROUP}`} role="status"
-    aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })}>
-    {[0, 1].map((turn) => <div key={turn} aria-hidden>
-      {[42, 74, 96, 88, 58].map((width) =>
-        <Skeleton key={width} style={{ width: width + '%' }} />)}
-    </div>)}
-  </div>;
+  return (
+    <div
+      className={`${styles.historySkeleton} ${SKELETON_GROUP}`}
+      role="status"
+      aria-label={t({ en: 'Loading conversation', zh: '正在加载对话' })}
+    >
+      {[0, 1].map((turn) => (
+        <div key={turn} aria-hidden>
+          {[42, 74, 96, 88, 58].map((width) => (
+            <Skeleton key={width} style={{ width: width + '%' }} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 // The keyed conversation owns this one-shot gate. A draft adopting its server
@@ -53,8 +61,16 @@ export function HistoryReveal({ initial, children }: { initial: boolean; childre
       cancelAnimationFrame(frame);
     };
   }, [pending]);
-  return <div className={styles.historyStage} aria-busy={pending}>
-    <div ref={host} className={styles.historyContent} inert={pending}>{children}</div>
-    {wasHistory && <div className={styles.historyOverlay} aria-hidden={!pending}><HistorySkeleton /></div>}
-  </div>;
+  return (
+    <div className={styles.historyStage} aria-busy={pending}>
+      <div ref={host} className={styles.historyContent} inert={pending}>
+        {children}
+      </div>
+      {wasHistory && (
+        <div className={styles.historyOverlay} aria-hidden={!pending}>
+          <HistorySkeleton />
+        </div>
+      )}
+    </div>
+  );
 }

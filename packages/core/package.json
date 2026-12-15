@@ -30,6 +30,10 @@
       "types": "./src/sse.ts",
       "import": "./src/sse.ts"
     },
+    "./chatTransportErrors": {
+      "types": "./src/chatTransportErrors.ts",
+      "import": "./src/chatTransportErrors.ts"
+    },
     "./toolCardModel": {
       "types": "./src/toolCardModel.ts",
       "import": "./src/toolCardModel.ts"

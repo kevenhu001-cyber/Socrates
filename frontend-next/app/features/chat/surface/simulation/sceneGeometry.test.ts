@@ -41,7 +41,9 @@ describe('expandSceneShape', () => {
       ).toBe(true);
       for (const primitive of primitives) {
         const points =
-          primitive.kind === 'text' || primitive.kind === 'circle' ? [primitive.at] : primitive.points;
+          primitive.kind === 'text' || primitive.kind === 'circle'
+            ? [primitive.at]
+            : primitive.points;
         for (const [x, y] of points) {
           expect(Number.isFinite(x), `${kind} x`).toBe(true);
           expect(Number.isFinite(y), `${kind} y`).toBe(true);
@@ -52,9 +54,7 @@ describe('expandSceneShape', () => {
 
   it('draws a resistor as terminal leads around one rectangular body', () => {
     const primitives = expandSceneShape(endpoint('resistor', '$R_1$'), metrics);
-    const rectangle = primitives.find(
-      (primitive) => primitive.kind === 'path' && primitive.closed,
-    );
+    const rectangle = primitives.find((primitive) => primitive.kind === 'path' && primitive.closed);
     expect(rectangle?.kind).toBe('path');
     if (rectangle?.kind !== 'path') return;
     expect(rectangle.points).toHaveLength(4);
@@ -94,7 +94,9 @@ describe('expandSceneShape', () => {
       primitives.some((primitive) => primitive.kind === 'path' && primitive.points.length === 17),
     ).toBe(true);
     expect(
-      primitives.filter((primitive) => primitive.kind === 'text').map((primitive) => primitive.text),
+      primitives
+        .filter((primitive) => primitive.kind === 'text')
+        .map((primitive) => primitive.text),
     ).toEqual(['$U_s$']);
   });
 
@@ -103,14 +105,22 @@ describe('expandSceneShape', () => {
       { kind: 'cell', at: [1, 1], radius: 0.4, label: 'cell' },
       metrics,
     );
-    expect(cell.some((primitive) => primitive.kind === 'circle' && primitive.fill === 'soft')).toBe(true);
-    expect(cell.some((primitive) => primitive.kind === 'text' && primitive.text === 'cell')).toBe(true);
+    expect(cell.some((primitive) => primitive.kind === 'circle' && primitive.fill === 'soft')).toBe(
+      true,
+    );
+    expect(cell.some((primitive) => primitive.kind === 'text' && primitive.text === 'cell')).toBe(
+      true,
+    );
 
     const atom = expandSceneShape(
       { kind: 'atom', at: [1, 1], radius: 0.4, element: 'O', label: 'oxygen' },
       metrics,
     );
-    expect(atom.some((primitive) => primitive.kind === 'text' && primitive.text === 'O')).toBe(true);
-    expect(atom.some((primitive) => primitive.kind === 'text' && primitive.text === 'oxygen')).toBe(true);
+    expect(atom.some((primitive) => primitive.kind === 'text' && primitive.text === 'O')).toBe(
+      true,
+    );
+    expect(atom.some((primitive) => primitive.kind === 'text' && primitive.text === 'oxygen')).toBe(
+      true,
+    );
   });
 });

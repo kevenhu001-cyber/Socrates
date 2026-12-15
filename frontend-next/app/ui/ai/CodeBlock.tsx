@@ -40,30 +40,74 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
   const label = copyLabelFor(status, t);
   const CopyStatusIcon = copyIconFor(status);
   const expand = t({ en: 'Expand code', zh: '展开代码' });
-  return <div data-slot="code-block-header" className={styles.codeHeader} data-language={language || undefined}>
-    <span className={styles.codeLanguage}><CodeIcon size={18} aria-hidden />{heading}</span>
-    <Group gap={2} wrap="nowrap">
-      <IconButton compact className={styles.codeAction}
-        aria-label={expand} title={expand} onClick={modal.open}>
-        <ExpandIcon size={16} />
-      </IconButton>
-      <IconButton compact className={styles.codeAction} onClick={() => void copy(code)} aria-label={label} title={label}>
-        <CopyStatusIcon size={16} />
-      </IconButton>
-    </Group>
-    {!expanded && <output><VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden></output>}
-    <Modal opened={expanded} onClose={modal.close} size="lg" fullScreen={mobile}
-      classNames={{ content: block.preview, header: block.previewHeader, close: block.previewClose }}
-      title={heading} closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}>
-      <Group justify="flex-end" mb="sm">
-        <Button type="button" color="secondary" variant="soft" pill size="sm" onClick={() => void copy(code)}>
-          <CopyStatusIcon size={15} />{label}
-        </Button>
-        <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
+  return (
+    <div
+      data-slot="code-block-header"
+      className={styles.codeHeader}
+      data-language={language || undefined}
+    >
+      <span className={styles.codeLanguage}>
+        <CodeIcon size={18} aria-hidden />
+        {heading}
+      </span>
+      <Group gap={2} wrap="nowrap">
+        <IconButton
+          compact
+          className={styles.codeAction}
+          aria-label={expand}
+          title={expand}
+          onClick={modal.open}
+        >
+          <ExpandIcon size={16} />
+        </IconButton>
+        <IconButton
+          compact
+          className={styles.codeAction}
+          onClick={() => void copy(code)}
+          aria-label={label}
+          title={label}
+        >
+          <CopyStatusIcon size={16} />
+        </IconButton>
       </Group>
-      <pre className={styles.expandedCode}><HighlightedCode language={language ?? ''} code={code} /></pre>
-    </Modal>
-  </div>;
+      {!expanded && (
+        <output>
+          <VisuallyHidden>{status === 'idle' ? '' : label}</VisuallyHidden>
+        </output>
+      )}
+      <Modal
+        opened={expanded}
+        onClose={modal.close}
+        size="lg"
+        fullScreen={mobile}
+        classNames={{
+          content: block.preview,
+          header: block.previewHeader,
+          close: block.previewClose,
+        }}
+        title={heading}
+        closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}
+      >
+        <Group justify="flex-end" mb="sm">
+          <Button
+            type="button"
+            color="secondary"
+            variant="soft"
+            pill
+            size="sm"
+            onClick={() => void copy(code)}
+          >
+            <CopyStatusIcon size={15} />
+            {label}
+          </Button>
+          <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
+        </Group>
+        <pre className={styles.expandedCode}>
+          <HighlightedCode language={language ?? ''} code={code} />
+        </pre>
+      </Modal>
+    </div>
+  );
 }
 
 export function HighlightedCode({ language, code }: Readonly<{ language: string; code: string }>) {
@@ -74,10 +118,12 @@ export function HighlightedCode({ language, code }: Readonly<{ language: string;
 }
 
 export default function CodeBlock({ code, language, label }: Readonly<CodeBlockProps>) {
-  return <div className={block.frame} data-slot="code-block">
-    <CodeBlockHeader code={code} language={language} label={label} />
-    <pre className={block.output} data-slot="code-block-content">
-      <HighlightedCode code={code} language={language ?? ''} />
-    </pre>
-  </div>;
+  return (
+    <div className={block.frame} data-slot="code-block">
+      <CodeBlockHeader code={code} language={language} label={label} />
+      <pre className={block.output} data-slot="code-block-content">
+        <HighlightedCode code={code} language={language ?? ''} />
+      </pre>
+    </div>
+  );
 }

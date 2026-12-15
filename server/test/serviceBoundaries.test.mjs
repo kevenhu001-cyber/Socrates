@@ -211,8 +211,9 @@ test('runtime HTTP/UI frameworks are forbidden but external type imports pass', 
 test('UI source modules are forbidden even outside the server tree', () => {
   fixture(
     {
-      'frontend/widget.ts': 'export const widget = 1;',
-      'server/src/services/example.ts': "import { widget } from '../../../frontend/widget.js';",
+      'frontend-next/widget.ts': 'export const widget = 1;',
+      'server/src/services/example.ts':
+        "import { widget } from '../../../frontend-next/widget.js';",
     },
     (result) => {
       assert.equal(result.violations.length, 1);

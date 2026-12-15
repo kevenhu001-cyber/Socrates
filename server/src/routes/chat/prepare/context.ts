@@ -164,34 +164,57 @@ export async function resolveTutorKnowledgeMapContext(
       .limit(1);
     if (!session || !Array.isArray(session.kbNodes) || !session.kbNodes.length) return null;
 
-    const source = session.kbNodes.filter((node): node is Record<string, unknown> =>
-      node !== null && typeof node === 'object' && !Array.isArray(node),
-    ).filter(hasKnowledgeSubstance);
-    const names = new Set(source.flatMap((node) => typeof node.name === 'string' ? [node.name] : []));
+    const source = session.kbNodes
+      .filter(
+        (node): node is Record<string, unknown> =>
+          node !== null && typeof node === 'object' && !Array.isArray(node),
+      )
+      .filter(hasKnowledgeSubstance);
+    const names = new Set(
+      source.flatMap((node) => (typeof node.name === 'string' ? [node.name] : [])),
+    );
     const nodes = source.slice(0, 16).flatMap((node) => {
       const name = typeof node.name === 'string' ? node.name.trim().slice(0, 180) : '';
       if (!name) return [];
-      const links = Array.isArray(node.links) ? node.links.slice(0, 4).flatMap((link) => {
-        if (!link || typeof link !== 'object' || Array.isArray(link)) return [];
-        const entry = link as Record<string, unknown>;
-        const target = typeof entry.target === 'string' ? entry.target.trim() : '';
-        if (!names.has(target)) return [];
-        return [{
-          target: escapePromptControlText(target.slice(0, 180)),
-          relation: escapePromptControlText(typeof entry.relation === 'string' ? entry.relation.slice(0, 80) : ''),
-          why: escapePromptControlText(typeof entry.why === 'string' ? entry.why.slice(0, 220) : ''),
-        }];
-      }) : [];
-      return [{
-        name: escapePromptControlText(name),
-        definition: escapePromptControlText(typeof node.definition === 'string' ? node.definition.slice(0, 500) : ''),
-        status: ['blank', 'fuzzy', 'internalized'].includes(String(node.status)) ? node.status : 'blank',
-        evidence: escapePromptControlText(typeof node.lastEvidence === 'string' ? node.lastEvidence.slice(0, 280) : ''),
-        links,
-      }];
+      const links = Array.isArray(node.links)
+        ? node.links.slice(0, 4).flatMap((link) => {
+            if (!link || typeof link !== 'object' || Array.isArray(link)) return [];
+            const entry = link as Record<string, unknown>;
+            const target = typeof entry.target === 'string' ? entry.target.trim() : '';
+            if (!names.has(target)) return [];
+            return [
+              {
+                target: escapePromptControlText(target.slice(0, 180)),
+                relation: escapePromptControlText(
+                  typeof entry.relation === 'string' ? entry.relation.slice(0, 80) : '',
+                ),
+                why: escapePromptControlText(
+                  typeof entry.why === 'string' ? entry.why.slice(0, 220) : '',
+                ),
+              },
+            ];
+          })
+        : [];
+      return [
+        {
+          name: escapePromptControlText(name),
+          definition: escapePromptControlText(
+            typeof node.definition === 'string' ? node.definition.slice(0, 500) : '',
+          ),
+          status: ['blank', 'fuzzy', 'internalized'].includes(String(node.status))
+            ? node.status
+            : 'blank',
+          evidence: escapePromptControlText(
+            typeof node.lastEvidence === 'string' ? node.lastEvidence.slice(0, 280) : '',
+          ),
+          links,
+        },
+      ];
     });
     if (!nodes.length) return null;
-    const topic = escapePromptControlText(String(session.topic || session.title || '').slice(0, 500));
+    const topic = escapePromptControlText(
+      String(session.topic || session.title || '').slice(0, 500),
+    );
     const boundedNodes: typeof nodes = [];
     for (const node of nodes) {
       const candidate = [...boundedNodes, node];

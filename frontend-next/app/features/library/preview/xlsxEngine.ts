@@ -67,11 +67,18 @@ export async function loadXlsxEngine(
     tab.id = options.sheetId + '-' + index;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', gridEl.id);
-    tab.addEventListener('keydown', event => {
+    tab.addEventListener('keydown', (event) => {
       const count = tabButtons.length;
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1
-        : event.key === 'ArrowLeft' ? (index + count - 1) % count
-        : event.key === 'ArrowRight' ? (index + 1) % count : -1;
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? count - 1
+            : event.key === 'ArrowLeft'
+              ? (index + count - 1) % count
+              : event.key === 'ArrowRight'
+                ? (index + 1) % count
+                : -1;
       if (next < 0) return;
       event.preventDefault();
       show(next);

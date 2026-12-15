@@ -1,3 +1,5 @@
+> **历史文档（2026-12-15 起）：** legacy `frontend/` 树已删除。本文只保留为迁移与设计决策背景；当前生产前端契约以根目录 `DESIGN.md`、`frontend-next/AGENTS.md` 和 `frontend-next/design/COMPONENTS.md` 为准。文中具体 legacy 路径不可再作为现役入口引用。
+
 # Socrates 设计规范与主题
 
 本文是 SPA 设计实现的查找入口，描述当前产品的视觉语言与代码归属。具体令牌值和组件行为以代码为准；修改它们时同步维护本文。客户端边界及样式加载顺序见 [UI 结构](ui-structure.md)，工程约束与验证预算见 [frontend/AGENTS.md](../../frontend/AGENTS.md)。

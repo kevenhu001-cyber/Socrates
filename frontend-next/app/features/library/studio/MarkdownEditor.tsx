@@ -10,8 +10,12 @@ import styles from './author.module.css';
 
 const PlateMarkdownEditor = lazy(() => import('./PlateMarkdownEditor'));
 
-export default function MarkdownEditor({ value, onChange }: {
-  value: WritingDocument; onChange: (next: WritingDocument) => void;
+export default function MarkdownEditor({
+  value,
+  onChange,
+}: {
+  value: WritingDocument;
+  onChange: (next: WritingDocument) => void;
 }) {
   const t = useLanguage();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -45,47 +49,139 @@ export default function MarkdownEditor({ value, onChange }: {
     const content = inline ? text : value.body.slice(position, end);
     replace(position, end, prefix + content + suffix, position + prefix.length + content.length);
   }
-  return <div className={styles.editor}>
-    <div className={styles.ribbon}>
-      <NativeSelect size="xs" aria-label={t({ en: 'View', zh: '视图' })} value={mode} onChange={e => setMode(e.target.value)}
-        data={[{ value: 'visual', label: t({ en: 'Visual (preview)', zh: '可视化（试用）' }) }, { value: 'split', label: t({ en: 'Split', zh: '分栏' }) }, { value: 'edit', label: t({ en: 'Source', zh: '源码' }) },
-          { value: 'preview', label: t({ en: 'Preview', zh: '预览' }) }]} />
-      {mode !== 'preview' && mode !== 'visual' && <>
-        <WritingAssistant format="markdown" capture={() => {
-          const { start, end, text } = range();
-          return { text, apply: proposal => replace(start, end, proposal) };
-        }} />
-        {undo !== null && <Button size="sm" color="secondary" variant="ghost" onClick={() => {
-          onChange({ ...value, body: undo }); setUndo(null);
-        }}>{t({ en: 'Undo insertion', zh: '撤销插入' })}</Button>}
-        <Button size="sm" color="secondary" variant="ghost" aria-label={t({ en: 'Bold', zh: '加粗' })} onClick={() => insert('**', '**', true)}><b>B</b></Button>
-        <Button size="sm" color="secondary" variant="ghost" aria-label={t({ en: 'Italic', zh: '斜体' })} onClick={() => insert('*', '*', true)}><i>I</i></Button>
-        {blocks.map(([label, prefix, suffix]) => <Button key={label} size="sm" variant="ghost" color="secondary"
-          onClick={() => insert(prefix, suffix)}>{label}</Button>)}
-      </>}
-    </div>
-    {mode === 'visual' ? <Suspense fallback={<p className={styles.plateNotice} role="status">
-      {t({ en: 'Loading visual editor…', zh: '正在加载可视化编辑器…' })}
-    </p>}>
-      <PlateMarkdownEditor body={value.body} onChange={body => { setUndo(null); onChange({ ...value, body }); }} />
-    </Suspense> : <div className={styles.panes}>
-      {mode !== 'preview' && <textarea ref={field} className={styles.source} aria-label={t({ en: 'Document text', zh: '文稿正文' })}
-        dir="auto" placeholder={t({ en: 'Start writing in Markdown…', zh: '用 Markdown 开始写作…' })}
-        value={value.body} onChange={e => { setUndo(null); onChange({ ...value, body: e.target.value }); }}
-        onKeyDown={event => {
-          if ((event.ctrlKey || event.metaKey) && ['b', 'i'].includes(event.key.toLowerCase())) {
-            event.preventDefault();
-            const mark = event.key.toLowerCase() === 'b' ? '**' : '*';
-            insert(mark, mark, true);
+  return (
+    <div className={styles.editor}>
+      <div className={styles.ribbon}>
+        <NativeSelect
+          size="xs"
+          aria-label={t({ en: 'View', zh: '视图' })}
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+          data={[
+            { value: 'visual', label: t({ en: 'Visual (preview)', zh: '可视化（试用）' }) },
+            { value: 'split', label: t({ en: 'Split', zh: '分栏' }) },
+            { value: 'edit', label: t({ en: 'Source', zh: '源码' }) },
+            { value: 'preview', label: t({ en: 'Preview', zh: '预览' }) },
+          ]}
+        />
+        {mode !== 'preview' && mode !== 'visual' && (
+          <>
+            <WritingAssistant
+              format="markdown"
+              capture={() => {
+                const { start, end, text } = range();
+                return { text, apply: (proposal) => replace(start, end, proposal) };
+              }}
+            />
+            {undo !== null && (
+              <Button
+                size="sm"
+                color="secondary"
+                variant="ghost"
+                onClick={() => {
+                  onChange({ ...value, body: undo });
+                  setUndo(null);
+                }}
+              >
+                {t({ en: 'Undo insertion', zh: '撤销插入' })}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              color="secondary"
+              variant="ghost"
+              aria-label={t({ en: 'Bold', zh: '加粗' })}
+              onClick={() => insert('**', '**', true)}
+            >
+              <b>B</b>
+            </Button>
+            <Button
+              size="sm"
+              color="secondary"
+              variant="ghost"
+              aria-label={t({ en: 'Italic', zh: '斜体' })}
+              onClick={() => insert('*', '*', true)}
+            >
+              <i>I</i>
+            </Button>
+            {blocks.map(([label, prefix, suffix]) => (
+              <Button
+                key={label}
+                size="sm"
+                variant="ghost"
+                color="secondary"
+                onClick={() => insert(prefix, suffix)}
+              >
+                {label}
+              </Button>
+            ))}
+          </>
+        )}
+      </div>
+      {mode === 'visual' ? (
+        <Suspense
+          fallback={
+            <p className={styles.plateNotice} role="status">
+              {t({ en: 'Loading visual editor…', zh: '正在加载可视化编辑器…' })}
+            </p>
           }
-        }} />}
-      {mode !== 'edit' && <article className={styles.preview} dir="auto">
-        <Markdown remarkPlugins={[remarkGfm]} components={{
-          img: ({ alt }) => <span>{alt}</span>,
-          a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
-        }}>{value.body}</Markdown>
-      </article>}
-    </div>}
-    <div className={styles.status}>Markdown · {value.body.length} {t({ en: 'characters', zh: '字符' })}</div>
-  </div>;
+        >
+          <PlateMarkdownEditor
+            body={value.body}
+            onChange={(body) => {
+              setUndo(null);
+              onChange({ ...value, body });
+            }}
+          />
+        </Suspense>
+      ) : (
+        <div className={styles.panes}>
+          {mode !== 'preview' && (
+            <textarea
+              ref={field}
+              className={styles.source}
+              aria-label={t({ en: 'Document text', zh: '文稿正文' })}
+              dir="auto"
+              placeholder={t({ en: 'Start writing in Markdown…', zh: '用 Markdown 开始写作…' })}
+              value={value.body}
+              onChange={(e) => {
+                setUndo(null);
+                onChange({ ...value, body: e.target.value });
+              }}
+              onKeyDown={(event) => {
+                if (
+                  (event.ctrlKey || event.metaKey) &&
+                  ['b', 'i'].includes(event.key.toLowerCase())
+                ) {
+                  event.preventDefault();
+                  const mark = event.key.toLowerCase() === 'b' ? '**' : '*';
+                  insert(mark, mark, true);
+                }
+              }}
+            />
+          )}
+          {mode !== 'edit' && (
+            <article className={styles.preview} dir="auto">
+              <Markdown
+                remarkPlugins={[remarkGfm]}
+                components={{
+                  img: ({ alt }) => <span>{alt}</span>,
+                  a: ({ href, children }) => (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {children}
+                    </a>
+                  ),
+                }}
+              >
+                {value.body}
+              </Markdown>
+            </article>
+          )}
+        </div>
+      )}
+      <div className={styles.status}>
+        Markdown · {value.body.length} {t({ en: 'characters', zh: '字符' })}
+      </div>
+    </div>
+  );
 }

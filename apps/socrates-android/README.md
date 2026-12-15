@@ -1,6 +1,6 @@
 # Socrates 原生 Android 客户端
 
-此项目的 APK 从桌面正常启动时默认进入 **Kotlin + Jetpack Compose** 原生界面。混合 WebView 不是原生端的备用渲染：仅在明确传入 `com.socrates.android.extra.USE_NATIVE_COMPOSE=false` 且 APK 实际包含 Web 首页时可进入；未打包 Web 首页时仍打开原生端。会话快捷方式和已验证域名的浏览器登录返回使用原生入口；原有一次性代码与 PKCE 检查继续生效。此项目独立于 Universal App。
+此项目的 APK 从桌面正常启动时进入 **Kotlin + Jetpack Compose** 原生界面。旧混合 WebView 工作区已经退役；工具/可视化结果由 `renderer/` 下的独立 Web 渲染 bundle 提供，不再打包 legacy SPA。会话快捷方式和已验证域名的浏览器登录返回使用原生入口；原有一次性代码与 PKCE 检查继续生效。此项目独立于 Universal App。
 
 ## 界面与交互
 

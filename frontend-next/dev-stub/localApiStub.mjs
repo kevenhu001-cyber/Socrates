@@ -68,7 +68,9 @@ const STUB_CONNECTORS = [
     name: 'GitHub',
     description: 'Read repositories and issues from the connected account.',
     authType: 'oauth',
-    chatActions: [{ name: 'github.get_current_user', description: 'Get the connected GitHub account.' }],
+    chatActions: [
+      { name: 'github.get_current_user', description: 'Get the connected GitHub account.' },
+    ],
     connection: { status: 'connected', displayName: 'Preview account' },
   },
   {
@@ -76,7 +78,9 @@ const STUB_CONNECTORS = [
     name: 'Gmail',
     description: 'Search and read mail from the connected account.',
     authType: 'oauth',
-    chatActions: [{ name: 'gmail.search_threads', description: 'Search the connected Gmail account.' }],
+    chatActions: [
+      { name: 'gmail.search_threads', description: 'Search the connected Gmail account.' },
+    ],
     connection: { status: 'connected', displayName: 'Preview account' },
   },
   {
@@ -84,7 +88,9 @@ const STUB_CONNECTORS = [
     name: 'Google Calendar',
     description: 'List calendar events by date.',
     authType: 'oauth',
-    chatActions: [{ name: 'google_calendar.list_events', description: 'List calendar events by date.' }],
+    chatActions: [
+      { name: 'google_calendar.list_events', description: 'List calendar events by date.' },
+    ],
     connection: null,
   },
   {
@@ -134,41 +140,48 @@ function seedSessions() {
     '| 3 | 6 |',
   ].join('\n');
   return new Map([
-    ['local-stub-derivative', {
-      id: 'local-stub-derivative',
-      title: 'Understanding derivatives',
-      kind: 'chat',
-      mode: 'chat',
-      createdAt: now,
-      updatedAt: now,
-      messages: [
-        { id: 'local-msg-u1', role: 'user', rawText: 'What is a derivative?', createdAt: now },
-        {
-          id: 'local-msg-a1',
-          role: 'assistant',
-          rawText: richAnswer,
-          summary: 'Applied the power rule.',
-          createdAt: now,
-        },
-      ],
-    }],
-    ['local-stub-limits', {
-      id: 'local-stub-limits',
-      title: 'Higher-order thinking about limits',
-      kind: 'chat',
-      mode: 'tutor',
-      createdAt: now,
-      updatedAt: now,
-      messages: [
-        { id: 'local-msg-u2', role: 'user', rawText: 'Why do limits matter?', createdAt: now },
-        {
-          id: 'local-msg-a2',
-          role: 'assistant',
-          rawText: 'A limit names where a function is heading even when it never arrives — that gap is exactly where calculus starts.',
-          createdAt: now,
-        },
-      ],
-    }],
+    [
+      'local-stub-derivative',
+      {
+        id: 'local-stub-derivative',
+        title: 'Understanding derivatives',
+        kind: 'chat',
+        mode: 'chat',
+        createdAt: now,
+        updatedAt: now,
+        messages: [
+          { id: 'local-msg-u1', role: 'user', rawText: 'What is a derivative?', createdAt: now },
+          {
+            id: 'local-msg-a1',
+            role: 'assistant',
+            rawText: richAnswer,
+            summary: 'Applied the power rule.',
+            createdAt: now,
+          },
+        ],
+      },
+    ],
+    [
+      'local-stub-limits',
+      {
+        id: 'local-stub-limits',
+        title: 'Higher-order thinking about limits',
+        kind: 'chat',
+        mode: 'tutor',
+        createdAt: now,
+        updatedAt: now,
+        messages: [
+          { id: 'local-msg-u2', role: 'user', rawText: 'Why do limits matter?', createdAt: now },
+          {
+            id: 'local-msg-a2',
+            role: 'assistant',
+            rawText:
+              'A limit names where a function is heading even when it never arrives — that gap is exactly where calculus starts.',
+            createdAt: now,
+          },
+        ],
+      },
+    ],
   ]);
 }
 
@@ -179,7 +192,9 @@ function lastUserText(body) {
     const content = messages[i].content;
     if (typeof content === 'string') return content;
     if (Array.isArray(content)) {
-      const text = content.map((part) => (typeof part?.text === 'string' ? part.text : '')).join(' ');
+      const text = content
+        .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+        .join(' ');
       if (text.trim()) return text.trim();
     }
   }
@@ -190,7 +205,8 @@ function lastUserText(body) {
 const isDrawingDemo = (text) => /^svg\s*(演示|demo)$/i.test(text.trim());
 const demoTitle = '用切线理解导数';
 const demoIntro = '这个本地示例用 **曲线和切线** 说明导数的含义。搜索和插件记录是演示数据。\n\n';
-const demoBody = '在 $x=2$ 处，曲线 $y=x^2$ 的斜率是 **4**。蓝线是函数图像，橙线是经过 $(2,4)$ 的切线。\n\n';
+const demoBody =
+  '在 $x=2$ 处，曲线 $y=x^2$ 的斜率是 **4**。蓝线是函数图像，橙线是经过 $(2,4)$ 的切线。\n\n';
 
 async function streamDrawingDemo(emit, closed, append) {
   emit('', { delta: demoIntro });
@@ -198,23 +214,57 @@ async function streamDrawingDemo(emit, closed, append) {
   const chart = init(null, null, { renderer: 'svg', ssr: true, width: 520, height: 320 });
   let source;
   try {
-    const axis = { type: 'value', axisLabel: { color: '#919191', fontSize: 15 }, splitLine: { lineStyle: { color: '#80808045' } } };
+    const axis = {
+      type: 'value',
+      axisLabel: { color: '#919191', fontSize: 15 },
+      splitLine: { lineStyle: { color: '#80808045' } },
+    };
     chart.setOption({
-      animation: false, grid: { left: 42, right: 22, bottom: 36, top: 22 },
-      xAxis: { ...axis, min: 0, max: 4 }, yAxis: { ...axis, min: -4, max: 16 },
+      animation: false,
+      grid: { left: 42, right: 22, bottom: 36, top: 22 },
+      xAxis: { ...axis, min: 0, max: 4 },
+      yAxis: { ...axis, min: -4, max: 16 },
       series: [
-        { type: 'line', showSymbol: false, lineStyle: { color: '#269cff', width: 4 },
-          data: Array.from({ length: 81 }, (_, i) => [i / 20, (i / 20) ** 2]) },
-        { type: 'line', showSymbol: false, lineStyle: { color: '#f59642', width: 3 }, data: [[0,-4],[4,12]] },
-        { type: 'scatter', symbolSize: 12, itemStyle: { color: '#f59642' }, data: [[2,4]] },
+        {
+          type: 'line',
+          showSymbol: false,
+          lineStyle: { color: '#269cff', width: 4 },
+          data: Array.from({ length: 81 }, (_, i) => [i / 20, (i / 20) ** 2]),
+        },
+        {
+          type: 'line',
+          showSymbol: false,
+          lineStyle: { color: '#f59642', width: 3 },
+          data: [
+            [0, -4],
+            [4, 12],
+          ],
+        },
+        { type: 'scatter', symbolSize: 12, itemStyle: { color: '#f59642' }, data: [[2, 4]] },
       ],
     });
     source = chart.renderToSVGString();
-  } finally { chart.dispose(); }
-  const search = { id: 'demo-search', name: 'web_search', input: { query: '导数与切线' }, textOffset: demoIntro.length };
-  const plugin = { id: 'demo-github', name: 'github_list_repos', input: { query: 'echarts' }, textOffset: demoIntro.length };
-  const figure = { id: 'demo-figure', name: 'render_visualization', textOffset: demoIntro.length + demoBody.length,
-    input: { template: 'svg_illustration', title: demoTitle, payload: { source } } };
+  } finally {
+    chart.dispose();
+  }
+  const search = {
+    id: 'demo-search',
+    name: 'web_search',
+    input: { query: '导数与切线' },
+    textOffset: demoIntro.length,
+  };
+  const plugin = {
+    id: 'demo-github',
+    name: 'github_list_repos',
+    input: { query: 'echarts' },
+    textOffset: demoIntro.length,
+  };
+  const figure = {
+    id: 'demo-figure',
+    name: 'render_visualization',
+    textOffset: demoIntro.length + demoBody.length,
+    input: { template: 'svg_illustration', title: demoTitle, payload: { source } },
+  };
   const calls = [];
   for (const call of [search, plugin, figure]) {
     if (closed()) break;
@@ -223,9 +273,15 @@ async function streamDrawingDemo(emit, closed, append) {
       const args = JSON.stringify(call.input);
       for (let i = 0; i < args.length && !closed(); i += 360) {
         const final = i + 360 >= args.length;
-        emit('tool_call_delta', { id: call.id, name: call.name, index: 0, final,
-          ...(i && append && !final ? { offset: i, argumentsDelta: args.slice(i, i + 360) }
-            : { arguments: args.slice(0, i + 360) }) });
+        emit('tool_call_delta', {
+          id: call.id,
+          name: call.name,
+          index: 0,
+          final,
+          ...(i && append && !final
+            ? { offset: i, argumentsDelta: args.slice(i, i + 360) }
+            : { arguments: args.slice(0, i + 360) }),
+        });
         await sleep(100);
       }
     }
@@ -233,11 +289,20 @@ async function streamDrawingDemo(emit, closed, append) {
     emit('tool_use', [call]);
     await sleep(550);
     if (closed()) break;
-    const result = { id: call.id, name: call.name, status: 'completed', ok: true,
-      ...(call === search ? { results: [
-        { title: 'Derivative', url: 'https://en.wikipedia.org/wiki/Derivative' },
-        { title: 'Calculus', url: 'https://openstax.org/details/books/calculus-volume-1' },
-      ] } : { output: call === plugin ? 'apache/echarts' : demoTitle }) };
+    const result = {
+      id: call.id,
+      name: call.name,
+      status: 'completed',
+      ok: true,
+      ...(call === search
+        ? {
+            results: [
+              { title: 'Derivative', url: 'https://en.wikipedia.org/wiki/Derivative' },
+              { title: 'Calculus', url: 'https://openstax.org/details/books/calculus-volume-1' },
+            ],
+          }
+        : { output: call === plugin ? 'apache/echarts' : demoTitle }),
+    };
     emit('tool_result', result);
     calls.push({ ...call, ...result });
   }
@@ -295,7 +360,15 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     let s = sessions.get(id);
     if (!s) {
       const now = new Date().toISOString();
-      s = { id, title: null, kind: 'chat', mode: 'chat', createdAt: now, updatedAt: now, messages: [] };
+      s = {
+        id,
+        title: null,
+        kind: 'chat',
+        mode: 'chat',
+        createdAt: now,
+        updatedAt: now,
+        messages: [],
+      };
       sessions.set(id, s);
     }
     return s;
@@ -306,10 +379,20 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     const requested = typeof input.query === 'string' ? input.query : '';
     const now = new Date().toISOString();
     const job = {
-      id: crypto.randomUUID(), query: requested, sessionId: input.sessionId ?? null,
-      projectId: input.projectId ?? null, status: 'queued', plan: [], searched: 0,
-      sourceCount: 0, resultArtifactId: null, error: null, focus: input.focus ?? null,
-      createdAt: now, updatedAt: now, idempotencyKey: input.idempotencyKey ?? null,
+      id: crypto.randomUUID(),
+      query: requested,
+      sessionId: input.sessionId ?? null,
+      projectId: input.projectId ?? null,
+      status: 'queued',
+      plan: [],
+      searched: 0,
+      sourceCount: 0,
+      resultArtifactId: null,
+      error: null,
+      focus: input.focus ?? null,
+      createdAt: now,
+      updatedAt: now,
+      idempotencyKey: input.idempotencyKey ?? null,
     };
     researchJobs.set(job.id, job);
     return job;
@@ -320,22 +403,39 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     job.status = 'running';
     job.plan = /[\u3400-\u9fff]/.test(job.query)
       ? ['明确问题和证据标准', '比较独立来源', '撰写报告并注明来源']
-      : ['Define the question and evidence criteria', 'Compare independent references', 'Write the report and cite sources'];
+      : [
+          'Define the question and evidence criteria',
+          'Compare independent references',
+          'Write the report and cite sources',
+        ];
     job.searched = age > 4500 ? 2 : 1;
     job.sourceCount = age > 4500 ? 2 : 0;
     if (age >= 9500) {
       job.status = 'succeeded';
-      const source = '# Preview research report\n\n' + job.query.split('\n')[0] +
+      const source =
+        '# Preview research report\n\n' +
+        job.query.split('\n')[0] +
         '\n\nThis is sample data. No external searches ran in this preview.';
       const now = new Date().toISOString();
       job.resultArtifactId = crypto.randomUUID();
       studioArtifacts.set(job.resultArtifactId, {
-        id: job.resultArtifactId, title: job.query.split('\n')[0], type: 'markdown', language: 'markdown',
-        visibility: 'private', source, createdAt: now, updatedAt: now,
+        id: job.resultArtifactId,
+        title: job.query.split('\n')[0],
+        type: 'markdown',
+        language: 'markdown',
+        visibility: 'private',
+        source,
+        createdAt: now,
+        updatedAt: now,
       });
-      if (job.sessionId) ensureSession(job.sessionId).messages.push({
-        id: job.id, clientId: 'research-' + job.id, role: 'assistant', rawText: source, createdAt: now,
-      });
+      if (job.sessionId)
+        ensureSession(job.sessionId).messages.push({
+          id: job.id,
+          clientId: 'research-' + job.id,
+          role: 'assistant',
+          rawText: source,
+          createdAt: now,
+        });
     }
     return job;
   };
@@ -348,28 +448,43 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     const demo = isDrawingDemo(lastUserText(body));
     const question = lastUserText(body);
     const conversationWire = JSON.stringify(body.messages ?? []);
-    const researchMode = conversationWire.includes('Deep research mode') || conversationWire.includes('深度调研模式');
-    const wantsResearch = researchMode || /深度调研|deep research|调研报告|research report/i.test(question);
+    const researchMode =
+      conversationWire.includes('Deep research mode') || conversationWire.includes('深度调研模式');
+    const wantsResearch =
+      researchMode || /深度调研|deep research|调研报告|research report/i.test(question);
     const researchZh = /[\u3400-\u9fff]/.test(question + conversationWire);
     const researchSubject = question
-      .replace(/深度调研|deep\s+research|research\s+report|调研报告|请|帮我|给我|我要|做一个|做一下|做个|进行|启动|开始|调研/gi, '')
+      .replace(
+        /深度调研|deep\s+research|research\s+report|调研报告|请|帮我|给我|我要|做一个|做一下|做个|进行|启动|开始|调研/gi,
+        '',
+      )
       .replace(/[，。.!！?？、,:：\s]/g, '');
     const missingResearchSubject = wantsResearch && researchSubject.length < 4;
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId : null;
-    const research = wantsResearch && !missingResearchSubject && sessionId
-      ? researchJob({ query: question, sessionId, projectId: body.projectId ?? null, idempotencyKey: `local-research-${Date.now()}` })
-      : null;
-    const reply = demo ? '切线方程为 $y=4x-4$。改变切点，切线的斜率也会随之变化。'
-      : research ? (researchZh
-        ? '已启动深度调研。我会在这里展示计划、来源和最终报告。'
-        : 'Deep research has started. I will show the plan, sources and final report here.')
-      : missingResearchSubject ? (researchZh
-        ? '你想让我具体研究哪个问题？'
-        : 'What question would you like me to research?')
-      : stubReplyFor(body);
-    const turnId = typeof body.turnId === 'string' && body.turnId
-      ? body.turnId
-      : `local-turn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const research =
+      wantsResearch && !missingResearchSubject && sessionId
+        ? researchJob({
+            query: question,
+            sessionId,
+            projectId: body.projectId ?? null,
+            idempotencyKey: `local-research-${Date.now()}`,
+          })
+        : null;
+    const reply = demo
+      ? '切线方程为 $y=4x-4$。改变切点，切线的斜率也会随之变化。'
+      : research
+        ? researchZh
+          ? '已启动深度调研。我会在这里展示计划、来源和最终报告。'
+          : 'Deep research has started. I will show the plan, sources and final report here.'
+        : missingResearchSubject
+          ? researchZh
+            ? '你想让我具体研究哪个问题？'
+            : 'What question would you like me to research?'
+          : stubReplyFor(body);
+    const turnId =
+      typeof body.turnId === 'string' && body.turnId
+        ? body.turnId
+        : `local-turn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const words = reply.split(/(?<= )/);
     const chunks = [];
     for (let i = 0; i < words.length; i += 4) chunks.push(words.slice(i, i + 4).join(''));
@@ -401,18 +516,40 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
     let closed = false;
-    res.on('close', () => { closed = true; });
+    res.on('close', () => {
+      closed = true;
+    });
 
     res.write(`event: turn_bound\ndata: ${JSON.stringify({ turnId })}\n\n`);
-    const toolCalls = demo ? await streamDrawingDemo((event, data) => {
-      if (!event) turn.fullText += data.delta;
-      res.write((event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(data) + '\n\n');
-    }, () => closed, req.headers['x-socrates-tool-arguments'] === 'append-v1') : [];
+    const toolCalls = demo
+      ? await streamDrawingDemo(
+          (event, data) => {
+            if (!event) turn.fullText += data.delta;
+            res.write(
+              (event ? 'event: ' + event + '\n' : '') + 'data: ' + JSON.stringify(data) + '\n\n',
+            );
+          },
+          () => closed,
+          req.headers['x-socrates-tool-arguments'] === 'append-v1',
+        )
+      : [];
     if (research) {
-      const tool = { id: `local-research-tool-${research.id}`, name: 'start_deep_research', input: { query: question, format: 'report' } };
-      const result = { id: tool.id, name: tool.name, ok: true, status: 'completed',
-        output: JSON.stringify({ id: research.id, status: research.status, query: question }) };
-      for (const [event, data] of [['tool_use', [tool]], ['tool_result', result]]) {
+      const tool = {
+        id: `local-research-tool-${research.id}`,
+        name: 'start_deep_research',
+        input: { query: question, format: 'report' },
+      };
+      const result = {
+        id: tool.id,
+        name: tool.name,
+        ok: true,
+        status: 'completed',
+        output: JSON.stringify({ id: research.id, status: research.status, query: question }),
+      };
+      for (const [event, data] of [
+        ['tool_use', [tool]],
+        ['tool_result', result],
+      ]) {
         res.write('event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n');
       }
       toolCalls.push({ ...tool, ...result });
@@ -430,17 +567,22 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       return;
     }
     turn.status = 'completed';
-    res.write(`event: turn_summary\ndata: ${JSON.stringify({ summary: 'Local stub reply — served by frontend-next/dev-stub.' })}\n\n`);
+    res.write(
+      `event: turn_summary\ndata: ${JSON.stringify({ summary: 'Local stub reply — served by frontend-next/dev-stub.' })}\n\n`,
+    );
     res.write('data: [DONE]\n\n');
     res.end();
 
     if (session) {
       const assistantClientId = body.clientTurn?.assistantClientId || `local-msg-${Date.now()}-a`;
-      const index = session.messages.findIndex((row) => (row.clientId || row.id) === assistantClientId);
+      const index = session.messages.findIndex(
+        (row) => (row.clientId || row.id) === assistantClientId,
+      );
       const replyMessage = {
         id: assistantClientId,
         role: 'assistant',
-        rawText: turn.fullText, toolCalls,
+        rawText: turn.fullText,
+        toolCalls,
         summary: 'Local stub reply — served by frontend-next/dev-stub.',
         createdAt: new Date().toISOString(),
       };
@@ -471,7 +613,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
     if (pathOnly === '/api/v2/stt') {
       if (method === 'GET') return send(res, 200, { available: true });
-      if (method === 'POST') return send(res, 200, { text: 'This is a stub transcription from the dev server.' });
+      if (method === 'POST')
+        return send(res, 200, { text: 'This is a stub transcription from the dev server.' });
     }
     if (pathOnly === '/api/v2/config' && method === 'GET') {
       return send(res, 200, { hasBeagleKey: true });
@@ -503,7 +646,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
             createdAt: new Date().toISOString(),
             providerId: body.providerId || 'custom',
             capabilities: { isReasoning: true, supportsInstant: true, supportsEffort: true },
-          }));
+          }),
+        );
       }
       return send(res, 200, { ok: true });
     }
@@ -513,9 +657,15 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
 
     if (pathOnly === '/api/v2/chat' && method === 'POST') {
-      return void readJson(req).then(body => {
+      return void readJson(req).then((body) => {
         const text = lastUserText(body);
-        send(res, 200, { content: isDrawingDemo(text) ? demoTitle : Array.from(text.split(/[，。！？!?\n]/)[0]).slice(0, 18).join('') });
+        send(res, 200, {
+          content: isDrawingDemo(text)
+            ? demoTitle
+            : Array.from(text.split(/[，。！？!?\n]/)[0])
+                .slice(0, 18)
+                .join(''),
+        });
       });
     }
     if (pathOnly === '/api/v2/chat/stream' && method === 'POST') {
@@ -535,7 +685,9 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         const after = Number(new URL(req.url || '', 'http://local').searchParams.get('after') || 0);
         for (const frame of turn?.events ?? []) {
           if (frame.sequence > after) {
-            res.write(`event: turn_event\ndata: ${JSON.stringify({ turnId: turn.id, ...frame })}\n\n`);
+            res.write(
+              `event: turn_event\ndata: ${JSON.stringify({ turnId: turn.id, ...frame })}\n\n`,
+            );
           }
         }
         res.write('data: [DONE]\n\n');
@@ -556,7 +708,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
 
     if (pathOnly === '/api/v2/sessions') {
       if (method === 'GET') {
-        const archived = new URL(req.url || '', 'http://local').searchParams.get('archivedOnly') === 'true';
+        const archived =
+          new URL(req.url || '', 'http://local').searchParams.get('archivedOnly') === 'true';
         return send(res, 200, {
           sessions: archived ? [] : [...sessions.values()].map(sessionRow),
           nextCursor: null,
@@ -565,7 +718,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       if (method === 'POST') {
         return void readJson(req).then((body) => {
           const now = new Date().toISOString();
-          const id = typeof body.id === 'string' && body.id ? body.id : `local-session-${Date.now()}`;
+          const id =
+            typeof body.id === 'string' && body.id ? body.id : `local-session-${Date.now()}`;
           const existing = sessions.get(id);
           sessions.set(id, {
             id,
@@ -575,7 +729,10 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
             projectId: body.projectId ?? existing?.projectId ?? null,
             createdAt: existing?.createdAt || now,
             updatedAt: now,
-            messages: Array.isArray(body.messages) && body.messages.length ? body.messages : existing?.messages || [],
+            messages:
+              Array.isArray(body.messages) && body.messages.length
+                ? body.messages
+                : existing?.messages || [],
           });
           send(res, 200, { id });
         });
@@ -592,7 +749,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       }
       if (rest === '/share') {
         return void readJson(req).then((body) =>
-          send(res, 200, { token: 'local-stub-share', visibility: body.visibility ?? null }));
+          send(res, 200, { token: 'local-stub-share', visibility: body.visibility ?? null }),
+        );
       }
       if (rest === '/archive') return send(res, 200, { ok: true });
       if (rest === '/tags') {
@@ -607,7 +765,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         return send(res, 200, { ok: true });
       }
       return void readJson(req).then((body) => {
-        if (body.expectedTitle !== undefined && body.expectedTitle !== session.title) return send(res, 200, sessionRow(session));
+        if (body.expectedTitle !== undefined && body.expectedTitle !== session.title)
+          return send(res, 200, sessionRow(session));
         if (typeof body.title === 'string') session.title = body.title;
         if (typeof body.pinned === 'boolean') session.pinned = body.pinned;
         if ('projectId' in body) session.projectId = body.projectId;
@@ -619,20 +778,28 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       const seed = sessions.get('local-stub-derivative');
       return send(res, 200, seed ? { ...sessionDetail(seed), kind: 'chat' } : { messages: [] });
     }
-    if (pathOnly === '/api/v2/messages' || /^\/api\/v2\/messages\/[^/]+\/feedback$/.test(pathOnly)) {
+    if (
+      pathOnly === '/api/v2/messages' ||
+      /^\/api\/v2\/messages\/[^/]+\/feedback$/.test(pathOnly)
+    ) {
       return send(res, 200, { ok: true });
     }
 
     if (pathOnly === '/api/v2/files') {
       if (method === 'GET') {
-        const query = new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
-        return send(res, 200, { files: files.filter((row) => row.name.toLowerCase().includes(query)), nextCursor: null });
+        const query =
+          new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
+        return send(res, 200, {
+          files: files.filter((row) => row.name.toLowerCase().includes(query)),
+          nextCursor: null,
+        });
       }
       if (method === 'POST') {
         return void readBody(req).then((buf) => {
           const head = buf.toString('latin1', 0, Math.min(buf.length, 8192));
           const name = /filename="([^"]+)"/.exec(head)?.[1] || 'upload';
-          const mimeType = /Content-Type:\s*([^\r\n;]+)/i.exec(head)?.[1]?.trim() || 'application/octet-stream';
+          const mimeType =
+            /Content-Type:\s*([^\r\n;]+)/i.exec(head)?.[1]?.trim() || 'application/octet-stream';
           const row = {
             id: `local-file-${Date.now()}`,
             name,
@@ -668,60 +835,89 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
     if (pathOnly === '/api/v2/artifacts') {
       if (method === 'GET') {
-        const query = new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
+        const query =
+          new URL(req.url || '', 'http://local').searchParams.get('q')?.toLowerCase() ?? '';
         const artifacts = [...studioArtifacts.values()]
           .filter((row) => row.title.toLowerCase().includes(query))
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
         return send(res, 200, { artifacts, nextCursor: null });
       }
-      if (method === 'POST') return void readJson(req).then(({ type, title, source, language }) => {
-        if (!['studio-checklist', 'studio-slides', 'studio-writing'].includes(type) || typeof source !== 'string') return send(res, 400, { error: 'Invalid studio document' });
-        const id = crypto.randomUUID();
-        const now = new Date().toISOString();
-        const row = { id, type, title, source, language, visibility: 'private', version: 1, createdAt: now, updatedAt: now };
-        studioArtifacts.set(id, row);
-        return send(res, 201, row);
-      });
+      if (method === 'POST')
+        return void readJson(req).then(({ type, title, source, language }) => {
+          if (
+            !['studio-checklist', 'studio-slides', 'studio-writing'].includes(type) ||
+            typeof source !== 'string'
+          )
+            return send(res, 400, { error: 'Invalid studio document' });
+          const id = crypto.randomUUID();
+          const now = new Date().toISOString();
+          const row = {
+            id,
+            type,
+            title,
+            source,
+            language,
+            visibility: 'private',
+            version: 1,
+            createdAt: now,
+            updatedAt: now,
+          };
+          studioArtifacts.set(id, row);
+          return send(res, 201, row);
+        });
     }
     if (/^\/api\/v2\/artifacts\/[^/]+$/.test(pathOnly)) {
       const id = seg[3];
       const row = studioArtifacts.get(id);
       if (!row) return send(res, 404, { error: 'Project not found' });
       if (method === 'GET') return send(res, 200, row);
-      if (method === 'PATCH') return void readJson(req).then(({ title, source }) => {
-        if (typeof title === 'string') row.title = title;
-        if (typeof source === 'string') { row.source = source; row.version += 1; }
-        row.updatedAt = new Date().toISOString();
-        return send(res, 200, row);
-      });
-      if (method === 'DELETE') { studioArtifacts.delete(id); return send(res, 200, { ok: true }); }
+      if (method === 'PATCH')
+        return void readJson(req).then(({ title, source }) => {
+          if (typeof title === 'string') row.title = title;
+          if (typeof source === 'string') {
+            row.source = source;
+            row.version += 1;
+          }
+          row.updatedAt = new Date().toISOString();
+          return send(res, 200, row);
+        });
+      if (method === 'DELETE') {
+        studioArtifacts.delete(id);
+        return send(res, 200, { ok: true });
+      }
     }
 
     if (pathOnly === '/api/v2/projects') {
       if (method === 'GET') return send(res, 200, { projects: [] });
       if (method === 'POST') {
         return void readJson(req).then((body) =>
-          send(res, 200, { id: `local-project-${Date.now()}`, name: body.name || 'Untitled project', ...body }));
+          send(res, 200, {
+            id: `local-project-${Date.now()}`,
+            name: body.name || 'Untitled project',
+            ...body,
+          }),
+        );
       }
       return send(res, 200, { ok: true });
     }
     if (pathOnly.startsWith('/api/v2/projects/')) {
-      return void readJson(req).then((body) =>
-        send(res, 200, { ok: true, id: seg[3], ...body }));
+      return void readJson(req).then((body) => send(res, 200, { ok: true, id: seg[3], ...body }));
     }
 
     if (pathOnly === '/api/v2/scheduled-tasks') {
       if (method === 'GET') return send(res, 200, { tasks: [] });
       if (method === 'POST') {
         return void readJson(req).then((body) =>
-          send(res, 200, { id: `local-task-${Date.now()}`, status: 'idle', ...body }));
+          send(res, 200, { id: `local-task-${Date.now()}`, status: 'idle', ...body }),
+        );
       }
       return send(res, 200, { ok: true });
     }
     if (pathOnly.startsWith('/api/v2/scheduled-tasks/')) {
       if (method === 'DELETE') return send(res, 200, { ok: true });
       return void readJson(req).then((body) =>
-        send(res, 200, { id: seg[3], status: 'idle', ...body }));
+        send(res, 200, { id: seg[3], status: 'idle', ...body }),
+      );
     }
 
     if (pathOnly === '/api/v2/project-connectors') {
@@ -735,7 +931,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       const action = seg[4];
       if (action === 'connect') {
         return void readBody(req).then(() =>
-          send(res, 200, { status: 'connected', displayName: 'Preview account' }));
+          send(res, 200, { status: 'connected', displayName: 'Preview account' }),
+        );
       }
       if (action === 'disconnect') {
         return void readBody(req).then(() => send(res, 200, { status: 'disconnected' }));
@@ -750,7 +947,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       if (method === 'GET') return send(res, 200, { templates: [] });
       if (method === 'POST') {
         return void readJson(req).then((body) =>
-          send(res, 200, { id: `local-template-${Date.now()}`, ...body }));
+          send(res, 200, { id: `local-template-${Date.now()}`, ...body }),
+        );
       }
       return send(res, 200, { ok: true });
     }
@@ -761,24 +959,37 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     if (pathOnly === '/api/v2/research-jobs') {
       if (method === 'GET') {
         const sessionId = new URL(req.url || '', 'http://local').searchParams.get('sessionId');
-        return send(res, 200, { jobs: [...researchJobs.values()].reverse()
-          .filter((job) => !sessionId || job.sessionId === sessionId).map(researchSnapshot) });
+        return send(res, 200, {
+          jobs: [...researchJobs.values()]
+            .reverse()
+            .filter((job) => !sessionId || job.sessionId === sessionId)
+            .map(researchSnapshot),
+        });
       }
-      if (method === 'POST') return void readJson(req).then((body) => {
-        const existing = [...researchJobs.values()].find((job) => body.idempotencyKey && job.idempotencyKey === body.idempotencyKey);
-        send(res, 202, { job: existing ?? researchJob(body) });
-      });
+      if (method === 'POST')
+        return void readJson(req).then((body) => {
+          const existing = [...researchJobs.values()].find(
+            (job) => body.idempotencyKey && job.idempotencyKey === body.idempotencyKey,
+          );
+          send(res, 202, { job: existing ?? researchJob(body) });
+        });
       return send(res, 405, { error: 'Method not allowed' });
     }
-    const jobMatch = pathOnly.match(/^\/api\/v2\/research-jobs\/([^/]+)(?:\/(result|cancel|retry|refine))?$/);
+    const jobMatch = pathOnly.match(
+      /^\/api\/v2\/research-jobs\/([^/]+)(?:\/(result|cancel|retry|refine))?$/,
+    );
     if (jobMatch) {
       const job = researchJobs.get(decodeURIComponent(jobMatch[1]));
       if (!job) return send(res, 404, { error: 'Research job not found' });
       const action = jobMatch[2];
       researchSnapshot(job);
       if (method === 'GET' && action === 'result') {
-        const message = job.sessionId && job.status === 'succeeded'
-          ? ensureSession(job.sessionId).messages.find((item) => item.clientId === 'research-' + job.id) : null;
+        const message =
+          job.sessionId && job.status === 'succeeded'
+            ? ensureSession(job.sessionId).messages.find(
+                (item) => item.clientId === 'research-' + job.id,
+              )
+            : null;
         return send(res, 200, { message: message ?? null });
       }
       if (method === 'POST' && action === 'cancel') {
@@ -790,10 +1001,14 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
         job.createdAt = new Date().toISOString();
         return send(res, 202, { job });
       }
-      if (method === 'POST' && action === 'refine') return void readJson(req).then(({ instruction }) => {
-        job.status = 'cancelled';
-        send(res, 202, { previous: job, job: researchJob({ ...job, idempotencyKey: null, focus: instruction }) });
-      });
+      if (method === 'POST' && action === 'refine')
+        return void readJson(req).then(({ instruction }) => {
+          job.status = 'cancelled';
+          send(res, 202, {
+            previous: job,
+            job: researchJob({ ...job, idempotencyKey: null, focus: instruction }),
+          });
+        });
       return send(res, 200, { job });
     }
 
@@ -805,7 +1020,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
             url,
             ok: true,
             title: url,
-            content: 'Canned fetch-batch body from the frontend-next local stub. The real extractor runs in server/.',
+            content:
+              'Canned fetch-batch body from the frontend-next local stub. The real extractor runs in server/.',
           })),
         });
       });
@@ -823,7 +1039,13 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       return send(res, 200, {
         user: LOCAL_USER,
         plan: { name: 'Pro', price: 0, rank: 2, maxSessions: 0, maxKeys: 0 },
-        usage: { sessionCount: sessions.size, providerCount: 0, graphNodes: 0, beagleUsed: 0, beagleLimit: 0 },
+        usage: {
+          sessionCount: sessions.size,
+          providerCount: 0,
+          graphNodes: 0,
+          beagleUsed: 0,
+          beagleLimit: 0,
+        },
       });
     }
     if (pathOnly === '/api/v2/account/agent-keys') {
@@ -841,7 +1063,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
             expiresAt: body.expiresAt ?? null,
             revokedAt: null,
             credential: 'local-stub-credential',
-          }));
+          }),
+        );
       }
       return send(res, 200, { ok: true });
     }
@@ -853,7 +1076,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
     }
     if (pathOnly === '/api/v2/users/me/preferences') {
       return void readJson(req).then((body) =>
-        send(res, 200, { preferences: body.preferences ?? body }));
+        send(res, 200, { preferences: body.preferences ?? body }),
+      );
     }
     if (pathOnly === '/api/v2/users/me') {
       return void readJson(req).then((body) => send(res, 200, { ...LOCAL_USER, ...body }));
@@ -862,7 +1086,8 @@ export function createLocalApiStubPlugin({ localAuthBypass = true, forceAuthBypa
       if (method === 'GET') return send(res, 200, { memories: [], nextCursor: null });
       if (method === 'POST') {
         return void readJson(req).then((body) =>
-          send(res, 200, { id: `local-memory-${Date.now()}`, enabled: true, ...body }));
+          send(res, 200, { id: `local-memory-${Date.now()}`, enabled: true, ...body }),
+        );
       }
       return send(res, 200, { ok: true });
     }

@@ -7,8 +7,19 @@ import { useLanguage, type Localized } from '../../lib/language';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AccountIcon, ArrowLeftIcon, ChevronRightIcon, DataIcon, DisplayIcon, GearIcon, MemoryIcon,
-  ModelIcon, NotificationIcon, SearchIcon, SecurityIcon, XmarkIcon, type UiIcon,
+  AccountIcon,
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  DataIcon,
+  DisplayIcon,
+  GearIcon,
+  MemoryIcon,
+  ModelIcon,
+  NotificationIcon,
+  SearchIcon,
+  SecurityIcon,
+  XmarkIcon,
+  type UiIcon,
 } from '../../ui/icons';
 import { AccountSettingsSection } from './AccountSettingsSection';
 import { DataSettingsSection } from './DataSettingsSection';
@@ -33,40 +44,103 @@ const groups: { label: Localized; sections: Section[] }[] = [
   {
     label: { en: 'Account', zh: '账户' },
     sections: [
-      { id: 'account', label: { en: 'Account', zh: '账户' },
-        description: { en: 'View your account details and manage security.', zh: '查看你的账户详情和安全设置。' },
-        search: 'profile display name email password security plan usage sign out delete 资料 显示名称 邮箱 密码 安全 方案 用量 退出 注销 删除账户', Icon: AccountIcon, View: AccountSettingsSection },
-      { id: 'personalization', label: { en: 'Personalization', zh: '个性化' },
-        description: { en: 'Choose how Socrates responds and what it remembers.', zh: '设置 Socrates 的回复方式和记忆。' },
-        search: 'memory tone custom instructions responses 记忆 语气 自定义指令 回答方式', Icon: MemoryIcon, View: PersonalizationSettingsSection },
+      {
+        id: 'account',
+        label: { en: 'Account', zh: '账户' },
+        description: {
+          en: 'View your account details and manage security.',
+          zh: '查看你的账户详情和安全设置。',
+        },
+        search:
+          'profile display name email password security plan usage sign out delete 资料 显示名称 邮箱 密码 安全 方案 用量 退出 注销 删除账户',
+        Icon: AccountIcon,
+        View: AccountSettingsSection,
+      },
+      {
+        id: 'personalization',
+        label: { en: 'Personalization', zh: '个性化' },
+        description: {
+          en: 'Choose how Socrates responds and what it remembers.',
+          zh: '设置 Socrates 的回复方式和记忆。',
+        },
+        search: 'memory tone custom instructions responses 记忆 语气 自定义指令 回答方式',
+        Icon: MemoryIcon,
+        View: PersonalizationSettingsSection,
+      },
     ],
   },
   {
     label: { en: 'App', zh: '应用' },
     sections: [
-      { id: 'general', label: { en: 'General', zh: '常规' },
-        description: { en: 'Set the appearance and language of Socrates.', zh: '设置 Socrates 的外观和语言。' },
-        search: 'theme appearance language math latex light dark system 主题 外观 语言 数学 公式 浅色 深色 跟随系统', Icon: GearIcon, View: GeneralSettingsSection },
-      { id: 'display', label: { en: 'Display', zh: '显示' },
-        description: { en: 'Adjust text, reading width and the chat background.', zh: '调整文字、阅读宽度和对话背景。' },
-        search: 'font size reading width background canvas grid 字号 字体 大小 阅读 宽度 背景 画布 网格', Icon: DisplayIcon, View: DisplaySettingsSection },
-      { id: 'notifications', label: { en: 'Notifications', zh: '通知' },
+      {
+        id: 'general',
+        label: { en: 'General', zh: '常规' },
+        description: {
+          en: 'Set the appearance and language of Socrates.',
+          zh: '设置 Socrates 的外观和语言。',
+        },
+        search:
+          'theme appearance language math latex light dark system 主题 外观 语言 数学 公式 浅色 深色 跟随系统',
+        Icon: GearIcon,
+        View: GeneralSettingsSection,
+      },
+      {
+        id: 'display',
+        label: { en: 'Display', zh: '显示' },
+        description: {
+          en: 'Adjust text, reading width and the chat background.',
+          zh: '调整文字、阅读宽度和对话背景。',
+        },
+        search:
+          'font size reading width background canvas grid 字号 字体 大小 阅读 宽度 背景 画布 网格',
+        Icon: DisplayIcon,
+        View: DisplaySettingsSection,
+      },
+      {
+        id: 'notifications',
+        label: { en: 'Notifications', zh: '通知' },
         description: { en: 'Manage notifications in this browser.', zh: '管理此浏览器中的通知。' },
-        search: 'push browser tasks permission 推送 浏览器 任务 允许通知', Icon: NotificationIcon, View: NotificationSettingsSection },
-      { id: 'models', label: { en: 'Models & voice', zh: '模型与语音' },
-        description: { en: 'Manage your model providers and voice settings.', zh: '管理模型提供商和语音设置。' },
-        search: 'provider api keys image voice recognition microphone 提供商 服务商 密钥 图片 图片模型 语音 识别 麦克风', Icon: ModelIcon, View: ModelsSettingsSection },
+        search: 'push browser tasks permission 推送 浏览器 任务 允许通知',
+        Icon: NotificationIcon,
+        View: NotificationSettingsSection,
+      },
+      {
+        id: 'models',
+        label: { en: 'Models & voice', zh: '模型与语音' },
+        description: {
+          en: 'Manage your model providers and voice settings.',
+          zh: '管理模型提供商和语音设置。',
+        },
+        search:
+          'provider api keys image voice recognition microphone 提供商 服务商 密钥 图片 图片模型 语音 识别 麦克风',
+        Icon: ModelIcon,
+        View: ModelsSettingsSection,
+      },
     ],
   },
   {
     label: { en: 'Data & privacy', zh: '数据与隐私' },
     sections: [
-      { id: 'permissions', label: { en: 'Permissions', zh: '权限' },
+      {
+        id: 'permissions',
+        label: { en: 'Permissions', zh: '权限' },
         description: { en: 'Create or revoke keys for agents.', zh: '创建或撤销代理访问密钥。' },
-        search: 'agent keys access scopes revoke 代理 密钥 代理密钥 访问 范围 撤销', Icon: SecurityIcon, View: PermissionsSettingsSection },
-      { id: 'data', label: { en: 'Data controls', zh: '数据管理' },
-        description: { en: 'Export your data or manage files and connections.', zh: '导出你的数据，管理文件和应用连接。' },
-        search: 'export download json history files library apps plugins connections 导出 下载 历史 文件 资料库 应用 插件 连接', Icon: DataIcon, View: DataSettingsSection },
+        search: 'agent keys access scopes revoke 代理 密钥 代理密钥 访问 范围 撤销',
+        Icon: SecurityIcon,
+        View: PermissionsSettingsSection,
+      },
+      {
+        id: 'data',
+        label: { en: 'Data controls', zh: '数据管理' },
+        description: {
+          en: 'Export your data or manage files and connections.',
+          zh: '导出你的数据，管理文件和应用连接。',
+        },
+        search:
+          'export download json history files library apps plugins connections 导出 下载 历史 文件 资料库 应用 插件 连接',
+        Icon: DataIcon,
+        View: DataSettingsSection,
+      },
     ],
   },
 ];
@@ -87,7 +161,8 @@ export default function SettingsPage() {
   const index = Boolean(mobile && !section);
   const showPane = !index;
   const from = (location.state as { settingsFrom?: unknown } | null)?.settingsFrom;
-  const returnTo = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
+  const returnTo =
+    typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/';
   const heading = useRef<HTMLHeadingElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLElement>(null);
@@ -100,12 +175,17 @@ export default function SettingsPage() {
   const needle = search.trim().toLowerCase();
   const words = needle.split(/\s+/);
   const results = sections.filter(({ label, description, search: keywords }) => {
-    const text = `${label.en} ${label.zh} ${description.en} ${description.zh} ${keywords}`.toLowerCase();
+    const text =
+      `${label.en} ${label.zh} ${description.en} ${description.zh} ${keywords}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
   const { View } = detail;
   const closeLabel = t({ en: 'Close settings', zh: '关闭设置' });
-  const pageTitle = <h1 id="settings-heading" ref={heading} tabIndex={-1}>{index ? title : t(detail.label)}</h1>;
+  const pageTitle = (
+    <h1 id="settings-heading" ref={heading} tabIndex={-1}>
+      {index ? title : t(detail.label)}
+    </h1>
+  );
 
   useEffect(() => {
     if (mobile === undefined) return;
@@ -115,7 +195,9 @@ export default function SettingsPage() {
       heading.current?.focus({ preventScroll: true });
     } else if (lastDetail.current) {
       // Returning to the phone index keeps the search and restores its actual row.
-      const link = rail.current?.querySelector<HTMLAnchorElement>(`[data-section="${lastDetail.current}"]`);
+      const link = rail.current?.querySelector<HTMLAnchorElement>(
+        `[data-section="${lastDetail.current}"]`,
+      );
       (link ?? input.current)?.focus();
       lastDetail.current = null;
     } else {
@@ -125,15 +207,28 @@ export default function SettingsPage() {
 
   return (
     <div className={styles.page} data-index={index || undefined}>
-      {mobile && <header className={styles.topbar}>
-        <ButtonLink as={Link} to={index ? returnTo : '/settings'} state={location.state}
-          color="secondary" variant="ghost" size="md" className={styles.back}
-          aria-label={index ? closeLabel : t({ en: 'Back to settings', zh: '返回设置目录' })}>
-          {index ? <XmarkIcon size={18} /> : <ArrowLeftIcon size={18} />}
-        </ButtonLink>
-        {pageTitle}
-      </header>}
-      <nav ref={rail} className={styles.rail} aria-label={title} data-filtered={needle ? '' : undefined}
+      {mobile && (
+        <header className={styles.topbar}>
+          <ButtonLink
+            as={Link}
+            to={index ? returnTo : '/settings'}
+            state={location.state}
+            color="secondary"
+            variant="ghost"
+            size="md"
+            className={styles.back}
+            aria-label={index ? closeLabel : t({ en: 'Back to settings', zh: '返回设置目录' })}
+          >
+            {index ? <XmarkIcon size={18} /> : <ArrowLeftIcon size={18} />}
+          </ButtonLink>
+          {pageTitle}
+        </header>
+      )}
+      <nav
+        ref={rail}
+        className={styles.rail}
+        aria-label={title}
+        data-filtered={needle ? '' : undefined}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Escape' && search) {
@@ -142,61 +237,111 @@ export default function SettingsPage() {
             return;
           }
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-          const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('[data-section]'));
+          const links = Array.from(
+            event.currentTarget.querySelectorAll<HTMLAnchorElement>('[data-section]'),
+          );
           const isSearch = event.target === input.current;
           const current = links.findIndex((link) => link === event.target);
           if (!links.length || (!isSearch && current === -1)) return;
           event.preventDefault();
-          const next = event.key === 'ArrowDown' ? current + 1 : isSearch ? links.length - 1 : current - 1;
+          const next =
+            event.key === 'ArrowDown' ? current + 1 : isSearch ? links.length - 1 : current - 1;
           (links[next] ?? input.current)?.focus();
-        }}>
-        {!mobile && <Link to={returnTo} state={location.state} className={styles.returnLink} aria-label={closeLabel}>
-          <ArrowLeftIcon size={16} />{t({ en: 'Back to app', zh: '返回应用' })}
-        </Link>}
-        <Input ref={input} className={styles.search} type="search" variant="soft" pill size={mobile ? '2xl' : 'lg'}
+        }}
+      >
+        {!mobile && (
+          <Link
+            to={returnTo}
+            state={location.state}
+            className={styles.returnLink}
+            aria-label={closeLabel}
+          >
+            <ArrowLeftIcon size={16} />
+            {t({ en: 'Back to app', zh: '返回应用' })}
+          </Link>
+        )}
+        <Input
+          ref={input}
+          className={styles.search}
+          type="search"
+          variant="soft"
+          pill
+          size={mobile ? '2xl' : 'lg'}
           startAdornment={<SearchIcon size={16} />}
-          endAdornment={search && <ActionHint label={clearLabel}>
-            <IconButton compact className={styles.clearSearch} aria-label={clearLabel} onClick={clearSearch}>
-              <XmarkIcon size={14} />
-            </IconButton>
-          </ActionHint>}
-          aria-label={searchLabel} placeholder={searchLabel} value={search} enterKeyHint="search"
+          endAdornment={
+            search && (
+              <ActionHint label={clearLabel}>
+                <IconButton
+                  compact
+                  className={styles.clearSearch}
+                  aria-label={clearLabel}
+                  onClick={clearSearch}
+                >
+                  <XmarkIcon size={14} />
+                </IconButton>
+              </ActionHint>
+            )
+          }
+          aria-label={searchLabel}
+          placeholder={searchLabel}
+          value={search}
+          enterKeyHint="search"
           onChange={(event) => setSearch(event.currentTarget.value)}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.nativeEvent.isComposing || !needle || !results.length) return;
+            if (
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              !needle ||
+              !results.length
+            )
+              return;
             event.preventDefault();
             void navigate(`/settings/${results[0].id}`, { state: location.state });
-          }} />
+          }}
+        />
         {groups.map(({ label, sections: items }) => {
           const visible = items.filter((item) => results.includes(item));
           if (!visible.length) return null;
-          return <section key={label.en} className={styles.category}>
-            <h2>{t(label)}</h2>
-            <div className={styles.categoryRows}>
-              {visible.map(({ id, label: entryLabel, description, Icon }) => (
-                <Link key={id} to={`/settings/${id}`} state={location.state}
-                  aria-current={id === active && showPane ? 'page' : undefined}
-                  data-section={id} data-selected={id === active && showPane || undefined} className={styles.tab}>
-                  <Icon size={mobile ? 18 : 16} className={styles.categoryIcon} />
-                  <span>{t(entryLabel)}{needle && <small>{t(description)}</small>}</span>
-                  <ChevronRightIcon size={14} className={styles.categoryChevron} />
-                </Link>
-              ))}
-            </div>
-          </section>;
+          return (
+            <section key={label.en} className={styles.category}>
+              <h2>{t(label)}</h2>
+              <div className={styles.categoryRows}>
+                {visible.map(({ id, label: entryLabel, description, Icon }) => (
+                  <Link
+                    key={id}
+                    to={`/settings/${id}`}
+                    state={location.state}
+                    aria-current={id === active && showPane ? 'page' : undefined}
+                    data-section={id}
+                    data-selected={(id === active && showPane) || undefined}
+                    className={styles.tab}
+                  >
+                    <Icon size={mobile ? 18 : 16} className={styles.categoryIcon} />
+                    <span>
+                      {t(entryLabel)}
+                      {needle && <small>{t(description)}</small>}
+                    </span>
+                    <ChevronRightIcon size={14} className={styles.categoryChevron} />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
         })}
-        {!results.length && <p className={styles.noResults} role="status">
-          {t({ en: 'No matching settings', zh: '没有匹配的设置' })}
-        </p>}
+        {!results.length && (
+          <p className={styles.noResults} role="status">
+            {t({ en: 'No matching settings', zh: '没有匹配的设置' })}
+          </p>
+        )}
       </nav>
-      {showPane && <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
-        <div className={styles.panelContent} data-settings-section={active}>
-          {!mobile && <header className={styles.pageIntro}>
-            {pageTitle}
-          </header>}
-          <View key={active} />
+      {showPane && (
+        <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
+          <div className={styles.panelContent} data-settings-section={active}>
+            {!mobile && <header className={styles.pageIntro}>{pageTitle}</header>}
+            <View key={active} />
+          </div>
         </div>
-      </div>}
+      )}
     </div>
   );
 }

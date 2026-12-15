@@ -10,7 +10,9 @@ import type ReactMarkdown from 'react-markdown';
 import 'katex/dist/katex.min.css';
 import { mathOptions } from './mathText';
 
-export type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
+export type RehypePlugins = NonNullable<
+  ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']
+>;
 
 export const katexRehypePlugins: RehypePlugins = [
   [rehypeKatex, { strict: 'ignore', ...mathOptions() }],

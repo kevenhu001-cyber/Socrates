@@ -1,3 +1,5 @@
+> **历史文档（2026-12-15 起）：** legacy `frontend/` 树已删除。本文只保留为迁移背景，不再描述现役前端架构；当前生产前端见 `frontend-next/README.md`、`frontend-next/AGENTS.md` 与 `mental-model.md`。
+
 # UI 结构与迁移边界
 
 更新：2026-12-02（范围注记 2026-12-10）。本文描述 **legacy `frontend/` 树**的职责、生命周期协议和剩余迁移债务。生产源已于 2026-12-08 切换为 `frontend-next/`（React Router，deploy.sh 默认 `SPA_SOURCE=frontend-next`，commit `849a08226`）；`frontend/` 仅余 `SPA_SOURCE=frontend` 回退构建。本文的宿主 ID、守卫基线与样式所有权只适用于 legacy 树，不要套用到 `frontend-next/`（其约定见该目录 README）。

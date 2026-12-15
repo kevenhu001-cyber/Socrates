@@ -1,34 +1,66 @@
 import {
-  Button, Checkbox, Divider, Group, NativeSelect, NumberInput, Radio,
-  SimpleGrid, Text, TextInput,
+  Button,
+  Checkbox,
+  Divider,
+  Group,
+  NativeSelect,
+  NumberInput,
+  Radio,
+  SimpleGrid,
+  Text,
+  TextInput,
 } from '@mantine/core';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useContext, useId, useMemo, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { z } from 'zod/v4';
 import {
-  ACTION_STEPS, FormNameContext, createLibrary, defineComponent, reactive, useStateField, useTriggerAction,
-  type ComponentRenderProps, type ComponentRenderer,
+  ACTION_STEPS,
+  FormNameContext,
+  createLibrary,
+  defineComponent,
+  reactive,
+  useStateField,
+  useTriggerAction,
+  type ComponentRenderProps,
+  type ComponentRenderer,
 } from '@openuidev/react-lang';
 import type { LibraryJSONSchema } from '@openuidev/lang-core';
-import { functions } from '../../../../../../frontend/src/react/intelligent-ui/openui/functions';
-import { svgComponents } from '../../../../../../frontend/src/react/intelligent-ui/openui/svg';
-import { bg, fg, radius, size, space } from '../../../../../../frontend/src/react/intelligent-ui/openui/style';
-import { OPENUI_SCHEMA } from '../../../../../../server/src/services/openUiPrompt.generated';
+import { functions } from './vendor/functions';
+import { svgComponents } from './vendor/svg';
+import { bg, fg, radius, size, space } from './vendor/style';
+import { OPENUI_CATALOG_SCHEMA } from './catalog';
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { FigureStatus } from '../../viz/FigureCard';
 import Visualization from '../../viz/Visualization';
 import {
-  CheckIcon, CopyIcon, LinkIcon, PlayIcon, PlusIcon, ReloadIcon, SearchIcon,
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  PlayIcon,
+  PlusIcon,
+  ReloadIcon,
+  SearchIcon,
 } from '../../../../ui/icons';
 import SurfaceSlider from '../SurfaceSlider';
 import { RichText } from '../../../../ui/RichText';
 import { isRecord } from '../runtime';
 import styles from '../../chat.module.css';
 import {
-  CalculatorView, ComparisonView, DatePickerView, FlashcardView, ImageView, LinkView,
-  MeterView, PhysicsView, StepPlayerView, SwitcherView, TableView, TextAreaView, TimerView,
+  CalculatorView,
+  ComparisonView,
+  DatePickerView,
+  FlashcardView,
+  ImageView,
+  LinkView,
+  MeterView,
+  PhysicsView,
+  StepPlayerView,
+  SwitcherView,
+  TableView,
+  TextAreaView,
+  TimerView,
 } from './advanced';
 import { MapView, SearchImageView } from './media';
 
@@ -36,38 +68,78 @@ const shape = z.object({}).catchall(z.unknown());
 const component = (name: string, View: ComponentRenderer<Record<string, unknown>>) =>
   defineComponent({ name, description: name, props: shape, component: View });
 const binding = (name: string, key: string, View: ComponentRenderer<Record<string, unknown>>) =>
-  defineComponent({ name, description: name, props: z.object({ [key]: reactive(z.unknown()) }).catchall(z.unknown()), component: View });
-const row = (value: unknown) => isRecord(value) ? value : {};
-const list = (value: unknown) => Array.isArray(value) ? value as unknown[] : [];
-const str = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  defineComponent({
+    name,
+    description: name,
+    props: z.object({ [key]: reactive(z.unknown()) }).catchall(z.unknown()),
+    component: View,
+  });
+const row = (value: unknown) => (isRecord(value) ? value : {});
+const list = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
+const str = (value: unknown) =>
+  typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+const number = (value: unknown, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 
 /* The schema advertises registry glyph names. Map the common action glyphs
    onto the shared icon set; an unknown name simply leaves the button text. */
 const openUiIcons: Record<string, typeof CheckIcon> = {
-  check: CheckIcon, copy: CopyIcon, link: LinkIcon, play: PlayIcon,
-  plus: PlusIcon, refresh: ReloadIcon, search: SearchIcon,
+  check: CheckIcon,
+  copy: CopyIcon,
+  link: LinkIcon,
+  play: PlayIcon,
+  plus: PlusIcon,
+  refresh: ReloadIcon,
+  search: SearchIcon,
 };
 
 function MathLabel({ value }: { value: unknown }) {
-  return <RichText inline text={str(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton} />;
+  return (
+    <RichText
+      inline
+      text={str(value)}
+      className={styles.markdown}
+      skeletonClassName={styles.proseSkeleton}
+    />
+  );
 }
 
 function MarkdownText({ value }: { value: unknown }) {
   const t = useLanguage();
-  const components = useMemo<Components>(() => ({
-    table: ({ children }) => <div className={styles.tableScroll} role="region" tabIndex={0}
-      aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}><table>{children}</table></div>,
-  }), [t]);
-  return <RichText text={str(value)} className={styles.markdown} skeletonClassName={styles.proseSkeleton}
-    components={components} />;
+  const components = useMemo<Components>(
+    () => ({
+      table: ({ children }) => (
+        <div
+          className={styles.tableScroll}
+          role="region"
+          tabIndex={0}
+          aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}
+        >
+          <table>{children}</table>
+        </div>
+      ),
+    }),
+    [t],
+  );
+  return (
+    <RichText
+      text={str(value)}
+      className={styles.markdown}
+      skeletonClassName={styles.proseSkeleton}
+      components={components}
+    />
+  );
 }
 
 function FormView({ props, renderNode, statementId }: ComponentRenderProps) {
   const id = useId();
-  return <FormNameContext.Provider value={statementId ?? id}>
-    <form onSubmit={(event) => event.preventDefault()} className={styles.openUiForm}>{renderNode(props.children)}</form>
-  </FormNameContext.Provider>;
+  return (
+    <FormNameContext.Provider value={statementId ?? id}>
+      <form onSubmit={(event) => event.preventDefault()} className={styles.openUiForm}>
+        {renderNode(props.children)}
+      </form>
+    </FormNameContext.Provider>
+  );
 }
 
 function SliderView({ props, statementId }: ComponentRenderProps) {
@@ -78,18 +150,35 @@ function SliderView({ props, statementId }: ComponentRenderProps) {
   const min = number(props.min, 0);
   const requestedMax = number(props.max, 100);
   const max = requestedMax > min ? requestedMax : min + 100;
-  if (!Number.isFinite(max - min) || max <= min) return <FigureStatus pending={false}>{t({ en: 'This slider has an invalid range.', zh: '此滑块的范围无效。' })}</FigureStatus>;
+  if (!Number.isFinite(max - min) || max <= min)
+    return (
+      <FigureStatus pending={false}>
+        {t({ en: 'This slider has an invalid range.', zh: '此滑块的范围无效。' })}
+      </FigureStatus>
+    );
   const step = number(props.step, 1);
   const value = Math.max(min, Math.min(max, number(field.value, min)));
-  const marks = list(props.marks).slice(0, 12).flatMap((mark) => {
-    if (!isRecord(mark)) return [];
-    const at = number(mark.value, Number.NaN);
-    return Number.isFinite(at) && at >= min && at <= max
-      ? [{ value: at, label: <MathLabel value={mark.label} /> }] : [];
-  });
-  return <SurfaceSlider label={label} readout={`${value}${str(props.unit)}`}
-    min={min} max={max} step={step > 0 ? step : 1} value={value}
-    onChange={field.setValue} marks={marks.length ? marks : undefined} />;
+  const marks = list(props.marks)
+    .slice(0, 12)
+    .flatMap((mark) => {
+      if (!isRecord(mark)) return [];
+      const at = number(mark.value, Number.NaN);
+      return Number.isFinite(at) && at >= min && at <= max
+        ? [{ value: at, label: <MathLabel value={mark.label} /> }]
+        : [];
+    });
+  return (
+    <SurfaceSlider
+      label={label}
+      readout={`${value}${str(props.unit)}`}
+      min={min}
+      max={max}
+      step={step > 0 ? step : 1}
+      value={value}
+      onChange={field.setValue}
+      marks={marks.length ? marks : undefined}
+    />
+  );
 }
 
 function ButtonView({ props }: ComponentRenderProps) {
@@ -99,16 +188,38 @@ function ButtonView({ props }: ComponentRenderProps) {
   const raw = row(props.action);
   const steps = list(raw.steps).map(row);
   // A declarative local action may stay enabled in a public share. The host also guards prompt events.
-  if (readOnly && (raw.type === 'continue_conversation' || steps.some((step) => step.type === ACTION_STEPS.ToAssistant))) return null;
+  if (
+    readOnly &&
+    (raw.type === 'continue_conversation' ||
+      steps.some((step) => step.type === ACTION_STEPS.ToAssistant))
+  )
+    return null;
   const kind = str(props.variant);
   const Icon = openUiIcons[str(props.icon).toLowerCase()];
-  return <Button size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
-    radius="xl" variant={kind === 'outline' ? 'outline' : kind === 'soft' ? 'light' : kind === 'ghost' ? 'subtle' : kind === 'solid' ? 'filled' : 'default'}
-    color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
-    leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
-    fullWidth={props.block === true}
-    disabled={!props.action || props.disabled === true}
-    onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}><MathLabel value={label} /></Button>;
+  return (
+    <Button
+      size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
+      radius="xl"
+      variant={
+        kind === 'outline'
+          ? 'outline'
+          : kind === 'soft'
+            ? 'light'
+            : kind === 'ghost'
+              ? 'subtle'
+              : kind === 'solid'
+                ? 'filled'
+                : 'default'
+      }
+      color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
+      leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
+      fullWidth={props.block === true}
+      disabled={!props.action || props.disabled === true}
+      onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
+    >
+      <MathLabel value={label} />
+    </Button>
+  );
 }
 
 function TextInputView({ props, statementId }: ComponentRenderProps) {
@@ -117,7 +228,8 @@ function TextInputView({ props, statementId }: ComponentRenderProps) {
   const field = useStateField(label || statementId || id, props.value);
   const [draft, setDraft] = useState<string | null>(null);
   const numeric = props.type === 'number';
-  const current = typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
+  const current =
+    typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
   const shown = draft ?? current;
   const commit = (value: number | string) => {
     if (typeof value === 'number' && Number.isFinite(value)) {
@@ -128,11 +240,25 @@ function TextInputView({ props, statementId }: ComponentRenderProps) {
     }
   };
   if (numeric) {
-    return <NumberInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'}
-      value={shown} onChange={commit} onBlur={() => setDraft(null)} />;
+    return (
+      <NumberInput
+        label={label ? <MathLabel value={label} /> : undefined}
+        aria-label={label || statementId || 'Value'}
+        value={shown}
+        onChange={commit}
+        onBlur={() => setDraft(null)}
+      />
+    );
   }
-  return <TextInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'} placeholder={str(props.placeholder)}
-    value={str(field.value)} onChange={(e) => field.setValue(e.currentTarget.value)} />;
+  return (
+    <TextInput
+      label={label ? <MathLabel value={label} /> : undefined}
+      aria-label={label || statementId || 'Value'}
+      placeholder={str(props.placeholder)}
+      value={str(field.value)}
+      onChange={(e) => field.setValue(e.currentTarget.value)}
+    />
+  );
 }
 
 function NumberInputView({ props, statementId }: ComponentRenderProps) {
@@ -143,29 +269,43 @@ function NumberInputView({ props, statementId }: ComponentRenderProps) {
   const min = typeof props.min === 'number' && Number.isFinite(props.min) ? props.min : undefined;
   const max = typeof props.max === 'number' && Number.isFinite(props.max) ? props.max : undefined;
   const step = number(props.step, 1);
-  const current = typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
-  return <NumberInput label={label ? <MathLabel value={label} /> : undefined} aria-label={label || statementId || 'Value'}
-    value={draft ?? current} min={min} max={max} step={step > 0 ? step : 1}
-    onChange={(value) => {
-      if (typeof value === 'number' && Number.isFinite(value)) {
-        setDraft(null);
-        field.setValue(value);
-      } else {
-        setDraft(value == null ? '' : String(value));
-      }
-    }}
-    onBlur={() => setDraft(null)} />;
+  const current =
+    typeof field.value === 'number' ? field.value : field.value == null ? '' : str(field.value);
+  return (
+    <NumberInput
+      label={label ? <MathLabel value={label} /> : undefined}
+      aria-label={label || statementId || 'Value'}
+      value={draft ?? current}
+      min={min}
+      max={max}
+      step={step > 0 ? step : 1}
+      onChange={(value) => {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+          setDraft(null);
+          field.setValue(value);
+        } else {
+          setDraft(value == null ? '' : String(value));
+        }
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
 }
 
 function choiceOptions(value: unknown) {
   const seen = new Set<string>();
   const options: { value: string; label: string; description?: string }[] = [];
   for (const item of list(value).slice(0, 24)) {
-    const option = typeof item === 'string' ? { label: item, value: item }
-      : isRecord(item) ? {
-          value: str(item.value), label: str(item.label ?? item.value), description: str(item.description) || undefined,
-        }
-      : null;
+    const option =
+      typeof item === 'string'
+        ? { label: item, value: item }
+        : isRecord(item)
+          ? {
+              value: str(item.value),
+              label: str(item.label ?? item.value),
+              description: str(item.description) || undefined,
+            }
+          : null;
     if (!option || !option.value || seen.has(option.value)) continue;
     seen.add(option.value);
     options.push(option);
@@ -186,49 +326,122 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
   if (!options.length) return null;
   const value = options.some((option) => option.value === current) ? current : '';
   if (kind === 'select') {
-    return <NativeSelect data={value ? options : [{ value: '', label: str(props.placeholder) || t({ en: 'Choose an option', zh: '请选择' }), disabled: true }, ...options]}
-      label={label ? <MathLabel value={label} /> : undefined} aria-label={accessibleLabel}
-      value={value} onChange={(event) => field.setValue(event.currentTarget.value)} />;
+    return (
+      <NativeSelect
+        data={
+          value
+            ? options
+            : [
+                {
+                  value: '',
+                  label: str(props.placeholder) || t({ en: 'Choose an option', zh: '请选择' }),
+                  disabled: true,
+                },
+                ...options,
+              ]
+        }
+        label={label ? <MathLabel value={label} /> : undefined}
+        aria-label={accessibleLabel}
+        value={value}
+        onChange={(event) => field.setValue(event.currentTarget.value)}
+      />
+    );
   }
   if (kind === 'radio') {
     const variant = str(props.variant);
     if (variant === 'pills') {
-      return <SegmentedControl pill size="sm" className={styles.openUiSegmented}
-        aria-label={accessibleLabel} value={value}
-        onChange={(next) => field.setValue(next)}>
-        {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
-          <MathLabel value={option.label} />
-        </SegmentedControl.Option>)}
-      </SegmentedControl>;
+      return (
+        <SegmentedControl
+          pill
+          size="sm"
+          className={styles.openUiSegmented}
+          aria-label={accessibleLabel}
+          value={value}
+          onChange={(next) => field.setValue(next)}
+        >
+          {options.map((option) => (
+            <SegmentedControl.Option key={option.value} value={option.value}>
+              <MathLabel value={option.label} />
+            </SegmentedControl.Option>
+          ))}
+        </SegmentedControl>
+      );
     }
     if (variant === 'cards') {
-      return <div className={styles.openUiChoiceCards} role="radiogroup" aria-label={accessibleLabel}>
-        {options.map((option) => <button key={option.value} type="button" role="radio"
-          aria-checked={option.value === value} className={styles.openUiChoiceCard}
-          data-selected={option.value === value || undefined}
-          onClick={() => field.setValue(option.value)}>
-          <span className={styles.openUiChoiceCardLabel}><MathLabel value={option.label} /></span>
-          {option.description && <Text size="xs" c="dimmed"><MathLabel value={option.description} /></Text>}
-        </button>)}
-      </div>;
+      return (
+        <div className={styles.openUiChoiceCards} role="radiogroup" aria-label={accessibleLabel}>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={option.value === value}
+              className={styles.openUiChoiceCard}
+              data-selected={option.value === value || undefined}
+              onClick={() => field.setValue(option.value)}
+            >
+              <span className={styles.openUiChoiceCardLabel}>
+                <MathLabel value={option.label} />
+              </span>
+              {option.description && (
+                <Text size="xs" c="dimmed">
+                  <MathLabel value={option.description} />
+                </Text>
+              )}
+            </button>
+          ))}
+        </div>
+      );
     }
-    return <Radio.Group label={label ? <MathLabel value={label} /> : undefined} aria-label={accessibleLabel} value={value}
-      onChange={(next) => field.setValue(next)}>
-      <Group gap="md" mt={label ? 4 : 0} align="flex-start">
-        {options.map((option) => <Radio key={option.value} value={option.value}
-          label={option.description
-            ? <><span><MathLabel value={option.label} /></span><Text size="xs" c="dimmed"><MathLabel value={option.description} /></Text></>
-            : <MathLabel value={option.label} />} />)}
-      </Group>
-    </Radio.Group>;
+    return (
+      <Radio.Group
+        label={label ? <MathLabel value={label} /> : undefined}
+        aria-label={accessibleLabel}
+        value={value}
+        onChange={(next) => field.setValue(next)}
+      >
+        <Group gap="md" mt={label ? 4 : 0} align="flex-start">
+          {options.map((option) => (
+            <Radio
+              key={option.value}
+              value={option.value}
+              label={
+                option.description ? (
+                  <>
+                    <span>
+                      <MathLabel value={option.label} />
+                    </span>
+                    <Text size="xs" c="dimmed">
+                      <MathLabel value={option.description} />
+                    </Text>
+                  </>
+                ) : (
+                  <MathLabel value={option.label} />
+                )
+              }
+            />
+          ))}
+        </Group>
+      </Radio.Group>
+    );
   }
-  return <SegmentedControl pill size="sm" className={styles.openUiSegmented} block={props.block === true}
-    aria-label={accessibleLabel} value={value}
-    onChange={(next) => field.setValue(next)}>
-    {options.map((option) => <SegmentedControl.Option key={option.value} value={option.value}>
-      <MathLabel value={option.label} />
-    </SegmentedControl.Option>)}
-  </SegmentedControl>;
+  return (
+    <SegmentedControl
+      pill
+      size="sm"
+      className={styles.openUiSegmented}
+      block={props.block === true}
+      aria-label={accessibleLabel}
+      value={value}
+      onChange={(next) => field.setValue(next)}
+    >
+      {options.map((option) => (
+        <SegmentedControl.Option key={option.value} value={option.value}>
+          <MathLabel value={option.label} />
+        </SegmentedControl.Option>
+      ))}
+    </SegmentedControl>
+  );
 }
 
 function ToggleView({ props, statementId }: ComponentRenderProps) {
@@ -238,9 +451,22 @@ function ToggleView({ props, statementId }: ComponentRenderProps) {
   const field = useStateField(label || statementId || id, props.checked);
   const checked = field.value === true;
   const content = <MathLabel value={label} />;
-  const text = props.lineThrough === true && checked ? <Text span td="line-through">{content}</Text> : content;
-  return <Checkbox label={label ? text : undefined} aria-label={label || statementId || t({ en: 'Toggle', zh: '开关' })}
-    checked={checked} onChange={(event) => field.setValue(event.currentTarget.checked)} />;
+  const text =
+    props.lineThrough === true && checked ? (
+      <Text span td="line-through">
+        {content}
+      </Text>
+    ) : (
+      content
+    );
+  return (
+    <Checkbox
+      label={label ? text : undefined}
+      aria-label={label || statementId || t({ en: 'Toggle', zh: '开关' })}
+      checked={checked}
+      onChange={(event) => field.setValue(event.currentTarget.checked)}
+    />
+  );
 }
 
 const chartTypes = new Set(['bar', 'line', 'area', 'pie', 'donut', 'scatter']);
@@ -258,101 +484,232 @@ function ChartView({ props }: ComponentRenderProps) {
   const scatter = type === 'scatter';
   const share = type === 'pie' || type === 'donut';
   const columns = [...new Set(rows.flatMap(Object.keys))];
-  const x = str(props.x) || columns.find((key) => rows.some((entry) => typeof entry[key] === (scatter ? 'number' : 'string'))) || columns[0];
+  const x =
+    str(props.x) ||
+    columns.find((key) =>
+      rows.some((entry) => typeof entry[key] === (scatter ? 'number' : 'string')),
+    ) ||
+    columns[0];
   const requested = list(props.series);
-  const keys = [...new Set(requested.length ? requested.map(str) : columns.filter((key) => rows.some((entry) => typeof entry[key] === 'number')))]
-    .filter((key) => key && key !== x && columns.includes(key)).slice(0, 8);
-  const series = (share ? keys.slice(0, 1) : keys).map((key) => ({ name: key, ...(type === 'area' ? { kind: 'area' } : {}),
-    data: scatter ? rows.flatMap((entry) => {
-      const horizontal = chartValue(entry[x]);
-      const y = chartValue(entry[key]);
-      return horizontal == null || y == null ? [] : [[horizontal, y]];
-    }) : rows.map((entry) => {
-      const value = chartValue(entry[key]);
-      return share && value != null && value <= 0 ? null : value;
-    }),
-  })).filter(({ data }) => data.some((value) => value != null));
-  if (!x || !chartTypes.has(type) || !series.length) return <FigureStatus pending={false}>{t({ en: 'No chart data', zh: '暂无图表数据' })}</FigureStatus>;
+  const keys = [
+    ...new Set(
+      requested.length
+        ? requested.map(str)
+        : columns.filter((key) => rows.some((entry) => typeof entry[key] === 'number')),
+    ),
+  ]
+    .filter((key) => key && key !== x && columns.includes(key))
+    .slice(0, 8);
+  const series = (share ? keys.slice(0, 1) : keys)
+    .map((key) => ({
+      name: key,
+      ...(type === 'area' ? { kind: 'area' } : {}),
+      data: scatter
+        ? rows.flatMap((entry) => {
+            const horizontal = chartValue(entry[x]);
+            const y = chartValue(entry[key]);
+            return horizontal == null || y == null ? [] : [[horizontal, y]];
+          })
+        : rows.map((entry) => {
+            const value = chartValue(entry[key]);
+            return share && value != null && value <= 0 ? null : value;
+          }),
+    }))
+    .filter(({ data }) => data.some((value) => value != null));
+  if (!x || !chartTypes.has(type) || !series.length)
+    return (
+      <FigureStatus pending={false}>{t({ en: 'No chart data', zh: '暂无图表数据' })}</FigureStatus>
+    );
   const title = t({ en: 'Chart', zh: '图表' });
   const stacked = props.stacked === true;
-  return <Visualization template={type === 'bar' && stacked ? 'stacked_bar' : type} title={title} showTitle
-    chartHeight={Math.min(480, Math.max(140, number(props.height, 240)))}
-    payload={{ ...(scatter ? { xLabel: x } : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
-      ...(type === 'area' && stacked ? { stacked: true } : {}),
-      series, valueFormat: props.format, currency: props.currency }} />;
+  return (
+    <Visualization
+      template={type === 'bar' && stacked ? 'stacked_bar' : type}
+      title={title}
+      showTitle
+      chartHeight={Math.min(480, Math.max(140, number(props.height, 240)))}
+      payload={{
+        ...(scatter
+          ? { xLabel: x }
+          : { categories: rows.map((entry, index) => str(entry[x]) || String(index + 1)) }),
+        ...(type === 'area' && stacked ? { stacked: true } : {}),
+        series,
+        valueFormat: props.format,
+        currency: props.currency,
+      }}
+    />
+  );
 }
 
-const alignments = { start: 'flex-start', center: 'center', end: 'flex-end', stretch: 'stretch', between: 'space-between' };
+const alignments = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  between: 'space-between',
+};
 function layout(name: 'Col' | 'Row' | 'Box' | 'Card') {
   return component(name, ({ props, renderNode }) => {
     if (name === 'Card') {
       const variant = str(props.variant);
-      return <div className={styles.openUiLayout} style={{
-        display: 'flex', flexDirection: 'column',
-        gap: space(props.gap) ?? 8,
-        padding: space(props.padding),
-        background: variant === 'soft' ? 'var(--sc-panel)' : undefined,
-        border: variant === 'outline' ? '1px solid var(--sc-line)' : undefined,
-        borderRadius: 'var(--mantine-radius-md)',
-        maxWidth: '100%',
-      }}>{renderNode(props.children)}</div>;
+      return (
+        <div
+          className={styles.openUiLayout}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: space(props.gap) ?? 8,
+            padding: space(props.padding),
+            background: variant === 'soft' ? 'var(--sc-panel)' : undefined,
+            border: variant === 'outline' ? '1px solid var(--sc-line)' : undefined,
+            borderRadius: 'var(--mantine-radius-md)',
+            maxWidth: '100%',
+          }}
+        >
+          {renderNode(props.children)}
+        </div>
+      );
     }
     const horizontal = name === 'Row' || (name === 'Box' && props.direction === 'row');
     const align = alignments[str(props.align) as keyof typeof alignments];
     const justify = alignments[str(props.justify) as keyof typeof alignments];
     const box = name === 'Box';
-    return <div className={styles.openUiLayout} style={{
-      flexDirection: horizontal ? 'row' : 'column', gap: space(props.gap) ?? (horizontal ? 8 : 10),
-      alignItems: align, justifyContent: justify, flexWrap: horizontal && props.wrap !== false ? 'wrap' : undefined,
-      maxWidth: '100%',
-      width: box ? size(props.width) : undefined, height: box ? size(props.height) : undefined,
-      flex: box && typeof props.flex === 'number' ? `${Math.max(0, props.flex)} 1 0%` : undefined,
-      padding: space(props.padding),
-      background: box ? bg(props.background) : props.variant === 'soft' ? 'var(--sc-panel)' : undefined,
-      border: props.border === true ? '1px solid var(--sc-line)' : undefined,
-      borderRadius: box ? radius(props.radius) : undefined,
-      overflow: box && props.radius != null ? 'clip' : undefined,
-    }}>{renderNode(props.children)}</div>;
+    return (
+      <div
+        className={styles.openUiLayout}
+        style={{
+          flexDirection: horizontal ? 'row' : 'column',
+          gap: space(props.gap) ?? (horizontal ? 8 : 10),
+          alignItems: align,
+          justifyContent: justify,
+          flexWrap: horizontal && props.wrap !== false ? 'wrap' : undefined,
+          maxWidth: '100%',
+          width: box ? size(props.width) : undefined,
+          height: box ? size(props.height) : undefined,
+          flex:
+            box && typeof props.flex === 'number' ? `${Math.max(0, props.flex)} 1 0%` : undefined,
+          padding: space(props.padding),
+          background: box
+            ? bg(props.background)
+            : props.variant === 'soft'
+              ? 'var(--sc-panel)'
+              : undefined,
+          border: props.border === true ? '1px solid var(--sc-line)' : undefined,
+          borderRadius: box ? radius(props.radius) : undefined,
+          overflow: box && props.radius != null ? 'clip' : undefined,
+        }}
+      >
+        {renderNode(props.children)}
+      </div>
+    );
   });
 }
 
 const components: Parameters<typeof createLibrary>[0]['components'] = [
-  layout('Col'), layout('Box'), layout('Card'), layout('Row'), component('Form', FormView),
-  component('Grid', ({ props, renderNode }) => <SimpleGrid
-    cols={{ base: 1, sm: Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))) }}
-    minColWidth={props.minChildWidth == null ? undefined : number(props.minChildWidth, 180)}
-    spacing={space(props.gap) ?? 'sm'}>{renderNode(props.children)}</SimpleGrid>),
-  component('Disclosure', ({ props, renderNode }) => <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}><summary><MathLabel value={props.label} /></summary><div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div></details>),
+  layout('Col'),
+  layout('Box'),
+  layout('Card'),
+  layout('Row'),
+  component('Form', FormView),
+  component('Grid', ({ props, renderNode }) => (
+    <SimpleGrid
+      cols={{ base: 1, sm: Math.min(6, Math.max(1, Math.round(number(props.columns, 2)))) }}
+      minColWidth={props.minChildWidth == null ? undefined : number(props.minChildWidth, 180)}
+      spacing={space(props.gap) ?? 'sm'}
+    >
+      {renderNode(props.children)}
+    </SimpleGrid>
+  )),
+  component('Disclosure', ({ props, renderNode }) => (
+    <details className={styles.surfaceAccordionItem} open={props.defaultOpen === true || undefined}>
+      <summary>
+        <MathLabel value={props.label} />
+      </summary>
+      <div className={styles.surfaceAccordionBody}>{renderNode(props.children)}</div>
+    </details>
+  )),
   component('Divider', () => <Divider />),
   component('Spacer', () => <div style={{ flex: '1 1 auto' }} aria-hidden />),
-  ...['Text', 'Caption', 'Label', 'Title'].map((name) => component(name, ({ props }) => {
-    const block = name === 'Text' || name === 'Caption';
-    return <Text component={block ? 'div' : undefined}
-      size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'} fw={name === 'Title' ? 600 : undefined}
-      style={{ color: fg(props.color) }}>{block ? <MarkdownText value={props.text} /> : <MathLabel value={props.text} />}</Text>;
-  })),
-  component('Badge', ({ props }) => <span className={styles.surfaceBadge} data-tone={str(props.color) || undefined}>
-    <MathLabel value={props.text} />
-  </span>),
-  component('Metric', ({ props }) => <div className={styles.surfaceMetric}><Text className={styles.surfaceMetricLabel}><MathLabel value={props.label} /></Text><Text className={styles.surfaceMetricValue}><MathLabel value={props.value} /></Text>{str(props.detail) && <Text size="xs" c="dimmed"><MathLabel value={props.detail} /></Text>}</div>),
-  component('Visualization', ({ props }) => <Visualization template={str(props.template)} title={str(props.title)} payload={row(props.payload)}
-    accessibilitySummary={str(props.accessibilitySummary) || undefined} caption={str(props.caption) || undefined} showTitle />),
-  component('Chart', ChartView), component('Button', ButtonView),
-  binding('Slider', 'value', SliderView), binding('Input', 'value', TextInputView), binding('NumberField', 'value', NumberInputView),
+  ...['Text', 'Caption', 'Label', 'Title'].map((name) =>
+    component(name, ({ props }) => {
+      const block = name === 'Text' || name === 'Caption';
+      return (
+        <Text
+          component={block ? 'div' : undefined}
+          size={name === 'Title' ? 'md' : name === 'Caption' ? 'xs' : 'sm'}
+          fw={name === 'Title' ? 600 : undefined}
+          style={{ color: fg(props.color) }}
+        >
+          {block ? <MarkdownText value={props.text} /> : <MathLabel value={props.text} />}
+        </Text>
+      );
+    }),
+  ),
+  component('Badge', ({ props }) => (
+    <span className={styles.surfaceBadge} data-tone={str(props.color) || undefined}>
+      <MathLabel value={props.text} />
+    </span>
+  )),
+  component('Metric', ({ props }) => (
+    <div className={styles.surfaceMetric}>
+      <Text className={styles.surfaceMetricLabel}>
+        <MathLabel value={props.label} />
+      </Text>
+      <Text className={styles.surfaceMetricValue}>
+        <MathLabel value={props.value} />
+      </Text>
+      {str(props.detail) && (
+        <Text size="xs" c="dimmed">
+          <MathLabel value={props.detail} />
+        </Text>
+      )}
+    </div>
+  )),
+  component('Visualization', ({ props }) => (
+    <Visualization
+      template={str(props.template)}
+      title={str(props.title)}
+      payload={row(props.payload)}
+      accessibilitySummary={str(props.accessibilitySummary) || undefined}
+      caption={str(props.caption) || undefined}
+      showTitle
+    />
+  )),
+  component('Chart', ChartView),
+  component('Button', ButtonView),
+  binding('Slider', 'value', SliderView),
+  binding('Input', 'value', TextInputView),
+  binding('NumberField', 'value', NumberInputView),
   binding('Checkbox', 'checked', ToggleView),
   binding('Select', 'value', (props) => <ChoiceView {...props} kind="select" />),
   binding('RadioGroup', 'value', (props) => <ChoiceView {...props} kind="radio" />),
   binding('SegmentedControl', 'value', (props) => <ChoiceView {...props} kind="segmented" />),
-  binding('TextArea', 'value', TextAreaView), binding('DatePicker', 'value', DatePickerView),
-  binding('Timer', 'seconds', TimerView), binding('StepPlayer', 'index', StepPlayerView),
-  component('Calculator', CalculatorView), component('Table', TableView), component('ViewSwitcher', SwitcherView),
-  component('Flashcard', FlashcardView), component('Meter', MeterView), component('ComparisonBars', ComparisonView),
-  component('Link', LinkView), component('Image', ImageView), component('SearchImage', SearchImageView),
-  component('Carousel', ({ props, renderNode }) => <div className={styles.openUiCarousel} tabIndex={0}>{renderNode(props.children)}</div>),
+  binding('TextArea', 'value', TextAreaView),
+  binding('DatePicker', 'value', DatePickerView),
+  binding('Timer', 'seconds', TimerView),
+  binding('StepPlayer', 'index', StepPlayerView),
+  component('Calculator', CalculatorView),
+  component('Table', TableView),
+  component('ViewSwitcher', SwitcherView),
+  component('Flashcard', FlashcardView),
+  component('Meter', MeterView),
+  component('ComparisonBars', ComparisonView),
+  component('Link', LinkView),
+  component('Image', ImageView),
+  component('SearchImage', SearchImageView),
+  component('Carousel', ({ props, renderNode }) => (
+    <div className={styles.openUiCarousel} tabIndex={0}>
+      {renderNode(props.children)}
+    </div>
+  )),
   component('Rayleigh', (props) => <PhysicsView {...props} scene="rayleigh" />),
   component('Simulation', (props) => <PhysicsView {...props} scene="projectile" />),
-  binding('Map', 'selected', MapView), component('MapMarker', () => null),
+  binding('Map', 'selected', MapView),
+  component('MapMarker', () => null),
   ...svgComponents,
 ];
-export const openUiSchema = OPENUI_SCHEMA as unknown as LibraryJSONSchema;
-export const openUiLibrary = { ...createLibrary({ root: 'Col', components, functions }), toJSONSchema: () => openUiSchema };
+export const openUiSchema = OPENUI_CATALOG_SCHEMA as unknown as LibraryJSONSchema;
+export const openUiLibrary = {
+  ...createLibrary({ root: 'Col', components, functions }),
+  toJSONSchema: () => openUiSchema,
+};

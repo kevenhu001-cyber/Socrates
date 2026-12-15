@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-const ROOTS = ['frontend/src', 'server/src'];
+const ROOTS = ['frontend-next/app', 'server/src'];
 const SKIP_DIRS = new Set(['node_modules', 'vendor-files', 'generated', 'dist', '__snapshots__']);
 const SOURCE_EXT = /\.(?:ts|tsx|js|mjs|cjs)$/;
 const NOT_A_SHELL = /(?:^|\/)(?:index|main)\.[cm]?[jt]sx?$/;

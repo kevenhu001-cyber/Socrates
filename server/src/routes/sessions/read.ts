@@ -175,7 +175,9 @@ const feedbackRating = sql<'up' | 'down' | null>`CASE
 END`;
 
 function messageDto(
-  row: Pick<typeof messages.$inferSelect, keyof typeof messageDetailColumns> & { feedback: 'up' | 'down' | null },
+  row: Pick<typeof messages.$inferSelect, keyof typeof messageDetailColumns> & {
+    feedback: 'up' | 'down' | null;
+  },
 ): SessionMessageDto {
   return {
     ...row,

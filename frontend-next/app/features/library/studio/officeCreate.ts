@@ -4,12 +4,16 @@ async function blankDocx(title: string) {
   const docx = await import('docx');
   const { Document, Packer, Paragraph, TextRun } = docx;
   const doc = new Document({
-    sections: [{
-      children: [
-        new Paragraph({ children: [new TextRun({ text: title || 'Untitled', bold: true, size: 56 })] }),
-        new Paragraph({ children: [new TextRun('')] }),
-      ],
-    }],
+    sections: [
+      {
+        children: [
+          new Paragraph({
+            children: [new TextRun({ text: title || 'Untitled', bold: true, size: 56 })],
+          }),
+          new Paragraph({ children: [new TextRun('')] }),
+        ],
+      },
+    ],
   });
   const blob = await Packer.toBlob(doc);
   return new Uint8Array(await blob.arrayBuffer());
@@ -28,7 +32,13 @@ async function blankPptx(title: string) {
   pptx.theme = { headFontFace: 'Arial', bodyFontFace: 'Arial' };
   const slide = pptx.addSlide();
   slide.addText(title || 'Untitled', {
-    x: 0.6, y: 1.6, w: 8.8, h: 1.4, fontSize: 40, bold: true, align: 'center',
+    x: 0.6,
+    y: 1.6,
+    w: 8.8,
+    h: 1.4,
+    fontSize: 40,
+    bold: true,
+    align: 'center',
   });
   const out = await pptx.write({ outputType: 'uint8array' });
   return out instanceof Uint8Array ? out : new Uint8Array(out as ArrayBuffer);
@@ -36,9 +46,13 @@ async function blankPptx(title: string) {
 
 /** Create a real .docx/.pptx library file and return its metadata so the
  *  caller can navigate straight into the office editor. */
-export async function createOfficeDocument(kind: 'docx' | 'pptx', title: string): Promise<OfficeFileMeta> {
-  const name = (title.trim() || (kind === 'docx' ? 'Untitled document' : 'Untitled presentation'))
-    + (kind === 'docx' ? '.docx' : '.pptx');
+export async function createOfficeDocument(
+  kind: 'docx' | 'pptx',
+  title: string,
+): Promise<OfficeFileMeta> {
+  const name =
+    (title.trim() || (kind === 'docx' ? 'Untitled document' : 'Untitled presentation')) +
+    (kind === 'docx' ? '.docx' : '.pptx');
   const bytes = kind === 'docx' ? await blankDocx(title) : await blankPptx(title);
   return uploadOfficeFile(name, kind === 'docx' ? DOCX_MIME : PPTX_MIME, bytes);
 }

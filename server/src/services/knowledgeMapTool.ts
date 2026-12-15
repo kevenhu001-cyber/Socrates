@@ -14,7 +14,8 @@ export const UPDATE_KNOWLEDGE_MAP_TOOL = {
           type: 'array',
           minItems: 1,
           maxItems: 24,
-          description: 'The complete current concept set. Preserve existing concepts and add only concepts supported by the conversation.',
+          description:
+            'The complete current concept set. Preserve existing concepts and add only concepts supported by the conversation.',
           items: {
             type: 'object',
             properties: {

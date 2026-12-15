@@ -1,7 +1,7 @@
 /**
- * RN-7 — composer chrome (control rail), DOM-free. The web shell keeps its
- * rich editor (paste attachments, shortcuts, IME, extension tokens) and
- * renders these controls around it through react-native-web.
+ * Composer chrome (control rail), DOM-free. A host keeps its rich editor
+ * contract (paste attachments, shortcuts, IME, extension tokens) and renders
+ * these controls around it.
  */
 export {
   ComposerControls,

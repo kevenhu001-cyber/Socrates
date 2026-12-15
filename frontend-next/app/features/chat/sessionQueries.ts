@@ -50,13 +50,18 @@ export function conversationQuery(userId: string, chatId: string) {
       const bootstrapped = consumeBootstrapChat(chatId);
       const response = bootstrapped ? await bootstrapped : undefined;
       if (response) return apiData<SessionDetail>(response);
-      return api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId)}?tail=40`, { signal });
+      return api<SessionDetail>(`/api/v2/sessions/${encodeURIComponent(chatId)}?tail=40`, {
+        signal,
+      });
     },
     staleTime: 30_000,
   });
 }
 
-function mapRows(data: SessionsInfiniteData, map: (row: SessionRow) => SessionRow | null): SessionsInfiniteData {
+function mapRows(
+  data: SessionsInfiniteData,
+  map: (row: SessionRow) => SessionRow | null,
+): SessionsInfiniteData {
   return {
     ...data,
     pages: data.pages.map((page) => ({
@@ -69,13 +74,19 @@ function mapRows(data: SessionsInfiniteData, map: (row: SessionRow) => SessionRo
   };
 }
 
-export function insertRow(data: SessionsInfiniteData | undefined, row: SessionRow): SessionsInfiniteData {
+export function insertRow(
+  data: SessionsInfiniteData | undefined,
+  row: SessionRow,
+): SessionsInfiniteData {
   if (!data) return { pages: [{ sessions: [row] }], pageParams: [''] };
   const without = removeRow(data, row.id)!;
   const [first, ...rest] = without?.pages ?? [];
   return {
     ...without,
-    pages: [{ ...(first ?? { sessions: [] }), sessions: [row, ...(first?.sessions ?? [])] }, ...rest],
+    pages: [
+      { ...(first ?? { sessions: [] }), sessions: [row, ...(first?.sessions ?? [])] },
+      ...rest,
+    ],
   };
 }
 
@@ -85,15 +96,22 @@ export function patchRow(
   patch: Partial<SessionRow>,
 ): SessionsInfiniteData | undefined {
   if (!data) return data;
-  return mapRows(data, (row) => row.id === id ? { ...row, ...patch } : row);
+  return mapRows(data, (row) => (row.id === id ? { ...row, ...patch } : row));
 }
 
-export function removeRow(data: SessionsInfiniteData | undefined, id: string): SessionsInfiniteData | undefined {
+export function removeRow(
+  data: SessionsInfiniteData | undefined,
+  id: string,
+): SessionsInfiniteData | undefined {
   if (!data) return data;
-  return mapRows(data, (row) => row.id === id ? null : row);
+  return mapRows(data, (row) => (row.id === id ? null : row));
 }
 
-export function rekeyRow(data: SessionsInfiniteData | undefined, id: string, nextId: string): SessionsInfiniteData | undefined {
+export function rekeyRow(
+  data: SessionsInfiniteData | undefined,
+  id: string,
+  nextId: string,
+): SessionsInfiniteData | undefined {
   if (!data || id === nextId) return data;
-  return mapRows(data, (row) => row.id === id ? { ...row, id: nextId } : row);
+  return mapRows(data, (row) => (row.id === id ? { ...row, id: nextId } : row));
 }

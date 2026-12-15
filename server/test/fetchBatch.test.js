@@ -495,7 +495,10 @@ describe('fetchBatch — response handling', () => {
     ];
     const { result } = await executeWebFetch({ urls }, call, ctx, { activeToolNames: [] });
     assert.equal(result.status, 'completed');
-    assert.deepEqual(result.results.map((page) => page.url), [urls[0], urls[2]]);
+    assert.deepEqual(
+      result.results.map((page) => page.url),
+      [urls[0], urls[2]],
+    );
     assert.match(
       result.output,
       /\[page 1\/3\][\s\S]*Second page text[\s\S]*\[page 2\/3\][\s\S]*\[error: dns_failure[\s\S]*\[page 3\/3\][\s\S]*First page text/,

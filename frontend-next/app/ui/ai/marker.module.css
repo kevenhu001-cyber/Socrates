@@ -6,5 +6,10 @@
   gap: var(--sc-space-2);
   min-inline-size: 0;
 }
-.icon { display: inline-flex; flex: none; }
-.content { min-inline-size: 0; }
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+.content {
+  min-inline-size: 0;
+}

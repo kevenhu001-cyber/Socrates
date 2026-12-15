@@ -15,11 +15,11 @@ scripts/
 ├── backup-secrets.sh            ← 把 secrets/ 加密备份到 ~/.socrates-backups
 ├── check-drizzle-drift.mjs      ← **CI 门禁**：drizzle migration 元数据漂移（server job）
 ├── check-openapi-drift.mjs      ← **CI 门禁**：路由 ↔ openapi.yaml 双向漂移棘轮（sanity job）
-├── check-doc-paths.mjs          ← **CI 门禁**：入口文档（README/README.zh/AGENTS）相对链接必须存在（frontend lint）
-├── check-forwarding-shims.mjs   ← **CI 门禁**：禁止只做 re-export 的过渡壳（frontend lint，无可变基线）
+├── check-doc-paths.mjs          ← **CI 门禁**：入口文档（README/README.zh/AGENTS）相对链接必须存在（shared lint）
+├── check-forwarding-shims.mjs   ← **CI 门禁**：禁止只做 re-export 的过渡壳（shared lint，无可变基线）
 ├── audit-ratchet.mjs            ← **CI 门禁**：npm audit 棘轮（security.yml）
 ├── coverage-ratchet.mjs         ← **CI 门禁**：覆盖率棘轮（ci.yml）
-├── gen-csp-hashes.mjs           ← 生成 SPA CSP hash 片段（deploy.sh 用）
+├── gen-csp-hashes.mjs           ← 生成 SPA nginx CSP 片段（deploy.sh 用）
 ├── *.baseline.json              ← 各棘轮的基线数据（audit / coverage / openapi）
 ├── clean-local-artifacts.sh     ← 移除本仓库未跟踪的临时产物（shots、debug.log 等）
 ├── restart-server.sh            ← 停 + 起 socrates-api systemd 服务
@@ -33,8 +33,7 @@ scripts/
 | 命令（在仓库根目录执行） | 用途 |
 | --- | --- |
 | `node scripts/gen-csp-hashes.mjs --suggest` | 查看缺失产物，或定位 CSP 产物中第一处差异。 |
-| `node scripts/gen-csp-hashes.mjs --fix` | 根据现有策略和 HTML 重新生成有差异的 CSP 产物。 |
-| `npm --prefix frontend run lint:i18n-locales -- --suggest` | 定位缺少对应翻译的词条及其源文件行号，供人工补译。 |
+| `node scripts/gen-csp-hashes.mjs --fix` | 根据现有策略重新生成有差异的 CSP 产物。 |
 
 默认运行仍是只读检查。`--suggest` 也只读，发现漂移时返回非零退出码。
 
@@ -56,14 +55,11 @@ scripts/
 
 ```
 archive/
-├── .gitkeep
-├── audit-legacy-bag.mjs           ← M3/legacy-bag 清查（v4, 已闭）
-└── audit-window-bridges.mjs       ← M5/window-bridge 清查（已闭）
+└── .gitkeep
 ```
 
-不删的原因：
-1. 两份 audit 的输出会作为后续 audit（如果发生）的对照基线。
-2. 它们是历史决策的**可复现证据**——参照 `docs/audits/` 才是当代工作面。
+已完结的一次性 audit 会在保留复现价值时放到这里。只服务已删除 legacy
+`frontend/` 树的 audit 已随该树退役删除；历史决策参照 `docs/audits/`。
 
 ## `scripts/backup/` — 生产数据备份
 
