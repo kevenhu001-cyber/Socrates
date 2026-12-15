@@ -233,7 +233,7 @@ html[data-show-grid='true'] .main {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--sc-control-small);
+  height: var(--sc-control);
   min-width: 0;
   padding-block: 0;
   padding-inline: 8px 4px;
@@ -384,7 +384,7 @@ html[data-show-grid='true'] .main {
   gap: 5px;
   flex: 1;
   min-width: 0;
-  min-height: var(--sc-control-small);
+  min-height: var(--sc-control);
   padding-inline: 10px 3px;
   border: 0 solid transparent;
   background-clip: padding-box;

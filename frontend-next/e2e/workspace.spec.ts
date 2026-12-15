@@ -180,6 +180,23 @@ async function chooseMediumEffort(page: Page) {
   await page.keyboard.press('Escape');
 }
 
+/* The follow-up composer keeps only attachments, dictation and send; the
+   effort picker lives on the new-chat composer and the model picker in the
+   thread header. Seed the persisted choice instead of driving a control the
+   thread deliberately omits. */
+async function seedMediumEffort(page: Page) {
+  await page.addInitScript(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('socrates-web-chat-options') ?? 'null') as
+        { state?: Record<string, unknown>; version?: number } | null;
+      localStorage.setItem('socrates-web-chat-options', JSON.stringify({
+        state: { ...stored?.state, reasoning: 'medium' },
+        version: stored?.version ?? 0,
+      }));
+    } catch { /* Storage can be unavailable in a sandboxed frame. */ }
+  });
+}
+
 test('desktop keeps the composer while docking and sends the selected context', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let finishResponse = () => {};
@@ -231,6 +248,10 @@ test('desktop keeps the composer while docking and sends the selected context', 
   expect(await editor.evaluate((node) => node.isConnected)).toBe(true);
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
+  /* A settled turn folds the summary into the activity row; open the group
+     and then the reasoning row to read it. */
+  await page.getByRole('button', { name: /View activity/ }).click();
+  await page.getByRole('button', { name: 'Thoughts', exact: true }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
@@ -769,7 +790,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
-    /* Phone: reduced motion keeps the mark static, still centered in the
+    /* Phone: reduced motion keeps the skeleton static, still centered in the
        pane below the top bar; primary drawer navigation remains reachable. */
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
@@ -777,14 +798,16 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     await page.reload();
     const mobileLoader = page.getByRole('status', { name: 'Loading conversation' });
     await expect(mobileLoader).toBeVisible();
-    expect(await mobileLoader.locator('svg').first().evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    expect(await mobileLoader.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    expect(await mobileLoader.locator('span').first().evaluate((element) =>
+      getComputedStyle(element, '::after').animationName)).toBe('none');
     await expectCentered('Loading conversation');
     await page.screenshot({ path: testInfo.outputPath('loaders-mobile-dark.png'), animations: 'disabled' });
     mobileDetailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const drawerContent = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(drawerContent.getByRole('link', { name: 'New chat', exact: true })).toBeVisible();
+    await expect(drawerContent.getByRole('link', { name: 'New chat', exact: true }).first()).toBeVisible();
     await expect(drawerContent.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('loaders-mobile-drawer.png'), animations: 'disabled' });
   } finally {
@@ -803,9 +826,9 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   let finishResponse = () => {};
   const holdResponse = new Promise<void>((resolve) => { finishResponse = resolve; });
   const { errors, wasSent } = await fixture(page, holdResponse, chatId);
+  await seedMediumEffort(page);
   await page.goto(`/chat/${chatId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
-  await chooseMediumEffort(page);
   const composer = page.getByRole('textbox', { name: 'Follow up' });
   const reply = page.locator('[data-author="assistant"]').last();
   const actions = reply.locator('[data-turn-actions]');
@@ -1732,7 +1755,7 @@ test('the phone plugin directory searches, filters and opens connection details'
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('navigation', { name: 'More sections' }).getByRole('link', { name: 'Plugins', exact: true }).click();
   await expect(page).toHaveURL('/plugins');
   await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible();
   const connect = page.getByRole('button', { name: 'Connect Google Drive' });
@@ -2868,15 +2891,17 @@ test('shared exam restores the submitted answers and grade', async ({ page }) =>
 test('deep research can be stopped without opening its plan', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await fixture(page, undefined, richId);
+  await seedMediumEffort(page);
   await page.goto('/chat/' + richId);
-  await chooseMediumEffort(page);
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
   await page.getByRole('menuitemcheckbox', { name: /Deep research/ }).click();
   await expect(page.getByRole('dialog', { name: 'Deep research' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();
-  await expect(page.getByText('Deep research started', { exact: true })).toBeVisible();
+  /* The tool trace collapses into "View activity" on settle; the answer text
+     and the research timeline below are the user-visible confirmation. */
+  await expect(page.getByText('Deep research has started.', { exact: true })).toBeVisible();
   const timeline = page.locator('[data-research-timeline]');
   const detail = timeline.getByRole('button', { name: /How should I learn calculus/ });
   const stop = timeline.getByRole('button', { name: 'Stop research' });
@@ -2958,7 +2983,7 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page.getByRole('button', { name: 'Clear deep research mode' })).toBeVisible();
   await page.getByRole('textbox', { name: 'Follow up' }).fill('How should I learn calculus?');
   await page.getByRole('button', { name: 'Send message' }).click();
-  await expect(page.getByText('Deep research started', { exact: true })).toBeVisible();
+  await expect(page.getByText('Deep research has started.', { exact: true })).toBeVisible();
   const researchTimeline = page.locator('[data-research-timeline]');
   await expect(researchTimeline.getByText('Researching')).toBeVisible();
   const plan = researchTimeline.getByText('Review prerequisites', { exact: false });

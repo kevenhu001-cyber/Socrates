@@ -2,7 +2,9 @@
   display: grid;
   gap: 1rem;
   width: min(100%, 44rem);
-  margin-inline: auto;
+  /* The shared DirectoryHeader sits at the page's left edge; centering the
+     form inside the wider page frame would indent it against that title. */
+  margin-inline: 0 auto;
 }
 
 .intro {

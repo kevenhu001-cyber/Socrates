@@ -1,10 +1,9 @@
 .page.page {
-  max-width: none;
   background: var(--sc-desktop-chat, var(--sc-canvas));
 }
 .page > :not(.detail) {
   width: 100%;
-  max-width: 58rem;
+  max-width: none;
   margin-inline: auto;
 }
 .header, .headerActions, .detailHead, .toolHeader, .crumb, .crumb button, .privacyRow {

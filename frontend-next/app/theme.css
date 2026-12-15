@@ -324,9 +324,6 @@
   --sc-drawer-selected: #1b1b1b;
   --sc-drawer-selected-label: #ededed;
   --sc-drawer-avatar: #a77bee;
-  --sc-sent-file-edge: #3d3d3d;
-  --sc-sent-file-bubble: #183e73;
-  --sc-sent-file-ink: #f5f8ff;
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: #2e2e2e;

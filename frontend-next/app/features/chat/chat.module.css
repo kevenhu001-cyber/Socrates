@@ -173,7 +173,10 @@
 
 
 .homeGreeting {
-  --greeting-size: 1.5rem;
+  /* ChatGPT's invitation is one 28/36 line on desktop and 24/32 on the
+     phone; the wide-viewport clamp keeps it at 24 near the breakpoint. */
+  --greeting-size: clamp(1.5rem, 3.2vw, 1.75rem);
+  --greeting-leading: 1.286;
   position: relative;
   display: flex;
   align-items: center;
@@ -193,8 +196,8 @@
   margin: 0;
   text-align: center;
   font-size: var(--greeting-size);
-  line-height: 1.2;
-  letter-spacing: 0;
+  line-height: var(--greeting-leading, 1.286);
+  letter-spacing: -0.02em;
   font-family: var(--sc-font-display);
   font-weight: var(--sc-weight-regular);
   color: var(--sc-text);
@@ -1556,9 +1559,9 @@
   /* Balance the header, greeting and gap above the empty editor. */
   .viewport[data-empty] {
     gap: 16px;
-    padding-block: 12px calc(46px + 12px + 1.5rem * 1.2 + 16px + 26px);
+    padding-block: 12px calc(46px + 12px + 1.75rem * 1.286 + 16px + 26px);
   }
-  .homeGreeting { --greeting-size: 1.5rem; }
+  .homeGreeting { --greeting-size: clamp(1.5rem, 3.2vw, 1.75rem); }
   .homeTitle { color: var(--chat-ink); }
   .footer[data-empty] { max-width: clamp(33rem, 51.5vw, 40rem); }
   .composer {
@@ -1791,7 +1794,7 @@
     padding: 0;
   }
   .home { flex: 1 0 auto; padding-block-start: min(1rem, 2dvh); }
-  .homeGreeting { --greeting-size: clamp(1.375rem, 6vw, 1.625rem); max-width: 100%; }
+  .homeGreeting { --greeting-size: var(--sc-font-size-2xl); --greeting-leading: 1.333; max-width: 100%; }
   .homeTitle {
     max-width: 100%;
     overflow-wrap: anywhere;
@@ -1865,13 +1868,14 @@
     gap: .875rem;
     width: min(calc(100% - 32px), var(--sc-content-width));
   }
-  /* ChatGPT phone parity: the user's own bubble is a saturated blue pill. */
+  /* ChatGPT phone parity: the user's own turn is a neutral pill. The blue
+     circle belongs to voice mode, not to the message surface. */
   .userMessage {
     line-height: var(--sc-leading-normal);
     padding: var(--sc-space-3) var(--sc-space-4);
-    border-radius: 22px;
-    background: var(--sc-accent-blue);
-    color: var(--sc-on-saturated);
+    border-radius: var(--sc-radius-bubble);
+    background: var(--sc-bubble, var(--sc-soft));
+    color: var(--sc-bubble-text, inherit);
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own

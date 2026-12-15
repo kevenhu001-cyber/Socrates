@@ -16,11 +16,11 @@
 |---|---:|---:|---:|
 | icon-provenance | 5 | 0 | 5 |
 | literal-color | 100 | 19 | 81 |
-| literal-font-size | 259 | 30 | 229 |
+| literal-font-size | 259 | 29 | 230 |
 | literal-font-weight | 61 | 2 | 59 |
 | literal-motion | 35 | 3 | 32 |
-| literal-radius | 142 | 39 | 103 |
-| 合计 | 602 | 93 | 509 |
+| literal-radius | 142 | 38 | 104 |
+| 合计 | 602 | 91 | 511 |
 
 复核：`cd frontend-next && npm run lint:design`。用
 `node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；

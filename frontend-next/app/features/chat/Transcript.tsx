@@ -41,7 +41,6 @@ import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './sur
 import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
-import fileStyles from './transcriptFiles.module.css';
 import { FindInConversation } from './FindInConversation';
 import { Trace, TraceChevron, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger,
   TraceDescription, TraceIcon, TraceLine, TraceTitle, type TraceLineStatus } from '../../ui/ai/Trace';
@@ -1444,7 +1443,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       </time></div>}
       {role === 'user' && <MessageFiles id={id} />}
       {(role !== 'user' || !pending) && <div data-slot="message-content" data-slot-surface={role === 'user' ? 'bubble' : 'plain'}
-        className={role === 'user' ? `${styles.userMessage} ${fileStyles.userBubble}` : styles.assistantMessage}>
+        className={role === 'user' ? styles.userMessage : styles.assistantMessage}>
         {role === 'assistant' ? <AssistantParts key={id} />
           : <MessagePrimitive.Parts components={parts} />}
         {completed && filteredMarkup && <Text size="sm" c="dimmed">

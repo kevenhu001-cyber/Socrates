@@ -1,12 +1,10 @@
 .page.page {
   --sc-active: color-mix(in srgb, var(--sc-text) 7%, var(--sc-canvas));
-  max-width: 96rem;
-  padding: clamp(2rem, 6vh, 3.5rem) clamp(1.5rem, 3.3vw, 3.25rem) var(--sc-page-bottom);
   font-size: var(--sc-font-size-ui);
   color: var(--sc-text);
 }
 .header.header { margin-bottom: 1rem; }
-.header h1 { font-size: 1.625rem; font-weight: var(--sc-weight-regular); line-height: 1.2; margin: 0 auto 0 0; }
+.header h1 { margin: 0 auto 0 0; }
 .header .search { width: min(17rem, 38%); }
 .toolbar, .scope.scope, .tabs, .layout, .shelfHeading, .selectionBar,
 .entry, .preview.preview, .templateOption.templateOption { display: flex; align-items: center; }
@@ -76,12 +74,11 @@
 }
 .shelf { margin-top: 2.125rem; }
 .shelfHeading, .templates small, .subtitle, .size, .owner, .templateOption small { color: var(--sc-dimmed); }
-.shelfHeading h2 { font-size: var(--sc-font-size-ui); font-weight: var(--sc-weight-regular); margin: 0; }
+.shelfHeading h2 { font-size: var(--sc-font-size-body); font-weight: var(--sc-weight-medium); margin: 0; }
 .shelfHeading button { margin-inline-start: -.25rem; }
 .templates {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 54rem;
   gap: clamp(1rem, 1.6vw, 1.5rem);
   margin-top: .45rem;
 }
@@ -310,7 +307,6 @@
 @media (max-width: 47.999em) {
   .page.page[data-phone-directory] { padding: 0; }
   .page .header { padding-block-start: .25rem; }
-  .header h1 { font-size: var(--sc-font-size-2xl); }
   .header .search { order: 3; flex-basis: 100%; }
   .page.page .body.body { gap: .875rem; padding-top: .5rem; }
   .toolbar { gap: 4px; }
