@@ -30,9 +30,14 @@ else
 
     case "$path" in
       # Documentation / repository metadata. docs/api/openapi.yaml is still
-      # guarded by the always-on Repo sanity job.
+      # guarded by the always-on Repo sanity job. Tree-root agent docs are
+      # documentation too — they cannot break a build. Deeper .md files
+      # (attribution, upstream notes, public/ assets) stay in their lane.
       docs/*|README.md|README.zh.md|AGENTS.md|CLAUDE.md|.gitignore|.hintrc|\
-      .github/PULL_REQUEST_TEMPLATE.md|.github/CODEOWNERS|LICENSE)
+      .github/PULL_REQUEST_TEMPLATE.md|.github/CODEOWNERS|LICENSE|\
+      frontend/AGENTS.md|frontend/README.md|frontend/design-qa.md|\
+      frontend-next/AGENTS.md|frontend-next/README.md|frontend-next/design-qa.md|\
+      frontend-next/design/*.md)
         ;;
 
       # The classifier and the main workflow are protected by the always-on

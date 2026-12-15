@@ -195,8 +195,8 @@ cat frontend/scripts/css-debt.baseline.json
 ## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，未还）
 
 `frontend/` 树的两个深度浏览器层（`test:smoke:mobile`、`test:e2e:required`）在 CI 降为顾问性
-（`continue-on-error`），原因与边界见 `AGENTS.md` 的 merge-gate 条目与 `.github/workflows/ci.yml`
-对应步骤注释。这不是"完成"，是一项**未偿还**的债务：
+（`continue-on-error`），原因与边界见 `frontend/AGENTS.md` 的 CI lane 条目、根 `AGENTS.md` 的
+workflows 条目与 `.github/workflows/ci.yml` 对应步骤注释。这不是"完成"，是一项**未偿还**的债务：
 
 - 2026-12-10 CI run `48603854149`：`test:e2e:required` 层 **113 失败 / 948 通过**，`test:smoke:mobile`
   **1 失败 / 6 通过**。失败散布于 77+ 个测试，主体是过期断言（像素值、导航结构、可见性时序），

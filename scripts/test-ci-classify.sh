@@ -35,6 +35,8 @@ all=$'site=true\nfrontend=true\nfrontendnext=true\nserver=true\nshared=true'
 
 assert_case "docs only stays cheap" "README.md" "$none"
 assert_case "OpenAPI docs stay in Repo sanity" "docs/api/openapi.yaml" "$none"
+assert_case "tree agent docs stay cheap" $'frontend/AGENTS.md\nfrontend-next/AGENTS.md\nfrontend-next/design/COMPONENTS.md' "$none"
+assert_case "shipped markdown stays in its lane" "frontend/public/provider-marks/ATTRIBUTION.md" "$frontend_only"
 assert_case "server source only wakes Server" "server/src/index.runtime.ts" "$server_only"
 assert_case "prompt changes wake Server" "prompts/teacher-mode.md" "$server_only"
 assert_case "SPA source only wakes Frontend" "frontend/src/main.tsx" "$frontend_only"

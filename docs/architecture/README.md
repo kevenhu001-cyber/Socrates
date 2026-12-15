@@ -30,8 +30,9 @@ The repository has **two frontend trees**, and this directory describes the lega
   [`frontend-next/README.md`](../../frontend-next/README.md) and its theme lives in
   `frontend-next/app/lib/theme.ts`.
 - `frontend/` — the original Vite SPA, retained only as the `SPA_SOURCE=frontend` fallback.
-  **Everything in this directory (mental model, UI structure, design system, debt ledger) and
-  the architecture guards in root `AGENTS.md` describe this legacy tree.**
+  **Everything in this directory (mental model, UI structure, design system, debt ledger),
+  [`frontend/AGENTS.md`](../../frontend/AGENTS.md), and most of the architecture guards in
+  [`guards.md`](./guards.md) describe this legacy tree.**
 
 Do not apply this directory's paths, tokens, CSS owners, or guard baselines to `frontend-next/`,
 and do not treat legacy-tree counts as production-frontend status. When a task says "the
@@ -48,6 +49,9 @@ frontend" without qualification, it means `frontend-next/`.
 - [`naming.md`](./naming.md) — the naming and file-layout rules: what
   `.store.ts` / `.service.ts` / `.bridge.ts` / `.impl.ts` mean, the canonical
   message and turn shapes, and the dialects that are forbidden in new code.
+- [`guards.md`](./guards.md) — the catalog of `check-*.mjs` architecture
+  guards that run inside each tree's `npm run lint`, what each enforces, and
+  the baseline/`--update` conventions.
 - [`design-system.md`](./design-system.md) — the current SPA design language,
   theme and token ownership, surface boundaries, and change workflow (Chinese).
 - [`ui-structure.md`](./ui-structure.md) — the frontend UI architecture in
@@ -58,8 +62,10 @@ frontend" without qualification, it means `frontend-next/`.
 
 ## Related entry points
 
-- [`../../AGENTS.md`](../../AGENTS.md) — repository ownership, risk routes,
-  the architecture-guard ratchets, and the incremental testing rules.
+- [`../../AGENTS.md`](../../AGENTS.md) — repository ownership, global rules,
+  and the verification budget. Tree-specific contracts live in
+  [`../../frontend/AGENTS.md`](../../frontend/AGENTS.md) and
+  [`../../frontend-next/AGENTS.md`](../../frontend-next/AGENTS.md).
 - [`../../README.md`](../../README.md) / [`../../README.zh.md`](../../README.zh.md)
   — product overview, repository layout, and quick start.
 - [`../adr/README.md`](../adr/README.md) — how to write and read an ADR.

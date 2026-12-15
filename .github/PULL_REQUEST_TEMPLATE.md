@@ -7,8 +7,8 @@ Conventions in this repo:
   requires P2 work to ship behind an ADR.
 - Per-package `npm run typecheck`, `npm run lint`, `npm run test:unit`, and
   the appropriate Playwright spec must pass locally before review. Full
-  Playwright suites are NOT run on every change (AGENTS.md "Incremental
-  testing").
+  Playwright suites are NOT run on every change (AGENTS.md "Guards and
+  verification").
 - CODEOWNERS (.github/CODEOWNERS) names the owner for high-blast-radius
   paths. Touching one of those without that owner as reviewer will
   silently skip a security review.
