@@ -18,6 +18,11 @@ function docxBytes(): Uint8Array {
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
         '</Types>',
     ),
+    '_rels/.rels': strToU8(
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+        '</Relationships>',
+    ),
     'word/document.xml': strToU8(
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
         '<w:p><w:r><w:t>Office preview works</w:t></w:r></w:p>' +
@@ -144,4 +149,64 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   await page.getByText('deck.pptx').click();
   await expect(page.locator('.pptx-slide')).toContainText('Hello slides');
   expect(errors).toEqual([]);
+});
+
+test('Office keeps edits made while an earlier save is in flight', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+  let file = { id: 'docx-1', name: 'report.docx', mimeType: DOCX_MIME, kind: 'document', size: 100 };
+  let stored: Buffer<ArrayBuffer> = Buffer.from(docxBytes());
+  let writes = 0;
+  let finishFirst!: () => void;
+  const firstResponse = new Promise<void>((resolve) => { finishFirst = resolve; });
+
+  await page.route('**/api/v2/studio/resolve/docx-1', (route) =>
+    route.fulfill({ json: { kind: 'file', file } }));
+  await page.route('**/api/v2/files/docx-1/raw', (route) =>
+    route.fulfill({ contentType: DOCX_MIME, body: stored }));
+  await page.route('**/api/v2/files/docx-1/content', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'PUT') return route.fulfill({ json: {} });
+    const body = request.postDataBuffer();
+    if (!body) return route.fulfill({status: 400, json: {error:'Missing body'}});
+    const parts = await new Response(new Uint8Array(body), {
+      headers: { 'content-type': request.headers()['content-type'] },
+    }).formData();
+    const snapshot = parts.get('file');
+    if (!(snapshot instanceof Blob)) return route.fulfill({status: 400, json: {error:'Missing file'}});
+    if (++writes === 1) await firstResponse;
+    stored = Buffer.from(await snapshot.arrayBuffer());
+    file = { ...file, name: String(parts.get('name')), size: stored.byteLength };
+    return route.fulfill({ json: file });
+  });
+
+  await page.goto('/library/studio/docx-1');
+  const studio = page.locator('[data-studio-kind=office]');
+  const name = studio.locator('header').getByRole('textbox', { name: 'Document name' }).first();
+  const editor = studio.locator('[contenteditable=true]').filter({ hasText: 'Office preview works' });
+  await expect(editor.first()).toBeVisible({timeout:15000});
+  const save = studio.locator('header').getByRole('button', { name: 'Save', exact: true }).first();
+  await name.fill('Snapshot A');
+  await save.click();
+  await expect.poll(() => writes).toBe(1);
+  try {
+    await name.fill('Revision B');
+    await editor.first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' plus a later edit');
+  } finally {
+    finishFirst();
+  }
+  await expect(studio.getByText('Unsaved changes', { exact: true })).toBeVisible();
+  await expect(name).toHaveValue('Revision B');
+  expect(file.name).toBe('Snapshot A.docx');
+  await studio.getByRole('link', { name: 'Back to library' }).click();
+  await expect(page.getByRole('dialog', { name: 'Unsaved changes' })).toBeVisible();
+  await page.getByRole('button', {name:'Keep editing'}).click();
+  await save.click();
+  await expect.poll(() => file.name).toBe('Revision B.docx');
+  await expect(studio.getByLabel('Saved', {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(name).toHaveValue('Revision B');
+  await expect(editor.first()).toContainText('plus a later edit');
 });
