@@ -13,6 +13,7 @@ Everything else under `docs/` is **history**, not specification:
 | `docs/audits/` | Dated, immutable review snapshots | History and rationale only — see `docs/audits/README.md` |
 | `docs/plans/` | Dated plans and handoff notes | History and intent only |
 | `docs/reviews/`, `docs/ref/` | Point-in-time UI reviews and reference captures | The specific measurement they record, at its date |
+| `docs/design/` | Design audits, reference captures and superseded specs | Dated snapshots plus legacy-tree documents — banners mark which is which. The current contract is the root [`DESIGN.md`](../../DESIGN.md) and `frontend-next/` |
 
 **Rule:** for current behaviour read this directory and the root `AGENTS.md`.
 For the reasoning behind a decision read `docs/adr/`. For "what did we used to

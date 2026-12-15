@@ -105,8 +105,8 @@ location ~ ^/index\.[0-9]+\.html$ {
 # The CSP is applied by deploy.sh — no manual step is required:
 #
 #   1. scripts/gen-csp-hashes.mjs emits ops/nginx/csp-spa.conf from the same
-#      directive map helmet uses in server/src/app.ts. `npm run lint` in
-#      frontend/ fails if the two drift.
+#      directive map helmet uses in server/src/app.ts.
+#      `frontend-next` 的 `lint:shared-guards` 运行 `scripts/gen-csp-hashes.mjs`，两者漂移即失败。
 #   2. deploy.sh install_spa_csp copies it to
 #      /etc/nginx/snippets/socrates-csp-spa.conf and inserts the `include`
 #      into every HTML-serving location block via

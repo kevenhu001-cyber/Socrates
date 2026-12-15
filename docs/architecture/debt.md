@@ -208,7 +208,10 @@ cat frontend/scripts/css-debt.baseline.json
 
 每完成一项：跑 `--update` 收紧基线 → 用 `--report` 刷新本表 → 在提交信息里写上指标的增减。
 
-## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，未还）
+## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，已关闭）
+
+**2026-12-15 关闭：** `frontend/` 树整体退役删除（commit `752c9cf4`），按下方偿还定义第二条
+随树删除；断言漂移的测试面已不存在，不再单独追踪。以下为关闭前的记录。
 
 `frontend/` 树的两个深度浏览器层（`test:smoke:mobile`、`test:e2e:required`）在 CI 降为顾问性
 （`continue-on-error`），原因与边界见 `frontend/AGENTS.md` 的 CI lane 条目、根 `AGENTS.md` 的
