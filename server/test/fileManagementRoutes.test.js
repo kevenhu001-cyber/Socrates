@@ -14,11 +14,11 @@ const { appRouteFixture } = await import('./_appRouteFixture.js');
 const f = appRouteFixture();
 const endpoint = '/api/files';
 
-async function multipart(pathname, as, content, filename, type = 'text/plain') {
+async function multipart(pathname, as, content, filename, type = 'text/plain', method = 'POST') {
   const form = new FormData();
   if (content !== null) form.append('file', new Blob([content], { type }), filename);
   return fetch(`${f.url}${pathname}`, {
-    method: 'POST',
+    method,
     headers: { Cookie: `sid=${as.sid}; csrf=${as.csrf}`, 'X-CSRF-Token': as.csrf },
     body: form,
   }).then(async (r) => ({
@@ -61,6 +61,24 @@ test('file routes require authentication and isolate lists and metadata by owner
   assert.equal((await f.request(`${endpoint}/${id}/raw`, { as: f.other })).status, 404);
   assert.equal((await f.request(`${endpoint}/${id}/raw`)).status, 200);
   assert.equal((await f.request(`${endpoint}/${id}`, { method: 'DELETE' })).status, 204);
+});
+
+test('read_attachment sees saved content under the same file ID', async () => {
+  const { readAttachmentForUser } = await import('../src/services/embeddings/attachmentReader.js');
+  const uploaded = await multipart(endpoint, f.owner, 'version one', 'notes.txt');
+  const fileId = uploaded.body.id;
+  const read = () => readAttachmentForUser({ fileId, userId: f.owner.id });
+  assert.equal((await read()).text, 'version one');
+  const saved = await multipart(
+    `${endpoint}/${fileId}/content`,
+    f.owner,
+    'version two',
+    'notes.txt',
+    'text/plain',
+    'PUT',
+  );
+  assert.equal(saved.status, 200);
+  assert.equal((await read()).text, 'version two');
 });
 
 test('owned file listing uses cursor pagination and rename/delete affect only owned files', async () => {

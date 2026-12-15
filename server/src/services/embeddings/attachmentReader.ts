@@ -545,8 +545,9 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
 }
 
 async function extractCached(file: FileRow, question?: string): Promise<Extracted> {
-  /* For images the question shapes the output, so it is part of the key. */
-  const key = `${file.id}${question ? `|q:${question.slice(0, 200)}` : ''}`;
+  // The library replaces bytes under the same file ID. Key both prewarm
+  // and reads by revision so a slow previous parse cannot win a later save.
+  const key = `${file.id}:${file.sha256}${question ? `|q:${question}` : ''}`;
   const hit = EXTRACT_CACHE.get(key);
   if (hit) {
     EXTRACT_CACHE.delete(key);

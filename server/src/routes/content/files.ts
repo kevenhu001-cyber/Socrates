@@ -640,6 +640,7 @@ router.put('/:id/content', uploadLimiter, async (req, res, next) => {
 
       prewarmAttachmentExtract({
         ...file,
+        sha256,
         name,
         mimeType: req.file.mimetype,
         storagePath: uploadPath,

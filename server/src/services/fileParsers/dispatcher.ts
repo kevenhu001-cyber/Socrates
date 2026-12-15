@@ -49,7 +49,7 @@ export const PARSERS = new Map<string, Parser>([
   ['application/vnd.oasis.opendocument.text', extractOdt],
   ['application/vnd.oasis.opendocument.spreadsheet', extractOds],
   ['application/vnd.oasis.opendocument.presentation', extractOdp],
-  /* PDF — pdf-parse with page markers and scanned/encrypted detection. */
+  /* PDF — MuPDF with page markers and scanned/encrypted detection. */
   ['application/pdf', pdfExtract],
   /* Legacy .ppt has no pure-JS extractor — intentionally unmapped so
      callers fall back to the metadata-only note instead of crashing. */
