@@ -2202,6 +2202,14 @@ paths:
         Multipart save used by studio Office editors. The replacement goes
         through the same MIME verification, size limit, quota accounting and
         sha256 lifecycle as an upload; the file id remains stable.
+
+        Browser cookie callers must send `X-CSRF-Token` with the same value as
+        the readable CSRF cookie. Mobile bearer credentials do not use the
+        browser CSRF pair.
+      security:
+        - cookieAuth: []
+          csrfHeader: []
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -2225,9 +2233,19 @@ paths:
               schema: { $ref: '#/components/schemas/FileRef' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: CSRF cookie/header pair missing or mismatched
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '404': { $ref: '#/components/responses/NotFound' }
         '413':
           description: File too large or storage quota exceeded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Upload rate limit exceeded
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2335,7 +2353,9 @@ paths:
               type: object
               required: [type, source]
               properties:
-                type: { type: string, enum: [html, react, svg, mermaid, code, markdown] }
+                type:
+                  type: string
+                  description: Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing.
                 title: { type: string, maxLength: 200 }
                 source: { type: string, description: Original code/markup }
                 sessionId: { type: string, format: uuid }
@@ -3212,7 +3232,7 @@ paths:
       tags: [mobile]
       summary: Mint a one-time WebView session hand-off URL
       security:
-        - bearerAuth: []
+        - mobileBearerAuth: []
       requestBody:
         required: true
         content:
@@ -4921,10 +4941,15 @@ components:
       type: apiKey
       in: header
       name: X-CSRF-Token
+      description: Must match the readable CSRF cookie (`csrf` or `__Host-socrates-csrf`) on cookie-authenticated writes.
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: Socrates mobile access token (ma.<pair>.<secret>)
+      bearerFormat: Socrates bearer credential (ma.* mobile access token, ak_* agent key, or at_* OAuth access token)
+    mobileBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: ma.* mobile access token only (agent keys and OAuth tokens are rejected)
 
   parameters:
     IdempotencyKey:
@@ -5412,13 +5437,15 @@ components:
         name: { type: string }
         mimeType: { type: string }
         size: { type: integer, description: Bytes }
-        kind: { type: string, enum: [image, video, audio, pdf, text, code, csv, other] }
-        width: { type: integer, nullable: true, description: For images / video }
-        height: { type: integer, nullable: true }
-        pages: { type: integer, nullable: true, description: For PDFs }
+        kind:
+          type: string
+          enum: [image, video, audio, pdf, docx, xlsx, pptx, doc, xls, ppt, epub, rtf, odt, ods, odp, text, code, csv, chart, other]
+        width: { type: [integer, 'null'], description: For images / video }
+        height: { type: [integer, 'null'] }
+        pages: { type: [integer, 'null'], description: For PDFs }
         sha256: { type: string }
         uploadedAt: { type: string, format: date-time }
-        thumbnailUrl: { type: string, format: uri, nullable: true }
+        thumbnailUrl: { type: [string, 'null'], format: uri }
         url: { type: string, format: uri }
 
     ChatDelta:
@@ -5447,15 +5474,17 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        type: { type: string, enum: [html, react, svg, mermaid, code, markdown] }
+        type:
+          type: string
+          description: Artifact discriminator. Known values include html, react, svg, mermaid, code, markdown, site, assistant, studio-checklist, studio-slides and studio-writing.
         title: { type: string }
         source: { type: string }
-        language: { type: string, nullable: true }
-        sessionId: { type: string, format: uuid, nullable: true }
-        messageId: { type: string, format: uuid, nullable: true }
-        projectId: { type: string, format: uuid, nullable: true }
+        language: { type: [string, 'null'] }
+        sessionId: { type: [string, 'null'], format: uuid }
+        messageId: { type: [string, 'null'], format: uuid }
+        projectId: { type: [string, 'null'], format: uuid }
         visibility: { type: string, enum: [private, unlisted, public] }
-        shareToken: { type: string, nullable: true }
+        shareToken: { type: [string, 'null'] }
         version: { type: integer }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
