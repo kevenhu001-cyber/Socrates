@@ -1291,7 +1291,8 @@ test('tools open directly without a scrollbar and preserve editable drafts', asy
   await expect(input).toBeFocused();
   await input.fill('Keep this draft');
   await tools.click();
-  await menu.getByText('Web search', { exact: true }).click();
+  await expect(menu.getByRole('menuitemradio', { name: /^Write/ })).toBeChecked();
+  await menu.getByRole('menuitemradio', { name: /^Web search/ }).click();
   await expect(input).toHaveValue('Keep this draft');
   await expect(page).toHaveURL(/\/$/);
 });

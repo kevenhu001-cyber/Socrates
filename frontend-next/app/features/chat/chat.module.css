@@ -442,8 +442,9 @@
   min-width: 0;
 }
 .menuRowTitle {
-  flex: none;
+  min-width: 0;
   font-weight: var(--sc-weight-medium);
+  overflow-wrap: anywhere;
 }
 .menuRowSub {
   flex: 1;
@@ -630,18 +631,19 @@
 }
 .menuKbd {
   flex: none;
-  padding: 2px 7px;
-  border-radius: var(--sc-radius-control);
-  border: 1px solid var(--sc-composer-line);
-  background: var(--sc-active);
+  margin-inline-start: auto;
   color: var(--sc-dimmed);
   font-family: inherit;
   font-size: var(--sc-font-size-xs);
   line-height: var(--sc-leading-snug);
 }
-.menuAccentGlyph {
+/* A checked item keeps its leading icon and label aligned with its neighbors. */
+.toolsMenu .menuRow > svg {
   flex: none;
-  color: var(--sc-link);
+}
+.toolsMenu .menuChecked svg {
+  width: var(--sc-space-4);
+  height: var(--sc-space-4);
 }
 
 .shareTrigger {
@@ -2218,54 +2220,52 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: min(var(--tool-menu-available, 72dvh), 27rem);
-    border-radius: var(--sc-radius-dialog);
-    box-shadow: var(--sc-shadow-composer);
-    padding: 8px;
+    max-height: var(--tool-menu-available, 72dvh);
+    border-radius: var(--sc-radius-menu);
+    padding: var(--sc-space-1-5);
+    --chat-glass-filter: none;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 39px;
-    padding: 6px 10px;
-    border-radius: 11px;
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-space-1-5) var(--sc-space-2-5);
+    border-radius: var(--sc-radius-control);
     color: var(--sc-desktop-ink, var(--sc-text));
     font-size: var(--sc-font-size-md);
     line-height: var(--sc-leading-normal);
   }
-  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: 20px;
-    margin-inline-end: 10px;
-    color: var(--sc-dimmed);
-  }
-  .toolsMenu :global(.mantine-Menu-divider),
-  .toolsMenu :global(.mantine-Menu-label):not(:first-child) {
-    display: none;
-  }
-  .toolsMenu svg {
-    width: 18px;
-    height: 18px;
-  }
-  .toolsMenu [data-preset='web'] svg,
-  .toolsMenu [data-preset='image'] svg,
-  .toolsMenu [data-preset='explore'] svg {
-    color: var(--mantine-color-cyan-5);
-  }
-  .toolsMenu [data-preset='analyze'] svg {
-    color: var(--mantine-color-green-6);
-  }
-  /* Match the inline checkbox glyph to Mantine's leading icon slot. */
-  .toolsMenu .menuRow > svg {
-    width: var(--sc-space-5);
+  /* Local covers travel with the list; each shadow disappears as its
+     end comes into view. No masks over labels or keyboard focus rings. */
+  @media (forced-colors: none) {
+    .composerMenu.toolsMenu {
+      --edge: color-mix(in srgb, var(--sc-text) 10%, transparent);
+      background-image:
+        linear-gradient(var(--chat-glass-base) 50%, transparent),
+        linear-gradient(transparent, var(--chat-glass-base) 50%),
+        linear-gradient(var(--edge), transparent),
+        linear-gradient(transparent, var(--edge));
+      background-position: top, bottom, top, bottom;
+      background-size: 100% var(--sc-space-6), 100% var(--sc-space-6),
+        100% var(--sc-space-3), 100% var(--sc-space-3);
+      background-attachment: local, local, scroll, scroll;
+      background-repeat: no-repeat;
+    }
   }
   .toolsMenu .menuRowTitle {
-    flex-basis: 11em;
+    font-weight: var(--sc-weight-regular);
   }
-  .toolsMenu .menuRowSub {
-    color: var(--sc-desktop-subtle, var(--sc-dimmed));
+  /* One command per line. Retain the hints for assistive technology,
+     and show a second line when the current draft/reply changes the action. */
+  .toolsMenu .menuRowSub:not([data-context]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .toolsMenu .menuKbd {
-    border: 0;
-    padding: 0 6px;
-    border-radius: var(--sc-radius-pill);
+  .toolsMenu .menuRow:has([data-context]) {
+    display: grid;
+    gap: var(--sc-space-0-5);
   }
 }
 
@@ -2544,8 +2544,7 @@
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     margin-inline-end: 12px;
   }
-  .toolsMenu :global(.mantine-Menu-divider),
-  .toolsMenu :global(.mantine-Menu-label):not(:first-child) {
+  .toolsMenu :global(.mantine-Menu-divider) {
     display: none;
   }
   .toolsMenu svg {
@@ -2592,14 +2591,6 @@
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
   .composerIconButton[aria-expanded='true']::before {
     background: var(--sc-phone-selected, var(--sc-active));
-  }
-  .toolsMenu [data-preset='web'] svg,
-  .toolsMenu [data-preset='image'] svg,
-  .toolsMenu [data-preset='explore'] svg {
-    color: var(--mantine-color-cyan-5);
-  }
-  .toolsMenu [data-preset='analyze'] svg {
-    color: var(--mantine-color-green-6);
   }
   .guestHome {
     padding-block: var(--sc-space-4);
@@ -5269,15 +5260,6 @@
   }
 }
 
-.toolsMenu [data-preset='study'] svg {
-  color: var(--mantine-color-yellow-6);
-}
-.toolsMenu [data-preset='write'] svg {
-  color: var(--mantine-color-pink-5);
-}
-.toolsMenu [data-preset='site'] svg {
-  color: var(--mantine-color-violet-5);
-}
 .starter {
   display: flex;
   align-items: center;

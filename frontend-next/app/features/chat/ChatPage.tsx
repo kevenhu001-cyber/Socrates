@@ -1950,20 +1950,18 @@ function AttachmentMenu({
   );
   const uploadShortcut =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
-  /* Directive presets render as two-line radio rows; the active one carries
-     the check glyph like the model picker's selected row. */
+  /* Use Mantine's actual radio role. Clicking the active mode again clears it. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
     const active = presetForDirective(directive) === item;
     return (
-      <Menu.Item
+      <Menu.RadioItem
         key={item.id}
-        data-preset={item.id}
-        role="menuitemradio"
-        aria-checked={active}
-        leftSection={<item.Icon size={20} />}
-        rightSection={active ? <CheckIcon size={14} aria-hidden /> : null}
+        value={item.id}
+        checked={active}
+        closeMenuOnClick
+        title={mobile ? undefined : t(item.sub)}
         onClick={() => {
           setDirective(active ? null : instruction);
           if (!mobile)
@@ -1976,10 +1974,11 @@ function AttachmentMenu({
         }}
       >
         <span className={styles.menuRow}>
+          <item.Icon size={20} />
           <span className={styles.menuRowTitle}>{t(item.label)}</span>
           <span className={styles.menuRowSub}>{t(item.sub)}</span>
         </span>
-      </Menu.Item>
+      </Menu.RadioItem>
     );
   };
   return (
@@ -2011,6 +2010,7 @@ function AttachmentMenu({
         position={openBelow ? 'bottom-start' : 'top-start'}
         floatingStrategy={mobile ? 'fixed' : 'absolute'}
         alignItemsLabels="none"
+        checkIcon={<CheckIcon size={16} aria-hidden />}
         opened={toolsOpen}
         onChange={setToolsOpen}
         offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -9 }}
@@ -2035,8 +2035,11 @@ function AttachmentMenu({
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
             apply: ({ availableHeight, elements }) => {
-              const field = toolsTrigger.current?.closest('[data-composer-root]');
-              if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
+              // Only the phone sheet follows the editor. Keep desktop actions by the plus.
+              if (mobile) {
+                const field = toolsTrigger.current?.closest('[data-composer-root]');
+                if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
+              }
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2044,8 +2047,11 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 320}
-        classNames={{ dropdown: `${styles.composerMenu} ${styles.toolsMenu}` }}
+        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : '16rem'}
+        classNames={{
+          dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
+          itemIndicator: styles.menuChecked,
+        }}
         withInitialFocusPlaceholder={!mobile}
         styles={{
           dropdown: mobile
@@ -2134,6 +2140,7 @@ function AttachmentMenu({
               </span>
             </span>
           </Menu.Item>
+          <Menu.Divider />
           {preset('image')}
           {preset('web')}
           {preset('write')}
@@ -2167,7 +2174,7 @@ function AttachmentMenu({
             }}
           >
             <span className={styles.menuRow}>
-              <ResearchIcon size={20} className={styles.menuAccentGlyph} />
+              <ResearchIcon size={20} />
               <span className={styles.menuRowTitle}>
                 {t({ en: 'Deep research', zh: '深度调研' })}
               </span>
@@ -2229,7 +2236,6 @@ function AttachmentMenu({
               </span>
             </Menu.CheckboxItem>
           )}
-          <Menu.Label>{t({ en: 'Study', zh: '学习' })}</Menu.Label>
           {preset('study')}
           <Menu.Item
             component={Link}
@@ -2241,7 +2247,7 @@ function AttachmentMenu({
               <span className={styles.menuRowTitle}>
                 {t({ en: 'Practice exam', zh: '练习考试' })}
               </span>
-              <span className={styles.menuRowSub}>
+              <span className={styles.menuRowSub} data-context={examContext?.source}>
                 {examContext?.source === 'draft'
                   ? t({ en: 'Start from your draft', zh: '用当前草稿出题' })
                   : examContext?.source === 'reply'
@@ -2251,7 +2257,6 @@ function AttachmentMenu({
             </span>
           </Menu.Item>
           <Menu.Divider />
-          <Menu.Label>{t({ en: 'Create & analyze', zh: '创作与分析' })}</Menu.Label>
           {preset('analyze')}
           {preset('explore')}
           {preset('site')}
@@ -2266,7 +2271,6 @@ function AttachmentMenu({
             </Menu.Item>
           )}
           <Menu.Divider />
-          <Menu.Label>{t({ en: 'Extensions', zh: '扩展' })}</Menu.Label>
           <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
             <span className={styles.menuRow}>
               <span className={styles.menuRowTitle}>
