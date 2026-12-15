@@ -679,7 +679,7 @@ function VoiceWaveform({
     if (!canvas || !ctx2d) return undefined;
     let audioCtx: AudioContext | null = null;
     let analyser: AnalyserNode | null = null;
-    let bins: Uint8Array | null = null;
+    let bins: Uint8Array<ArrayBuffer> | null = null;
     if (stream && !processing) {
       try {
         audioCtx = new AudioContext();
