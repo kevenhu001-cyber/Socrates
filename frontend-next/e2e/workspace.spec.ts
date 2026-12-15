@@ -3129,7 +3129,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
     }),
   );
   await page.goto(`/chat/${richId}`);
-  const surfaceRow = page.locator('details').filter({ hasText: 'Interactive component' }).first();
+  const surfaceRow = page.locator('[data-author="assistant"]').last();
 
   await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
     'aria-selected',
@@ -3184,18 +3184,13 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  const phoneSurface = page
-    .locator('details')
-    .filter({ hasText: 'Interactive component' })
-    .first()
-    .locator('[data-surface]');
-  await expect(phoneSurface.getByRole('tab', { name: 'Overview' })).toBeVisible();
-  const tabBounds = await phoneSurface.getByRole('tab', { name: 'Overview' }).boundingBox();
+  await expect(surface.getByRole('tab', { name: 'Overview' })).toBeVisible();
+  const tabBounds = await surface.getByRole('tab', { name: 'Overview' }).boundingBox();
   expect(tabBounds?.height).toBeGreaterThanOrEqual(40);
-  await expect(phoneSurface.getByText('Electron', { exact: true })).toBeVisible();
-  await expect(phoneSurface.getByRole('img', { name: 'Orbit one' })).toBeVisible();
-  await phoneSurface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
-  await phoneSurface.screenshot({
+  await expect(surface.getByText('Electron', { exact: true })).toBeVisible();
+  await expect(surface.getByRole('img', { name: 'Orbit one' })).toBeVisible();
+  await surface.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+  await surface.screenshot({
     path: testInfo.outputPath('intelligent-surface-phone-dark.png'),
     animations: 'disabled',
   });
@@ -4089,7 +4084,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   expect(errors).toEqual([]);
 });
 
-test('committed cards open on arrival without overriding a manual collapse', async ({ page }) => {
+test('committed cards stay inline when edited', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const { errors } = await fixture(page);
   await page.addInitScript(() => {
@@ -4185,7 +4180,38 @@ test('committed cards open on arrival without overriding a manual collapse', asy
                     runtimeEvent(4, {
                       type: 'ui.commit',
                       surfaceId: 'second-surface',
-                      nodes: [{ id: 'second-note', type: 'text', text: 'Second result' }],
+                      nodes: [{ id: 'second-note', type: 'panel', title: 'Second result' }],
+                    }),
+                  );
+                },
+                { once: true },
+              );
+              window.addEventListener(
+                'fixture-surfaces-edit',
+                () => {
+                  const edit = { id: 'edit-note', name: 'patch_intelligent_ui' };
+                  const operations = [
+                    { op: 'patch', nodeId: 'second-note', props: { title: 'Updated result' } },
+                  ];
+                  controller.enqueue(
+                    event('tool_use', [
+                      { ...edit, input: { surfaceId: 'second-surface', revision: 0, operations } },
+                    ]),
+                  );
+                  controller.enqueue(
+                    runtimeEvent(5, {
+                      type: 'ui.edit',
+                      surfaceId: 'second-surface',
+                      baseRevision: 0,
+                      operations,
+                    }),
+                  );
+                  controller.enqueue(
+                    event('tool_result', {
+                      ...edit,
+                      ok: true,
+                      status: 'completed',
+                      output: 'Updated surface second-surface; revision 1. Nodes: second-note',
                     }),
                   );
                 },
@@ -4211,28 +4237,17 @@ test('committed cards open on arrival without overriding a manual collapse', asy
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Show interactive results.');
   await composer.press('Enter');
-  const summaries = page
-    .locator('[data-author="assistant"] summary')
-    .filter({ hasText: 'Interactive component' });
-  await expect(summaries).toHaveCount(2);
-  const firstSummary = summaries.first();
-  const secondSummary = summaries.nth(1);
-  const firstDetails = firstSummary.locator('xpath=..');
-  const secondDetails = secondSummary.locator('xpath=..');
-  await expect(firstDetails).not.toHaveAttribute('open');
-  await secondSummary.click();
-  await expect(secondDetails).toHaveAttribute('open');
-  await secondSummary.click();
-  await expect(secondDetails).not.toHaveAttribute('open');
+  const reply = page.locator('[data-author="assistant"]').last();
+  await expect(reply.getByText('Create interactive view', { exact: true })).toHaveCount(2);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
-  await expect(firstDetails).toHaveAttribute('open');
-  await expect(firstDetails.getByText('Question on the front')).toBeVisible();
-  await expect(secondDetails).not.toHaveAttribute('open');
+  await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(2);
+  await expect(reply.getByText('Question on the front')).toBeVisible();
+  await expect(reply.getByText('Second result')).toBeVisible();
   const chart = page.getByRole('img', { name: 'Temperature over time' });
   await expect(chart.locator('svg')).toBeVisible();
   await expect(chart.getByText('Morning', { exact: true })).toBeVisible();
   await expect(chart.getByText('Evening', { exact: true })).toBeVisible();
-  const wiring = firstDetails.getByRole('region', { name: 'Delta and star wiring' });
+  const wiring = reply.getByRole('region', { name: 'Delta and star wiring' });
   const inlineWiring = wiring
     .frameLocator('iframe')
     .getByRole('img', { name: 'Delta and star wiring' });
@@ -4248,16 +4263,19 @@ test('committed cards open on arrival without overriding a manual collapse', asy
   expect((await expandedWiring.boundingBox())!.width).toBeGreaterThan(inlineWidth);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  const counter = firstDetails.getByRole('region', { name: 'Ready counter' });
+  const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
-  const flip = firstDetails.getByRole('button', { name: 'Turn the card' });
+  const flip = reply.getByRole('button', { name: 'Turn the card' });
   await flip.click();
-  await expect(firstDetails.getByText('Answer on the back')).toBeVisible();
-  await expect(firstDetails.getByRole('button', { name: 'Back to question' })).toBeFocused();
-  await secondSummary.click();
-  await expect(secondDetails).toHaveAttribute('open');
-  await expect(secondDetails.getByText('Second result')).toBeVisible();
+  await expect(reply.getByText('Answer on the back')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-edit')));
+  await expect(reply.getByText('Updated interactive view', { exact: true })).toBeVisible();
+  await expect(reply.getByText('Updated result', { exact: true })).toBeVisible();
+  await expect(reply.getByText('Second result')).toHaveCount(0);
+  await expect(reply.getByText('Answer on the back')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Updated interactive view' })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
   expect(errors).toEqual([]);
 });
@@ -5098,7 +5116,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   const liveAnswer = page.locator('[data-author="assistant"]').last();
   const pendingFigure = liveAnswer.locator('[role="status"][aria-busy="true"]');
   await send('{"nodes":[');
-  await expect(liveAnswer.getByText('Interactive component', { exact: true })).toBeVisible();
+  await expect(liveAnswer.getByText('Create interactive view', { exact: true })).toBeVisible();
   await expect(pendingFigure).toHaveCount(0);
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();

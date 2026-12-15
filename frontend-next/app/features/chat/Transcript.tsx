@@ -362,8 +362,8 @@ const toolNames = {
   code_interpreter: { en: 'Run code', zh: '运行代码' },
   create_document: { en: 'Draft document', zh: '创建文档' },
   arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
-  render_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
-  patch_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
+  render_intelligent_ui: { en: 'Create interactive view', zh: '创建交互视图' },
+  patch_intelligent_ui: { en: 'Update interactive view', zh: '更新交互视图' },
   render_visualization: { en: 'Visualization', zh: '可视化' },
   update_knowledge_map: { en: 'Updating knowledge network', zh: '更新知识网络' },
 } as const;
@@ -672,6 +672,8 @@ const DONE_TITLES = {
   schedule_task: { en: 'Task scheduled', zh: '已设置定时任务' },
   create_document: { en: 'Document drafted', zh: '已起草文档' },
   image_search: { en: 'Image search', zh: '已搜索图片' },
+  render_intelligent_ui: { en: 'Created interactive view', zh: '已创建交互视图' },
+  patch_intelligent_ui: { en: 'Updated interactive view', zh: '已更新交互视图' },
   get_ui_contract: { en: 'Component requirements loaded', zh: '已读取组件规范' },
   web_fetch: { en: 'Read page', zh: '已阅读网页' },
 } as const;
@@ -1292,6 +1294,9 @@ function ToolRow({
   const imageSearch = toolName === 'image_search';
   const visualTool =
     imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  // An edit changes the original card in place. Its success receipt contains
+  // internal surface/node IDs, not another result to render or expand.
+  const surfaceUpdate = toolName === 'patch_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
   // In older completed turns the visualization arguments were the entire
   // result. Do not treat a missing return value as an interrupted drawing.
@@ -1446,7 +1451,7 @@ function ToolRow({
       en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`,
       zh: `${nodes.length} 张图片`,
     });
-  } else if (!unknown && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
+  } else if (!unknown && !surfaceUpdate && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
@@ -1459,7 +1464,7 @@ function ToolRow({
     result,
     state,
     record,
-    detailsSuppressed: Boolean(resultView),
+    detailsSuppressed: Boolean(resultView) || (surfaceUpdate && state === 'done'),
     t,
   });
   return (
@@ -1475,7 +1480,7 @@ function ToolRow({
             isError={state === 'error'}
             running={running}
             markUrl={toolMark(toolName)}
-            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool)}
+            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool || surfaceUpdate)}
           />
         }
         detail={detail}
