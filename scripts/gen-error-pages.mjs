@@ -23,7 +23,7 @@
  * - No JavaScript. A failure document that needs script execution hides its
  *   own message whenever the failure is why script execution stopped.
  * - System font stack plus `prefers-color-scheme`: the palette below mirrors
- *   the Geist neutrals in frontend/src/styles/themes.css (page #0a0a0a /
+ *   the Geist neutrals in the production web theme (page #0a0a0a /
  *   #ffffff, secondary text #8f8f8f / #5d5d5d, border #2a2a2a / #e6e6e6) and
  *   the canonical accent #3a83f7. Keep them in sync by hand; this tree is
  *   deliberately not wired into the token pipeline, because doing so would

@@ -22,10 +22,16 @@ function useKatexPlugins(active: boolean) {
     if (!active || plugins) return;
     let live = true;
     void preloadKatexPlugins().then(
-      (loaded) => { if (live) setPlugins(loaded); },
-      () => { if (live) setFailed(true); },
+      (loaded) => {
+        if (live) setPlugins(loaded);
+      },
+      () => {
+        if (live) setFailed(true);
+      },
     );
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, [active, plugins]);
   return { plugins: active ? plugins : undefined, pending: active && !plugins && !failed };
 }
@@ -33,10 +39,44 @@ function useKatexPlugins(active: boolean) {
 /* Inline math inside a label (`$f(z)=z^2$`) reads as a phrase, not a
    paragraph: the block wrapper would break the line inside a control. */
 const inlineTags = [
-  'span', 'em', 'strong', 'del', 'code', 'br', 'sub', 'sup', 'svg', 'path', 'line',
-  'math', 'semantics', 'annotation', 'annotation-xml', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext',
-  'mfrac', 'msup', 'msub', 'msubsup', 'munder', 'mover', 'munderover', 'msqrt', 'mroot',
-  'mtable', 'mtr', 'mtd', 'mspace', 'mpadded', 'mphantom', 'menclose', 'mstyle',
+  'span',
+  'em',
+  'strong',
+  'del',
+  'code',
+  'br',
+  'sub',
+  'sup',
+  'svg',
+  'path',
+  'line',
+  'math',
+  'semantics',
+  'annotation',
+  'annotation-xml',
+  'mrow',
+  'mi',
+  'mo',
+  'mn',
+  'ms',
+  'mtext',
+  'mfrac',
+  'msup',
+  'msub',
+  'msubsup',
+  'munder',
+  'mover',
+  'munderover',
+  'msqrt',
+  'mroot',
+  'mtable',
+  'mtr',
+  'mtd',
+  'mspace',
+  'mpadded',
+  'mphantom',
+  'menclose',
+  'mstyle',
 ];
 const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
 
@@ -45,7 +85,13 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
  * the streaming message primitive. The caller owns typography through
  * `className`; `inline` keeps the result valid inside buttons and labels.
  */
-export const RichText = memo(function RichText({ text, inline = false, className, skeletonClassName, components }: Readonly<{
+export const RichText = memo(function RichText({
+  text,
+  inline = false,
+  className,
+  skeletonClassName,
+  components,
+}: Readonly<{
   text: string;
   inline?: boolean;
   className?: string;
@@ -53,20 +99,33 @@ export const RichText = memo(function RichText({ text, inline = false, className
   components?: Components;
 }>) {
   const showMath = useDisplayPrefs((state) => state.showMath);
-  const source = inline && showMath ? mathLabelSource(text) ?? text : text;
+  const source = inline && showMath ? (mathLabelSource(text) ?? text) : text;
   const wantsMath = showMath && MATH_HINT.test(source);
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
   const mathReady = wantsMath && katex != null;
   if (!text.trim()) return null;
   if (pending) return <Skeleton data-typesetting className={skeletonClassName} />;
   if (inline && !/[$*~_[<\\\x60]/.test(source)) return <>{text}</>;
-  const body = <ReactMarkdown remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
-    rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
-    components={inline ? inlineComponents : components}
-    allowedElements={inline ? inlineTags : undefined} unwrapDisallowed>{mathReady ? mathText(source) : text}</ReactMarkdown>;
+  const body = (
+    <ReactMarkdown
+      remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
+      rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
+      components={inline ? inlineComponents : components}
+      allowedElements={inline ? inlineTags : undefined}
+      unwrapDisallowed
+    >
+      {mathReady ? mathText(source) : text}
+    </ReactMarkdown>
+  );
   /* `inline` sits inside a control's label, which is a span: a div there
      would be invalid nesting and some browsers reparent it. */
-  return inline
-    ? <span className={className} data-rich-text>{body}</span>
-    : <div className={className} data-rich-text>{body}</div>;
+  return inline ? (
+    <span className={className} data-rich-text>
+      {body}
+    </span>
+  ) : (
+    <div className={className} data-rich-text>
+      {body}
+    </div>
+  );
 });

@@ -8,7 +8,9 @@
   background: var(--sc-composer-bg, var(--sc-panel));
 }
 
-.queueHead, .queueTrigger, .queueItem {
+.queueHead,
+.queueTrigger,
+.queueItem {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -28,20 +30,35 @@
   cursor: pointer;
 }
 
-.queueTrigger :is(output, svg) { flex: none; }
-.queueTrigger output { flex: 1; }
-.queueTrigger output > span { flex: none; }
-.queueTrigger:hover, .queueTrigger[aria-expanded='true'] { background: var(--sc-hover); }
+.queueTrigger :is(output, svg) {
+  flex: none;
+}
+.queueTrigger output {
+  flex: 1;
+}
+.queueTrigger output > span {
+  flex: none;
+}
+.queueTrigger:hover,
+.queueTrigger[aria-expanded='true'] {
+  background: var(--sc-hover);
+}
 
 .queueTrigger:focus-visible {
   outline: 2px solid var(--sc-focus);
   outline-offset: -2px;
 }
 
-.queueChevron { transition: transform var(--sc-motion-fast) var(--sc-ease-out); }
-.queueTrigger[aria-expanded='true'] .queueChevron { transform: rotate(180deg); }
+.queueChevron {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+.queueTrigger[aria-expanded='true'] .queueChevron {
+  transform: rotate(180deg);
+}
 
-.queue[data-state='open'] .queueQuickRemove { display: none; }
+.queue[data-state='open'] .queueQuickRemove {
+  display: none;
+}
 
 .queueDetails {
   border-top: 1px solid var(--sc-line-soft);
@@ -63,8 +80,12 @@
   min-height: var(--sc-control-small);
 }
 
-.queueItem + .queueItem { border-top: 1px solid var(--sc-line-soft); }
-.queueItem button { flex: none; }
+.queueItem + .queueItem {
+  border-top: 1px solid var(--sc-line-soft);
+}
+.queueItem button {
+  flex: none;
+}
 
 .queueText {
   flex: 1;
@@ -101,7 +122,9 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mantine-color-red-text) 42%, transparent);
 }
 
-.previewAttachmentGroup [data-slot='attachment']:not([data-removable]) [data-slot='attachment-body'] {
+.previewAttachmentGroup
+  [data-slot='attachment']:not([data-removable])
+  [data-slot='attachment-body'] {
   padding-inline-end: 11px;
 }
 
@@ -111,7 +134,10 @@
 }
 
 @media (pointer: coarse) {
-  .queueTrigger, .queueItem { min-height: var(--sc-control-touch); }
+  .queueTrigger,
+  .queueItem {
+    min-height: var(--sc-control-touch);
+  }
 }
 
 /* Use a light neutral step instead of the filled-action color for selection. */
@@ -155,6 +181,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .queue[data-slot='queue'] { animation: none; }
-  .queueChevron { transition: none; }
+  .queue[data-slot='queue'] {
+    animation: none;
+  }
+  .queueChevron {
+    transition: none;
+  }
 }

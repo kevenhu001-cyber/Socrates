@@ -2194,6 +2194,43 @@ paths:
                   truncated: { type: boolean }
                   meta: { type: object, additionalProperties: true }
         '415': { $ref: '#/components/responses/BadRequest' }
+    put:
+      tags: [files]
+      operationId: replaceFileContent
+      summary: Replace a file's bytes in place, optionally renaming it
+      description: |
+        Multipart save used by studio Office editors. The replacement goes
+        through the same MIME verification, size limit, quota accounting and
+        sha256 lifecycle as an upload; the file id remains stable.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Replacement bytes, max 25 MB.
+                name:
+                  type: string
+                  description: Optional new display/storage name.
+      responses:
+        '200':
+          description: Updated file metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileRef' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: File too large or storage quota exceeded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/favicons:
     get:
@@ -2245,6 +2282,42 @@ paths:
   # ========================================================================
   # P4.1 — Artifacts
   # ========================================================================
+  /api/fonts/proxy:
+    get:
+      tags: [files]
+      operationId: proxyEditorFont
+      summary: Fetch and cache a pinned office-editor font
+      description: |
+        Closed proxy for `https://cdn.jsdelivr.net/gh/google/fonts@...` `.ttf`
+        and `.otf` URLs used by the office editor font catalog. The server
+        caches each font on disk and the response is immutable; clients still
+        verify the bytes against the catalog hash.
+      parameters:
+        - in: query
+          name: url
+          required: true
+          description: Absolute pinned jsDelivr font URL.
+          schema: { type: string, format: uri }
+      responses:
+        '200':
+          description: Font bytes
+          headers:
+            Cache-Control:
+              schema: { type: string }
+              description: Always `public, max-age=31536000, immutable`.
+          content:
+            font/ttf:
+              schema: { type: string, format: binary }
+            font/otf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502':
+          description: Upstream font download failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/artifacts:
     parameters:
       - $ref: '#/components/parameters/SessionIdOptional'
@@ -2322,6 +2395,40 @@ paths:
       operationId: deleteArtifact
       responses:
         '204': { description: Deleted }
+
+  /api/studio/resolve/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    get:
+      tags: [artifacts]
+      operationId: resolveStudioDocument
+      summary: Resolve a studio document id to an artifact or library file
+      description: |
+        Studio documents can be JSON artifacts or real Office files. The
+        server resolves both families in one request; artifacts win on an id
+        collision, matching the studio client fallback order.
+      responses:
+        '200':
+          description: Resolved studio document
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [kind, artifact]
+                    properties:
+                      kind: { type: string, enum: [artifact] }
+                      artifact: { $ref: '#/components/schemas/Artifact' }
+                  - type: object
+                    required: [kind, file]
+                    properties:
+                      kind: { type: string, enum: [file] }
+                      file: { $ref: '#/components/schemas/FileRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/artifacts/{artifactId}/versions:
     parameters:

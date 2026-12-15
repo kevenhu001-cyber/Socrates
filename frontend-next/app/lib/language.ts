@@ -31,17 +31,21 @@ export const usePreferences = create<{
     (set) => ({
       /* First visit follows the browser language; a persisted choice (or the
          account-synced preference) overrides this via rehydration. */
-      language: readPersistedLanguage()
-        ?? (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en'),
+      language:
+        readPersistedLanguage() ??
+        (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('zh')
+          ? 'zh'
+          : 'en'),
       setLanguage: (language) => set({ language }),
       /* Phone tab-bar pins, chosen by long-pressing a card on the More page.
          Capped so the bar never outgrows the screen. */
       pinnedTabs: [],
-      togglePinnedTab: (path) => set((state) => ({
-        pinnedTabs: state.pinnedTabs.includes(path)
-          ? state.pinnedTabs.filter((item) => item !== path)
-          : [...state.pinnedTabs, path].slice(-3),
-      })),
+      togglePinnedTab: (path) =>
+        set((state) => ({
+          pinnedTabs: state.pinnedTabs.includes(path)
+            ? state.pinnedTabs.filter((item) => item !== path)
+            : [...state.pinnedTabs, path].slice(-3),
+        })),
     }),
     { name: 'socrates-web-preferences', skipHydration: true },
   ),

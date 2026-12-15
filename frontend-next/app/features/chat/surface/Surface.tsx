@@ -1,11 +1,35 @@
 import {
-  Box, Button, Divider, Group, Modal, Progress, SimpleGrid, Stack, Switch, Table, Text,
+  Box,
+  Button,
+  Divider,
+  Group,
+  Modal,
+  Progress,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Table,
+  Text,
 } from '@mantine/core';
-import { lazy, memo, useDeferredValue, Suspense, useContext, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  initialStateForNodes, isSafeIntelligentUiStateKey, normalizeIntelligentUiImageUrl,
+  lazy,
+  memo,
+  useDeferredValue,
+  Suspense,
+  useContext,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import {
+  initialStateForNodes,
+  isSafeIntelligentUiStateKey,
+  normalizeIntelligentUiImageUrl,
   parseIntelligentUiRecords,
-  type IntelligentUiNode, type IntelligentUiState,
+  type IntelligentUiNode,
+  type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
@@ -15,10 +39,19 @@ import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
 import OpenUiView from './openui/OpenUiView';
 import {
-  asNumber, asText, childMap, executeAction, isRecord, mergeDefaults, resolve, resolveVisible,
-  setBoundValue, type RenderContext, type UiAction,
+  asNumber,
+  asText,
+  childMap,
+  executeAction,
+  isRecord,
+  mergeDefaults,
+  resolve,
+  resolveVisible,
+  setBoundValue,
+  type RenderContext,
+  type UiAction,
 } from './runtime';
-import { RichText } from '../Markdown';
+import { RichText } from '../RichText';
 
 /**
  * Renders an intelligent UI surface (`render_intelligent_ui` nodes).
@@ -37,7 +70,6 @@ import { RichText } from '../Markdown';
 
 const Simulation = lazy(() => import('./simulation/Simulation'));
 
-
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
   if (!text) return [];
@@ -49,7 +81,7 @@ function serializedKey(value: unknown, prefix: string) {
     const serialized = JSON.stringify(value);
     if (serialized) return `${prefix}:${serialized}`;
   } catch {
-    // Fall through to the type-tagged representation below.
+    // empty-catch: intentional — fall through to the type-tagged representation below.
   }
   return `${prefix}:${typeof value}`;
 }
@@ -89,18 +121,24 @@ function metricTrendGlyph(trend: string) {
 
 function Unsupported({ node }: Readonly<{ node: IntelligentUiNode }>) {
   const t = useLanguage();
-  return <Box className={styles.surfaceUnsupported} role="note">
-    {t({
-      en: `This "${String(node.type)}" component needs a renderer this build does not ship yet.`,
-      zh: `「${String(node.type)}」组件需要当前版本尚未包含的渲染器。`,
-    })}
-  </Box>;
+  return (
+    <Box className={styles.surfaceUnsupported} role="note">
+      {t({
+        en: `This "${String(node.type)}" component needs a renderer this build does not ship yet.`,
+        zh: `「${String(node.type)}」组件需要当前版本尚未包含的渲染器。`,
+      })}
+    </Box>
+  );
 }
 
 function SurfaceText({ text }: Readonly<{ text: string }>) {
   /* Surface prose is plain text with optional $$…$$ display math; the markdown
      renderer owns the formatting, so a paragraph node stays a paragraph. */
-  return <div className={styles.surfaceText}><RichText text={text} /></div>;
+  return (
+    <div className={styles.surfaceText}>
+      <RichText text={text} />
+    </div>
+  );
 }
 
 function Metric({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
@@ -110,17 +148,32 @@ function Metric({ node, context }: Readonly<{ node: IntelligentUiNode; context: 
   const suffix = asText(resolve(node.suffix, context));
   const delta = asText(resolve(node.delta, context));
   const trend = metricTrend(node.trend, delta);
-  return <Box className={styles.surfaceMetric}>
-    {label && <Text className={styles.surfaceMetricLabel}><RichText inline text={label} /></Text>}
-    <Text className={styles.surfaceMetricValue}
-      data-highlight={node.highlight === true || undefined}><RichText inline text={prefix + value + suffix} /></Text>
-    {delta && <Text size="xs" c={metricTrendColor(trend)}>
-      {metricTrendGlyph(trend)} {delta}
-    </Text>}
-  </Box>;
+  return (
+    <Box className={styles.surfaceMetric}>
+      {label && (
+        <Text className={styles.surfaceMetricLabel}>
+          <RichText inline text={label} />
+        </Text>
+      )}
+      <Text
+        className={styles.surfaceMetricValue}
+        data-highlight={node.highlight === true || undefined}
+      >
+        <RichText inline text={prefix + value + suffix} />
+      </Text>
+      {delta && (
+        <Text size="xs" c={metricTrendColor(trend)}>
+          {metricTrendGlyph(trend)} {delta}
+        </Text>
+      )}
+    </Box>
+  );
 }
 
-function MarkdownSafeTable({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function MarkdownSafeTable({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const columns = Array.isArray(node.columns) ? node.columns.slice(0, 8) : [];
   const rows = Array.isArray(node.rows) ? node.rows.slice(0, 24) : [];
@@ -133,33 +186,52 @@ function MarkdownSafeTable({ node, context }: Readonly<{ node: IntelligentUiNode
     return { key: `col-${index}`, label: '' };
   });
   if (!normalized.length) return null;
-  if (!rows.length) return <Text size="sm" c="dimmed">{t({ en: 'No data', zh: '暂无数据' })}</Text>;
+  if (!rows.length)
+    return (
+      <Text size="sm" c="dimmed">
+        {t({ en: 'No data', zh: '暂无数据' })}
+      </Text>
+    );
   /* Hairline row rules only: no outer box, no zebra stripes. A purely
      numeric cell past the first column reads as a number, so it aligns to
      the end edge in tabular figures instead of starting ragged. */
   const numericCell = (value: string) => /^-?\d[\d.,]*%?$/.test(value.trim());
   const rowKeys = stableContentKeys(rows, `${node.id}-row`);
-  return <div className={styles.surfaceTableWrap}>
-    <Table className={styles.surfaceTable}>
-      <Table.Thead><Table.Tr>
-        {normalized.map((column) => <Table.Th key={column.key}><RichText inline text={column.label} /></Table.Th>)}
-      </Table.Tr></Table.Thead>
-      <Table.Tbody>
-        {rows.map((row, rowIndex) => {
-          const record = isRecord(row) ? row : {};
-          return <Table.Tr key={rowKeys[rowIndex]}>
-            {normalized.map((column, columnIndex) => {
-              const value = asText(resolve(record[column.key], context));
-              return <Table.Td key={column.key}
-                data-numeric={columnIndex > 0 && numericCell(value) || undefined}>
-                <RichText inline text={value} />
-              </Table.Td>;
-            })}
-          </Table.Tr>;
-        })}
-      </Table.Tbody>
-    </Table>
-  </div>;
+  return (
+    <div className={styles.surfaceTableWrap}>
+      <Table className={styles.surfaceTable}>
+        <Table.Thead>
+          <Table.Tr>
+            {normalized.map((column) => (
+              <Table.Th key={column.key}>
+                <RichText inline text={column.label} />
+              </Table.Th>
+            ))}
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map((row, rowIndex) => {
+            const record = isRecord(row) ? row : {};
+            return (
+              <Table.Tr key={rowKeys[rowIndex]}>
+                {normalized.map((column, columnIndex) => {
+                  const value = asText(resolve(record[column.key], context));
+                  return (
+                    <Table.Td
+                      key={column.key}
+                      data-numeric={(columnIndex > 0 && numericCell(value)) || undefined}
+                    >
+                      <RichText inline text={value} />
+                    </Table.Td>
+                  );
+                })}
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </div>
+  );
 }
 
 /* A bound widget's payload carries live references: {state}/{op} expression
@@ -171,7 +243,8 @@ function MarkdownSafeTable({ node, context }: Readonly<{ node: IntelligentUiNode
 function expressionReplacement(bound: unknown, whole: string) {
   if (bound == null) return whole;
   if (typeof bound === 'string') return bound;
-  if (typeof bound === 'number' || typeof bound === 'boolean' || typeof bound === 'bigint') return String(bound);
+  if (typeof bound === 'number' || typeof bound === 'boolean' || typeof bound === 'bigint')
+    return String(bound);
   try {
     return JSON.stringify(bound) ?? whole;
   } catch {
@@ -187,7 +260,8 @@ function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
       (typeof value.state === 'string' && keys.length <= 2) || typeof value.op === 'string';
     if (isReference) return resolve(value, context);
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) out[key] = resolvePayloadValue(entry, context);
+    for (const [key, entry] of Object.entries(value))
+      out[key] = resolvePayloadValue(entry, context);
     return out;
   }
   if (typeof value === 'string' && value.includes('{')) {
@@ -214,8 +288,11 @@ function pointEntries(points: readonly unknown[], context: RenderContext) {
   });
 }
 
-function visualizationPayload(rawPayload: Record<string, unknown> | null,
-  points: readonly unknown[] | null, context: RenderContext) {
+function visualizationPayload(
+  rawPayload: Record<string, unknown> | null,
+  points: readonly unknown[] | null,
+  context: RenderContext,
+) {
   if (points) {
     const entries = pointEntries(points, context);
     return {
@@ -228,7 +305,12 @@ function visualizationPayload(rawPayload: Record<string, unknown> | null,
   return isRecord(resolved) ? resolved : null;
 }
 
-function visualizationSummary(node: IntelligentUiNode, shorthand: boolean, title: string, caption: string) {
+function visualizationSummary(
+  node: IntelligentUiNode,
+  shorthand: boolean,
+  title: string,
+  caption: string,
+) {
   if (typeof node.accessibilitySummary === 'string') return node.accessibilitySummary;
   if (typeof node.summary === 'string') return node.summary;
   if (!shorthand) return undefined;
@@ -238,10 +320,14 @@ function visualizationSummary(node: IntelligentUiNode, shorthand: boolean, title
 /** `visualization` and `chart` both resolve into the shared native engine
  *  contract; legacy points are translated rather than drawn by a second
  *  renderer. */
-function VisualizationNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function VisualizationNode({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const title = asText(resolve(node.title, context));
   const caption = asText(resolve(node.caption, context));
-  const shorthand = node.type === 'chart' && !(typeof node.template === 'string' && isRecord(node.payload));
+  const shorthand =
+    node.type === 'chart' && !(typeof node.template === 'string' && isRecord(node.payload));
   const template = visualizationTemplate(node, shorthand);
   const rawPayload = !shorthand && isRecord(node.payload) ? node.payload : null;
   const points = shorthand && Array.isArray(node.points) ? node.points : null;
@@ -256,8 +342,16 @@ function VisualizationNode({ node, context }: Readonly<{ node: IntelligentUiNode
     keeps its own heading. The region stays labelled either way. */
   const parent = node.parent ? context.nodesById.get(node.parent) : undefined;
   const showTitle = parent?.type !== 'panel' || title !== asText(resolve(parent.title, context));
-  return <Visualization template={template} title={title} payload={payload} showTitle={showTitle}
-    caption={caption || undefined} accessibilitySummary={visualizationSummary(node, shorthand, title, caption)} />;
+  return (
+    <Visualization
+      template={template}
+      title={title}
+      payload={payload}
+      showTitle={showTitle}
+      caption={caption || undefined}
+      accessibilitySummary={visualizationSummary(node, shorthand, title, caption)}
+    />
+  );
 }
 
 function stepStatus(value: unknown, index: number, current: number) {
@@ -272,25 +366,44 @@ function Steps({ node, context }: Readonly<{ node: IntelligentUiNode; context: R
   const items = Array.isArray(node.items) ? node.items.filter(isRecord) : [];
   if (!items.length) return null;
   const fallbackKeys = stableContentKeys(items, `${node.id}-step`);
-  return <ol className={styles.surfaceSteps}>
-    {items.map((item, index) => {
-      const title = asText(resolve(item.title ?? item.label, context)) || `Step ${index + 1}`;
-      const description = asText(resolve(item.description ?? item.detail, context));
-      const status = stepStatus(item.status, index, current);
-      return <li key={explicitKey(item.id, fallbackKeys[index])} data-status={status}>
-        <button type="button" disabled={!bind} onClick={() => bind && setBoundValue(context, bind, index)}>
-          <span className={styles.surfaceStepIndex}>{status === 'completed' ? '✓' : index + 1}</span>
-          <span>
-            <span className={styles.surfaceStepTitle}><RichText inline text={title} /></span>
-            {description && <span className={styles.surfaceStepDetail}><RichText inline text={description} /></span>}
-          </span>
-        </button>
-      </li>;
-    })}
-  </ol>;
+  return (
+    <ol className={styles.surfaceSteps}>
+      {items.map((item, index) => {
+        const title = asText(resolve(item.title ?? item.label, context)) || `Step ${index + 1}`;
+        const description = asText(resolve(item.description ?? item.detail, context));
+        const status = stepStatus(item.status, index, current);
+        return (
+          <li key={explicitKey(item.id, fallbackKeys[index])} data-status={status}>
+            <button
+              type="button"
+              disabled={!bind}
+              onClick={() => bind && setBoundValue(context, bind, index)}
+            >
+              <span className={styles.surfaceStepIndex}>
+                {status === 'completed' ? '✓' : index + 1}
+              </span>
+              <span>
+                <span className={styles.surfaceStepTitle}>
+                  <RichText inline text={title} />
+                </span>
+                {description && (
+                  <span className={styles.surfaceStepDetail}>
+                    <RichText inline text={description} />
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
-function Accordion({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function Accordion({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const rawItems = Array.isArray(node.items) ? node.items.filter(isRecord) : [];
   const fallbackKeys = stableContentKeys(rawItems, `${node.id}-section`);
   const items = rawItems.map((item, index) => ({
@@ -302,15 +415,28 @@ function Accordion({ node, context }: Readonly<{ node: IntelligentUiNode; contex
   if (!items.length) return null;
   /* Native details keep their open state across surface state changes, so a
     slider drag never snaps a disclosure the reader opened shut. */
-  return <div className={styles.surfaceAccordion}>
-    {items.map((item) => <details key={item.id} className={styles.surfaceAccordionItem} open={item.open}>
-      <summary><RichText inline text={item.title} /></summary>
-      {item.content && <div className={styles.surfaceAccordionBody}><RichText text={item.content} /></div>}
-    </details>)}
-  </div>;
+  return (
+    <div className={styles.surfaceAccordion}>
+      {items.map((item) => (
+        <details key={item.id} className={styles.surfaceAccordionItem} open={item.open}>
+          <summary>
+            <RichText inline text={item.title} />
+          </summary>
+          {item.content && (
+            <div className={styles.surfaceAccordionBody}>
+              <RichText text={item.content} />
+            </div>
+          )}
+        </details>
+      ))}
+    </div>
+  );
 }
 
-function ImageNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function ImageNode({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const src = asText(resolve(node.src ?? node.url, context));
   const alt = asText(resolve(node.alt ?? node.imageAlt, context));
   const caption = asText(resolve(node.caption, context));
@@ -318,10 +444,16 @@ function ImageNode({ node, context }: Readonly<{ node: IntelligentUiNode; contex
   if (!src || failed) return null;
   const safe = /^(https?:\/\/|\/)/i.test(src);
   if (!safe) return null;
-  return <figure className={styles.surfaceImage}>
-    <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
-    {caption && <figcaption><RichText inline text={caption} /></figcaption>}
-  </figure>;
+  return (
+    <figure className={styles.surfaceImage}>
+      <img src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />
+      {caption && (
+        <figcaption>
+          <RichText inline text={caption} />
+        </figcaption>
+      )}
+    </figure>
+  );
 }
 
 type TabItem = { id: string; label: string };
@@ -340,12 +472,16 @@ function normalizedTabs(node: IntelligentUiNode, context: RenderContext): TabIte
   return tabs;
 }
 
-function TabsNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function TabsNode({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const tabs = normalizedTabs(node, context);
   const [localTab, setLocalTab] = useState(() => tabs[0]?.id || '');
   if (!tabs.length) return null;
-  const bind = typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
+  const bind =
+    typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
   const candidate = bind ? asText(context.state[bind]) : localTab;
   const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
   const kids = context.children.get(node.id) || [];
@@ -365,37 +501,57 @@ function TabsNode({ node, context }: Readonly<{ node: IntelligentUiNode; context
     else return;
     event.preventDefault();
     selectTab(tabs[next].id);
-    event.currentTarget.parentElement
-      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]
-      ?.focus();
+    const tabButtons =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabButtons?.[next]?.focus();
   };
-  return <section className={styles.surfaceTabs}>
-    <div className={styles.surfaceTabList} role="tablist"
-      aria-label={asText(resolve(node.label, context)) || t({ en: 'Views', zh: '视图' })}>
-      {tabs.map((tab, index) => <button key={tab.id} type="button" role="tab"
-        id={`surface-tab-${node.id}-${tab.id}`} aria-controls={panelId}
-        aria-selected={tab.id === active} tabIndex={tab.id === active ? 0 : -1}
-        className={styles.surfaceTab} onClick={() => selectTab(tab.id)}
-        onKeyDown={(event) => onKeyDown(event, index)}>
-        <RichText inline text={tab.label} />
-      </button>)}
-    </div>
-    <div className={styles.surfaceTabPanel} id={panelId} role="tabpanel"
-      aria-labelledby={activeTabId} tabIndex={0}>
-      {kids.map((child) => {
-        const childTab = typeof child.tab === 'string' ? child.tab : '';
-        if (childTab && childTab !== active) return null;
-        return <Node key={child.id} node={child} context={context} />;
-      })}
-    </div>
-  </section>;
+  return (
+    <section className={styles.surfaceTabs}>
+      <div
+        className={styles.surfaceTabList}
+        role="tablist"
+        aria-label={asText(resolve(node.label, context)) || t({ en: 'Views', zh: '视图' })}
+      >
+        {tabs.map((tab, index) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`surface-tab-${node.id}-${tab.id}`}
+            aria-controls={panelId}
+            aria-selected={tab.id === active}
+            tabIndex={tab.id === active ? 0 : -1}
+            className={styles.surfaceTab}
+            onClick={() => selectTab(tab.id)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+          >
+            <RichText inline text={tab.label} />
+          </button>
+        ))}
+      </div>
+      <div
+        className={styles.surfaceTabPanel}
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={activeTabId}
+        tabIndex={0}
+      >
+        {kids.map((child) => {
+          const childTab = typeof child.tab === 'string' ? child.tab : '';
+          if (childTab && childTab !== active) return null;
+          return <Node key={child.id} node={child} context={context} />;
+        })}
+      </div>
+    </section>
+  );
 }
 
 function safeExternalUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   try {
     const url = new URL(value);
-    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return undefined;
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password)
+      return undefined;
     return url.href;
   } catch {
     return undefined;
@@ -408,7 +564,10 @@ function previewImageLabel(imageAlt: string, t: ReturnType<typeof useLanguage>) 
   return t({ en, zh });
 }
 
-function EntityNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function EntityNode({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const [imageOpen, setImageOpen] = useState(false);
   const title = asText(resolve(node.title, context));
@@ -417,44 +576,110 @@ function EntityNode({ node, context }: Readonly<{ node: IntelligentUiNode; conte
   const imageUrl = normalizeIntelligentUiImageUrl(resolve(node.image, context));
   const imageAlt = asText(resolve(node.imageAlt, context)) || title;
   const fields = Array.isArray(node.fields) ? node.fields.slice(0, 20).filter(isRecord) : [];
-  const action = isRecord(node.action) ? node.action as UiAction : null;
+  const action = isRecord(node.action) ? (node.action as UiAction) : null;
   const actionLabel = asText(resolve(node.actionLabel, context));
-  const showAction = Boolean(action && actionLabel && !(context.readOnly && action?.type === 'prompt'));
-  if (!title && !subtitle && !description && !imageUrl && !fields.length && !context.children.get(node.id)?.length) return null;
-  return <article className={styles.surfaceEntity}>
-    {imageUrl && <>
-      <button type="button" className={styles.surfaceEntityImageButton}
-        aria-label={previewImageLabel(imageAlt, t)}
-        onClick={() => setImageOpen(true)}>
-        <img src={imageUrl} alt={imageAlt} loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} />
-      </button>
-      <Modal opened={imageOpen} onClose={() => setImageOpen(false)} size="xl"
-        title={imageAlt || t({ en: 'Image preview', zh: '图片预览' })}>
-        <img className={styles.surfaceGalleryModalImage} src={imageUrl} alt={imageAlt} referrerPolicy="no-referrer" draggable={false} />
-      </Modal>
-    </>}
-    <div className={styles.surfaceEntityBody}>
-      {(title || subtitle) && <div className={styles.surfaceEntityHead}>
-        {title && <Text className={styles.surfaceEntityTitle}><RichText inline text={title} /></Text>}
-        {subtitle && <Text className={styles.surfaceEntitySubtitle}><RichText inline text={subtitle} /></Text>}
-      </div>}
-      {description && <Text className={styles.surfaceEntityDescription}><RichText text={description} /></Text>}
-      {fields.length > 0 && <dl className={styles.surfaceEntityFields}>
-        {fields.map((field, index) => {
-          const label = asText(resolve(field.label, context));
-          const value = asText(resolve(field.value, context));
-          if (!label && !value) return null;
-          return <div key={`${node.id}-field-${index}`}>
-            <dt><RichText inline text={label} /></dt>
-            <dd><RichText inline text={value} /></dd>
-          </div>;
-        })}
-      </dl>}
-      {(context.children.get(node.id) || []).map((child) => <Node key={child.id} node={child} context={context} />)}
-      {showAction && <Button size="compact-sm" radius="xl" variant="default"
-        onClick={() => action && executeAction(action, context)}><RichText inline text={actionLabel} /></Button>}
-    </div>
-  </article>;
+  const showAction = Boolean(
+    action && actionLabel && !(context.readOnly && action?.type === 'prompt'),
+  );
+  if (
+    !title &&
+    !subtitle &&
+    !description &&
+    !imageUrl &&
+    !fields.length &&
+    !context.children.get(node.id)?.length
+  )
+    return null;
+  return (
+    <article className={styles.surfaceEntity}>
+      {imageUrl && (
+        <>
+          <button
+            type="button"
+            className={styles.surfaceEntityImageButton}
+            aria-label={previewImageLabel(imageAlt, t)}
+            onClick={() => setImageOpen(true)}
+          >
+            <img
+              src={imageUrl}
+              alt={imageAlt}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              draggable={false}
+            />
+          </button>
+          <Modal
+            opened={imageOpen}
+            onClose={() => setImageOpen(false)}
+            size="xl"
+            title={imageAlt || t({ en: 'Image preview', zh: '图片预览' })}
+          >
+            <img
+              className={styles.surfaceGalleryModalImage}
+              src={imageUrl}
+              alt={imageAlt}
+              referrerPolicy="no-referrer"
+              draggable={false}
+            />
+          </Modal>
+        </>
+      )}
+      <div className={styles.surfaceEntityBody}>
+        {(title || subtitle) && (
+          <div className={styles.surfaceEntityHead}>
+            {title && (
+              <Text className={styles.surfaceEntityTitle}>
+                <RichText inline text={title} />
+              </Text>
+            )}
+            {subtitle && (
+              <Text className={styles.surfaceEntitySubtitle}>
+                <RichText inline text={subtitle} />
+              </Text>
+            )}
+          </div>
+        )}
+        {description && (
+          <Text className={styles.surfaceEntityDescription}>
+            <RichText text={description} />
+          </Text>
+        )}
+        {fields.length > 0 && (
+          <dl className={styles.surfaceEntityFields}>
+            {fields.map((field, index) => {
+              const label = asText(resolve(field.label, context));
+              const value = asText(resolve(field.value, context));
+              if (!label && !value) return null;
+              return (
+                <div key={`${node.id}-field-${index}`}>
+                  <dt>
+                    <RichText inline text={label} />
+                  </dt>
+                  <dd>
+                    <RichText inline text={value} />
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
+        {(context.children.get(node.id) || []).map((child) => (
+          <Node key={child.id} node={child} context={context} />
+        ))}
+        {showAction && (
+          <Button
+            size="compact-sm"
+            radius="xl"
+            variant="default"
+            onClick={() => action && executeAction(action, context)}
+          >
+            <RichText inline text={actionLabel} />
+          </Button>
+        )}
+      </div>
+    </article>
+  );
 }
 
 type GalleryImage = { src: string; alt: string; caption: string; sourceUrl?: string };
@@ -477,49 +702,124 @@ function galleryImages(node: IntelligentUiNode, context: RenderContext): Gallery
   return images;
 }
 
-function GalleryTile({ image, index, onOpen }: Readonly<{ image: GalleryImage; index: number; onOpen(): void }>) {
+function GalleryTile({
+  image,
+  index,
+  onOpen,
+}: Readonly<{ image: GalleryImage; index: number; onOpen(): void }>) {
   const t = useLanguage();
   const [failed, setFailed] = useState(false);
-  return <figure className={styles.surfaceGalleryItem}>
-    {failed ? <output className={styles.surfaceGalleryFailed}>
-      {t({ en: 'Image unavailable', zh: '图片不可用' })}
-    </output> : <button type="button" className={styles.surfaceGalleryButton}
-      aria-label={image.alt || t({ en: `Preview image ${index + 1}`, zh: `预览第 ${index + 1} 张图片` })}
-      onClick={onOpen}>
-      <img src={image.src} alt={image.alt} loading="lazy" decoding="async"
-        referrerPolicy="no-referrer" draggable={false} onError={() => setFailed(true)} />
-    </button>}
-    {(image.caption || image.sourceUrl) && <figcaption>
-      {image.caption && <span><RichText inline text={image.caption} /></span>}
-      {image.sourceUrl && <a href={image.sourceUrl} target="_blank" rel="noopener noreferrer">
-        {t({ en: 'Image source', zh: '图片来源' })}
-      </a>}
-    </figcaption>}
-  </figure>;
+  return (
+    <figure className={styles.surfaceGalleryItem}>
+      {failed ? (
+        <output className={styles.surfaceGalleryFailed}>
+          {t({ en: 'Image unavailable', zh: '图片不可用' })}
+        </output>
+      ) : (
+        <button
+          type="button"
+          className={styles.surfaceGalleryButton}
+          aria-label={
+            image.alt || t({ en: `Preview image ${index + 1}`, zh: `预览第 ${index + 1} 张图片` })
+          }
+          onClick={onOpen}
+        >
+          <img
+            src={image.src}
+            alt={image.alt}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setFailed(true)}
+          />
+        </button>
+      )}
+      {(image.caption || image.sourceUrl) && (
+        <figcaption>
+          {image.caption && (
+            <span>
+              <RichText inline text={image.caption} />
+            </span>
+          )}
+          {image.sourceUrl && (
+            <a href={image.sourceUrl} target="_blank" rel="noopener noreferrer">
+              {t({ en: 'Image source', zh: '图片来源' })}
+            </a>
+          )}
+        </figcaption>
+      )}
+    </figure>
+  );
 }
 
-function ImageGalleryNode({ node, context }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
+function ImageGalleryNode({
+  node,
+  context,
+}: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const [selected, setSelected] = useState<number | null>(null);
   const images = galleryImages(node, context);
   if (!images.length) return null;
   const label = asText(resolve(node.label ?? node.title, context));
-  const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length === 1 ? 1 : 2))));
+  const columns = Math.min(
+    4,
+    Math.max(1, Math.round(asNumber(resolve(node.columns, context), images.length === 1 ? 1 : 2))),
+  );
   const current = selected == null ? null : images[selected];
-  return <section className={styles.surfaceGallery} aria-label={label || t({ en: 'Image gallery', zh: '图片集' })}>
-    {label && <Text className={styles.surfaceGalleryLabel}><RichText inline text={label} /></Text>}
-    <div className={styles.surfaceGalleryGrid} style={{ '--surface-gallery-columns': columns } as CSSProperties}>
-      <GalleryTile key={`${images[0].src}-0`} image={images[0]} index={0} onOpen={() => setSelected(0)} />
-      {images.length > 1 && <div className={styles.surfaceGalleryStrip}>
-        {images.slice(1).map((image, index) => <GalleryTile key={`${image.src}-${index + 1}`} image={image} index={index + 1}
-          onOpen={() => setSelected(index + 1)} />)}
-      </div>}
-    </div>
-    <Modal opened={selected !== null} onClose={() => setSelected(null)} size="xl"
-      title={current?.caption || current?.alt || label || t({ en: 'Image preview', zh: '图片预览' })}>
-      {current && <img className={styles.surfaceGalleryModalImage} src={current.src} alt={current.alt} referrerPolicy="no-referrer" draggable={false} />}
-    </Modal>
-  </section>;
+  return (
+    <section
+      className={styles.surfaceGallery}
+      aria-label={label || t({ en: 'Image gallery', zh: '图片集' })}
+    >
+      {label && (
+        <Text className={styles.surfaceGalleryLabel}>
+          <RichText inline text={label} />
+        </Text>
+      )}
+      <div
+        className={styles.surfaceGalleryGrid}
+        style={{ '--surface-gallery-columns': columns } as CSSProperties}
+      >
+        <GalleryTile
+          key={`${images[0].src}-0`}
+          image={images[0]}
+          index={0}
+          onOpen={() => setSelected(0)}
+        />
+        {images.length > 1 && (
+          <div className={styles.surfaceGalleryStrip}>
+            {images.slice(1).map((image, index) => (
+              <GalleryTile
+                key={`${image.src}-${index + 1}`}
+                image={image}
+                index={index + 1}
+                onOpen={() => setSelected(index + 1)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+      <Modal
+        opened={selected !== null}
+        onClose={() => setSelected(null)}
+        size="xl"
+        title={
+          current?.caption || current?.alt || label || t({ en: 'Image preview', zh: '图片预览' })
+        }
+      >
+        {current && (
+          <img
+            className={styles.surfaceGalleryModalImage}
+            src={current.src}
+            alt={current.alt}
+            referrerPolicy="no-referrer"
+            draggable={false}
+          />
+        )}
+      </Modal>
+    </section>
+  );
 }
 
 type NodeProps = Readonly<{ node: IntelligentUiNode; context: RenderContext }>;
@@ -531,20 +831,29 @@ function renderChildren(nodes: readonly IntelligentUiNode[], context: RenderCont
 /* A run of metrics is one stat strip across the column; stacking them
    full-width turned every value into its own slab. Everything else
    keeps its own row in document order. */
-function panelBlocks(kids: readonly IntelligentUiNode[], primary: readonly IntelligentUiNode[], context: RenderContext) {
+function panelBlocks(
+  kids: readonly IntelligentUiNode[],
+  primary: readonly IntelligentUiNode[],
+  context: RenderContext,
+) {
   const blocks: ReactNode[] = [];
   let metricRun: IntelligentUiNode[] = [];
   const flushMetrics = () => {
     if (!metricRun.length) return;
     const run = metricRun;
     metricRun = [];
-    blocks.push(<div key={`metrics-${run[0].id}`} className={styles.surfaceMetricRow}>
-      {renderChildren(run, context)}
-    </div>);
+    blocks.push(
+      <div key={`metrics-${run[0].id}`} className={styles.surfaceMetricRow}>
+        {renderChildren(run, context)}
+      </div>,
+    );
   };
   for (const child of kids) {
     if (primary.includes(child) || child.type === 'badge') continue;
-    if (child.type === 'metric') { metricRun.push(child); continue; }
+    if (child.type === 'metric') {
+      metricRun.push(child);
+      continue;
+    }
     flushMetrics();
     blocks.push(<Node key={child.id} node={child} context={context} />);
   }
@@ -564,45 +873,73 @@ function PanelNode({ node, context }: NodeProps) {
      only repeat the tool row's label. */
   const badges = kids.filter((child) => child.type === 'badge');
   const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
-  const showHeadTitles = Boolean(title || description)
-    && (node.id !== context.surfaceRootId || hasViz);
-  const className = hasViz ? `${styles.surfacePanel} ${styles.surfacePanelWidget}` : styles.surfacePanel;
-  return <Box className={className}>
-    {(showHeadTitles || badges.length > 0) && <div className={styles.surfacePanelHead}>
-      <div className={styles.surfacePanelHeadText}>
-        {showHeadTitles && title && <Text className={styles.surfacePanelTitle}><RichText inline text={title} /></Text>}
-        {showHeadTitles && description && <Text size="sm" c="dimmed"><RichText inline text={description} /></Text>}
-      </div>
-      {badges.length > 0 && <div className={styles.surfacePanelChips}>
-        {renderChildren(badges, context)}
-      </div>}
-    </div>}
-    <Stack gap={12}>{panelBlocks(kids, primary, context)}</Stack>
-    {primary.length > 0 && <Group gap={6} mt="sm">
-      {renderChildren(primary, context)}
-    </Group>}
-  </Box>;
+  const showHeadTitles =
+    Boolean(title || description) && (node.id !== context.surfaceRootId || hasViz);
+  const className = hasViz
+    ? `${styles.surfacePanel} ${styles.surfacePanelWidget}`
+    : styles.surfacePanel;
+  return (
+    <Box className={className}>
+      {(showHeadTitles || badges.length > 0) && (
+        <div className={styles.surfacePanelHead}>
+          <div className={styles.surfacePanelHeadText}>
+            {showHeadTitles && title && (
+              <Text className={styles.surfacePanelTitle}>
+                <RichText inline text={title} />
+              </Text>
+            )}
+            {showHeadTitles && description && (
+              <Text size="sm" c="dimmed">
+                <RichText inline text={description} />
+              </Text>
+            )}
+          </div>
+          {badges.length > 0 && (
+            <div className={styles.surfacePanelChips}>{renderChildren(badges, context)}</div>
+          )}
+        </div>
+      )}
+      <Stack gap={12}>{panelBlocks(kids, primary, context)}</Stack>
+      {primary.length > 0 && (
+        <Group gap={6} mt="sm">
+          {renderChildren(primary, context)}
+        </Group>
+      )}
+    </Box>
+  );
 }
 
 function GridNode({ node, context }: NodeProps) {
   const kids = context.children.get(node.id) || [];
   const columns = Math.min(4, Math.max(1, Math.round(asNumber(resolve(node.columns, context), 2))));
-  return <SimpleGrid cols={{ base: 1, sm: columns }} spacing={10}>
-    {renderChildren(kids, context)}
-  </SimpleGrid>;
+  return (
+    <SimpleGrid cols={{ base: 1, sm: columns }} spacing={10}>
+      {renderChildren(kids, context)}
+    </SimpleGrid>
+  );
 }
 
 function ProgressNode({ node, context }: NodeProps) {
   const max = Math.max(1, asNumber(resolve(node.max, context), 100));
   const value = Math.max(0, Math.min(max, asNumber(resolve(node.value, context), 0)));
   const label = asText(resolve(node.label, context));
-  const readout = asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`;
-  return <Box className={styles.surfaceProgress}>
-    {label && <Group justify="space-between"><Text size="xs" c="dimmed"><RichText inline text={label} /></Text>
-      <Text size="xs" c="dimmed">{readout}</Text>
-    </Group>}
-    <Progress value={(value / max) * 100} size="sm" radius="xl" />
-  </Box>;
+  const readout =
+    asText(resolve(node.displayValue, context)) || `${Math.round((value / max) * 100)}%`;
+  return (
+    <Box className={styles.surfaceProgress}>
+      {label && (
+        <Group justify="space-between">
+          <Text size="xs" c="dimmed">
+            <RichText inline text={label} />
+          </Text>
+          <Text size="xs" c="dimmed">
+            {readout}
+          </Text>
+        </Group>
+      )}
+      <Progress value={(value / max) * 100} size="sm" radius="xl" />
+    </Box>
+  );
 }
 
 function CalloutNode({ node, context }: NodeProps) {
@@ -610,18 +947,30 @@ function CalloutNode({ node, context }: NodeProps) {
   const title = asText(resolve(node.title, context));
   const text = asText(resolve(node.text, context));
   const tone = typeof node.tone === 'string' ? node.tone : 'neutral';
-  return <Box className={styles.surfaceCallout} data-tone={tone} role="note">
-    {title && <div className={styles.surfaceCalloutTitle}><RichText inline text={title} /></div>}
-    {text && <div className={styles.surfaceCalloutText}><RichText text={text} /></div>}
-    {renderChildren(kids, context)}
-  </Box>;
+  return (
+    <Box className={styles.surfaceCallout} data-tone={tone} role="note">
+      {title && (
+        <div className={styles.surfaceCalloutTitle}>
+          <RichText inline text={title} />
+        </div>
+      )}
+      {text && (
+        <div className={styles.surfaceCalloutText}>
+          <RichText text={text} />
+        </div>
+      )}
+      {renderChildren(kids, context)}
+    </Box>
+  );
 }
 
 function BadgeNode({ node, context }: NodeProps) {
   const tone = typeof node.tone === 'string' ? node.tone : undefined;
-  return <span className={styles.surfaceBadge} data-tone={tone}>
-    <RichText inline text={asText(resolve(node.label ?? node.text, context))} />
-  </span>;
+  return (
+    <span className={styles.surfaceBadge} data-tone={tone}>
+      <RichText inline text={asText(resolve(node.label ?? node.text, context))} />
+    </span>
+  );
 }
 
 function SliderNode({ node, context }: NodeProps) {
@@ -632,28 +981,52 @@ function SliderNode({ node, context }: NodeProps) {
   const value = Math.max(min, Math.min(max, asNumber(context.state[bind], min)));
   const label = asText(resolve(node.label, context));
   const display = asText(resolve(node.displayValue, context)) || String(value);
-  return <SurfaceSlider label={label} readout={display} min={min} max={max} step={step} value={value}
-    onChange={(next) => { if (bind) setBoundValue(context, bind, next); }} />;
+  return (
+    <SurfaceSlider
+      label={label}
+      readout={display}
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={(next) => {
+        if (bind) setBoundValue(context, bind, next);
+      }}
+    />
+  );
 }
 
 function ChoiceNode({ node, context }: NodeProps) {
   const bind = typeof node.bind === 'string' ? node.bind : '';
   const label = asText(resolve(node.label, context));
   const options = (Array.isArray(node.options) ? node.options : []).filter(isRecord).slice(0, 8);
-  return <Box className={styles.surfaceControl}>
-    {label && <Text size="xs" c="dimmed"><RichText inline text={label} /></Text>}
-    <Group gap={6} mt={6}>
-      {options.map((option, index) => {
-        const optionValue = resolve(option.value, context);
-        const selected = context.state[bind] === optionValue;
-        return <Button key={`${node.id}-${index}`} size="compact-sm" radius="xl"
-          variant={selected ? 'filled' : 'default'} aria-pressed={selected}
-          onClick={() => bind && setBoundValue(context, bind, optionValue)}>
-          <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
-        </Button>;
-      })}
-    </Group>
-  </Box>;
+  return (
+    <Box className={styles.surfaceControl}>
+      {label && (
+        <Text size="xs" c="dimmed">
+          <RichText inline text={label} />
+        </Text>
+      )}
+      <Group gap={6} mt={6}>
+        {options.map((option, index) => {
+          const optionValue = resolve(option.value, context);
+          const selected = context.state[bind] === optionValue;
+          return (
+            <Button
+              key={`${node.id}-${index}`}
+              size="compact-sm"
+              radius="xl"
+              variant={selected ? 'filled' : 'default'}
+              aria-pressed={selected}
+              onClick={() => bind && setBoundValue(context, bind, optionValue)}
+            >
+              <RichText inline text={asText(resolve(option.label ?? option.value, context))} />
+            </Button>
+          );
+        })}
+      </Group>
+    </Box>
+  );
 }
 
 function ToggleNode({ node, context }: NodeProps) {
@@ -663,14 +1036,27 @@ function ToggleNode({ node, context }: NodeProps) {
   const description = asText(resolve(node.description, context));
   const bound = context.state[bind];
   const checked = typeof bound === 'boolean' ? bound : node.checked === true;
-  return <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
-    <div>
-      {label && <Text size="sm"><RichText inline text={label} /></Text>}
-      {description && <Text size="xs" c="dimmed"><RichText inline text={description} /></Text>}
-    </div>
-    <Switch checked={checked} aria-label={label || t({ en: 'Toggle', zh: '开关' })}
-      onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)} />
-  </Group>;
+  return (
+    <Group justify="space-between" align="flex-start" gap={12} wrap="nowrap">
+      <div>
+        {label && (
+          <Text size="sm">
+            <RichText inline text={label} />
+          </Text>
+        )}
+        {description && (
+          <Text size="xs" c="dimmed">
+            <RichText inline text={description} />
+          </Text>
+        )}
+      </div>
+      <Switch
+        checked={checked}
+        aria-label={label || t({ en: 'Toggle', zh: '开关' })}
+        onChange={(event) => bind && setBoundValue(context, bind, event.currentTarget.checked)}
+      />
+    </Group>
+  );
 }
 
 function ButtonNode({ node, context }: NodeProps) {
@@ -678,13 +1064,24 @@ function ButtonNode({ node, context }: NodeProps) {
   const action = isRecord(node.action) ? (node.action as UiAction) : null;
   if (!label || !action) return null;
   if (context.readOnly && action.type === 'prompt') return null;
-  return <Button size="compact-sm" radius="xl"
-    variant={node.primary === true ? 'filled' : 'default'}
-    onClick={() => executeAction(action, context)}><RichText inline text={label} /></Button>;
+  return (
+    <Button
+      size="compact-sm"
+      radius="xl"
+      variant={node.primary === true ? 'filled' : 'default'}
+      onClick={() => executeAction(action, context)}
+    >
+      <RichText inline text={label} />
+    </Button>
+  );
 }
 
 function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
-  return <output data-typesetting className={styles.inlineSurfacePending}>{children}</output>;
+  return (
+    <output data-typesetting className={styles.inlineSurfacePending}>
+      {children}
+    </output>
+  );
 }
 
 function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
@@ -693,7 +1090,8 @@ function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
 }
 
 function simulationSource(node: IntelligentUiNode) {
-  if (node.type === 'demonstration') return { kind: 'demonstration' as const, program: node.program };
+  if (node.type === 'demonstration')
+    return { kind: 'demonstration' as const, program: node.program };
   const parameters = isRecord(node.parameters)
     ? node.parameters
     : {
@@ -711,8 +1109,14 @@ function simulationSource(node: IntelligentUiNode) {
 function SimulationNode({ node, context }: NodeProps) {
   const t = useLanguage();
   const title = asText(resolve(node.title, context));
-  const fallback = <PendingOutput>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</PendingOutput>;
-  return <Suspense fallback={fallback}><Simulation source={simulationSource(node)} title={title || undefined} /></Suspense>;
+  const fallback = (
+    <PendingOutput>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</PendingOutput>
+  );
+  return (
+    <Suspense fallback={fallback}>
+      <Simulation source={simulationSource(node)} title={title || undefined} />
+    </Suspense>
+  );
 }
 
 // Keep controls synchronous while expensive consumers follow the latest
@@ -724,16 +1128,40 @@ function DeferredChart({ node, context }: NodeProps) {
 }
 
 const renderers = new Map<string, (props: NodeProps) => ReactNode>([
-  ['panel', PanelNode], ['grid', GridNode],
-  ['stack', ({ node, context }) => <Stack gap={10}>{renderChildren(context.children.get(node.id) ?? [], context)}</Stack>],
-  ['text', ({ node, context }) => <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />],
+  ['panel', PanelNode],
+  ['grid', GridNode],
+  [
+    'stack',
+    ({ node, context }) => (
+      <Stack gap={10}>{renderChildren(context.children.get(node.id) ?? [], context)}</Stack>
+    ),
+  ],
+  [
+    'text',
+    ({ node, context }) => <SurfaceText text={asText(resolve(node.text ?? node.value, context))} />,
+  ],
   ['divider', () => <Divider />],
-  ['metric', Metric], ['progress', ProgressNode], ['callout', CalloutNode], ['badge', BadgeNode],
-  ['slider', SliderNode], ['choice', ChoiceNode], ['toggle', ToggleNode], ['button', ButtonNode],
-  ['table', MarkdownSafeTable], ['steps', Steps], ['accordion', Accordion], ['image', ImageNode],
-  ['tabs', TabsNode], ['entity', EntityNode], ['image-gallery', ImageGalleryNode],
-  ['visualization', DeferredChart], ['chart', DeferredChart], ['learning', Learning],
-  ['openui', OpenUiNode], ['physics', SimulationNode], ['demonstration', SimulationNode],
+  ['metric', Metric],
+  ['progress', ProgressNode],
+  ['callout', CalloutNode],
+  ['badge', BadgeNode],
+  ['slider', SliderNode],
+  ['choice', ChoiceNode],
+  ['toggle', ToggleNode],
+  ['button', ButtonNode],
+  ['table', MarkdownSafeTable],
+  ['steps', Steps],
+  ['accordion', Accordion],
+  ['image', ImageNode],
+  ['tabs', TabsNode],
+  ['entity', EntityNode],
+  ['image-gallery', ImageGalleryNode],
+  ['visualization', DeferredChart],
+  ['chart', DeferredChart],
+  ['learning', Learning],
+  ['openui', OpenUiNode],
+  ['physics', SimulationNode],
+  ['demonstration', SimulationNode],
 ]);
 
 function Node({ node, context }: NodeProps) {
@@ -742,7 +1170,11 @@ function Node({ node, context }: NodeProps) {
   return <Renderer node={node} context={context} />;
 }
 
-function Surface({ source, title, tools = [] }: Readonly<{
+function Surface({
+  source,
+  title,
+  tools = [],
+}: Readonly<{
   source: string;
   title?: string;
   tools?: ReadonlyArray<unknown>;
@@ -762,9 +1194,12 @@ function Surface({ source, title, tools = [] }: Readonly<{
   const roots = nodes.filter((node) => !node.parent);
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
-  if (!roots.length) return <output className={styles.surfaceUnsupported}>
-    {t({ en: 'This component could not be displayed.', zh: '该组件无法显示。' })}
-  </output>;
+  if (!roots.length)
+    return (
+      <output className={styles.surfaceUnsupported}>
+        {t({ en: 'This component could not be displayed.', zh: '该组件无法显示。' })}
+      </output>
+    );
   const context: RenderContext = {
     state,
     setState,
@@ -774,14 +1209,31 @@ function Surface({ source, title, tools = [] }: Readonly<{
     readOnly,
     surfaceRootId: roots.length === 1 && roots[0].type === 'panel' ? roots[0].id : undefined,
   };
-  return <section className={styles.surface} data-surface
-    aria-label={title || t({ en: 'Interactive result', zh: '交互结果' })}>
-    {resettable && <Button disabled={!changed} variant="subtle" size="compact-xs" radius="xl" className={styles.surfaceReset}
-      onClick={() => setState(defaults)}>{t({ en: 'Reset values', zh: '重置参数' })}</Button>}
-    <Stack gap={10}>
-      {roots.map((node) => <Node key={node.id} node={node} context={context} />)}
-    </Stack>
-  </section>;
+  return (
+    <section
+      className={styles.surface}
+      data-surface
+      aria-label={title || t({ en: 'Interactive result', zh: '交互结果' })}
+    >
+      {resettable && (
+        <Button
+          disabled={!changed}
+          variant="subtle"
+          size="compact-xs"
+          radius="xl"
+          className={styles.surfaceReset}
+          onClick={() => setState(defaults)}
+        >
+          {t({ en: 'Reset values', zh: '重置参数' })}
+        </Button>
+      )}
+      <Stack gap={10}>
+        {roots.map((node) => (
+          <Node key={node.id} node={node} context={context} />
+        ))}
+      </Stack>
+    </section>
+  );
 }
 
 export default memo(Surface);

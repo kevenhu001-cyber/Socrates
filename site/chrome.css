@@ -15,8 +15,7 @@
      the two blocks lets those code points fall through to Noto Sans SC,
      which carries the full-width metrics. Everything Geist does cover
      (Latin, digits, arrows, quotes, dashes) keeps its own glyphs, so the
-     Latin face is unchanged. Same contract as frontend/src/styles/
-     foundations/fonts.css — keep the two in sync. */
+     Latin face is unchanged. Same contract as frontend-next/app/theme.css — keep the two in sync. */
   unicode-range: U+0000-2E7F, U+3040-FEFF, U+FFF0-FFFF;
 }
 /* The "中文" language label needs a Chinese face that does not depend on

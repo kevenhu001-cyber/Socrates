@@ -24,8 +24,7 @@ describe('getPreviewKind office formats', () => {
     expect(
       getPreviewKind(
         fileEntry({
-          mimeType:
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         }),
       ),
     ).toBe('xlsx');
@@ -38,9 +37,7 @@ describe('getPreviewKind office formats', () => {
   });
 
   it('keeps artifacts and pdf on their existing paths', () => {
-    expect(
-      getPreviewKind(fileEntry({ source: 'artifact', name: 'notes.docx' })),
-    ).toBe('text');
+    expect(getPreviewKind(fileEntry({ source: 'artifact', name: 'notes.docx' }))).toBe('text');
     expect(getPreviewKind(fileEntry({ name: 'paper.pdf' }))).toBe('pdf');
   });
 });

@@ -4,18 +4,42 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { baselineIncreases, inspectCss, inspectImports, overages, readPriorBaseline } from './check-design.mjs';
+import {
+  baselineIncreases,
+  inspectCss,
+  inspectImports,
+  overages,
+  readPriorBaseline,
+} from './check-design.mjs';
 
 test('semantic tokens pass; literal colors, radii and animation durations fail', () => {
-  assert.deepEqual(inspectCss('app/feature.module.css', '.x{color:var(--sc-text);border-radius:var(--sc-radius-row);transition:color var(--sc-motion-fast)}'), {});
-  const actual = inspectCss('app/feature.module.css', '.x{color:#abc;border-radius:12px;transition:all 150ms;box-shadow:0 0 4px rgb(0 0 0 / 10%)}');
+  assert.deepEqual(
+    inspectCss(
+      'app/feature.module.css',
+      '.x{color:var(--sc-text);border-radius:var(--sc-radius-row);transition:color var(--sc-motion-fast)}',
+    ),
+    {},
+  );
+  const actual = inspectCss(
+    'app/feature.module.css',
+    '.x{color:#abc;border-radius:12px;transition:all 150ms;box-shadow:0 0 4px rgb(0 0 0 / 10%)}',
+  );
   const rules = overages(actual, {}).map((entry) => entry.key[0]);
-  assert.deepEqual(rules.sort(), ['literal-color', 'literal-color', 'literal-motion', 'literal-radius', 'transition-all']);
+  assert.deepEqual(rules.sort(), [
+    'literal-color',
+    'literal-color',
+    'literal-motion',
+    'literal-radius',
+    'transition-all',
+  ]);
 });
 
 test('theme owner and SVG URL fragment are not debt', () => {
   assert.deepEqual(inspectCss('app/theme.css', ':root{--sc-text:#fff}'), {});
-  assert.deepEqual(inspectCss('app/feature.module.css', '.x{filter:url(#abc);color:currentColor}'), {});
+  assert.deepEqual(
+    inspectCss('app/feature.module.css', '.x{filter:url(#abc);color:currentColor}'),
+    {},
+  );
 });
 
 test('grandfathered occurrences are exact-count shrink-only', () => {
@@ -27,15 +51,37 @@ test('grandfathered occurrences are exact-count shrink-only', () => {
 });
 
 test('icon imports are AST-based and use the common entry', () => {
-  assert.deepEqual(inspectImports('app/feature.tsx', 'import { SearchIcon } from "../ui/icons"; // import X from "lucide-react"'), {});
-  assert.equal(overages(inspectImports('app/feature.tsx', 'import { Search } from "lucide-react";'), {}).length, 1);
-  assert.equal(overages(inspectImports('app/feature.tsx', 'import("@openai/apps-sdk-ui/components/Icon")'), {}).length, 1);
-  assert.deepEqual(inspectImports('app/ui/icons.tsx', 'import { Search } from "lucide-react";'), {});
+  assert.deepEqual(
+    inspectImports(
+      'app/feature.tsx',
+      'import { SearchIcon } from "../ui/icons"; // import X from "lucide-react"',
+    ),
+    {},
+  );
+  assert.equal(
+    overages(inspectImports('app/feature.tsx', 'import { Search } from "lucide-react";'), {})
+      .length,
+    1,
+  );
+  assert.equal(
+    overages(inspectImports('app/feature.tsx', 'import("@openai/apps-sdk-ui/components/Icon")'), {})
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    inspectImports('app/ui/icons.tsx', 'import { Search } from "lucide-react";'),
+    {},
+  );
 });
 
 test('bare font-size literals are debt; function, relative and token values are not', () => {
-  const flagged = inspectCss('app/f.css', '.x{font-size:13px}.y{font-size:.875rem}.z{font-weight:600}');
-  const rules = overages(flagged, {}).map((entry) => entry.key[0]).sort();
+  const flagged = inspectCss(
+    'app/f.css',
+    '.x{font-size:13px}.y{font-size:.875rem}.z{font-weight:600}',
+  );
+  const rules = overages(flagged, {})
+    .map((entry) => entry.key[0])
+    .sort();
   assert.deepEqual(rules, ['literal-font-size', 'literal-font-size', 'literal-font-weight']);
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:calc(var(--x) * 24px)}'), {});
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:clamp(1rem, 4vw, 2rem)}'), {});
@@ -60,7 +106,12 @@ test('base-ref ratchet skips rules absent from the prior baseline', () => {
 
 test('base-ref ratchet reads the prior baseline from a package subdirectory', () => {
   const repo = mkdtempSync(join(tmpdir(), 'design-ratchet-'));
-  const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
   try {
     git('init', '-q');
     git('config', 'user.name', 'Design test');
@@ -76,7 +127,10 @@ test('base-ref ratchet reads the prior baseline from a package subdirectory', ()
     const base = git('rev-parse', 'HEAD');
     assert.equal(readPriorBaseline(fresh, pkg), null);
     assert.deepEqual(readPriorBaseline(base, pkg), old);
-    assert.equal(overages(inspectCss('app/f.css', '.x{color:#def}'), readPriorBaseline(base, pkg)).length, 1);
+    assert.equal(
+      overages(inspectCss('app/f.css', '.x{color:#def}'), readPriorBaseline(base, pkg)).length,
+      1,
+    );
     assert.throws(() => readPriorBaseline('0'.repeat(40), pkg));
   } finally {
     rmSync(repo, { recursive: true, force: true });

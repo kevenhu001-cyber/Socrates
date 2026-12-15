@@ -242,12 +242,19 @@ export function ExamTypes({
   const count = Object.values(selection).filter(Boolean).length;
   return (
     <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-      <legend style={{ padding: 0 }}><ExamLabel>{label}</ExamLabel></legend>
+      <legend style={{ padding: 0 }}>
+        <ExamLabel>{label}</ExamLabel>
+      </legend>
       <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: S[200] }}>
         {options.map((option) => (
           <label
             key={option.id}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: S[75], minHeight: H.option }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: S[75],
+              minHeight: H.option,
+            }}
           >
             <input
               type="checkbox"
@@ -260,7 +267,9 @@ export function ExamTypes({
           </label>
         ))}
       </div>
-      <UiText variant="labelSm" tone="secondary">{hint}</UiText>
+      <UiText variant="labelSm" tone="secondary">
+        {hint}
+      </UiText>
     </fieldset>
   );
 }
@@ -393,8 +402,16 @@ export function ExamSelect({
           color: selectedId ? colors.ink : colors.inkSecondary,
         }}
       >
-        {!selectedId && <option value="" disabled>{options.length ? placeholder : emptyLabel}</option>}
-        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+        {!selectedId && (
+          <option value="" disabled>
+            {options.length ? placeholder : emptyLabel}
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
       </select>
     </label>
   );

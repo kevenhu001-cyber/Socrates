@@ -20,8 +20,8 @@
  *     execute).
  *
  * Usage:
- *   node scripts/coverage-ratchet.mjs <server|frontend>            # gate
- *   node scripts/coverage-ratchet.mjs <server|frontend> --update   # re-record
+ *   node scripts/coverage-ratchet.mjs <server>            # gate
+ *   node scripts/coverage-ratchet.mjs <server> --update   # re-record
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -54,8 +54,8 @@ const args = process.argv.slice(2);
 const update = args.includes('--update');
 const project = args.find((a) => !a.startsWith('--'));
 
-if (!project || !['server', 'frontend'].includes(project)) {
-  console.error('usage: node scripts/coverage-ratchet.mjs <server|frontend> [--update]');
+if (!project || project !== 'server') {
+  console.error('usage: node scripts/coverage-ratchet.mjs <server> [--update]');
   process.exit(2);
 }
 

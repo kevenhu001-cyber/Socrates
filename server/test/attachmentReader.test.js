@@ -136,7 +136,8 @@ test('formatAttachmentReadOutput surfaces the unreadable note instead of text', 
 
 test('searchExtractedText ranks passages and labels them with document offsets', () => {
   const paragraphs = [];
-  for (let i = 0; i < 30; i++) paragraphs.push(`filler paragraph ${i} about cooking rice and steam`);
+  for (let i = 0; i < 30; i++)
+    paragraphs.push(`filler paragraph ${i} about cooking rice and steam`);
   paragraphs.splice(12, 0, 'The mitochondria membrane potential drives ATP synthesis.');
   const text = paragraphs.join('\n\n');
   const extracted = { readable: true, text, meta: {}, truncated: false };
@@ -146,11 +147,17 @@ test('searchExtractedText ranks passages and labels them with document offsets',
   assert.ok(top.excerpt.includes('mitochondria'));
   /* Offsets point back into the source text so the model can page around. */
   assert.equal(text.slice(top.start, top.start + 20), top.excerpt.slice(0, 20));
-  assert.equal(top.excerpt, text.slice(top.start, Math.min(top.end, top.start + top.excerpt.length)));
+  assert.equal(
+    top.excerpt,
+    text.slice(top.start, Math.min(top.end, top.start + top.excerpt.length)),
+  );
 });
 
 test('searchExtractedText respects the char budget and reports the pre-clip hit count', () => {
-  const text = Array.from({ length: 20 }, (_, i) => `quantum entanglement passage ${i} ` + 'q '.repeat(500)).join('\n\n');
+  const text = Array.from(
+    { length: 20 },
+    (_, i) => `quantum entanglement passage ${i} ` + 'q '.repeat(500),
+  ).join('\n\n');
   const extracted = { readable: true, text, meta: {}, truncated: false };
   const search = searchExtractedText(extracted, 'quantum entanglement', 2000);
   assert.ok(search.hitCount > search.hits.length, 'char budget should clip the kept hits');
@@ -158,7 +165,12 @@ test('searchExtractedText respects the char budget and reports the pre-clip hit 
 });
 
 test('searchExtractedText returns zero hits for a non-matching query', () => {
-  const extracted = { readable: true, text: 'apples and oranges and pears', meta: {}, truncated: false };
+  const extracted = {
+    readable: true,
+    text: 'apples and oranges and pears',
+    meta: {},
+    truncated: false,
+  };
   const search = searchExtractedText(extracted, 'hyperdimensional warp drive', 8000);
   assert.equal(search.hitCount, 0);
   assert.deepEqual(search.hits, []);
@@ -166,17 +178,30 @@ test('searchExtractedText returns zero hits for a non-matching query', () => {
 
 test('formatAttachmentReadOutput renders search hits with offsets and no-match guidance', () => {
   const base = {
-    fileId: 'f1', name: 'report.pdf', kind: 'pdf', mimeType: 'application/pdf',
-    size: 2048, readable: true, totalChars: 25000, offset: 0,
-    returnedChars: 500, hasMore: false, truncated: false, meta: {},
+    fileId: 'f1',
+    name: 'report.pdf',
+    kind: 'pdf',
+    mimeType: 'application/pdf',
+    size: 2048,
+    readable: true,
+    totalChars: 25000,
+    offset: 0,
+    returnedChars: 500,
+    hasMore: false,
+    truncated: false,
+    meta: {},
   };
   const hits = formatAttachmentReadOutput({
     ...base,
     text: 'excerpt body',
-    search: { query: 'revenue forecast', hitCount: 2, hits: [
-      { start: 1200, end: 2600, score: 3.21, excerpt: 'excerpt body' },
-      { start: 9000, end: 10400, score: 1.9, excerpt: 'second' },
-    ] },
+    search: {
+      query: 'revenue forecast',
+      hitCount: 2,
+      hits: [
+        { start: 1200, end: 2600, score: 3.21, excerpt: 'excerpt body' },
+        { start: 9000, end: 10400, score: 1.9, excerpt: 'second' },
+      ],
+    },
   });
   assert.match(hits, /\[search: "revenue forecast" — 2 matching passage/);
   assert.match(hits, /\[match 1\/2 — chars 1200–2600, score 3\.21\]/);

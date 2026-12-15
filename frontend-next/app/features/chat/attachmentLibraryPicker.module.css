@@ -18,9 +18,28 @@
   color: var(--mantine-color-text);
   cursor: pointer;
 }
-.file:not(:disabled):is(:hover, :focus-visible) { background: var(--sc-hover); }
-.file:focus-visible { outline: 2px solid var(--sc-faint); outline-offset: -2px; }
-.file > svg { flex: none; color: var(--sc-dimmed); }
-.metadata { display: grid; min-width: 0; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sc-font-size-md); }
-.details { color: var(--sc-dimmed); font-size: var(--sc-font-size-xs); }
+.file:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+}
+.file:focus-visible {
+  outline: 2px solid var(--sc-faint);
+  outline-offset: -2px;
+}
+.file > svg {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.metadata {
+  display: grid;
+  min-width: 0;
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sc-font-size-md);
+}
+.details {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-font-size-xs);
+}

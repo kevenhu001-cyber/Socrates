@@ -94,11 +94,13 @@ router.get('/', async (req, res, next) => {
                 if (!link || typeof link !== 'object') return [];
                 const value = link as Record<string, unknown>;
                 if (typeof value.target !== 'string' || typeof value.why !== 'string') return [];
-                return [{
-                  target: value.target.slice(0, 180),
-                  relation: typeof value.relation === 'string' ? value.relation.slice(0, 80) : '',
-                  why: value.why.slice(0, 500),
-                }];
+                return [
+                  {
+                    target: value.target.slice(0, 180),
+                    relation: typeof value.relation === 'string' ? value.relation.slice(0, 80) : '',
+                    why: value.why.slice(0, 500),
+                  },
+                ];
               })
             : [],
           systemNote: typeof node.system_note === 'string' ? node.system_note : null,

@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve as resolvePath } from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const peerRequire = createRequire(new URL('../frontend/package.json', import.meta.url));
+const webRequire = createRequire(new URL('../frontend-next/package.json', import.meta.url));
 export async function resolve(specifier, context, nextResolve) {
   // Windows drive-letter entry points reach hooks as bare paths; the ESM
   // loader reads `C:` as an unsupported URL scheme unless converted first.
@@ -13,8 +13,10 @@ export async function resolve(specifier, context, nextResolve) {
     const pkg = JSON.parse(readFileSync(resolvePath(directory, 'package.json'), 'utf8'));
     return nextResolve(pathToFileURL(resolvePath(directory, pkg.main)).href, context);
   }
-  if (specifier === 'react' || specifier === 'zustand' || specifier === 'marked')
-    return nextResolve(pathToFileURL(peerRequire.resolve(specifier)).href, context);
+  if (specifier === 'react' || specifier === 'zustand')
+    return nextResolve(pathToFileURL(webRequire.resolve(specifier)).href, context);
+  if (specifier === 'marked')
+    return nextResolve(pathToFileURL(webRequire.resolve(specifier)).href, context);
   if (specifier.startsWith('.') && !/\.\w+$/.test(specifier)) {
     const source = new URL(`${specifier}.ts`, context.parentURL);
     if (existsSync(source)) return nextResolve(source.href, context);

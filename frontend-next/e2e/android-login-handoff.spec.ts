@@ -48,10 +48,14 @@ async function mockAccount(page: Page, authenticated: boolean) {
 }
 
 test.beforeEach(async ({ context }) => {
-  await context.addCookies([{ name: 'csrf', value: 'android-test-csrf', url: production, secure: true }]);
+  await context.addCookies([
+    { name: 'csrf', value: 'android-test-csrf', url: production, secure: true },
+  ]);
 });
 
-test('native sign-in requires explicit account confirmation before issuing the Android callback', async ({ page }) => {
+test('native sign-in requires explicit account confirmation before issuing the Android callback', async ({
+  page,
+}) => {
   await mockProductionSpa(page);
   await mockAccount(page, true);
   let issued = 0;

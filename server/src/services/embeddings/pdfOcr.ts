@@ -121,7 +121,7 @@ function ocrModelFor(provider: { url: string; model: string }): string {
     const mapped = OCR_MODEL_BY_HOST[new URL(provider.url).host.toLowerCase()];
     if (mapped) return mapped;
   } catch {
-    /* fall through to the configured model */
+    /* empty-catch: intentional — fall through to the configured model */
   }
   return provider.model;
 }
@@ -177,7 +177,9 @@ async function ocrPageImage(args: {
     temperature: 0,
     signal: AbortSignal.timeout(OCR_PAGE_TIMEOUT_MS),
   });
-  return String(content || '').replace(OCR_ARTIFACT_RE, '').trim();
+  return String(content || '')
+    .replace(OCR_ARTIFACT_RE, '')
+    .trim();
 }
 
 /**
@@ -252,9 +254,7 @@ export async function ocrPdfPages(opts: {
         }
       }
     };
-    await Promise.all(
-      Array.from({ length: Math.min(OCR_CONCURRENCY, queue.length) }, worker),
-    );
+    await Promise.all(Array.from({ length: Math.min(OCR_CONCURRENCY, queue.length) }, worker));
   } finally {
     doc.destroy();
   }

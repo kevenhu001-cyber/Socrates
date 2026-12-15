@@ -1,6 +1,12 @@
 import { FilePresentationIcon } from '../../ui/icons';
 import type { LibraryEntry, Translate } from '../library/types';
-import { fileExtension, formatBytes, getPreviewKind, libraryEntryIcon, libraryTypeBucket } from '../library/utils';
+import {
+  fileExtension,
+  formatBytes,
+  getPreviewKind,
+  libraryEntryIcon,
+  libraryTypeBucket,
+} from '../library/utils';
 import { executionArtifactsOf, validFileId } from './executionResult';
 import type { StoredMessage } from './messages';
 
@@ -19,10 +25,18 @@ export function messageFiles(message: StoredMessage): ConversationFile[] {
   for (const item of message.attachments ?? []) {
     const id = item.fileId;
     if (!id || !validFileId(id)) continue;
-    files.set(id, { generated, entry: {
-      key: 'file:' + id, source: 'file', id, name: item.name || id, kind: item.kind,
-      mimeType: item.mime, size: item.size,
-    } });
+    files.set(id, {
+      generated,
+      entry: {
+        key: 'file:' + id,
+        source: 'file',
+        id,
+        name: item.name || id,
+        kind: item.kind,
+        mimeType: item.mime,
+        size: item.size,
+      },
+    });
   }
   if (generated) {
     for (const item of message.toolCalls ?? []) {
@@ -31,9 +45,17 @@ export function messageFiles(message: StoredMessage): ConversationFile[] {
       if ((tool.name ?? tool.tool ?? tool.toolName) !== 'code_interpreter') continue;
       for (const { id, name, mimeType, kind } of executionArtifactsOf(tool)) {
         if (files.has(id) && name === id && !mimeType) continue;
-        files.set(id, { generated, entry: {
-          key: 'file:' + id, source: 'file', id, name, kind, mimeType,
-        } });
+        files.set(id, {
+          generated,
+          entry: {
+            key: 'file:' + id,
+            source: 'file',
+            id,
+            name,
+            kind,
+            mimeType,
+          },
+        });
       }
     }
   }
@@ -67,10 +89,15 @@ const fileTypes = {
 export function filePresentation(entry: LibraryEntry, t: Translate) {
   const type = fileTypes[libraryTypeBucket(entry)];
   const Icon = libraryEntryIcon(entry);
-  const color = getPreviewKind(entry) === 'pdf' ? 'var(--mantine-color-red-6)'
-    : Icon === FilePresentationIcon ? 'var(--mantine-color-orange-6)' : type.color;
+  const color =
+    getPreviewKind(entry) === 'pdf'
+      ? 'var(--mantine-color-red-6)'
+      : Icon === FilePresentationIcon
+        ? 'var(--mantine-color-orange-6)'
+        : type.color;
   const extension = fileExtension(entry.name);
   const label = /^[a-z0-9]{1,10}$/.test(extension) ? extension.toUpperCase() : t(type);
-  const metadata = entry.size == null ? label : label + ' · ' + (entry.size ? formatBytes(entry.size) : '0 B');
+  const metadata =
+    entry.size == null ? label : label + ' · ' + (entry.size ? formatBytes(entry.size) : '0 B');
   return { Icon, color, label, metadata };
 }

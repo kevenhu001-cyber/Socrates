@@ -26,19 +26,25 @@ const UpdateMistakeSchema = z
   })
   .passthrough();
 
-const BulkUpdateMistakesSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(200),
-  isFavorite: z.boolean().optional(),
-  isResolved: z.boolean().optional(),
-}).strict().refine((value) => new Set(value.ids).size === value.ids.length, {
-  message: 'Mistake ids must be unique',
-});
+const BulkUpdateMistakesSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(200),
+    isFavorite: z.boolean().optional(),
+    isResolved: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => new Set(value.ids).size === value.ids.length, {
+    message: 'Mistake ids must be unique',
+  });
 
-const BulkDeleteMistakesSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(200),
-}).strict().refine((value) => new Set(value.ids).size === value.ids.length, {
-  message: 'Mistake ids must be unique',
-});
+const BulkDeleteMistakesSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(200),
+  })
+  .strict()
+  .refine((value) => new Set(value.ids).size === value.ids.length, {
+    message: 'Mistake ids must be unique',
+  });
 
 const router = Router();
 

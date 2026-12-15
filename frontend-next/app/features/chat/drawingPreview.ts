@@ -1,8 +1,11 @@
 // Only inert illustrations can use the full image as a zoom target.
 // Sanitization and resource checks still belong to the renderer.
 export function isStaticDrawing(source: unknown): source is string {
-  return typeof source === 'string' && /<svg\b/i.test(source)
-    && !/<(?:foreignObject|animate\w*|set|a|script)\b/i.test(source);
+  return (
+    typeof source === 'string' &&
+    /<svg\b/i.test(source) &&
+    !/<(?:foreignObject|animate\w*|set|a|script)\b/i.test(source)
+  );
 }
 
 // The server emits cumulative argument snapshots, often in the middle of a
@@ -15,9 +18,8 @@ export function drawingPreview(args: string) {
       const value = JSON.parse('"' + match[1].replace(/\\u[\da-f]{0,3}$/i, '') + '"') as string;
       if (/^\s*(?:<\?xml[^>]*>\s*)?<svg\b/i.test(value)) return value;
     } catch {
-      // A new snapshot will complete the escape.
+      // empty-catch: intentional — a new snapshot will complete the escape.
     }
   }
   return '';
 }
-

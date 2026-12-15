@@ -229,7 +229,7 @@ class NativeControlsParityTest {
         val gradle = listOf(File("build.gradle.kts"), File("app/build.gradle.kts"), File("apps/socrates-android/app/build.gradle.kts"))
             .first { it.isFile }.readText()
         assertTrue(gradle.contains("katex/**"))
-        assertTrue(gradle.contains("frontend/public/assets/fonts"))
+        assertTrue(gradle.contains("apps/socrates-android/renderer/assets/fonts"))
         assertTrue(gradle.contains("vendor-files/katex/fonts"))
         val sandbox = listOf(
             File("src/main/assets/render/sandbox-frame.html"),

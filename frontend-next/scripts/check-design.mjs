@@ -8,7 +8,11 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const baselinePath = 'design/design-debt.baseline.json';
 const repoBaselinePath = 'frontend-next/' + baselinePath;
-const normalize = (value) => value.trim().replace(/\s+/g, ' ');
+const normalize = (value) =>
+  value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(?<![\d.])0+(\.\d+)/g, '$1');
 const color = /#[\da-f]{3,8}\b|\b(?:rgb|hsl)a?\s*\(|\b(?:oklch|oklab|lch|lab|hwb)\s*\(/i;
 const literalLength = /(?:^|[\s/,])(?:\d*\.)?\d+(?:px|rem|em|%)(?=$|[\s/,)])/i;
 // A bare literal rung off the type ladder. Function-based values (calc/clamp/var)
@@ -16,12 +20,16 @@ const literalLength = /(?:^|[\s/,])(?:\d*\.)?\d+(?:px|rem|em|%)(?=$|[\s/,)])/i;
 const bareFontSize = /^(?:\d*\.)?\d+(?:px|rem)$/i;
 const bareFontWeight = /^\d{3}$/;
 const time = /(?:^|[\s,])(?:\d*\.)?\d+(?:ms|s)\b/i;
-const legacyIconSource = /^(?:lucide-react(?:\/|$)|@openai\/apps-sdk-ui\/components\/Icon(?:\/|$)|@(?:heroicons|tabler)\/|react-icons(?:\/|$))/;
+const legacyIconSource =
+  /^(?:lucide-react(?:\/|$)|@openai\/apps-sdk-ui\/components\/Icon(?:\/|$)|@(?:heroicons|tabler)\/|react-icons(?:\/|$))/;
 const owners = new Set(['app/theme.css', 'app/sdk-ui.css']);
 
 function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((entry) => entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]);
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry) =>
+      entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
+    );
 }
 function add(result, rule, path, detail) {
   const key = JSON.stringify([rule, path, detail]);
@@ -45,8 +53,10 @@ export function inspectCss(path, source, result = {}) {
       add(result, 'literal-radius', path, detail);
     if (/^(?:transition|animation)(?:-duration|-delay)?$/.test(prop) && time.test(withoutUrls))
       add(result, 'literal-motion', path, detail);
-    if (prop === 'transition' && /(?:^|,)\s*all(?:\s|,|$)/i.test(value) ||
-        prop === 'transition-property' && /(?:^|,)\s*all\s*(?:,|$)/i.test(value))
+    if (
+      (prop === 'transition' && /(?:^|,)\s*all(?:\s|,|$)/i.test(value)) ||
+      (prop === 'transition-property' && /(?:^|,)\s*all\s*(?:,|$)/i.test(value))
+    )
       add(result, 'transition-all', path, detail);
   });
   return result;
@@ -74,7 +84,8 @@ export function inspectImports(path, source, result = {}) {
 }
 
 export function overages(actual, ceiling) {
-  return Object.entries(actual).filter(([key, count]) => count > (ceiling[key] ?? 0))
+  return Object.entries(actual)
+    .filter(([key, count]) => count > (ceiling[key] ?? 0))
     .map(([key, count]) => ({ key: JSON.parse(key), count, ceiling: ceiling[key] ?? 0 }));
 }
 
@@ -103,12 +114,26 @@ function scan() {
 
 function readBaseline(text) {
   const result = JSON.parse(text);
-  if (!result || Array.isArray(result) || typeof result !== 'object' ||
+  if (
+    !result ||
+    Array.isArray(result) ||
+    typeof result !== 'object' ||
     Object.entries(result).some(([key, count]) => {
-      try { return JSON.parse(key).length !== 3 || !Number.isSafeInteger(count) || count <= 0; }
-      catch { return true; }
-    })) throw new Error('Invalid design-debt baseline');
-  return result;
+      try {
+        return JSON.parse(key).length !== 3 || !Number.isSafeInteger(count) || count <= 0;
+      } catch {
+        return true;
+      }
+    })
+  )
+    throw new Error('Invalid design-debt baseline');
+  return Object.fromEntries(
+    Object.entries(result).map(([key, count]) => {
+      const parts = JSON.parse(key);
+      parts[2] = normalize(parts[2]);
+      return [JSON.stringify(parts), count];
+    }),
+  );
 }
 
 // Git pathspecs are relative to cwd unless --full-tree is supplied. CI runs
@@ -116,9 +141,14 @@ function readBaseline(text) {
 export function readPriorBaseline(ref, cwd = root) {
   if (!/^[a-f0-9]{40}$/i.test(ref ?? '')) throw new Error('--base-ref must be a full Git SHA');
   execFileSync('git', ['cat-file', '-e', ref + '^{commit}'], { cwd, stdio: 'ignore' });
-  const existing = execFileSync('git', ['ls-tree', '--full-tree', ref, '--', repoBaselinePath], { cwd, encoding: 'utf8' });
+  const existing = execFileSync('git', ['ls-tree', '--full-tree', ref, '--', repoBaselinePath], {
+    cwd,
+    encoding: 'utf8',
+  });
   return existing.trim()
-    ? readBaseline(execFileSync('git', ['show', ref + ':' + repoBaselinePath], { cwd, encoding: 'utf8' }))
+    ? readBaseline(
+        execFileSync('git', ['show', ref + ':' + repoBaselinePath], { cwd, encoding: 'utf8' }),
+      )
     : null;
 }
 
@@ -145,8 +175,11 @@ function main() {
     }
   }
   if (failures.length) {
-    for (const { key, count, ceiling } of failures) console.error(key.join(' | ') + ' (' + count + ' > ' + ceiling + ')');
-    throw new Error('Design contract violated. Reuse theme tokens and shared icons; never grow the grandfathered baseline.');
+    for (const { key, count, ceiling } of failures)
+      console.error(key.join(' | ') + ' (' + count + ' > ' + ceiling + ')');
+    throw new Error(
+      'Design contract violated. Reuse theme tokens and shared icons; never grow the grandfathered baseline.',
+    );
   }
   const totals = {};
   for (const [key, count] of Object.entries(actual)) {

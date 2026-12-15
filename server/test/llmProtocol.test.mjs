@@ -10,12 +10,9 @@ import {
 } from '../src/services/core/llmProtocol.js';
 import { SseEmitter } from '../src/routes/chat/pipeline/sseEmitter.js';
 // Cross-tier contract assertion: the frame the server emits must classify the
-// same way in the browser. This job installs server deps only, so these imports
-// must stay dependency-free leaves — importing anything whose graph reaches the
-// SPA store (e.g. `chat/streamFrameProcessor.ts` → speedFallback → i18n → store)
-// fails here with ERR_MODULE_NOT_FOUND: zustand.
-import { makeStreamError } from '../../frontend/src/chat/api/streamError.ts';
-import { isRetryableAIError } from '../../frontend/src/chat/retryPolicy.ts';
+// same way in the production client. The shared module stays dependency-free, so this job
+// does not need a browser bundle or a frontend install.
+import { errorFromPayload, isRetryable } from '@socrates/core/chatTransportErrors';
 
 const fetchBefore = globalThis.fetch;
 afterEach(() => {
@@ -303,10 +300,10 @@ test('real server emitter -> frontend error contract never replays exhausted 400
       new LlmProviderError(status, 'secret upstream response'),
     );
     const body = JSON.parse(frames.match(/data: (\{[^\n]+\})/)[1]);
-    const error = makeStreamError(body.message, body.status, body);
+    const error = errorFromPayload(body);
     assert.equal(error.status, status);
     assert.equal(body.retryable, false);
-    assert.equal(isRetryableAIError(error), false);
+    assert.equal(isRetryable(error, false), false);
     assert.equal(frames.includes('secret upstream response'), false);
     assert.match(frames, /data: \[DONE\]/);
   }

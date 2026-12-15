@@ -8,9 +8,10 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 # tooling. Source files, lockfiles, and deployment rollback state are
 # deliberately not included.
 TARGETS=(
-  "frontend/node_modules"
-  "frontend/dist"
-  "frontend/.vite"
+  "frontend-next/node_modules"
+  "frontend-next/build"
+  "frontend-next/.react-router"
+  "apps/socrates-android/renderer/node_modules"
   "server/node_modules"
   "server/dist"
   ".opencode/node_modules"

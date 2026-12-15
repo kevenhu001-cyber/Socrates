@@ -4,13 +4,15 @@
 >
 > 数字以脚本输出为准。下表是 2026-12-05 的快照，刷新方式见每一节。
 >
-> **原有双栈指标范围：仅 legacy `frontend/` 树。** 2026-12-08 起生产源为 `frontend-next/`（deploy.sh 默认 `SPA_SOURCE=frontend-next`），其质量门禁是自身 `package.json` 的 typecheck/lint/test/build/e2e 与 CI 的 `frontend-next` lane。原有双栈数字不代表当前生产前端状态；不要用 legacy 树的归零结论替代下方对 `frontend-next/` 的核查。
+> **原有双栈指标范围：已删除的 legacy `frontend/` 树。** 2026-12-08 起生产源为 `frontend-next/`，其质量门禁是自身 `package.json` 的 typecheck/lint/test/build/e2e 与 CI 的 `frontend-next` lane。legacy 数字只保留为历史台账；不要用它们替代下方对 `frontend-next/` 的核查。
 
 ## 生产前端 UI 设计债务（frontend-next）
 
 此表单独跟踪 [DESIGN.md](../../DESIGN.md) 的设计守卫，不能与下方 legacy 双栈指标相加。
-以 #353 已合并的 282 处为起点；本轮通过同值 token、语义颜色与共享图标收口，
-不改变已有布局或颜色方案。
+以 #353 已合并的 282 处为起点；前一轮通过同值 token、语义颜色与共享图标收口。
+legacy 退役轮进一步把聊天气泡、编辑器、菜单和入口的孤立圆角归并到现有语义
+radius 角色；这会按设计契约消除 24/26px 等局部偏离，而不是提高基线。mask
+渐变只使用 alpha 通道，半透明停点改用 black 的 color-mix，不改变呈现颜色。
 
 | 守卫规则 | 初始 | 当前 / 新基线 | 消解 |
 |---|---:|---:|---:|
@@ -19,8 +21,8 @@
 | literal-font-size | 259 | 29 | 230 |
 | literal-font-weight | 61 | 2 | 59 |
 | literal-motion | 35 | 3 | 32 |
-| literal-radius | 142 | 38 | 104 |
-| 合计 | 602 | 91 | 511 |
+| literal-radius | 142 | 36 | 106 |
+| 合计 | 602 | 89 | 513 |
 
 复核：`cd frontend-next && npm run lint:design`。用
 `node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
@@ -37,13 +39,27 @@ CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 （页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-font-size-xs`
 字阶，选择手柄与色板圆点改用派生的紧凑圆角与 `--sc-radius-circle`。
 剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
-既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→30、
+既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→29、
 literal-font-weight 3→2），未为提高基线消解任何一条。
 编辑器上下文 chips（LearningModeChip、directive/connector chips）仍用 Mantine
 Button，随 chip 重设计一并迁移到 SDK 按钮。
 三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，
 属于功能与无障碍边界，不应替换为正常交互动画 token。
 本轮未通过增加例外、修改守卫口径或提高基线消解债务。
+
+## Legacy Vite tree retirement（当前机器口径）
+
+旧 `frontend/` 树本身已经退役。它不再是部署回退源，也不再拥有 CI lane、单元测试、
+浏览器测试、守卫基线或依赖安装项。机器复核：
+
+```bash
+git ls-files 'frontend/**' | wc -l   # 必须为 0
+test ! -d frontend                   # 工作区不得再存在该树
+```
+
+本节数字是当前退役口径；下文“legacy 双栈 / CSS 债务 / 已归零守卫”是删除前的
+历史台账，用于解释迁移过程，不再描述可执行的本仓库守卫。legacy 深度浏览器层
+断言漂移随整树删除而关闭：它不是逐题修复完成，而是该回退树及其测试面整体退役。
 
 ## 为什么需要这个文件
 
@@ -192,7 +208,10 @@ cat frontend/scripts/css-debt.baseline.json
 
 每完成一项：跑 `--update` 收紧基线 → 用 `--report` 刷新本表 → 在提交信息里写上指标的增减。
 
-## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，未还）
+## 六、legacy 深度浏览器层断言漂移（2026-12-11 记录，已关闭）
+
+**2026-12-15 关闭：** `frontend/` 树整体退役删除（commit `752c9cf4`），按下方偿还定义第二条
+随树删除；断言漂移的测试面已不存在，不再单独追踪。以下为关闭前的记录。
 
 `frontend/` 树的两个深度浏览器层（`test:smoke:mobile`、`test:e2e:required`）在 CI 降为顾问性
 （`continue-on-error`），原因与边界见 `frontend/AGENTS.md` 的 CI lane 条目、根 `AGENTS.md` 的

@@ -10,12 +10,7 @@ export { ExamPanel } from './ExamPanel';
 export { ExamNavigation } from './ExamNavigation';
 export { ExamFooter } from './ExamFooter';
 export { defaultExamStrings } from './strings';
-export type {
-  ExamNavStrings,
-  ExamQuestionStrings,
-  ExamSetupStrings,
-  ExamStrings,
-} from './strings';
+export type { ExamNavStrings, ExamQuestionStrings, ExamSetupStrings, ExamStrings } from './strings';
 export type {
   ExamAction,
   ExamCommand,

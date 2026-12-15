@@ -3,11 +3,15 @@ import AxeBuilder from '@axe-core/playwright';
 
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [390, 1440]) {
-    test(`shared actions and directory states: ${theme}, ${width}px`, async ({ page }, testInfo) => {
+    test(`shared actions and directory states: ${theme}, ${width}px`, async ({
+      page,
+    }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
       for (const story of ['actions', 'directory-states', 'loading', 'empty-states']) {
-        await page.goto(`/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`);
+        await page.goto(
+          `/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`,
+        );
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         if (story === 'actions') {
           const button = page.getByRole('button', { name: 'Continue' });
@@ -36,12 +40,23 @@ for (const theme of ['light', 'dark'] as const) {
           await page.getByRole('button', { name: 'Clear search' }).click();
           await expect(search).toHaveValue('');
         }
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
           .toBeLessThanOrEqual(width + 1);
-        const report = await new AxeBuilder({ page }).include('#storybook-root')
-          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-        expect(report.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) }))).toEqual([]);
-        await page.screenshot({ path: testInfo.outputPath(`${story}.png`), animations: 'disabled' });
+        const report = await new AxeBuilder({ page })
+          .include('#storybook-root')
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+          .analyze();
+        expect(
+          report.violations.map(({ id, nodes }) => ({
+            id,
+            targets: nodes.map((node) => node.target),
+          })),
+        ).toEqual([]);
+        await page.screenshot({
+          path: testInfo.outputPath(`${story}.png`),
+          animations: 'disabled',
+        });
       }
     });
   }

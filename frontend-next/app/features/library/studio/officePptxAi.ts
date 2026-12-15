@@ -32,7 +32,11 @@ function valueOf(result: AutomationOperationResult | undefined) {
   return result && result.status === 'ok' ? result.value : null;
 }
 
-function readTextOf(host: AutomationHost, shape: AutomationHandle, span?: { start: number; length: number }): string {
+function readTextOf(
+  host: AutomationHost,
+  shape: AutomationHandle,
+  span?: { start: number; length: number },
+): string {
   const batch = host.execute({
     operations: [{ op: 'readText', shape, span, orNull: true }],
   });
@@ -44,11 +48,14 @@ function refuse(reason: string): never {
   throw new Error(reason);
 }
 
-export function capturePptxAiTarget(editor: unknown, messages: {
-  notReady: string;
-  refused: string;
-  changed: string;
-}): OfficeAiTarget {
+export function capturePptxAiTarget(
+  editor: unknown,
+  messages: {
+    notReady: string;
+    refused: string;
+    changed: string;
+  },
+): OfficeAiTarget {
   const instance = editor as Parameters<typeof createBrowserAutomationHost>[0] | null;
   if (!instance) {
     return { text: '', apply: () => refuse(messages.notReady) };
@@ -58,13 +65,17 @@ export function capturePptxAiTarget(editor: unknown, messages: {
 
   const selectionBatch = host.execute({ operations: [{ op: 'readSelection' }] });
   const selectionValue = valueOf(selectionBatch.results[0]);
-  const selection = selectionValue && selectionValue.kind === 'selection' ? selectionValue.selection : null;
+  const selection =
+    selectionValue && selectionValue.kind === 'selection' ? selectionValue.selection : null;
 
   const runApply = (operations: AutomationOperation[]) => {
     const batch = host.execute({ operations, expectedRevision: revision });
     if (!batch.ok) {
       const first = batch.results.find((r) => r.status === 'error');
-      const stale = first && first.status === 'error' && /revision|stale/i.test(first.error.code + first.error.message);
+      const stale =
+        first &&
+        first.status === 'error' &&
+        /revision|stale/i.test(first.error.code + first.error.message);
       throw new Error(stale ? messages.changed : messages.refused);
     }
     host.dispose();
@@ -104,12 +115,14 @@ export function capturePptxAiTarget(editor: unknown, messages: {
     text: '',
     apply: (proposal) => {
       if (!slide) refuse(messages.notReady);
-      runApply([{
-        op: 'addShape',
-        container: slide,
-        shape: { kind: 'textBox', text: proposal },
-        box: { left: 90, top: 90, width: 540, height: 240 },
-      }]);
+      runApply([
+        {
+          op: 'addShape',
+          container: slide,
+          shape: { kind: 'textBox', text: proposal },
+          box: { left: 90, top: 90, width: 540, height: 240 },
+        },
+      ]);
     },
   };
 }

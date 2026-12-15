@@ -1,8 +1,10 @@
 :root {
-  --sc-skeleton-image: linear-gradient(90deg,
+  --sc-skeleton-image: linear-gradient(
+    90deg,
     var(--sc-soft) 25%,
     color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
-    var(--sc-soft) 75%);
+    var(--sc-soft) 75%
+  );
   --sc-loading-delay: 160ms;
 }
 
@@ -17,7 +19,11 @@
   font-size: var(--sc-font-size-md);
   animation: sc-boot-reload 0s 12s backwards;
 }
-@keyframes sc-boot-reload { from { visibility: hidden; } }
+@keyframes sc-boot-reload {
+  from {
+    visibility: hidden;
+  }
+}
 
 .scSkeletonLine {
   display: block;
@@ -33,10 +39,12 @@
 .scSkeletonLine::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg,
+  background: linear-gradient(
+    90deg,
     transparent,
     color-mix(in srgb, var(--sc-panel) 68%, transparent),
-    transparent);
+    transparent
+  );
   content: '';
   transform: translateX(-105%);
   will-change: transform;
@@ -44,7 +52,8 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scSkeletonGroup {
     opacity: 0;
-    animation: sc-skeleton-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay) forwards;
+    animation: sc-skeleton-visible var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
+      forwards;
   }
   .scSkeletonLine::after {
     animation: sc-skeleton-shimmer-transform var(--sc-motion-shimmer) linear infinite;
@@ -53,22 +62,39 @@
     animation: sc-skeleton-shimmer var(--sc-motion-shimmer) linear infinite;
   }
 }
-@keyframes sc-skeleton-visible { to { opacity: 1; } }
-@keyframes sc-skeleton-shimmer-transform {
-  to { transform: translateX(105%); }
+@keyframes sc-skeleton-visible {
+  to {
+    opacity: 1;
+  }
 }
-@keyframes sc-skeleton-shimmer { to { background-position-x: -220%; } }
+@keyframes sc-skeleton-shimmer-transform {
+  to {
+    transform: translateX(105%);
+  }
+}
+@keyframes sc-skeleton-shimmer {
+  to {
+    background-position-x: -220%;
+  }
+}
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .scSkeletonLine::after { display: none; }
+  .scSkeletonLine::after {
+    display: none;
+  }
 }
 
 /* Status ink for one-line outcomes ("saved", "correct", "not saved").
    Semantic roles instead of Mantine `c="teal|red"`, whose text shades measure
    2.5:1 and 3.2:1 on the light canvas. */
-.scTextSuccess { color: var(--sc-text-success); }
-.scTextDanger { color: var(--sc-text-danger); }
+.scTextSuccess {
+  color: var(--sc-text-success);
+}
+.scTextDanger {
+  color: var(--sc-text-danger);
+}
 
-html, body {
+html,
+body {
   margin: 0;
   min-width: 0;
   scrollbar-width: thin;
@@ -78,14 +104,18 @@ html, body {
 /* The html canvas is what composited border-radius clips and overscroll
    edges sample — with no paint it renders UA white, which is what produced
    white wedges at the phone sheet's rounded top corners. */
-html { background: var(--mantine-color-body, var(--sc-canvas)); }
+html {
+  background: var(--mantine-color-body, var(--sc-canvas));
+}
 
 body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-h1, h2, h3 {
+h1,
+h2,
+h3 {
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -142,7 +172,9 @@ html {
 :focus-visible {
   outline: 2px solid transparent;
   outline-offset: 0;
-  box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--sc-focus),
+    inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
 /* The apps-sdk Button paints its focus ring on ::after as a rectangular
@@ -153,13 +185,19 @@ html {
    uniform icon button a circle. */
 :is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
   outline: 0;
-  box-shadow: inset 0 0 0 2px var(--sc-focus), inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
+  box-shadow:
+    inset 0 0 0 2px var(--sc-focus),
+    inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
 }
 
 /* Text-entry controls are exempt: the ring reads as a gray halo around the
    field, and the caret already shows where input focus lives. Checkboxes,
    radios, ranges and file pickers keep the ring — they have no caret. */
-:where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea, [contenteditable]):focus-visible {
+:where(
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  textarea,
+  [contenteditable]
+):focus-visible {
   outline: 0;
   box-shadow: none;
 }
@@ -167,7 +205,9 @@ html {
 /* Mantine's stock press feedback translates the control 1px downward, which
    reads as the button jittering out from under the pointer. Press feedback
    stays on color alone. */
-.mantine-active:active { transform: none; }
+.mantine-active:active {
+  transform: none;
+}
 
 /* Mantine v9 trims button/chip label boxes to the Latin cap height
    (text-box-trim). That clips CJK glyphs above the cap line and Latin
@@ -191,7 +231,9 @@ samp {
 }
 
 @media (forced-colors: active) {
-  :focus-visible { outline-color: Highlight; }
+  :focus-visible {
+    outline-color: Highlight;
+  }
   /* mantine-focus-never suppresses every outline, and box-shadow is
      invisible in forced colors — restore a real outline for the ring. */
   .mantine-focus-never:focus-visible {
@@ -203,14 +245,17 @@ samp {
     outline-offset: -2px;
     box-shadow: none;
   }
-  ::highlight(socrates-next-find), ::highlight(socrates-next-find-active) {
+  ::highlight(socrates-next-find),
+  ::highlight(socrates-next-find-active) {
     background-color: Highlight;
     color: HighlightText;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms;
     transition-duration: 0.01ms;
     scroll-behavior: auto;
@@ -259,11 +304,17 @@ samp {
 }
 
 @keyframes cookie-consent-in {
-  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
 }
 
 @keyframes cookie-consent-out {
-  to { opacity: 0; transform: translateY(8px) scale(.985); }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
 }
 
 @media (max-width: 47.999em) {
@@ -274,14 +325,17 @@ samp {
     width: auto;
   }
 
-  .cookieConsentActions > * { flex: 1 1 0; }
+  .cookieConsentActions > * {
+    flex: 1 1 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .cookieConsent, .cookieConsent[data-leaving] { animation: none; }
+  .cookieConsent,
+  .cookieConsent[data-leaving] {
+    animation: none;
+  }
 }
-
-
 
 /* Office document previews (library modal). The engines in
    features/library/preview emit these global class names; docx/pptx content
@@ -319,10 +373,22 @@ samp {
   margin-top: 0;
 }
 
-.docx-body h1 { font-size: var(--sc-font-size-xl); font-weight: var(--sc-weight-bold); }
-.docx-body h2 { font-size: var(--sc-font-size-base); font-weight: var(--sc-weight-bold); }
-.docx-body h3 { font-size: var(--sc-font-size-md); font-weight: var(--sc-weight-bold); }
-.docx-body h4 { font-size: var(--sc-font-size-md); font-weight: var(--sc-weight-medium); }
+.docx-body h1 {
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-weight-bold);
+}
+.docx-body h2 {
+  font-size: var(--sc-font-size-base);
+  font-weight: var(--sc-weight-bold);
+}
+.docx-body h3 {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-weight-bold);
+}
+.docx-body h4 {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-weight-medium);
+}
 
 .docx-body p {
   margin: 0 0 0.5rem;
@@ -440,7 +506,6 @@ samp {
   cursor: pointer;
 }
 
-
 .xlsx-tab[aria-selected='true'] {
   background: var(--sc-soft, var(--mantine-color-gray-1));
   border-color: var(--sc-line-strong, var(--mantine-color-gray-4));
@@ -483,12 +548,15 @@ html [data-chat-header] {
   background: var(--sc-canvas);
 }
 
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (background: color-mix(in srgb, red, transparent)) {
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
+  (background: color-mix(in srgb, red, transparent)) {
   @media (forced-colors: none) {
     html [data-chat-header] {
-      background: linear-gradient(to bottom,
+      background: linear-gradient(
+        to bottom,
         color-mix(in srgb, var(--sc-canvas) 89%, transparent),
-        color-mix(in srgb, var(--sc-canvas) 70%, transparent));
+        color-mix(in srgb, var(--sc-canvas) 70%, transparent)
+      );
       -webkit-backdrop-filter: blur(14px) saturate(120%);
       backdrop-filter: blur(14px) saturate(120%);
     }
@@ -512,7 +580,16 @@ html [data-chat-header] {
       background: color-mix(in srgb, var(--sc-canvas) 90%, transparent);
       -webkit-backdrop-filter: blur(9px);
       backdrop-filter: blur(9px);
-      mask-image: linear-gradient(to bottom, #000, #000e 40%, #000a 60%, #0003 84%, transparent);
+      /* Alpha-only fade, not a structural color: the transparent stops use black
+        mixed to the same opacities as the former hex-alpha shorthand. */
+      mask-image: linear-gradient(
+        to bottom,
+        black,
+        color-mix(in srgb, black 93.333%, transparent) 40%,
+        color-mix(in srgb, black 66.667%, transparent) 60%,
+        color-mix(in srgb, black 20%, transparent) 84%,
+        transparent
+      );
     }
   }
 }
@@ -527,5 +604,7 @@ html [data-chat-header] {
 
 /* OpenUI's development launcher otherwise covers the phone send button. */
 @media (max-width: 47.999em) {
-  [data-openui-devtools-root] { display: none; }
+  [data-openui-devtools-root] {
+    display: none;
+  }
 }

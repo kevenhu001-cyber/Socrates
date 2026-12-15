@@ -4,29 +4,63 @@ import { escapeCurrencyDollars, normalizeMathDelimiters } from '@assistant-ui/re
 // redefining native commands such as \div. Never share mutable KaTeX macros.
 export function mathOptions() {
   return {
-    trust: false, throwOnError: false, maxExpand: 800, maxSize: 40,
+    trust: false,
+    throwOnError: false,
+    maxExpand: 800,
+    maxSize: 40,
     macros: {
-      '\\R': '\\mathbb{R}', '\\N': '\\mathbb{N}', '\\Z': '\\mathbb{Z}', '\\Q': '\\mathbb{Q}', '\\C': '\\mathbb{C}',
-      '\\dd': '\\mathrm{d}', '\\pd': '\\partial', '\\eps': '\\varepsilon', '\\grad': '\\nabla',
-      '\\curl': '\\operatorname{curl}', '\\laplacian': '\\nabla^2', '\\E': '\\mathbb{E}',
-      '\\Var': '\\operatorname{Var}', '\\Cov': '\\operatorname{Cov}', '\\rank': '\\operatorname{rank}',
-      '\\tr': '\\operatorname{tr}', '\\argmin': '\\operatorname{argmin}', '\\argmax': '\\operatorname{argmax}',
-      '\\norm': '\\lVert #1 \\rVert', '\\abs': '\\lvert #1 \\rvert', '\\inner': '\\langle #1,#2 \\rangle',
+      '\\R': '\\mathbb{R}',
+      '\\N': '\\mathbb{N}',
+      '\\Z': '\\mathbb{Z}',
+      '\\Q': '\\mathbb{Q}',
+      '\\C': '\\mathbb{C}',
+      '\\dd': '\\mathrm{d}',
+      '\\pd': '\\partial',
+      '\\eps': '\\varepsilon',
+      '\\grad': '\\nabla',
+      '\\curl': '\\operatorname{curl}',
+      '\\laplacian': '\\nabla^2',
+      '\\E': '\\mathbb{E}',
+      '\\Var': '\\operatorname{Var}',
+      '\\Cov': '\\operatorname{Cov}',
+      '\\rank': '\\operatorname{rank}',
+      '\\tr': '\\operatorname{tr}',
+      '\\argmin': '\\operatorname{argmin}',
+      '\\argmax': '\\operatorname{argmax}',
+      '\\norm': '\\lVert #1 \\rVert',
+      '\\abs': '\\lvert #1 \\rvert',
+      '\\inner': '\\langle #1,#2 \\rangle',
     },
   };
 }
 
 const mathEnvironmentNames = new Map([
-  ['align', 'aligned'], ['align*', 'aligned'],
-  ['eqnarray', 'aligned'], ['eqnarray*', 'aligned'],
-  ['equation', 'aligned'], ['equation*', 'aligned'],
-  ['gather', 'gathered'], ['gather*', 'gathered'],
-  ['multline', 'gathered'], ['multline*', 'gathered'],
+  ['align', 'aligned'],
+  ['align*', 'aligned'],
+  ['eqnarray', 'aligned'],
+  ['eqnarray*', 'aligned'],
+  ['equation', 'aligned'],
+  ['equation*', 'aligned'],
+  ['gather', 'gathered'],
+  ['gather*', 'gathered'],
+  ['multline', 'gathered'],
+  ['multline*', 'gathered'],
 ]);
 
 const bareMathEnvironments = new Set([
-  'align', 'align*', 'aligned', 'eqnarray', 'eqnarray*', 'equation', 'equation*',
-  'gather', 'gather*', 'gathered', 'multline', 'multline*', 'cases',
+  'align',
+  'align*',
+  'aligned',
+  'eqnarray',
+  'eqnarray*',
+  'equation',
+  'equation*',
+  'gather',
+  'gather*',
+  'gathered',
+  'multline',
+  'multline*',
+  'cases',
 ]);
 
 /** Map prose around fenced code without touching the code itself. */
@@ -48,7 +82,11 @@ function outsideCodeFences(source: string, transform: (text: string) => string) 
         fence = marker[1]![0]!;
         fenceLength = marker[1]!.length;
         output.push(line);
-      } else if (marker[1]![0] === fence && marker[1]!.length >= fenceLength && !marker[2]!.trim()) {
+      } else if (
+        marker[1]![0] === fence &&
+        marker[1]!.length >= fenceLength &&
+        !marker[2]!.trim()
+      ) {
         fence = '';
         fenceLength = 0;
         output.push(line);
@@ -79,7 +117,11 @@ function wrapBareMathEnvironments(source: string) {
       if (!fence) {
         fence = marker[1]![0]!;
         fenceLength = marker[1]!.length;
-      } else if (marker[1]![0] === fence && marker[1]!.length >= fenceLength && !marker[2]!.trim()) {
+      } else if (
+        marker[1]![0] === fence &&
+        marker[1]!.length >= fenceLength &&
+        !marker[2]!.trim()
+      ) {
         fence = '';
         fenceLength = 0;
       }
@@ -129,11 +171,15 @@ function repairMathCommands(source: string) {
 
 /** Normalize common model-authored LaTeX before KaTeX sees it. */
 export function repairMathEnvironments(source: string) {
-  return outsideCodeFences(source, (prose) => prose
-    .replace(/(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$(?!\$)([^\n$]*?)(?<!\\)\$/g,
-      (_match, display: string | undefined, inline: string | undefined) => display != null
-        ? '$$' + repairMathCommands(display) + '$$'
-        : '$' + repairMathCommands(inline ?? '') + '$'));
+  return outsideCodeFences(source, (prose) =>
+    prose.replace(
+      /(?<!\\)\$\$([\s\S]*?)(?<!\\)\$\$|(?<!\\)\$(?!\$)([^\n$]*?)(?<!\\)\$/g,
+      (_match, display: string | undefined, inline: string | undefined) =>
+        display != null
+          ? '$$' + repairMathCommands(display) + '$$'
+          : '$' + repairMathCommands(inline ?? '') + '$',
+    ),
+  );
 }
 
 export function mathText(raw: string, streaming = false) {
@@ -150,7 +196,8 @@ export function mathText(raw: string, streaming = false) {
     const marker = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
     if (marker && !display) {
       if (!fence) fence = marker[1];
-      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = '';
+      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim())
+        fence = '';
       continue;
     }
     if (fence) continue;

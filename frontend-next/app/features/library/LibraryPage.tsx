@@ -5,7 +5,17 @@ import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
-  Alert, Checkbox, FileButton, Group, Menu, Modal, Stack, Text, Textarea, TextInput, UnstyledButton,
+  Alert,
+  Checkbox,
+  FileButton,
+  Group,
+  Menu,
+  Modal,
+  Stack,
+  Text,
+  Textarea,
+  TextInput,
+  UnstyledButton,
 } from '@mantine/core';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -16,11 +26,36 @@ import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
 import { IconButton } from '../../ui/IconButton';
 import {
-  AlertIcon, CheckIcon, ChevronDownIcon, DownloadIcon, EllipsisIcon, FilePresentationIcon, FileSpreadsheetIcon, FileTextIcon,
-  ListIcon, ListFilterIcon, MoreAppsIcon, PencilIcon, PlusIcon, PreviewIcon, SearchIcon, ShareIcon, TrashIcon, UploadIcon, VideoIcon, XmarkIcon,
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  FilePresentationIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  LibraryIcon,
+  ListIcon,
+  ListFilterIcon,
+  MoreAppsIcon,
+  PencilIcon,
+  PlusIcon,
+  PreviewIcon,
+  SearchIcon,
+  ShareIcon,
+  TrashIcon,
+  UploadIcon,
+  VideoIcon,
+  XmarkIcon,
 } from '../../ui/icons';
 import { toast } from '../../ui/toast';
-import { LIBRARY_QUERY_KEY, deleteEntry, libraryQueryOptions, renameEntry, uploadFile } from './api';
+import {
+  LIBRARY_QUERY_KEY,
+  deleteEntry,
+  libraryQueryOptions,
+  renameEntry,
+  uploadFile,
+} from './api';
 import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
 import { downloadLibraryEntry } from './preview/download';
@@ -31,8 +66,17 @@ import { createOfficeDocument } from './studio/officeCreate';
 import { toFileEntry, toArtifactEntry } from './entries';
 import type { LibraryEntry, LibrarySource, Translate } from './types';
 import {
-  entryTypeLabel, fileExtension, formatBytes, formatLibraryDate, inlineFileUrl, isImageEntry, libraryDateCutoff,
-  libraryEntryIcon, libraryTypeBucket, type LibraryDateFilter, type LibraryTypeFilter,
+  entryTypeLabel,
+  fileExtension,
+  formatBytes,
+  formatLibraryDate,
+  inlineFileUrl,
+  isImageEntry,
+  libraryDateCutoff,
+  libraryEntryIcon,
+  libraryTypeBucket,
+  type LibraryDateFilter,
+  type LibraryTypeFilter,
 } from './utils';
 
 type ViewMode = 'list' | 'grid';
@@ -62,8 +106,10 @@ const TABS = [
 
 function categoryOf(entry: LibraryEntry): Category {
   if (entry.kind === STUDIO_TYPES.slides) return 'presentation';
-  if (entry.kind === STUDIO_TYPES.checklist || entry.kind === STUDIO_TYPES.writing) return 'document';
-  if (/^(pptx?|odp)$/.test(fileExtension(entry.name)) || entry.kind === 'pptx') return 'presentation';
+  if (entry.kind === STUDIO_TYPES.checklist || entry.kind === STUDIO_TYPES.writing)
+    return 'document';
+  if (/^(pptx?|odp)$/.test(fileExtension(entry.name)) || entry.kind === 'pptx')
+    return 'presentation';
   return libraryTypeBucket(entry);
 }
 
@@ -82,16 +128,22 @@ function recency(entry: LibraryEntry, t: Translate, now: number) {
 function libraryTemplates(t: Translate) {
   return [
     {
-      title: t({ en: 'Reading log', zh: '阅读记录' }), ext: 'csv',
+      title: t({ en: 'Reading log', zh: '阅读记录' }),
+      ext: 'csv',
       body: t({ en: 'Title,Author,Progress,Notes\n', zh: '书名,作者,阅读进度,笔记\n' }),
     },
     {
-      title: t({ en: 'Study plan', zh: '学习计划' }), ext: 'csv',
+      title: t({ en: 'Study plan', zh: '学习计划' }),
+      ext: 'csv',
       body: t({ en: 'Date,Course,Topic,Goal,Status\n', zh: '日期,课程,知识点,目标,完成情况\n' }),
     },
     {
-      title: t({ en: 'Experiment log', zh: '实验记录' }), ext: 'csv',
-      body: t({ en: 'Run,Conditions,Measurement,Unit,Notes\n1,,,,\n2,,,,\n3,,,,\n', zh: '组别,实验条件,测量结果,单位,备注\n1,,,,\n2,,,,\n3,,,,\n' }),
+      title: t({ en: 'Experiment log', zh: '实验记录' }),
+      ext: 'csv',
+      body: t({
+        en: 'Run,Conditions,Measurement,Unit,Notes\n1,,,,\n2,,,,\n3,,,,\n',
+        zh: '组别,实验条件,测量结果,单位,备注\n1,,,,\n2,,,,\n3,,,,\n',
+      }),
     },
   ];
 }
@@ -99,9 +151,20 @@ function libraryTemplates(t: Translate) {
 type Template = ReturnType<typeof libraryTemplates>[number];
 type StudioTemplate = ReturnType<typeof studioTemplates>[number];
 
-function TemplateShelf({ t, templates, onHide, onChoose, onBrowse, pending }: {
-  t: Translate; templates: StudioTemplate[]; onHide: () => void; onChoose: (template: StudioTemplate) => void;
-  onBrowse: () => void; pending: boolean;
+function TemplateShelf({
+  t,
+  templates,
+  onHide,
+  onChoose,
+  onBrowse,
+  pending,
+}: {
+  t: Translate;
+  templates: StudioTemplate[];
+  onHide: () => void;
+  onChoose: (template: StudioTemplate) => void;
+  onBrowse: () => void;
+  pending: boolean;
 }) {
   const todo = templates.find((template) => template.id === 'todo')!;
   const portfolio = templates.find((template) => template.id === 'portfolio')!;
@@ -110,7 +173,11 @@ function TemplateShelf({ t, templates, onHide, onChoose, onBrowse, pending }: {
     <section className={styles.shelf}>
       <div className={styles.shelfHeading}>
         <h2>{t({ en: 'Start from a template', zh: '从模板开始' })}</h2>
-        <IconButton compact aria-label={t({ en: 'Hide templates', zh: '收起模板' })} onClick={onHide}>
+        <IconButton
+          compact
+          aria-label={t({ en: 'Hide templates', zh: '收起模板' })}
+          onClick={onHide}
+        >
           <XmarkIcon size={15} />
         </IconButton>
       </div>
@@ -120,7 +187,9 @@ function TemplateShelf({ t, templates, onHide, onChoose, onBrowse, pending }: {
             <span className={styles.todo}>
               <b>{todo.title}</b>
               {t({ en: 'Today', zh: '今天' })}
-              <i /><i /><i />
+              <i />
+              <i />
+              <i />
             </span>
           </span>
           {todo.title}
@@ -130,7 +199,11 @@ function TemplateShelf({ t, templates, onHide, onChoose, onBrowse, pending }: {
           <span className={styles.art} aria-hidden>
             <span className={styles.notebook}>
               Field Notes
-              <span><i /><i /><i /></span>
+              <span>
+                <i />
+                <i />
+                <i />
+              </span>
             </span>
           </span>
           {portfolio.title}
@@ -139,7 +212,13 @@ function TemplateShelf({ t, templates, onHide, onChoose, onBrowse, pending }: {
         <button type="button" onClick={onBrowse}>
           <span className={styles.art} aria-hidden>
             <span className={styles.mosaic}>
-              <span>Study<br />Planner</span><span>01 / 12</span><span>JOURNAL</span>
+              <span>
+                Study
+                <br />
+                Planner
+              </span>
+              <span>01 / 12</span>
+              <span>JOURNAL</span>
             </span>
           </span>
           {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
@@ -221,40 +300,75 @@ function EntryMenu({
   return (
     <Menu position="bottom-end" offset={8} withinPortal>
       <Menu.Target>
-        <IconButton compact
+        <IconButton
+          compact
           aria-label={`${entry.name}: ${t({ en: 'Item actions', zh: '条目操作' })}`}
         >
           <EllipsisIcon size={18} />
         </IconButton>
       </Menu.Target>
       <Menu.Dropdown className={styles.entryMenu}>
-        <Menu.Item leftSection={isStudioType(entry.kind) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />} onClick={onPreview}>
-          {isStudioType(entry.kind) ? t({ en: 'Edit', zh: '编辑' }) : t({ en: 'Preview', zh: '预览' })}
+        <Menu.Item
+          leftSection={
+            isStudioType(entry.kind) ? <PencilIcon size={16} /> : <PreviewIcon size={16} />
+          }
+          onClick={onPreview}
+        >
+          {isStudioType(entry.kind)
+            ? t({ en: 'Edit', zh: '编辑' })
+            : t({ en: 'Preview', zh: '预览' })}
         </Menu.Item>
         <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onRename}>
           {t({ en: 'Rename', zh: '重命名' })}
         </Menu.Item>
-        {onImportCopy && <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onImportCopy}>
-          {fileExtension(entry.name) === 'pptx' ? <>
-            {t({ en: 'Import editable PPTX copy', zh: '导入可编辑 PPTX 副本' })}
-            <Text component="span" display="block" size="xs" c="dimmed">
-              {t({ en: 'Text, pictures and notes. Layout may differ.', zh: '保留文字、图片和备注，部分版式可能不同。' })}
-            </Text>
-          </> : t({ en: 'Create editable text copy', zh: '创建可编辑文字副本' })}
-        </Menu.Item>}
+        {onImportCopy && (
+          <Menu.Item leftSection={<PencilIcon size={16} />} onClick={onImportCopy}>
+            {fileExtension(entry.name) === 'pptx' ? (
+              <>
+                {t({ en: 'Import editable PPTX copy', zh: '导入可编辑 PPTX 副本' })}
+                <Text component="span" display="block" size="xs" c="dimmed">
+                  {t({
+                    en: 'Text, pictures and notes. Layout may differ.',
+                    zh: '保留文字、图片和备注，部分版式可能不同。',
+                  })}
+                </Text>
+              </>
+            ) : (
+              t({ en: 'Create editable text copy', zh: '创建可编辑文字副本' })
+            )}
+          </Menu.Item>
+        )}
         {onShare ? (
           <Menu.Item leftSection={<ShareIcon size={16} />} onClick={onShare}>
             {t({ en: 'Share', zh: '分享' })}
           </Menu.Item>
         ) : null}
-        <Menu.Item leftSection={<DownloadIcon size={16} />} onClick={() => {
-          if (!isStudioType(entry.kind)) { downloadLibraryEntry(entry); return; }
-          const doc = parseStudioArtifact({ source: entry.sourceText || '', type: entry.kind, title: entry.name });
-          if (!doc) return;
-          void import('./studio/studioExport').then(({ downloadStudioDocument }) => downloadStudioDocument(doc))
-            .catch(() => toast({ tone: 'error', message: t({ en: 'Could not export this project.', zh: '无法导出这个项目。' }) }));
-        }}>
-          {entry.source === 'file' ? t({ en: 'Download original', zh: '下载原文件' }) : t({ en: 'Download', zh: '下载' })}
+        <Menu.Item
+          leftSection={<DownloadIcon size={16} />}
+          onClick={() => {
+            if (!isStudioType(entry.kind)) {
+              downloadLibraryEntry(entry);
+              return;
+            }
+            const doc = parseStudioArtifact({
+              source: entry.sourceText || '',
+              type: entry.kind,
+              title: entry.name,
+            });
+            if (!doc) return;
+            void import('./studio/studioExport')
+              .then(({ downloadStudioDocument }) => downloadStudioDocument(doc))
+              .catch(() =>
+                toast({
+                  tone: 'error',
+                  message: t({ en: 'Could not export this project.', zh: '无法导出这个项目。' }),
+                }),
+              );
+          }}
+        >
+          {entry.source === 'file'
+            ? t({ en: 'Download original', zh: '下载原文件' })
+            : t({ en: 'Download', zh: '下载' })}
         </Menu.Item>
         <Menu.Divider />
         <Menu.Item leftSection={<TrashIcon size={16} />} color="red" onClick={onDelete}>
@@ -265,13 +379,36 @@ function EntryMenu({
   );
 }
 
-function FileRowsSkeleton({ label, view, count = 4, append = false }: { label: string; view: ViewMode; count?: number; append?: boolean }) {
-  return <SkeletonGroup className={styles.skeleton} data-view={view} data-append={append || undefined} role="status" aria-label={label}>
-    {Array.from({ length: count }, (_, i) => <div key={i} className={styles.placeholder} aria-hidden>
-      <Skeleton className={styles.placeholderMark} />
-      <span><Skeleton style={{ width: 'min(14rem, 65%)', height: 12 }} /><Skeleton style={{ width: 76, height: 9 }} /></span>
-    </div>)}
-  </SkeletonGroup>;
+function FileRowsSkeleton({
+  label,
+  view,
+  count = 4,
+  append = false,
+}: {
+  label: string;
+  view: ViewMode;
+  count?: number;
+  append?: boolean;
+}) {
+  return (
+    <SkeletonGroup
+      className={styles.skeleton}
+      data-view={view}
+      data-append={append || undefined}
+      role="status"
+      aria-label={label}
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className={styles.placeholder} aria-hidden>
+          <Skeleton className={styles.placeholderMark} />
+          <span>
+            <Skeleton style={{ width: 'min(14rem, 65%)', height: 12 }} />
+            <Skeleton style={{ width: 76, height: 9 }} />
+          </span>
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
 }
 
 function EntryIcon({ entry }: { entry: LibraryEntry }) {
@@ -279,12 +416,25 @@ function EntryIcon({ entry }: { entry: LibraryEntry }) {
   const kind = categoryOf(entry);
   const [failed, setFailed] = useState(false);
   if (isImageEntry(entry) && entry.source === 'file' && !failed) {
-    return <img loading="lazy" className={styles.thumb} alt="" src={inlineFileUrl(entry.id)} onError={() => setFailed(true)} />;
+    return (
+      <img
+        loading="lazy"
+        className={styles.thumb}
+        alt=""
+        src={inlineFileUrl(entry.id)}
+        onError={() => setFailed(true)}
+      />
+    );
   }
   if (entry.sourceText && kind === 'document' && !isStudioType(entry.kind)) {
-    return <span aria-hidden className={styles.pageThumb}>{entry.sourceText.slice(0, 350)}</span>;
+    return (
+      <span aria-hidden className={styles.pageThumb}>
+        {entry.sourceText.slice(0, 350)}
+      </span>
+    );
   }
-  const Glyph = kind === 'presentation' ? FilePresentationIcon : kind === 'video' ? VideoIcon : Icon;
+  const Glyph =
+    kind === 'presentation' ? FilePresentationIcon : kind === 'video' ? VideoIcon : Icon;
   return <Glyph aria-hidden className={styles.glyph} data-kind={kind} />;
 }
 
@@ -336,7 +486,10 @@ export default function LibraryPage() {
     mutationFn: async (entry: LibraryEntry) => {
       if (fileExtension(entry.name) !== 'pptx') {
         const { importWriting } = await import('./studio/importWriting');
-        return { artifact: await createStudioDocument(await importWriting(entry, t)), notice: undefined };
+        return {
+          artifact: await createStudioDocument(await importWriting(entry, t)),
+          notice: undefined,
+        };
       }
       const { importPptxCopy } = await import('./studio/importPptx');
       const { presentation, notice } = await importPptxCopy(entry, t);
@@ -349,7 +502,8 @@ export default function LibraryPage() {
     },
   });
   const createOffice = useMutation({
-    mutationFn: ({ kind, title }: { kind: 'docx' | 'pptx'; title: string }) => createOfficeDocument(kind, title),
+    mutationFn: ({ kind, title }: { kind: 'docx' | 'pptx'; title: string }) =>
+      createOfficeDocument(kind, title),
     onSuccess: (file) => {
       void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
       void navigate(studioPath(file.id));
@@ -360,8 +514,10 @@ export default function LibraryPage() {
   const projectError = createProject.error || importCopy.error || createOffice.error;
 
   function openEntry(entry: LibraryEntry) {
-    if (entry.source === 'artifact' && isStudioType(entry.kind)) void navigate(studioPath(entry.id));
-    else if (entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx')) void navigate(studioPath(entry.id));
+    if (entry.source === 'artifact' && isStudioType(entry.kind))
+      void navigate(studioPath(entry.id));
+    else if (entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx'))
+      void navigate(studioPath(entry.id));
     else setPreviewTarget(entry);
   }
 
@@ -405,7 +561,9 @@ export default function LibraryPage() {
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (items: LibraryEntry[]) => {
-      const results = await Promise.allSettled(items.map((entry) => deleteEntry(entry.source, entry.id)));
+      const results = await Promise.allSettled(
+        items.map((entry) => deleteEntry(entry.source, entry.id)),
+      );
       return results.filter((result) => result.status === 'rejected').length;
     },
     onSuccess: (failed) => {
@@ -443,14 +601,14 @@ export default function LibraryPage() {
   }, [entries, scope, typeFilter, dateFilter]);
 
   const filtersActive = typeFilter !== 'all' || dateFilter !== 'any';
-  const showTemplates = tab === 'recommended' && templatesVisible && !query.trim()
-    && scope === 'all' && !filtersActive;
+  const showTemplates =
+    tab === 'recommended' && templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
   const selectedEntries = useMemo(
     () => entries.filter((entry) => selection.has(entry.key)),
     [entries, selection],
   );
-  const allVisibleSelected = visibleEntries.length > 0
-    && visibleEntries.every((entry) => selection.has(entry.key));
+  const allVisibleSelected =
+    visibleEntries.length > 0 && visibleEntries.every((entry) => selection.has(entry.key));
 
   function toggleSelection(key: string) {
     setSelection((current) => {
@@ -495,7 +653,9 @@ export default function LibraryPage() {
     if (!draft || !draft.title.trim() || !draft.body.trim()) return;
     const csv = draft.ext === 'csv';
     const filename = draft.title.trim().replace(/\.(md|csv)$/i, '') + '.' + draft.ext;
-    const file = new File([csv ? '\uFEFF' + draft.body : draft.body], filename, { type: csv ? 'text/csv' : 'text/markdown' });
+    const file = new File([csv ? '\uFEFF' + draft.body : draft.body], filename, {
+      type: csv ? 'text/csv' : 'text/markdown',
+    });
     uploadMutation.mutate([file], {
       onSuccess: () => {
         setDraft(null);
@@ -530,12 +690,20 @@ export default function LibraryPage() {
   const createLabel = t({ en: 'Create', zh: '创建' });
   const selected = selectedEntries.length;
   const studioError = projectError && (
-    <Alert color="red" role="alert" title={t({ en: 'Could not create the project', zh: '无法创建项目' })}>
+    <Alert
+      color="red"
+      role="alert"
+      title={t({ en: 'Could not create the project', zh: '无法创建项目' })}
+    >
       {readableError(projectError, t)}
     </Alert>
   );
   const uploadError = uploadMutation.isError && (
-    <Alert color="red" icon={<AlertIcon size={18} />} title={t({ en: 'Upload failed', zh: '上传失败' })}>
+    <Alert
+      color="red"
+      icon={<AlertIcon size={18} />}
+      title={t({ en: 'Upload failed', zh: '上传失败' })}
+    >
       {readableError(uploadMutation.error, t)}
     </Alert>
   );
@@ -545,50 +713,126 @@ export default function LibraryPage() {
       <Stack gap={0}>
         <header className={`${directory.header} ${styles.header}`}>
           <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
-          <Input className={styles.search} type="search" autoComplete="off" variant="soft" pill
-            size="2xl" aria-label={searchLabel} placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
-            value={query} maxLength={255} startAdornment={<SearchIcon size={18} />} onChange={(event) => {
+          <Input
+            className={styles.search}
+            type="search"
+            autoComplete="off"
+            variant="soft"
+            pill
+            size="2xl"
+            aria-label={searchLabel}
+            placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
+            value={query}
+            maxLength={255}
+            startAdornment={<SearchIcon size={18} />}
+            onChange={(event) => {
               setQuery(event.currentTarget.value);
               setSelection(new Set());
-            }} />
-          <FileButton multiple onChange={handleFiles}>
+            }}
+          />
+          <FileButton
+            multiple
+            onChange={(files) => {
+              if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
+            }}
+          >
             {(fileProps) => (
-              <Menu position="bottom-end" withinPortal opened={createIntent.requested || createMenuOpen}
+              <Menu
+                position="bottom-end"
+                withinPortal
+                opened={createIntent.requested || createMenuOpen}
                 onChange={(opened) => {
                   setCreateMenuOpen(opened);
                   if (!opened) createIntent.clear();
-                }}>
+                }}
+              >
                 <Menu.Target>
-                  <Button color="primary" pill size="lg" loading={(uploadMutation.isPending && !draft) || isStudioPending}>
-                    <PlusIcon size={17} />{createLabel}
+                  <Button
+                    color="primary"
+                    pill
+                    size="lg"
+                    loading={(uploadMutation.isPending && !draft) || isStudioPending}
+                  >
+                    <PlusIcon size={17} />
+                    {createLabel}
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Item {...fileProps} leftSection={<UploadIcon size={18} />}>
                     {t({ en: 'Upload files', zh: '上传文件' })}
                   </Menu.Item>
-                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createOffice.mutate({
-                    kind: 'docx', title: t({ en: 'Untitled document', zh: '未命名文档' }),
-                  })}>{t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}</Menu.Item>
-                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
-                    kind: 'writing', title: t({ en: 'Untitled note', zh: '未命名笔记' }), body: '',
-                  })}>{t({ en: 'Markdown note', zh: 'Markdown 笔记' })}</Menu.Item>
-                  <Menu.Item leftSection={<FileTextIcon size={18} />}
-                    onClick={() => editTemplate({ title: '', body: '', ext: 'md' })}>
+                  <Menu.Item
+                    leftSection={<FileTextIcon size={18} />}
+                    onClick={() =>
+                      createOffice.mutate({
+                        kind: 'docx',
+                        title: t({ en: 'Untitled document', zh: '未命名文档' }),
+                      })
+                    }
+                  >
+                    {t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<FileTextIcon size={18} />}
+                    onClick={() =>
+                      createProject.mutate({
+                        kind: 'writing',
+                        title: t({ en: 'Untitled note', zh: '未命名笔记' }),
+                        body: '',
+                      })
+                    }
+                  >
+                    {t({ en: 'Markdown note', zh: 'Markdown 笔记' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<FileTextIcon size={18} />}
+                    onClick={() => editTemplate({ title: '', body: '', ext: 'md' })}
+                  >
                     {t({ en: 'New document', zh: '新建文档' })}
                   </Menu.Item>
-                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
-                    kind: 'checklist', title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
-                    sections: [{ id: crypto.randomUUID(), title: t({ en: 'Today', zh: '今天' }), items: [] }],
-                  })}>{t({ en: 'New checklist', zh: '新建清单' })}</Menu.Item>
-                  <Menu.Item leftSection={<FilePresentationIcon size={18} />} onClick={() => createOffice.mutate({
-                    kind: 'pptx', title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
-                  })}>{t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}</Menu.Item>
-                  <Menu.Item leftSection={<MoreAppsIcon size={18} />} onClick={() => setBrowseOpen(true)}>
+                  <Menu.Item
+                    leftSection={<FileTextIcon size={18} />}
+                    onClick={() =>
+                      createProject.mutate({
+                        kind: 'checklist',
+                        title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
+                        sections: [
+                          {
+                            id: crypto.randomUUID(),
+                            title: t({ en: 'Today', zh: '今天' }),
+                            items: [],
+                          },
+                        ],
+                      })
+                    }
+                  >
+                    {t({ en: 'New checklist', zh: '新建清单' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<FilePresentationIcon size={18} />}
+                    onClick={() =>
+                      createOffice.mutate({
+                        kind: 'pptx',
+                        title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
+                      })
+                    }
+                  >
+                    {t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<MoreAppsIcon size={18} />}
+                    onClick={() => setBrowseOpen(true)}
+                  >
                     {browseLabel}
                   </Menu.Item>
                   {!templatesVisible && (
-                    <Menu.Item onClick={() => { clearFilters(); setTemplatesVisible(true); setTab('recommended'); }}>
+                    <Menu.Item
+                      onClick={() => {
+                        clearFilters();
+                        setTemplatesVisible(true);
+                        setTab('recommended');
+                      }}
+                    >
                       {t({ en: 'Show templates', zh: '显示模板' })}
                     </Menu.Item>
                   )}
@@ -603,105 +847,185 @@ export default function LibraryPage() {
             <Menu position="bottom-start" width={144} offset={8} withinPortal>
               <Menu.Target>
                 <UnstyledButton className={styles.scope}>
-                  {t(SCOPES.find((item) => item.value === scope)!)}<ChevronDownIcon size={13} />
+                  {t(SCOPES.find((item) => item.value === scope)!)}
+                  <ChevronDownIcon size={13} />
                 </UnstyledButton>
               </Menu.Target>
               <Menu.Dropdown className={styles.scopeMenu}>
                 {SCOPES.map((item) => (
-                  <Menu.Item key={item.value} data-current-scope={scope === item.value || undefined}
+                  <Menu.Item
+                    key={item.value}
+                    data-current-scope={scope === item.value || undefined}
                     onClick={() => setScope(item.value)}
-                    rightSection={scope === item.value && <CheckIcon size={16} />}>
+                    rightSection={scope === item.value && <CheckIcon size={16} />}
+                  >
                     {t(item)}
                   </Menu.Item>
                 ))}
               </Menu.Dropdown>
             </Menu>
-            <div role="radiogroup" aria-label={t({ en: 'Library filter', zh: '资料空间筛选' })} className={styles.tabs}>
+            <div
+              role="radiogroup"
+              aria-label={t({ en: 'Library filter', zh: '资料空间筛选' })}
+              className={styles.tabs}
+            >
               {TABS.map((option) => (
-                <label key={option.value} className={styles.tab} data-active={tab === option.value || undefined}>
-                  <input type="radio" name="library-type" checked={tab === option.value} onChange={() => {
-                    setTab(option.value);
-                    if (option.value === 'recommended') {
-                      setScope('all');
-                      setQuery('');
-                      setDateFilter('any');
-                      setTemplatesVisible(true);
-                    }
-                  }} />
+                <label
+                  key={option.value}
+                  className={styles.tab}
+                  data-active={tab === option.value || undefined}
+                >
+                  <input
+                    type="radio"
+                    name="library-type"
+                    checked={tab === option.value}
+                    onChange={() => {
+                      setTab(option.value);
+                      if (option.value === 'recommended') {
+                        setScope('all');
+                        setQuery('');
+                        setDateFilter('any');
+                        setTemplatesVisible(true);
+                      }
+                    }}
+                  />
                   {t(option)}
                 </label>
               ))}
             </div>
-            <div className={styles.layout} role="group" aria-label={t({ en: 'Library layout', zh: '资料空间布局' })}>
+            <div
+              className={styles.layout}
+              role="group"
+              aria-label={t({ en: 'Library layout', zh: '资料空间布局' })}
+            >
               <Menu position="bottom-end" width={164} offset={6} withinPortal>
                 <Menu.Target>
-                  <IconButton aria-label={t({ en: 'Filter library', zh: '筛选资料空间' })} aria-pressed={filtersActive}>
+                  <IconButton
+                    aria-label={t({ en: 'Filter library', zh: '筛选资料空间' })}
+                    aria-pressed={filtersActive}
+                  >
                     <ListFilterIcon size={20} />
                   </IconButton>
                 </Menu.Target>
                 <Menu.Dropdown className={styles.filters}>
                   <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
                   {TYPE_FILTERS.map((option) => (
-                    <Menu.Item key={option.value}
+                    <Menu.Item
+                      key={option.value}
                       rightSection={typeFilter === option.value && <CheckIcon size={16} />}
-                      onClick={() => setTab(option.value)}>
+                      onClick={() => setTab(option.value)}
+                    >
                       {t(option)}
                     </Menu.Item>
                   ))}
                   <Menu.Divider />
                   <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
                   {DATE_FILTERS.map((option) => (
-                    <Menu.Item key={option.value}
+                    <Menu.Item
+                      key={option.value}
                       rightSection={dateFilter === option.value && <CheckIcon size={16} />}
-                      onClick={() => setDateFilter(option.value)}>
+                      onClick={() => setDateFilter(option.value)}
+                    >
                       {t(option)}
                     </Menu.Item>
                   ))}
                 </Menu.Dropdown>
               </Menu>
               <span className={styles.rule} />
-              <IconButton aria-label={t({ en: 'Grid', zh: '网格' })} aria-pressed={view === 'grid'} onClick={() => setView('grid')}>
+              <IconButton
+                aria-label={t({ en: 'Grid', zh: '网格' })}
+                aria-pressed={view === 'grid'}
+                onClick={() => setView('grid')}
+              >
                 <MoreAppsIcon size={21} />
               </IconButton>
-              <IconButton aria-label={t({ en: 'List', zh: '列表' })} aria-pressed={view === 'list'} onClick={() => setView('list')}>
+              <IconButton
+                aria-label={t({ en: 'List', zh: '列表' })}
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+              >
                 <ListIcon size={20} />
               </IconButton>
             </div>
           </div>
           {showTemplates && (
-            <TemplateShelf templates={structuredTemplates} t={t} onChoose={startTemplate} pending={createProject.isPending} onBrowse={() => setBrowseOpen(true)}
-              onHide={() => { setTemplatesVisible(false); setTab('all'); }} />
+            <TemplateShelf
+              templates={structuredTemplates}
+              t={t}
+              onChoose={startTemplate}
+              pending={createProject.isPending}
+              onBrowse={() => setBrowseOpen(true)}
+              onHide={() => {
+                setTemplatesVisible(false);
+                setTab('all');
+              }}
+            />
           )}
           {selected > 0 && (
-            <div className={styles.selectionBar} role="toolbar" aria-label={t({ en: 'Selection actions', zh: '选择操作' })}>
-              <Checkbox size="sm" aria-label={t({ en: 'Select all loaded items', zh: '全选已加载项目' })}
-                checked={allVisibleSelected} disabled={!visibleEntries.length}
-                indeterminate={!allVisibleSelected && visibleEntries.some((entry) => selection.has(entry.key))}
-                onChange={toggleSelectAll} />
+            <div
+              className={styles.selectionBar}
+              role="toolbar"
+              aria-label={t({ en: 'Selection actions', zh: '选择操作' })}
+            >
+              <Checkbox
+                size="sm"
+                aria-label={t({ en: 'Select all loaded items', zh: '全选已加载项目' })}
+                checked={allVisibleSelected}
+                disabled={!visibleEntries.length}
+                indeterminate={
+                  !allVisibleSelected && visibleEntries.some((entry) => selection.has(entry.key))
+                }
+                onChange={toggleSelectAll}
+              />
               <span className={styles.selectionCount}>
                 {t({ en: `${selected} selected`, zh: `已选 ${selected} 项` })}
               </span>
-              <Button size="sm" variant="ghost" color="secondary" pill onClick={() => setSelection(new Set())}>
+              <Button
+                size="sm"
+                variant="ghost"
+                color="secondary"
+                pill
+                onClick={() => setSelection(new Set())}
+              >
                 {t({ en: 'Clear', zh: '清除' })}
               </Button>
-              <Button size="sm" variant="soft" color="danger" pill onClick={() => setBulkDeleteOpen(true)}>
+              <Button
+                size="sm"
+                variant="soft"
+                color="danger"
+                pill
+                onClick={() => setBulkDeleteOpen(true)}
+              >
                 {t({ en: 'Delete', zh: '删除' })}
               </Button>
             </div>
           )}
           {!draft && uploadError}
           {libraryQuery.isRefetchError && (
-            <Alert color="red" icon={<AlertIcon size={18} />} role="alert"
-              title={t({ en: 'Could not refresh the library', zh: '无法刷新资料空间' })}>
-              <Button size="sm" color="secondary" variant="soft" pill loading={libraryQuery.isFetching}
-                onClick={() => void libraryQuery.refetch()}>
+            <Alert
+              color="red"
+              icon={<AlertIcon size={18} />}
+              role="alert"
+              title={t({ en: 'Could not refresh the library', zh: '无法刷新资料空间' })}
+            >
+              <Button
+                size="sm"
+                color="secondary"
+                variant="soft"
+                pill
+                loading={libraryQuery.isFetching}
+                onClick={() => void libraryQuery.refetch()}
+              >
                 {t({ en: 'Retry refresh', zh: '重试刷新' })}
               </Button>
             </Alert>
           )}
 
           {searching || libraryQuery.isPending ? (
-            <FileRowsSkeleton view={view} label={t({ en: 'Loading library items', zh: '正在加载资料' })} />
+            <FileRowsSkeleton
+              view={view}
+              label={t({ en: 'Loading library items', zh: '正在加载资料' })}
+            />
           ) : libraryQuery.isLoadingError ? (
             <Alert
               color="red"
@@ -710,7 +1034,13 @@ export default function LibraryPage() {
             >
               <Stack gap="xs" align="flex-start">
                 <Text size="sm">{readableError(libraryQuery.error, t)}</Text>
-                <Button size="sm" color="secondary" variant="soft" pill onClick={() => void libraryQuery.refetch()}>
+                <Button
+                  size="sm"
+                  color="secondary"
+                  variant="soft"
+                  pill
+                  onClick={() => void libraryQuery.refetch()}
+                >
                   {t({ en: 'Retry', zh: '重试' })}
                 </Button>
               </Stack>
@@ -720,49 +1050,79 @@ export default function LibraryPage() {
           ) : visibleEntries.length === 0 ? (
             <DirectoryEmpty
               icon={<SearchIcon size={24} />}
-              title={libraryQuery.hasNextPage
-                ? t({ en: 'No matches on the displayed pages', zh: '已显示的结果中没有匹配项' })
-                : t({ en: 'No matching items', zh: '没有匹配的内容' })}
-              description={libraryQuery.hasNextPage ? t({
-                en: 'Load more results or adjust the filters.',
-                zh: '加载更多结果，或调整筛选条件。',
-              }) : t({
-                en: 'Try a different search or switch back to all items.',
-                zh: '请尝试其他关键词，或切换回全部内容。',
-              })}
+              title={
+                libraryQuery.hasNextPage
+                  ? t({ en: 'No matches on the displayed pages', zh: '已显示的结果中没有匹配项' })
+                  : t({ en: 'No matching items', zh: '没有匹配的内容' })
+              }
+              description={
+                libraryQuery.hasNextPage
+                  ? t({
+                      en: 'Load more results or adjust the filters.',
+                      zh: '加载更多结果，或调整筛选条件。',
+                    })
+                  : t({
+                      en: 'Try a different search or switch back to all items.',
+                      zh: '请尝试其他关键词，或切换回全部内容。',
+                    })
+              }
               action={
-                <Button
-                  color="secondary" variant="outline" pill
-                  onClick={clearFilters}
-                >
+                <Button color="secondary" variant="outline" pill onClick={clearFilters}>
                   {t({ en: 'Clear filters', zh: '清除筛选' })}
                 </Button>
               }
             />
           ) : (
-            <table className={styles.entries} data-view={view} data-selecting={selected > 0 || undefined}
-              aria-label={t({ en: 'Library items', zh: '资料列表' })}>
+            <table
+              className={styles.entries}
+              data-view={view}
+              data-selecting={selected > 0 || undefined}
+              aria-label={t({ en: 'Library items', zh: '资料列表' })}
+            >
               <tbody>
                 {visibleEntries.map((entry) => {
                   const kind = categoryOf(entry);
                   const typeLabel = TYPE_FILTERS.find((item) => item.value === kind);
-                  const type = typeLabel && kind !== 'other' ? t(typeLabel) : entryTypeLabel(entry, t);
+                  const type =
+                    typeLabel && kind !== 'other' ? t(typeLabel) : entryTypeLabel(entry, t);
                   const date = recency(entry, t, libraryQuery.dataUpdatedAt);
-                  const detail = entry.source === 'file' ? formatBytes(entry.size) : entry.version ? `v${entry.version}` : '';
+                  const detail =
+                    entry.source === 'file'
+                      ? formatBytes(entry.size)
+                      : entry.version
+                        ? `v${entry.version}`
+                        : '';
                   const checked = selection.has(entry.key);
                   return (
                     <tr key={entry.key} data-selected={checked || undefined}>
                       <td>
                         <div className={styles.entry}>
                           <div className={styles.check}>
-                            <Checkbox size="sm" aria-label={t({ en: `Select ${entry.name}`, zh: `选择 ${entry.name}` })}
-                              checked={checked} onChange={() => toggleSelection(entry.key)} />
+                            <Checkbox
+                              size="sm"
+                              aria-label={t({
+                                en: `Select ${entry.name}`,
+                                zh: `选择 ${entry.name}`,
+                              })}
+                              checked={checked}
+                              onChange={() => toggleSelection(entry.key)}
+                            />
                           </div>
-                          <UnstyledButton className={styles.preview} onClick={() => openEntry(entry)}>
-                            <span className={styles.cover}><EntryIcon entry={entry} /></span>
+                          <UnstyledButton
+                            className={styles.preview}
+                            onClick={() => openEntry(entry)}
+                          >
+                            <span className={styles.cover}>
+                              <EntryIcon entry={entry} />
+                            </span>
                             <span className={styles.copy}>
-                              <span className={styles.name} title={entry.name}>{entry.name}</span>
-                              <span className={styles.subtitle} title={formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}>
+                              <span className={styles.name} title={entry.name}>
+                                {entry.name}
+                              </span>
+                              <span
+                                className={styles.subtitle}
+                                title={formatLibraryDate(entry.updatedAt || entry.uploadedAt, t)}
+                              >
                                 {[type, date].filter(Boolean).join(' · ')}
                                 {detail && <span className={styles.compactSize}> · {detail}</span>}
                               </span>
@@ -771,16 +1131,36 @@ export default function LibraryPage() {
                         </div>
                       </td>
                       <td className={styles.owner}>
-                        <span aria-hidden>{owner[0]}</span>{owner}
+                        <span aria-hidden>{owner[0]}</span>
+                        {owner}
                       </td>
                       <td className={styles.size}>{detail}</td>
                       <td className={styles.actions}>
-                        <EntryMenu entry={entry} t={t} onPreview={() => openEntry(entry)}
+                        <EntryMenu
+                          entry={entry}
+                          t={t}
+                          onPreview={() => openEntry(entry)}
                           onRename={() => openRename(entry)}
-                          onShare={entry.source === 'artifact' && !isStudioType(entry.kind) ? () => setShareTarget(entry) : undefined}
-                          onImportCopy={!isStudioPending && entry.source === 'file' && ['pptx', 'docx', 'md', 'markdown'].includes(fileExtension(entry.name))
-                            ? () => { createProject.reset(); importCopy.mutate(entry); } : undefined}
-                          onDelete={() => { deleteMutation.reset(); setDeleteTarget(entry); }} />
+                          onShare={
+                            entry.source === 'artifact' && !isStudioType(entry.kind)
+                              ? () => setShareTarget(entry)
+                              : undefined
+                          }
+                          onImportCopy={
+                            !isStudioPending &&
+                            entry.source === 'file' &&
+                            ['pptx', 'docx', 'md', 'markdown'].includes(fileExtension(entry.name))
+                              ? () => {
+                                  createProject.reset();
+                                  importCopy.mutate(entry);
+                                }
+                              : undefined
+                          }
+                          onDelete={() => {
+                            deleteMutation.reset();
+                            setDeleteTarget(entry);
+                          }}
+                        />
                       </td>
                     </tr>
                   );
@@ -788,8 +1168,14 @@ export default function LibraryPage() {
               </tbody>
             </table>
           )}
-          {libraryQuery.isFetchingNextPage && <FileRowsSkeleton view={view} count={2} append
-            label={t({ en: 'Loading more items', zh: '正在加载更多资料' })} />}
+          {libraryQuery.isFetchingNextPage && (
+            <FileRowsSkeleton
+              view={view}
+              count={2}
+              append
+              label={t({ en: 'Loading more items', zh: '正在加载更多资料' })}
+            />
+          )}
           {libraryQuery.isFetchNextPageError && (
             <Alert color="red" icon={<AlertIcon size={18} />} role="alert">
               {t({ en: 'Could not load more items.', zh: '无法加载更多内容。' })}
@@ -797,9 +1183,16 @@ export default function LibraryPage() {
           )}
           {!searching && libraryQuery.hasNextPage && (
             <Group justify="center" mt="md">
-              <Button color="secondary" variant="soft" pill disabled={libraryQuery.isFetching}
-                onClick={() => void libraryQuery.fetchNextPage()}>
-                {libraryQuery.isFetchNextPageError ? t({ en: 'Retry loading more', zh: '重试加载更多' }) : t({ en: 'Load more', zh: '加载更多' })}
+              <Button
+                color="secondary"
+                variant="soft"
+                pill
+                disabled={libraryQuery.isFetching}
+                onClick={() => void libraryQuery.fetchNextPage()}
+              >
+                {libraryQuery.isFetchNextPageError
+                  ? t({ en: 'Retry loading more', zh: '重试加载更多' })
+                  : t({ en: 'Load more', zh: '加载更多' })}
               </Button>
             </Group>
           )}
@@ -808,34 +1201,74 @@ export default function LibraryPage() {
 
       <Modal opened={browseOpen} onClose={() => setBrowseOpen(false)} centered title={browseLabel}>
         {structuredTemplates.map((template) => (
-          <UnstyledButton key={template.id} className={styles.templateOption} disabled={createProject.isPending}
-            onClick={() => startTemplate(template)}>
-            <FileTextIcon size={20} />{template.title}<small>{template.description}</small>
+          <UnstyledButton
+            key={template.id}
+            className={styles.templateOption}
+            disabled={createProject.isPending}
+            onClick={() => startTemplate(template)}
+          >
+            <FileTextIcon size={20} />
+            {template.title}
+            <small>{template.description}</small>
           </UnstyledButton>
         ))}
         {templates.map((template) => {
           const Icon = template.ext === 'md' ? FileTextIcon : FileSpreadsheetIcon;
           return (
-            <UnstyledButton key={template.title} className={styles.templateOption} onClick={() => editTemplate(template)}>
-              <Icon size={20} />{template.title}<small>{template.ext.toUpperCase()}</small>
+            <UnstyledButton
+              key={template.title}
+              className={styles.templateOption}
+              onClick={() => editTemplate(template)}
+            >
+              <Icon size={20} />
+              {template.title}
+              <small>{template.ext.toUpperCase()}</small>
             </UnstyledButton>
           );
         })}
       </Modal>
-      <Modal opened={Boolean(draft)} centered title={createLabel}
-        onClose={() => { if (!uploadMutation.isPending) { setDraft(null); uploadMutation.reset(); } }}>
+      <Modal
+        opened={Boolean(draft)}
+        centered
+        title={createLabel}
+        onClose={() => {
+          if (!uploadMutation.isPending) {
+            setDraft(null);
+            uploadMutation.reset();
+          }
+        }}
+      >
         {draft && (
           <form onSubmit={createFile}>
             <Stack gap="md">
-              <TextInput label={t({ en: 'File name', zh: '文件名' })} value={draft.title}
-                rightSection={`.${draft.ext}`} rightSectionWidth={56} maxLength={245} required data-autofocus
-                onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
-              <Textarea label={draft.ext === 'md' ? 'Markdown' : 'CSV'} autosize minRows={7} maxRows={14}
-                value={draft.body} required onChange={(event) => setDraft({ ...draft, body: event.currentTarget.value })} />
+              <TextInput
+                label={t({ en: 'File name', zh: '文件名' })}
+                value={draft.title}
+                rightSection={`.${draft.ext}`}
+                rightSectionWidth={56}
+                maxLength={245}
+                required
+                data-autofocus
+                onChange={(event) => setDraft({ ...draft, title: event.currentTarget.value })}
+              />
+              <Textarea
+                label={draft.ext === 'md' ? 'Markdown' : 'CSV'}
+                autosize
+                minRows={7}
+                maxRows={14}
+                value={draft.body}
+                required
+                onChange={(event) => setDraft({ ...draft, body: event.currentTarget.value })}
+              />
               {uploadError}
               <Group justify="flex-end">
-                <Button color="primary" type="submit" pill loading={uploadMutation.isPending}
-                  disabled={!draft.title.trim() || !draft.body.trim()}>
+                <Button
+                  color="primary"
+                  type="submit"
+                  pill
+                  loading={uploadMutation.isPending}
+                  disabled={!draft.title.trim() || !draft.body.trim()}
+                >
                   {t({ en: 'Save to library', zh: '保存到资料空间' })}
                 </Button>
               </Group>
@@ -914,7 +1347,9 @@ export default function LibraryPage() {
           ) : null}
           <Group justify="flex-end" gap="sm">
             <Button
-              color="secondary" variant="outline" pill
+              color="secondary"
+              variant="outline"
+              pill
               onClick={() => {
                 deleteMutation.reset();
                 setDeleteTarget(null);
@@ -959,7 +1394,9 @@ export default function LibraryPage() {
           ) : null}
           <Group justify="flex-end" gap="sm">
             <Button
-              color="secondary" variant="outline" pill
+              color="secondary"
+              variant="outline"
+              pill
               onClick={() => {
                 bulkDeleteMutation.reset();
                 setBulkDeleteOpen(false);

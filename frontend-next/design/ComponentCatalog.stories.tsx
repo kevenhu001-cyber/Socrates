@@ -6,7 +6,11 @@ import { IconButton } from '../app/ui/IconButton';
 import { ActionHint } from '../app/ui/ActionHint';
 import { MarkdownDownload, OutcomeHeading } from '../app/features/chat/Outcome';
 import { SearchIcon, CopyIcon, FileTextIcon } from '../app/ui/icons';
-import { DirectoryEmpty, DirectoryRowsSkeleton, DirectorySearch } from '../app/features/workspace/DirectoryFrame';
+import {
+  DirectoryEmpty,
+  DirectoryRowsSkeleton,
+  DirectorySearch,
+} from '../app/features/workspace/DirectoryFrame';
 import { Spinner } from '../app/ui/Spinner';
 import { EmptyState } from '../app/ui/EmptyState';
 
@@ -18,10 +22,18 @@ export const Actions: Story = {
   render: () => (
     <Group align="center">
       <Button color="primary">Continue</Button>
-      <Button color="secondary" variant="soft">Cancel</Button>
-      <Button color="primary" disabled>Unavailable</Button>
-      <IconButton aria-label="Copy"><CopyIcon /></IconButton>
-      <IconButton aria-label="Search" compact><SearchIcon /></IconButton>
+      <Button color="secondary" variant="soft">
+        Cancel
+      </Button>
+      <Button color="primary" disabled>
+        Unavailable
+      </Button>
+      <IconButton aria-label="Copy">
+        <CopyIcon />
+      </IconButton>
+      <IconButton aria-label="Search" compact>
+        <SearchIcon />
+      </IconButton>
     </Group>
   ),
 };
@@ -32,24 +44,37 @@ function DirectoryStatesExample() {
     <Stack>
       <DirectorySearch label="Search files" value={query} onChange={setQuery} />
       <DirectoryRowsSkeleton label="Loading files" />
-      <DirectoryEmpty icon={<SearchIcon />} title="No files found"
+      <DirectoryEmpty
+        icon={<SearchIcon />}
+        title="No files found"
         description="Try a different search or add a file."
-        action={<Button color="primary" onClick={() => setQuery('')}>Clear search</Button>} />
+        action={
+          <Button color="primary" onClick={() => setQuery('')}>
+            Clear search
+          </Button>
+        }
+      />
     </Stack>
   );
 }
 
 export const DirectoryStates: Story = { render: () => <DirectoryStatesExample /> };
 
-
 export const EmptyStates: Story = {
   render: () => (
     <Stack>
-      <EmptyState icon={<SearchIcon />} title="No matching files"
+      <EmptyState
+        icon={<SearchIcon />}
+        title="No matching files"
         description="Clear the search to see every file in your library."
-        action={<Button color="primary">Clear search</Button>} />
-      <EmptyState size="panel" icon={<SearchIcon />} title="No results"
-        description="Try another search term, or open the original page in a new tab." />
+        action={<Button color="primary">Clear search</Button>}
+      />
+      <EmptyState
+        size="panel"
+        icon={<SearchIcon />}
+        title="No results"
+        description="Try another search term, or open the original page in a new tab."
+      />
     </Stack>
   ),
 };
@@ -59,7 +84,10 @@ export const Loading: Story = {
     <Group align="center" gap="lg">
       <Spinner label="Loading your library" />
       <Spinner size="xs" label="Loading the page" />
-      <Group gap="xs"><Spinner size="xs" /><span>Deleting project…</span></Group>
+      <Group gap="xs">
+        <Spinner size="xs" />
+        <span>Deleting project…</span>
+      </Group>
     </Group>
   ),
 };
@@ -68,9 +96,13 @@ export const ActionHints: Story = {
   render: () => (
     <Group>
       <ActionHint label="Search conversations" side="bottom">
-        <IconButton aria-label="Search conversations"><SearchIcon /></IconButton>
+        <IconButton aria-label="Search conversations">
+          <SearchIcon />
+        </IconButton>
       </ActionHint>
-      <IconButton aria-label="Copy text" title="Copy text"><CopyIcon /></IconButton>
+      <IconButton aria-label="Copy text" title="Copy text">
+        <CopyIcon />
+      </IconButton>
     </Group>
   ),
 };
@@ -90,7 +122,9 @@ export const ActionMenu: Story = {
   render: () => (
     <Menu width="target">
       <Menu.Target>
-        <Button color="secondary" variant="soft">File actions</Button>
+        <Button color="secondary" variant="soft">
+          File actions
+        </Button>
       </Menu.Target>
       <Menu.Dropdown>
         <Menu.Item leftSection={<FileTextIcon />}>Open preview</Menu.Item>

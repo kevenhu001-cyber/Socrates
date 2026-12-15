@@ -1,5 +1,7 @@
 # 与 ChatGPT 对齐：Socrates UI 设计审计与改造
 
+> **历史文档：** 文中 `frontend/` 路径属于已删除的 legacy Vite 树，仅为当时的实现记录。当前生产前端契约见根目录 `DESIGN.md` 与 `frontend-next/AGENTS.md`。
+
 > 2026-11-24 · 分支 `ui/chatgpt-alignment`
 >
 > 目标不是把 Socrates 做成 ChatGPT 的复制品，而是把它借来的「聊天产品语法」补完整：一块画布、一条侧栏、一个主角输入框、一套克制的字与色。产品自己的品牌、模式切换、资料库与工具链全部保留。
