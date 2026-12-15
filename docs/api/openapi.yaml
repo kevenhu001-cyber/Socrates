@@ -2194,6 +2194,64 @@ paths:
                   truncated: { type: boolean }
                   meta: { type: object, additionalProperties: true }
         '415': { $ref: '#/components/responses/BadRequest' }
+    put:
+      tags: [files]
+      operationId: replaceFileContent
+      summary: Replace the contents of a file owned by the signed-in user
+      description: Keeps the file ID and optionally renames it in the same save.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: Up to 25 MiB }
+                name: { type: string, description: Optional new filename }
+      responses:
+        '200':
+          description: Updated metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileRef' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: File too large or storage quota exceeded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: Upload rate limit exceeded
+
+  /api/fonts/proxy:
+    get:
+      tags: [files]
+      operationId: getOfficeFont
+      summary: Serve an Office editor font from the supported font catalog
+      parameters:
+        - in: query
+          name: url
+          required: true
+          description: HTTPS Google Fonts catalog URL on jsDelivr for a TTF or OTF file.
+          schema: { type: string, format: uri }
+      responses:
+        '200':
+          description: Font bytes
+          content:
+            font/ttf:
+              schema: { type: string, format: binary }
+            font/otf:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502':
+          description: Font download failed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/favicons:
     get:
@@ -2245,6 +2303,37 @@ paths:
   # ========================================================================
   # P4.1 — Artifacts
   # ========================================================================
+  /api/studio/resolve/{documentId}:
+    get:
+      tags: [artifacts]
+      operationId: resolveStudioDocument
+      summary: Resolve an artifact or uploaded file owned by the signed-in user
+      description: If the ID matches both, the artifact is returned.
+      parameters:
+        - in: path
+          name: documentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The matching artifact or file metadata
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [kind, artifact]
+                    properties:
+                      kind: { const: artifact }
+                      artifact: { $ref: '#/components/schemas/Artifact' }
+                  - type: object
+                    required: [kind, file]
+                    properties:
+                      kind: { const: file }
+                      file: { $ref: '#/components/schemas/FileRef' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /api/artifacts:
     parameters:
       - $ref: '#/components/parameters/SessionIdOptional'
