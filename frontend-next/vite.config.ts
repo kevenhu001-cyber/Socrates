@@ -108,8 +108,22 @@ function pdfRuntimeAssets(): Plugin {
   };
 }
 
+/* The pinned SDK publishes these as ordinary ESM modules. The icon
+ * barrel only re-exports SVG functions, and CopyButton does its work
+ * when rendered. Unused re-exports must not preload the icon catalogue
+ * through Button on the prerendered shell. */
+function treeShakeSdkIcons(): Plugin {
+  const sdkPureModule = /\/node_modules\/@openai\/apps-sdk-ui\/dist\/es\/components\/(?:Icon\/(?:index|svg\/[^/]+)|Button\/CopyButton)\.js$/;
+  return {
+    name: 'socrates-sdk-icon-tree-shaking',
+    transform(code, id) {
+      if (sdkPureModule.test(id)) return { code, moduleSideEffects: false };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), brandAssets(), pdfRuntimeAssets()],
+  plugins: [localApiStub(), tailwindcss(), reactRouter(), trimMaplibreCss(), treeShakeSdkIcons(), brandAssets(), pdfRuntimeAssets()],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     // The pure OpenUI function catalog is shared with the legacy client.
