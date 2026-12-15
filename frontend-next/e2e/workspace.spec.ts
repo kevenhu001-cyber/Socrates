@@ -4977,8 +4977,13 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   const source = JSON.stringify({
     nodes: [{ type: 'visualization', template: 'svg_illustration', payload: { source: svg } }],
   });
+  const liveAnswer = page.locator('[data-author="assistant"]').last();
+  const pendingFigure = liveAnswer.locator('[role="status"][aria-busy="true"]');
+  await send('{"nodes":[');
+  await expect(liveAnswer.getByText('Interactive component', { exact: true })).toBeVisible();
+  await expect(pendingFigure).toHaveCount(0);
   await send('{"nodes":[{"type":"learning"');
-  await expect(page.locator('[role="status"][aria-busy=true]').first()).toBeVisible();
+  await expect(pendingFigure).toBeVisible();
   await send(source.slice(0, source.indexOf('<use')));
   const live = page.frameLocator('iframe[title="Diagram"],iframe[title="示意图"]');
   await expect(live.locator('g path')).toHaveCount(1);

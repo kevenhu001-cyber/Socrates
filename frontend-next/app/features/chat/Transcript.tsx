@@ -1341,7 +1341,14 @@ function ToolRow({
   } else if (site) resultView = <SiteResult site={site} />;
   else if (streamingSurface && running && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
-  } else if (running && visualTool && typeof input?.drawing === 'string') {
+  } else if (
+    running &&
+    visualTool &&
+    typeof input?.drawing === 'string' &&
+    (input.drawing || input.exercise === true)
+  ) {
+    // A tool-call prefix alone does not tell us the shape of the result.
+    // Let the activity row carry that wait; reserve space for typed output.
     const pending = <PendingFigure exercise={input.exercise === true} />;
     resultView = input.drawing ? (
       <Suspense fallback={pending}>
