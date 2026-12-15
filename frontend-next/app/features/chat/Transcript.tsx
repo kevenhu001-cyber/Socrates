@@ -699,7 +699,7 @@ function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][
   return <ActivityRow id={toolActivityId(run[0]!.toolCallId)} state={state} title={title}
     status={state === 'error' ? toolCaption('error', t) : state === 'stopped' ? toolCaption('stopped', t)
       : !pending ? elapsedLabel(searchDuration(items.map((item) => item.timing)), t) : undefined}
-    icon={<ToolSummaryIcon isError={errored} running={pending} Glyph={Glyph} anim={anim} />}
+    icon={<ToolSummaryIcon isError={errored} running={pending} markUrl={toolMark(head.part.toolName)} Glyph={Glyph} anim={anim} />}
     detail={<Trace>{items.map((item) => {
       const { Glyph: StepGlyph, anim: stepAnim } = glyphForTool(
         item.part.toolName, item.part.toolName === 'web_fetch', false);
@@ -712,7 +712,7 @@ function ToolRunGroup({ run }: Readonly<{ run: Extract<ThreadMessage['content'][
       return <div key={item.part.toolCallId} className={styles.searchStep}>
         <TraceLine status={item.state === 'running' ? 'running' : item.state === 'error' ? 'error' : undefined}>
           <TraceIcon><ToolSummaryIcon isError={item.state === 'error'} running={item.state === 'running'}
-            Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
+            markUrl={toolMark(item.part.toolName)} Glyph={StepGlyph} anim={stepAnim} /></TraceIcon>
           <TraceTitle>{item.state === 'running' ? <ShimmerText as="span">{label}</ShimmerText> : label}</TraceTitle>
         </TraceLine>
         {sources.length > 0 && <SourceList sources={sources} showTitles activity />}
@@ -1373,7 +1373,7 @@ function AssistantParts() {
   const urgentRow = rows.filter((row) => row.urgent).at(-1);
   const persistent = summarized && urgentRow ? urgentRow.id : undefined;
   const latest = focusWithin && rows.some(({ id }) => id === focusWithin) ? focusWithin :
-    summarized ? persistent : !running || candidateUrgent ? candidateId :
+    summarized ? persistent : running || candidateUrgent ? candidateId :
       rows.some(({ id }) => id === settledLatest) ? settledLatest : undefined;
   const history = rows.length - (summarized ? (persistent ? 1 : 0) : 1);
   const historyLabel = summarized
