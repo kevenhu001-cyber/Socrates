@@ -3945,6 +3945,21 @@
   }
 }
 
+/* Hidden file inputs that still fire: display:none inputs never emit change
+   on some Android WebViews (X5/OEM browsers), which drops a picked file with
+   no feedback. Render the element at 1px offscreen instead. */
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  pointer-events: none;
+}
+
 /* Keep text and icons at their natural size as the composer changes rows. */
 :global(html[data-chat-motion]) .homeGreeting { view-transition-name: chat-greeting; }
 :global(html[data-chat-motion]) .footer[data-empty] {

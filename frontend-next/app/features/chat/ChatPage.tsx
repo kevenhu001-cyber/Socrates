@@ -14,6 +14,7 @@ import { api } from '../../lib/api';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage } from '../../lib/language';
 import { Skeleton } from '../../ui/Skeleton';
+import { toast } from '../../ui/toast';
 import { shouldReduceMotion, useMotionSuppressed } from '../../lib/motionPreference';
 import { motion } from '../../lib/theme';
 import { HistoryReveal, HistorySkeleton } from './HistoryReveal';
@@ -1217,6 +1218,13 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
   const addImages = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = '';
+    if (!selected.length) {
+      /* The picker's change fired empty — observed on OEM browsers that
+         resolve a chosen file asynchronously and never deliver it. Say so
+         instead of failing silently. */
+      toast({ tone: 'error', message: t({ en: 'No file came through — try again', zh: '没有接收到文件，请重试' }) });
+      return;
+    }
     void Promise.allSettled(selected.map((file) => aui.composer.addAttachment(file)));
   };
   /* The persistent input beats ComposerPrimitive.AddAttachment's ephemeral
@@ -1248,9 +1256,9 @@ function AttachmentMenu({ addLibraryFile, userId, examContext, incognito, showIn
     </Menu.Item>;
   };
   return <>
-    <input type="file" ref={images} hidden accept="image/*" multiple onChange={(event) => void addImages(event)} />
-    <input type="file" ref={camera} hidden accept="image/*" capture="environment" onChange={(event) => void addImages(event)} />
-    <input type="file" ref={files} hidden multiple onChange={(event) => void addImages(event)} />
+    <input type="file" ref={images} className={styles.fileInput} accept="image/*" multiple onChange={(event) => void addImages(event)} />
+    <input type="file" ref={camera} className={styles.fileInput} accept="image/*" capture="environment" onChange={(event) => void addImages(event)} />
+    <input type="file" ref={files} className={styles.fileInput} multiple onChange={(event) => void addImages(event)} />
     <Menu position={openBelow ? 'bottom-start' : 'top-start'} floatingStrategy={mobile ? 'fixed' : 'absolute'}
       alignItemsLabels="none" opened={toolsOpen} onChange={setToolsOpen}
       offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -8 }}
