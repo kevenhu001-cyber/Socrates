@@ -150,7 +150,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
         loadingLabel={t({ en: 'Loading plan and usage', zh: '正在加载方案与用量' })}
       >
         {usage.data ? (
-          <Stack gap="md">
+          <Stack gap="md" className={styles.usageGroup} data-slot="settings-usage-group">
             <Group justify="space-between" align="flex-start">
               <div>
                 <Text fw={600}>{usage.data.plan.name}</Text>
@@ -281,7 +281,7 @@ export function AccountSettingsSection() {
           </span>
         }
       >
-        <div className={styles.preferenceGroup}>
+        <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           {isGuest ? (
             <PreferenceRow
               title={t({ en: 'Display name', zh: '显示名称' })}

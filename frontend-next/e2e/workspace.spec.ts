@@ -503,8 +503,11 @@ test('scheduled task starters begin an AI scheduling conversation', async ({ pag
   });
   await page.goto('/scheduled');
   await expect(page.getByRole('heading', { name: 'Scheduled tasks' })).toBeVisible();
+  const starter = page.getByRole('button', { name: /Daily briefing/ });
+  await expect(starter).toBeVisible();
+  expect((await starter.boundingBox())?.y).toBeLessThan(360);
   try {
-    await page.getByText('Daily briefing', { exact: true }).click();
+    await starter.click();
     await expect(page).toHaveURL('/');
     await expect.poll(wasSent).toBe(true);
     const prompt = request()?.messages.at(-1)?.content ?? '';
@@ -547,6 +550,118 @@ test('directory skeletons use a smooth shimmer while loading', async ({ page }) 
   expect(shimmer.image).toContain('linear-gradient');
   releaseFiles();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('library first use keeps direct upload visible across phone and desktop', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto('/library');
+    const upload = page.getByRole('button', { name: 'Upload files' });
+    await expect(upload).toBeVisible();
+    const card = page.locator('[data-slot="library-first-use-card"]');
+    if (width === 390) {
+      await expect(card).toBeVisible();
+      const box = await card.boundingBox();
+      expect(box!.height / box!.width).toBeCloseTo(5 / 7, 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`library-first-use-${width}.png`), animations: 'disabled' });
+  }
+  const upload = page.getByRole('button', { name: 'Upload files' });
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
+  expect(chooser.isMultiple()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('learning diagnosis topic control stays usable across narrow and desktop widths', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/mistakes**', (route) => route.fulfill({ json: { items: [], total: 0 } }));
+  await page.route('**/api/knowledge-boundary**', (route) => route.fulfill({
+    json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+  }));
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await page.goto('/learning/knowledge');
+    const input = page.getByLabel('Topic');
+    const start = page.getByRole('button', { name: 'Start diagnosis' });
+    await expect(input).toBeVisible();
+    await expect(start).toBeVisible();
+    await input.fill('Limits');
+    await expect(start).toBeEnabled();
+    const startStyles = await start.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { backgroundColor: styles.backgroundColor, color: styles.color };
+    });
+    expect(startStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(startStyles.color).not.toBe(startStyles.backgroundColor);
+    const inputBox = await input.boundingBox();
+    const startBox = await start.boundingBox();
+    expect(inputBox!.width).toBeGreaterThan(width === 1440 ? 500 : 200);
+    if (width === 320) expect(startBox!.y).toBeGreaterThan(inputBox!.y + inputBox!.height - 1);
+    if (width === 1440) expect(startBox!.y).toBe(inputBox!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`learning-diagnosis-${width}.png`), animations: 'disabled' });
+  }
+  expect(errors).toEqual([]);
+});
+
+test('mobile settings detail groups preferences into continuous cards', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/settings/general');
+  const group = page.locator('[data-settings-section="general"] [data-slot="settings-preference-group"]').first();
+  await expect(group).toBeVisible();
+  const groupStyles = await group.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return {
+      backgroundColor: styles.backgroundColor,
+      borderTopWidth: styles.borderTopWidth,
+      radius: Number.parseFloat(styles.borderTopLeftRadius),
+    };
+  });
+  expect(groupStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(groupStyles.borderTopWidth).toBe('0px');
+  expect(groupStyles.radius).toBeGreaterThanOrEqual(12);
+  const rows = group.locator(':scope > div');
+  await expect(rows).toHaveCount(2);
+  const groupBox = await group.boundingBox();
+  const rowBox = await rows.first().boundingBox();
+  expect(rowBox!.width).toBe(groupBox!.width);
+  const separator = await rows.nth(1).evaluate((element) => {
+    const rowStyles = getComputedStyle(element);
+    const lineStyles = getComputedStyle(element, '::before');
+    return {
+      rowBorderTopWidth: rowStyles.borderTopWidth,
+      lineBorderTopWidth: lineStyles.borderTopWidth,
+      lineLeft: Number.parseFloat(lineStyles.left),
+      lineRight: Number.parseFloat(lineStyles.right),
+    };
+  });
+  expect(separator.rowBorderTopWidth).toBe('0px');
+  expect(separator.lineBorderTopWidth).toBe('1px');
+  expect(separator.lineLeft).toBeGreaterThan(0);
+  expect(separator.lineRight).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('settings-general-mobile-grouped.png'), animations: 'disabled' });
+
+  await page.route('**/api/v2/account/usage', (route) => route.fulfill({ json: {
+    user: { cancelAtPeriodEnd: false, subscriptionEnd: null },
+    plan: { name: 'Pro', price: 0 },
+    usage: { sessionCount: 2, providerCount: 0, graphNodes: 0, beagleUsed: 0, beagleLimit: 0 },
+  } }));
+  await page.goto('/settings/account');
+  const usage = page.locator('[data-slot="settings-usage-group"]');
+  await expect(usage).toBeVisible();
+  const usageStyles = await usage.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return { backgroundColor: styles.backgroundColor, radius: Number.parseFloat(styles.borderTopLeftRadius) };
+  });
+  expect(usageStyles.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+  expect(usageStyles.radius).toBeGreaterThanOrEqual(12);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('settings-account-mobile-grouped.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 
@@ -1618,7 +1733,8 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await search.click();
   await expect(answer.getByRole('link', { name: /MDN/ })).toBeVisible();
   await expect(answer.getByRole('button', { name: /Search sources/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Voice input' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -2314,7 +2430,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   await expect(page.locator('[data-composer-root]')).toHaveCSS(
     'background-color',
@@ -2324,9 +2440,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  const voice = page.getByRole('button', { name: 'Voice input' });
-  await expect(voice).toBeVisible();
-  for (const control of [tools, page.getByRole('button', { name: 'Dictate' })]) {
+  const dictate = page.getByRole('button', { name: 'Dictate' });
+  await expect(dictate).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+  for (const control of [tools, dictate]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -2336,7 +2454,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
-  await expect(voice).toBeVisible();
+  await expect(dictate).toBeVisible();
   await input.fill('Hello');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await input.clear();
@@ -2356,7 +2474,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
-  await expect(menu.getByText('Build a sourced report')).toBeVisible();
+  await expect(menu.getByText('AI clarifies only what matters, then starts')).toBeVisible();
   await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
@@ -2412,7 +2530,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .getByRole('link', { name: 'More', exact: true })
     .click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Scheduled', exact: true }).click();
+  await page.getByRole('link', { name: 'Scheduled tasks', exact: true }).click();
   await expect(page).toHaveURL('/scheduled');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const overflows = await page.evaluate(
@@ -2426,7 +2544,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  for (const name of ['Tools and attachments', 'Voice input']) {
+  for (const name of ['Tools and attachments', 'Dictate']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -5245,6 +5363,7 @@ test('voice strip separates cancel, draft transcription and send', async ({ page
   await page.setViewportSize({ width: 784, height: 781 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   const chat = await fixture(page);
+  await seedMediumEffort(page);
   let uploads = 0;
   await page.route('**/api/v2/stt', (route) => {
     if (route.request().method() === 'POST') uploads++;

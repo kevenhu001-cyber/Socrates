@@ -34,7 +34,6 @@ import {
   FilePresentationIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
-  LibraryIcon,
   ListIcon,
   ListFilterIcon,
   MoreAppsIcon,
@@ -224,6 +223,40 @@ function TemplateShelf({
           {t({ en: 'Browse all templates', zh: '浏览所有模板' })}
         </button>
       </div>
+    </section>
+  );
+}
+
+function LibraryFirstUse({ t, pending, onFiles }: {
+  t: Translate;
+  pending: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <section className={styles.firstUse} aria-labelledby="library-first-use-title">
+      <p className={styles.firstUseLabel}>{t({ en: 'Start with an upload', zh: '从上传开始' })}</p>
+      <div className={styles.firstUseCard} data-slot="library-first-use-card">
+        <div className={styles.firstUseSheet}>
+          <span className={styles.firstUseGlyph} aria-hidden="true"><UploadIcon size={22} /></span>
+          <span className={styles.firstUseDoc} aria-hidden="true">
+            <FileTextIcon size={20} />
+            <span className={styles.firstUseDocCopy}><i /><i /></span>
+          </span>
+          <FileButton multiple onChange={onFiles}>
+            {(props) => (
+              <Button {...props} className={styles.firstUseUpload} color="primary" pill size="lg" loading={pending}>
+                {t({ en: 'Upload files', zh: '上传文件' })}
+              </Button>
+            )}
+          </FileButton>
+        </div>
+      </div>
+      <h2 id="library-first-use-title" className={styles.firstUseTitle}>
+        {t({ en: 'Your library is ready', zh: '你的资料空间已就绪' })}
+      </h2>
+      <p className={styles.firstUseDesc}>
+        {t({ en: 'Upload files, or add attachments in a conversation.', zh: '上传文件，或在对话中添加附件。' })}
+      </p>
     </section>
   );
 }
@@ -602,6 +635,10 @@ export default function LibraryPage() {
     setQuery('');
     setTab('all');
     setDateFilter('any');
+  }
+
+  function handleFiles(files: File[]) {
+    if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
   }
 
   function editTemplate(template: Template) {
@@ -1008,14 +1045,7 @@ export default function LibraryPage() {
               </Stack>
             </Alert>
           ) : !keyword && entries.length === 0 ? (
-            <DirectoryEmpty
-              icon={<LibraryIcon size={24} />}
-              title={t({ en: 'Your library is empty', zh: '资料空间还是空的' })}
-              description={t({
-                en: 'Upload a document, image, or dataset. Files and generated artifacts will appear here.',
-                zh: '上传文档、图片或数据集。文件和生成的产物都会显示在这里。',
-              })}
-            />
+            <LibraryFirstUse t={t} pending={uploadMutation.isPending && !draft} onFiles={handleFiles} />
           ) : visibleEntries.length === 0 ? (
             <DirectoryEmpty
               icon={<SearchIcon size={24} />}

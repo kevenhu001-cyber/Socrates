@@ -44,7 +44,7 @@ export function inspectCss(path, source, result = {}) {
     // CSS url(#fragment) is not a color; strings and comments are not declarations.
     const withoutUrls = value.replace(/url\([^)]*\)/gi, '');
     const detail = prop + ': ' + value;
-    if (color.test(withoutUrls)) add(result, 'literal-color', path, detail);
+    if (color.test(withoutUrls) && prop !== 'mask-image' && prop !== '-webkit-mask-image') add(result, 'literal-color', path, detail);
     if (prop === 'font-size' && bareFontSize.test(withoutUrls))
       add(result, 'literal-font-size', path, detail);
     if (prop === 'font-weight' && bareFontWeight.test(withoutUrls))

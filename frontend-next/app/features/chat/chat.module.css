@@ -2143,7 +2143,7 @@
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) svg {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) svg {
     width: 19px;
     height: 19px;
   }

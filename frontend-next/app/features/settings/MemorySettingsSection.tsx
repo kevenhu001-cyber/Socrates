@@ -8,10 +8,10 @@ import {
   Modal,
   Stack,
   Text,
-  Textarea,
-  TextInput,
 } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
@@ -94,25 +94,27 @@ export function MemorySettingsSection() {
       }
     >
       <Stack gap="md">
-        <Stack gap="xs">
-          <TextInput
-            label={t({ en: 'Label (optional)', zh: '标签（可选）' })}
-            placeholder={t({ en: 'Example: Study habits', zh: '例如：学习习惯' })}
-            value={label}
-            maxLength={80}
-            onChange={(event) => setLabel(event.currentTarget.value)}
-          />
-          <Textarea
-            label={t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}
-            placeholder={t({
-              en: 'Example: I prefer examples before definitions.',
-              zh: '例如：我喜欢先看例题，再看定义。',
-            })}
-            value={value}
-            minRows={2}
-            maxRows={5}
-            onChange={(event) => setValue(event.currentTarget.value)}
-          />
+        <Stack gap="md">
+          <div className={styles.field}>
+            <label htmlFor="memory-label">{t({ en: 'Label (optional)', zh: '标签（可选）' })}</label>
+            <Input id="memory-label" variant="soft"
+              placeholder={t({ en: 'Example: Study habits', zh: '例如：学习习惯' })}
+              value={label}
+              maxLength={80}
+              onChange={(event) => setLabel(event.currentTarget.value)}
+            />
+          </div>
+          <div className={styles.field}>
+            <label htmlFor="memory-value">{t({ en: 'What should Socrates remember?', zh: '希望 Socrates 记住什么？' })}</label>
+            <Textarea id="memory-value" variant="soft" rows={2} autoResize maxRows={5}
+              placeholder={t({
+                en: 'Example: I prefer examples before definitions.',
+                zh: '例如：我喜欢先看例题，再看定义。',
+              })}
+              value={value}
+              onChange={(event) => setValue(event.currentTarget.value)}
+            />
+          </div>
           <Group justify="flex-end">
             <Button loading={addMemory.isPending} disabled={!value.trim()} onClick={submit}>
               {t({ en: 'Add memory', zh: '添加记忆' })}
