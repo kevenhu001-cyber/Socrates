@@ -21,6 +21,7 @@ import {
   sessionScratchPath,
 } from './config.js';
 import { getPool, type PyodidePool } from './pool.js';
+import { stageSessionUploads } from './sessionUploads.js';
 import { runOnWorker, type WorkerResult } from './workerRun.js';
 import type { ProgressListener } from './progress.js';
 
@@ -246,6 +247,19 @@ function exitCodeFor(status: string): number {
   let result: WorkerResult;
   try {
     await fs.mkdir(sessionScratchDir, { recursive: true });
+    /* Stage the conversation's attached files as copies under
+       scratchDir/uploads; the worker mounts that dir read-visible at
+       /uploads so model code can open uploads with ordinary file I/O.
+       Session scratch only — an ephemeral execution scratch has no
+       session to pull attachments from. Best-effort: staging failure
+       must not block the run. */
+    if (validatedSessionId) {
+      await stageSessionUploads(userId, validatedSessionId, sessionScratchDir).catch((err) => {
+        console.warn(
+          `[pyodide] staging session uploads failed: ${(err && (err as Error).message) || err}`,
+        );
+      });
+    }
     // The worker prints the scratch header separately. Preserve source bytes
     // so future imports and traceback line numbers keep their Python meaning.
     result = await runOnWorker(

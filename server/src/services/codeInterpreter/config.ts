@@ -49,6 +49,11 @@ export function sessionScratchPath(userId: string, sessionId: string) {
   return resolveInsideRoot(SCRATCH_DIR, path.join(userId, sessionId));
 }
 
+/* Staged conversation attachments live in <sessionScratch>/uploads and are
+   mounted in Pyodide at /uploads — kept here (not in sessionUploads.ts) so
+   the worker can import it without dragging in the DB layer. */
+export const UPLOADS_DIR_NAME = 'uploads';
+
 export function executionScratchPath(userId: string, executionId: string) {
   return resolveInsideRoot(SCRATCH_DIR, path.join(userId, 'executions', executionId));
 }

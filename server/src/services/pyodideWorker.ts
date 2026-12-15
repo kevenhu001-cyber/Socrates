@@ -26,7 +26,7 @@ import { loadPyodide, type PyodideInterface } from 'pyodide';
 import type { TypedArray } from 'pyodide/ffi';
 import { sanitizeLogValue } from '../lib/logRedaction.js';
 import { ensureCjkFontCached } from './codeInterpreter/cjkFontCache.js';
-import { PYODIDE_PACKAGE_CACHE_DIR } from './codeInterpreter/config.js';
+import { PYODIDE_PACKAGE_CACHE_DIR, UPLOADS_DIR_NAME } from './codeInterpreter/config.js';
 
 let pyodide: PyodideInterface | null = null;
 let bootError: Error | null = null;
@@ -465,6 +465,25 @@ def _socrates_make_flush(orig_flush):
     /* empty-catch: intentional — nothing mounted yet on a fresh runtime */
   }
   pyodide.FS.mount(pyodide.FS.filesystems.NODEFS, { root: artifactsDir }, '/artifacts');
+
+  /* Conversation attachments staged by stageSessionUploads into
+     scratchDir/uploads are mounted read-visible at /uploads so model
+     code can open them with ordinary file I/O. They are COPIES —
+     writes land in scratch, never touch the stored upload. */
+  const uploadsDir = path.join(scratchDir, UPLOADS_DIR_NAME);
+  await fs.mkdir(uploadsDir, { recursive: true }).catch(() => {});
+  try {
+    pyodide.FS.mkdirTree('/uploads');
+  } catch (err) {
+    /* empty-catch: intentional — the MEMFS mount point already exists */
+  }
+  try {
+    pyodide.FS.unmount('/uploads');
+  } catch (err) {
+    /* empty-catch: intentional — nothing mounted yet on a fresh runtime */
+  }
+  pyodide.FS.mount(pyodide.FS.filesystems.NODEFS, { root: uploadsDir }, '/uploads');
+
   pyodide.runPython(`import os; os.chdir('/artifacts')`);
 
   /* print the current contents of the
@@ -512,6 +531,40 @@ def _socrates_make_flush(orig_flush):
     }
   } catch (_) {
     /* empty-catch: intentional — the scratch listing is diagnostic; a print failure must not fail the run */
+  }
+
+  /* List staged attachments so the model knows they are at /uploads —
+     without the print it has to guess the mount exists. Skip the
+     manifest bookkeeping file. */
+  try {
+    const uploadNames = (await fs.readdir(uploadsDir).catch(() => [])).filter(
+      (n) => !n.startsWith('.'),
+    );
+    if (uploadNames.length > 0) {
+      const stats = await Promise.all(
+        uploadNames.map(async (n) => {
+          try {
+            const s = await fs.stat(path.join(uploadsDir, n));
+            return { name: n, size: s.size, isFile: s.isFile() };
+          } catch (_) {
+            /* empty-catch: intentional — a file that vanished between readdir and stat is listed as a zero-byte entry */
+            return { name: n, size: 0, isFile: true };
+          }
+        }),
+      );
+      const fileEntries = stats.filter((e) => e.isFile);
+      const shown = fileEntries.slice(0, 20);
+      const more =
+        fileEntries.length > 20 ? String.raw`\n  …(+${fileEntries.length - 20} more)` : '';
+      const lines = shown
+        .map((f) => `  ${f.name}  (${formatFileSize(f.size)})`)
+        .join(String.raw`\n`);
+      pyodide.runPython(
+        String.raw`print("[uploads] ${fileEntries.length} attached file${fileEntries.length === 1 ? '' : 's'} from this conversation at /uploads (copies — do not save outputs here):\n${lines}${more}", flush=True)`,
+      );
+    }
+  } catch (_) {
+    /* empty-catch: intentional — the uploads listing is diagnostic; a print failure must not fail the run */
   }
 
   /* scan the user's imports and install

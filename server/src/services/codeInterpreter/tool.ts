@@ -49,6 +49,7 @@ export const CODE_INTERPRETER_TOOL = {
       '- No subprocess, no network fetch from Python, no host filesystem access.\n\n' +
       '## Filesystem\n' +
       '- cwd is `/artifacts`, mapped to a session-scoped scratch dir that persists across every code call in this conversation.\n' +
+      '- **Files the user attached to this conversation are staged at `/uploads/`** (e.g. `pd.read_csv("/uploads/data.csv")`, `open("/uploads/report.pdf", "rb")`). They are copies — read them freely, but never save outputs there; save to cwd instead. Each run prints a `[uploads]` header listing them when any are present.\n' +
       '- Each run prints a `[scratch] cwd=/artifacts, files (sorted by mtime desc):` header listing current files with size + age. READ THE HEADER before guessing any path. If the header shows no matching file, write the file yourself in the same run — do not assume it exists.\n' +
       '- Files persist; the directory is only reaped on session delete or a 14-day TTL sweep.\n\n' +
       '## State across calls\n' +

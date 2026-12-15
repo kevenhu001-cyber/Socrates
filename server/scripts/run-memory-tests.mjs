@@ -38,6 +38,7 @@ const suites = [
   'scheduledTaskRoutes.test.js',
   'sessionMessageRoutes.test.js',
   'sessionSaveOwnership.test.js',
+  'sessionUploads.test.js',
   'sessionPromptProxyRoutes.test.mjs',
   'sessionPromptSnapshotDb.test.mjs',
   'suggestions.test.js',

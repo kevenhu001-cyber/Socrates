@@ -86,6 +86,7 @@ export const executeReadAttachment: ToolExecutor = async (
       returnedChars: page.returnedChars,
       totalChars: page.totalChars,
       hasMore: page.hasMore,
+      ...(page.search ? { searchQuery: page.search.query, searchHits: page.search.hitCount } : {}),
       retryable: false,
       userMessage: `已读取附件 ${page.name}`,
     });

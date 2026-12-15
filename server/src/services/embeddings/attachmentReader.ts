@@ -34,6 +34,7 @@ import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
+import { buildRagIndex, chunkText, searchRagIndex, type RagChunk } from './rag.js';
 
 /* ─── Tool definition (sent to upstream on every chat turn) ─── */
 
@@ -50,7 +51,8 @@ export const READ_ATTACHMENT_TOOL = {
       '## When to call\n' +
       "- The user asks about an attached file's contents: summarize, analyze, quote, extract data, answer questions, review code.\n" +
       '- Always read an attachment before answering questions about it — do not guess its contents from the filename.\n' +
-      '- For long documents, page through with `offset` until `hasMore` is false.\n\n' +
+      '- For long documents, page through with `offset` until `hasMore` is false.\n' +
+      '- To locate content inside a long document, pass a short `question` first — the tool returns the most relevant passages with their char offsets, then read around a hit with `offset`.\n\n' +
       '## When NOT to call\n' +
       "- The file's content was already returned by an earlier call in this turn — reuse it.\n" +
       '- The user mentions a file by name but no `[Attached file: …]` pointer with a fileId exists — there is nothing to read.\n\n' +
@@ -60,7 +62,11 @@ export const READ_ATTACHMENT_TOOL = {
       'Default limit is 8000, maximum 30000.\n\n' +
       '## Images\n' +
       'For image attachments the tool returns a vision-model description instead of text. Pass a short ' +
-      '`question` to focus the description (e.g. "what text appears in the screenshot?").',
+      '`question` to focus the description (e.g. "what text appears in the screenshot?").\n\n' +
+      '## Search\n' +
+      'For text-extractable files (documents, code, data) `question` runs a relevance search over the ' +
+      'full extraction and returns the best-matching passages, each labelled with its char offset in ' +
+      'the document. Read the surrounding context of a hit by calling again with `offset` (no `question`).',
     parameters: {
       type: 'object',
       properties: {
@@ -87,7 +93,9 @@ export const READ_ATTACHMENT_TOOL = {
           type: 'string',
           maxLength: 500,
           description:
-            'Optional question that focuses an image description (ignored for text-extractable files).',
+            'Two uses: focuses the vision description for image attachments; for text-extractable ' +
+            'files it runs a relevance search over the full extraction and returns matching passages ' +
+            'with char offsets to read around.',
         },
       },
       required: ['fileId'],
@@ -261,6 +269,21 @@ export class AttachmentReadError extends Error {
 
 type FileRow = typeof files.$inferSelect;
 
+export interface AttachmentSearchHit {
+  /** Char range of the matching chunk inside the extracted text. */
+  start: number;
+  end: number;
+  score: number;
+  excerpt: string;
+}
+
+export interface AttachmentSearch {
+  query: string;
+  /** Matching passages found before the char budget clipped the list. */
+  hitCount: number;
+  hits: AttachmentSearchHit[];
+}
+
 export interface AttachmentPage {
   fileId: string;
   name: string;
@@ -276,6 +299,8 @@ export interface AttachmentPage {
   meta: Record<string, unknown>;
   text: string;
   note?: string;
+  /** Present when the call carried a `question` over a text-extractable file. */
+  search?: AttachmentSearch;
 }
 
 interface Extracted {
@@ -317,6 +342,53 @@ export function isTextReadable(mime: string, name: string, kind?: string | null)
 }
 
 const EXTRACT_CACHE = new Map<string, Extracted>();
+
+/* ── Question-driven search over an extracted document ──
+   Chunks are indexed lazily and cached on the Extracted object itself so the
+   index can never go stale against a different text, and it GCs with the
+   LRU entry. Pure BM25 — no network, deterministic for tests. */
+const SEARCH_CHUNK_MAX_CHARS = 1400;
+const SEARCH_HIT_MAX = 8;
+/* Inside one document, query terms often appear in many chunks, which pins
+   document frequency high and drives every IDF toward zero — a 0.5 floor
+   would return nothing even when half the file mentions the topic. Score
+   zero only happens when no term matches at all, so ranking does the
+   filtering and the threshold stays at zero. */
+const SEARCH_MIN_SCORE = 0;
+
+const SEARCH_INDEXES = new WeakMap<Extracted, ReturnType<typeof buildRagIndex<RagChunk>>>();
+
+function searchIndexFor(extracted: Extracted) {
+  let index = SEARCH_INDEXES.get(extracted);
+  if (!index) {
+    index = buildRagIndex(chunkText(extracted.text, { maxChars: SEARCH_CHUNK_MAX_CHARS }), (c) => c.text);
+    SEARCH_INDEXES.set(extracted, index);
+  }
+  return index;
+}
+
+/**
+ * Rank passages of an extracted document against a question. Returns hits
+ * labelled with their char offsets in the extracted text so the model can
+ * page into the surrounding context with a plain `offset` read.
+ */
+export function searchExtractedText(extracted: Extracted, query: string, charBudget: number): AttachmentSearch {
+  const index = searchIndexFor(extracted);
+  const ranked = searchRagIndex(index, query, { limit: SEARCH_HIT_MAX, minScore: SEARCH_MIN_SCORE });
+  const hits: AttachmentSearchHit[] = [];
+  let used = 0;
+  for (const hit of ranked) {
+    const remaining = charBudget - used;
+    if (remaining <= 0) break;
+    const { start, end } = hit.record;
+    /* The tail hit may be clipped to the remaining budget; start/end still
+       point at the full chunk so a follow-up `offset` read can get the rest. */
+    const excerpt = extracted.text.slice(start, Math.min(end, start + remaining));
+    hits.push({ start, end, score: hit.score, excerpt });
+    used += excerpt.length;
+  }
+  return { query, hitCount: ranked.length, hits };
+}
 
 async function extractFile(file: FileRow, question?: string): Promise<Extracted> {
   const mime = String(file.mimeType || '').toLowerCase();
@@ -505,8 +577,53 @@ export async function readAttachmentForUser(input: {
     );
   }
 
-  const extracted = await extractCached(file, question);
+  /* The question shapes the extraction only for images (it focuses the
+     vision prompt); keying the cache by it for text files would store one
+     copy of the same extraction per query. */
+  const isImage = String(file.mimeType || '').toLowerCase().startsWith('image/');
+  const extracted = await extractCached(file, isImage ? question : undefined);
   const total = extracted.text.length;
+
+  if (question && !isImage && extracted.readable) {
+    if (total > EXTRACT_CACHE_TEXT_CAP) {
+      return {
+        fileId: file.id,
+        name: displayFileName(file.name),
+        kind: file.kind || 'file',
+        mimeType: file.mimeType,
+        size: file.size,
+        readable: true,
+        totalChars: total,
+        offset: 0,
+        returnedChars: 0,
+        hasMore: false,
+        truncated: extracted.truncated,
+        meta: extracted.meta,
+        text: '',
+        note: extracted.note,
+        search: { query: question, hitCount: 0, hits: [] },
+      };
+    }
+    const search = searchExtractedText(extracted, question, limit);
+    return {
+      fileId: file.id,
+      name: displayFileName(file.name),
+      kind: file.kind || 'file',
+      mimeType: file.mimeType,
+      size: file.size,
+      readable: true,
+      totalChars: total,
+      offset: 0,
+      returnedChars: search.hits.reduce((sum, h) => sum + h.excerpt.length, 0),
+      hasMore: false,
+      truncated: extracted.truncated,
+      meta: extracted.meta,
+      text: search.hits.map((h) => h.excerpt).join('\n\n'),
+      note: extracted.note,
+      search,
+    };
+  }
+
   const start = Math.min(offset, total);
   const slice = extracted.text.slice(start, start + limit);
   return {
@@ -530,17 +647,33 @@ export async function readAttachmentForUser(input: {
 /** Render the model-facing tool output for one page. */
 export function formatAttachmentReadOutput(page: AttachmentPage): string {
   const header = `[file: "${page.name}" — ${page.mimeType} — ${formatBytes(page.size)}]`;
-  if (!page.readable) {
-    return `${header}\n${page.note || 'This file has no readable text representation.'}`;
-  }
+  const noteLine = page.note ? `[note: ${page.note}]\n` : '';
   const metaEntries = Object.entries(page.meta || {}).filter(([, v]) => v != null && v !== '');
   const metaLine = metaEntries.length
     ? `[meta: ${metaEntries.map(([k, v]) => `${k}=${String(v)}`).join(', ')}]\n`
     : '';
+  if (page.search) {
+    const query = page.search.query.replace(/\s+/g, ' ').slice(0, 120);
+    if (!page.search.hitCount) {
+      const why = page.totalChars > EXTRACT_CACHE_TEXT_CAP
+        ? 'the file is too large for in-file search'
+        : 'no passages matched';
+      return `${header}\n${metaLine}${noteLine}[search: ${why} for "${query}" — the document is still readable ` +
+        `linearly; call read_attachment again without \`question\` to page with offset (totalChars=${page.totalChars})]`;
+    }
+    const count = page.search.hitCount;
+    const blocks = page.search.hits.map(
+      (hit, i) => `[match ${i + 1}/${count} — chars ${hit.start}–${hit.end}, score ${hit.score.toFixed(2)}]\n${hit.excerpt}`,
+    );
+    return `${header}\n${metaLine}${noteLine}[search: "${query}" — ${count} matching passage(s); ` +
+      `read the surrounding context with offset=<match start>]\n${blocks.join('\n\n')}`;
+  }
+  if (!page.readable) {
+    return `${header}\n${page.note || 'This file has no readable text representation.'}`;
+  }
   /* On the first page, say how the extracted text is laid out so the
      model can cite pages/slides/sheets instead of guessing. */
   const structure = page.offset === 0 ? structureHint(page) : '';
-  const noteLine = page.note ? `[note: ${page.note}]\n` : '';
   const end = page.offset + page.returnedChars;
   const omitted = typeof page.meta?.omitted === 'string' ? ` (omitted: ${page.meta.omitted})` : '';
   const range =
