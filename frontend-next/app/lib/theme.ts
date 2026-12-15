@@ -1,4 +1,3 @@
-import '../ui/action-menu.css';
 import {
   createTheme,
   defaultVariantColorsResolver,

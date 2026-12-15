@@ -1,7 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
-import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, cpSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
 import { createLocalApiStubPlugin } from './dev-stub/localApiStub.mjs';
@@ -43,51 +44,6 @@ function trimMaplibreCss(): Plugin {
         else if (kept.length !== rule.selectors.length) rule.selectors = kept;
       });
       return { code: root.toString(), map: null };
-    },
-  };
-}
-
-/* The apps-sdk-ui stylesheet declares its KaTeX faces against
-   cdn.openai.com. That makes production math typesetting depend on a
-   third-party CDN (unreachable in some networks) and, worse, the SPA's
-   font-src 'self' CSP blocks every fetch — the console fills with
-   violations and the glyphs fall back to system serif. The katex package
-   ships the identical woff2 files, so rewrite the URLs onto this origin
-   and copy the fonts next to the other runtime assets. */
-function katexCdnFonts(): Plugin {
-  const cdnPrefix = 'https://cdn.openai.com/common/fonts/katex/';
-  const localPrefix = '/assets/katex-fonts/';
-  const source = resolve(import.meta.dirname, 'node_modules/katex/dist/fonts');
-  const destination = resolve(import.meta.dirname, 'build/client/assets/katex-fonts');
-  return {
-    name: 'socrates-katex-cdn-fonts',
-    /* The SDK stylesheet reaches the bundle through nested css @imports, and
-       vite inlines those before/instead of handing the file to the module
-       graph — so match any css module whose content carries the CDN prefix,
-       regardless of which import layer is holding it at this point. */
-    transform(code, id) {
-      if (!id.includes('.css') || !code.includes(cdnPrefix)) return null;
-      return { code: code.split(cdnPrefix).join(localPrefix), map: null };
-    },
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const file = /^\/assets\/katex-fonts\/([\w.-]+\.woff2)$/.exec(req.url?.split('?')[0] ?? '');
-        if (!file) return next();
-        try {
-          res.setHeader('Content-Type', 'font/woff2');
-          res.end(readFileSync(resolve(source, file[1])));
-        } catch {
-          res.statusCode = 404;
-          res.end();
-        }
-      });
-    },
-    closeBundle() {
-      mkdirSync(destination, { recursive: true });
-      for (const file of readdirSync(source)) {
-        if (file.endsWith('.woff2'))
-          copyFileSync(resolve(source, file), resolve(destination, file));
-      }
     },
   };
 }
@@ -173,7 +129,6 @@ export default defineConfig({
     reactRouter(),
     trimMaplibreCss(),
     treeShakeSdkIcons(),
-    katexCdnFonts(),
     pdfRuntimeAssets(),
   ],
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
@@ -186,8 +141,16 @@ export default defineConfig({
       '@openuidev/lang-core',
       'zod',
       'maplibre-gl',
+      // Mermaid, rehype-katex and visualization formulas share renderToString.
+      'katex',
     ],
-    alias: { '@socrates/core': resolve(import.meta.dirname, '../packages/core/src') },
+    alias: [
+      { find: '@socrates/core', replacement: resolve(import.meta.dirname, '../packages/core/src') },
+      // Plate's per-function default imports can reuse Mermaid's ESM utilities.
+      { find: /^lodash\//, replacement: 'lodash-es/' },
+      // Plate's MDX path loads the same parser through ESM and acorn-jsx's require().
+      { find: /^acorn$/, replacement: fileURLToPath(import.meta.resolve('acorn')) },
+    ],
   },
   server: {
     host: '127.0.0.1',
@@ -211,6 +174,8 @@ export default defineConfig({
            ~260 kB parser into one chunk per route graph. */
         manualChunks(id) {
           if (id.includes('node_modules/katex/')) return 'katex';
+          // Cache the DOCX engine separately from React; keep optional decoders lazy.
+          if (id.includes('node_modules/@docx-editor.dev/core/dist/chunk-')) return 'docx-core';
           /* Rolldown otherwise emits one network chunk for each of these
              two dozen–byte shared utilities. Keep them independent of the
              Mantine component chunks so lazy Mantine surfaces stay lazy. */
@@ -218,6 +183,7 @@ export default defineConfig({
             id.includes('/app/lib/motionPreference.ts') ||
             id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
             id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
+            id.includes('node_modules/@mantine/hooks/esm/use-isomorphic-effect/') ||
             id.includes('node_modules/react-merge-refs/')
           )
             return 'shared-motion-utils';
