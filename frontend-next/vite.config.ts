@@ -78,11 +78,27 @@ function pdfRuntimeAssets(): Plugin {
   const directories = ['cmaps', 'standard_fonts', 'wasm', 'iccs'];
   const source = resolve(import.meta.dirname, 'node_modules/pdfjs-dist');
   const destination = resolve(import.meta.dirname, 'build/client/assets/pdfjs');
+  /* The worker is served at a fixed versioned path instead of the bundler's
+     hashed `.mjs` asset: Ubuntu's nginx mime.types has no `.mjs` mapping, so
+     the production edge served it as application/octet-stream — and module
+     workers (plus the fake-worker's dynamic import fallback) are rejected by
+     strict MIME checking, killing every PDF render. A `.js` name gets the
+     correct MIME type even on a stock nginx, and embedding the pdfjs version
+     keeps the URL immutable-cache safe: upgrades change the URL, so no CDN or
+     browser cache can ever pin a stale worker. */
+  const workerVersion = JSON.parse(readFileSync(resolve(source, 'package.json'), 'utf8')).version as string;
+  const workerName = `pdf.worker.${workerVersion}.js`;
   return {
     name: 'socrates-pdf-runtime-assets',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const file = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.\w+)$/.exec(req.url?.split('?')[0] ?? '');
+        const pathname = req.url?.split('?')[0] ?? '';
+        if (pathname === `/assets/pdfjs/${workerName}`) {
+          res.setHeader('Content-Type', 'text/javascript');
+          res.end(readFileSync(resolve(source, 'build/pdf.worker.min.mjs')));
+          return;
+        }
+        const file = /^\/assets\/pdfjs\/(cmaps|standard_fonts|wasm|iccs)\/([\w.-]+\.\w+)$/.exec(pathname);
         if (!file) return next();
         try {
           const body = readFileSync(resolve(source, file[1], file[2]));
@@ -99,6 +115,7 @@ function pdfRuntimeAssets(): Plugin {
       for (const dir of directories) {
         cpSync(resolve(source, dir), resolve(destination, dir), { recursive: true });
       }
+      copyFileSync(resolve(source, 'build/pdf.worker.min.mjs'), resolve(destination, workerName));
       // Keep the nowasm fallback decoders: they are fetched only when wasm
       // instantiation fails, so they cost nothing until they rescue a render.
     },

@@ -2,7 +2,6 @@ import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
@@ -34,7 +33,11 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
     void (async () => {
       const pdf = await import('pdfjs-dist');
       if (disposed) return;
-      pdf.GlobalWorkerOptions.workerSrc = workerUrl;
+      /* Fixed versioned URL (copied by the pdfRuntimeAssets vite plugin) —
+         a .js name so even a stock nginx mime.types serves it as JavaScript;
+         module workers fail strict MIME checking otherwise. The version keeps
+         immutable caches correct across pdfjs upgrades. */
+      pdf.GlobalWorkerOptions.workerSrc = `/assets/pdfjs/pdf.worker.${pdf.version}.js`;
       task = pdf.getDocument({
         url, withCredentials: true,
         cMapUrl: '/assets/pdfjs/cmaps/', cMapPacked: true,
