@@ -10,7 +10,7 @@ import { warmRoute } from '../../../lib/routeWarmup';
 import { ArrowLeftIcon, ChatIcon, CheckCircleIcon, DownloadIcon, FileTextIcon } from '../../../ui/icons';
 import { Skeleton } from '../../../ui/Skeleton';
 import { LIBRARY_QUERY_KEY } from '../api';
-import { parseStudioArtifact, readStudioArtifact, saveStudioDocument } from './studioApi';
+import { readStudioTarget, saveStudioDocument } from './studioApi';
 import type { StudioDocument } from './studioTypes';
 import styles from './studio.module.css';
 import { Spinner } from '../../../ui/Spinner';
@@ -19,6 +19,7 @@ const ChecklistEditor = lazy(() => import('./ChecklistEditor'));
 const WordEditor = lazy(() => import('./WordEditor'));
 const MarkdownEditor = lazy(() => import('./MarkdownEditor'));
 const SlidesEditor = lazy(() => import('./SlidesEditor'));
+const OfficeStudio = lazy(() => import('./OfficeStudio'));
 const studioKey = (id: string) => ['studio', id] as const;
 
 function errorMessage(error: unknown, t: ReturnType<typeof useLanguage>) {
@@ -193,7 +194,7 @@ export { ignoreViewOnlySearch as shouldRevalidate } from '../../../lib/routeWarm
 export function clientLoader({ request, params }: { request: Request; params: { documentId?: string } }) {
   const id = params.documentId;
   return warmRoute(request, (client) => id ? client.prefetchQuery({
-    queryKey: studioKey(id), queryFn: ({ signal }) => readStudioArtifact(id, signal),
+    queryKey: studioKey(id), queryFn: ({ signal }) => readStudioTarget(id, signal),
   }) : undefined);
 }
 
@@ -202,11 +203,13 @@ export default function StudioPage() {
   const { documentId = '' } = useParams();
   const query = useQuery({
     queryKey: studioKey(documentId),
-    queryFn: ({ signal }) => readStudioArtifact(documentId, signal),
+    queryFn: ({ signal }) => readStudioTarget(documentId, signal),
     enabled: Boolean(documentId),
   });
   if (query.isLoading) return <Center className={styles.state}><Spinner size="md" label={t({ en: 'Loading your project', zh: '正在加载项目' })} /></Center>;
-  const document = query.data ? parseStudioArtifact(query.data) : null;
+  const target = query.data;
+  if (target?.kind === 'office') return <Suspense fallback={null}><OfficeStudio key={documentId} file={target.file} /></Suspense>;
+  const document = target?.kind === 'artifact' ? target.document : null;
   if (!document) return <Center className={styles.state}><Alert color="red" title={t({ en: 'Could not open this project', zh: '无法打开这个项目' })}>
     {query.error && <p>{errorMessage(query.error, t)}</p>}
     <Link to="/library">{t({ en: 'Back to library', zh: '返回资料空间' })}</Link>

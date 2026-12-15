@@ -95,8 +95,12 @@ export function WritingAssistant({ capture, format }: {
           <Button size="sm" color="secondary" variant="outline" loading={busy} disabled={!model || !instruction.trim()}
             onClick={() => void generate()}>{proposal ? t({ en: 'Try again', zh: '重新生成' }) : t({ en: 'Generate', zh: '生成' })}</Button>
           {proposal && <Button size="sm" color="primary" disabled={busy || !proposal.trim()} onClick={() => {
-            target?.apply(proposal);
-            close();
+            try {
+              target?.apply(proposal);
+              close();
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : String(cause));
+            }
           }}>{deck ? t({ en: 'Insert slides', zh: '插入幻灯片' }) : notes ? t({ en: 'Set notes', zh: '写入备注' })
             : target?.text ? t({ en: 'Replace selection', zh: '替换选区' }) : t({ en: 'Insert', zh: '插入' })}</Button>}
         </Group>

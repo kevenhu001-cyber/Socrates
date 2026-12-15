@@ -1,0 +1,102 @@
+/* Theme bridge: map the embedded Office editors' --doc-* token layer onto
+   Socrates --sc-* tokens so chrome (toolbars, dialogs, inputs, buttons)
+   matches the app palette, fonts and radii in both color schemes.
+   The editors also expose shadcn-style HSL triplets for radix internals;
+   those get literal approximations of the default palette per scheme. */
+
+.officeScope .docx-editor,
+.officeScope .docx-editor.dark,
+.officeScope .docx-editor.dark .docx-editor,
+.officeScope .pptx-editor,
+.officeScope .pptx-editor.dark,
+.officeScope .pptx-editor.dark .pptx-editor {
+  --doc-font-ui: var(--sc-font-ui);
+  --doc-dialog-font-family: var(--sc-font-ui);
+  --doc-surface: var(--sc-panel);
+  --doc-card: var(--sc-panel);
+  --doc-bg: var(--sc-canvas);
+  --doc-bg-subtle: var(--sc-canvas);
+  --doc-bg-hover: var(--sc-hover);
+  --doc-bg-input: var(--sc-canvas);
+  --doc-primary: var(--sc-action);
+  --doc-primary-hover: var(--sc-action-hover);
+  --doc-primary-light: color-mix(in srgb, var(--sc-action) 14%, transparent);
+  --doc-accent: var(--sc-action);
+  --doc-accent-bg: var(--doc-primary-light);
+  --doc-on-primary: var(--sc-action-text);
+  --doc-toggle-active-bg: var(--doc-primary-light);
+  --doc-toggle-active-fg: var(--sc-action);
+  --doc-text: var(--sc-text);
+  --doc-text-muted: var(--sc-faint);
+  --doc-text-subtle: var(--sc-faint);
+  --doc-text-placeholder: var(--sc-faint);
+  --doc-border: var(--sc-line);
+  --doc-border-light: var(--sc-line-soft);
+  --doc-border-dark: var(--sc-line-strong);
+  --doc-border-input: var(--sc-line-strong);
+  --doc-field-shading: transparent;
+  --doc-link: var(--sc-link);
+  --doc-focus-ring: color-mix(in srgb, var(--sc-action) 45%, transparent);
+  --doc-selection: color-mix(in srgb, var(--sc-action) 30%, transparent);
+  --doc-cell-selection: color-mix(in srgb, var(--sc-action) 14%, transparent);
+  --doc-cell-selection-edge: var(--sc-action);
+  --doc-radius-control: var(--sc-radius-control);
+  --doc-radius-surface: var(--sc-radius-panel);
+  --doc-radius-pill: var(--sc-radius-pill);
+  --doc-dialog-radius: var(--sc-radius-dialog);
+  --doc-dialog-control-radius: var(--sc-radius-control);
+  --doc-shadow: var(--sc-shadow-float);
+  --doc-shadow-subtle: color-mix(in srgb, var(--sc-text) 8%, transparent);
+  --doc-error: var(--sc-text-danger);
+  --doc-error-bg: color-mix(in srgb, var(--sc-text-danger) 10%, transparent);
+}
+
+/* Radix/shadcn triplet tokens used by selects, dialogs and menus inside
+   the editors. Light values mirror the default Socrates palette. */
+.officeScope .docx-editor,
+.officeScope .pptx-editor {
+  --background: 40 43% 94%;
+  --foreground: 30 11% 10%;
+  --card: 40 30% 98%;
+  --card-foreground: 30 11% 10%;
+  --popover: 40 30% 98%;
+  --popover-foreground: 30 11% 10%;
+  --primary: 217 92% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 40 20% 91%;
+  --secondary-foreground: 30 11% 10%;
+  --muted: 40 20% 91%;
+  --muted-foreground: 30 6% 40%;
+  --accent: 40 20% 91%;
+  --accent-foreground: 30 11% 10%;
+  --destructive: 0 70% 45%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 33 20% 78%;
+  --input: 33 20% 78%;
+  --ring: 217 92% 60%;
+}
+
+.officeScope .docx-editor.dark,
+.officeScope .pptx-editor.dark,
+.officeScope .docx-editor.dark .docx-editor,
+.officeScope .pptx-editor.dark .pptx-editor {
+  --background: 30 6% 7%;
+  --foreground: 40 45% 92%;
+  --card: 30 8% 12%;
+  --card-foreground: 40 45% 92%;
+  --popover: 30 8% 12%;
+  --popover-foreground: 40 45% 92%;
+  --primary: 217 92% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 30 8% 18%;
+  --secondary-foreground: 40 45% 92%;
+  --muted: 30 8% 18%;
+  --muted-foreground: 40 15% 60%;
+  --accent: 30 8% 18%;
+  --accent-foreground: 40 45% 92%;
+  --destructive: 0 70% 60%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 38 20% 22%;
+  --input: 38 20% 22%;
+  --ring: 217 92% 60%;
+}

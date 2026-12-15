@@ -27,6 +27,7 @@ import { downloadLibraryEntry } from './preview/download';
 import { createStudioDocument, parseStudioArtifact } from './studio/studioApi';
 import { studioTemplates } from './studio/starterTemplates';
 import { isStudioType, studioPath, STUDIO_TYPES } from './studio/studioTypes';
+import { createOfficeDocument } from './studio/officeCreate';
 import { toFileEntry, toArtifactEntry } from './entries';
 import type { LibraryEntry, LibrarySource, Translate } from './types';
 import {
@@ -313,11 +314,20 @@ export default function LibraryPage() {
       void navigate(studioPath(artifact.id));
     },
   });
-  const isStudioPending = createProject.isPending || importCopy.isPending;
-  const projectError = createProject.error || importCopy.error;
+  const createOffice = useMutation({
+    mutationFn: ({ kind, title }: { kind: 'docx' | 'pptx'; title: string }) => createOfficeDocument(kind, title),
+    onSuccess: (file) => {
+      void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
+      void navigate(studioPath(file.id));
+    },
+  });
+
+  const isStudioPending = createProject.isPending || importCopy.isPending || createOffice.isPending;
+  const projectError = createProject.error || importCopy.error || createOffice.error;
 
   function openEntry(entry: LibraryEntry) {
     if (entry.source === 'artifact' && isStudioType(entry.kind)) void navigate(studioPath(entry.id));
+    else if (entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx')) void navigate(studioPath(entry.id));
     else setPreviewTarget(entry);
   }
 
@@ -496,9 +506,9 @@ export default function LibraryPage() {
     <div className={`${directory.page} ${styles.page}`} data-phone-directory>
       <Stack gap={0}>
         <header className={`${directory.header} ${styles.header}`}>
-          <h1>{t({ en: 'Library', zh: '资料空间' })}</h1>
-          <Input className={styles.search} type="search" autoComplete="off" variant="outline" pill
-            size="lg" aria-label={searchLabel} placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
+          <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
+          <Input className={styles.search} type="search" autoComplete="off" variant="soft" pill
+            size="2xl" aria-label={searchLabel} placeholder={t({ en: 'Search by name', zh: '按名称搜索' })}
             value={query} maxLength={255} startAdornment={<SearchIcon size={18} />} onChange={(event) => {
               setQuery(event.currentTarget.value);
               setSelection(new Set());
@@ -521,10 +531,9 @@ export default function LibraryPage() {
                   <Menu.Item {...fileProps} leftSection={<UploadIcon size={18} />}>
                     {t({ en: 'Upload files', zh: '上传文件' })}
                   </Menu.Item>
-                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
-                    kind: 'writing', format: 'word', title: t({ en: 'Untitled document', zh: '未命名文档' }),
-                    body: '', content: { type: 'doc', content: [{ type: 'paragraph' }] },
-                  })}>{t({ en: 'Word document', zh: 'Word 文档' })}</Menu.Item>
+                  <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createOffice.mutate({
+                    kind: 'docx', title: t({ en: 'Untitled document', zh: '未命名文档' }),
+                  })}>{t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}</Menu.Item>
                   <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={() => createProject.mutate({
                     kind: 'writing', title: t({ en: 'Untitled note', zh: '未命名笔记' }), body: '',
                   })}>{t({ en: 'Markdown note', zh: 'Markdown 笔记' })}</Menu.Item>
@@ -536,10 +545,9 @@ export default function LibraryPage() {
                     kind: 'checklist', title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
                     sections: [{ id: crypto.randomUUID(), title: t({ en: 'Today', zh: '今天' }), items: [] }],
                   })}>{t({ en: 'New checklist', zh: '新建清单' })}</Menu.Item>
-                  <Menu.Item leftSection={<FilePresentationIcon size={18} />} onClick={() => createProject.mutate({
-                    kind: 'slides', title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
-                    slides: [{ id: crypto.randomUUID(), title: t({ en: 'Title slide', zh: '封面' }), body: '', notes: '', layout: 'title' }],
-                  })}>{t({ en: 'New slides', zh: '新建幻灯片' })}</Menu.Item>
+                  <Menu.Item leftSection={<FilePresentationIcon size={18} />} onClick={() => createOffice.mutate({
+                    kind: 'pptx', title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
+                  })}>{t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}</Menu.Item>
                   <Menu.Item leftSection={<MoreAppsIcon size={18} />} onClick={() => setBrowseOpen(true)}>
                     {browseLabel}
                   </Menu.Item>

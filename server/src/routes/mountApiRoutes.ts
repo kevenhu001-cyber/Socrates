@@ -25,6 +25,8 @@ import fileRouter from './content/files.js';
 import fileExtractRouter from './content/fileExtract.js';
 import migrateRouter from './content/migrate.js';
 import artifactRouter from './content/artifacts.js';
+import studioRouter from './content/studio.js';
+import fontsProxyRouter from './content/fontsProxy.js';
 import creationsRouter from './content/creations.js';
 import memoryRouter from './knowledge/memory.js';
 import promptRouter from './workspace/prompts.js';
@@ -92,6 +94,8 @@ export function mountDomainRoutes(app: Express): void {
   app.use('/api', tagRouter);
   app.use(['/api/migrate', '/api/users/me/migrate'], migrateRouter);
   app.use('/api/artifacts', artifactRouter);
+  app.use('/api/studio', studioRouter);
+  app.use('/api/fonts', fontsProxyRouter);
   app.use('/api/creations', creationsRouter);
   app.use('/api/import', importRouter);
   app.use('/api/public/artifacts', publicArtifactsRouter);

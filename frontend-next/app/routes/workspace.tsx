@@ -13,7 +13,7 @@ import { ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
   conversationQuery, insertRow, patchRow, recentSessions, removeRow, type SessionRow, type SessionsInfiniteData,
 } from '../features/chat/sessionQueries';
-import { readStudioArtifact } from '../features/library/studio/studioApi';
+import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
 import { api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
@@ -531,11 +531,12 @@ function Navigation({ account, signIn, mobile, collapsed, loading, onToggle, onN
 function ActiveStudioDocument({ id }: { id: string }) {
   const t = useLanguage();
   const { data } = useQuery({
-    queryKey: ['studio', id], queryFn: ({ signal }) => readStudioArtifact(id, signal), enabled: Boolean(id), staleTime: 30_000,
+    queryKey: ['studio', id], queryFn: ({ signal }) => readStudioTarget(id, signal), enabled: Boolean(id), staleTime: 30_000,
   });
-  if (data?.type !== 'studio-slides') return null;
-  return <div className={styles.activeStudio} aria-current="page" title={data.title}>
-    <span>{data.title || t({ en: 'Untitled presentation', zh: '未命名演示文稿' })}</span>
+  const artifact = data?.kind === 'artifact' ? data.artifact : null;
+  if (artifact?.type !== 'studio-slides') return null;
+  return <div className={styles.activeStudio} aria-current="page" title={artifact.title}>
+    <span>{artifact.title || t({ en: 'Untitled presentation', zh: '未命名演示文稿' })}</span>
     <FileTextIcon size={15} />
   </div>;
 }

@@ -1,4 +1,5 @@
-import { api } from '../../../lib/api';
+import { api, ApiError } from '../../../lib/api';
+import { isOfficeMime, type OfficeFileMeta } from './officeApi';
 import type { ArtifactItem } from '../types';
 import { usePreferences } from '../../../lib/language';
 import { palettes, STUDIO_TYPES } from './studioTypes';
@@ -8,6 +9,34 @@ const path = '/api/v2/artifacts';
 
 export function readStudioArtifact(id: string, signal?: AbortSignal) {
   return api<ArtifactItem>(path + '/' + encodeURIComponent(id), { signal });
+}
+
+export type StudioTarget =
+  | { kind: 'artifact'; artifact: ArtifactItem; document: StudioDocument }
+  | { kind: 'office'; file: OfficeFileMeta }
+  | { kind: 'invalid' };
+
+/* Studio routes serve two document families: JSON artifacts (checklists,
+   markdown, legacy slide/writing docs) and real Office files (.docx/.pptx)
+   stored in the files table. The server resolves both in one request so an
+   expected 404 never hits the browser console; artifacts win on id
+   collision. Shared by the studio page and the sidebar's active-document
+   widget so both read the same query cache. */
+export async function readStudioTarget(id: string, signal?: AbortSignal): Promise<StudioTarget> {
+  const resolved = await api<{ kind: 'artifact' | 'file'; artifact?: ArtifactItem; file?: OfficeFileMeta }>(
+    '/api/v2/studio/resolve/' + encodeURIComponent(id), { signal },
+  );
+  if (resolved.kind === 'artifact' && resolved.artifact) {
+    const document = parseStudioArtifact(resolved.artifact);
+    return document
+      ? { kind: 'artifact', artifact: resolved.artifact, document }
+      : { kind: 'invalid' };
+  }
+  if (resolved.kind === 'file' && resolved.file) {
+    if (!isOfficeMime(resolved.file.mimeType)) throw new ApiError(404, 'File not found');
+    return { kind: 'office', file: resolved.file };
+  }
+  throw new ApiError(404, 'Studio document not found');
 }
 
 const obj = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object');

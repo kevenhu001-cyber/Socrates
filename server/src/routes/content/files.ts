@@ -559,6 +559,100 @@ router.post('/', uploadLimiter, async (req, res, next) => {
   });
 });
 
+/* PUT /api/files/:id/content — replace a file's bytes in place.
+ * Studio office documents (.docx/.pptx) are library files the user edits
+ * in place; saving writes new bytes over the same storage key lifecycle
+ * as an upload (fresh temp file, verified mime, sha256, quota delta). */
+router.put('/:id/content', uploadLimiter, async (req, res, next) => {
+  try {
+    await ensureUploadDirectory();
+  } catch (error) {
+    next(error);
+    return;
+  }
+  upload.single('file')(req, res, async (multerErr: (Error & { code?: string }) | null) => {
+    try {
+      if (multerErr) {
+        const partial = req.file?.path;
+        if (partial) await fs.unlink(resolveInsideRoot(UPLOAD_DIR, partial)).catch(() => {});
+        if ((multerErr as { code?: string }).code === 'LIMIT_FILE_SIZE') {
+          return next(new PayloadTooLarge(`File exceeds the ${MAX_SIZE / 1024 / 1024} MB limit`));
+        }
+        return next(multerErr);
+      }
+      if (!req.file) throw new BadRequest('No file provided');
+
+      const db = getDb();
+      const fileId = String(req.params.id);
+      const userId = String(req.userId);
+      const [file] = await db
+        .select()
+        .from(files)
+        .where(and(eq(files.id, fileId), eq(files.userId, userId)))
+        .limit(1);
+      if (!file) {
+        await fs.unlink(resolveInsideRoot(UPLOAD_DIR, String(req.file.path))).catch(() => {});
+        throw new NotFound('File not found');
+      }
+
+      const uploadPath = resolveInsideRoot(UPLOAD_DIR, String(req.file.path));
+      try {
+        await fs.chmod(uploadPath, 0o600);
+        const verifiedMime = await assertSafeContent(
+          uploadPath,
+          String(req.file.mimetype || ''),
+          String(req.file.originalname || file.name),
+        );
+        if (verifiedMime && verifiedMime !== req.file.mimetype) {
+          req.file.mimetype = verifiedMime;
+        }
+      } catch (sigErr) {
+        await fs.unlink(uploadPath).catch(() => {});
+        throw sigErr;
+      }
+      const sha256 = await hashFileStreaming(uploadPath);
+
+      const usedBytes = await getUserStorageBytes(req.userId!);
+      if (usedBytes - file.size + req.file.size > USER_QUOTA_BYTES) {
+        await fs.unlink(uploadPath).catch(() => {});
+        throw new PayloadTooLarge('Storage quota exceeded.');
+      }
+
+      /* Optional rename in the same write: studio editors edit the title
+         inline and persist it with the next save. */
+      let name = file.name;
+      if (typeof req.body?.name === 'string' && req.body.name.trim()) {
+        name = normalizeFileName(req.body.name, 'reject') || file.name;
+      }
+
+      await db
+        .update(files)
+        .set({
+          name,
+          mimeType: req.file.mimetype,
+          size: req.file.size,
+          kind: mimeKind(req.file.mimetype, name),
+          sha256,
+          storagePath: uploadPath,
+        })
+        .where(eq(files.id, file.id));
+      await fs.unlink(resolveInsideRoot(UPLOAD_DIR, file.storagePath)).catch(() => {});
+
+      prewarmAttachmentExtract({ ...file, name, mimeType: req.file.mimetype, storagePath: uploadPath });
+      return res.json({
+        id: file.id,
+        name,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+        kind: mimeKind(req.file.mimetype, name),
+        sha256,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+});
+
 /* GET /api/files/:id — file metadata */
 router.get('/:id', async (req, res, next) => {
   try {
