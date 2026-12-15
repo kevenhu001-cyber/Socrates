@@ -76,7 +76,32 @@ function pptxBytes(): Uint8Array {
   });
 }
 
+function pdfBytes() {
+  const pageText = (text: string) => "BT /F1 8 Tf 40 750 Td (" + text + ") Tj ET";
+  const pageStream = (text: string) => "<< /Length " + pageText(text).length +
+    " >>\nstream\n" + pageText(text) + "\nendstream";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>", pageStream("Fine print at eight points: 1+2=3."),
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 7 0 R >>",
+    pageStream("Second page")
+  ];
+  let pdf = "%PDF-1.7\n";
+  const offsets = objects.map((obj, i) => {const off=pdf.length;pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n";return off;});
+  const xref = pdf.length;
+  pdf+="xref\n0 8\n0000000000 65535 f \n"+offsets.map((o)=>String(o).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF";
+  return Buffer.from(pdf,"ascii");
+}
+
 const FILES = [
+  {
+    id: 'pdf-1',
+    name: 'small-print.pdf',
+    mimeType: 'application/pdf',
+    contentType: 'application/pdf',
+    bytes: pdfBytes,
+  },
   {
     id: 'docx-1',
     name: 'report.docx',
@@ -148,7 +173,7 @@ async function fixture(page: Page) {
               name: file.name,
               mimeType: file.mimeType,
               size: 1024,
-              kind: 'document',
+              kind: file.mimeType === 'application/pdf' ? 'pdf' : 'document',
               uploadedAt: '2026-12-08T00:00:00.000Z',
             })),
           },
@@ -179,6 +204,38 @@ test('library renders docx, xlsx and pptx through the office preview engines', a
   await page.getByText('deck.pptx').click();
   await expect(page.locator('.pptx-slide')).toContainText('Hello slides');
   expect(errors).toEqual([]);
+});
+
+
+test.describe('PDF on a high-density mobile screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+
+  test('library PDF stays sharp and jumps to an entered page', async ({ page }) => {
+    const errors = await fixture(page);
+    await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+    await page.goto('/library');
+    await page.getByText('small-print.pdf', { exact: true }).click();
+    const canvas = page.getByRole('region', { name: 'PDF page' }).locator('canvas');
+    const pixels = () => canvas.evaluate((node: HTMLCanvasElement) => ({
+      width: node.width, height: node.height, cssWidth: node.clientWidth
+    }));
+    await expect(canvas).toBeVisible();
+    const fit = await pixels();
+    expect(fit.width / fit.cssWidth).toBeGreaterThan(2.9);
+    const jump = page.getByRole('textbox', { name: 'Go to page' });
+    await jump.fill('2');
+    await jump.press('Enter');
+    await expect(page.getByText('Second page', { exact: true })).toHaveCount(1);
+    await jump.fill('999');
+    await jump.press('Enter');
+    await expect(jump).toHaveValue('2');
+
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(async () => (await pixels()).cssWidth).toBeGreaterThan(fit.cssWidth * 2.9);
+    const zoomed = await pixels();
+    expect(zoomed.width * zoomed.height).toBeLessThan(12_010_000);
+    expect(errors).toEqual([]);
+  });
 });
 
 test('Office keeps edits made while an earlier save is in flight', async ({ page }) => {

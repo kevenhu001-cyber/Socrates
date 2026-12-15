@@ -28,6 +28,23 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.pageNumber {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+.pageNumber input {
+  inline-size: 4ch;
+  box-sizing: content-box;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pageTotal {
+  white-space: nowrap;
+  font-size: var(--sc-font-size-sm);
+  color: var(--sc-dimmed);
+  font-variant-numeric: tabular-nums;
+}
 .frame {
   position: relative;
   flex: 1;
@@ -88,7 +105,8 @@
   white-space: nowrap;
 }
 @media (pointer: coarse) {
-  .group button {
+  .group button,
+  .pageNumber input {
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
   }
