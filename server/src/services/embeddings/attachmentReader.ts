@@ -349,7 +349,7 @@ const EXTRACT_CACHE = new Map<string, Extracted>();
 /* ── Question-driven search over an extracted document ──
    Chunks are indexed lazily and cached on the Extracted object itself so the
    index can never go stale against a different text, and it GCs with the
-   LRU entry. Pure BM25 — no network, deterministic for tests. */
+   LRU entry. Literal and BM25 search are both local and deterministic. */
 const SEARCH_CHUNK_MAX_CHARS = 1400;
 const SEARCH_HIT_MAX = 8;
 /* Inside one document, query terms often appear in many chunks, which pins
@@ -384,18 +384,35 @@ export function searchExtractedText(
   charBudget: number,
 ): AttachmentSearch {
   const index = searchIndexFor(extracted);
-  const ranked = searchRagIndex(index, query, {
-    limit: SEARCH_HIT_MAX,
-    minScore: SEARCH_MIN_SCORE,
-  });
+  // BM25 treats an entire unspaced sentence as one token. For CJK
+  // phrases prefer literal passages, keeping the original source offsets.
+  // Overlapping chunk windows may contain the very same occurrence.
+  let ranked: Array<{ record: RagChunk; score: number; match?: number }> = [];
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(query)) {
+    let next = 0;
+    for (const { chunk } of index.documents) {
+      const at = chunk.text.indexOf(query, Math.max(0, next - chunk.start));
+      if (at < 0) continue;
+      ranked.push({ record: chunk, score: 1, match: chunk.start + at });
+      next = chunk.end - query.length + 1;
+      if (ranked.length === SEARCH_HIT_MAX) break;
+    }
+  }
+  if (!ranked.length) {
+    ranked = searchRagIndex(index, query, { limit: SEARCH_HIT_MAX, minScore: SEARCH_MIN_SCORE });
+  }
   const hits: AttachmentSearchHit[] = [];
   let used = 0;
   for (const hit of ranked) {
     const remaining = charBudget - used;
     if (remaining <= 0) break;
-    const { start, end } = hit.record;
-    /* The tail hit may be clipped to the remaining budget; start/end still
-       point at the full chunk so a follow-up `offset` read can get the rest. */
+    const { end } = hit.record;
+    let { start } = hit.record;
+    // A tight budget should clip the context, not the requested phrase.
+    if (hit.match !== undefined && end - start > remaining) {
+      const context = Math.max(0, Math.floor((remaining - query.length) / 2));
+      start = Math.max(start, Math.min(end - remaining, hit.match - context));
+    }
     const excerpt = extracted.text.slice(start, Math.min(end, start + remaining));
     hits.push({ start, end, score: hit.score, excerpt });
     used += excerpt.length;

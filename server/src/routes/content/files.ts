@@ -739,6 +739,14 @@ async function assertSafeContent(
       throw new BadRequest(`Unsupported file type: content does not match ${m}`);
     }
   }
+  // Some mobile pickers don't know the MIME type. Require both the
+  // extension and a PDF version header before allowing inline PDF use.
+  if (ext === '.pdf' && (!m || m === 'application/octet-stream' || m === 'binary/octet-stream')) {
+    if (!/^%PDF-\d\.\d/.test(head)) {
+      throw new BadRequest('Unsupported file type: content does not match application/pdf');
+    }
+    return 'application/pdf';
+  }
   if (m === 'application/pdf' && !head.startsWith('%PDF')) {
     throw new BadRequest('Unsupported file type: content does not match application/pdf');
   }

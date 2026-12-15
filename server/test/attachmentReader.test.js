@@ -153,6 +153,16 @@ test('searchExtractedText ranks passages and labels them with document offsets',
   );
 });
 
+test('literal CJK matches survive clipping and are not duplicated across overlapping windows', () => {
+  const text = '甲'.repeat(1350) + '电动机转速随转矩增大而降低' + '乙'.repeat(200);
+  const extracted = { readable: true, text, meta: {}, truncated: false };
+  const { hits, hitCount } = searchExtractedText(extracted, '电动机转速', 12);
+  assert.equal(hitCount, 1);
+  assert.match(hits[0].excerpt, /电动机转速/);
+  assert.equal(hits[0].excerpt, text.slice(hits[0].start, hits[0].start + 12));
+  assert.equal(searchExtractedText(extracted, '电动机转矩', 12).hitCount, 0);
+});
+
 test('searchExtractedText respects the char budget and reports the pre-clip hit count', () => {
   const text = Array.from(
     { length: 20 },
