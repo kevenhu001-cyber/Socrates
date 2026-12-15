@@ -21,6 +21,7 @@ import {
   VISUALIZATION_TEMPLATES,
   CATEGORY_TEMPLATES,
   GRAPH_TEMPLATES,
+  normalizeVisualizationTemplate,
 } from './visualizationTemplates.js';
 export { VISUALIZATION_TEMPLATES, CATEGORY_TEMPLATES, GRAPH_TEMPLATES };
 
@@ -52,24 +53,6 @@ const ENVELOPE_ALIASES = [
   'summary',
   'description',
 ];
-const TEMPLATE_ALIASES = {
-  linechart: 'line',
-  line_chart: 'line',
-  barchart: 'bar',
-  bar_chart: 'bar',
-  column: 'bar',
-  piechart: 'pie',
-  pie_chart: 'pie',
-  doughnut: 'donut',
-  scatterplot: 'scatter',
-  scatter_plot: 'scatter',
-  'number-line': 'number_line',
-  numberline: 'number_line',
-  'concept-map': 'concept_map',
-  conceptmap: 'concept_map',
-  graph: 'function',
-  function_graph: 'function',
-};
 const MISSING_STRINGS = new Set([
   '',
   '-',
@@ -214,12 +197,8 @@ function normalizeEnvelope(input) {
   if (normalized.version === '1' || normalized.version === undefined) normalized.version = 1;
   if (!normalized.template)
     normalized.template = firstDefined(normalized, ['type', 'chartType', 'chart_type']);
-  if (typeof normalized.template === 'string') {
-    const key = normalized.template.trim().toLowerCase();
-    normalized.template =
-      TEMPLATE_ALIASES[key] ||
-      (VISUALIZATION_TEMPLATES.includes(key) ? key : normalized.template.trim());
-  }
+  if (typeof normalized.template === 'string')
+    normalized.template = normalizeVisualizationTemplate(normalized.template);
   if (typeof normalized.title === 'string') normalized.title = normalized.title.trim();
   if (typeof normalized.title === 'string' && normalized.title.length > 120)
     normalized.title = `${normalized.title.slice(0, 119)}…`;

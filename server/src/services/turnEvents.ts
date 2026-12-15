@@ -1,4 +1,5 @@
 import { reduceTurnEvent } from '@socrates/core/turnRuntime';
+import { validateIntelligentUi as validateEnvelope } from '@socrates/core/intelligentUiValidation';
 import { normalizeTurnSource, citableTurnMatches } from '@socrates/core/turnEvidence';
 import { applyIntelligentUiPatch } from '@socrates/core/intelligentUiPatch';
 import { randomUUID } from 'node:crypto';
@@ -261,10 +262,12 @@ export function createTurnEventController(
       )
         return;
       const surface = beginSurface(delta.id, textOffset);
-      if (!surface || surface.aborted) return;
+      if (!surface || surface.aborted || surface.deferred) return;
       const result = surface.parser.push(delta.arguments);
       if (result.failed) {
-        abortSurface(delta.id);
+        // A provider can rewrite the prefix or send arguments that need repair.
+        // Stop previewing, but let the fully validated tool result decide.
+        surface.deferred = true;
         return;
       }
       for (const candidate of result.nodes) {
@@ -277,23 +280,36 @@ export function createTurnEventController(
           typeof candidate === 'object' &&
           !Array.isArray(candidate) &&
           !Object.hasOwn(candidate, 'id');
-        // Parents may arrive later; validate each node before buffering it.
         if (
           !node ||
           typeof node !== 'object' ||
-          !validateIntelligentUi({ version: 1, nodes: [{ ...node, parent: undefined }] }).ok ||
-          (!surface.deferred && !missingId && surface.nodes.some((entry) => entry.id === node.id))
+          (!missingId && surface.nodes.some((entry) => entry.id === node.id))
         ) {
           abortSurface(delta.id);
+          return;
+        }
+        // A tab reference only makes sense with its parent. Check both
+        // together below, before publishing the connected subtree.
+        const preview = validateEnvelope({
+          version: 1,
+          nodes: [{ ...node, parent: undefined, tab: undefined }],
+        });
+        if (!preview.ok) {
+          // Reject unsafe or oversized documents immediately. A malformed
+          // node can still be repaired by the executor (e.g. quoted payload).
+          if (preview.kind === 'document') abortSurface(delta.id);
+          else surface.deferred = true;
           return;
         }
         // Future explicit IDs might collide with any generated ID. Do not
         // expose a provisional ID in a stream that could change on commit.
         // Explicit-ID legacy streams still preview progressively.
-        if (missingId) surface.deferred = true;
+        if (missingId) {
+          surface.deferred = true;
+          return;
+        }
         surface.nodes.push(node);
       }
-      if (surface.deferred) return;
       // Emit connected subtrees only; forward references remain buffered.
       let advanced = true;
       while (advanced) {
@@ -306,7 +322,7 @@ export function createTurnEventController(
             continue;
           const visible = surface.nodes.filter((entry) => surface.published.has(entry.id));
           if (!validateIntelligentUi({ version: 1, nodes: [...visible, node] }).ok) {
-            abortSurface(delta.id);
+            surface.deferred = true;
             return;
           }
           surface.published.add(node.id);

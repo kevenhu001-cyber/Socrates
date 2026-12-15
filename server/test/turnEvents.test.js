@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createIntelligentUiNodeStream } from '../src/services/intelligentUiStream.js';
 import { createTurnEventController } from '../src/services/turnEvents.js';
+import { INTELLIGENT_UI_TOOL } from '../src/services/intelligentUi.js';
+import { repairToolArguments } from '../src/services/tools/toolCallSafety.js';
 import { reduceTurnEvent } from '../../packages/core/src/turnRuntime.js';
 const root = {
   id: 'root',
@@ -72,6 +74,57 @@ test('nodes are emitted before complete arguments, but commit waits for the tool
   assert.equal(f.runtime().uiSurfaces[0].phase, 'committed');
   assert.deepEqual(f.runtime().uiSurfaces[0].nodes, [root, child]);
 });
+test('a failed preview never suppresses a valid repaired render result', () => {
+  const name = 'render_intelligent_ui';
+  const payload = { functions: [{ expression: 'x^2' }] };
+  const plot = { id: 'curve', type: 'visualization', template: 'function', payload };
+  for (const rewrite of [false, true]) {
+    const f = fixture();
+    const raw = JSON.stringify({
+      nodes: [rewrite ? plot : { ...plot, payload: JSON.stringify(payload) }],
+    });
+    if (rewrite) f.ctl.toolArguments({ id: 'ui', name, arguments: '{"version":1,' }, 9);
+    f.ctl.toolArguments({ id: 'ui', name, arguments: raw }, 9);
+    assert.deepEqual(f.runtime().uiSurfaces[0].nodes, []);
+    const repaired = repairToolArguments(raw, INTELLIGENT_UI_TOOL.function.parameters, {
+      toolName: name,
+      dropUnknown: false,
+    });
+    assert.equal(repaired.ok, true);
+    f.ctl.toolResult('ui', true, repaired.value);
+    const surface = f.runtime().uiSurfaces[0];
+    assert.equal(surface.phase, 'committed');
+    assert.equal(surface.textOffset, 9);
+    assert.deepEqual(surface.nodes[0].payload, payload);
+  }
+});
+
+test('tab references are validated with their parent; invalid final data retracts previews', () => {
+  const tabs = { type: 'tabs', id: 'topics', tabs: [{ id: 'law', label: 'Ohm' }] };
+  const law = { type: 'text', id: 'rule', parent: 'topics', tab: 'law', text: 'I = U/R' };
+  const f = fixture();
+  const input = { nodes: [law, tabs] };
+  f.ctl.toolArguments(
+    { id: 'ui', name: 'render_intelligent_ui', arguments: JSON.stringify(input) },
+    0,
+  );
+  assert.deepEqual(f.runtime().uiSurfaces[0].nodes, [tabs, law]);
+  f.ctl.toolResult('ui', true, input);
+  assert.equal(f.runtime().uiSurfaces[0].phase, 'committed');
+
+  for (const invalid of [{ ...law, tab: 'absent' }, { ...law, text: 'a'.repeat(60000) }]) {
+    const bad = fixture();
+    const doc = { nodes: [tabs, invalid] };
+    bad.ctl.toolArguments(
+      { id: 'bad', name: 'render_intelligent_ui', arguments: JSON.stringify(doc) },
+      0,
+    );
+    bad.ctl.toolResult('bad', true, doc);
+    assert.equal(bad.runtime().uiSurfaces[0].phase, 'aborted');
+    assert.deepEqual(bad.runtime().uiSurfaces[0].nodes, []);
+  }
+});
+
 test('forward parents wait; failed or unsafe UI retracts the preview', () => {
   const f = fixture();
   f.ctl.toolArguments(
