@@ -182,6 +182,10 @@ export function getToolDiscoveryPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/tool-discovery.md'));
 }
 
+export function getAcAnalysisPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/ac-analysis.md'));
+}
+
 export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }
