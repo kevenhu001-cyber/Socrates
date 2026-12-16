@@ -857,7 +857,8 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
       element.setAttribute('data-e2e-entrance', 'started');
     }, { once: true });
     element.addEventListener('animationend', (event) => {
-      if (event.elapsedTime > 0 && element.getAttribute('data-e2e-entrance') === 'started') {
+      if (!(event instanceof AnimationEvent) || event.elapsedTime <= 0) return;
+      if (element.getAttribute('data-e2e-entrance') === 'started') {
         element.setAttribute('data-e2e-entrance', 'finished');
       }
     }, { once: true });
