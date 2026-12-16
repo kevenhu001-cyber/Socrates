@@ -277,6 +277,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         workingMessages,
         activeToolNames,
         req.body?.clientTimeZone,
+        toolCtx.chartTemplate,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell

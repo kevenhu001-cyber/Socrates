@@ -12,7 +12,7 @@ import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../../db/index.js';
 import { connectorConnections, projectConnectorConnections } from '../../../db/schema/index.js';
 import { codeInterpreter } from '../../../services/codeInterpreter/index.js';
-import { INTELLIGENT_UI_PROVIDER_TOOL } from '../../../services/intelligentUi.js';
+import { CHART_PROVIDER_TOOL, INTELLIGENT_UI_PROVIDER_TOOL } from '../../../services/intelligentUi.js';
 import { createToolRegistry } from '../../../services/tools/toolCapabilityCatalog.js';
 import { noteToolOutcome, recentlyUnavailableTools } from '../../../services/tools/toolHealth.js';
 import { canonicalToolExampleJson } from '../../../services/tools/toolCorrectionMessage.js';
@@ -43,6 +43,7 @@ interface RuntimeToolDefinition {
 }
 
 export interface StreamToolContext {
+  chartTemplate?: ReturnType<typeof requestedChart>;
   toolPolicy: ReturnType<typeof createToolTurnPolicy>;
   toolRegistry: ReturnType<typeof createToolRegistry>;
   toolDefs: RuntimeToolDefinition[];
@@ -128,7 +129,7 @@ async function loadConnectorSnapshots(userId?: string): Promise<{
 const DEFINITION_QUESTION = /(?:什么是|是什么意思|是什么|what\s+is|what\s+does|meaning\s+of)/i;
 
 const VISUAL_VERB =
-  /(?:画|绘制|画出|生成|制作|创建|做个|做一个|呈现|展示|更新|修改|调整|渲染|render|draw|plot|chart|diagram|visuali[sz]e|create|make|build|show|update|edit|patch|refresh)/i;
+  /(?:画|绘制|画出|生成|制作|创建|做个|做一个|做成|制成|呈现|展示|更新|修改|调整|渲染|render|draw|plot|visuali[sz]e|create|make|build|show|update|edit|patch|refresh)/i;
 const VISUAL_NOUN =
   /(?:图|图表|示意图|曲线|函数图像|流程图|关系图|对比图|可视化|交互演示|演示|仿真|动画|\bsvg\b|chart|diagram|graph|plot|visual|simulation|animation)/i;
 
@@ -140,7 +141,32 @@ const INTERACTIVE_NOUN =
  * schematic/chart tool available on the first hop; the prompt still decides
  * whether a visual materially helps. */
 const VISUAL_STRUCTURE_TOPIC =
-  /(?:电路|电阻|电容|电感|电抗|阻抗|谐振|线圈|变压器|电压|电流|受力分析|力矩|运动学|几何关系|三角形|平行四边形|切线|分子结构|反应机理|化学键|细胞结构|circuit|resistor|capacitor|inductor|impedance|reactance|resonance|voltage|current|force diagram|free[- ]body|kinematics|geometry|triangle|tangent line|molecular structure|reaction mechanism|chemical bond|cell structure)/i;
+  /(?:电路|电阻|电容|电感|电抗|阻抗|谐振|线圈|变压器|电压|电流|受力分析|力矩|运动学|几何关系|三角形|平行四边形|切线|分子结构|反应机理|化学键|细胞结构|circuit|resistor|capacitor|inductor|impedance|reactance|resonance|voltage|(?:electric(?:al)?|alternating|direct) current|current (?:source|flow|divider|through)|force diagram|free[- ]body|kinematics|geometry|triangle|tangent line|molecular structure|reaction mechanism|chemical bond|cell structure)/i;
+
+// Route on the user's request, not filenames, server-authored pointers or
+// attachment text. Older clients send only content, possibly multimodal.
+function userRequest(message: Record<string, unknown> | undefined) {
+  return typeof message?.rawText === 'string'
+    ? message.rawText
+    : contentText(message?.content).split('[Attached file:', 1)[0] ?? '';
+}
+
+const CHARTS = [
+  ['function', /函数图|函数曲线|函数绘图|(?:plot|graph)\s+(?:the\s+)?(?:function|y\s*=)|\bfunction (?:plot|graph)\b/i],
+  ['heatmap', /热力图|热图|\bheat\s?map\b/i],
+  ['flowchart', /流程图|\bflow\s?chart\b/i],
+  ['scatter', /散点图|\bscatter\s?plot\b/i],
+  ['pie', /饼图|饼状图|\bpie chart\b/i],
+  ['line', /折线图|趋势图|\bline (?:chart|graph)\b/i],
+  ['bar', /柱状图|条形图|柱形图|\bbar (?:chart|graph)\b/i],
+] as const;
+
+// Offer a short, executable example for explicit chart requests. Do not
+// reduce the simulation schema for compound or interactive jobs.
+function requestedChart(text: string) {
+  if (/交互|仿真|演示|动画|模拟|滑块|interactive|simulat|animat|slider/i.test(text)) return;
+  return CHARTS.find(([, pattern]) => pattern.test(text))?.[0];
+}
 
 const DOCUMENT_VERB =
   /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
@@ -163,11 +189,19 @@ const IMAGE_NOUN = /(?:图片|照片|图像|image|photo|picture)/i;
  * access to every enabled tool through discovery. Environment opt-out.
  */
 export function selectDeferredCoreTools(body: unknown, _mode: string): Set<string> {
-  if (process.env.CHAT_DEFER_CORE_TOOLS === '0') return new Set();
+  return prewarmPlan(body).deferred;
+}
+
+function prewarmPlan(body: unknown) {
+  if (process.env.CHAT_DEFER_CORE_TOOLS === '0') {
+    return { deferred: new Set<string>(), chartTemplate: undefined };
+  }
   const messages = requestMessages(body);
   const users = messages.filter((m) => m.role === 'user');
   const latest = users.at(-1);
-  const text = contentText(latest?.content).slice(0, 16000);
+  const text = userRequest(latest).slice(0, 16000);
+  const chartTemplate = requestedChart(text);
+  const attached = Array.isArray(latest?.attachments) && latest.attachments.length > 0;
   // A short follow-up may refer to the preceding task.
   let latestUserIndex = -1;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -185,8 +219,7 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
       }
     }
   }
-  const prior =
-    users.length > 1 && text.length < 80 ? contentText(users.at(-2)?.content).slice(0, 3000) : '';
+  const prior = users.length > 1 && text.length < 80 ? userRequest(users.at(-2)).slice(0, 3000) : '';
   const intent = [text, prior, assistantContext].filter(Boolean).join('\n');
   const deferred = new Set([
     TOOL_NAMES.codeInterpreter,
@@ -205,13 +238,18 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
      workspace request. */
   const definitional =
     DEFINITION_QUESTION.test(text) || (text.length < 80 && DEFINITION_QUESTION.test(prior));
+  const explicitlyVisual =
+    /可视化(?:一下|讲|解释|展示|分析|说|演示|这|以下)|^(?:请|帮我|用)?可视化|^(?:please )?(?:chart|diagram|graph)\s/i.test(text) ||
+    (chartTemplate && /用|对比|比较|展示|转换|转成|以.{1,12}图|给我|show|compare|using|as a/i.test(text)) ||
+    (attached && /展示.{0,16}趋势|可视化|趋势图|show (?:the )?trend/i.test(text));
   /* Tutor mode used to prewarm the whole visualization stack for every
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
   if (
     (VISUAL_VERB.test(intent) &&
       (VISUAL_NOUN.test(intent) || (!definitional && INTERACTIVE_NOUN.test(intent)))) ||
-    VISUAL_STRUCTURE_TOPIC.test(intent)
+    VISUAL_STRUCTURE_TOPIC.test(intent) ||
+    (!DEFINITION_QUESTION.test(text) && explicitlyVisual)
   ) {
     enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
   }
@@ -234,7 +272,10 @@ export function selectDeferredCoreTools(body: unknown, _mode: string): Set<strin
   if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable(TOOL_NAMES.createSite);
   if (!definitional && SCHEDULE_INTENT.test(intent)) enable(TOOL_NAMES.scheduleTask);
   if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable(CONNECTOR_TOOL_NAMES.ARXIV);
-  return deferred;
+  return {
+    deferred,
+    chartTemplate: deferred.has(TOOL_NAMES.renderIntelligentUi) ? undefined : chartTemplate,
+  };
 }
 
 export async function createStreamToolContext(
@@ -277,7 +318,7 @@ export async function createStreamToolContext(
      snapshots. The registry still knows every connected tool so an activated
      tool can execute; the first hop only offers the core tools plus the two
      discovery tools. */
-  const deferredCore = selectDeferredCoreTools(req.body, mode);
+  const { deferred: deferredCore, chartTemplate } = prewarmPlan(req.body);
   let connectorCatalog = buildConnectorCatalog({
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
@@ -306,11 +347,10 @@ export async function createStreamToolContext(
     connectorDiscoveryEnabled: connectorCatalog.entries.length > 0 || deferredCore.size > 0,
     unavailableTools,
   });
+  const renderTool = chartTemplate ? CHART_PROVIDER_TOOL : INTELLIGENT_UI_PROVIDER_TOOL;
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];
   const toolDefs: RuntimeToolDefinition[] = validationDefs.map((definition) =>
-    definition.function?.name === TOOL_NAMES.renderIntelligentUi
-      ? INTELLIGENT_UI_PROVIDER_TOOL
-      : definition,
+    definition.function?.name === TOOL_NAMES.renderIntelligentUi ? renderTool : definition,
   );
   connectorCatalog = addDeferredCoreTools(connectorCatalog, toolDefs, deferredCore);
 
@@ -352,6 +392,7 @@ export async function createStreamToolContext(
     initialToolNames.includes(tool.function?.name || ''),
   );
   return {
+    chartTemplate,
     toolPolicy,
     toolRegistry,
     toolDefs,
