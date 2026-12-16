@@ -234,6 +234,18 @@ test.describe('PDF on a high-density mobile screen', () => {
     await expect.poll(async () => (await pixels()).cssWidth).toBeGreaterThan(fit.cssWidth * 2.9);
     const zoomed = await pixels();
     expect(zoomed.width * zoomed.height).toBeLessThan(12_010_000);
+
+    const reader = page.getByRole('region', { name: 'PDF page' });
+    // Zoom into the centre instead of leaving the viewport at the top-left.
+    await expect.poll(() => reader.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+    await reader.evaluate((el) => el.scrollTo(60, 150));
+    await page.getByRole('button', { name: 'Close preview' }).click();
+    await page.getByText('small-print.pdf', { exact: true }).click();
+    await expect(jump).toHaveValue('2');
+    await expect.poll(async () => (await pixels()).cssWidth).toBe(zoomed.cssWidth);
+    const offset = await reader.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+    expect(Math.abs(offset[0] - 60)).toBeLessThan(2);
+    expect(Math.abs(offset[1] - 150)).toBeLessThan(2);
     expect(errors).toEqual([]);
   });
 });

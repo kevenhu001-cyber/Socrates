@@ -430,7 +430,9 @@ function FileContents(props: FileProps & { localUrl?: string }) {
     case 'video':
       return src ? <MediaPreview {...props} kind={kind} src={src} /> : <Loading t={t} media />;
     case 'pdf':
-      return src ? <PdfPreview url={src} t={t} /> : <Loading t={t} />;
+      return src ? (
+        <PdfPreview url={src} revision={entry.updatedAt ?? entry.uploadedAt} t={t} />
+      ) : <Loading t={t} />;
     case 'docx':
     case 'pptx':
     case 'xlsx':
