@@ -1,5 +1,3 @@
-// @ts-nocheck — the installer runs against a hand-rolled DOM stub; jsdom is
-// not part of this app's test toolchain.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handler = (event: { target: unknown }) => void;
