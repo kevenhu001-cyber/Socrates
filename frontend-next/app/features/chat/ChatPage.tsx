@@ -248,7 +248,6 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
 }
 
 function ThreadHeader({
-  setVoiceHost,
   workspaceOpen,
   workspaceTriggerRef,
   onWorkspace,
@@ -260,7 +259,6 @@ function ThreadHeader({
   outputFiles,
   onPreview,
 }: Readonly<{
-  setVoiceHost: (node: HTMLDivElement | null) => void;
   session?: SessionDetail;
   workspaceOpen: boolean;
   workspaceTriggerRef: Ref<HTMLButtonElement>;
@@ -338,7 +336,6 @@ function ThreadHeader({
         </Title>
         {outputsButton}
         <div className={styles.threadPill} data-thread-actions>
-          <div className={styles.threadVoice} ref={setVoiceHost} />
           <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
             <Menu.Target>
               <IconButton
@@ -501,7 +498,6 @@ function ConversationBody({
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
-  const [voiceHost, setVoiceHost] = useState<HTMLDivElement | null>(null);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
@@ -732,7 +728,6 @@ function ConversationBody({
         <HistoryReveal initial={Boolean(session?.messages?.length)}>
           <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
             <ThreadHeader
-              setVoiceHost={setVoiceHost}
               workspaceOpen={workspaceOpen}
               workspaceTriggerRef={workspaceTrigger}
               onWorkspace={workspaceOpen ? closeWorkspace : openWorkspace}
@@ -800,7 +795,6 @@ function ConversationBody({
                     onClear={conversation.clearQueued}
                   />
                   <ConversationComposer
-                    voiceHost={voiceHost}
                     disabled={noModel}
                     modelLoadFailure={modelLoadFailure}
                     followUp={Boolean(sessionId)}
@@ -1148,7 +1142,6 @@ function QueueBanner({
 }
 
 function ConversationComposer({
-  voiceHost,
   disabled,
   modelLoadFailure,
   followUp,
@@ -1161,7 +1154,6 @@ function ConversationComposer({
   onOpenCanvas,
   onWorkspace,
 }: Readonly<{
-  voiceHost: HTMLDivElement | null;
   disabled: boolean;
   modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
   followUp: boolean;
@@ -1285,7 +1277,6 @@ function ConversationComposer({
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
   const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
-  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>
@@ -1304,8 +1295,6 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const voiceReady =
-    !followUp && !conversation.running && !preparingSend && !draft && attachmentCount === 0;
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1559,7 +1548,6 @@ function ConversationComposer({
             {!mobile && !followUp && <ComposerModelControls />}
             {mobile && <ComposerModelControls mobile />}
             <DictationButton
-              header={voiceHost ?? (voiceReady ? voiceSlot : null)}
               composer={root}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
@@ -1577,7 +1565,6 @@ function ConversationComposer({
             data-slot="input-group-addon"
             data-align="inline-end"
           >
-            {voiceReady && <div className={styles.voiceShortcut} ref={setVoiceSlot} />}
             {canQueueFollowUp && (
               <SdkButton
                 type="button"
@@ -1614,20 +1601,18 @@ function ConversationComposer({
               </ComposerPrimitive.Cancel>
             </AuiIf>
             <AuiIf condition={(state) => !state.thread.isRunning && !state.composer.submission}>
-              {!voiceReady && (
-                <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
-                  <SdkButton
-                    color="primary"
-                    size="lg"
-                    uniform
-                    pill
-                    className={styles.sendButton}
-                    aria-label={t({ en: 'Send message', zh: '发送消息' })}
-                  >
-                    <SendIcon size={20} data-no-autosize />
-                  </SdkButton>
-                </ComposerPrimitive.Send>
-              )}
+              <ComposerPrimitive.Send asChild disabled={rejectedAttachments}>
+                <SdkButton
+                  color="primary"
+                  size="lg"
+                  uniform
+                  pill
+                  className={styles.sendButton}
+                  aria-label={t({ en: 'Send message', zh: '发送消息' })}
+                >
+                  <SendIcon size={20} data-no-autosize />
+                </SdkButton>
+              </ComposerPrimitive.Send>
             </AuiIf>
           </div>
         </ComposerPrimitive.Root>

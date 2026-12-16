@@ -1827,8 +1827,8 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer.getByText('Sources', { exact: true })).toBeVisible();
   await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
   await expect(answer.getByRole('button', { name: /Search sources/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Voice input' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -2598,10 +2598,12 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  const voice = page.getByRole('button', { name: 'Voice input' });
+  const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
+  /* The single-level composer keeps a disabled send affordance on an empty
+     draft instead of hiding it behind a voice shortcut. */
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
   for (const control of [tools, voice]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -2703,7 +2705,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  for (const name of ['Tools and attachments', 'Voice input']) {
+  for (const name of ['Tools and attachments', 'Dictate']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -5717,5 +5719,45 @@ test('voice strip separates cancel, draft transcription and send', async ({ page
   await form.getByRole('button', { name: 'Transcribe and send' }).click();
   await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('draft spoken spoken');
   expect(uploads).toBe(2);
+  expect(chat.errors).toEqual([]);
+});
+
+test('browser speech service refusal does not lock out microphone retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const chat = await fixture(page);
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ status: 501 }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', {
+      value: { query: async () => ({ state: 'granted' }) },
+    });
+    let attempts = 0;
+    class Recognition {
+      onerror?: (event: { error: string }) => void;
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+
+      start() {
+        queueMicrotask(() => {
+          if (++attempts === 1) {
+            this.onerror?.({ error: 'not-allowed' });
+            return;
+          }
+          this.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'spoken' } }] });
+          this.onend?.();
+        });
+      }
+    }
+    Object.assign(window, { SpeechRecognition: Recognition });
+  });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await input.fill('draft');
+  const dictate = page.getByRole('button', { name: 'Dictate', exact: true });
+  await dictate.click();
+  await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
+  await expect(input).toHaveValue('draft');
+  await dictate.click();
+  await expect(input).toHaveValue('draft spoken');
+  expect(chat.wasSent()).toBe(false);
   expect(chat.errors).toEqual([]);
 });
