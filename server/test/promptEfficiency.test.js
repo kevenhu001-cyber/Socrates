@@ -356,6 +356,23 @@ test('intent is the request, not a filename, an unrelated English word or a sche
   const visible = (message) =>
     !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has('render_intelligent_ui');
   assert.ok(visible({ content: '可视化讲讲氢原子理论' }));
+  assert.ok(visible({ content: '理想串联 RLC，可视化展示频率响应' }));
+  assert.ok(!visible({ content: '什么是频率响应？' }));
+  assert.ok(!visible({ content: '如何使用热力图？' }));
+  const followUp = await createStreamToolContext(
+    {
+      body: {
+        messages: [
+          { role: 'assistant', content: '上轮结果', turnRuntime: { uiSurfaces: [{ id: 'old', phase: 'committed' }] } },
+          { role: 'user', content: '将上图曲线改成红色' },
+        ],
+      },
+    },
+    'chat',
+  );
+  const next = planToolHop(followUp, 0, false);
+  assert.ok(next.names.includes('render_intelligent_ui'));
+  assert.ok(!next.names.includes('patch_intelligent_ui'));
   assert.ok(visible({ content: '展示变化趋势', attachments: [{ name: 'data.csv' }] }));
   assert.ok(!visible({ content: 'What is the current time?' }));
   assert.ok(!visible({ content: 'What is a bar chart?' }));

@@ -266,7 +266,7 @@ test(
       const body = JSON.parse(init.body);
       if (providerRequests === 1) {
         assert.ok(body.tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
-        assert.ok(body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
+        assert.ok(!body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
         return response({
           tool_calls: [
             call(0, 'fetch', 'web_fetch', { url: 'https://evidence.test/guide' }),
@@ -275,6 +275,7 @@ test(
         });
       }
       if (providerRequests === 2) {
+        assert.ok(body.tools.some((tool) => tool.function.name === 'patch_intelligent_ui'));
         const fetched = body.messages.find(
           (message) => message.role === 'tool' && message.tool_call_id === 'fetch',
         );
