@@ -2033,6 +2033,53 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   ).toHaveCount(0);
 });
 
+test('sources open on the first click after a focused search settles', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetch(input, init);
+      const encoder = new TextEncoder();
+      return Promise.resolve(new Response(new ReadableStream({
+        start(controller) {
+          const emit = (event: string, payload: unknown) => controller.enqueue(
+            encoder.encode('event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n'),
+          );
+          emit('tool_use', [{ id: 'focused-search', name: 'web_search', input: { query: 'lunar geology' } }]);
+          window.addEventListener('fixture-finish-focused-search', () => {
+            emit('tool_result', {
+              id: 'focused-search',
+              ok: true,
+              status: 'completed',
+              results: [{ url: 'https://example.org/moon', title: 'Lunar geology reference' }],
+            });
+            controller.enqueue(encoder.encode('data: {"delta":"The reference supports this result."}\n\ndata: [DONE]\n\n'));
+            controller.close();
+          }, { once: true });
+        },
+      }), { headers: { 'Content-Type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('textbox', { name: 'Ask anything' }).fill('Find a source for lunar geology.');
+  await page.getByRole('button', { name: 'Send message' }).click();
+
+  const reply = page.locator('[data-author="assistant"]').last();
+  await reply.getByRole('button', { name: 'Searching the web', exact: true }).press('Shift');
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
+  await expect(reply.getByRole('button', { name: 'View activity', exact: true })).toBeFocused();
+  const sources = reply.getByRole('button', { name: /Search sources/ });
+  await sources.click();
+  await expect(sources).toHaveAttribute('aria-expanded', 'true');
+  await expect(reply.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await sources.press('Enter');
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
+  await expect(sources).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('chat glass and settled actions stay aligned through quick changes', async ({
   page,
 }, testInfo) => {
