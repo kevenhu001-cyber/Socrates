@@ -65,6 +65,7 @@ export const ChatPayloadSchema = z
     replyLanguage: z.enum(['auto', 'zh', 'en']).optional(),
     webSearch: z.boolean().optional(),
     ephemeral: z.boolean().optional(),
+    pdfPageCitations: z.boolean().optional(),
     /* Backward-compatible input for older clients. Agent routing is now always
      decided from the user's intent by the model; this field is accepted but
      ignored so stale clients cannot force a worker run. */

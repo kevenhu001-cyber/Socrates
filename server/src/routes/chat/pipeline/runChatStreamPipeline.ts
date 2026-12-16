@@ -74,6 +74,7 @@ async function executeChatStreamPipeline(
   };
   const {
     messages: finalMessages,
+    pdfSources,
     provider,
     safeExtraBody,
     mode,
@@ -430,6 +431,7 @@ async function executeChatStreamPipeline(
       );
     }
   };
+  if (pdfSources?.length) turnEvents.registerPdfSources(pdfSources);
   activity.thinking();
 
   const outcome = await runToolLoop({

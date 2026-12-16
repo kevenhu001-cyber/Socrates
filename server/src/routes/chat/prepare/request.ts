@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import type { Request } from 'express';
+import type { PdfPageTurnSource } from '@socrates/contracts';
 import { ApiError } from '../../../lib/errors.js';
 import { getActiveApiKey, getSelectedApiKey } from '../../../services/core/apiKey.js';
 import { validateThinkingMode } from '../../../services/core/llmProtocol.js';
@@ -61,6 +62,7 @@ export async function prepareChatRequest(
   ok: true;
   payload: {
     messages: ProviderMessage[];
+    pdfSources?: PdfPageTurnSource[];
     provider: Provider;
     safeExtraBody: Record<string, unknown> | undefined;
     mode: 'tutor' | 'chat';
@@ -216,6 +218,7 @@ export async function prepareChatRequest(
 
   const systemMessage: ProviderMessage = { role: 'system', content: outboundPrompt };
   let finalMessages = [systemMessage, ...conversation];
+  const pdfSources: PdfPageTurnSource[] = [];
 
   // Windowing can replace old conversation with a rolling summary, never
   // regenerate or compress away the frozen system prefix. Include its real
@@ -297,9 +300,12 @@ export async function prepareChatRequest(
         finalMessages,
         attachedText,
         trigger - estimateContextMessageTokens(finalMessages),
+        options.validatedPayload && parsed.pdfPageCitations && req.userId
+          ? { owner: req.userId, sources: pdfSources } : undefined,
       );
     }
   } catch (err) {
+    pdfSources.length = 0;
     console.warn('[chat] context window compression skipped:', (err as Error).message);
   }
 
@@ -327,6 +333,7 @@ export async function prepareChatRequest(
     ok: true,
     payload: {
       messages: finalMessages,
+      ...(pdfSources.length ? { pdfSources } : {}),
       provider,
       safeExtraBody,
       mode,

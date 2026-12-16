@@ -1,5 +1,5 @@
 import { normalizeTurnRuntime } from '@socrates/core/turnRuntime';
-import type { TurnRuntime } from '@socrates/contracts';
+import type { TurnRuntime, WebTurnSource } from '@socrates/contracts';
 import { normalizeTurnSource } from '@socrates/core/turnEvidence';
 import { Router } from 'express';
 import { eq, and, isNull } from 'drizzle-orm';
@@ -41,7 +41,7 @@ export function sharedCitationEvidence(runtime: unknown, text: string, calls: un
   const visible = new Set<string>();
   const add = (input: unknown) => {
     const page = normalizeTurnSource({ id: 'page', url: input });
-    if (page) visible.add(page.url);
+    if (page && page.kind !== 'pdf-page') visible.add(page.url);
   };
   for (const call of calls) {
     if (call?.name !== 'web_search') continue;
@@ -52,7 +52,7 @@ export function sharedCitationEvidence(runtime: unknown, text: string, calls: un
         add(match[1]);
     }
   }
-  const sources = (evidence.sources ?? []).filter((source) => visible.has(source.url));
+  const sources = (evidence.sources ?? []).filter((source): source is WebTurnSource => source.kind !== 'pdf-page' && visible.has(source.url));
   const citations = (evidence.citations ?? []).filter(({ sourceId }) =>
     sources.some(({ id }) => id === sourceId),
   );

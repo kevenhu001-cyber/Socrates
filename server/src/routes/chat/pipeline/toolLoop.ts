@@ -697,7 +697,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                   url: item?.url,
                   title: item?.title,
                 });
-                return source ? [{ url: source.url, title: source.title }] : [];
+                return source && source.kind !== 'pdf-page' ? [{ url: source.url, title: source.title }] : [];
               })
             : [];
         executedToolCalls.push({

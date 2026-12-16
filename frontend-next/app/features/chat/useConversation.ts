@@ -747,6 +747,7 @@ export function useConversation({
               options.connectors,
             ),
             webSearch: true,
+            pdfPageCitations: true,
             ...(incognito ? { ephemeral: true } : {}),
             response_speed: speed,
             sessionId: incognito ? undefined : currentId,
