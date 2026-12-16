@@ -823,12 +823,37 @@ function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string):
   return out;
 }
 
-function chartAnimationOptions(animate: boolean): ChartOption {
+export type ChartDurations = { enter: number; update: number };
+
+/* Fallbacks mirror --sc-motion-chart-in / --sc-motion-chart-update; the chart
+   stage passes the live token values so reduced motion and theme changes flow
+   through the same roles as CSS transitions. */
+export const DEFAULT_CHART_DURATIONS: ChartDurations = { enter: 200, update: 100 };
+
+export function chartDurations(): ChartDurations {
+  if (typeof document === 'undefined') return DEFAULT_CHART_DURATIONS;
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string, fallback: number) => {
+    const value = Number.parseFloat(style.getPropertyValue(name));
+    return Number.isFinite(value) ? value : fallback;
+  };
+  return {
+    enter: read('--sc-motion-chart-in', DEFAULT_CHART_DURATIONS.enter),
+    update: read('--sc-motion-chart-update', DEFAULT_CHART_DURATIONS.update),
+  };
+}
+
+/* ECharts accepts named easing curves only; cubicOut is its closest match to
+   the theme's decelerating enter curve. Documented in DESIGN.md. */
+function chartAnimationOptions(
+  animate: boolean,
+  durations: ChartDurations = DEFAULT_CHART_DURATIONS,
+): ChartOption {
   return animate
     ? {
         animation: true,
-        animationDuration: 200,
-        animationDurationUpdate: 100,
+        animationDuration: durations.enter,
+        animationDurationUpdate: durations.update,
         animationEasing: 'cubicOut',
         animationEasingUpdate: 'cubicOut',
         animationThreshold: 2000,
@@ -904,7 +929,12 @@ function demonstrationPlotOption(
   };
 }
 
-export function optionForChart(spec: VizSpec, colors: VizColors, animate: boolean): ChartOption {
+export function optionForChart(
+  spec: VizSpec,
+  colors: VizColors,
+  animate: boolean,
+  durations: ChartDurations = DEFAULT_CHART_DURATIONS,
+): ChartOption {
   const chartType = spec.template === 'area' ? 'line' : spec.template;
   const fontFamily = VIZ_FONT_FAMILY;
   const textStyle = { fontFamily };
@@ -926,7 +956,7 @@ export function optionForChart(spec: VizSpec, colors: VizColors, animate: boolea
     baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
 
   return {
-    ...chartAnimationOptions(animate),
+    ...chartAnimationOptions(animate, durations),
     ...baseOption,
     aria: {
       enabled: true,

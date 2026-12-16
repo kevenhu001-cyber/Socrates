@@ -10,7 +10,8 @@ type Stroke = { points: Point[]; id: number };
 const BOARD_WIDTH = 640;
 const BOARD_HEIGHT = 420;
 const MAX_NOTES = 200;
-const colors = ['yellow', 'blue', 'teal', 'violet'];
+/* Index into the scheme-aware note roles declared in app/theme.css. */
+const colors = [1, 2, 3, 4];
 const arrows = {
   ArrowUp: [0, -0.02],
   ArrowDown: [0, 0.02],
@@ -180,7 +181,7 @@ function Board({ spec }: { spec: VizSpec }) {
                 style={{
                   left: note.x * 100 + '%',
                   top: note.y * 100 + '%',
-                  background: 'var(--mantine-color-' + colors[note.color] + '-2)',
+                  background: `var(--sc-note-${colors[note.color]})`,
                 }}
               >
                 <Group justify="space-between" gap={2} wrap="nowrap">
@@ -210,7 +211,6 @@ function Board({ spec }: { spec: VizSpec }) {
                   <Button
                     size="compact-xs"
                     variant="subtle"
-                    color="dark"
                     aria-label={t({ en: 'Remove', zh: '移除' }) + ' ' + label}
                     onClick={() =>
                       setNotes((previous) => previous.filter((item) => item.id !== note.id))

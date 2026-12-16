@@ -8,7 +8,14 @@ for (const theme of ['light', 'dark'] as const) {
     }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme });
-      for (const story of ['actions', 'directory-states', 'loading', 'empty-states']) {
+      for (const story of [
+        'actions',
+        'directory-states',
+        'loading',
+        'empty-states',
+        'trace-activity',
+        'figures',
+      ]) {
         await page.goto(
           `/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`,
         );
@@ -32,6 +39,14 @@ for (const theme of ['light', 'dark'] as const) {
         } else if (story === 'loading') {
           await expect(page.getByRole('status', { name: 'Loading your library' })).toBeVisible();
           await expect(page.getByRole('status', { name: 'Loading the page' })).toBeVisible();
+        } else if (story === 'trace-activity') {
+          const toggle = page.getByRole('button', { name: /Searching the web/ });
+          await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+          await toggle.click();
+          await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        } else if (story === 'figures') {
+          await expect(page.getByText('Derivative at a point')).toBeVisible();
+          await expect(page.getByText('Rendering…')).toBeVisible();
         } else {
           const search = page.getByRole('searchbox', { name: 'Search files' });
           await search.fill('notes');

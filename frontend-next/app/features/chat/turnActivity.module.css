@@ -105,10 +105,7 @@
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.outline:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
+
 @media (hover: hover) {
   .outline:hover {
     background: var(--sc-hover);
@@ -144,12 +141,6 @@
   padding: 0;
   border: 0;
 }
-.entry [data-slot='trace-collapsible-trigger'] > svg {
-  rotate: 90deg;
-}
-.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] > svg {
-  rotate: -90deg;
-}
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] {
   background: transparent;
 }
@@ -164,8 +155,8 @@
     min-block-size: var(--sc-control-touch);
   }
   .entry [data-slot='trace-icon'] > svg {
-    width: 19px;
-    height: 19px;
+    width: var(--sc-space-4);
+    height: var(--sc-space-4);
   }
 }
 

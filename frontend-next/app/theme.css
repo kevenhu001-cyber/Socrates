@@ -136,6 +136,10 @@
   --sc-motion-standard: var(--sc-duration-base);
   --sc-motion-overlay: var(--sc-duration-base);
   --sc-motion-content-in: var(--sc-duration-base);
+  /* Chart runtime aliases: 200ms on update, 100ms for incremental updates.
+     Read by viz/themeColors.ts before building ECharts options. */
+  --sc-motion-chart-in: var(--sc-motion-standard);
+  --sc-motion-chart-update: var(--sc-duration-micro);
   --sc-motion-drawer: var(--sc-duration-large);
   --sc-motion-slider: var(--sc-duration-large);
   --sc-motion-reveal: var(--sc-duration-slow);
@@ -175,6 +179,19 @@
   --sc-paper-grid: rgb(33 33 33 / 16%);
   --sc-media-matte: #000;
   --sc-on-saturated: #fff;
+  /* Fixed media viewer (sent-image lightbox) roles; they never flip with the
+     appearance, like the document paper roles above. */
+  --sc-media-viewer-ink: #f5f5f5;
+  --sc-media-viewer-layer: #292929;
+  --sc-media-viewer-hover: #404040;
+  --sc-media-viewer-edge: #454545;
+  --sc-media-viewer-muted: #d0d0d0;
+  --sc-media-viewer-backdrop: rgb(41 41 41 / 90%);
+  --sc-media-viewer-scrollbar: rgb(255 255 255 / 24%);
+  /* Near-white tile behind dark non-mono connector/provider marks. */
+  --sc-mark-tile: #f4f4f5;
+  /* Subtle slide-thumbnail elevation in the library studio. */
+  --sc-shadow-thumbnail: 0 1px 3px rgb(0 0 0 / 0.4%), 0 8px 36px rgb(0 0 0 / 3.1%);
   --sc-media-remove: rgb(0 0 0 / 64%);
   --sc-media-remove-backdrop: rgb(0 0 0 / 42%);
   --sc-media-download: rgb(0 0 0 / 55%);
@@ -308,6 +325,12 @@
      schemes (white measures 4.7:1 on green, 6.2:1 on red). */
   --sc-tone-success-solid: var(--green-600);
   --sc-tone-danger-solid: var(--red-600);
+  /* Whiteboard sticky notes: scheme-aware tints of the data palette, with
+     --sc-text as ink. Consumers: viz/Whiteboard.tsx + chat.module.css. */
+  --sc-note-1: color-mix(in srgb, var(--sc-data-4) 22%, var(--sc-panel));
+  --sc-note-2: color-mix(in srgb, var(--sc-data-1) 20%, var(--sc-panel));
+  --sc-note-3: color-mix(in srgb, var(--sc-data-2) 20%, var(--sc-panel));
+  --sc-note-4: color-mix(in srgb, var(--sc-data-3) 20%, var(--sc-panel));
 }
 
 :root[data-mantine-color-scheme='light'] {

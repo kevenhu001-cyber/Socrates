@@ -1,0 +1,90 @@
+import type { ThemeStyle } from '../../../lib/display';
+import type { VizColors } from './options';
+
+/* One source for resolving theme roles into engines and sandboxed documents.
+   The literals below are first-paint/SSR fallbacks only; every runtime read
+   prefers the CSS custom properties in app/theme.css so light, dark and
+   Philosophy palettes stay aligned. */
+
+export type VizFrameColors = {
+  bg: string;
+  fg: string;
+  muted: string;
+  line: string;
+  grid: string;
+  accent: string;
+  accentSoft: string;
+  link: string;
+  danger: string;
+};
+
+type Fallback = { light: string; dark: string };
+
+const FALLBACK = {
+  text: { light: '#111111', dark: '#f5f5f5' },
+  muted: { light: '#5c5c5c', dark: '#b3b3b3' },
+  line: { light: 'rgba(0, 0, 0, 0.12)', dark: 'rgba(255, 255, 255, 0.16)' },
+  grid: { light: 'rgba(0, 0, 0, 0.05)', dark: 'rgba(255, 255, 255, 0.07)' },
+  primary: { light: '#1874cc', dark: '#60b5ff' },
+  secondary: { light: '#00a240', dark: '#04b84c' },
+  comparison: { light: '#8046d9', dark: '#ad7bf9' },
+  highlight: { light: '#e25507', dark: '#fb6a22' },
+  neutral: { light: '#8f8f8f', dark: '#8f8f8f' },
+  danger: { light: '#e02e2a', dark: '#fa423e' },
+  link: { light: '#2563eb', dark: '#7cb7ff' },
+} satisfies Record<string, Fallback>;
+
+function pick(entry: Fallback, dark: boolean) {
+  return dark ? entry.dark : entry.light;
+}
+
+export function readThemeColor(name: string, fallback: string) {
+  if (typeof document === 'undefined') return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+function panelFallback(dark: boolean, themeStyle?: ThemeStyle) {
+  if (themeStyle === 'philosophy') return dark ? '#201e1b' : '#fcfbf9';
+  return dark ? '#212121' : '#ffffff';
+}
+
+export function chartPalette(dark: boolean, themeStyle?: ThemeStyle): VizColors {
+  return {
+    text: readThemeColor('--sc-text', pick(FALLBACK.text, dark)),
+    muted: readThemeColor('--sc-dimmed', pick(FALLBACK.muted, dark)),
+    line: readThemeColor('--sc-chart-line', pick(FALLBACK.line, dark)),
+    grid: readThemeColor('--sc-chart-grid', pick(FALLBACK.grid, dark)),
+    surface: readThemeColor('--sc-panel', panelFallback(dark, themeStyle)),
+    primary: readThemeColor('--sc-data-1', pick(FALLBACK.primary, dark)),
+    secondary: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
+    comparison: readThemeColor('--sc-data-3', pick(FALLBACK.comparison, dark)),
+    highlight: readThemeColor('--sc-data-4', pick(FALLBACK.highlight, dark)),
+    baseline: readThemeColor('--sc-data-neutral', pick(FALLBACK.neutral, dark)),
+    success: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
+    danger: readThemeColor('--sc-data-5', pick(FALLBACK.danger, dark)),
+  };
+}
+
+export function frameColors(dark: boolean, themeStyle?: ThemeStyle): VizFrameColors {
+  const palette = chartPalette(dark, themeStyle);
+  return {
+    bg: palette.surface,
+    fg: palette.text,
+    muted: palette.muted,
+    line: palette.line,
+    grid: palette.grid,
+    accent: readThemeColor('--sc-chart-primary', pick(FALLBACK.primary, dark)),
+    accentSoft: `color-mix(in srgb, ${palette.primary} 14%, transparent)`,
+    link: readThemeColor('--sc-link', pick(FALLBACK.link, dark)),
+    danger: palette.danger,
+  };
+}
+
+/** Custom properties baked into sandboxed documents and drawing frames. */
+export function vizVars(dark: boolean, themeStyle?: ThemeStyle): string {
+  const colors = frameColors(dark, themeStyle);
+  return (
+    `--viz-ink:${colors.fg};--viz-muted:${colors.muted};--viz-line:${colors.line};` +
+    `--viz-accent:${colors.accent};--viz-accent-soft:${colors.accentSoft}`
+  );
+}

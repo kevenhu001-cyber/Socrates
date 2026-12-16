@@ -48,10 +48,6 @@
 .trigger:is(:focus-visible, [aria-expanded='true']) {
   color: var(--sc-text);
 }
-.trigger:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 @media (hover: hover) {
   .trigger:hover {
     background: var(--sc-hover);
@@ -77,15 +73,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* One disclosure convention for every Trace host: down when collapsed, up
+   when expanded. Chat activity and research steps share this rule. */
 .chevron {
   opacity: 0.55;
   flex: none;
-}
-[dir='rtl'] .chevron {
-  rotate: 180deg;
+  rotate: 90deg;
 }
 .trigger[aria-expanded='true'] .chevron {
-  rotate: 90deg;
+  rotate: -90deg;
 }
 .content {
   box-sizing: border-box;

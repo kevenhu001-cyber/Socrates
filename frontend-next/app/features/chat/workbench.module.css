@@ -209,7 +209,7 @@
   border-radius: 22%;
 }
 :global(html[data-mantine-color-scheme='dark']) .mark:not([data-mono]) {
-  background: #f4f4f5;
+  background: var(--sc-mark-tile);
   padding: 2px;
 }
 :global(html[data-mantine-color-scheme='dark']) .mark[data-mono] {

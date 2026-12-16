@@ -708,7 +708,7 @@ html[data-show-grid='true'] .main {
 }
 .paletteHit mark {
   padding: 0 1px;
-  border-radius: 3px;
+  border-radius: var(--sc-radius-compact);
   background: var(--sc-nav-active);
   color: inherit;
 }

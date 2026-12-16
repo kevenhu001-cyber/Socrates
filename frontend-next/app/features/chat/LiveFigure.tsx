@@ -9,6 +9,7 @@ import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import { RichText } from './RichText';
 import { FigureCard } from './viz/FigureCard';
 import { typesetDrawing } from './viz/typesetMath';
+import { vizVars } from './viz/themeColors';
 import styles from './chat.module.css';
 
 // Only the parent can write this document. Scripts, navigation and remote
@@ -76,15 +77,14 @@ function Drawing({
   useEffect(() => {
     if (!host) return;
     const root = host.ownerDocument.documentElement;
-    root.style.cssText = dark
-      ? '--viz-ink:#ececec;--viz-muted:#bbb;--viz-line:#666;--viz-accent:#60b5ff;--viz-accent-soft:#21415f'
-      : '--viz-ink:#212121;--viz-muted:#666;--viz-line:#aaa;--viz-accent:#1874cc;--viz-accent-soft:#dbeafe';
+    root.style.cssText = vizVars(dark);
     root.style.colorScheme = dark ? 'dark' : 'light';
     const frame = host.ownerDocument.defaultView?.frameElement;
     if (frame) {
       const theme = getComputedStyle(frame);
       root.style.setProperty('--viz-ink', theme.color);
       root.style.setProperty('--viz-muted', theme.getPropertyValue('--sc-dimmed'));
+      root.style.setProperty('--viz-line', theme.getPropertyValue('--sc-chart-line'));
       root.style.setProperty('--viz-accent', theme.getPropertyValue('--sc-chart-primary'));
     }
     root.style.backgroundColor = 'transparent';

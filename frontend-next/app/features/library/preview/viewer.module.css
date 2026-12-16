@@ -94,7 +94,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 100%;
-  border-radius: 5px;
+  border-radius: var(--sc-radius-compact);
 }
 .loading > div {
   padding: var(--sc-sp-5) var(--sc-sp-2);
@@ -118,7 +118,7 @@
   margin-inline: auto;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--sc-radius-compact);
   background: transparent;
   cursor: zoom-in;
   line-height: 0;
@@ -131,7 +131,7 @@
   max-height: 100%;
   object-fit: contain;
   object-position: top center;
-  border-radius: 5px;
+  border-radius: var(--sc-radius-compact);
 }
 
 .picture[data-zoom] {

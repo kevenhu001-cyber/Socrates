@@ -104,7 +104,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: var(--sc-radius-menu);
 }
 .filters :global(.mantine-Menu-label) {
   padding: 5px 9px 3px;
@@ -114,7 +114,7 @@
 .filters :global(.mantine-Menu-item) {
   min-height: 27px;
   padding: 3px 9px;
-  border-radius: 7px;
+  border-radius: var(--sc-radius-compact);
   font-size: var(--sc-fs-md);
   line-height: 1.35;
 }
@@ -175,7 +175,7 @@
   width: 100%;
   aspect-ratio: 1.4;
   margin-bottom: var(--sc-sp-3);
-  border-radius: clamp(1rem, 1.6vw, 1.5rem);
+  border-radius: var(--sc-radius-figure);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -454,7 +454,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 0.25rem;
+  border-radius: var(--sc-radius-compact);
 }
 .pageThumb {
   padding: 2px;
@@ -520,7 +520,7 @@
   height: 1.3rem;
   margin-inline-end: var(--sc-sp-2);
   border-radius: var(--sc-radius-circle);
-  background: #9965de;
+  background: var(--sc-data-3);
   color: white;
   font-size: var(--sc-fs-2xs);
 }

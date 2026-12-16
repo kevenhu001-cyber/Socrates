@@ -134,7 +134,7 @@
   flex: 0 0 2.5rem;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.75rem;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
 .resultIcon {
@@ -196,7 +196,7 @@
   color: inherit;
   background: transparent;
   border: 1px dashed var(--sc-line);
-  border-radius: 1rem;
+  border-radius: var(--sc-radius-menu);
   padding: 1.1rem var(--sc-sp-5);
   cursor: pointer;
 }
@@ -249,7 +249,7 @@
   [data-task-starters] .starter {
     min-height: 108px;
     padding: 18px;
-    border-radius: 24px;
+    border-radius: var(--sc-radius-figure);
   }
   [data-task-starters] .starter + .starter {
     margin-block-start: 20px;
@@ -302,7 +302,7 @@
     padding: 0 var(--sc-view-gutter) 12px;
   }
   .page[data-phone-directory] .title {
-    font-size: 1.75rem;
+    font-size: var(--sc-fs-3xl);
     font-weight: var(--sc-weight-bold);
   }
   .page[data-phone-directory] .phoneSheet {
@@ -356,7 +356,7 @@
     gap: var(--sc-sp-3);
     margin-block-end: var(--sc-sp-2-5);
     padding: var(--sc-sp-3) var(--sc-sp-3-5);
-    border-radius: 18px;
+    border-radius: var(--sc-radius-figure);
     background: var(--sc-phone-card, var(--sc-soft));
   }
   .page[data-phone-directory] .itemTable td {
@@ -372,7 +372,7 @@
     height: 48px;
     min-width: 48px;
     min-height: 48px;
-    border-radius: 14px;
+    border-radius: var(--sc-radius-menu);
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {

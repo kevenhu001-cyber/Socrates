@@ -88,7 +88,7 @@
     gap: var(--sc-sp-1);
   }
   .aiComposer textarea {
-    font-size: 1rem;
+    font-size: var(--sc-font-size-base);
   }
   .aiScope {
     padding-inline: 0.35rem;
@@ -314,7 +314,7 @@
 .thumb {
   gap: 0.4rem;
   padding-inline-start: 0.2rem;
-  font-size: 0.6875rem;
+  font-size: var(--sc-font-size-2xs);
 }
 .thumb > span {
   flex: none;
@@ -386,14 +386,12 @@
   flex: 1;
   min-width: 0;
   pointer-events: none;
-  border-radius: 3px;
+  border-radius: var(--sc-radius-compact);
   overflow: hidden;
 }
 .canvas {
   width: min(100cqw, 177.77778cqh);
-  box-shadow:
-    0 1px 3px #0001,
-    0 8px 36px #00000008;
+  box-shadow: var(--sc-shadow-thumbnail);
   padding: 0;
   border: 0;
 }
@@ -465,7 +463,7 @@
   color: inherit;
 }
 .presenterNotes h2 {
-  font-size: 1rem;
+  font-size: var(--sc-font-size-base);
 }
 .presenterNotes p {
   white-space: pre-wrap;
@@ -568,7 +566,7 @@
     margin-block: 0 var(--sc-sp-1-5);
   }
   .notes {
-    font-size: 1rem;
+    font-size: var(--sc-font-size-base);
   }
   .footer button:last-child {
     min-height: var(--sc-control-touch);

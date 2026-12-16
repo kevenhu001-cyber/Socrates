@@ -8,6 +8,7 @@ import {
   baselineIncreases,
   inspectCss,
   inspectImports,
+  inspectInlineStyles,
   overages,
   readPriorBaseline,
 } from './check-design.mjs';
@@ -67,6 +68,33 @@ test('grandfathered occurrences are exact-count shrink-only', () => {
   assert.equal(overages({}, old).length, 0);
   assert.equal(overages(inspectCss('app/f.css', '.x{color:#abc}.y{color:#abc}'), old).length, 1);
   assert.equal(overages(inspectCss('app/f.css', '.x{color:#def}'), old).length, 1);
+});
+
+test('JSX inline styles use the same theme rules as CSS declarations', () => {
+  assert.deepEqual(
+    inspectInlineStyles(
+      'app/feature.tsx',
+      'export const X = () => <span style={{ color: "var(--sc-text)", fontSize: "var(--sc-font-size-md)", borderRadius: "var(--sc-radius-row)" }} />;',
+    ),
+    {},
+  );
+  const actual = inspectInlineStyles(
+    'app/feature.tsx',
+    'export const X = () => <span style={{ color: "#fff", fontSize: 16, fontWeight: 700, borderRadius: 12 }} />;',
+  );
+  assert.deepEqual(overages(actual, {}).map((entry) => entry.key[0]).sort(), [
+    'literal-color',
+    'literal-font-size',
+    'literal-font-weight',
+    'literal-radius',
+  ]);
+  assert.deepEqual(
+    inspectInlineStyles(
+      'app/feature.tsx',
+      'export const X = () => <svg><path fill="#fff" fontSize={12} /></svg>;',
+    ),
+    {},
+  );
 });
 
 test('icon imports are AST-based and use the common entry', () => {

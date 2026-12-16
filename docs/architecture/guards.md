@@ -14,7 +14,7 @@ tolerate new debt.
 
 | Guard | Enforces |
 |---|---|
-| `frontend-next/scripts/check-design.mjs` | Production design contract: literal colors/radii/font sizes/font weights/motion and icon provenance stay within the shrink-only `frontend-next/design/design-debt.baseline.json`; PR mode also rejects newly introduced violations relative to the base ref. Never raise the baseline to absorb new debt |
+| `frontend-next/scripts/check-design.mjs` | Production design contract: literal colors/radii/font sizes/font weights/motion (in CSS declarations and JSX `style` objects) and icon provenance stay within the shrink-only `frontend-next/design/design-debt.baseline.json`; PR mode also rejects newly introduced violations relative to the base ref. Never raise the baseline to absorb new debt |
 | `scripts/check-frontend-next-bundle-size.mjs` | Built React Router bundle stays under explicit entry/chunk/CSS ceilings. Runs after `frontend-next` build, not as a source-only lint |
 | `scripts/check-empty-catch.mjs` | Empty `catch` sites in `frontend-next/app`, `server/src` and `packages/*/src` are instrumented or carry a reasoned `empty-catch: intentional — …` marker. AST-based; per-tree baselines may only shrink |
 | `scripts/check-explicit-any.mjs` | Production TypeScript in the same active trees contains no explicit `any`; baseline 0 unless a documented migration ratchet exists |

@@ -32,7 +32,8 @@ import { useAppearance, type ThemeStyle } from '../../../lib/display';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
-import { optionForChart, type VizColors } from './options';
+import { chartDurations, optionForChart } from './options';
+import { chartPalette, vizVars } from './themeColors';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
 import {
   chartPrefersCanvas,
@@ -110,42 +111,6 @@ function stableContentKeys(values: readonly unknown[], prefix: string) {
     seen.set(base, occurrence + 1);
     return occurrence ? `${base}#${occurrence}` : base;
   });
-}
-
-function readToken(name: string, fallback: string) {
-  if (typeof document === 'undefined') return fallback;
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
-
-function panelFallback(dark: boolean, themeStyle: ThemeStyle) {
-  if (themeStyle === 'philosophy') return dark ? '#201e1b' : '#fcfbf9';
-  return dark ? '#212121' : '#ffffff';
-}
-
-function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
-  return {
-    text: readToken('--mantine-color-text', dark ? '#f5f5f5' : '#111111'),
-    muted: readToken('--mantine-color-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
-    line: readToken(
-      '--sc-chart-line',
-      dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
-    ),
-    grid: readToken(
-      '--sc-chart-grid',
-      dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
-    ),
-    surface: readToken('--sc-panel', panelFallback(dark, themeStyle)),
-    // Series follow the shared data palette in app/theme.css; the literals
-    // are the same SDK steps for the first paint before styles resolve.
-    primary: readToken('--sc-data-1', dark ? '#60b5ff' : '#1874cc'),
-    secondary: readToken('--sc-data-2', dark ? '#04b84c' : '#00a240'),
-    comparison: readToken('--sc-data-3', dark ? '#ad7bf9' : '#8046d9'),
-    highlight: readToken('--sc-data-4', dark ? '#fb6a22' : '#e25507'),
-    baseline: readToken('--sc-data-neutral', '#8f8f8f'),
-    success: readToken('--sc-data-2', dark ? '#04b84c' : '#00a240'),
-    danger: readToken('--sc-data-5', dark ? '#fa423e' : '#e02e2a'),
-  };
 }
 
 function hasChartData(spec: VizSpec) {
@@ -310,6 +275,7 @@ export function ChartStage({
         spec,
         chartPalette(dark, themeStyle),
         painted.current && !staticMotion && !isSimulation,
+        chartDurations(),
       );
       series.current = Array.isArray(option.series) ? option.series : [];
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
@@ -463,7 +429,13 @@ function standaloneSvgSource(source: string) {
    inheritance. Bake the transcript's ink/muted/line/accent as --viz-* custom
    properties: a free-form widget that paints with them sits on the card in
    either scheme instead of bringing its own white page. */
-function sandboxDocument(source: string, template: string, title: string, dark: boolean) {
+function sandboxDocument(
+  source: string,
+  template: string,
+  title: string,
+  dark: boolean,
+  themeStyle: ThemeStyle,
+) {
   const allowScripts = template === 'interactive_simulation';
   if (!extensionIsSafe(source, allowScripts)) return '';
   const svg = template === 'svg_illustration' ? standaloneSvgSource(source) : '';
@@ -474,9 +446,7 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
       : source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
   const csp =
     "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
-  const vars = dark
-    ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#60b5ff;--viz-accent-soft:rgb(96 181 255/.16)'
-    : '--viz-ink:#111111;--viz-muted:#5c5c5c;--viz-line:rgb(0 0 0/.12);--viz-accent:#1874cc;--viz-accent-soft:rgb(24 116 204/.12)';
+  const vars = vizVars(dark, themeStyle);
   const base =
     `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
@@ -585,6 +555,7 @@ function handleSandboxMessage(
 function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
+  const { themeStyle } = useAppearance();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [height, setHeight] = useState<number | null>(null);
@@ -592,8 +563,8 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const source = String(spec.payload.source || '');
   const isSvg = spec.template === 'svg_illustration';
   const doc = useMemo(
-    () => sandboxDocument(source, spec.template, spec.title || '', dark),
-    [source, spec.template, spec.title, dark],
+    () => sandboxDocument(source, spec.template, spec.title || '', dark, themeStyle),
+    [source, spec.template, spec.title, dark, themeStyle],
   );
   useLayoutEffect(() => {
     setHeight(null);

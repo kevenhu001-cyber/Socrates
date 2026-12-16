@@ -38,7 +38,7 @@
   padding: 0.3rem 0.65rem;
   border-radius: var(--sc-radius-pill);
   background: var(--sc-panel);
-  font-size: 0.875rem;
+  font-size: var(--sc-font-size-md);
 }
 .fileTitle > svg {
   flex: none;
@@ -74,7 +74,7 @@
   overflow-y: auto;
 }
 .status {
-  font-size: 0.75rem;
+  font-size: var(--sc-font-size-xs);
   color: var(--sc-dimmed);
   flex: none;
 }
@@ -148,7 +148,7 @@
   background: transparent;
   color: var(--sc-text);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--sc-weight-bold);
   text-overflow: ellipsis;
 }
 .deckTitle:focus-within,
@@ -161,7 +161,7 @@
 }
 .deckStatus {
   color: var(--sc-dimmed);
-  font-size: 0.75rem;
+  font-size: var(--sc-font-size-xs);
   white-space: nowrap;
 }
 .deckStatus > svg {
@@ -180,7 +180,7 @@
     display: none;
   }
   .deckStatus {
-    font-size: 0.6875rem;
+    font-size: var(--sc-font-size-2xs);
   }
 }
 @media (pointer: coarse) {

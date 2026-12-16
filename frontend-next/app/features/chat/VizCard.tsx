@@ -18,6 +18,7 @@ import { FigureCard, FigureStatus } from './viz/FigureCard';
 import { installVisualizationMath, labelMathHtml } from './viz/typesetMath';
 import { sandboxMathScript } from './viz/sandboxMath';
 import { useFrameParking } from './viz/parking';
+import { frameColors, type VizFrameColors } from './viz/themeColors';
 import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
 
@@ -90,39 +91,6 @@ function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replaceAll('<', String.raw`\u003c`);
 }
 
-type VizFrameColors = {
-  bg: string;
-  fg: string;
-  muted: string;
-  line: string;
-  grid: string;
-  accent: string;
-  link: string;
-  danger: string;
-};
-
-function frameColor(name: string, fallback: string) {
-  if (typeof document === 'undefined') return fallback;
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
-}
-
-function frameColors(dark: boolean, themeStyle: ThemeStyle): VizFrameColors {
-  const philosophy = themeStyle === 'philosophy';
-  return {
-    bg: frameColor(
-      '--sc-panel',
-      philosophy ? (dark ? '#201e1b' : '#fcfbf9') : dark ? '#212121' : '#ffffff',
-    ),
-    fg: frameColor('--sc-text', dark ? '#ececec' : '#0d0d0d'),
-    muted: frameColor('--sc-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
-    line: frameColor('--sc-chart-line', dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.12)'),
-    grid: frameColor('--sc-chart-grid', dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.05)'),
-    accent: frameColor('--sc-chart-primary', dark ? '#60b5ff' : '#1874cc'),
-    link: frameColor('--sc-link', dark ? '#7cb7ff' : '#2563eb'),
-    danger: frameColor('--sc-data-5', dark ? '#fa423e' : '#e02e2a'),
-  };
-}
-
 /* The frame is its own document: `background: transparent` still paints the
    browser's white canvas, so the theme colours are baked into the document. */
 function frameTheme(dark: boolean, colors: VizFrameColors): string {
@@ -168,7 +136,15 @@ const FRAME_RUNTIME = `<script>(function(){
   window.addEventListener('resize',resized);
 })();</script>`;
 
-const PLOT_RUNTIME = `<script>(function(){
+function plotRuntime(colors: VizFrameColors) {
+  const fallback = jsonForScript({
+    muted: colors.muted,
+    grid: colors.grid,
+    accent: colors.accent,
+    danger: colors.danger,
+  });
+  return `<script>(function(){
+  var FB=${fallback};
   var p=window.__plot;
   var cv=document.getElementById('cv');
   if(!cv){return}
@@ -178,11 +154,10 @@ const PLOT_RUNTIME = `<script>(function(){
   fit();
   window.addEventListener('resize',function(){fit();draw();});
   var rootStyle=getComputedStyle(document.documentElement);
-  var isDark=document.documentElement.getAttribute('data-mode')==='dark';
   function token(name,fallback){var value=rootStyle.getPropertyValue(name).trim();return value||fallback}
   function fail(message){
     var c0=cv.getContext('2d');
-    c0.fillStyle=token('--viz-danger',isDark?'#fa423e':'#e02e2a');c0.font=Math.floor(13*dpr)+'px sans-serif';
+    c0.fillStyle=token('--viz-danger',FB.danger);c0.font=Math.floor(13*dpr)+'px sans-serif';
     c0.fillText(message,16*dpr,24*dpr);
   }
   function draw(){
@@ -194,9 +169,9 @@ const PLOT_RUNTIME = `<script>(function(){
     var W=right-left,H=bottom-top;
     function X(xv){return left+(xv-p.xMin)/(p.xMax-p.xMin)*W}
     function Y(yv){return bottom-(yv-yMin)/(yMax-yMin)*H}
-    var axisColor=token('--viz-muted',isDark?'#a1a1a1':'#68748a');
-    var gridColor=token('--viz-grid',isDark?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.06)');
-    var lineColor=p.color||token('--viz-accent',isDark?'#3b82f6':'#2563eb');
+    var axisColor=token('--viz-muted',FB.muted);
+    var gridColor=token('--viz-grid',FB.grid);
+    var lineColor=p.color||token('--viz-accent',FB.accent);
     ctx.strokeStyle=gridColor;ctx.lineWidth=1;ctx.beginPath();
     if(yMin<0&&yMax>0){ctx.moveTo(left,Y(0));ctx.lineTo(right,Y(0))}
     if(p.xMin<0&&p.xMax>0){ctx.moveTo(X(0),top);ctx.lineTo(X(0),bottom)}
@@ -229,6 +204,7 @@ const PLOT_RUNTIME = `<script>(function(){
   }
   draw();
 })();</script>`;
+}
 
 function plotDocument(spec: string, dark: boolean, colors: VizFrameColors): string {
   const parsed = parsePlotSpec(spec);
@@ -258,7 +234,7 @@ function plotDocument(spec: string, dark: boolean, colors: VizFrameColors): stri
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     `${frameTheme(dark, colors)}<script>window.__plot=${payload};</script></head><body>` +
     '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>' +
-    `${PLOT_RUNTIME}${FRAME_MENU}</body></html>`
+    `${plotRuntime(colors)}${FRAME_MENU}</body></html>`
   );
 }
 

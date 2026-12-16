@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/language';
 import type { VizSpec } from './spec';
 import { installVisualizationMath } from './typesetMath';
 import { VIZ_FONT_FAMILY } from './options';
+import { chartPalette } from './themeColors';
 import { FigureStatus } from './FigureCard';
 import styles from '../chat.module.css';
 
@@ -67,6 +68,14 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
       const plotly = module.default as unknown as PlotlyLike;
       Plotly = plotly;
       if (cancelled || !host.current) return;
+      const palette = chartPalette(dark);
+      const seriesColors = [
+        palette.primary,
+        palette.secondary,
+        palette.comparison,
+        palette.highlight,
+        palette.baseline,
+      ];
       const payload = spec.payload;
       let traces: Record<string, unknown>[];
       let layout: Record<string, unknown>;
@@ -79,6 +88,7 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
           const series = recordOf(entry);
           const data = arrayOf(series.data);
           const kind = textOf(series.kind);
+          const color = seriesColors[index % seriesColors.length];
           return {
             x: categories.length ? categories : data.map((_, i) => i + 1),
             y: data,
@@ -89,7 +99,8 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
                 ? {}
                 : { mode: 'lines+markers' }),
             name: textOf(series.name) || `Series ${index + 1}`,
-            line: { width: 2.2 },
+            line: { width: 2.2, color },
+            marker: { color },
           };
         });
         layout = {
@@ -98,12 +109,9 @@ export function PlotlyChart({ spec }: { spec: VizSpec }) {
           legend: { orientation: 'h', y: 1.08 },
         };
       }
-      const styles = getComputedStyle(document.documentElement);
-      const text =
-        styles.getPropertyValue('--mantine-color-text').trim() || (dark ? '#f5f5f5' : '#111111');
-      const muted =
-        styles.getPropertyValue('--mantine-color-dimmed').trim() || (dark ? '#b3b3b3' : '#5c5c5c');
-      const grid = dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.06)';
+      const text = palette.text;
+      const muted = palette.muted;
+      const grid = palette.grid;
       const categories = arrayOf(payload.categories).map(textOf);
       const longestCategory = categories.reduce((max, value) => Math.max(max, value.length), 0);
       const tickangle =

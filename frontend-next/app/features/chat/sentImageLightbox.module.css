@@ -1,7 +1,7 @@
 .dialog[data-modal-content] {
-  --image-ink: #f5f5f5;
-  --image-layer: #292929;
-  --image-hover: #404040;
+  --image-ink: var(--sc-media-viewer-ink);
+  --image-layer: var(--sc-media-viewer-layer);
+  --image-hover: var(--sc-media-viewer-hover);
   --image-control: var(--sc-control);
   display: flex;
   flex-direction: column;
@@ -88,14 +88,14 @@ button.pill {
   max-width: calc(100vw - 16px);
   max-height: min(52dvh, 20rem);
   overflow: auto;
-  border-color: #454545;
-  border-radius: 13px;
+  border-color: var(--sc-media-viewer-edge);
+  border-radius: var(--sc-radius-panel);
   background: var(--image-layer);
   color: var(--image-ink);
 }
 .menu :global(.mantine-Menu-item) {
   min-height: var(--image-control);
-  border-radius: 9px;
+  border-radius: var(--sc-radius-row);
   color: inherit;
   font-size: var(--sc-fs-md);
 }
@@ -124,7 +124,7 @@ button.pill {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 24%) transparent;
+  scrollbar-color: var(--sc-media-viewer-scrollbar) transparent;
   -webkit-tap-highlight-color: transparent;
 }
 .dialog .viewport:focus-visible {
@@ -162,7 +162,7 @@ button.pill {
 
 .status,
 .progress {
-  color: #d0d0d0;
+  color: var(--sc-media-viewer-muted);
   font-size: var(--sc-fs-md);
   text-align: center;
 }
@@ -179,7 +179,7 @@ button.pill {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  background: rgb(41 41 41 / 90%);
+  background: var(--sc-media-viewer-backdrop);
 }
 .previous {
   inset-inline-start: max(0.625rem, env(safe-area-inset-left));

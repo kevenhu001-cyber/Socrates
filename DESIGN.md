@@ -134,10 +134,20 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   geometry, not ladder rungs.
 - Figures and data: `--sc-figure-gutter` is the shared padding inside figure and
   chart-widget frames; `--sc-chart-line` and `--sc-chart-grid` are the scheme-aware
-  chart axis and grid roles (consumers: the chart palette in
-  `features/chat/viz/Visualization.tsx`, sandboxed documents in `VizCard.tsx`, and
-  figure frames in `chat.module.css`). Series remain on `--sc-data-1..6`; fixed
-  media/artwork colors are not chart roles.
+  chart axis and grid roles. All chart, figure and sandboxed-document colours are
+  resolved through one owner, `features/chat/viz/themeColors.ts`; the literals in
+  that module are first-paint fallbacks only and match the SDK steps. Series remain
+  on `--sc-data-1..6`; fixed media/artwork colors are not chart roles.
+  `--sc-note-1..4` are scheme-aware whiteboard sticky-note tints of the data palette
+  with `--sc-text` as ink (consumer: `viz/Whiteboard.tsx` and `chat.module.css`).
+  `--sc-motion-chart-in` / `--sc-motion-chart-update` alias the 200ms/100ms chart
+  runtime durations; the chart runtime animates settled updates (first paint draws
+  immediately) and disables motion under reduced motion. ECharts accepts named
+  easing curves only, so `cubicOut` is the documented engine-side match for the
+  theme's decelerating enter curve.
+  Fixed media roles added for the sent-image lightbox (`--sc-media-viewer-*`) and
+  the near-white tile behind dark non-mono connector marks (`--sc-mark-tile`) never
+  flip with the appearance.
 - Ink and fixed media roles added during the studio pass: `--sc-text-success`
   is the confirmed-outcome green (SDK green steps, 4.6:1 light / 7.5:1 dark)
   and `--sc-text-danger` the failure ink (SDK red steps, 6.0:1 light / 6.8:1
@@ -195,6 +205,26 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   `--sc-radius-control` (10px); only the composer uses
   `--sc-radius-composer` (28px). The desktop sidebar is fluid
   `clamp(248px, 20vw, 304px)` with a 52px collapsed rail.
+
+### Visual baseline reference
+
+| Layer | Role |
+| --- | --- |
+| Surfaces | `canvas` (page) → `sidebar`/`soft` (quiet groups) → `panel` (content/figure) → `float`/`dialog` (overlays) |
+| Text | `text` primary, `dimmed` secondary, `faint` tertiary (AA on canvas and bubble), `text-success`/`text-danger` one-line outcomes |
+| Type | `2xs` 11 · `xs` 12 · `sm` 13 · `md` 14 · `ui` 15 · `base` 16 · `body` 17 prose · `lg` 18 · `xl` 20 · `2xl` 24 · `3xl` 26 |
+| Weights | regular 400 default/body, medium 500 labels/controls, bold 600 titles and headings, strong 700 display values only |
+| Icons | 16 single-line actions/tool rows, 18 header controls, 20 two-line/rail rows and source favicons, 24 empty-state glyphs |
+| Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 28` · `pill`; inputs and search use `control`; only the composer uses `composer` |
+| Spacing | rem `--sc-space-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
+| Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
+| Figures | one `FigureCard` quiet frame; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |
+| Exceptions | Fixed artwork/media roles (library covers, presenter stage, media viewer, document paper, mark tile, slide thumbnail shadow), engine-native ECharts easing, connector-mark squircle geometry, the 2px inline text-highlight radius, the studio checklist 22px display step between `xl` and `2xl`, and functional startup/reduced-motion timings are documented, not theme drift |
+
+The design guard enforces literal colors, radii, font sizes, font weights, motion
+timings, easing curves and page layers in CSS and JSX `style` objects, plus icon
+provenance. New reusable components need an isolated Storybook story; figures and
+shared controls use the production theme in the catalog.
 
 ## Product interaction contract
 

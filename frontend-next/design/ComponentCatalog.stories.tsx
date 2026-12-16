@@ -14,6 +14,17 @@ import {
 } from '../app/features/workspace/DirectoryFrame';
 import { Spinner } from '../app/ui/Spinner';
 import { EmptyState } from '../app/ui/EmptyState';
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+  TraceDescription,
+} from '../app/ui/ai/Trace';
+import { FigureCard, FigureStatus } from '../app/features/chat/viz/FigureCard';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
 export default meta;
@@ -134,6 +145,57 @@ export const ActionMenu: Story = {
         <Menu.Item color="red">Remove from library</Menu.Item>
       </Menu.Dropdown>
     </Menu>
+  ),
+};
+
+export const TraceActivity: Story = {
+  render: () => (
+    <Stack maw="34rem">
+      <Trace>
+        <TraceCollapsible defaultOpen>
+          <TraceCollapsibleTrigger>
+            <TraceLine status="running">
+              <TraceIcon>
+                <SearchIcon size={16} />
+              </TraceIcon>
+              <TraceTitle>Searching the web</TraceTitle>
+              <TraceDescription>2 sources</TraceDescription>
+            </TraceLine>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent>
+            <TraceLine>
+              <TraceIcon>
+                <FileTextIcon size={16} />
+              </TraceIcon>
+              <TraceTitle>Example source title</TraceTitle>
+              <TraceDescription>example.com</TraceDescription>
+            </TraceLine>
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      </Trace>
+      <TraceLine>
+        <TraceIcon>
+          <FileTextIcon size={16} />
+        </TraceIcon>
+        <TraceTitle>Read example.com</TraceTitle>
+        <TraceDescription>1 page</TraceDescription>
+      </TraceLine>
+    </Stack>
+  ),
+};
+
+export const Figures: Story = {
+  render: () => (
+    <Stack maw="32rem">
+      <FigureCard title="Derivative at a point" caption="The tangent line meets the curve at x = 1.">
+        <div style={{ height: 120, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+          Figure stage
+        </div>
+      </FigureCard>
+      <FigureCard title="Loading figure">
+        <FigureStatus>Rendering…</FigureStatus>
+      </FigureCard>
+    </Stack>
   ),
 };
 

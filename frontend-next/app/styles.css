@@ -349,7 +349,7 @@ samp {
   box-sizing: border-box;
   padding: var(--sc-sp-6) var(--sc-sp-5);
   border: 1px solid var(--sc-paper-edge);
-  border-radius: 1rem;
+  border-radius: var(--sc-radius-menu);
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
   font-size: var(--sc-fs-ui);
@@ -435,7 +435,7 @@ samp {
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--sc-line);
-  border-radius: 0.75rem;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
 }
@@ -498,7 +498,7 @@ samp {
   height: 2rem;
   padding: 0 0.6rem;
   border: 1px solid var(--sc-line);
-  border-radius: 0.625rem;
+  border-radius: var(--sc-radius-control);
   background: transparent;
   color: var(--sc-dimmed, var(--mantine-color-dimmed));
   font-size: var(--sc-fs-xs);

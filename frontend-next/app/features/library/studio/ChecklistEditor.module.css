@@ -41,7 +41,7 @@
 .page .title,
 .page .subtitle,
 .heading {
-  font-weight: 700;
+  font-weight: var(--sc-weight-strong);
   line-height: 1.3;
 }
 .page .title {
@@ -50,13 +50,13 @@
   margin-bottom: 1.65rem;
 }
 .page .subtitle {
-  font-size: 1.5rem;
+  font-size: var(--sc-fs-2xl);
   letter-spacing: -0.015em;
   margin-bottom: var(--sc-sp-3);
 }
 .heading {
   align-items: center;
-  font-size: 1.25rem;
+  font-size: var(--sc-fs-xl);
   margin-bottom: var(--sc-sp-2);
 }
 .section + .section {
@@ -93,7 +93,7 @@
   width: 1rem;
   height: 1rem;
   max-width: none;
-  border-radius: 0.25rem;
+  border-radius: var(--sc-radius-compact);
 }
 .check [role='checkbox'][data-state='unchecked'] {
   border-color: color-mix(in srgb, var(--sc-text) 50%, transparent);
@@ -148,7 +148,7 @@
     font-size: 1.375rem;
   }
   .heading {
-    font-size: 1.125rem;
+    font-size: var(--sc-fs-lg);
     margin-bottom: 0;
   }
   .section + .section {

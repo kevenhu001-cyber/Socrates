@@ -273,7 +273,7 @@ function Process({
         return (
           <g key={index} className={styles.semanticNode}>
             <title>{[item.label, item.detail].filter(Boolean).join(' — ')}</title>
-            <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={11} />
+            <rect x={point.x - halfW} y={point.y - 26} width={nodeW} height={52} rx={12} />
             <circle
               className={styles.semanticMarker}
               cx={point.x - halfW + 16}
@@ -281,10 +281,10 @@ function Process({
               r={10}
             />
             <text
+              className={styles.semanticStepNumber}
               x={point.x - halfW + 16}
               y={point.y - 7}
               textAnchor="middle"
-              style={{ fill: '#fff', fontSize: 10 }}
             >
               {index + 1}
             </text>
@@ -338,10 +338,10 @@ function Comparison({
             </text>
             {value && (
               <text
+                className={styles.semanticValue}
                 textAnchor="middle"
                 x={x + (cellW - 16) / 2}
                 y={y + 62}
-                style={{ fontSize: 16, fontWeight: 700 }}
               >
                 {truncateLabel(value, 20)}
               </text>

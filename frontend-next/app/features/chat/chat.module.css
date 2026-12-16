@@ -3120,7 +3120,7 @@
   max-block-size: 22rem;
   overflow: auto;
   border: 0;
-  border-radius: 0 0 calc(var(--sc-radius-figure) - 1px) calc(var(--sc-radius-figure) - 1px);
+  border-radius: 0;
   font-size: var(--sc-fs-sm);
   line-height: 1.6;
 }
@@ -3149,7 +3149,10 @@
   .vizDiagram [data-mermaid],
   .vizBody[data-state='ready'] .vizFrame,
   .surfaceChartStage:not([data-render-pending]),
-  .figureData {
+  .figureData,
+  .semanticDiagram,
+  .geoSvg,
+  .whiteboardViewport {
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
   .vizPendingDot {
@@ -4272,10 +4275,21 @@
   font-weight: var(--sc-weight-bold);
 }
 
-.semanticNodeDetail {
+.semanticNode .semanticNodeDetail {
   fill: var(--sc-dimmed);
   font-size: var(--sc-fs-2xs);
   font-weight: var(--sc-weight-regular);
+}
+
+.semanticNode .semanticStepNumber {
+  fill: var(--sc-on-action);
+  font-size: var(--sc-fs-2xs);
+  font-weight: var(--sc-weight-medium);
+}
+
+.semanticNode .semanticValue {
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-strong);
 }
 
 .geoSvg {
@@ -4323,7 +4337,7 @@
 
 .geoLabel {
   fill: var(--mantine-color-text);
-  stroke: var(--sc-canvas);
+  stroke: var(--sc-panel);
   stroke-width: 3;
   paint-order: stroke;
   font-size: var(--sc-fs-lg);
@@ -4727,14 +4741,14 @@
 }
 
 .whiteboardToolbar {
-  margin-block-end: 8px;
+  margin-block-end: var(--sc-sp-2);
 }
 
 .whiteboardViewport {
   overflow: auto;
   max-height: 35rem;
   border: 1px solid var(--sc-line);
-  border-radius: var(--mantine-radius-sm);
+  border-radius: var(--sc-radius-panel);
 }
 
 .whiteboardCanvas {
@@ -4757,7 +4771,7 @@
   height: 100%;
   pointer-events: none;
   fill: none;
-  stroke: var(--mantine-color-text);
+  stroke: var(--sc-text);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -4767,10 +4781,11 @@
   position: absolute;
   width: 26%;
   min-width: 0;
-  padding: 6px 9px;
-  color: var(--mantine-color-dark-9);
-  border-radius: var(--mantine-radius-sm);
-  box-shadow: var(--mantine-shadow-xs);
+  padding: var(--sc-sp-1-5) var(--sc-sp-2);
+  color: var(--sc-text);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-row);
+  box-shadow: var(--sc-shadow-compact-control);
 }
 
 .whiteboardSticky textarea {
@@ -4781,7 +4796,7 @@
 
 .whiteboardHandle {
   color: inherit;
-  font-size: var(--mantine-font-size-xs);
+  font-size: var(--sc-fs-xs);
   cursor: grab;
   touch-action: none;
 }

@@ -17,12 +17,12 @@ radius 角色；这会按设计契约消除 24/26px 等局部偏离，而不是�
 | 守卫规则 | 初始 | 当前 / 新基线 | 消解 |
 |---|---:|---:|---:|
 | icon-provenance | 5 | 0 | 5 |
-| literal-color | 100 | 19 | 81 |
-| literal-font-size | 259 | 27 | 232 |
-| literal-font-weight | 61 | 2 | 59 |
+| literal-color | 100 | 8 | 92 |
+| literal-font-size | 259 | 2 | 257 |
+| literal-font-weight | 61 | 0 | 61 |
 | literal-motion | 35 | 3 | 32 |
-| literal-radius | 142 | 26 | 116 |
-| 合计 | 602 | 77 | 525 |
+| literal-radius | 142 | 2 | 140 |
+| 合计 | 602 | 15 | 587 |
 
 复核：`cd frontend-next && npm run lint:design`。用
 `node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
@@ -41,10 +41,15 @@ CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
 既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→27、
 literal-font-weight 3→2），未为提高基线消解任何一条。
-2026-12-16 复核：`npm run lint:design` 与 `--print-baseline` 当前合计 77；本轮
-只随实际减少下调 literal-radius 29→26（`chat.module.css` 两处 14px 改用
-`--sc-radius-menu` / `--sc-radius-panel`，`workbench.module.css` 搜索框 30px
-改用 `--sc-radius-composer`），未增加例外或提高基线。
+2026-12-16 复核：`npm run lint:design` 与 `--print-baseline` 当前合计 15；本轮
+在上一轮 77 的基础上继续收敛：新增 JSX 内联 `style` 字面量守卫规则（初始零
+债务），将灯箱固定色收进 `--sc-media-viewer-*`、连接器近白衬底收进
+`--sc-mark-tile`、缩略图阴影收进 `--sc-shadow-thumbnail`，把文档预览、目录、
+插件、工作台搜索、工作室、查看器与灯箱的语义圆角/字阶统一到既有角色，并
+删除 `semantic.tsx` 全部内联字面量；基线按实际减少逐项下调 77→15，未增加
+例外或提高基线。剩余 15 处均为已登记例外：资料库封面与马赛克艺术色 8、
+ChecklistEditor 22px 显示字阶 1、library 预览占位 2px 字号 1、启动恢复与
+减少动态效果时间字面量 3、连接器标记 22% 圆角 1、行内查找标记 2px 圆角 1。
 编辑器上下文 chips（LearningModeChip、directive/connector chips）仍用 Mantine
 Button，随 chip 重设计一并迁移到 SDK 按钮。
 三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，

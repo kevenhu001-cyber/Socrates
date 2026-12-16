@@ -73,6 +73,68 @@ export function inspectCss(path, source, result = {}) {
   return result;
 }
 
+const inlineColorProps = new Set([
+  'color',
+  'background',
+  'backgroundColor',
+  'borderColor',
+  'borderTopColor',
+  'borderRightColor',
+  'borderBottomColor',
+  'borderLeftColor',
+  'borderBlockColor',
+  'borderInlineColor',
+  'outlineColor',
+  'fill',
+  'stroke',
+]);
+
+// The CSS scanner above cannot see a JSX `style={{ ... }}` object, which is the
+// easiest way to bypass the theme ladder. Inspect literal properties in those
+// objects with the same rule names and thresholds as CSS declarations. SVG
+// presentation attributes (provider marks, data artwork) are intentionally not
+// scanned here.
+export function inspectInlineStyles(path, source, result = {}) {
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
+  const visit = (node) => {
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(ast) === 'style' &&
+      node.initializer &&
+      ts.isJsxExpression(node.initializer) &&
+      node.initializer.expression &&
+      ts.isObjectLiteralExpression(node.initializer.expression)
+    ) {
+      for (const property of node.initializer.expression.properties) {
+        if (!ts.isPropertyAssignment(property)) continue;
+        const name = property.name.getText(ast).replace(/^['"]|['"]$/g, '');
+        const value = ts.isStringLiteralLike(property.initializer)
+          ? normalize(property.initializer.text)
+          : ts.isNumericLiteral(property.initializer)
+            ? property.initializer.text
+            : null;
+        if (value === null) continue;
+        const detail = 'style ' + name + ': ' + value;
+        if (inlineColorProps.has(name) && color.test(value.replace(/url\([^)]*\)/gi, '')))
+          add(result, 'literal-color', path, detail);
+        if (name === 'fontSize' && (bareFontSize.test(value) || /^\d+(?:\.\d+)?$/.test(value)))
+          add(result, 'literal-font-size', path, detail);
+        if (name === 'fontWeight' && (bareFontWeight.test(value) || /^\d+$/.test(value)))
+          add(result, 'literal-font-weight', path, detail);
+        if (
+          /^border(?:[A-Z][a-z]+)*Radius$/.test(name) &&
+          (/^\d+(?:\.\d+)?$/.test(value) || literalLength.test(value))
+        )
+          add(result, 'literal-radius', path, detail);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  return result;
+}
+
 export function inspectImports(path, source, result = {}) {
   if (path === 'app/ui/icons.tsx') return result;
   const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -118,7 +180,11 @@ function scan() {
   for (const file of walk(join(root, 'app'))) {
     const path = relative(root, file).replaceAll('\\', '/');
     if (path.endsWith('.css')) inspectCss(path, readFileSync(file, 'utf8'), result);
-    else if (/\.[jt]sx?$/.test(path)) inspectImports(path, readFileSync(file, 'utf8'), result);
+    else if (/\.[jt]sx?$/.test(path)) {
+      const source = readFileSync(file, 'utf8');
+      inspectImports(path, source, result);
+      if (path.endsWith('.tsx')) inspectInlineStyles(path, source, result);
+    }
   }
   return Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b)));
 }
