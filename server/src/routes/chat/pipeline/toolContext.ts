@@ -44,6 +44,7 @@ interface RuntimeToolDefinition {
 
 export interface StreamToolContext {
   chartTemplate?: ReturnType<typeof requestedChart>;
+  acAnalysis?: boolean;
   toolPolicy: ReturnType<typeof createToolTurnPolicy>;
   toolRegistry: ReturnType<typeof createToolRegistry>;
   toolDefs: RuntimeToolDefinition[];
@@ -161,12 +162,79 @@ const CHARTS = [
   ['bar', /柱状图|条形图|柱形图|\bbar (?:chart|graph)\b/i],
 ] as const;
 
-// Offer a short, executable example for explicit chart requests. Do not
-// reduce the simulation schema for compound or interactive jobs.
-function requestedChart(text: string) {
-  if (/交互|仿真|演示|动画|模拟|滑块|interactive|simulat|animat|slider/i.test(text)) return;
-  return CHARTS.find(([, pattern]) => pattern.test(text))?.[0];
+// Detect the input shape independently of the request to draw. A list
+// of numbers is not an instruction; conversely an explicit drawing request
+// must not depend on us already knowing which chart to choose.
+function chartInput(text: string, attached: boolean) {
+  const runs = text.match(
+    /[+-]?\d{1,16}(?:\.\d{1,12})?(?:\s*[,，、]\s*[+-]?\d{1,16}(?:\.\d{1,12})?)+/g,
+  );
+  const paired = (runs?.length ?? 0) >= 2;
+  const matrix = paired && /\[\s*\[/.test(text);
+  const namedValues = (text.match(/[\p{L}]\s*[:：=]\s*[+-]?\d/gu)?.length ?? 0) >= 3;
+  const axes = /横轴|横坐标|\bx[- ]axis/i.test(text) && /纵轴|纵坐标|\by[- ]axis/i.test(text);
+  const measured =
+    paired ||
+    axes ||
+    attached ||
+    /实测|测量|测得|表格|数据|\b(?:measurements?|measured|data|table|csv)\b/i.test(text);
+  const response =
+    /频率响应|频响|幅频特性|相频特性|扫频|频率.{0,24}扫|\bfrequency (?:response|sweep)\b/i.test(text);
+  const equation =
+    /\b(?:y|[a-z]\s*\(\s*[xfω]\s*\))\s*=(?!=|\s*\[)|\b(?:sin|cos|tan|log|exp|sqrt|ln)\s*\(|\b[xt]\s*[\^²³]/i.test(text);
+  const color = /色阶|深浅|颜色|色块|\bcolou?r\b/i.test(text);
+  return { paired, matrix, namedValues, axes, measured, response, equation, color };
 }
+
+// Evidence guides the example only. Keep full schema for mixed simulations.
+const COMPLEX_VISUAL = /交互|仿真|演示|动画|模拟|滑块|interactive|simulat|animat|slider/i;
+function requestedChart(text: string, data: ReturnType<typeof chartInput>) {
+  const named = CHARTS.find(([, pattern]) => pattern.test(text));
+  if (named) return named[0];
+  if (data.equation || (data.response && !data.measured)) return 'function';
+  if (data.color && data.measured) return 'heatmap';
+  // Rows of a matrix are not necessarily consecutive measurements.
+  if (data.matrix && !data.axes && !data.response) return;
+  if (
+    data.measured &&
+    (data.response || data.paired || data.axes || /趋势|走势|随时间|\btrend\b|\btime\b/i.test(text))
+  ) return 'line';
+  if (data.namedValues && data.measured) return 'bar';
+}
+
+// Quoted examples are content unless the user explicitly asks to carry
+// out the quoted action. Apostrophes in contractions are not delimiters.
+function unquotedRequest(raw: string) {
+  const outside = raw.replace(
+    /“[^”\n]*”|「[^」\n]*」|‘[^’\n]*’|"[^"\n]*"|(?<![a-z0-9])'[^'\n]+'(?![a-z0-9])/gi,
+    ' ',
+  );
+  if (outside === raw) return raw;
+  const adopt = /执行|照做|\b(?:execute|follow|carry out)\b/i.test(outside);
+  const deny = /不|勿|别|拒绝|\b(?:not|never|don['’]t)\b/i.test(outside);
+  return adopt && !deny ? raw : outside;
+}
+
+// A negation scopes to its object, not to every modality in the turn.
+// No photos does not mean no charts, nor should a quoted file name
+// request its own illustration. These hints do not alter provider input.
+function visualExclusions(text: string) {
+  let charts = /只(?:用|要|需)?文字|只(?:给|要|说)(?:操作)?步骤|\btext[- ]only\b/i.test(text);
+  let images = charts;
+  const negated =
+    /(?:无需|不必|不要|不用|不需要|别|不(?=[画绘配改修调])|无图|\b(?:no|not|don['’]t|without|avoid|skip)\b)[^，,;；。.!?？\n]{0,42}/gi;
+  for (const [scope] of text.matchAll(negated)) {
+    const object = scope.split(/但|而是|换成|改用|改成|\b(?:but|instead)\b/i, 1)[0] ?? '';
+    images ||= IMAGE_NOUN.test(object) || /配图/.test(object);
+    charts ||= VISUAL_NOUN.test(object.replace(/配图|图片|图像/g, '')) || /画|绘制|\bdraw\b/i.test(object);
+  }
+  return { charts, images };
+}
+
+const CHART_USAGE =
+  /^(?:请问)?(?:如何使用|怎么用|如何读懂|how (?:do i|to) (?:use|read) )|图的?(?:用法|用途)/i;
+const AC_ANALYSIS =
+  /三相|线电压|相电压|线电流|相电流|星三角|谐振|频率响应|角频率|幅频特性|\b(?:rlc|three[- ]phase|phasor|frequency response|angular frequency)\b/i;
 
 const DOCUMENT_VERB =
   /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
@@ -199,9 +267,27 @@ function prewarmPlan(body: unknown) {
   const messages = requestMessages(body);
   const users = messages.filter((m) => m.role === 'user');
   const latest = users.at(-1);
-  const text = userRequest(latest).slice(0, 16000);
-  const chartTemplate = requestedChart(text);
-  const attached = Array.isArray(latest?.attachments) && latest.attachments.length > 0;
+  const raw = userRequest(latest).slice(0, 16000);
+  // Only the visual heuristic ignores quoted examples and file names.
+  // Other tool intents and the question sent upstream stay untouched.
+  let text = unquotedRequest(raw);
+  const attachments = Array.isArray(latest?.attachments) ? latest.attachments : [];
+  const attached = attachments.length > 0;
+  for (const file of attachments.slice(0, 16)) {
+    if (typeof file?.name === 'string' && file.name.includes('.')) {
+      text = text.replaceAll(file.name, '');
+    }
+  }
+  const data = chartInput(text, attached);
+  const parts = text.split(/换成|改用|改成|转成|switch to|instead use/i);
+  const replacement =
+    parts.length > 1 ? CHARTS.find(([, re]) => re.test(parts.at(-1) ?? '')) : undefined;
+  const complex = COMPLEX_VISUAL.test(text);
+  const chartTemplate = complex ? undefined : (replacement?.[0] ?? requestedChart(text, data));
+  const omit = visualExclusions(text);
+  const skipVisual =
+    (omit.charts && !replacement) ||
+    (chartTemplate && CHART_USAGE.test(text.trim()) && !VISUAL_VERB.test(text));
   // A short follow-up may refer to the preceding task.
   let latestUserIndex = -1;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -220,7 +306,11 @@ function prewarmPlan(body: unknown) {
     }
   }
   const prior = users.length > 1 && text.length < 80 ? userRequest(users.at(-2)).slice(0, 3000) : '';
-  const intent = [text, prior, assistantContext].filter(Boolean).join('\n');
+  const intent = [raw, prior, assistantContext].filter(Boolean).join('\n');
+  const refersBack = /^(?:好的?|继续|可以|确认|生成|修改|再来|yes|ok|continue|go ahead|do it)[。！.!\s]*$/i;
+  const visualIntent = refersBack.test(text.trim())
+    ? [text, prior, assistantContext].filter(Boolean).join('\n')
+    : text;
   const deferred = new Set([
     TOOL_NAMES.codeInterpreter,
     TOOL_NAMES.renderIntelligentUi,
@@ -245,12 +335,19 @@ function prewarmPlan(body: unknown) {
   /* Tutor mode used to prewarm the whole visualization stack for every
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
-  if (
-    (VISUAL_VERB.test(intent) &&
-      (VISUAL_NOUN.test(intent) || (!definitional && INTERACTIVE_NOUN.test(intent)))) ||
-    VISUAL_STRUCTURE_TOPIC.test(intent) ||
-    (!DEFINITION_QUESTION.test(text) && explicitlyVisual)
-  ) {
+  const directive =
+    /(?:^|[，,。.!?？;；]\s*)(?:(?:please|can you|could you)\s+)?(?:draw|plot|graph|visuali[sz]e)\b/i.test(text) ||
+    ((data.equation || data.measured) && /画|绘制|作图|可视化|\b(?:draw|plot|graph|visuali[sz]e)\b/i.test(text));
+  const presentsData =
+    (data.paired && data.color) ||
+    ((data.paired || data.axes || data.namedValues || chartTemplate) &&
+      (VISUAL_VERB.test(text) || /做(?:一)?张|绘个|^(?:请)?用|\buse\b/i.test(text)));
+  const shouldRender =
+    (!DEFINITION_QUESTION.test(text) && (directive || presentsData || explicitlyVisual)) ||
+    (VISUAL_VERB.test(visualIntent) &&
+      (VISUAL_NOUN.test(visualIntent) || (!definitional && INTERACTIVE_NOUN.test(visualIntent)))) ||
+    VISUAL_STRUCTURE_TOPIC.test(visualIntent);
+  if (!skipVisual && shouldRender) {
     enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
   }
   // Mentioning Python, CSV or numerical methods is not itself an execution
@@ -261,19 +358,22 @@ function prewarmPlan(body: unknown) {
       intent,
     );
   if (needsCodeExecution) enable(TOOL_NAMES.codeInterpreter);
-  if (
-    (IMAGE_VERB.test(intent) && IMAGE_NOUN.test(intent)) ||
+  const wantsImage =
+    (IMAGE_VERB.test(visualIntent) && IMAGE_NOUN.test(visualIntent)) ||
     /(?:配图|附图|插入(?:网络|网上)?图片|网上.{0,12}(?:图片|照片)|(?:include|add|embed) (?:some |web |real )?(?:images|photos))/i.test(
-      intent,
-    )
-  )
-    enable(TOOL_NAMES.imageSearch);
+      visualIntent,
+    );
+  const functionGraph =
+    chartTemplate === 'function' && /图像/.test(text) && !/图片|照片|网上/.test(text);
+  if (!omit.images && !functionGraph && wantsImage) enable(TOOL_NAMES.imageSearch);
   if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable(TOOL_NAMES.createDocument);
   if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable(TOOL_NAMES.createSite);
   if (!definitional && SCHEDULE_INTENT.test(intent)) enable(TOOL_NAMES.scheduleTask);
   if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable(CONNECTOR_TOOL_NAMES.ARXIV);
   return {
     deferred,
+    acAnalysis: AC_ANALYSIS.test(text) && (!DEFINITION_QUESTION.test(text) || !!chartTemplate),
+    compactChart: !complex && (Boolean(chartTemplate) || (data.measured && (directive || presentsData))),
     chartTemplate: deferred.has(TOOL_NAMES.renderIntelligentUi) ? undefined : chartTemplate,
   };
 }
@@ -318,7 +418,7 @@ export async function createStreamToolContext(
      snapshots. The registry still knows every connected tool so an activated
      tool can execute; the first hop only offers the core tools plus the two
      discovery tools. */
-  const { deferred: deferredCore, chartTemplate } = prewarmPlan(req.body);
+  const { deferred: deferredCore, chartTemplate, compactChart, acAnalysis } = prewarmPlan(req.body);
   let connectorCatalog = buildConnectorCatalog({
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
@@ -347,7 +447,10 @@ export async function createStreamToolContext(
     connectorDiscoveryEnabled: connectorCatalog.entries.length > 0 || deferredCore.size > 0,
     unavailableTools,
   });
-  const renderTool = chartTemplate ? CHART_PROVIDER_TOOL : INTELLIGENT_UI_PROVIDER_TOOL;
+  const renderTool =
+    compactChart && !deferredCore.has(TOOL_NAMES.renderIntelligentUi)
+      ? CHART_PROVIDER_TOOL
+      : INTELLIGENT_UI_PROVIDER_TOOL;
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];
   const toolDefs: RuntimeToolDefinition[] = validationDefs.map((definition) =>
     definition.function?.name === TOOL_NAMES.renderIntelligentUi ? renderTool : definition,
@@ -393,6 +496,7 @@ export async function createStreamToolContext(
   );
   return {
     chartTemplate,
+    acAnalysis,
     toolPolicy,
     toolRegistry,
     toolDefs,

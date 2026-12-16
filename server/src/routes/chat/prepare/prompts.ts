@@ -24,6 +24,7 @@ import {
   getCodeInterpreterPrompt,
   getToolDiscoveryPrompt,
   getWebSearchRoutingPrompt,
+  getAcAnalysisPrompt,
   getVisualizationPrompt,
 } from '../../../lib/prompts.js';
 import {
@@ -292,9 +293,14 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   toolNames: string[],
   clientTimeZone?: unknown,
   chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
+  acAnalysis = false,
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
+  if (acAnalysis) {
+    const guidance = (await getAcAnalysisPrompt())?.trim();
+    if (guidance) blocks.push(guidance);
+  }
   if (nameSet.has('web_search')) {
     const search = (await getWebSearchRoutingPrompt())?.trim();
     if (search) blocks.push(search);
@@ -313,9 +319,15 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('render_intelligent_ui')) {
     const visual = (await getVisualizationPrompt())?.trim();
     if (visual) {
-      const template = chartTemplate ?? 'bar';
-      const { payload } = VISUALIZATION_TEMPLATE_CONTRACTS[template];
-      const example = JSON.stringify({ nodes: [{ type: 'visualization', template, payload }] });
+      const example = chartTemplate
+        ? JSON.stringify({
+            nodes: [{
+              type: 'visualization',
+              template: chartTemplate,
+              payload: VISUALIZATION_TEMPLATE_CONTRACTS[chartTemplate].payload,
+            }],
+          })
+        : '';
       blocks.push(
         visual
           .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))

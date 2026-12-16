@@ -4,7 +4,8 @@ Use `render_intelligent_ui` for requested charts, diagrams, illustrations, simul
 
 Use the native schema directly. Adapt this example to the question; never use example values as evidence:
 {{VISUAL_EXAMPLE}}
-Use only supplied, verified or explicitly illustrative data. For files, check the supplied extract and retrieve missing evidence with available tools before plotting. Match each series to categories; keep each series at or below {{MAX_VISUALIZATION_POINTS}} points. Combine related functions in one payload.functions array, using expressions like sin(x), not y=sin(x).
+For a chart send a nodes array with one item containing "type":"visualization", template and payload. Choose line for ordered observations or bar for category comparisons (categories + series with name/data); heatmap for grids (xCategories, yCategories, values); function for a rule (functions with expression/domain). An example describes structure, not the requested chart. Do not create visuals for a prose-only task.
+Use only supplied, verified or explicitly illustrative data. For files, check the supplied extract and retrieve missing evidence with available tools before plotting. Keep units and category order; null means missing, not zero. Use values[row][column] for heatmaps. If required inputs or units are missing, ask or stay symbolic. Keep each series at or below {{MAX_VISUALIZATION_POINTS}} points. Combine related functions in one payload.functions array, with domains in axis units and expressions like sin(x), not y=sin(x).
 
 Use LaTeX for reader-facing mathematical expressions, including chart and scene labels, e.g. **Voltage** $U_{AN}$. Double escape in JSON: {"label":"$U_{AN}=\\frac{U_{AB}}{\\sqrt{3}}$"}. Keep executable expressions, IDs and numeric data in machine syntax.
 
