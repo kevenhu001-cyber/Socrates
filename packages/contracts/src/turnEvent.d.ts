@@ -10,12 +10,22 @@ export interface TurnActivityEntry {
   toolCallId?: string;
   toolName?: string;
 }
-export interface TurnSource {
+export interface WebTurnSource {
+  kind?: undefined;
   id: string;
   url: string;
   title: string;
   snippet: string;
 }
+/** An owned PDF excerpt the server actually supplied in this turn. */
+export interface PdfPageTurnSource {
+  kind: 'pdf-page';
+  id: string;
+  title: string;
+  page: number;
+  reference: string;
+}
+export type TurnSource = WebTurnSource | PdfPageTurnSource;
 export interface TurnCitation {
   id: string;
   sourceId: string;

@@ -11,7 +11,8 @@ import type {
   TurnUiNode,
   TurnUiEdit,
   TurnRuntime,
-  TurnSource,
+  PdfPageTurnSource,
+  WebTurnSource,
   TurnClaim,
   TurnCitation,
 } from '@socrates/contracts';
@@ -93,16 +94,24 @@ export function createTurnEventController(
     publish({ type: 'ui.abort', surfaceId: id });
   };
   return {
+    registerPdfSources(values: PdfPageTurnSource[]) {
+      for (const value of values) {
+        const source = normalizeTurnSource(value);
+        if (source?.kind === 'pdf-page') publish({ type: 'source.upsert', source });
+      }
+    },
     registerSources(
       values: Array<{ url?: unknown; title?: unknown; snippet?: unknown }>,
-    ): TurnSource[] {
+    ): WebTurnSource[] {
       if (finished) return [];
-      const registered: TurnSource[] = [];
+      const registered: WebTurnSource[] = [];
       for (const value of values.slice(0, 80)) {
         const candidate = normalizeTurnSource({ ...value, id: `source-${sourceSeq + 1}` });
-        if (!candidate) continue;
-        const existing = runtime?.sources?.find((source) => source.url === candidate.url);
-        if (existing) {
+        if (!candidate || candidate.kind === 'pdf-page') continue;
+        const existing = runtime?.sources?.find(
+          (source) => source.kind !== 'pdf-page' && source.url === candidate.url,
+        );
+        if (existing && existing.kind !== 'pdf-page') {
           registered.push(existing);
           continue;
         }

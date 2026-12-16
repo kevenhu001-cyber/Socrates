@@ -142,8 +142,11 @@ export function reduceTurnEvent(previous, input) {
   } else if (event.type === 'source.upsert') {
     const sources = state.sources || [];
     const existing = sources.find((entry) => entry.id === event.source.id);
-    if ((existing && existing.url !== event.source.url) || (!existing && sources.length >= 80))
-      return previous;
+    const source = event.source;
+    if ((existing && (existing.kind !== source.kind ||
+        (source.kind === 'pdf-page'
+          ? existing.reference !== source.reference || existing.page !== source.page
+          : existing.url !== source.url))) || (!existing && sources.length >= 80)) return previous;
     next.sources = existing
       ? sources.map((entry) => (entry.id === event.source.id ? event.source : entry))
       : [...sources, event.source];

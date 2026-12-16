@@ -31,6 +31,9 @@ import { isFileReference, TranscriptFileLink, TranscriptImage } from './Executio
 
 const VizCard = lazy(() => import('./VizCard'));
 const Surface = lazy(() => import('./surface/Surface'));
+const PdfCitation = lazy(() =>
+  import('../library/FilePreviewModal').then(({ PdfCitation }) => ({ default: PdfCitation })),
+);
 
 const mathRemarkPlugins = [remarkGfm, remarkMath];
 
@@ -145,6 +148,16 @@ function CitationAnchor({
   node,
   ...rest
 }: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+  // Only remarkVerifiedCitations writes this normalized evidence tuple.
+  const pdf = node?.properties.pdfCitation as [string, number, string] | undefined;
+  if (pdf) {
+    const [title, page, reference] = pdf;
+    return (
+      <Suspense fallback={children}>
+        <PdfCitation title={title} page={page} reference={reference} />
+      </Suspense>
+    );
+  }
   // A file preview tile owns its own preview and download controls.
   if (
     node?.children.some(

@@ -98,6 +98,7 @@ export interface ChatStreamRequest {
   replyLanguage?: 'auto' | 'zh' | 'en';
   webSearch?: boolean;
   ephemeral?: boolean;
+  pdfPageCitations?: boolean;
   turnId?: string;
   clientTurn?: ChatClientTurn;
   [key: string]: unknown;

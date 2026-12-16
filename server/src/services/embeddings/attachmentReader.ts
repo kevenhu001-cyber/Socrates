@@ -308,6 +308,7 @@ export interface AttachmentPage {
 }
 
 interface Extracted {
+  pdfPages?: Array<{ page: number; start: number; end: number }>;
   readable: boolean;
   text: string;
   meta: Record<string, unknown>;
@@ -443,6 +444,29 @@ export function searchExtractedText(
   return { query, hitCount: ranked.length, hits };
 }
 
+// Construct spans from parser-owned page bodies, not from markers that
+// PDF content can imitate. If cleanup produced a different representation,
+// still provide the excerpt, but do not claim page authority.
+export function pdfPageBodyRanges(pages: string[], missing: number[], text: string) {
+  const spans: NonNullable<Extracted['pdfPages']> = [];
+  const unavailable = new Set(missing);
+  let cursor = 0;
+  for (const [index, body] of pages.entries()) {
+    const page = index + 1;
+    const header = `[Page ${page}]\n`;
+    const chunk = cleanExtractedText(header + (body || '(no extractable text on this page)'));
+    if (!text.startsWith(chunk, cursor)) return [];
+    if (body && !unavailable.has(page))
+      spans.push({ page, start: cursor + header.length, end: cursor + chunk.length });
+    cursor += chunk.length;
+    if (page < pages.length) {
+      if (!text.startsWith('\n\n', cursor)) return [];
+      cursor += 2;
+    }
+  }
+  return cursor === text.length ? spans : [];
+}
+
 async function extractFile(
   file: FileRow,
   question?: string,
@@ -496,9 +520,13 @@ async function extractFile(
           note = `Pages ${String(meta.pagesWithoutText)} have no text layer (scanned images); their content is not included.`;
         }
       }
+      const text = normalizeText(result?.text);
       return {
         readable: true,
-        text: normalizeText(result && result.text),
+        text,
+        ...(mime === 'application/pdf' && result?.pages?.length && {
+          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text),
+        }),
         meta,
         truncated: !!(result && result.truncated),
         note,
@@ -660,7 +688,7 @@ export async function readAttachedTextForUser(fileId: string, userId: string, si
     return null;
   const extracted = await localText(file);
   if (signal.aborted || !extracted.text.trim() || extracted.meta.scanned) return null;
-  return { id: file.id, name: displayFileName(file.name), mimeType: mime, extracted };
+  return { id: file.id, sha256: file.sha256, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
 /**

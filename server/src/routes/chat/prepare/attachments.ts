@@ -1,3 +1,5 @@
+import type { PdfPageTurnSource } from '@socrates/contracts';
+import { sealPdfPage } from '../../../lib/pdfCitation.js';
 import { escapePromptControlText } from '../../../lib/chatPolicy.js';
 import { appendTurnContext } from '../../../lib/chatPromptContext.js';
 import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
@@ -93,10 +95,17 @@ function excerpt(source: Source, question: string, tokens: number) {
   let label = '';
   if (requested) {
     const page = Number(requested[1] || requested[2]);
-    start = text.indexOf('[Page ' + page + ']\n');
-    if (start < 0) return '';
-    const next = text.indexOf('\n[Page ', start + 1);
-    if (next >= 0) end = next;
+    const physical = source.extracted.pdfPages?.find(({ page: n }) => n === page);
+    if (physical) {
+      ({ start, end } = physical);
+      label = `[Page ${page}]`;
+    } else {
+      if (source.extracted.pdfPages?.length) return;
+      start = text.indexOf('[Page ' + page + ']\n');
+      if (start < 0) return;
+      const next = text.indexOf('\n[Page ', start + 1);
+      if (next >= 0) end = next;
+    }
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
     start = passageStart(source, question, tokens);
     if (isPdf) {
@@ -114,7 +123,7 @@ function excerpt(source: Source, question: string, tokens: number) {
   while (estimateContextTokens(chunk) > tokens)
     chunk = chunk.slice(0, Math.floor(chunk.length * 0.85));
   chunk = chunk.replace(/[\uD800-\uDBFF]$/, '');
-  if (!chunk.trim()) return '';
+  if (!chunk.trim()) return;
   const partial =
     start > 0 ||
     chunk.length < text.length ||
@@ -123,7 +132,7 @@ function excerpt(source: Source, question: string, tokens: number) {
     meta.omittedPages ||
     meta.scanned;
   const scope = partial ? 'partial extract' : 'complete extract';
-  return [
+  const block = [
     `[Attachment: ${JSON.stringify(source.name)}, fileId: ${source.id}, ${scope}, ` +
       `chars ${start}–${start + chunk.length} of ${text.length}]`,
     source.extracted.note,
@@ -132,6 +141,11 @@ function excerpt(source: Source, question: string, tokens: number) {
   ]
     .filter(Boolean)
     .join('\n');
+  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to }) =>
+    Math.max(start, from) < Math.min(start + chunk.length, to) &&
+    text.slice(Math.max(start, from), Math.min(start + chunk.length, to)).trim(),
+  ).map(({ page }) => page);
+  return { block, pages };
 }
 
 /** Budget the whole addition (including metadata) against available space.
@@ -140,6 +154,7 @@ export function addAttachedText(
   messages: ProviderMessage[],
   context: Awaited<ReturnType<typeof resolveAttachedText>>,
   remaining: number,
+  citations?: { owner: string; sources: PdfPageTurnSource[] },
 ): ProviderMessage[] {
   if (!context?.sources.length) return messages;
   const budget = Math.min(MAX_TOKENS, remaining) - 32;
@@ -154,11 +169,23 @@ export function addAttachedText(
     const bodyBudget =
       perFile -
       50 -
+      (citations && source.extracted.pdfPages?.length ? 40 : 0) -
       estimateContextTokens(source.name) -
       estimateContextTokens(source.extracted.note);
     if (bodyBudget < 64) continue;
-    const block = excerpt(source, context.question, bodyBudget);
-    if (!block || estimateContextTokens(escapePromptControlText(block)) > perFile) continue;
+    const part = excerpt(source, context.question, bodyBudget);
+    if (!part || estimateContextTokens(escapePromptControlText(part.block)) > perFile) continue;
+    let { block } = part;
+    if (citations && source.sha256) {
+      for (const page of part.pages.slice(0, 8 - citations.sources.length)) {
+        const id = `pdf-source-${citations.sources.length + 1}`;
+        const label = `\n[Verified PDF page ${page}: ${id}]`;
+        if (estimateContextTokens(escapePromptControlText(block + label)) > perFile) break;
+        const reference = sealPdfPage(citations.owner, source.id, source.sha256, page);
+        citations.sources.push({ id, kind: 'pdf-page', title: source.name, page, reference });
+        block += label;
+      }
+    }
     blocks.push(block);
     const suffix = ` — fileId: ${source.id}`;
     const clean = (text: string) => {

@@ -1,3 +1,4 @@
+import { useLanguage } from '../../lib/language';
 import { Modal, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery, useReducedMotion } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
@@ -495,6 +496,35 @@ export function FilePreviewModal({
   );
 }
 
+export function PdfCitation({ title, page, reference }: {
+  title: string; page: number; reference: string;
+}) {
+  const t = useLanguage();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [phase, setPhase] = useState(0);
+  const opened = phase === 1;
+
+  return (
+    <>
+      <button type="button" ref={trigger} aria-haspopup="dialog" title={title}
+        className={chatStyles.citationLink} onClick={() => setPhase(1)}>
+        <span>{title}</span> · {t({ en: `page ${page}`, zh: `第 ${page} 页` })}
+      </button>
+      {phase !== 0 && (
+        <PreviewDialog opened={opened} entry={null} title={title} t={t}
+          onClose={() => setPhase(2)}
+          onExited={() => { setPhase(0); trigger.current?.focus(); }}>
+          {opened && (
+            <div className={styles.viewer}>
+              <PdfPreview url={`/api/v2/files/citation/pdf-bytes#page=${page}`} reference={reference} t={t} />
+            </div>
+          )}
+        </PreviewDialog>
+      )}
+    </>
+  );
+}
+
 function PreviewDialog({
   opened,
   entry,
@@ -503,7 +533,11 @@ function PreviewDialog({
   children,
   localFile,
   localUrl,
-}: FilePreviewModalProps & { children: React.ReactNode; localUrl?: string }) {
+  title = entry?.name,
+  onExited,
+}: FilePreviewModalProps & {
+  children: React.ReactNode; localUrl?: string; title?: string; onExited?: () => void;
+}) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reducedMotion = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
@@ -515,11 +549,11 @@ function PreviewDialog({
   const close = t({ en: 'Close preview', zh: '关闭预览' });
   return (
     <Modal.Root
-      opened={opened && Boolean(entry)}
+      opened={opened && Boolean(title)}
       onClose={onClose}
       centered
       fullScreen={mobile || expanded}
-      onExitTransitionEnd={() => setExpanded(false)}
+      onExitTransitionEnd={() => { setExpanded(false); onExited?.(); }}
       size="min(62rem, 90vw)"
       radius="var(--sc-radius-dialog)"
       padding={0}
@@ -528,8 +562,8 @@ function PreviewDialog({
       <Modal.Overlay backgroundOpacity={0.38} />
       <Modal.Content className={styles.dialog}>
         <Modal.Header className={styles.header}>
-          <Modal.Title className={styles.name} title={entry?.name}>
-            {entry?.name}
+          <Modal.Title className={styles.name} title={title}>
+            {title}
           </Modal.Title>
           {entry && (
             <div className={styles.actions}>

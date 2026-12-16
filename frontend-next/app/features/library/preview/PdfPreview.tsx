@@ -11,7 +11,7 @@ import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; revision?: string; t: Translate };
+type PdfProps = { url: string; revision?: string; reference?: string; t: Translate };
 type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number };
 
 // Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
@@ -33,7 +33,7 @@ export function PdfPreview(props: PdfProps) {
   );
 }
 
-function PdfReader({ url, revision, t, onRetry }: PdfProps & { onRetry: () => void }) {
+function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -61,8 +61,11 @@ function PdfReader({ url, revision, t, onRetry }: PdfProps & { onRetry: () => vo
          module workers fail strict MIME checking otherwise. The version keeps
          immutable caches correct across pdfjs upgrades. */
       pdf.GlobalWorkerOptions.workerSrc = `/assets/pdfjs/pdf.worker.${pdf.version}.js`;
+      const [source, hash] = url.split('#');
+      const target = new URLSearchParams(hash).get('page');
       task = pdf.getDocument({
-        url,
+        url: reference ? source : url,
+        ...(reference && { httpHeaders: { 'X-Pdf-Reference': reference, 'X-Pdf-Page': target || '' } }),
         withCredentials: true,
         cMapUrl: '/assets/pdfjs/cmaps/',
         cMapPacked: true,
@@ -74,8 +77,7 @@ function PdfReader({ url, revision, t, onRetry }: PdfProps & { onRetry: () => vo
       if (disposed) return;
       // Only authenticated uploads resume. Draft blob URLs are short-lived and
       // an explicit page link must always take precedence over an old bookmark.
-      const [source, hash] = url.split('#');
-      const target = new URLSearchParams(hash).get('page');
+      if (reference && Number(target) > result.numPages) { setError('load'); return; }
       if (owner && source.startsWith('/api/v2/files/')) {
         key = ['pdf-reading-place', owner, source, revision, result.fingerprints];
         const saved = client.getQueryData<ReadingPlace>(key);
@@ -102,7 +104,7 @@ function PdfReader({ url, revision, t, onRetry }: PdfProps & { onRetry: () => vo
         client.setQueryData(key, place.current);
       void task?.destroy().catch(() => undefined);
     };
-  }, [client, url, revision]);
+  }, [client, url, revision, reference]);
 
   useEffect(() => {
     const el = frame.current;

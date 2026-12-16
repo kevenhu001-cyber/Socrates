@@ -12,6 +12,7 @@ import { requireAuth, optionalAuth } from '../../middleware/auth.js';
 import { resourceScope } from '../../middleware/scopes.js';
 import { uploadLimiter } from '../../middleware/rateLimit.js';
 import { NotFound, BadRequest, PayloadTooLarge } from '../../lib/errors.js';
+import { openPdfPageProof } from '../../lib/pdfCitation.js';
 import { libraryNameFilter } from '../../lib/libraryNameFilter.js';
 import multer from 'multer';
 import crypto from 'node:crypto';
@@ -243,6 +244,40 @@ router.get('/:id/raw', optionalAuth, async (req, res, next) => {
 });
 
 router.use(requireAuth, resourceScope('files'));
+
+// PDF.js issues its own range requests. Require the owner and the sealed
+// evidence revision every time; never fall through to public-share raw access.
+router.get('/citation/pdf-bytes', async (req, res) => {
+  const notFound = () => res.status(404).json({ code: 'NOT_FOUND', message: 'PDF source not found' });
+  try {
+    const owner = req.userId;
+    const proof = owner && openPdfPageProof(req.get('X-Pdf-Reference'), owner, req.get('X-Pdf-Page'));
+    if (!owner || !proof) return notFound();
+    const [file] = await getDb().select({ path: files.storagePath }).from(files).where(and(
+      eq(files.id, proof.fileId), eq(files.userId, owner),
+      eq(files.sha256, proof.sha256), eq(files.mimeType, 'application/pdf'),
+    )).limit(1);
+    if (!file) return notFound();
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    res.type('application/pdf');
+    return res.sendFile(path.basename(file.path), { root: path.dirname(file.path), dotfiles: 'allow' },
+      (error) => {
+        if (!error) return;
+        if (res.headersSent) { res.destroy(); return; }
+        const { status, code } = error as { status?: number; code?: string };
+        if (status === 404 || code === 'ENOENT' || code === 'EACCES') {
+          notFound();
+        } else if (status === 416) {
+          res.sendStatus(416);
+        } else {
+          res.status(503).json({ code: 'PDF_UNAVAILABLE', message: 'PDF source unavailable' });
+        }
+      });
+  } catch {
+    res.status(503).json({ code: 'PDF_UNAVAILABLE', message: 'PDF source unavailable' });
+  }
+});
+
 
 /* GET /api/files — list all files for the authenticated user.
  * Supports cursor-based pagination via ?cursor=<id>&limit=<n>.

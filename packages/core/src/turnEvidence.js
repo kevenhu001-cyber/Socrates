@@ -2,14 +2,17 @@ const safeId = (value) => typeof value === 'string' && /^[A-Za-z0-9._:-]{1,200}$
 const offset = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export function normalizeTurnSource(value) {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    !safeId(value.id) ||
-    typeof value.url !== 'string' ||
-    value.url.length > 2048
-  )
-    return null;
+  if (!value || typeof value !== 'object' || !safeId(value.id)) return null;
+  if (value.kind === 'pdf-page') {
+    const { id, title, page, reference } = value;
+    if (
+      typeof title !== 'string' || !title.trim() ||
+      !Number.isSafeInteger(page) || page < 1 || page > 300 ||
+      typeof reference !== 'string' || !reference || reference.length > 578
+    ) return null;
+    return { kind: 'pdf-page', id, title: title.trim().slice(0, 240), page, reference };
+  }
+  if (typeof value.url !== 'string' || value.url.length > 2048) return null;
   try {
     const url = new URL(value.url);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;

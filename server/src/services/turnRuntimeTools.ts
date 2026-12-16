@@ -6,7 +6,7 @@ export const CITE_SOURCES_TOOL = {
   function: {
     name: TOOL_NAMES.citeSources,
     description:
-      'Attach verified source references to claims already written in this answer. First write the factual prose, then call this tool with exact quotes and source IDs returned by web_search/web_fetch. Do not write numerical citation markers yourself. A quote is a verbatim substring of the answer you already wrote in this turn — never text copied from a page or a search snippet — and it must match that prose uniquely; for repeated quotes supply the zero-based occurrence. The UI renders inline references and a Sources list. Search snippets are not proof of an entire page: open a source when its context matters.',
+      'Attach verified source references to claims already written in this answer. First write the factual prose, then call this tool with exact quotes and source IDs returned by web_search/web_fetch or listed as Verified PDF page in the attachment evidence. Do not write numerical citation markers yourself. A quote is a verbatim substring of the answer you already wrote in this turn — never text copied from a page or a search snippet — and it must match that prose uniquely; for repeated quotes supply the zero-based occurrence. The UI renders inline references and a Sources list. Search snippets are not proof of an entire page: open a source when its context matters.',
     parameters: {
       type: 'object',
       additionalProperties: false,

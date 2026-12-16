@@ -12,6 +12,8 @@ export type {
   TurnUiNode,
   TurnUiEdit,
   TurnSource,
+  PdfPageTurnSource,
+  WebTurnSource,
   TurnCitation,
   TurnClaim,
 } from './turnEvent.js';

@@ -1338,6 +1338,13 @@
   overflow-wrap: anywhere;
 }
 
+.markdown button.citationLink[title] > span {
+  max-inline-size: min(14ch, 38vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .markdown .citationLink:is(:hover, :focus-visible) {
   color: var(--sc-text);
   background: var(--sc-active);

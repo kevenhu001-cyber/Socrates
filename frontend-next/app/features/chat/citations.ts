@@ -3,7 +3,7 @@ import {
   normalizeTurnClaim,
   normalizeTurnSource,
 } from '@socrates/core/turnEvidence';
-import type { TurnRuntime } from '@socrates/contracts';
+import type { PdfPageTurnSource, TurnRuntime } from '@socrates/contracts';
 import type { Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import type { Plugin } from 'unified';
 
@@ -14,7 +14,7 @@ export type CitationPart = {
     start: number;
     end: number;
     quote: string;
-    links: Array<{ url: string; title: string; host: string }>;
+    links: Array<{ url: string; title: string; host: string; kind?: undefined } | PdfPageTurnSource>;
   }>;
 };
 
@@ -37,9 +37,9 @@ export function verifiedCitationRanges(
   return evidence.claims.flatMap((input) => {
     const claim = normalizeTurnClaim(input);
     if (!claim) return [];
-    const links = claim.citationIds.flatMap((id) => {
+    const links = claim.citationIds.flatMap<SourceLink>((id) => {
       const source = sources.get(citations.get(id) ?? '');
-      return source
+      return source?.kind === 'pdf-page' ? [source] : source
         ? [
             {
               url: source.url,
@@ -87,7 +87,7 @@ function insertCitations(
     )
       continue;
     const links = insertions.get(range.end) ?? new Map();
-    for (const link of range.links) links.set(link.url, link);
+    for (const link of range.links) links.set(link.kind === 'pdf-page' ? link.id : link.url, link);
     insertions.set(range.end, links);
   }
   if (!insertions.size) return;
@@ -108,6 +108,17 @@ function insertCitations(
       } else if (child.type !== 'text' || cursor === from) result.push(child);
       else result.push({ type: 'text', value: child.value.slice(cursor - from) });
       for (const source of links.values()) {
+        if (source.kind === 'pdf-page') {
+          result.push({
+            type: 'link',
+            url: '',
+            children: [{ type: 'text', value: source.title }],
+            data: {
+              hProperties: { pdfCitation: [source.title, source.page, source.reference] },
+            },
+          });
+          continue;
+        }
         const title = source.title.replace(/\s+/g, ' ').trim() || source.host;
         result.push({
           type: 'link',
