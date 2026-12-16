@@ -302,3 +302,64 @@ test('routine questions keep Python deferred while execution-heavy requests prew
     );
   }
 });
+
+test('intent is the request, not a filename, an unrelated English word or a schema lookup', async () => {
+  const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
+  const { executeIntelligentUi } = await import(
+    '../src/routes/chat/pipeline/executors/intelligentUi.js'
+  );
+  const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
+  const cases = [
+    ['用热力图对比各班成绩', 'heatmap'],
+    ['把这些数据做成折线图', 'line'],
+    ['Plot the function sin(x)', 'function'],
+    ['Compare the data using a bar chart', 'bar'],
+    ['画一个流程图', 'flowchart'],
+    ['画一个饼图', 'pie'],
+    ['画一个散点图', 'scatter'],
+  ];
+  for (const [content, template] of cases) {
+    const context = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    const hop = planToolHop(context, 0, false);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+    assert.equal(context.chartTemplate, template);
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      context.chartTemplate,
+    );
+    const sample = JSON.parse(system.content.split('\n').find((line) => line.startsWith('{"nodes":')));
+    assert.equal(sample.nodes[0].template, template);
+    const events = [];
+    await executeIntelligentUi(
+      sample,
+      { id: 'chart-0' },
+      { emitter: { event: (type, event) => events.push({ type, ...event }) } },
+    );
+    assert.equal(events[0].type, 'tool_result');
+    assert.equal(events[0].status, 'completed', events[0].error);
+    assert.equal(events[0].visualizations[0].template, template);
+    assert.ok(!planToolHop(context, 1, true).names.length);
+  }
+
+  const mixed = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: '画一个仿真和折线图' }] } },
+    'chat',
+  );
+  assert.equal(mixed.chartTemplate, undefined);
+  assert.ok(mixed.initialToolNames.includes('render_intelligent_ui'));
+  const visible = (message) =>
+    !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has('render_intelligent_ui');
+  assert.ok(visible({ content: '可视化讲讲氢原子理论' }));
+  assert.ok(visible({ content: '展示变化趋势', attachments: [{ name: 'data.csv' }] }));
+  assert.ok(!visible({ content: 'What is the current time?' }));
+  assert.ok(!visible({ content: 'What is a bar chart?' }));
+  const pointer = '\n[Attached file: "电路图.csv" (text/csv)]';
+  assert.ok(!visible({ content: '总结这份文档' + pointer }));
+  assert.ok(!visible({ content: '总结这份文档' + pointer, rawText: '总结这份文档' }));
+});
