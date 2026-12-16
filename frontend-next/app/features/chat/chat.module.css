@@ -442,15 +442,15 @@
   min-width: 0;
 }
 .menuRowTitle {
-  flex: none;
+  min-width: 0;
   font-weight: var(--sc-weight-medium);
+  overflow-wrap: anywhere;
 }
 .menuRowSub {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-font-size-sm);
   color: var(--sc-dimmed);
 }
 /* ChatGPT-style two-line rows: title over a dimmed description, so each
@@ -631,18 +631,19 @@
 }
 .menuKbd {
   flex: none;
-  padding: 2px 7px;
-  border-radius: var(--sc-radius-control);
-  border: 1px solid var(--sc-composer-line);
-  background: var(--sc-active);
+  margin-inline-start: auto;
   color: var(--sc-dimmed);
   font-family: inherit;
   font-size: var(--sc-font-size-xs);
   line-height: var(--sc-leading-snug);
 }
-.menuAccentGlyph {
+/* A checked item keeps its leading icon and label aligned with its neighbors. */
+.toolsMenu .menuRow > svg {
   flex: none;
-  color: var(--sc-link);
+}
+.toolsMenu .menuChecked svg {
+  width: var(--sc-space-4);
+  height: var(--sc-space-4);
 }
 
 .shareTrigger {
@@ -690,12 +691,6 @@
   .composerMenu :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
     min-height: var(--sc-control-touch);
     font-size: var(--sc-font-size-ui);
-  }
-  .menuRow {
-    gap: 0.6rem;
-  }
-  .menuRowSub {
-    font-size: var(--sc-font-size-sm);
   }
 }
 
@@ -838,9 +833,6 @@
   --button-hover-color: var(--sc-link);
   max-width: 10rem;
   flex: 0 0 auto;
-}
-.contextChip :global(.mantine-Button-label) {
-  overflow: visible;
 }
 .contextChip :global(.mantine-Button-section) {
   flex: none;
@@ -1024,7 +1016,7 @@
   position: relative;
   display: flex;
   flex: none;
-  width: min(100%, clamp(11rem, 56cqi, 14rem));
+  width: min(100%, 14rem);
   min-height: 64px;
   border-radius: var(--sc-radius-menu);
   background: color-mix(in srgb, var(--sc-composer-bg) 96%, var(--sc-text));
@@ -1044,11 +1036,11 @@
 
 .attachmentCard .attachmentBody {
   display: flex;
-  gap: 9px;
+  gap: var(--sc-space-2);
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 8px 36px 8px 11px;
+  padding: var(--sc-space-2) var(--sc-control) var(--sc-space-2) var(--sc-space-2-5);
   text-align: start;
 }
 
@@ -1058,32 +1050,11 @@
 .attachmentCard button.attachmentBody:hover {
   background: var(--sc-hover);
 }
-.attachmentMark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 36px;
-  border-radius: var(--sc-radius-control);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.attachmentInfo {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-.attachmentName,
 .attachmentNote {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--sc-font-size-md);
-  line-height: 1.35;
-  font-weight: var(--sc-weight-medium);
-}
-
-.attachmentNote {
+  line-height: var(--sc-leading-snug);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-xs);
   font-weight: var(--sc-weight-regular);
@@ -1281,6 +1252,7 @@
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
 .userMessage .markdown {
+  line-height: inherit;
   white-space: normal;
 }
 .userMessage .markdown p {
@@ -1629,16 +1601,12 @@
   }
 }
 @media (min-width: 48em) {
+  /* On desktop the user toolbar already occupies most of the turn gap. */
   .message[data-author='user'] .bottom {
-    --turn-action-size: 32px;
-    gap: 0;
+    margin-block-end: calc(-1 * var(--sc-space-4));
   }
   .message[data-author='user'] .bottom button {
     border-radius: var(--sc-radius-control);
-  }
-  .message[data-author='user'] .bottom button svg {
-    width: 18px;
-    height: 18px;
   }
 }
 
@@ -1903,7 +1871,8 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  --turn-action-size: var(--sc-control-small);
+  --turn-action-size: var(--sc-control);
+  --turn-action-glyph: 18px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1913,11 +1882,21 @@
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .bottom {
+    --turn-action-size: var(--sc-control-touch);
+    --turn-action-glyph: 20px;
+  }
+}
+.bottom button svg {
+  width: var(--turn-action-glyph);
+  height: var(--turn-action-glyph);
+}
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
   --turn-action-ink: color-mix(in srgb, var(--sc-dimmed) 87%, var(--sc-canvas));
   position: relative;
-  margin-inline-start: calc((20px - var(--turn-action-size)) / 2);
+  margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
 }
 .message[data-author='assistant'] .bottom > output {
@@ -2199,9 +2178,6 @@
     min-height: 28px;
     max-width: min(10rem, 24cqi);
   }
-  .composer[data-inline-app] .contextChip :global(.mantine-Button-label) {
-    overflow: hidden;
-  }
   .composer[data-inline-app] .contextChip :global(.mantine-Button-section[data-position='left']) {
     margin-inline-end: 4px;
   }
@@ -2231,50 +2207,52 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: min(var(--tool-menu-available, 72dvh), 27rem);
-    border-radius: var(--sc-radius-dialog);
-    box-shadow: var(--sc-shadow-composer);
-    padding: 8px;
+    max-height: var(--tool-menu-available, 72dvh);
+    border-radius: var(--sc-radius-menu);
+    padding: var(--sc-space-1-5);
+    --chat-glass-filter: none;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 39px;
-    padding: 6px 10px;
-    border-radius: 11px;
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-space-1-5) var(--sc-space-2-5);
+    border-radius: var(--sc-radius-control);
     color: var(--sc-desktop-ink, var(--sc-text));
     font-size: var(--sc-font-size-md);
     line-height: var(--sc-leading-normal);
   }
-  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: 20px;
-    margin-inline-end: 10px;
-    color: var(--sc-dimmed);
+  /* Local covers travel with the list; each shadow disappears as its
+     end comes into view. No masks over labels or keyboard focus rings. */
+  @media (forced-colors: none) {
+    .composerMenu.toolsMenu {
+      --edge: color-mix(in srgb, var(--sc-text) 10%, transparent);
+      background-image:
+        linear-gradient(var(--chat-glass-base) 50%, transparent),
+        linear-gradient(transparent, var(--chat-glass-base) 50%),
+        linear-gradient(var(--edge), transparent),
+        linear-gradient(transparent, var(--edge));
+      background-position: top, bottom, top, bottom;
+      background-size: 100% var(--sc-space-6), 100% var(--sc-space-6),
+        100% var(--sc-space-3), 100% var(--sc-space-3);
+      background-attachment: local, local, scroll, scroll;
+      background-repeat: no-repeat;
+    }
   }
-  .toolsMenu :global(.mantine-Menu-divider),
-  .toolsMenu :global(.mantine-Menu-label):not(:first-child) {
-    display: none;
+  .toolsMenu .menuRowTitle {
+    font-weight: var(--sc-weight-regular);
   }
-  .toolsMenu svg {
-    width: 18px;
-    height: 18px;
+  /* One command per line. Retain the hints for assistive technology,
+     and show a second line when the current draft/reply changes the action. */
+  .toolsMenu .menuRowSub:not([data-context]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .toolsMenu [data-preset='web'] svg,
-  .toolsMenu [data-preset='image'] svg,
-  .toolsMenu [data-preset='explore'] svg {
-    color: var(--mantine-color-cyan-5);
-  }
-  .toolsMenu [data-preset='analyze'] svg {
-    color: var(--mantine-color-green-6);
-  }
-  .toolsMenu .menuRow {
-    gap: 8px;
-  }
-  .toolsMenu .menuRowSub {
-    color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  }
-  .toolsMenu .menuKbd {
-    border: 0;
-    padding: 0 6px;
-    border-radius: var(--sc-radius-pill);
+  .toolsMenu .menuRow:has([data-context]) {
+    display: grid;
+    gap: var(--sc-space-0-5);
   }
 }
 
@@ -2362,7 +2340,6 @@
   }
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-space-2), env(safe-area-inset-bottom));
-    width: min(calc(100% - 40px), var(--sc-content-width));
   }
   .footer:not([data-empty]) .composer {
     box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
@@ -2381,10 +2358,6 @@
   .footer:not([data-empty]) .composer .sendButton[data-generating]::before {
     inset: var(--sc-space-1-5);
   }
-  .thread .assistantMessage .markdown:not([data-rich-text]) {
-    line-height: var(--sc-leading-normal);
-    font-size: var(--sc-font-size-base);
-  }
   .thread .assistantMessage .markdown > p + p {
     margin-block-start: 1.25em;
   }
@@ -2393,13 +2366,6 @@
   }
   .thread .assistantMessage [data-visible='true'] + .markdown {
     margin-block-start: var(--sc-space-3);
-  }
-  .thread .message[data-author='assistant'] .bottom {
-    --turn-action-size: var(--sc-control);
-  }
-  .thread .message[data-author='assistant'] .bottom button svg {
-    width: 18px;
-    height: 18px;
   }
   .thread .message[data-author='user'] {
     position: relative;
@@ -2415,7 +2381,6 @@
     border-radius: var(--sc-radius-pill);
     flex-wrap: nowrap;
     visibility: hidden;
-    --turn-action-size: var(--sc-control-touch);
   }
   .thread .message[data-author='user']:focus-within,
   .thread .message[data-author='user']:has([aria-expanded='true']) {
@@ -2427,11 +2392,6 @@
   }
   .thread .message[data-author='user'] .bottom > time {
     display: none;
-  }
-  .thread .message[data-author='user'] .userMessage {
-    font-size: var(--sc-font-size-base);
-    padding: var(--sc-space-3) var(--sc-space-4);
-    border-radius: var(--sc-radius-bubble);
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
     --sc-phone-editor: var(--sc-dark-inset-surface);
@@ -2446,8 +2406,11 @@
     --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
+  .transcript,
   .footer {
-    width: min(calc(100% - 32px), var(--sc-content-width));
+    width: min(calc(100% - 2 * var(--sc-space-4)), var(--sc-content-width));
+  }
+  .footer {
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
@@ -2553,8 +2516,7 @@
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     margin-inline-end: 12px;
   }
-  .toolsMenu :global(.mantine-Menu-divider),
-  .toolsMenu :global(.mantine-Menu-label):not(:first-child) {
+  .toolsMenu :global(.mantine-Menu-divider) {
     display: none;
   }
   .toolsMenu svg {
@@ -2583,35 +2545,30 @@
     flex: none;
   }
 
+  /* Keep the hint under its title, including rows with an inline checkbox icon. */
   .toolsMenu .menuRow {
-    gap: 12px;
+    display: grid;
+    gap: var(--sc-space-0-5) var(--sc-space-3);
+    line-height: var(--sc-leading-normal);
   }
-  .toolsMenu .menuRowTitle {
-    font-weight: var(--sc-weight-regular);
+  .toolsMenu .menuRow:has(> svg) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .toolsMenu .menuRow > svg {
+    grid-row: span 2;
   }
   .toolsMenu .menuRowSub {
-    font-size: inherit;
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus)),
   .composerIconButton[aria-expanded='true']::before {
     background: var(--sc-phone-selected, var(--sc-active));
   }
-  .toolsMenu [data-preset='web'] svg,
-  .toolsMenu [data-preset='image'] svg,
-  .toolsMenu [data-preset='explore'] svg {
-    color: var(--mantine-color-cyan-5);
-  }
-  .toolsMenu [data-preset='analyze'] svg {
-    color: var(--mantine-color-green-6);
-  }
   .guestHome {
     padding-block: var(--sc-space-4);
   }
   .transcript {
     padding-block-start: var(--sc-space-3);
-    gap: var(--sc-space-6);
-    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
     .footer:not([data-empty]) {
@@ -2619,11 +2576,9 @@
     --sc-phone-editor-edge: var(--sc-phone-edge);
   }
   .userMessage {
+    font-size: var(--sc-font-size-base);
     line-height: var(--sc-leading-normal);
-    padding: var(--sc-space-3) var(--sc-space-4);
-    border-radius: var(--sc-radius-bubble);
-    background: var(--sc-bubble, var(--sc-soft));
-    color: var(--sc-bubble-text, inherit);
+    padding-block: var(--sc-space-3);
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own
@@ -2646,8 +2601,8 @@
     margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: var(--sc-font-size-body);
-    line-height: var(--sc-leading-prose);
+    font-size: var(--sc-font-size-base);
+    line-height: var(--sc-leading-normal);
   }
   .assistantMessage .markdown :not(pre) > code {
     padding: 0;
@@ -2783,6 +2738,18 @@
   }
   .composerContext > button {
     max-width: 100%;
+  }
+  /* Give the mode label room to shrink without pushing its clear action outside the chip. */
+  @container compose (max-width: 21rem) {
+    .composerContext > button {
+      padding-inline: var(--sc-space-2);
+    }
+    .contextChip :global(.mantine-Button-section[data-position='right']) {
+      margin-inline-start: var(--sc-space-1);
+    }
+    .composer[data-has-context] .mobileSettingsTrigger > span {
+      padding-inline: var(--sc-space-1);
+    }
   }
   /* Chips absorb overflow through their own ellipsis and horizontal scroll;
      wrapping or a dedicated row would grow the composer mid-control. */
@@ -5261,15 +5228,6 @@
   }
 }
 
-.toolsMenu [data-preset='study'] svg {
-  color: var(--mantine-color-yellow-6);
-}
-.toolsMenu [data-preset='write'] svg {
-  color: var(--mantine-color-pink-5);
-}
-.toolsMenu [data-preset='site'] svg {
-  color: var(--mantine-color-violet-5);
-}
 .starter {
   display: flex;
   align-items: center;

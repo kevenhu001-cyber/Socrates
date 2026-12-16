@@ -10,6 +10,8 @@ import { filePresentation } from './conversationFiles';
 import { validFileId } from './executionResult';
 import SentImageLightbox from './SentImageLightbox';
 import styles from './chat.module.css';
+import outcome from './outcome.module.css';
+import files from './transcriptFiles.module.css';
 
 const Preview = lazy(() =>
   import('../library/FilePreviewModal').then(({ FilePreviewModal }) => ({
@@ -84,11 +86,11 @@ export function ComposerAttachmentCard({
   const { Icon, color, metadata } = filePresentation(entry, t);
   const details = (
     <>
-      <span className={styles.attachmentMark} data-slot="attachment-media" style={{ color }}>
-        {uploading ? <Spinner size={18} color="currentColor" /> : <Icon size={21} />}
+      <span className={outcome.mark} data-slot="attachment-media" style={{ color }}>
+        {uploading ? <Spinner size={18} color="currentColor" /> : <Icon size={20} />}
       </span>
-      <span className={styles.attachmentInfo} data-slot="attachment-content">
-        <span className={styles.attachmentName} data-slot="attachment-title" dir="auto">
+      <span className={outcome.caption} data-slot="attachment-content">
+        <span className={files.fileTitle} data-slot="attachment-title" dir="auto">
           {name}
         </span>
         <span
