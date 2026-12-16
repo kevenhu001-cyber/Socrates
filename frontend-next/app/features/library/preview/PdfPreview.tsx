@@ -1,6 +1,8 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { useQueryClient } from '@tanstack/react-query';
+import { accountQuery } from '../../auth/session';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
@@ -9,16 +11,31 @@ import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; t: Translate };
+type PdfProps = { url: string; revision?: string; t: Translate };
+type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number };
+
+// Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
+function centre(frame: HTMLDivElement, canvas: HTMLCanvasElement) {
+  const { left, top, width, height } = canvas.getBoundingClientRect();
+  const box = frame.getBoundingClientRect();
+  const x = box.left - left;
+  const y = box.top - top;
+  return {
+    x: (Math.max(x, 0) + Math.min(x + frame.clientWidth, width)) / (2 * width),
+    y: (Math.max(y, 0) + Math.min(y + frame.clientHeight, height)) / (2 * height),
+  };
+}
 
 export function PdfPreview(props: PdfProps) {
   const [attempt, retry] = useState(0);
   return (
-    <PdfReader key={`${props.url}:${attempt}`} {...props} onRetry={() => retry(attempt + 1)} />
+    <PdfReader key={`${props.url}:${props.revision}:${attempt}`} {...props} onRetry={() => retry(attempt + 1)} />
   );
 }
 
-function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
+function PdfReader({ url, revision, t, onRetry }: PdfProps & { onRetry: () => void }) {
+  const client = useQueryClient();
+  const place = useRef<ReadingPlace | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -34,6 +51,8 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
   useEffect(() => {
     let disposed = false;
     let task: PDFDocumentLoadingTask | undefined;
+    const owner = client.getQueryData(accountQuery.queryKey)?.id;
+    let key: readonly unknown[] | undefined;
     void (async () => {
       const pdf = await import('pdfjs-dist');
       if (disposed) return;
@@ -52,7 +71,24 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
         iccUrl: '/assets/pdfjs/iccs/',
       });
       const result = await task.promise;
-      if (!disposed) setDoc(result);
+      if (disposed) return;
+      // Only authenticated uploads resume. Draft blob URLs are short-lived and
+      // an explicit page link must always take precedence over an old bookmark.
+      const [source, hash] = url.split('#');
+      const target = new URLSearchParams(hash).get('page');
+      if (owner && source.startsWith('/api/v2/files/')) {
+        key = ['pdf-reading-place', owner, source, revision, result.fingerprints];
+        const saved = client.getQueryData<ReadingPlace>(key);
+        if (target === null && saved && saved.page <= result.numPages) {
+          place.current = saved;
+          setPage(saved.page);
+          setZoomIndex(saved.zoomIndex);
+        }
+      }
+      const requested = Number(target);
+      if (Number.isInteger(requested) && requested > 0 && requested <= result.numPages)
+        setPage(requested);
+      setDoc(result);
     })().catch((cause: unknown) => {
       if (!disposed)
         setError(
@@ -61,9 +97,12 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
     });
     return () => {
       disposed = true;
+      // Same in-memory lifetime and sign-out clearing as other account data.
+      if (key && place.current && client.getQueryData(accountQuery.queryKey)?.id === owner)
+        client.setQueryData(key, place.current);
       void task?.destroy().catch(() => undefined);
     };
-  }, [url]);
+  }, [client, url, revision]);
 
   useEffect(() => {
     const el = frame.current;
@@ -77,7 +116,8 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
   // erases the previous frame while its replacement is still being painted.
   useEffect(() => {
     const host = sheet.current;
-    if (!doc || !host || width <= 24) return;
+    const viewport = frame.current;
+    if (!doc || !host || !viewport || width <= 24) return;
     let disposed = false;
     let render: RenderTask | undefined;
     void (async () => {
@@ -104,6 +144,16 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
       await render.promise;
       if (disposed) return;
       host.replaceChildren(canvas);
+      const saved = place.current;
+      if (saved?.page === page) {
+        viewport.scrollTo(
+          canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2,
+          canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2,
+        );
+      } else {
+        viewport.scrollTo(0, 0);
+      }
+      place.current = { page, zoomIndex, ...centre(viewport, canvas) };
       setPaintedPage(page);
     })().catch(() => {
       if (!disposed) setError('load');
@@ -112,14 +162,13 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
       disposed = true;
       render?.cancel();
     };
-  }, [doc, page, width, zoom]);
+  }, [doc, page, width, zoom, zoomIndex]);
 
   // Canvas alone exposes no document text. Read the current page independently;
   // a scanned or untagged PDF can still paint even if it has no extractable text.
   useEffect(() => {
     if (!doc) return;
     let active = true;
-    frame.current?.scrollTo(0, 0);
     void doc
       .getPage(page)
       .then((p) => p.getTextContent())
@@ -274,6 +323,11 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
       )}
       <div
         ref={frame}
+        onScroll={({ currentTarget }) => {
+          const canvas = sheet.current?.querySelector('canvas');
+          if (!busy && canvas && place.current)
+            place.current = { ...place.current, ...centre(currentTarget, canvas) };
+        }}
         className={styles.frame}
         role="region"
         aria-label={t({ en: 'PDF page', zh: 'PDF 页面' })}
