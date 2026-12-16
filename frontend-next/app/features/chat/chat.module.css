@@ -179,6 +179,12 @@
   scroll-padding-block-start: calc(var(--chat-overlap) + 1rem);
 }
 
+/* Keep transcript focus above the sticky footer, but do not exclude the
+   footer itself when its visible controls receive native keyboard focus. */
+.viewport:not([data-empty]):has(> .footer:focus-within) {
+  scroll-padding-block-end: 0;
+}
+
 .viewport .findBar {
   inset-block-start: var(--chat-overlap);
 }

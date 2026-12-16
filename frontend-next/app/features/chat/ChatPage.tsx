@@ -1997,6 +1997,7 @@ function AttachmentMenu({
         type="file"
         ref={images}
         className={styles.fileInput}
+        tabIndex={-1}
         accept="image/*"
         multiple
         onChange={(event) => void addImages(event)}
@@ -2005,6 +2006,7 @@ function AttachmentMenu({
         type="file"
         ref={camera}
         className={styles.fileInput}
+        tabIndex={-1}
         accept="image/*"
         capture="environment"
         onChange={(event) => void addImages(event)}
@@ -2013,6 +2015,7 @@ function AttachmentMenu({
         type="file"
         ref={files}
         className={styles.fileInput}
+        tabIndex={-1}
         multiple
         onChange={(event) => void addImages(event)}
       />

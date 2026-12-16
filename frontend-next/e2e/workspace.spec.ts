@@ -1291,6 +1291,48 @@ test('tools open directly without a scrollbar and preserve editable drafts', asy
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('keyboard reaches composer tools without moving the reader from history', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fixture(page);
+  await page.goto(`/chat/${chatId}`);
+
+  const earlier = page.getByText('History entry 125', { exact: true });
+  await earlier.scrollIntoViewIfNeeded();
+  await expect(earlier).toBeInViewport();
+  const viewport = page.locator('[data-chat-viewport]');
+  const latest = page.getByRole('button', { name: 'Jump to latest message' });
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(latest).toBeVisible();
+  await latest.evaluate((button) => button.focus({ preventScroll: true }));
+  const readTop = () => viewport.evaluate((el) => el.scrollTop);
+  const readingTop = await readTop();
+
+  await page.keyboard.press('Tab');
+  await expect(tools).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(input).toBeFocused();
+  expect(Math.abs((await readTop()) - readingTop)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(tools).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(tools).toBeFocused();
+  expect(Math.abs((await readTop()) - readingTop)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(latest).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => viewport.evaluate((el) => (
+    el.scrollHeight - el.clientHeight - el.scrollTop
+  ))).toBeLessThanOrEqual(2);
+});
+
 test('empty mobile composer uses one line and shrinks after clearing', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
