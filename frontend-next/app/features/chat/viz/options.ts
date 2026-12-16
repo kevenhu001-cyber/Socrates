@@ -1,5 +1,6 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
 import { isLightColor, toRgba } from '@mantine/core';
+import { numericLineAxis } from '@socrates/core/visualizationNormalize';
 import { robustExtent, sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
 import type { SampledView } from '../surface/simulation/protocol';
@@ -619,6 +620,7 @@ function cartesianChartOption(
   chartType: string,
 ): ChartOption {
   const payload = spec.payload;
+  const x = numericLineAxis(spec.template, payload);
   let categories: Array<string | number> = payload.categories || [];
   let axisLayout = categoryAxisLayout(categories);
   const seriesInput = payload.series || [];
@@ -636,7 +638,7 @@ function cartesianChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
-    tooltip: { trigger: 'axis', valueFormatter, ...tooltipBase },
+    tooltip: { trigger: 'axis', ...(x && { axisPointer: { snap: true } }), valueFormatter, ...tooltipBase },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
       left: 10,
@@ -645,7 +647,17 @@ function cartesianChartOption(
       bottom: payload.xLabel ? 30 : 10,
       containLabel: true,
     },
-    xAxis: {
+    xAxis: x ? {
+      type: 'value',
+      scale: true,
+      name: payload.xLabel || '',
+      nameLocation: 'middle',
+      nameGap: 34,
+      nameTextStyle: { color: colors.muted, fontFamily },
+      axisLabel: { color: colors.muted, fontFamily, hideOverlap: true },
+      axisLine: { lineStyle: { color: colors.line } },
+      splitLine: { show: false },
+    } : {
       type: 'category',
       data: categories,
       name: payload.xLabel || '',
@@ -696,7 +708,7 @@ function cartesianChartOption(
         ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
         name: series.name || 'Series ' + (index + 1),
         type,
-        data: series.data,
+        data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
         showSymbol: hasIsolated,
         ...(hasIsolated && {
@@ -705,6 +717,15 @@ function cartesianChartOption(
           symbol: 'circle',
           symbolSize: (_: unknown, { dataIndex }: { dataIndex: number }) =>
             isolated(dataIndex) ? 7 : 0,
+        }),
+        ...(x && {
+          connectNulls: false,
+          dimensions: [
+            { name: 'x', displayName: payload.xLabel || 'x' },
+            { name: 'y', displayName: payload.yLabel || 'y' },
+          ],
+          encode: { x: 'x', y: 'y', tooltip: ['x', 'y'] },
+          ...(x.length <= 40 && { showSymbol: true, symbol: 'circle', symbolSize: 5 }),
         }),
         barMaxWidth: type === 'bar' ? 44 : undefined,
         /* A softly rounded top edge is the difference between a spreadsheet

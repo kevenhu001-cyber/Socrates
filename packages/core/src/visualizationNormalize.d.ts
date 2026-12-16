@@ -27,6 +27,12 @@ export interface NormalizedVisualization {
 /** Normalize an untrusted visualization spec without mutating it. Never throws. */
 export declare function normalizeVisualizationSpec(input: unknown): NormalizedVisualization;
 
+/** Finite, strictly increasing x coordinates on a declared line/area value axis. */
+export declare function numericLineAxis(
+  template: string,
+  payload: { categories?: unknown; xAxisType?: unknown },
+): number[] | null;
+
 /** Header row plus data rows for the "view as table" fallback; [] when none. */
 export declare function visualizationTableRows(
   input: unknown,
