@@ -897,20 +897,29 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   await editor.focus();
   await expect(editor).toBeFocused();
   await expect(editor).toHaveCSS('transition-duration', '0s');
-  const tabs = page.getByRole('navigation', { name: 'Main sections' });
-  await expect(tabs).toBeVisible();
-  const heightWithKeyboard = await tabs.evaluate((element) => {
-    const visual = window.visualViewport!;
-    Object.defineProperty(visual, 'height', { configurable: true, value: 520 });
-    visual.dispatchEvent(new Event('resize'));
-    const height = element.getBoundingClientRect().height;
-    Reflect.deleteProperty(visual, 'height');
-    visual.dispatchEvent(new Event('resize'));
-    return height;
-  });
-  expect(heightWithKeyboard).toBe(0);
+  const composer = page.locator('[data-composer-root]');
+  const beforeKeyboard = (await composer.boundingBox())!;
+  try {
+    await page.evaluate(() => {
+      const visual = window.visualViewport!;
+      Object.defineProperty(visual, 'height', { configurable: true, value: 520 });
+      visual.dispatchEvent(new Event('resize'));
+    });
+    // Android browsers can resize only the visual viewport, not the layout viewport.
+    await expect.poll(async () => {
+      const box = (await composer.boundingBox())!;
+      return box.y + box.height;
+    }).toBeLessThanOrEqual(520);
+    await expect(editor).toBeFocused();
+  } finally {
+    await page.evaluate(() => {
+      const visual = window.visualViewport!;
+      Reflect.deleteProperty(visual, 'height');
+      visual.dispatchEvent(new Event('resize'));
+    });
+  }
+  await expect.poll(async () => ((await composer.boundingBox())!.y)).toBeCloseTo(beforeKeyboard.y, 0);
   await expect(editor).toBeFocused();
-  await expect(tabs).toBeVisible();
 
   const openNav = page.getByRole('button', { name: 'Open navigation' });
   await openNav.click();
@@ -2647,7 +2656,7 @@ test('cookie consent overlays the mobile composer without moving it', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('mobile sections dock reaches the project and library directories', async ({
+test('mobile navigation drawer reaches the project and library directories', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2670,12 +2679,16 @@ test('mobile sections dock reaches the project and library directories', async (
       },
     }),
   );
-  const dock = page.getByRole('navigation', { name: 'Main sections' });
+  const openNav = page.getByRole('button', { name: 'Open navigation' });
+  const drawer = page.getByRole('dialog', { name: 'Navigation' });
+  const sections = drawer.getByRole('navigation', { name: 'Sections' });
   await page.goto('/');
-  await expect(dock).toBeVisible();
-  await dock.getByRole('link', { name: 'More' }).click();
+  await openNav.click();
+  await expect(sections).toBeVisible();
+  await sections.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  const moreSections = page.getByRole('navigation', { name: 'More sections' });
+  await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page).toHaveURL('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects yet')).toBeVisible();
@@ -2689,9 +2702,8 @@ test('mobile sections dock reaches the project and library directories', async (
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await dock.getByRole('link', { name: 'More' }).click();
-  await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await openNav.click();
+  await sections.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
@@ -2705,28 +2717,25 @@ test('mobile sections dock reaches the project and library directories', async (
     path: testInfo.outputPath('mobile-library.png'),
     animations: 'disabled',
   });
-  await dock.getByRole('link', { name: 'Chat' }).click();
+  await openNav.click();
+  await sections.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   /* The palette returns focus to the drawer search button. */
   const palette = page.getByRole('dialog', { name: 'Search' });
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  const drawerContent = page.locator('.mantine-Drawer-content');
-  const drawerSearch = drawerContent.getByRole('button', { name: 'Search chats' });
+  await openNav.click();
+  const drawerSearch = drawer.getByRole('button', { name: 'Search chats' });
   await expect(drawerSearch).toBeVisible();
   await drawerSearch.click();
   await expect(palette.getByRole('combobox', { name: 'Search' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(palette).toBeHidden();
-  await expect(drawerContent).toBeVisible();
+  await expect(drawer).toBeVisible();
   await expect(drawerSearch).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveAttribute(
-    'aria-expanded',
-    'true',
-  );
-  await drawerContent.getByRole('link', { name: 'More', exact: true }).click();
+  await expect(openNav).toHaveAttribute('aria-expanded', 'true');
+  await drawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -5458,8 +5467,10 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   );
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Files, web and plugins' }).click();
-  const panel = page.locator('aside[aria-label="Files, web and plugins"]');
+  const workspaceToggle = page.getByRole('button', { name: 'Open workspace' });
+  await workspaceToggle.click();
+  const panel = page.getByRole('complementary', { name: 'Files, web and plugins' });
+  await expect(panel).toBeVisible();
   await expect(panel.getByText('New tab', { exact: true })).toBeVisible();
   const search = panel.getByRole('searchbox', { name: 'Search files or enter URL' });
   await expect(search).toBeVisible();
@@ -5470,7 +5481,12 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await expect(figmaTile).toBeVisible();
   await expect(githubTile).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Slack' })).toHaveCount(0);
-  await expect(figmaTile.locator('img')).toHaveAttribute('src', /figma/);
+  const figmaMark = figmaTile.locator('img');
+  // Figma's production mark can be embedded as a data URL rather than a named file.
+  await expect(figmaMark).toBeVisible();
+  await expect.poll(() => figmaMark.evaluate((img: HTMLImageElement) =>
+    img.naturalHeight > 0 && Math.abs(img.naturalWidth / img.naturalHeight - 2 / 3) < 0.05,
+  )).toBe(true);
   await expect(githubTile.locator('img')).toHaveAttribute('data-mono', 'true');
 
   // File search and the in-panel preview.
