@@ -76,6 +76,7 @@ function BlockText({ value }: { value: unknown }) {
           role="region"
           tabIndex={0}
           aria-label={t({ en: 'Scrollable table', zh: '可横向滚动的表格' })}
+          data-slot="markdown-table"
         >
           <table>{children}</table>
         </div>

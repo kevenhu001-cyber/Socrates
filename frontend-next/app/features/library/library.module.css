@@ -541,12 +541,12 @@
   padding-inline-start: 2.5rem;
 }
 .entries:not([data-selecting]) .check,
-.entries :is(.actions, .size) {
+.entries .actions {
   opacity: 0;
 }
 .entries
   tr:is([data-selected], :hover, :focus-within, :has(button[aria-expanded='true']))
-  :is(.check, .actions, .size) {
+  :is(.check, .actions) {
   opacity: 1;
 }
 

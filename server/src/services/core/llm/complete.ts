@@ -35,7 +35,7 @@ export async function callChatCompletion(opts: ChatCompletionRequestOptions) {
     const variant = variants[variantIndex];
     /* this path had no retry at all, so a single transient
        429 failed the whole call. That matters because it is not only the
-       user-facing completion: retrieval (queryExpander), history
+       user-facing completion: auxiliary completions, history
        compression and the turn summary all come through here, once per
        turn, and each was a chance to lose the turn to a rate limit the
        streaming path would simply have ridden out. */

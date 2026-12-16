@@ -94,6 +94,8 @@ export interface ChatStreamRequest {
   learningMode?: string;
   learningFocus?: string;
   clientTimeZone?: string;
+  /** The device's answer-language preference; `auto` follows the message. */
+  replyLanguage?: 'auto' | 'zh' | 'en';
   webSearch?: boolean;
   ephemeral?: boolean;
   turnId?: string;

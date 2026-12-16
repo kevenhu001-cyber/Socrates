@@ -19,6 +19,9 @@ it('filters historical DSML from assistant prose and follow-ups, preserving user
 });
 
 describe('toThreadMessage reasoning', () => {
+  const parts = (message: ReturnType<typeof toThreadMessage>) =>
+    Array.isArray(message.content) ? (message.content as readonly { type: string }[]) : [];
+
   it('signals live reasoning without passing private text to the UI', () => {
     const message = toThreadMessage({
       id: 'assistant-live',
@@ -55,6 +58,74 @@ describe('toThreadMessage reasoning', () => {
         data: { kind: 'reasoning', phase: 'done', summary: 'Compared the two approaches.' },
       },
       { type: 'text', text: 'Done.' },
+    ]);
+  });
+
+  it('merges consecutive thought intervals into one row', () => {
+    const message = toThreadMessage({
+      id: 'assistant-thinking',
+      role: 'assistant',
+      rawText: '',
+      state: 'working',
+      turnRuntime: {
+        activities: [
+          { kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 },
+          { kind: 'reasoning', phase: 'done', startedAt: 2000, endedAt: 3500 },
+        ],
+      },
+    });
+
+    expect(message.content).toEqual([
+      {
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:0',
+        data: { kind: 'reasoning', phase: 'done', durationMs: 3500 },
+      },
+    ]);
+  });
+
+  it('drops thought intervals that trail a finished answer', () => {
+    const message = toThreadMessage({
+      id: 'assistant-answered',
+      role: 'assistant',
+      rawText: '答案。',
+      toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 4000 }],
+      },
+    });
+
+    expect(parts(message).some((part) => part.type === 'data')).toBe(false);
+  });
+
+  it('keeps a public summary and an unresolved outcome that trail the answer', () => {
+    const message = toThreadMessage({
+      id: 'assistant-summary',
+      role: 'assistant',
+      rawText: '答案。',
+      toolCalls: [{ id: 'lookup', name: 'web_search', textOffset: 0 }],
+      turnRuntime: {
+        activities: [
+          { kind: 'reasoning_summary', phase: 'done', text: 'Checked the release notes.' },
+          { kind: 'reasoning', phase: 'failed', startedAt: 0, endedAt: 4000 },
+        ],
+      },
+    });
+
+    expect(parts(message).filter((part) => part.type === 'data')).toEqual([
+      {
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:0',
+        data: { kind: 'reasoning', phase: 'done', summary: 'Checked the release notes.' },
+      },
+      {
+        type: 'data',
+        name: 'turn-activity',
+        id: 'activity:1',
+        data: { kind: 'reasoning', phase: 'failed', durationMs: 4000 },
+      },
     ]);
   });
 });
