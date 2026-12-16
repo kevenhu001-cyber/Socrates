@@ -19,7 +19,12 @@ import type {
 } from '@socrates/contracts';
 import type { Database } from '../../db/index.js';
 import { feedback, messages, sessions, sessionTags, tags } from '../../db/schema/index.js';
-import { BadRequest } from '../../lib/errors.js';
+import {
+  containsUniqueEvidence,
+  knowledgeEvidenceMessageId,
+  visibleKnowledgeExplanation,
+} from '../../lib/knowledgeEvidence.js';
+import { BadRequest, NotFound } from '../../lib/errors.js';
 import { requireOwnedSession } from '../../lib/sessionOwnership.js';
 import { isUuid } from '../../lib/validate.js';
 
@@ -241,6 +246,55 @@ export async function readSessionMessagePage(
   // An empty page may come from an owned, empty transcript or an inaccessible session.
   if (!rows.length) await requireOwnedSession(db, sessionId, userId);
   return formatMessagePage(rows, limit);
+}
+
+export async function readKnowledgeEvidenceMessage(
+  db: Database,
+  sessionId: string,
+  owner: string,
+  id: string,
+): Promise<SessionMessagePageDto> {
+  const [session] = await db
+    .select({ nodes: sessions.kbNodes })
+    .from(sessions)
+    .where(and(eq(sessions.id, sessionId), eq(sessions.userId, owner)))
+    .limit(1);
+  const nodes: unknown[] = Array.isArray(session?.nodes) ? session.nodes : [];
+  const quotes = nodes.flatMap((node) =>
+    knowledgeEvidenceMessageId(node, owner, sessionId) === id
+      ? [(node as { lastEvidence: string }).lastEvidence]
+      : [],
+  );
+  if (!quotes.length) throw new NotFound('Explanation unavailable');
+  const [row] = await db
+    .select({ ...messageDetailColumns, feedback: feedbackRating })
+    .from(messages)
+    .leftJoin(feedback, eq(feedback.messageId, messages.id))
+    .where(
+      and(eq(messages.sessionId, sessionId), eq(messages.id, id), eq(messages.role, 'assistant')),
+    )
+    .limit(1);
+  const text = row?.rawText;
+  if (!text || !quotes.some((quote) => containsUniqueEvidence(text, quote))) {
+    throw new NotFound('Explanation unavailable');
+  }
+  return {
+    messages: [
+      {
+        ...messageDto(row),
+        rawText: visibleKnowledgeExplanation(text),
+        html: null,
+        sources: null,
+        reasoningContent: null,
+        summary: null,
+        turnRuntime: null,
+        toolCalls: null,
+        attachments: null,
+      },
+    ],
+    hasMore: false,
+    cursor: null,
+  };
 }
 
 export async function readSessionDetail(

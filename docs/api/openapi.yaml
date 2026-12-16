@@ -3443,12 +3443,14 @@ paths:
         Returns messages oldest first, strictly older than the (before, beforeId)
         pair. Omit both for the newest page. Reuse cursor.createdAt and cursor.id
         as the next request's before and beforeId. The cursor is null at the start
-        of the transcript.
+        of the transcript. An evidenceMessageId instead returns one verified Tutor
+        explanation in the caller-owned session; omit the before and beforeId cursor.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
         - { name: before, in: query, schema: { type: string, format: date-time } }
         - { name: beforeId, in: query, schema: { type: string, format: uuid } }
+        - { name: evidenceMessageId, in: query, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: One bounded page of the transcript
@@ -3456,7 +3458,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SessionMessagePage' }
         '400': { description: Missing half of the cursor or invalid cursor }
-        '404': { description: No session owned by this user with the given ID }
+        '404': { description: No owned session or no matching verified explanation }
   /api/sessions/{id}/share:
     get:
       tags: [archive]

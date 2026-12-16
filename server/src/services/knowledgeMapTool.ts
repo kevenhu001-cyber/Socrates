@@ -22,7 +22,12 @@ export const UPDATE_KNOWLEDGE_MAP_TOOL = {
               name: { type: 'string', minLength: 1, maxLength: 180 },
               definition: { type: 'string', maxLength: 2000 },
               status: { type: 'string', enum: ['blank', 'fuzzy', 'internalized'] },
-              evidence: { type: 'string', maxLength: 1000 },
+              evidence: {
+                type: 'string',
+                maxLength: 1000,
+                description:
+                  'Brief evidence for this concept or assessment. If it refers to your new explanation, use one short sentence verbatim in the visible answer. An explanation alone does not prove mastery.',
+              },
               links: {
                 type: 'array',
                 maxItems: 24,

@@ -102,6 +102,7 @@ function mergeNode(existing: StoredNode | undefined, input: MapNodeInput, now: D
   if (definition) merged.definition = definition;
   if (evidence && changedEvidence) {
     merged.lastEvidence = evidence;
+    delete merged.evidenceReference;
     merged.lastAssessedAt = now.toISOString();
     merged.questions = Math.min(100000, Number(merged.questions) + 1);
     if (input.status === 'internalized') {

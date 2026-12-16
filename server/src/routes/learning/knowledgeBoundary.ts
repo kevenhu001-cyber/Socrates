@@ -1,3 +1,4 @@
+import { knowledgeEvidenceMessageId } from '../../lib/knowledgeEvidence.js';
 import { Router } from 'express';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
@@ -79,6 +80,7 @@ router.get('/', async (req, res, next) => {
           status: nodeStatus,
           sessionId: row.id,
           sessionTitle: row.title || null,
+          evidenceMessageId: knowledgeEvidenceMessageId(node, req.userId!, row.id),
           nodeIndex,
           questions: typeof node.questions === 'number' ? node.questions : 0,
           verifiedCount: typeof node.verifiedCount === 'number' ? node.verifiedCount : 0,
