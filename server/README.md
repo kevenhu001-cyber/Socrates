@@ -36,6 +36,16 @@ unchanged. Migration 0047 defaults existing projects to `default`, preserving
 their previous behavior. Keep the column when rolling back application code;
 dropping it discards explicit `project-only` preferences.
 
+## Tool activity captions
+
+The chat client labels tool rows from execution data by default. Set
+`CHAT_TOOL_SUMMARY=1` to generate a caption for each successful tool instead.
+This sends an extra request to the conversation provider with excerpts of
+the user message, tool arguments and result. `CHAT_TOOL_SUMMARY_MODEL`
+overrides the model for these requests but does not enable them on its own.
+Unset the flag or set it to `0` to disable them. Tool execution, citations,
+public reasoning summaries and previously saved captions are unaffected.
+
 ## Internal process metrics
 
 `GET /api/_internal/metrics` (also available as `/api/v2/_internal/metrics`)
