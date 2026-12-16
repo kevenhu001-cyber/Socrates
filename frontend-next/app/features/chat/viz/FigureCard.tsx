@@ -26,6 +26,18 @@ export function FigureStatus({
   );
 }
 
+function visibleFigureCenter(stage: HTMLDivElement, workspace: HTMLDialogElement | null) {
+  const figure = stage.getBoundingClientRect();
+  const dialog = workspace?.getBoundingClientRect() ?? figure;
+  const headerBottom = workspace?.querySelector(':scope > header')?.getBoundingClientRect().bottom;
+  const left = Math.max(figure.left, dialog.left);
+  const right = Math.min(figure.right, dialog.right);
+  const top = Math.max(figure.top, headerBottom ?? dialog.top);
+  const bottom = Math.min(figure.bottom, dialog.bottom);
+  if (top < bottom && left < right) return { clientX: (left + right) / 2, clientY: (top + bottom) / 2 };
+  return null;
+}
+
 export function FigureCard({
   title,
   label = title,
@@ -60,13 +72,18 @@ export function FigureCard({
               event.preventDefault();
               event.stopPropagation();
               const target = event.currentTarget;
-              const rect = target.getBoundingClientRect();
+              let point = visibleFigureCenter(target, workspace);
+              if (!point && workspace) {
+                // Reveal a hidden figure only in response to its menu shortcut.
+                target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+                point = visibleFigureCenter(target, workspace);
+              }
+              if (!point) return;
               target.dispatchEvent(
                 new MouseEvent('contextmenu', {
                   bubbles: true,
                   cancelable: true,
-                  clientX: rect.left + rect.width / 2,
-                  clientY: rect.top + rect.height / 2,
+                  ...point,
                 }),
               );
             }

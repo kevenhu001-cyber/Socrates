@@ -4023,10 +4023,31 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(workspaceData).toBeHidden();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
   await expect(chartStage).toBeFocused();
-  await chartStage.press('Shift+F10');
+  // Keep part of the data table visible below the sticky workspace header, but
+  // clip its center so the previous opening coordinates are outside the dialog.
+  const scrolled = await chartStage.evaluate((stage) => {
+    const dialog = stage.closest('dialog')!;
+    const header = dialog.querySelector('header')!;
+    const figure = stage.getBoundingClientRect();
+    const middle = (figure.top + figure.bottom) / 2;
+    dialog.scrollTop += middle - dialog.getBoundingClientRect().top + 8;
+    const rect = stage.getBoundingClientRect();
+    return {
+      center: (rect.top + rect.bottom) / 2,
+      dialogTop: dialog.getBoundingClientRect().top,
+      bottom: rect.bottom,
+      headerBottom: header.getBoundingClientRect().bottom,
+      scrollTop: dialog.scrollTop,
+    };
+  });
+  expect(scrolled.center).toBeLessThan(scrolled.dialogTop);
+  expect(scrolled.bottom).toBeGreaterThan(scrolled.headerBottom);
+  await page.keyboard.press('Shift+F10');
   const showChart = workspace.getByRole('menuitem', { name: 'Show chart' });
   await expect(showChart).toBeVisible();
+  expect(await workspace.evaluate((element) => element.scrollTop)).toBe(scrolled.scrollTop);
   await showChart.click();
+  await expect(chartStage).toBeFocused();
   await workspace.evaluate((element) => {
     element.scrollTop = 0;
   });
