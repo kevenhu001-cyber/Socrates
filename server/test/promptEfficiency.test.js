@@ -238,6 +238,33 @@ test('explicit artifact requests prewarm the matching tool', () => {
   }
 });
 
+test('explicit chart deliverables with supplied inputs prewarm the matching renderer', async () => {
+  const context = (content) =>
+    createStreamToolContext({ body: { messages: [{ role: 'user', content }] } }, 'chat');
+  for (const [content, kind] of [
+    ['请给出甲=32、乙=18、丙=21的柱状图。', 'bar'],
+    ['输出一张热力图：[[1,7],[5,2]]。', 'heatmap'],
+    ['Please provide a bar chart for oak=18, pine=5, birch=11.', 'bar'],
+  ]) {
+    const result = await context(content);
+    assert.ok(result.initialToolNames.includes('render_intelligent_ui'), content);
+    assert.ok(!result.initialToolNames.includes('image_search'), content);
+    assert.equal(result.chartTemplate, kind);
+  }
+  for (const content of [
+    '请给出甲=32、乙=18、丙=21这张柱状图的标题。',
+    'Please provide the title of the existing bar chart: oak=18, pine=5, birch=11.',
+    'Please provide a bar chart title for oak=18, pine=5, birch=11.',
+    '请给出甲=32、乙=18、丙=21的数据，供我下周做柱状图。',
+    '给出本学期每个月的实际成绩柱状图，我还没有提供数字。',
+    'Provide a bar chart of my actual sales. No measurements are supplied.',
+  ]) {
+    const result = await context(content);
+    assert.ok(!result.initialToolNames.includes('render_intelligent_ui'), content);
+    assert.ok(!result.initialToolNames.includes('image_search'), content);
+  }
+});
+
 test('explicit interactive widgets prewarm visual tools without warming definitions', () => {
   const select = (content) =>
     selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
