@@ -174,3 +174,29 @@ test('malformed TinyFish JSON is rejected instead of inventing results', async (
     return true;
   });
 });
+
+test('page overlap does not hide the third second-page result or exceed the result cap', async (t) => {
+  process.env.TINYFISH_API_KEY = 'tinyfish-test-key';
+  const notice = {
+    title: '第38届腾飞杯校级通知',
+    url: 'https://dean.xjtu.edu.cn/info/1091/10697.htm',
+    snippet: '参赛报名在1月8日前；3月8日前完成院级选推。',
+    position: 3,
+  };
+  const first = Array.from({ length: 10 }, (_, n) => item(n));
+  const later = [first[0], first[1], notice, item(3, 1), item(4, 1)];
+  const pages = [];
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const page = Number(new URL(String(input)).searchParams.get('page'));
+    pages.push(page);
+    return json(JSON.stringify({ results: page === 0 ? first : later }));
+  });
+
+  const results = await webSearch('腾飞杯 学生报名 院级选推', 20, { userId: 'user-a' });
+  assert.deepEqual(pages, [0, 1]);
+  assert.deepEqual(
+    results.map((result) => result.url),
+    [...first.map((result) => result.url), notice.url, later[3].url],
+  );
+  assert.equal(results[10].snippet, notice.snippet);
+});

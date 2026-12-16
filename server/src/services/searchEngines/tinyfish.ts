@@ -125,7 +125,6 @@ function parseResults(payload: unknown, query: string): TinyfishSearchResult[] {
 
 async function fetchTinyfishPage(
   query: string,
-  limit: number,
   page: number,
   locale: string | undefined,
   apiKey: string,
@@ -159,7 +158,7 @@ async function fetchTinyfishPage(
     } catch {
       throw new WebSearchUnavailableError('tinyfish_invalid_response', false);
     }
-    return parseResults(payload, query).slice(0, limit);
+    return parseResults(payload, query);
   } catch (error) {
     if (error instanceof WebSearchUnavailableError) throw error;
     if ((error as Error).name === 'AbortError')
@@ -178,13 +177,15 @@ export async function searchTinyfish(
   const apiKey = process.env.TINYFISH_API_KEY?.trim();
   if (!apiKey) throw new WebSearchUnavailableError('missing_tinyfish_api_key', false);
 
-  const requests = [fetchTinyfishPage(query, limit, 0, opts.locale, apiKey)];
+  const requests = [fetchTinyfishPage(query, 0, opts.locale, apiKey)];
   if (limit > RESULTS_PER_PAGE)
-    requests.push(fetchTinyfishPage(query, limit - RESULTS_PER_PAGE, 1, opts.locale, apiKey));
+    requests.push(fetchTinyfishPage(query, 1, opts.locale, apiKey));
   const pages = await Promise.allSettled(requests);
   const [first] = pages;
   if (first.status === 'rejected') throw first.reason;
 
+  // Limit only after cross-page deduplication: a repeated URL must not hide
+  // a later distinct result from a page we already requested.
   const merged: TinyfishSearchResult[] = [];
   const seen = new Set<string>();
   for (const page of pages) {
