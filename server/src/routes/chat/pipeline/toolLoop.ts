@@ -269,7 +269,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         names: activeToolNames,
         roundCallLimit,
         limits,
-      } = planToolHop(toolCtx, iter, continuingAnswer);
+      } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && fullText.trim().length > 0;
       continuingAnswer = false;

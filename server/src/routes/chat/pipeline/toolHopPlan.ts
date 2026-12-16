@@ -1,3 +1,5 @@
+import type { TurnRuntime } from '@socrates/contracts';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import type { StreamToolContext } from './toolContext.js';
 
 /**
@@ -12,12 +14,18 @@ export function planToolHop(
   >,
   iteration: number,
   continuingAnswer: boolean,
+  currentTurn?: TurnRuntime | null,
 ) {
   const { toolPolicy, toolDefs, initialToolNames, connectorActivation } = context;
   const offered =
     !continuingAnswer && toolPolicy.toolsAllowed(iteration)
       ? new Set(toolPolicy.enabledToolNames([...initialToolNames, ...connectorActivation.active()]))
       : new Set<string>();
+  // patchUi only accepts committed surfaces in this turn. A tool name in
+  // the registry, an earlier chat message or a streaming preview isn't one.
+  if (iteration === 0 || !currentTurn?.uiSurfaces.some((surface) => surface.phase === 'committed')) {
+    offered.delete(TOOL_NAMES.patchIntelligentUi);
+  }
   const definitions = toolDefs
     .filter((tool) => offered.has(tool.function?.name || ''))
     .sort((a, b) =>
