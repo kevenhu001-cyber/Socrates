@@ -39,3 +39,4 @@ export type VisualizationTemplate = (typeof VISUALIZATION_TEMPLATES)[number];
 
 export declare const CATEGORY_TEMPLATES: readonly string[];
 export declare const GRAPH_TEMPLATES: readonly string[];
+export declare function normalizeVisualizationTemplate(value: string): string;

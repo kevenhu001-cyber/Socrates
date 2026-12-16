@@ -7,6 +7,7 @@
  */
 
 import { normalizeIntelligentUiControl } from './intelligentUiControls.js';
+import { normalizeVisualizationTemplate } from './visualizationTemplates.js';
 import { normalizeLearningUiNode } from './learningUi.js';
 import { normalizeDemonstrationProgram } from './simulation/compiler/normalize.js';
 
@@ -94,14 +95,10 @@ export function normalizeIntelligentUiNode(raw) {
 
   if (node.type === 'visualization') {
     if (!Object.hasOwn(node, 'id')) node.id = 'vis_' + Math.random().toString(36).slice(2, 8);
-    if (typeof node.template === 'string') {
-      node.template = node.template.trim();
-    } else {
-      if (typeof node.kind === 'string') node.template = node.kind.trim();
-      else if (typeof node.chartType === 'string') node.template = node.chartType.trim();
-      else if (typeof node.chart === 'string') node.template = node.chart.trim();
-      else node.template = 'bar';
-    }
+    const template = [node.template, node.kind, node.chartType, node.chart].find(
+      (name) => typeof name === 'string',
+    );
+    node.template = normalizeVisualizationTemplate(template ?? 'bar');
     if (node.payload === undefined) {
       if (isRecord(node.data)) node.payload = node.data;
       else if (isRecord(node.series) || Array.isArray(node.series))

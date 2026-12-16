@@ -1697,10 +1697,9 @@
   height: 12px;
   object-fit: contain;
 }
+/* Sources read like a single list, not a second collection of buttons. */
 .sourceList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1708,7 +1707,6 @@
 }
 .sourceList > li {
   min-width: 0;
-  max-width: 100%;
 }
 .responseSources {
   margin-block-start: 4px;
@@ -1740,52 +1738,39 @@
 .sourceLink {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  box-sizing: border-box;
+  gap: var(--sc-space-2);
   max-width: 100%;
-  height: 32px;
-  padding: 0 0.65rem 0 0.45rem;
-  border: 0 solid transparent;
-  border-radius: var(--sc-radius-pill);
-  background-color: var(--sc-soft);
-  background-clip: padding-box;
-  color: var(--sc-dimmed);
+  min-height: var(--sc-control-small);
+  padding-inline: var(--sc-space-2);
+  border-radius: var(--sc-radius-control);
+  color: var(--sc-text);
   text-decoration: none;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
-
 .sourceCopy {
   display: flex;
+  flex: 1;
   align-items: baseline;
-  gap: 0.4rem;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
   min-width: 0;
-  overflow: hidden;
 }
-.sourceTitle {
+.sourceTitle,
+.sourceHost {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--sc-font-size-sm);
-  font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
-.sourceTitle::before {
-  content: '· ';
-  color: var(--sc-faint);
+.sourceTitle {
+  font-weight: var(--sc-weight-medium);
 }
 .sourceHost {
+  flex-shrink: 0;
+  max-width: 42%;
   color: var(--sc-dimmed);
-}
-.sourceHost {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--sc-font-size-sm);
-  line-height: 1.35;
 }
 .earlierButton {
   align-self: center;
@@ -1799,14 +1784,7 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .sourceLink {
-    height: var(--sc-control-touch);
-    border-block-width: 8px;
-  }
-  .searchStep > .sourceList {
-    margin-block: -0.25rem;
-  }
-  .sourceList {
-    row-gap: 0;
+    min-height: var(--sc-control-touch);
   }
 }
 
@@ -2607,15 +2585,6 @@
   .assistantMessage .markdown :not(pre) > code {
     padding: 0;
     background: transparent;
-    color: var(--sc-dimmed);
-  }
-  .assistantMessage .sourceLink {
-    min-height: var(--sc-control-touch);
-    border-block: var(--sc-space-1-5) solid transparent;
-    background-color: var(--sc-phone-control);
-  }
-  .assistantMessage .sourceHost {
-    font-size: var(--sc-font-size-sm);
     color: var(--sc-dimmed);
   }
   .assistantMessage .markdown h2:not(:first-child) {

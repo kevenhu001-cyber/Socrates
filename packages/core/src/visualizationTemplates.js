@@ -70,3 +70,30 @@ export const GRAPH_TEMPLATES = [
   'network',
   'concept_map',
 ];
+
+const TEMPLATE_ALIASES = {
+  linechart: 'line',
+  line_chart: 'line',
+  barchart: 'bar',
+  bar_chart: 'bar',
+  column: 'bar',
+  piechart: 'pie',
+  pie_chart: 'pie',
+  doughnut: 'donut',
+  scatterplot: 'scatter',
+  scatter_plot: 'scatter',
+  'number-line': 'number_line',
+  numberline: 'number_line',
+  'concept-map': 'concept_map',
+  conceptmap: 'concept_map',
+  graph: 'function',
+  function_graph: 'function',
+};
+
+/** Apply the same vocabulary before envelope validation and chart rendering. */
+export function normalizeVisualizationTemplate(value) {
+  const trimmed = value.trim();
+  const key = trimmed.toLowerCase();
+  if (Object.hasOwn(TEMPLATE_ALIASES, key)) return TEMPLATE_ALIASES[key];
+  return VISUALIZATION_TEMPLATES.includes(key) ? key : trimmed;
+}

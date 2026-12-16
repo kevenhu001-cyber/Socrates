@@ -378,6 +378,9 @@ export function useConversation({
             const record = item as Record<string, unknown>;
             const key = keyFor(record, fresh);
             const previous = tools.get(key);
+            // Only visual calls stream a draft. Promote it in tool_use order,
+            // or the final snapshot reverses siblings and remounts the card.
+            if (fresh && previous?.draft) tools.delete(key);
             tools.set(key, {
               textOffset: offset,
               ...previous,

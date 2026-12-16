@@ -24,6 +24,9 @@ test('paper_chart renders with the basic plotly dist', async ({ page }) => {
     if (url.pathname === '/api/v2/auth/csrf-token') return route.fulfill({ json: { ok: true } });
     if (url.pathname === '/api/v2/config') return route.fulfill({ json: { hasBeagleKey: true } });
     if (url.pathname === '/api/v2/api-keys') return route.fulfill({ json: { providers: [] } });
+    if (url.pathname === '/api/v2/research-jobs') {
+      return route.fulfill({ json: { jobs: [] } });
+    }
     if (url.pathname === '/api/v2/sessions')
       return route.fulfill({ json: { sessions: [], nextCursor: null } });
     if (url.pathname === `/api/v2/sessions/${richId}`)

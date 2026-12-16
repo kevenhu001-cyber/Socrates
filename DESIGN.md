@@ -28,6 +28,12 @@ measurement or generic prompt into an undocumented global token.
 
 ### Web activity in a conversation
 
+- While tools stream, show one stable activity entry, not a rotating stack of transient rows.
+  On completion report only distinct valid sources returned by successful searches. This count
+  doesn't mean that the model read every page. Offer details on demand and keep results in prose.
+- Source rows show the page title first and the host separately, using a single list and preserving
+  mobile tap targets. Keep a bare lookup's Sources control after the prose; never show a duplicate.
+
 - Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
   or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
 - Use one function icon for each group and a favicon next to each source link. Keep individual

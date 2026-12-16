@@ -327,6 +327,21 @@ test('render_intelligent_ui advertises a valid compact node envelope', () => {
   );
 });
 
+test('native chart envelopes accept renderer aliases without guessing unknown templates', () => {
+  const chart = { type: 'chart', kind: 'barChart', data: { series: [{ data: [1, 2] }] } };
+  const graph = {
+    type: 'visualization',
+    template: ' FUNCTION_GRAPH ',
+    payload: { functions: [{ expression: 'x^2' }] },
+  };
+  const result = validateIntelligentUi({ nodes: [chart, graph] });
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.visualizations.map((item) => item.template), ['bar', 'function']);
+  for (const template of ['unknown', 'constructor']) {
+    assert.equal(validateIntelligentUi({ nodes: [{ ...graph, template }] }).ok, false);
+  }
+});
+
 test('compact node IDs are stable and collision-free, explicit IDs are retained', () => {
   const input = {
     nodes: [

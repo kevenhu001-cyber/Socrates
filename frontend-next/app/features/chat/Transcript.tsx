@@ -190,11 +190,9 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 
 const ActivityVisibility = createContext<{
-  latest?: string;
   recent?: Set<string>;
   sourceOnlySearch?: string;
   showHistory: boolean;
-  running?: boolean;
 }>({ showHistory: true });
 
 /* Connector results and model-written tool summaries often carry Markdown
@@ -232,7 +230,6 @@ function ActivityRow({
   target,
   status,
   detail,
-  openWhenLatest = false,
 }: Readonly<{
   id?: string;
   state?: ActivityState;
@@ -241,10 +238,9 @@ function ActivityRow({
   target?: string;
   status?: string;
   detail?: ReactNode;
-  openWhenLatest?: boolean;
 }>) {
-  const { latest, recent, showHistory, running } = useContext(ActivityVisibility);
-  const visible = !id || showHistory || latest === id || recent?.has(id);
+  const { recent, showHistory } = useContext(ActivityVisibility);
+  const visible = !id || showHistory || recent?.has(id);
   const line = (
     <>
       <TraceIcon>{icon}</TraceIcon>
@@ -268,7 +264,7 @@ function ActivityRow({
   const row = (
     <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
       {detail ? (
-        <TraceCollapsible defaultOpen={openWhenLatest && !running && id === latest}>
+        <TraceCollapsible>
           <TraceCollapsibleTrigger>
             <TraceLine status={lineStatus(state)}>{line}</TraceLine>
           </TraceCollapsibleTrigger>
@@ -320,7 +316,6 @@ function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPa
       id={id}
       state={state}
       title={label}
-      openWhenLatest
       icon={
         <BulbIcon
           size={16}
@@ -362,8 +357,8 @@ const toolNames = {
   code_interpreter: { en: 'Run code', zh: '运行代码' },
   create_document: { en: 'Draft document', zh: '创建文档' },
   arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
-  render_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
-  patch_intelligent_ui: { en: 'Interactive component', zh: '交互组件' },
+  render_intelligent_ui: { en: 'Create interactive view', zh: '创建交互视图' },
+  patch_intelligent_ui: { en: 'Update interactive view', zh: '更新交互视图' },
   render_visualization: { en: 'Visualization', zh: '可视化' },
   update_knowledge_map: { en: 'Updating knowledge network', zh: '更新知识网络' },
 } as const;
@@ -414,8 +409,10 @@ type LinkedSource = SourceCardView & { url: string };
 function uniquePages(sources: SourceCardView[]): LinkedSource[] {
   const seen = new Set<string>();
   return sources.filter((source): source is LinkedSource => {
-    if (!source.url || seen.has(source.url)) return false;
-    seen.add(source.url);
+    if (!source.url) return false;
+    const page = source.url.split('#', 1)[0]!;
+    if (seen.has(page)) return false;
+    seen.add(page);
     return true;
   });
 }
@@ -476,31 +473,11 @@ function SiteMark({ source }: Readonly<{ source: SourceCardView }>) {
   );
 }
 
-/** The closed summary counts sites; the expanded evidence lists pages. */
-function uniqueHosts(sources: LinkedSource[]) {
-  const seen = new Set<string>();
-  return sources.filter((source) => {
-    const key = source.host || source.url;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-function SourceList({
-  sources,
-  showTitles = false,
-}: Readonly<{
-  sources: LinkedSource[];
-  showTitles?: boolean;
-}>) {
-  const counts = new Map<string, number>();
-  for (const source of sources) counts.set(source.host, (counts.get(source.host) ?? 0) + 1);
+function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
   return (
     <ul className={styles.sourceList}>
       {sources.map((source) => {
         const fullLabel = `${source.title} — ${source.host}`;
-        const repeatedHost = (counts.get(source.host) ?? 0) > 1;
         return (
           <li key={source.url}>
             <a
@@ -513,10 +490,8 @@ function SourceList({
             >
               <SiteMark source={source} />
               <span className={styles.sourceCopy}>
+                <span className={styles.sourceTitle}>{source.title}</span>
                 <span className={styles.sourceHost}>{source.host}</span>
-                {(showTitles || repeatedHost) && (
-                  <span className={styles.sourceTitle}>{source.title}</span>
-                )}
               </span>
             </a>
           </li>
@@ -526,27 +501,15 @@ function SourceList({
   );
 }
 
-function ResponseSources() {
+function ResponseSources({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   const t = useLanguage();
-  const parts = useAuiState((state) => state.message.content);
-  const running = useAuiState((state) => state.message.status?.type === 'running');
-  if (running) return null;
-  // Multi-step searches already own their pages inline, including in history.
-  if (parts.filter((part) => part.type === 'tool-call').length !== 1) return null;
-  const pages = uniquePages(
-    parts.flatMap((part) =>
-      part.type === 'tool-call' && !part.isError && isSearchTool(part.toolName)
-        ? searchSources(part.result)
-        : [],
-    ),
-  );
   if (!pages.length) return null;
   return (
     <ActivityRow
       title={t({ en: 'Search sources', zh: '检索来源' })}
       icon={<GlobeIcon size={16} aria-hidden />}
-      status={String(uniqueHosts(pages).length)}
-      detail={<SourceList sources={pages} showTitles />}
+      status={String(pages.length)}
+      detail={<SourceList sources={pages} />}
     />
   );
 }
@@ -672,6 +635,8 @@ const DONE_TITLES = {
   schedule_task: { en: 'Task scheduled', zh: '已设置定时任务' },
   create_document: { en: 'Document drafted', zh: '已起草文档' },
   image_search: { en: 'Image search', zh: '已搜索图片' },
+  render_intelligent_ui: { en: 'Created interactive view', zh: '已创建交互视图' },
+  patch_intelligent_ui: { en: 'Updated interactive view', zh: '已更新交互视图' },
   get_ui_contract: { en: 'Component requirements loaded', zh: '已读取组件规范' },
   web_fetch: { en: 'Read page', zh: '已阅读网页' },
 } as const;
@@ -820,38 +785,22 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
     .filter(({ state }) => visibleWebState(state));
   if (!searches.length) return null;
 
-  const pages = uniquePages(searches.flatMap((search) => search.sources));
-  const sites = uniqueHosts(pages);
+  const pages = uniquePages(
+    searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
+  );
   const pending = searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
-  const count = sites.length;
-  const title =
-    pending && count
-      ? t({
-          en: `Searching the web · ${count} site${count === 1 ? '' : 's'} found`,
-          zh: `正在搜索 · 已找到 ${count} 个网站`,
-        })
-      : pending
-        ? t({ en: 'Searching the web', zh: '正在搜索网页' })
-        : stopped
-          ? t({ en: 'Search stopped', zh: '搜索已停止' })
-          : count > 0
-            ? t({
-                en: `Searched ${count} site${count === 1 ? '' : 's'}`,
-                zh: `已搜索 ${count} 个网站`,
-              })
-            : t({ en: 'Search finished', zh: '搜索完成' });
+  const title = pending
+    ? t({ en: 'Searching the web', zh: '正在搜索网页' })
+    : stopped
+      ? t({ en: 'Search stopped', zh: '搜索已停止' })
+      : t({ en: 'Web search', zh: '网页搜索' });
   return (
     <ActivityRow
       id={toolActivityId(toolCallId)}
       state={state}
       title={title}
-      status={
-        status?.type !== 'running' && state === 'done'
-          ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t)
-          : undefined
-      }
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} />}
       detail={
         !stopped && (
@@ -1292,6 +1241,9 @@ function ToolRow({
   const imageSearch = toolName === 'image_search';
   const visualTool =
     imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
+  // An edit changes the original card in place. Its success receipt contains
+  // internal surface/node IDs, not another result to render or expand.
+  const surfaceUpdate = toolName === 'patch_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
   // In older completed turns the visualization arguments were the entire
   // result. Do not treat a missing return value as an interrupted drawing.
@@ -1446,7 +1398,7 @@ function ToolRow({
       en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`,
       zh: `${nodes.length} 张图片`,
     });
-  } else if (!unknown && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
+  } else if (!unknown && !surfaceUpdate && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
     const preview = toolInputPreview(toolName, input);
     target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
@@ -1459,7 +1411,7 @@ function ToolRow({
     result,
     state,
     record,
-    detailsSuppressed: Boolean(resultView),
+    detailsSuppressed: Boolean(resultView) || (surfaceUpdate && state === 'done'),
     t,
   });
   return (
@@ -1475,7 +1427,7 @@ function ToolRow({
             isError={state === 'error'}
             running={running}
             markUrl={toolMark(toolName)}
-            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool)}
+            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool || surfaceUpdate)}
           />
         }
         detail={detail}
@@ -2071,30 +2023,32 @@ function AssistantParts() {
   const running = status?.type === 'running';
   const [showHistory, setShowHistory] = useState(false);
   const [focusWithin, setFocusWithin] = useState<string>();
+  const [historyFocused, setHistoryFocused] = useState(false);
   const steps = useContext(ToolTraceContext);
-  const searches = content.filter(
-    (part) => part.type === 'tool-call' && isSearchTool(part.toolName),
-  );
-  const onlySearch =
-    searches.length === 1 &&
-    !content.some((part) => part.type === 'tool-call' && !isSearchTool(part.toolName))
-      ? searches[0]
-      : undefined;
-  // A completed quick lookup already has a Sources disclosure under its answer.
-  // Do not collapse a stopped turn or a lookup without actual links.
+  const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
+  const calls = content.filter((part) => part.type === 'tool-call');
+  const searches = running ? [] : calls.flatMap((part) => {
+    if (!isSearchTool(part.toolName)) return [];
+    const timing = steps.get(stepKey(message, part.toolCallId));
+    return toolState(part.result, part.isError, timing, status) === 'done'
+      ? [{ id: part.toolCallId, timing, pages: searchSources(part.result) }]
+      : [];
+  });
+  const pages = uniquePages(searches.flatMap((search) => search.pages));
+  const hasOtherActivity = content.some((part) => part.type === 'data' && part.name === 'turn-activity');
+  // If the user has opened or focused activity, retain that control at settle.
+  // Otherwise a single successful lookup needs only a disclosure after prose.
   const sourceOnlySearch =
-    status?.type === 'complete' &&
-    onlySearch?.type === 'tool-call' &&
-    focusWithin !== toolActivityId(onlySearch.toolCallId) &&
-    content.some((part) => part.type === 'text' && part.text.trim()) &&
-    toolState(
-      onlySearch.result,
-      onlySearch.isError,
-      steps.get(stepKey(message, onlySearch.toolCallId)),
-      status,
-    ) === 'done' &&
-    searchSources(onlySearch.result).length > 0
-      ? onlySearch.toolCallId
+    !running &&
+    hasAnswer &&
+    calls.length === 1 &&
+    !hasOtherActivity &&
+    searches.length === 1 &&
+    pages.length &&
+    !showHistory &&
+    !historyFocused &&
+    !focusWithin
+      ? searches[0]!.id
       : undefined;
   type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
@@ -2126,55 +2080,51 @@ function AssistantParts() {
     }
   }
   const rows = candidates.filter(({ visible }) => visible);
-  // Keep recent actions in place as more tools arrive. A focused disclosure
-  // must never hide the live step, or disappear when the answer settles.
-  const tools = rows.filter((row) => row.id.startsWith('activity:tool:'));
-  const keepTools = running || searches.length > 0;
-  const recent = new Set((keepTools ? tools.slice(-3) : []).map((row) => row.id));
-  for (const row of rows) if (row.urgent) recent.add(row.id);
-  const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
-  const summarized = status?.type === 'complete' && hasAnswer && !recent.size;
-  const latest = status?.type === 'complete' && hasAnswer ? undefined : rows.at(-1)?.id;
-  if (latest) recent.add(latest);
-  const history = rows.length - recent.size;
+  const recent = new Set<string>();
+  // User-requested stops and unresolved errors are not hidden. A recovered
+  // step belongs in history, never ahead of a complete answer.
+  if (!running && status?.type !== 'complete') {
+    for (const row of rows) if (row.urgent) recent.add(row.id);
+  }
   if (focusWithin && rows.some((row) => row.id === focusWithin)) recent.add(focusWithin);
-  const historyLabel = summarized
-    ? showHistory
-      ? t({ en: 'Hide activity', zh: '收起活动记录' })
-      : t({ en: 'View activity', zh: '查看活动记录' })
-    : showHistory
-      ? t({ en: 'Hide earlier activity', zh: '收起此前活动' })
-      : t({ en: 'Show earlier activity', zh: '查看此前活动' });
+  const hasHistory = rows.some((row) => !row.urgent || !recent.has(row.id));
+  const showToggle = hasHistory || showHistory || historyFocused || (running && candidates.length > 0);
+  const working = t({ en: 'Working', zh: '正在处理' });
+  const historyLabel = running
+    ? working
+    : pages.length
+      ? t({
+          en: `Found ${pages.length} ${pages.length === 1 ? 'source' : 'sources'}`,
+          zh: `找到 ${pages.length} 个来源`,
+        })
+      : t({ en: 'View activity', zh: '查看活动记录' });
+  const duration = !running && pages.length
+    ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t)
+    : '';
   return (
-    <ActivityVisibility.Provider value={{ latest, recent, sourceOnlySearch, showHistory, running }}>
-      {(history > 0 || showHistory) && (
+    <ActivityVisibility.Provider value={{ recent, sourceOnlySearch, showHistory }}>
+      {showToggle ? (
         <button
           type="button"
           className={activityStyles.history}
           aria-expanded={showHistory}
+          onFocus={() => setHistoryFocused(true)}
+          onBlur={() => setHistoryFocused(false)}
           onClick={() => setShowHistory(!showHistory)}
         >
+          {running && <LoadingIndicator size={14} aria-hidden="true" />}
           <span>{historyLabel}</span>
-          {!running && <TraceDescription>{history}</TraceDescription>}
+          {duration && <TraceDescription>{duration}</TraceDescription>}
           <TraceChevron />
         </button>
+      ) : null}
+      {showHistory && !rows.length && (
+        <Text size="sm" c="dimmed">
+          {running
+            ? t({ en: 'Waiting for results', zh: '正在等待结果' })
+            : t({ en: 'No additional activity to show.', zh: '没有其他可展示的活动。' })}
+        </Text>
       )}
-      {running &&
-        !hasAnswer &&
-        candidates.length > 0 &&
-        !latest &&
-        (!showHistory || rows.length === 0) && (
-          <Trace className={activityStyles.entry}>
-            <TraceLine status="running" role="status">
-              <TraceIcon>
-                <LoadingIndicator size={14} aria-hidden="true" />
-              </TraceIcon>
-              <TraceTitle>
-                <ShimmerText as="span">{t({ en: 'Working', zh: '正在处理' })}</ShimmerText>
-              </TraceTitle>
-            </TraceLine>
-          </Trace>
-        )}
       <div
         className={activityStyles.parts}
         onFocus={(event) => {
@@ -2187,6 +2137,7 @@ function AssistantParts() {
       >
         <MessagePrimitive.Parts components={parts} />
       </div>
+      {sourceOnlySearch && <ResponseSources pages={pages} />}
     </ActivityVisibility.Provider>
   );
 }
@@ -2299,7 +2250,6 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             )}
           </div>
         )}
-        {role === 'assistant' && <ResponseSources />}
         {!readOnly && role === 'assistant' && completed && text.trim() && isWritingReply(id) && (
           <Suspense fallback={null}>
             <WritingCard key={id} text={text} />

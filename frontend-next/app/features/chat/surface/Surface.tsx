@@ -868,27 +868,24 @@ function PanelNode({ node, context }: NodeProps) {
   const primary = kids.filter((child) => child.type === 'button');
   /* A badge child is the panel's live readout chip: it belongs in the
      head row opposite the title (the "Q = 5.0" slot), not as a body row.
-     A panel carrying a chart is a widget card — its title belongs inside
-     the card even at the surface root, where a plain panel's title would
-     only repeat the tool row's label. */
+     Tool activity names the action, not the content. A title-only
+     panel may itself be the entire result, including after an edit. */
   const badges = kids.filter((child) => child.type === 'badge');
   const hasViz = kids.some((child) => child.type === 'visualization' || child.type === 'chart');
-  const showHeadTitles =
-    Boolean(title || description) && (node.id !== context.surfaceRootId || hasViz);
   const className = hasViz
     ? `${styles.surfacePanel} ${styles.surfacePanelWidget}`
     : styles.surfacePanel;
   return (
     <Box className={className}>
-      {(showHeadTitles || badges.length > 0) && (
+      {(title || description || badges.length > 0) && (
         <div className={styles.surfacePanelHead}>
           <div className={styles.surfacePanelHeadText}>
-            {showHeadTitles && title && (
+            {title && (
               <Text className={styles.surfacePanelTitle}>
                 <RichText inline text={title} />
               </Text>
             )}
-            {showHeadTitles && description && (
+            {description && (
               <Text size="sm" c="dimmed">
                 <RichText inline text={description} />
               </Text>
@@ -1207,7 +1204,6 @@ function Surface({
     nodesById,
     tools,
     readOnly,
-    surfaceRootId: roots.length === 1 && roots[0].type === 'panel' ? roots[0].id : undefined,
   };
   return (
     <section
