@@ -107,29 +107,23 @@ html[data-show-grid='true'] .main {
   transition: width var(--sc-motion-standard) var(--sc-ease-panel, ease-out);
 }
 
-/* The drawer is opaque. Only the middle scrolls; the wordmark and account
-   stay anchored as the browser bars or the conversation list change. */
+/* A single opaque phone drawer. Only the navigation and history scroll;
+   thumb actions stay visible and clear of the system home indicator. */
 .drawer.drawer {
+  --sc-phone-drawer: var(--sc-sidebar);
+  --sc-nav-text: var(--sc-text);
+  --sc-nav-active: var(--sc-active);
+  --sc-nav-active-text: var(--sc-text);
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
-  border-inline-end: 1px solid var(--sc-line-soft);
-  border-radius: 0;
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: var(--sc-radius-dialog);
   background: var(--sc-phone-drawer);
   box-shadow: none;
   overflow: hidden;
-}
-
-:global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .drawer.drawer {
-  --sc-phone-drawer: var(--sc-phone-black-stage);
-  background: var(--sc-phone-drawer);
-  --sc-nav-text: var(--sc-drawer-label);
-  --sc-nav-active: var(--sc-drawer-selected);
-  --sc-nav-active-text: var(--sc-drawer-selected-label);
-  --sc-sidebar-muted: var(--sc-phone-muted);
-  --sc-avatar: var(--sc-drawer-avatar);
-  --sc-avatar-text: var(--sc-on-saturated);
-  border-color: var(--sc-phone-stage-edge);
 }
 
 .drawerBody.drawerBody {
@@ -867,30 +861,9 @@ html[data-show-grid='true'] .main {
     padding-inline-start: env(safe-area-inset-left);
   }
 
-  .navHeader {
-    height: 50px;
-    padding-inline: 16px 4px;
-  }
-  .navHeaderActions {
-    gap: 0;
-  }
-  .navHeaderActions .chromeButton {
-    min-width: 44px;
-    min-height: 44px;
-    color: var(--sc-nav-text);
-  }
-  .navHeader .brand {
-    min-height: 44px;
-    color: var(--sc-nav-active-text);
-    font-weight: var(--sc-weight-bold);
-    letter-spacing: -0.025em;
-  }
-  .brand > svg {
-    color: var(--sc-sidebar-muted);
-  }
   .navScroll {
-    padding: 9px 6px 8px;
-    gap: 20px;
+    padding: var(--sc-space-4) var(--sc-space-3) var(--sc-space-3);
+    gap: var(--sc-space-4);
     scrollbar-width: none;
   }
   .navScroll > * {
@@ -898,52 +871,43 @@ html[data-show-grid='true'] .main {
   }
   .phoneDirectory {
     display: grid;
-    gap: 1px;
+    gap: var(--sc-space-1);
+    padding-block-end: var(--sc-space-4);
+    border-block-end: 1px solid var(--sc-line-soft);
+  }
+  .phoneHomeRow {
+    display: flex;
+    align-items: center;
+    gap: var(--sc-space-1);
+  }
+  .phoneHomeRow .navLink {
+    flex: 1;
   }
   .phoneDirectory .navLink {
     height: auto;
-    min-height: max(35px, 2.2em);
-    padding-inline: 10px;
-    gap: 6px;
-    border-radius: var(--sc-radius-row);
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-space-3);
+    gap: var(--sc-space-3);
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-font-size-base);
   }
   .phoneDirectory .navLink > svg {
     width: 20px;
     height: 20px;
     color: inherit;
   }
-  .libraryRow {
-    display: flex;
-    align-items: center;
-    border-radius: var(--sc-radius-row);
-    padding-inline-end: 4px;
-  }
-  .libraryRow .navLink {
-    flex: 1;
-  }
-  /* Only the compound row paints selection. The translucent light-theme
-     fill would otherwise darken under the title but not the trailing icons. */
-  .libraryRow .navLink[aria-current],
-  .recents .recentRow .recentLink[aria-current] {
-    background: transparent;
-  }
-  .libraryRow:has([aria-current='page']) {
-    background: var(--sc-nav-active);
-    color: var(--sc-nav-active-text);
-  }
   .drawerHeading {
     display: flex;
     align-items: center;
-    min-height: 36px;
-    padding-inline-end: 4px;
-    margin-block-end: 3px;
+    min-height: var(--sc-control-touch);
+    margin-block-end: var(--sc-space-1);
   }
   .drawerHeading .sectionLabel {
     flex: 1;
     text-decoration: none;
-    padding-inline: 10px;
+    padding-inline: var(--sc-space-3);
     color: var(--sc-sidebar-muted);
-    font-weight: var(--sc-weight-regular);
+    font-weight: var(--sc-weight-medium);
   }
   .drawerHeading a.sectionLabel {
     cursor: pointer;
@@ -957,36 +921,36 @@ html[data-show-grid='true'] .main {
     place-items: center;
     flex: none;
     padding: 0;
-    min-width: 28px;
-    min-height: 36px;
-    width: 28px;
-    height: 36px;
-    color: inherit;
-    border-radius: var(--sc-radius-row);
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    color: var(--sc-dimmed);
+    border-radius: var(--sc-radius-pill);
     text-decoration: none;
     opacity: 1;
-  }
-  .drawer .drawerAction[aria-pressed='true'] {
-    color: var(--sc-nav-active-text);
   }
   .drawer .drawerAction:active,
   .drawer .drawerAction[aria-expanded='true'] {
     background: var(--sc-nav-active);
   }
   .recents .recentRow {
-    min-height: 36px;
-    border-radius: var(--sc-radius-row);
-    padding-inline-end: 4px;
+    min-height: var(--sc-control-touch);
+    border-radius: var(--sc-radius-pill);
+  }
+  .recents .recentRow .recentLink[aria-current] {
+    background: transparent;
   }
   .recentRow:has([aria-current='page'], [aria-expanded='true']) {
     color: var(--sc-nav-active-text);
     background: var(--sc-nav-active);
   }
   .recents .recentLink {
-    padding-inline: 10px 4px;
-    gap: 8px;
-    min-height: max(36px, 2.2em);
-    border-radius: var(--sc-radius-row);
+    padding-inline: var(--sc-space-3) var(--sc-space-1);
+    gap: var(--sc-space-2);
+    min-height: var(--sc-control-touch);
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-font-size-base);
   }
   .recents .recentLink > svg {
     flex: none;
@@ -1008,11 +972,9 @@ html[data-show-grid='true'] .main {
     font-size: var(--sc-font-size-md);
     font-weight: var(--sc-weight-regular);
   }
-  .recents .showMore :global(.mantine-Button-inner) {
-    justify-content: flex-start;
-  }
-  .recents .showMore :global(.mantine-Button-label) {
-    font-weight: var(--sc-weight-regular);
+  .recents .showMore {
+    align-self: flex-start;
+    min-height: var(--sc-control-touch);
   }
   .recents > :global(.scSkeletonGroup) {
     padding: 12px 10px;
@@ -1022,39 +984,38 @@ html[data-show-grid='true'] .main {
     width: 60%;
   }
   .navFooter {
-    gap: 0;
-    min-height: calc(64px + env(safe-area-inset-bottom));
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)) 6px;
-    border: 0;
+    justify-content: space-between;
+    gap: var(--sc-space-2);
+    padding: var(--sc-space-2) var(--sc-space-3)
+      calc(var(--sc-space-2) + env(safe-area-inset-bottom));
+    border-block-start: 1px solid var(--sc-line-soft);
   }
-  .navFooter .accountTrigger {
-    min-height: 52px;
-    padding-inline-start: 10px;
-    border-radius: var(--sc-radius-row);
+  .phoneNewChat.phoneNewChat {
+    min-height: var(--sc-control-touch);
+    flex: none;
+    gap: var(--sc-space-2);
+    padding-inline: var(--sc-space-3);
+    border-radius: var(--sc-radius-pill);
   }
-  .accountIdentity {
-    flex-direction: column;
-    gap: 0;
-    align-items: stretch;
+  .phoneUtilities {
+    display: flex;
+    align-items: center;
+    flex: none;
+    border-radius: var(--sc-radius-pill);
+    background: var(--sc-panel);
+    box-shadow: inset 0 0 0 1px var(--sc-line-soft);
   }
-  .accountIdentity > strong {
-    font-weight: var(--sc-weight-regular);
-  }
-  .accountIdentity > span {
-    font-size: var(--sc-font-size-sm);
-    text-transform: capitalize;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    white-space: nowrap;
-  }
-  .navFooter :global(.mantine-Avatar-placeholder) {
-    font-size: var(--sc-font-size-xs);
-    font-weight: var(--sc-weight-regular);
+  .phoneUtilities .accountTrigger {
+    justify-content: center;
+    flex: none;
+    width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
+    padding: 0;
   }
   .footerAction,
   .paletteClose {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--sc-control-touch);
+    min-height: var(--sc-control-touch);
   }
   .paletteSheet {
     margin-block-start: 0;
