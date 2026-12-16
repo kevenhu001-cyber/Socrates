@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -250,6 +251,7 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
 function ThreadHeader({
   setVoiceHost,
   workspaceOpen,
+  workspaceTriggerRef,
   onWorkspace,
   session,
   modeLocked,
@@ -262,6 +264,7 @@ function ThreadHeader({
   setVoiceHost: (node: HTMLDivElement | null) => void;
   session?: SessionDetail;
   workspaceOpen: boolean;
+  workspaceTriggerRef: Ref<HTMLButtonElement>;
   onWorkspace: () => void;
   modeLocked: boolean;
   findOpen: boolean;
@@ -285,6 +288,7 @@ function ThreadHeader({
     : t({ en: 'Open workspace', zh: '展开工作区' });
   const workspaceButton = (
     <IconButton
+      ref={mobile ? undefined : workspaceTriggerRef}
       className={styles.workspaceTrigger}
       aria-label={workspaceLabel}
       title={workspaceLabel}
@@ -547,6 +551,7 @@ function ConversationBody({
      a full-screen sheet. Text persists on-device; it can be handed to the
      composer as context or saved into the library as a Markdown file. */
   const [workspaceOpen, workspace] = useDisclosure(false);
+  const workspaceTrigger = useRef<HTMLButtonElement | null>(null);
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
   const [previewFile, setPreviewFile] = useState<ConversationFile | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
@@ -576,6 +581,14 @@ function ConversationBody({
       window.requestAnimationFrame(() => {
         if (target.isConnected) target.focus({ preventScroll: true });
       });
+  };
+  const closeWorkspace = () => {
+    workspace.close();
+    // The desktop dock is not a dialog; once its close button is removed,
+    // return keyboard focus to the opener. The mobile drawer owns its focus.
+    if (workspaceTrigger.current) {
+      window.requestAnimationFrame(() => workspaceTrigger.current?.focus({ preventScroll: true }));
+    }
   };
   const openWorkspace = () => {
     setPreviewFile(null);
@@ -719,7 +732,8 @@ function ConversationBody({
             <ThreadHeader
               setVoiceHost={setVoiceHost}
               workspaceOpen={workspaceOpen}
-              onWorkspace={workspaceOpen ? workspace.close : openWorkspace}
+              workspaceTriggerRef={workspaceTrigger}
+              onWorkspace={workspaceOpen ? closeWorkspace : openWorkspace}
               session={session}
               modeLocked={!home}
               findOpen={findOpen}
@@ -813,7 +827,7 @@ function ConversationBody({
           <Suspense fallback={<div className={styles.canvasTrack} />}>
             <Workbench
               key={userId}
-              close={workspace.close}
+              close={closeWorkspace}
               canvas={openCanvas}
               selected={conversation.selectedConnectors}
               toggle={conversation.toggleConnector}

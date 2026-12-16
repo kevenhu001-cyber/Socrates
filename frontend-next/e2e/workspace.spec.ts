@@ -5597,6 +5597,22 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   expect(errors).toEqual([]);
 });
 
+test('closing the desktop workbench returns keyboard focus to chat’s workspace button', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: 'Open workspace', exact: true });
+  await toggle.press('Enter');
+  const panel = page.getByRole('complementary', { name: 'Files, web and plugins' });
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Close workspace', exact: true }).press('Enter');
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('voice strip separates cancel, draft transcription and send', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 784, height: 781 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
