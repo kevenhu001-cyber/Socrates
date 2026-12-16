@@ -32,6 +32,7 @@ import { requireOwnedSession } from '../../lib/sessionOwnership.js';
 import {
   parseSessionListCursor,
   readSessionDetail,
+  readKnowledgeEvidenceMessage,
   readSessionList,
   readSessionMessagePage,
   sessionReadLimit,
@@ -89,6 +90,12 @@ router.get('/:id/messages', async (req, res, next) => {
       typeof req.query.before === 'string' && req.query.before ? req.query.before : null;
     const beforeId =
       typeof req.query.beforeId === 'string' && req.query.beforeId ? req.query.beforeId : null;
+    const evidenceId = req.query.evidenceMessageId;
+    if (evidenceId !== undefined) {
+      if (!isUuid(evidenceId) || req.query.before !== undefined || req.query.beforeId !== undefined)
+        throw new BadRequest('Invalid explanation request');
+      return res.json(await readKnowledgeEvidenceMessage(db, sessionId, userId, evidenceId));
+    }
     let cursorError = '';
     if (Boolean(before) !== Boolean(beforeId))
       cursorError = 'before and beforeId must be given together';

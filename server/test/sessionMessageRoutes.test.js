@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { appRouteFixture } from './_appRouteFixture.js';
+import { containsUniqueEvidence, sealKnowledgeEvidence } from '../src/lib/knowledgeEvidence.js';
 import {
   sessions,
   messages,
@@ -106,6 +107,52 @@ test('session detail retains message metadata without duplicating content and hi
   assert.equal('content' in detail.body.messages[0], false);
   assert.equal((await f.request(`/api/sessions/${s.id}`, { as: f.other })).status, 404);
   assert.equal((await f.request('/api/sessions/not-a-uuid')).status, 404);
+});
+
+test('Tutor explanation reads require a verified quote in the owned, saved answer', async () => {
+  const quote = 'Charge corresponds to displacement in the series analog.';
+  const hidden = 'Unpublished reasoning is not part of the visible answer.';
+  const source = await session(f.owner, { kind: 'tutor', mode: 'tutor' });
+  const origin = await session(f.owner, { kind: 'tutor', mode: 'tutor' });
+  const response = await message(source, {
+    role: 'assistant',
+    rawText: `${quote}<think>${hidden}</think>`,
+    reasoningContent: hidden,
+  });
+  const name = 'Series analogy';
+  const node = {
+    name,
+    lastEvidence: quote,
+    evidenceReference: sealKnowledgeEvidence(f.owner.id, source.id, name, quote, response.id),
+  };
+  await f.db
+    .update(sessions)
+    .set({ kbNodes: [node] })
+    .where(eq(sessions.id, source.id));
+  await f.db
+    .update(sessions)
+    .set({ kbNodes: [node] })
+    .where(eq(sessions.id, origin.id));
+
+  const url = (id = source.id) =>
+    `/api/v2/sessions/${id}/messages?evidenceMessageId=${response.id}`;
+  const preview = await f.request(url());
+  assert.equal(preview.status, 200);
+  assert.deepEqual(
+    preview.body.messages.map((row) => [row.id, row.rawText, row.reasoningContent]),
+    [[response.id, quote, null]],
+  );
+  assert.equal((await f.request(url(origin.id))).status, 404);
+  assert.equal((await f.request(url(), { as: f.other })).status, 404);
+  assert.equal((await f.request(url(), { as: null })).status, 401);
+  assert.equal((await f.request(url() + '&beforeId=' + response.id)).status, 400);
+  assert.equal(containsUniqueEvidence(quote + ' ' + quote, quote), false);
+  assert.equal(containsUniqueEvidence(response.rawText ?? '', hidden), false);
+  await f.db
+    .update(messages)
+    .set({ rawText: 'Unrelated revision' })
+    .where(eq(messages.id, response.id));
+  assert.equal((await f.request(url())).status, 404);
 });
 
 test('versioned session cursors preserve tied timestamps and microseconds', async () => {

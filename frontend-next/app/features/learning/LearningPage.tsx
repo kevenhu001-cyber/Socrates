@@ -14,7 +14,7 @@ import {
   Title,
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon,
@@ -27,7 +27,7 @@ import {
   UndoIcon,
 } from '../../ui/icons';
 import { Link, useNavigate, useParams } from 'react-router';
-import { apiLegacy } from '../../lib/api';
+import { api, apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { useAccount } from '../auth/session';
 import { useChatOptions } from '../chat/models';
@@ -60,6 +60,7 @@ type KnowledgeNode = {
   status: string;
   sessionId: string;
   sessionTitle: string | null;
+  evidenceMessageId?: string | null;
   nodeIndex: number;
   questions: number;
   verifiedCount: number;
@@ -466,7 +467,28 @@ export default function LearningPage() {
   const t = useLanguage();
   const { section } = useParams<{ section?: string }>();
   const navigate = useNavigate();
+  const [explanation, setExplanation] = useState<KnowledgeGraphNode | null>(null);
+  const explanationButton = useRef<HTMLButtonElement | null>(null);
   const account = useAccount();
+  const evidence = useQuery({
+    queryKey: [
+      'tutor-explanation',
+      account.data?.id,
+      explanation?.sessionId,
+      explanation?.evidenceMessageId,
+    ],
+    queryFn: async () => {
+      const id = encodeURIComponent(explanation!.evidenceMessageId!);
+      const session = encodeURIComponent(explanation!.sessionId!);
+      const page = await api<{ messages: { rawText?: string }[] }>(
+        `/api/v2/sessions/${session}/messages?evidenceMessageId=${id}`,
+      );
+      return page.messages[0]?.rawText ?? '';
+    },
+    enabled: Boolean(account.data && explanation),
+    retry: false,
+    gcTime: 0,
+  });
   const setMode = useChatOptions((state) => state.setMode);
   const queryClient = useQueryClient();
   const [scope, setScope] = useState<'open' | 'resolved' | 'favorite' | 'all'>('open');
@@ -1143,7 +1165,14 @@ export default function LearningPage() {
                 />
               )}
               {visibleKnowledge.length > 0 && (
-                <KnowledgeNetwork items={visibleKnowledge} onPractice={practiceKnowledgeNode} />
+                <KnowledgeNetwork
+                  items={visibleKnowledge}
+                  onPractice={practiceKnowledgeNode}
+                  onEvidence={(node, button) => {
+                    explanationButton.current = button;
+                    setExplanation(node);
+                  }}
+                />
               )}
               {visibleKnowledge.length ? (
                 <Stack gap={0}>
@@ -1183,6 +1212,36 @@ export default function LearningPage() {
             </>
           )}
         </div>
+        <Modal
+          opened={Boolean(explanation)}
+          onClose={() => setExplanation(null)}
+          title={t({ en: 'Previous explanation', zh: '原解释' })}
+          onExitTransitionEnd={() => explanationButton.current?.focus()}
+          size="lg"
+          centered
+        >
+          {evidence.isFetching ? (
+            <DirectoryRowsSkeleton
+              label={t({ en: 'Loading explanation', zh: '正在加载解释' })}
+              rows={2}
+            />
+          ) : evidence.data ? (
+            <RichText text={evidence.data} />
+          ) : explanation ? (
+            <Stack gap="sm">
+              <Text>
+                {t({ en: 'This explanation is no longer available.', zh: '这段原解释已不可用。' })}
+              </Text>
+              <Button
+                component={Link}
+                to={`/chat/${encodeURIComponent(explanation.sessionId!)}`}
+                variant="subtle"
+              >
+                {t({ en: 'Open conversation', zh: '打开对话' })}
+              </Button>
+            </Stack>
+          ) : null}
+        </Modal>
       </Stack>
     </div>
   );
@@ -1191,9 +1250,11 @@ export default function LearningPage() {
 function KnowledgeNetwork({
   items,
   onPractice,
+  onEvidence,
 }: {
   items: KnowledgeNode[];
   onPractice: (node: KnowledgeGraphNode) => void;
+  onEvidence: (node: KnowledgeGraphNode, button: HTMLButtonElement) => void;
 }) {
   const t = useLanguage();
   const groups = useMemo(() => {
@@ -1225,7 +1286,7 @@ function KnowledgeNetwork({
               <Text size="xs" c="dimmed" fw={600}>
                 {nodes[0]?.sessionTitle || t({ en: 'Tutor session', zh: '导师对话' })}
               </Text>
-              <KnowledgeGraph nodes={nodes} onPractice={onPractice} />
+              <KnowledgeGraph nodes={nodes} onPractice={onPractice} onEvidence={onEvidence} />
             </Stack>
           );
         })}

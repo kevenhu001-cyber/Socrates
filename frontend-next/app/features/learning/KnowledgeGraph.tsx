@@ -15,6 +15,8 @@ import styles from './knowledgeGraph.module.css';
 const MAP_HEIGHT = 292;
 
 export type KnowledgeGraphNode = {
+  sessionId?: string;
+  evidenceMessageId?: string | null;
   nodeName: string | null;
   status: string;
   questions: number;
@@ -41,9 +43,11 @@ function statusClass(status: string): string {
 export function KnowledgeGraph({
   nodes,
   onPractice,
+  onEvidence,
 }: {
   nodes: KnowledgeGraphNode[];
   onPractice: (node: KnowledgeGraphNode) => void;
+  onEvidence: (node: KnowledgeGraphNode, button: HTMLButtonElement) => void;
 }) {
   const t = useLanguage();
   const stageRef = useRef<HTMLDivElement>(null);
@@ -285,6 +289,16 @@ export function KnowledgeGraph({
                 </div>
               ))}
             </Stack>
+          )}
+          {selectedNode.evidenceMessageId && selectedNode.sessionId && (
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              aria-haspopup="dialog"
+              onClick={(event) => onEvidence(selectedNode, event.currentTarget)}
+            >
+              {t({ en: 'View this explanation', zh: '查看这次解释' })}
+            </Button>
           )}
           <Button size="compact-sm" variant="light" onClick={() => onPractice(selectedNode)}>
             {t({ en: 'Practice this concept', zh: '练习这个知识点' })}

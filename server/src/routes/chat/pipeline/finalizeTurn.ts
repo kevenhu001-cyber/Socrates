@@ -13,6 +13,8 @@ import { estimateTokens, recordUsage, resolveUsage } from '../../../services/cor
 import { sanitizePlainText, sanitizeStoredHtml } from '../../../lib/sanitize.js';
 import { indexMessageChunks } from '../../../services/embeddings/chunkIndex.js';
 import { ApiError } from '../../../lib/errors.js';
+import { containsUniqueEvidence, sealKnowledgeEvidence } from '../../../lib/knowledgeEvidence.js';
+import { TOOL_NAMES } from '../../../services/tools/toolNames.js';
 import { watchdogError, watchdogExpiryFromReason } from '../../../lib/turnWatchdog.js';
 import { completedActivitySummary } from '../../../services/turnSummary.js';
 import type { SseEmitter } from './sseEmitter.js';
@@ -61,6 +63,7 @@ interface PersistTurnMessageInput {
   turnRuntime: TurnRuntime | null | undefined;
   executedToolCalls: ExecutedToolCall[];
   summary: string | null;
+  completed?: boolean;
 }
 
 /**
@@ -124,6 +127,23 @@ async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> 
     })
     .returning({ id: messages.id });
 
+  if (args.completed && inserted?.id && safeRaw && req.userId) {
+    // Supplement the saved message; a missing provenance chip must not fail
+    // an otherwise complete answer. Only a tool that actually ran can bind.
+    await bindKnowledgeEvidence(
+      req.userId,
+      sessionId,
+      inserted.id,
+      safeRaw,
+      args.executedToolCalls,
+    ).catch((error) =>
+      console.warn(
+        '[chat/stream] Tutor evidence binding failed:',
+        error instanceof Error ? error.name : 'Error',
+      ),
+    );
+  }
+
   if (inserted?.id && safeRaw) {
     void indexMessageChunks(inserted.id, sessionId, safeRaw).catch((idxErr) =>
       console.warn('[chat/stream] chunk index failed:', (idxErr as Error).message),
@@ -139,6 +159,66 @@ async function persistTurnMessage(args: PersistTurnMessageInput): Promise<void> 
       streamingReasoning: null,
     })
     .where(and(eq(sessions.id, sessionId), eq(sessions.userId, req.userId!)));
+}
+
+async function bindKnowledgeEvidence(
+  owner: string,
+  sessionId: string,
+  messageId: string,
+  text: string,
+  calls: ExecutedToolCall[],
+) {
+  const candidates = new Map<string, string>();
+  for (const call of calls) {
+    if (call.name !== TOOL_NAMES.updateKnowledgeMap || call.status !== 'completed' || call.isError)
+      continue;
+    const nodes = (call.input as { nodes?: unknown })?.nodes;
+    if (!Array.isArray(nodes)) continue;
+    for (const value of nodes) {
+      const { name, evidence } = (value || {}) as { name?: unknown; evidence?: unknown };
+      if (typeof name === 'string' && typeof evidence === 'string') {
+        candidates.set(
+          name
+            .trim()
+            .replace(/\u0000/g, '')
+            .toLocaleLowerCase(),
+          evidence.replace(/\u0000/g, '').trim(),
+        );
+      }
+    }
+  }
+  for (const [name, quote] of candidates) {
+    if (!containsUniqueEvidence(text, quote)) candidates.delete(name);
+  }
+  if (!candidates.size) return;
+
+  const where = and(eq(sessions.id, sessionId), eq(sessions.userId, owner));
+  await getDb().transaction(async (tx) => {
+    const [session] = await tx
+      .select({ nodes: sessions.kbNodes })
+      .from(sessions)
+      .where(where)
+      .for('update')
+      .limit(1);
+    if (!Array.isArray(session?.nodes)) return;
+    let changed = false;
+    const nodes = session.nodes.map((value) => {
+      if (!value || typeof value !== 'object') return value;
+      const { name, lastEvidence } = value as Record<string, unknown>;
+      if (
+        typeof name !== 'string' ||
+        typeof lastEvidence !== 'string' ||
+        candidates.get(name.toLocaleLowerCase()) !== lastEvidence
+      )
+        return value;
+      changed = true;
+      return {
+        ...value,
+        evidenceReference: sealKnowledgeEvidence(owner, sessionId, name, lastEvidence, messageId),
+      };
+    });
+    if (changed) await tx.update(sessions).set({ kbNodes: nodes }).where(where);
+  });
 }
 
 export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
@@ -346,6 +426,7 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         turnRuntime,
         executedToolCalls,
         summary: turnSummary,
+        completed: true,
       });
     } catch (err) {
       console.error('[chat/stream] Failed to persist completed assistant message:', err);
