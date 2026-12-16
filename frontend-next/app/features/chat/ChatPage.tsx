@@ -67,6 +67,7 @@ import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
   ChatModeSwitch,
   ComposerModelControls,
+  ModelLookupNotice,
   ModelSelector,
   useChatOptions,
   useModels,
@@ -453,7 +454,7 @@ function Conversation({
   initialAutoSend?: boolean;
   conversationKey: string;
 }>) {
-  const { model, pending } = useModels();
+  const { model, pending, loadFailure } = useModels();
   const conversation = useConversation({ session, userId, model, projectId, conversationKey });
   if (session?.kind === 'exam')
     return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
@@ -468,6 +469,7 @@ function Conversation({
         initialAutoSend={initialAutoSend}
         conversation={conversation}
         noModel={!model && !pending}
+        modelLoadFailure={!model ? loadFailure : null}
       />
     </AssistantRuntimeProvider>
   );
@@ -482,6 +484,7 @@ function ConversationBody({
   initialAutoSend = false,
   conversation,
   noModel,
+  modelLoadFailure,
 }: Readonly<{
   session?: SessionDetail;
   userId: string;
@@ -491,6 +494,7 @@ function ConversationBody({
   initialAutoSend?: boolean;
   conversation: ReturnType<typeof useConversation>;
   noModel: boolean;
+  modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
 }>) {
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
@@ -786,6 +790,7 @@ function ConversationBody({
                   <ConversationComposer
                     voiceHost={voiceHost}
                     disabled={noModel}
+                    modelLoadFailure={modelLoadFailure}
                     followUp={Boolean(sessionId)}
                     conversation={conversation}
                     draftKey={draftKey}
@@ -1133,6 +1138,7 @@ function QueueBanner({
 function ConversationComposer({
   voiceHost,
   disabled,
+  modelLoadFailure,
   followUp,
   conversation,
   initialPrompt,
@@ -1145,6 +1151,7 @@ function ConversationComposer({
 }: Readonly<{
   voiceHost: HTMLDivElement | null;
   disabled: boolean;
+  modelLoadFailure: ReturnType<typeof useModels>['loadFailure'];
   followUp: boolean;
   conversation: ReturnType<typeof useConversation>;
   initialPrompt?: string;
@@ -1628,11 +1635,15 @@ function ConversationComposer({
       >
         <TemplatesManager currentUserId={userId} />
       </Modal>
-      {disabled && (
+      {modelLoadFailure ? (
+        <div className={styles.configureModel}>
+          <ModelLookupNotice action={modelLoadFailure} />
+        </div>
+      ) : disabled ? (
         <Anchor component={Link} to="/settings/models" size="sm" className={styles.configureModel}>
           {t({ en: 'Configure a model to send messages', zh: '配置模型后即可发送消息' })}
         </Anchor>
-      )}
+      ) : null}
     </div>
   );
 }

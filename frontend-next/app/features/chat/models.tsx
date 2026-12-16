@@ -1,4 +1,5 @@
 import { Avatar, Button, Popover, Switch, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
 import { ProviderMark } from '../../ui/ProviderMark';
@@ -69,15 +70,42 @@ function modelName(item: Model) {
     : name;
 }
 
+type ModelRetry = { retry: () => void; retrying: boolean };
+
+export function ModelLookupNotice({ action }: { action: ModelRetry }) {
+  const t = useLanguage();
+  return (
+    <>
+      <Text component="span" size="sm" role="status" c="dimmed">
+        {action.retrying
+          ? t({ en: 'Loading models…', zh: '正在加载模型…' })
+          : t({ en: 'Couldn’t load models.', zh: '无法加载模型。' })}
+      </Text>{' '}
+      <SdkButton
+        type="button"
+        color="secondary"
+        variant="ghost"
+        size="sm"
+        disabled={action.retrying}
+        onClick={action.retry}
+      >
+        {t({ en: 'Retry', zh: '重试' })}
+      </SdkButton>
+    </>
+  );
+}
+
 function ModelChoices({
   models,
   model,
   pending,
+  loadFailure,
   onSelect,
 }: {
   models: Model[];
   model?: Model;
   pending: boolean;
+  loadFailure: ModelRetry | null;
   onSelect: (id: string) => void;
 }) {
   const t = useLanguage();
@@ -149,7 +177,7 @@ function ModelChoices({
             </UnstyledButton>
           );
         })}
-        {!visible.length && (
+        {!visible.length && !loadFailure && (
           <Text size="sm" c="dimmed" p="xs" role="status">
             {needle
               ? t({ en: 'No matching models', zh: '没有匹配的模型' })
@@ -159,6 +187,11 @@ function ModelChoices({
           </Text>
         )}
       </div>
+      {loadFailure && (
+        <div className={styles.configureModel}>
+          <ModelLookupNotice action={loadFailure} />
+        </div>
+      )}
     </>
   );
 }
@@ -265,8 +298,19 @@ export function useModels() {
     ? [{ id: 'beagle-built-in', label: 'Beagle' }]
     : [];
   const models = [...builtIn, ...custom];
+  const loadFailure: ModelRetry | null =
+    config.isError || providers.isError
+      ? {
+          retrying: config.isFetching || providers.isFetching,
+          retry: () => {
+            if (config.isError) void config.refetch();
+            if (providers.isError) void providers.refetch();
+          },
+        }
+      : null;
   return {
     models,
+    loadFailure,
     model:
       models.find((item) => item.id === selected) ??
       custom.find((item) => item.isActive) ??
@@ -340,7 +384,7 @@ function ModelPicker({
   compact?: boolean;
 }) {
   const t = useLanguage();
-  const { model, models, pending } = useModels();
+  const { model, models, pending, loadFailure } = useModels();
   const select = useChatOptions((state) => state.setModel);
   const reasoning = useChatOptions((state) => state.reasoning);
   const setReasoning = useChatOptions((state) => state.setReasoning);
@@ -515,6 +559,7 @@ function ModelPicker({
               models={models}
               model={model}
               pending={pending}
+              loadFailure={loadFailure}
               onSelect={(id) => {
                 select(id);
                 closeToTrigger();
