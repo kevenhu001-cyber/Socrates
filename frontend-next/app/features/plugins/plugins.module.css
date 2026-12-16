@@ -308,7 +308,7 @@
   }
   .page [role='radiogroup'] {
     --segmented-control-background: transparent;
-    --segmented-control-thumb-background: var(--sc-group);
+    --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-group));
     --segmented-control-thumb-shadow: none;
     --segmented-control-option-gutter: 16px;
     --segmented-control-gutter: 0px;
