@@ -2556,7 +2556,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  /* The single-level composer keeps a disabled send affordance on an empty
+     draft instead of hiding it behind a voice shortcut. */
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
   for (const control of [tools, voice]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
