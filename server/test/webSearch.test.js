@@ -100,16 +100,59 @@ test('count above ten fetches the next TinyFish page and merges unique results',
   assert.equal(new Set(results.map((r) => r.url)).size, 12);
 });
 
-test('a failed optional second page does not discard first-page evidence', async (t) => {
+test('either transiently failed page can preserve the other page’s evidence', async (t) => {
   process.env.TINYFISH_API_KEY = 'tinyfish-test-key';
+  const pages = [];
   t.mock.method(globalThis, 'fetch', async (input) => {
-    const page = Number(new URL(String(input)).searchParams.get('page'));
-    if (page === 1) return json(JSON.stringify({ code: 'INTERNAL' }), 500);
-    return json(payload(10, 0));
+    const params = new URL(String(input)).searchParams;
+    const page = Number(params.get('page'));
+    const missing = Number(params.get('query').slice(-1));
+    pages.push(page);
+    return page === missing ? json('{}', 503) : json(payload(10, page));
   });
 
-  const results = await webSearch('partial pagination', 12, { userId: 'user-a' });
-  assert.equal(results.length, 10);
+  for (const missing of [0, 1]) {
+    const query = 'partial pagination ' + missing;
+    const opts = { userId: 'user-a' };
+    const results = await webSearch(query, 12, opts);
+    assert.deepEqual(
+      results.map((r) => r.url),
+      Array.from({ length: 10 }, (_, n) => item(n, 1 - missing).url),
+    );
+    assert.equal(results.diagnostics[0].status, 'partial');
+    assert.strictEqual(await webSearch(query, 12, opts), results);
+  }
+  assert.deepEqual(pages, [0, 1, 0, 1], 'a partial response is cached without extra calls');
+});
+
+test('unavailable search is not a successful empty or partial result', async (t) => {
+  process.env.TINYFISH_API_KEY = 'tinyfish-test-key';
+  const cases = new Map([
+    ['empty', [200, 200]],
+    ['unavailable', [200, 503]],
+    ['quota', [503, 402]],
+    ['forbidden', [200, 403]],
+  ]);
+  const pages = [];
+  t.mock.method(globalThis, 'fetch', async (input) => {
+    const params = new URL(String(input)).searchParams;
+    const page = Number(params.get('page'));
+    const query = params.get('query');
+    const status = cases.get(query)[page];
+    pages.push(page);
+    return json(status === 200 ? payload(query === 'forbidden' ? 10 : 0, page) : '{}', status);
+  });
+
+  const opts = { userId: 'user-a' };
+  assert.deepEqual(await webSearch('empty', 12, opts), []);
+  for (const [query, diagnostics, retryable, scope] of [
+    ['unavailable', 'tinyfish_upstream_503', true, 'optional_page'],
+    ['quota', 'tinyfish_quota_exceeded', false, 'provider'],
+    ['forbidden', 'tinyfish_forbidden', false, 'provider'],
+  ]) {
+    await assert.rejects(webSearch(query, 12, opts), { diagnostics, retryable, scope });
+  }
+  assert.deepEqual(pages, [0, 1, 0, 1, 0, 1, 0, 1]);
 });
 
 test('completed TinyFish searches are cached per user, query, count and locale', async (t) => {

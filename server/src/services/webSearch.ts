@@ -3,7 +3,8 @@ import { BadRequest } from '../lib/errors.js';
 import { detectLanguageCluster } from './embeddings/scoring.js';
 import * as searchResultCache from '../lib/searchResultCache.js';
 import { decodeHtmlEntities } from '../lib/sanitize.js';
-import { searchTinyfish } from './searchEngines/tinyfish.js';
+import { logger } from '../lib/logger.js';
+import { searchTinyfish, type TinyfishSearchResult } from './searchEngines/tinyfish.js';
 export { WebSearchUnavailableError } from './searchEngines/tinyfish.js';
 
 export const WEB_SEARCH_CITATION_GUIDANCE =
@@ -99,11 +100,18 @@ export const IMAGE_SEARCH_TOOL = {
 
 const MAX_RESULTS = 12;
 
+type WebSearchResults = TinyfishSearchResult[] & {
+  readonly diagnostics: readonly {
+    name: 'tinyfish';
+    status: 'ok' | 'partial';
+  }[];
+};
+
 export async function webSearch(
   query: string,
   count: string | number = 10,
   opts: { userId?: string; locale?: string; apiKeyHint?: string } = {},
-) {
+): Promise<WebSearchResults> {
   if (typeof query !== 'string' || !query.trim()) {
     throw new BadRequest('Query is required');
   }
@@ -118,18 +126,21 @@ export async function webSearch(
   const cacheInput = { userId: opts.userId, query, count: limit, locale, apiKeyHint };
   const cacheHit = searchResultCache.get(cacheInput);
   if (cacheHit) {
-    return cacheHit;
+    return cacheHit as WebSearchResults;
   }
 
   return searchResultCache.getOrCreateInFlight(searchResultCache.keyFor(cacheInput), async () => {
-    const result = await searchTinyfish(query, limit, { locale: locale || undefined });
+    const { results: result, failed } = await searchTinyfish(query, limit, {
+      locale: locale || undefined,
+    });
+    if (failed) logger.warn('tinyfish_search_partial', failed);
     Object.defineProperties(result, {
       expandedQueries: { value: [query] },
       language: { value: langCluster },
-      diagnostics: { value: [{ name: 'tinyfish', status: 'ok' }] },
+      diagnostics: { value: [{ name: 'tinyfish', status: failed ? 'partial' : 'ok' }] },
     });
     searchResultCache.set({ ...cacheInput, result });
-    return result;
+    return result as WebSearchResults;
   });
 }
 

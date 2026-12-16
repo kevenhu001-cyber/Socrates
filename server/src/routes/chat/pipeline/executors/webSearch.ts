@@ -8,9 +8,13 @@
  * use this path because repeating it may have side effects.
  */
 
-import { webSearch, WEB_SEARCH_CITATION_GUIDANCE } from '../../../../services/webSearch.js';
+import {
+  webSearch,
+  WebSearchUnavailableError,
+  WEB_SEARCH_CITATION_GUIDANCE,
+} from '../../../../services/webSearch.js';
 import type { ToolExecutor, ToolExecutionResult } from './types.js';
-import type { SearchResult, ToolResult, WebSearchError } from '../types.js';
+import type { ToolResult, WebSearchError } from '../types.js';
 
 export const executeWebSearch: ToolExecutor = async (
   args,
@@ -49,23 +53,25 @@ export const executeWebSearch: ToolExecutor = async (
   const searchCount = Number.isFinite(requestedCount)
     ? Math.min(12, Math.max(1, Math.trunc(requestedCount)))
     : 6;
-  let searchResults: SearchResult[] | null = null;
+  let searchResults: Awaited<ReturnType<typeof webSearch>> | null = null;
   let searchError: WebSearchError | null = null;
   emitter.event('tool_progress', { id: call.id, phase: 'searching', elapsedMs: 0 });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      searchResults = (await webSearch(searchQuery, searchCount, {
+      searchResults = await webSearch(searchQuery, searchCount, {
         userId: req.userId ?? undefined,
         locale:
           ((req.headers['accept-language'] || '') as string).split(',')[0].trim() || undefined,
-      })) as SearchResult[];
+      });
       searchError = null;
       break;
     } catch (err) {
       searchError = err as WebSearchError;
       /* Retry only a first-attempt error the engine marked transient.
          Falling through without `break` used to retry `retryable:false`
-         failures too — doubling the cost of hard failures. */
+         failures too — doubling the cost of hard failures. Don't repeat a
+         successful first page just because its optional page failed. */
+      if (err instanceof WebSearchUnavailableError && err.scope === 'optional_page') break;
       if (attempt === 0 && err && (err as WebSearchError).retryable !== false) continue;
       break;
     }
@@ -128,7 +134,15 @@ export const executeWebSearch: ToolExecutor = async (
     });
     const footer = `\n\n${WEB_SEARCH_CITATION_GUIDANCE}`;
     const output = blocks.join('\n\n') + footer;
-    result = { status: 'completed', output, results: searchResults, retryable: false };
+    const partial = searchResults.diagnostics[0]?.status === 'partial';
+    result = {
+      status: 'completed',
+      output: partial
+        ? output + '\n\nThis is a partial set of results; do not assume the search was exhaustive.'
+        : output,
+      results: searchResults,
+      retryable: false,
+    };
     emitter.event('tool_result', {
       id: call.id,
       ok: true,
