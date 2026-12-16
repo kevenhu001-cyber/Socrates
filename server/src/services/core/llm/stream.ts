@@ -31,7 +31,7 @@ import {
 import { isRecord, reasoningText } from './values.js';
 
 export async function streamChatCompletion(
-  opts: ChatCompletionRequestOptions,
+  opts: ChatCompletionRequestOptions & { usedToolCallIds?: Set<string> },
   onChunk: (chunk: string) => void,
   onDone: (info: {
     finishReason: string | null;
@@ -238,6 +238,16 @@ export async function streamChatCompletion(
        response. Providers that omit `index` are tracked by id instead
        (see _accumulateToolCall). */
     const toolCallAcc = new Map();
+    // Some compatible providers restart IDs on every request. Reserve one
+    // ID per slot before emitting any preview so a failed/committed surface
+    // cannot be reused by a later call in this same turn.
+    const usedToolCallIds = opts.usedToolCallIds ?? new Set<string>();
+    const claimToolCallId = (upstreamId = ''): string => {
+      let id = upstreamId.slice(0, 160);
+      while (!id || usedToolCallIds.has(id)) id = `call_${randomUUID()}`;
+      usedToolCallIds.add(id);
+      return id;
+    };
     const offeredNames = tools?.map((tool) => tool.function.name) ?? [];
     const _toolSlotById = new Map<string, number>();
     let _nextToolSlot = 0;
@@ -324,7 +334,7 @@ export async function streamChatCompletion(
          arguments is detected once and then trusted for the whole call. */
       const argStream = appendToolArgumentDelta(prev.__argStream, incomingArguments);
       const next = {
-        id: id || prev.id,
+        id: prev.id ?? (id ? claimToolCallId(id) : undefined),
         type: 'function' as const,
         function: {
           name: mergeToolNameDelta(prev.function.name, incomingName, offeredNames),
@@ -445,7 +455,7 @@ export async function streamChatCompletion(
       (finishReason === 'stop' && hasCallableTools);
     const finalizedToolCalls = Array.from(toolCallAcc.values()).map((entry) => ({
       ...entry,
-      id: entry.id || (shouldDispatchTools ? `call_${randomUUID()}` : undefined),
+      id: entry.id ?? (shouldDispatchTools ? claimToolCallId() : undefined),
     }));
 
     /* emit a final tool_call_delta so the
