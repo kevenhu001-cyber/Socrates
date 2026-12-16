@@ -82,7 +82,8 @@
   padding-block: 0 var(--sc-space-2);
 }
 .outline {
-  display: inline-flex;
+  display: flex;
+  inline-size: fit-content;
   align-items: center;
   gap: var(--sc-space-1-5);
   min-block-size: var(--sc-control-small, 32px);
@@ -100,6 +101,9 @@
   line-height: var(--sc-leading-snug);
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .outline:focus-visible {
   outline: 2px solid var(--sc-focus);

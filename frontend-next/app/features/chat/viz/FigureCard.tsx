@@ -101,7 +101,7 @@ export function FigureCard({
       data-viz-language={language}
     >
       {title && (
-        <Text className={styles.figureTitle} fw={600}>
+        <Text className={styles.figureTitle}>
           <RichText inline text={title} />
         </Text>
       )}

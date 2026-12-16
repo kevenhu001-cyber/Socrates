@@ -88,6 +88,7 @@ type Props = {
   caption?: string;
   accessibilitySummary?: string;
   showTitle?: boolean;
+  embedded?: boolean;
   chartHeight?: number;
 };
 
@@ -126,8 +127,14 @@ function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
   return {
     text: readToken('--mantine-color-text', dark ? '#f5f5f5' : '#111111'),
     muted: readToken('--mantine-color-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
-    line: dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
-    grid: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
+    line: readToken(
+      '--sc-chart-line',
+      dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
+    ),
+    grid: readToken(
+      '--sc-chart-grid',
+      dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
+    ),
     surface: readToken('--sc-panel', panelFallback(dark, themeStyle)),
     // Series follow the shared data palette in app/theme.css; the literals
     // are the same SDK steps for the first paint before styles resolve.
@@ -1114,6 +1121,7 @@ function VisualizationCard({
   caption,
   accessibilitySummary,
   showTitle,
+  embedded,
   chartHeight,
 }: Readonly<Props>) {
   const t = useLanguage();
@@ -1218,6 +1226,7 @@ function VisualizationCard({
           title={name}
           description={accessibilitySummary?.trim() || name}
           caption={captionContent}
+          showTitle={showTitle && !embedded && Boolean(spec.title)}
         />
       </Suspense>
     );

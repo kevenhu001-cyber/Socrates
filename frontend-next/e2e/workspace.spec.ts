@@ -5504,7 +5504,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   const liveAnswer = page.locator('[data-author="assistant"]').last();
   const pendingFigure = liveAnswer.locator('[role="status"][aria-busy="true"]');
   await send('{"nodes":[');
-  await expect(liveAnswer.getByRole('button', { name: 'Creating interactive view' })).toBeVisible();
+  await expect(liveAnswer.getByText('Creating interactive view', { exact: true })).toBeVisible();
   await expect(pendingFigure).toHaveCount(0);
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();

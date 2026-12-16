@@ -312,17 +312,6 @@
   .header .title {
     font-size: var(--sc-font-size-lg);
   }
-  .page :global([data-variant='soft']):has(input[type='search']) {
-    --input-soft-background-color: transparent;
-    box-shadow: inset 0 0 0 1px var(--sc-line-strong);
-  }
-  .page :global([data-variant='soft']):has(input[type='search']):focus-within {
-    box-shadow: inset 0 0 0 1px var(--sc-focus);
-  }
-  .page :global([data-variant='soft']):has(input[type='search']) svg {
-    width: 20px;
-    height: 20px;
-  }
   .page input[type='search'] {
     height: 36px;
     font-size: var(--sc-font-size-base);

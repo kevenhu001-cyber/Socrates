@@ -192,7 +192,8 @@ function chartTooltipBase(colors: VizColors, fontFamily: string): ChartOption {
     hideDelay: 80,
     transitionDuration: 0,
     textStyle: { color: colors.text, fontFamily, fontSize: 13 },
-    extraCssText: 'border-radius:8px!important;box-shadow:0 4px 16px rgba(0,0,0,.12)!important',
+    extraCssText:
+      'border-radius:var(--sc-radius-row)!important;box-shadow:var(--sc-shadow-float)!important',
   };
 }
 
@@ -388,7 +389,7 @@ function heatmapChartOption(
   const heatMin = Math.min.apply(null, heatValues);
   let heatMax = Math.max.apply(null, heatValues);
   if (heatMin === heatMax) heatMax = heatMin + 1;
-  const ramp = ['#e8efff', colors.primary];
+  const ramp = [colors.surface, colors.primary];
   const [start, end] = ramp.map(toRgba);
   const showLabels = xCategories.length * yCategories.length <= 80;
   // Check actual cell luminance: the theme's high end can be pale blue.
@@ -504,7 +505,7 @@ function radarChartOption(
       axisName: { color: colors.text, fontFamily },
       axisLine: { lineStyle: { color: colors.line } },
       splitLine: { lineStyle: { color: colors.line } },
-      splitArea: { areaStyle: { color: ['rgba(128,140,160,.025)', 'rgba(128,140,160,.07)'] } },
+      splitArea: { areaStyle: { color: ['transparent', colors.grid] } },
     },
     series: [
       {
@@ -826,8 +827,8 @@ function chartAnimationOptions(animate: boolean): ChartOption {
   return animate
     ? {
         animation: true,
-        animationDuration: 220,
-        animationDurationUpdate: 120,
+        animationDuration: 200,
+        animationDurationUpdate: 100,
         animationEasing: 'cubicOut',
         animationEasingUpdate: 'cubicOut',
         animationThreshold: 2000,

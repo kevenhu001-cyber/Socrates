@@ -2,6 +2,7 @@ import { Menu, Modal, VisuallyHidden } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../lib/language';
+import { motion } from '../../lib/theme';
 import { IconButton } from '../../ui/IconButton';
 import {
   CheckIcon,
@@ -168,7 +169,7 @@ export default function SentImageLightbox({
       closeOnEscape={!menu}
       returnFocus={false}
       zIndex="var(--sc-z-lightbox)"
-      transitionProps={{ transition: 'fade', duration: reduced ? 0 : 160 }}
+      transitionProps={{ transition: 'fade', duration: reduced ? 0 : motion.overlay }}
     >
       <Modal.Overlay backgroundOpacity={0.9} blur={2} />
       <Modal.Content

@@ -70,7 +70,7 @@ Socrates branding, fonts, and provider marks.
 
 Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
 [December mobile web captures](../docs/ref/chatgpt-parity-mobile-web-2026-12-06.md) as separate
-baselines. Desktop has a 260px sidebar and 52px collapsed rail, a centered greeting and a compact
+baselines. Desktop uses a fluid 248–304px sidebar (288px at 1440) and a 52px collapsed rail, a centered greeting and a compact
 composer that opens a second row for explicit line breaks and active context. The same editor
 docks under the transcript after the first message without remounting during generation. Mobile
 starts as a collapsed 48px single row that expands over the section dock while editing, 5% composer gutters,
@@ -101,7 +101,9 @@ and 44px on mobile or coarse pointers, independent of the glyph. Keep provider a
 brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
 scale on both axes and scope SVG references such as arrow markers to the figure.
 
-Search fields in Library, Projects, Plugins, Learning and Scheduled tasks share `DirectorySearch`.
+Search fields in Library, Projects, Plugins, Learning and Scheduled tasks share `DirectorySearch`
+with the same soft fill on desktop and phone. The settings rail search stays a quieter 5% fill
+because it belongs to the navigation rail rather than a directory page.
 `DirectorySegments` uses the SDK's keyboard and selection behavior with 44px touch targets
 and reduced padding on narrow screens.
 Mobile settings use grouped rows with a visible disclosure indicator; the desktop rail
@@ -110,13 +112,21 @@ when coming back from a settings detail page.
 
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
+Message-level outline is a block-level navigation row, separate from the inline tool activity.
 Tool activity is a borderless muted disclosure row whose result sits flush in the column — source
 links in the same disclosure, code in one soft sheet, and output as plain mono text. In search
 rows, count unique sites when collapsed and list distinct page URLs when expanded.
-Visualizations and interactive surfaces draw directly on the transcript canvas: spacing and
-hairlines separate regions instead of nested cards or tinted washes, titles and captions stay on
-the secondary text rung, and chart axes, legends and gridlines sit one step quieter than the data.
-Only a bounded exercise (a quiz or flashcard), a code sheet, or a selected state carries a fill.
+Every standalone figure — chart, diagram, simulation, illustration or fenced visualization —
+shares one quiet frame (`--sc-panel`, `--sc-line`, `--sc-radius-figure`, `--sc-figure-gutter`),
+with its title on the base type rung and its caption on the dimmed rung below a hairline. A
+widget panel that groups a chart with controls uses the same frame; a figure already inside a
+widget drops its own frame instead of nesting cards. Plain interactive results still draw on the
+canvas; apart from the figure frame, only a bounded exercise, a code sheet or a selected state
+carries its own fill.
+Chart axes and gridlines use `--sc-chart-line` / `--sc-chart-grid`; series use the shared data
+palette; tooltips use the menu radius and float shadow; and chart motion follows the 200ms/100ms
+motion tiers (disabled under reduced motion). Sandboxed HTML/plot frames inherit the resolved
+theme surface, ink, chart and link roles, including the Philosophy palette.
 Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. Controls use the fast motion token; layout and panels use the standard token. Honor reduced motion and retain
 keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the existing Noto Sans SC subset
 as the self-hosted fallback for platforms or glyphs they do not cover.

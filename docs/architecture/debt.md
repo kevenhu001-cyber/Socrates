@@ -18,17 +18,17 @@ radius 角色；这会按设计契约消除 24/26px 等局部偏离，而不是�
 |---|---:|---:|---:|
 | icon-provenance | 5 | 0 | 5 |
 | literal-color | 100 | 19 | 81 |
-| literal-font-size | 259 | 29 | 230 |
+| literal-font-size | 259 | 27 | 232 |
 | literal-font-weight | 61 | 2 | 59 |
 | literal-motion | 35 | 3 | 32 |
-| literal-radius | 142 | 36 | 106 |
-| 合计 | 602 | 89 | 513 |
+| literal-radius | 142 | 26 | 116 |
+| 合计 | 602 | 77 | 525 |
 
 复核：`cd frontend-next && npm run lint:design`。用
 `node scripts/check-design.mjs --print-baseline` 对照 `design/design-debt.baseline.json`；
 CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 
-剩余项不等于 73 个视觉缺陷：图片查看器固定深色、文档演示/封面/品牌标识的色彩，
+剩余项不等于 77 个视觉缺陷：图片查看器固定深色、文档演示/封面/品牌标识的色彩，
 媒体相关几何、自适应与 rem 圆角保留原设计。非统一圆角中仍有普通 UI 变体，
 后续应先评估组件用途与视觉效果，再合并语义角色；不得机械地将所有值移入主题。
 本轮新守卫：literal-font-size / literal-font-weight 只标记裸 px/rem 字面量与三位数字
@@ -39,8 +39,12 @@ CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 （页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-font-size-xs`
 字阶，选择手柄与色板圆点改用派生的紧凑圆角与 `--sc-radius-circle`。
 剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
-既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→29、
+既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→27、
 literal-font-weight 3→2），未为提高基线消解任何一条。
+2026-12-16 复核：`npm run lint:design` 与 `--print-baseline` 当前合计 77；本轮
+只随实际减少下调 literal-radius 29→26（`chat.module.css` 两处 14px 改用
+`--sc-radius-menu` / `--sc-radius-panel`，`workbench.module.css` 搜索框 30px
+改用 `--sc-radius-composer`），未增加例外或提高基线。
 编辑器上下文 chips（LearningModeChip、directive/connector chips）仍用 Mantine
 Button，随 chip 重设计一并迁移到 SDK 按钮。
 三个时间字面量是启动恢复的 12s 延迟及减少动态效果下的 0.01ms 非零时长，

@@ -591,7 +591,7 @@
   padding: 4px;
   background: var(--sc-desktop-menu, var(--sc-float));
   border: 1px solid var(--sc-line-soft);
-  border-radius: 14px;
+  border-radius: var(--sc-radius-menu);
   box-shadow: var(--sc-shadow-picker);
 }
 .learningMenu {
@@ -2457,7 +2457,7 @@
     background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
     color: var(--sc-text);
   }
-  .thread :is(.figureCard, .drawingFrame, .surfacePanelWidget) {
+  .thread :is(.figureCard, .surfacePanelWidget) {
     background: var(--sc-phone-card);
     border-radius: var(--sc-radius-menu);
     border-color: var(--sc-phone-edge);
@@ -2959,7 +2959,7 @@
 
 /* One quiet frame with room for the picture, its labels and its controls. */
 .figureCard {
-  --figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
+  --figure-gutter: var(--sc-figure-gutter);
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
@@ -2976,6 +2976,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--sc-font-size-base);
+  font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
 }
 .figureStage {
@@ -3176,7 +3177,7 @@
   margin-block-end: 6px;
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--sc-line);
-  border-radius: 14px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-rail);
   font-size: var(--sc-font-size-sm);
   animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
@@ -3215,6 +3216,11 @@
   margin-inline-start: auto;
   margin-bottom: var(--sc-space-1);
 }
+.surfaceReset.surfaceReset:disabled {
+  background: transparent;
+  color: var(--sc-faint);
+  opacity: 1;
+}
 .surface {
   min-width: 0;
   margin-block: var(--sc-space-1);
@@ -3244,9 +3250,10 @@
   background: transparent;
 }
 
-/* The chart shares the surrounding paragraph canvas. */
+/* One quiet frame for a widget that groups a chart and its controls; plain
+   interactive results still draw directly on the transcript canvas. */
 .surfacePanelWidget {
-  padding: clamp(var(--sc-space-3), 2.6vw, var(--sc-space-5));
+  padding: var(--sc-figure-gutter);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
@@ -3279,7 +3286,7 @@
 }
 
 .surfacePanelTitle {
-  font-size: var(--sc-font-size-body);
+  font-size: var(--sc-font-size-base);
   font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
@@ -4414,31 +4421,15 @@
   min-width: 0;
   margin-block: 1em;
 }
+.inlineResult .liveFigure,
 .inlineResult > .surface,
-.surface .liveFigure {
+.surface .liveFigure,
+.surfacePanelWidget .liveFigure {
   margin-block: 0;
 }
 .drawingFrame {
   position: relative;
-  padding: var(--sc-space-2);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-figure);
-  background: var(--sc-panel);
-  color: var(--sc-text);
-  overflow: hidden;
-}
-.surfacePanelWidget .liveFigure .drawingFrame {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-}
-.drawingCaption {
-  margin-block-start: var(--sc-space-2-5);
-  font-size: var(--sc-font-size-md);
-  line-height: var(--sc-leading-normal);
-  color: var(--sc-dimmed);
-  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .drawingExpand {
   position: absolute;
@@ -4494,10 +4485,6 @@
 /* Keep authored SVG labels near their intended size in wide transcripts. */
 .inlineResult .liveFigure .drawing {
   max-inline-size: var(--drawing-measure, 100%);
-}
-.inlineResult .drawingFrame {
-  background: transparent;
-  border-color: transparent;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .drawingFrame:has(.drawingExpand) {

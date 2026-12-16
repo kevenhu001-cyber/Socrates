@@ -132,6 +132,12 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   Gaps, padding and margins use the rem `--sc-space-*` rungs; px stays for
   hairlines and control geometry. Function-based fluid sizes (calc/clamp) are
   geometry, not ladder rungs.
+- Figures and data: `--sc-figure-gutter` is the shared padding inside figure and
+  chart-widget frames; `--sc-chart-line` and `--sc-chart-grid` are the scheme-aware
+  chart axis and grid roles (consumers: the chart palette in
+  `features/chat/viz/Visualization.tsx`, sandboxed documents in `VizCard.tsx`, and
+  figure frames in `chat.module.css`). Series remain on `--sc-data-1..6`; fixed
+  media/artwork colors are not chart roles.
 - Ink and fixed media roles added during the studio pass: `--sc-text-success`
   is the confirmed-outcome green (SDK green steps, 4.6:1 light / 7.5:1 dark)
   and `--sc-text-danger` the failure ink (SDK red steps, 6.0:1 light / 6.8:1
@@ -155,6 +161,40 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply
   relocate decorative artwork into the global theme to improve the count.
+
+### Components, activity and figures
+
+- Tool activity stays borderless and muted: one disclosure row with a 16/18px
+  role icon, title, optional target and status; running rows use the single busy
+  treatment, failures only tint the trailing status. The message-level Outline
+  is a block-level navigation row above the answer, never inline with tool rows.
+  Expanded details sit flush in the reading column; source rows show the page
+  title first and the host separately with a favicon or monogram.
+- Every standalone figure — chart, diagram, simulation, illustration or fenced
+  visualization — shares one quiet frame: `--sc-panel` fill, `--sc-line`
+  hairline, `--sc-radius-figure` (20px) radius and `--sc-figure-gutter` padding.
+  The title uses `--sc-font-size-base` + `--sc-weight-bold`; the caption uses
+  `--sc-font-size-md` + `--sc-dimmed` below a hairline. A widget panel that groups
+  a chart with controls uses the same frame; a figure already inside a widget
+  drops its own frame instead of nesting cards. Plain interactive results still
+  draw on the transcript canvas; apart from the figure frame, only a bounded
+  exercise, a code sheet or a selected state carries its own fill.
+- Panel titles share the figure title rung. A panel head places live badges
+  opposite the title; when there is no title or description, badges start at the
+  reading edge instead of floating right. Reset controls are quiet text actions;
+  the disabled state paints no filled pill.
+- Chart axes and gridlines use `--sc-chart-line` / `--sc-chart-grid`; series use
+  `--sc-data-1..6`; cartesian charts use horizontal dashed gridlines only, bars
+  cap at 44px wide with a 5px top radius, and heatmaps ramp from the panel surface
+  to the chart primary. Tooltips use `--sc-radius-row` and `--sc-shadow-float`.
+  Chart motion is 200ms on entry and 100ms on update, and is disabled under
+  reduced motion or forced colors. Sandboxed HTML/plot documents resolve the
+  active palette's surface, ink, chart, link and danger roles.
+- Directory search is soft-filled on desktop and phone; the settings rail search
+  keeps its quieter 5% fill. Compact fields and search use
+  `--sc-radius-control` (10px); only the composer uses
+  `--sc-radius-composer` (28px). The desktop sidebar is fluid
+  `clamp(248px, 20vw, 304px)` with a 52px collapsed rail.
 
 ## Product interaction contract
 

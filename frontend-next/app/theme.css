@@ -83,6 +83,7 @@
 
   --sc-content-width: 48rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
+  --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
   --sc-topbar-height: 48px;
   --sc-control-small: 32px;
@@ -312,6 +313,8 @@
 :root[data-mantine-color-scheme='light'] {
   --sc-bubble: #f3f3f3;
   --sc-chart-primary: #1874cc;
+  --sc-chart-line: rgb(0 0 0 / 12%);
+  --sc-chart-grid: rgb(0 0 0 / 5%);
   --sc-code-keyword: #8839b3;
   --sc-code-string: #176638;
   --sc-code-number: #8a4708;
@@ -366,6 +369,8 @@
 :root[data-mantine-color-scheme='dark'] {
   --sc-bubble: #303030;
   --sc-chart-primary: #60b5ff;
+  --sc-chart-line: rgb(255 255 255 / 16%);
+  --sc-chart-grid: rgb(255 255 255 / 7%);
   --sc-code-keyword: #c5a3ff;
   --sc-code-string: #82cf99;
   --sc-code-number: #f4d784;
@@ -504,6 +509,8 @@
   --sc-line: rgb(120 100 80 / 14%);
   --sc-line-soft: rgb(120 100 80 / 8%);
   --sc-line-strong: rgb(120 100 80 / 24%);
+  --sc-chart-line: rgb(120 100 80 / 18%);
+  --sc-chart-grid: rgb(120 100 80 / 7%);
   --sc-brand-fill: #a85832;
   --sc-phone-drawer: var(--sc-sidebar);
   --sc-phone-drawer-base: var(--sc-sidebar);
@@ -528,6 +535,8 @@
   --sc-line: rgb(230 215 190 / 12%);
   --sc-line-soft: rgb(230 215 190 / 8%);
   --sc-line-strong: rgb(230 215 190 / 22%);
+  --sc-chart-line: rgb(230 215 190 / 16%);
+  --sc-chart-grid: rgb(230 215 190 / 6%);
   --sc-brand-fill: #d48255;
   --sc-on-action: var(--sc-canvas);
   --sc-phone-backdrop: var(--sc-canvas);

@@ -8,6 +8,7 @@ import DOMPurify from 'dompurify';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Components } from 'react-markdown';
 import { apiResponse } from '../../lib/api';
+import { motion } from '../../lib/theme';
 import { RichText } from '../../ui/RichText';
 import { IconButton } from '../../ui/IconButton';
 import { DownloadIcon, ExpandIcon, ExternalLinkIcon, XmarkIcon } from '../../ui/icons';
@@ -557,7 +558,7 @@ function PreviewDialog({
       size="min(62rem, 90vw)"
       radius="var(--sc-radius-dialog)"
       padding={0}
-      transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : 165 }}
+      transitionProps={{ transition: 'fade-up', duration: reducedMotion ? 0 : motion.overlay }}
     >
       <Modal.Overlay backgroundOpacity={0.38} />
       <Modal.Content className={styles.dialog}>

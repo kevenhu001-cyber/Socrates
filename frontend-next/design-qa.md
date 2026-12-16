@@ -98,3 +98,33 @@ final result: passed
 1. **VQA-02 桌面侧栏宽度**：文档写 260px，最新实现为 `clamp(248px, 20vw, 304px)` 流体宽度。
 2. **VQA-18 移动搜索框**：填充（资料空间/设置）与透明描边（插件页，12-14 参考对齐）三种处理并存，需指定唯一 canonical 处理。
 3. **输入框大圆角（规范阶段 C）**：规范目标 24–28px，SDK/Mantine 输入当前均为 8–10px，属全局收敛项，需确认是否启动及节奏。
+
+## 2026-12-16 视觉基线与组件统一
+
+本轮以视觉/动效基线收敛为目标，复核了桌面 1440×900、手机 390×844、明暗主题，以及工具活动、SVG/函数/柱状/热力/雷达图和交互面板的本地示例。截图保存在本机浏览器工件目录，不提交生成图。
+
+### 待裁决项结论
+
+- **VQA-02 侧栏宽度**：保留流体 `clamp(248px, 20vw, 304px)`（1440 实测 288px）；260px 是参考测量值，不是硬约束。`frontend-next/README.md` 已改为当前口径。
+- **VQA-18 手机搜索框**：统一为 `DirectorySearch` 的 soft 填充，插件页移除透明底 + 描边的移动覆盖；设置侧栏搜索保留 5% 的 quiet rail 例外，因为它属于导航栏而不是目录页。
+- **输入框圆角（阶段 C）**：确定紧凑输入/搜索统一 `--sc-radius-control`（10px），仅 composer 使用 `--sc-radius-composer`（28px）；不再追求 legacy 24–28px 的全量输入圆角。
+
+### 本轮落地
+
+| 范围 | 调整 | 复核 |
+| --- | --- | --- |
+| 消息目录控件 | `.outline` 改为块级 `flex` + 内容宽，独立于工具行；保留 32/44px 命中与 hover/focus 反馈 | `rich-top-light-desktop.png`、`rich-top-light-mobile.png` |
+| 工具与来源 | 工具行保持无框 muted disclosure；展开详情贴齐阅读列；来源标题优先、host 独立 | `demo-expanded-light-desktop.png` |
+| 图形统一 | `LiveFigure` 复用 `FigureCard`：独立图形共享 quiet frame、标题（工具结果显示标题，嵌入面板内保持隐藏）、caption 与 `--sc-figure-gutter`；面板内自动去嵌套框 | `demo-done-light-desktop.png`、`demo-done-dark-desktop.png`、`surface1-*` |
+| 交互面板 | 无标题面板不再渲染空 head 文本列，badge 回到阅读边缘；面板标题统一为 16px/600；disabled 重置按钮改为无填充弱文本 | `surface2-light-desktop.png`、`surface2-dark-mobile.png` |
+| 图表主题 | 新增 `--sc-chart-line` / `--sc-chart-grid`（含 Philosophy 覆盖）；tooltip 用 `--sc-radius-row` / `--sc-shadow-float`；热力图从 panel surface 过渡到 primary；雷达 splitArea 使用 grid；动画 200/100ms；sandboxed `VizCard` 文档解析主题 token | `viz-light.png`、`viz-dark.png`、`viz-region2-light.png` |
+| 组件与动效 | 插件手机搜索统一 soft 填充；队列横幅、学习菜单、工作台搜索改用语义圆角；灯箱、文件预览、“更多”菜单的 JS 过渡时长对齐 motion token | `plugins-light-mobile.png`、`plugins-dark-mobile.png` |
+
+### 机器检查
+
+- `npm run typecheck`：通过。
+- `npm run lint`：通过；`lint:design` 当前剩余 77 处（literal-color 19、literal-font-size 27、literal-font-weight 2、literal-motion 3、literal-radius 26），本轮只随实际减少下调 3 处圆角基线。
+- 聚焦单测：`activityRuns`、`figureData`、`semantic`、`latex` 共 4 个文件 24 项通过。
+- 聚焦浏览器用例（Chrome，本地 dev server）：document/Mermaid figures、intelligent surfaces、geometry SVGs、science answer 共 4 项通过。`science answer` 中“Creating interactive view”断言按当前内联活动设计更新为文本行（无详情时不暴露空 disclosure 按钮）。
+- 额外观察：同一 dev audit 配置下尝试 OpenUI workspace 的 Escape 关闭用例未关闭原生 dialog（焦点/cancel 路径，未触及本轮文件），未计入通过项；建议在 CI 预览构建复核。
+- 未运行完整 e2e/Storybook：本轮未新增共享组件或 Storybook 变体；完整套件按根验证预算留给 CI。

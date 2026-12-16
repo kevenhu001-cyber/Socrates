@@ -120,7 +120,7 @@
 .search {
   background: var(--sc-composer-bg, var(--sc-panel));
   border: 1px solid transparent;
-  border-radius: 30px;
+  border-radius: var(--sc-radius-composer);
   padding: 0 16px;
   min-height: 48px;
   color: var(--sc-dimmed);

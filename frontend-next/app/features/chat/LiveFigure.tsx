@@ -7,6 +7,7 @@ import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import { RichText } from './RichText';
+import { FigureCard } from './viz/FigureCard';
 import { typesetDrawing } from './viz/typesetMath';
 import styles from './chat.module.css';
 
@@ -237,33 +238,40 @@ export default memo(function LiveFigure({
   title,
   description,
   caption,
+  showTitle = false,
   streaming = false,
 }: Readonly<{
   source: string;
   title?: string;
   description?: string;
   caption?: ReactNode;
+  showTitle?: boolean;
   streaming?: boolean;
 }>) {
   const t = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;
+  const captionNode =
+    caption && caption !== name ? (
+      typeof caption === 'string' ? (
+        <RichText text={caption} />
+      ) : (
+        caption
+      )
+    ) : undefined;
   return (
-    <section className={styles.liveFigure} aria-label={name}>
-      <div className={styles.drawingFrame}>
-        <Drawing
-          source={source}
-          title={description || name}
-          streaming={streaming}
-          onExpand={streaming ? undefined : () => setExpanded(true)}
-        />
-      </div>
-      {caption && caption !== name && (
-        <div className={styles.drawingCaption}>
-          {typeof caption === 'string' ? <RichText text={caption} /> : caption}
+    <div className={styles.liveFigure}>
+      <FigureCard title={showTitle ? name : undefined} label={name} caption={captionNode}>
+        <div className={styles.drawingFrame}>
+          <Drawing
+            source={source}
+            title={description || name}
+            streaming={streaming}
+            onExpand={streaming ? undefined : () => setExpanded(true)}
+          />
         </div>
-      )}
+      </FigureCard>
       <Modal
         opened={expanded}
         onClose={() => setExpanded(false)}
@@ -276,6 +284,6 @@ export default memo(function LiveFigure({
       >
         <DrawingViewer source={source} title={description || name} />
       </Modal>
-    </section>
+    </div>
   );
 });

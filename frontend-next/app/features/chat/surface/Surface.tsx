@@ -348,6 +348,7 @@ function VisualizationNode({
       title={title}
       payload={payload}
       showTitle={showTitle}
+      embedded
       caption={caption || undefined}
       accessibilitySummary={visualizationSummary(node, shorthand, title, caption)}
     />
@@ -879,18 +880,20 @@ function PanelNode({ node, context }: NodeProps) {
     <Box className={className}>
       {(title || description || badges.length > 0) && (
         <div className={styles.surfacePanelHead}>
-          <div className={styles.surfacePanelHeadText}>
-            {title && (
-              <Text className={styles.surfacePanelTitle}>
-                <RichText inline text={title} />
-              </Text>
-            )}
-            {description && (
-              <Text size="sm" c="dimmed">
-                <RichText inline text={description} />
-              </Text>
-            )}
-          </div>
+          {(title || description) && (
+            <div className={styles.surfacePanelHeadText}>
+              {title && (
+                <Text className={styles.surfacePanelTitle}>
+                  <RichText inline text={title} />
+                </Text>
+              )}
+              {description && (
+                <Text size="sm" c="dimmed">
+                  <RichText inline text={description} />
+                </Text>
+              )}
+            </div>
+          )}
           {badges.length > 0 && (
             <div className={styles.surfacePanelChips}>{renderChildren(badges, context)}</div>
           )}

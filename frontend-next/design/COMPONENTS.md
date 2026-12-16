@@ -18,8 +18,10 @@ real owners; it does not require reimplementing an upstream control.
 | Draft files | `ComposerAttachmentList.tsx`, `ComposerAttachmentCard.tsx` in chat |
 | Sent files and previews | `ConversationFileDock.tsx`, `SentImageLightbox.tsx`, library `FilePreviewModal.tsx` |
 | Messages and actions | `Transcript.tsx`, `Markdown.tsx` in chat |
+| Message outline | `AnswerOutline.tsx` + `.outline` in `turnActivity.module.css`; block-level navigation row, never inline with tool rows |
+| Tool activity and sources | `Transcript.tsx` (`ActivityRow`, `SourceList`), `turnActivity.module.css`, `app/ui/ai/Trace.tsx`; borderless muted disclosure rows, title-first source list |
 | Research / writing / site results | `ResearchExperience.tsx`, `WritingCard.tsx`, `SiteResult.tsx`; `Outcome.tsx` supplies shared headings and Markdown download |
-| Visualization & learning | chat `viz/`, `surface/` and `ExecutionArtifacts.tsx` |
+| Visualization & learning | chat `viz/` (`FigureCard.tsx`, `Visualization.tsx`, `options.ts`, `LiveFigure.tsx`), `VizCard.tsx`, `surface/` and `ExecutionArtifacts.tsx`; standalone figures share the `FigureCard` quiet frame and chart-widget panels suppress nested figure frames |
 | Errors, notices | Conversation surfaces: SDK Alert. Page-level sections and dialogs: the existing Mantine Alert with `role="alert"`. Transient confirmations: `app/ui/toast.tsx`. One-line outcome ink is `scTextSuccess`/`scTextDanger`, not `c="teal|red"` |
 | Brand and provider assets | `app/ui/BrandMark.tsx`, `ProviderMark.tsx`; no new standard icon source |
 

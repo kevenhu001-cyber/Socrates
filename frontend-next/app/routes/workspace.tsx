@@ -725,8 +725,8 @@ function Navigation({
         withinPortal
         transitionProps={{
           transition: 'fade',
-          duration: reduceMotion ? 0 : 120,
-          exitDuration: reduceMotion ? 0 : 90,
+          duration: reduceMotion ? 0 : motion.fast,
+          exitDuration: reduceMotion ? 0 : motion.micro,
         }}
         middlewares={{ flip: true, shift: { padding: 10 }, size: actionMenuSize }}
       >

@@ -13,6 +13,7 @@ import {
 } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
+import { useAppearance, type ThemeStyle } from '../../lib/display';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
 import { installVisualizationMath, labelMathHtml } from './viz/typesetMath';
 import { sandboxMathScript } from './viz/sandboxMath';
@@ -89,21 +90,51 @@ function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replaceAll('<', String.raw`\u003c`);
 }
 
+type VizFrameColors = {
+  bg: string;
+  fg: string;
+  muted: string;
+  line: string;
+  grid: string;
+  accent: string;
+  link: string;
+  danger: string;
+};
+
+function frameColor(name: string, fallback: string) {
+  if (typeof document === 'undefined') return fallback;
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+}
+
+function frameColors(dark: boolean, themeStyle: ThemeStyle): VizFrameColors {
+  const philosophy = themeStyle === 'philosophy';
+  return {
+    bg: frameColor(
+      '--sc-panel',
+      philosophy ? (dark ? '#201e1b' : '#fcfbf9') : dark ? '#212121' : '#ffffff',
+    ),
+    fg: frameColor('--sc-text', dark ? '#ececec' : '#0d0d0d'),
+    muted: frameColor('--sc-dimmed', dark ? '#b3b3b3' : '#5c5c5c'),
+    line: frameColor('--sc-chart-line', dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.12)'),
+    grid: frameColor('--sc-chart-grid', dark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.05)'),
+    accent: frameColor('--sc-chart-primary', dark ? '#60b5ff' : '#1874cc'),
+    link: frameColor('--sc-link', dark ? '#7cb7ff' : '#2563eb'),
+    danger: frameColor('--sc-data-5', dark ? '#fa423e' : '#e02e2a'),
+  };
+}
+
 /* The frame is its own document: `background: transparent` still paints the
    browser's white canvas, so the theme colours are baked into the document. */
-function frameTheme(dark: boolean): string {
-  /* Matches the card's panel token in each scheme so the frame fills its
-     shell edge to edge instead of showing a darker inset rectangle. */
-  const bg = dark ? '#212121' : '#ffffff';
-  const fg = dark ? '#ececec' : '#0d0d0d';
+function frameTheme(dark: boolean, colors: VizFrameColors): string {
   return (
     `<meta name="color-scheme" content="${dark ? 'dark' : 'light'}">` +
     `<style>
 *,*::before,*::after{box-sizing:border-box}
-html{background:${bg};color:${fg};color-scheme:${dark ? 'dark' : 'light'}}
-body{margin:0;padding:0;background:${bg};color:${fg};font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;line-height:1.5}
+:root{--viz-bg:${colors.bg};--viz-fg:${colors.fg};--viz-muted:${colors.muted};--viz-line:${colors.line};--viz-grid:${colors.grid};--viz-accent:${colors.accent};--viz-link:${colors.link};--viz-danger:${colors.danger}}
+html{background:${colors.bg};color:${colors.fg};color-scheme:${dark ? 'dark' : 'light'}}
+body{margin:0;padding:0;background:${colors.bg};color:${colors.fg};font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px;line-height:1.5}
 img,svg,canvas{max-width:100%}
-a{color:${dark ? '#7cb7ff' : '#2563eb'}}
+a{color:${colors.link}}
 </style>`
   );
 }
@@ -146,9 +177,12 @@ const PLOT_RUNTIME = `<script>(function(){
   function fit(){var w=cv.clientWidth||600;var h=cv.clientHeight||340;cv.width=Math.max(1,Math.floor(w*dpr));cv.height=Math.max(1,Math.floor(h*dpr));}
   fit();
   window.addEventListener('resize',function(){fit();draw();});
+  var rootStyle=getComputedStyle(document.documentElement);
+  var isDark=document.documentElement.getAttribute('data-mode')==='dark';
+  function token(name,fallback){var value=rootStyle.getPropertyValue(name).trim();return value||fallback}
   function fail(message){
     var c0=cv.getContext('2d');
-    c0.fillStyle='#a04040';c0.font=Math.floor(13*dpr)+'px sans-serif';
+    c0.fillStyle=token('--viz-danger',isDark?'#fa423e':'#e02e2a');c0.font=Math.floor(13*dpr)+'px sans-serif';
     c0.fillText(message,16*dpr,24*dpr);
   }
   function draw(){
@@ -160,10 +194,9 @@ const PLOT_RUNTIME = `<script>(function(){
     var W=right-left,H=bottom-top;
     function X(xv){return left+(xv-p.xMin)/(p.xMax-p.xMin)*W}
     function Y(yv){return bottom-(yv-yMin)/(yMax-yMin)*H}
-    var isDark=document.documentElement.getAttribute('data-mode')==='dark';
-    var axisColor=isDark?'#a1a1a1':'#68748a';
-    var gridColor=isDark?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.06)';
-    var lineColor=p.color||(isDark?'#3b82f6':'#2563eb');
+    var axisColor=token('--viz-muted',isDark?'#a1a1a1':'#68748a');
+    var gridColor=token('--viz-grid',isDark?'rgba(255,255,255,0.08)':'rgba(0,0,0,0.06)');
+    var lineColor=p.color||token('--viz-accent',isDark?'#3b82f6':'#2563eb');
     ctx.strokeStyle=gridColor;ctx.lineWidth=1;ctx.beginPath();
     if(yMin<0&&yMax>0){ctx.moveTo(left,Y(0));ctx.lineTo(right,Y(0))}
     if(p.xMin<0&&p.xMax>0){ctx.moveTo(X(0),top);ctx.lineTo(X(0),bottom)}
@@ -197,7 +230,7 @@ const PLOT_RUNTIME = `<script>(function(){
   draw();
 })();</script>`;
 
-function plotDocument(spec: string, dark: boolean): string {
+function plotDocument(spec: string, dark: boolean, colors: VizFrameColors): string {
   const parsed = parsePlotSpec(spec);
   let samples;
   try {
@@ -223,25 +256,33 @@ function plotDocument(spec: string, dark: boolean): string {
     `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">` +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    `${frameTheme(dark)}<script>window.__plot=${payload};</script></head><body>` +
+    `${frameTheme(dark, colors)}<script>window.__plot=${payload};</script></head><body>` +
     '<canvas id="cv" style="display:block;width:100%;height:340px;background:transparent"></canvas>' +
     `${PLOT_RUNTIME}${FRAME_MENU}</body></html>`
   );
 }
 
 /** All document labels share the math bridge, including embedded SVG. */
-function markupDocument(source: string, dark: boolean): string {
+function markupDocument(source: string, dark: boolean, colors: VizFrameColors): string {
   return (
     `<!DOCTYPE html><html data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'">` +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    `${frameTheme(dark)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>` +
+    `${frameTheme(dark, colors)}<style>body{padding:10px}.viz-host{min-height:120px}</style></head>` +
     `<body><div class="viz-host">${source}</div>${FRAME_RUNTIME}${FRAME_MENU}${sandboxMathScript()}</body></html>`
   );
 }
 
-export function vizDocument(language: string, source: string, dark: boolean): string {
-  return language === 'plot' ? plotDocument(source, dark) : markupDocument(source, dark);
+export function vizDocument(
+  language: string,
+  source: string,
+  dark: boolean,
+  themeStyle: ThemeStyle = 'socrates',
+): string {
+  const colors = frameColors(dark, themeStyle);
+  return language === 'plot'
+    ? plotDocument(source, dark, colors)
+    : markupDocument(source, dark, colors);
 }
 
 export const VIZ_LANGUAGES = ['plot', 'html', 'viz', 'mermaid'] as const;
@@ -405,6 +446,7 @@ export default function VizCard({
 }: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
+  const { themeStyle } = useAppearance();
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -412,8 +454,8 @@ export default function VizCard({
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
   const doc = useMemo(
-    () => (diagram ? '' : vizDocument(language, source, dark)),
-    [dark, diagram, language, source],
+    () => (diagram ? '' : vizDocument(language, source, dark, themeStyle)),
+    [dark, diagram, language, source, themeStyle],
   );
   const title = t(LABELS[language] ?? LABELS.viz);
   const previewLabel = t({ en: 'Preview', zh: '预览' });
