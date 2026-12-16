@@ -19,6 +19,7 @@ export class WebSearchUnavailableError extends Error {
   constructor(
     public diagnostics: string,
     public retryable = true,
+    readonly scope?: 'provider' | 'optional_page',
   ) {
     super('web_search_unavailable');
     this.name = 'WebSearchUnavailableError';
@@ -86,12 +87,15 @@ function throwForStatus(status: number, body: string): never {
   const suffix = upstream ? ':' + upstream : '';
   if (status === 400)
     throw new WebSearchUnavailableError('tinyfish_invalid_request' + suffix, false);
-  if (status === 401) throw new WebSearchUnavailableError('tinyfish_unauthorized' + suffix, false);
+  if (status === 401)
+    throw new WebSearchUnavailableError('tinyfish_unauthorized' + suffix, false, 'provider');
   if (status === 402)
-    throw new WebSearchUnavailableError('tinyfish_quota_exceeded' + suffix, false);
-  if (status === 403) throw new WebSearchUnavailableError('tinyfish_forbidden' + suffix, false);
+    throw new WebSearchUnavailableError('tinyfish_quota_exceeded' + suffix, false, 'provider');
+  if (status === 403)
+    throw new WebSearchUnavailableError('tinyfish_forbidden' + suffix, false, 'provider');
   if (status === 404) throw new WebSearchUnavailableError('tinyfish_unavailable' + suffix, false);
-  if (status === 429) throw new WebSearchUnavailableError('tinyfish_rate_limited' + suffix, false);
+  if (status === 429)
+    throw new WebSearchUnavailableError('tinyfish_rate_limited' + suffix, false, 'provider');
   throw new WebSearchUnavailableError('tinyfish_upstream_' + status + suffix, status >= 500);
 }
 
@@ -125,7 +129,6 @@ function parseResults(payload: unknown, query: string): TinyfishSearchResult[] {
 
 async function fetchTinyfishPage(
   query: string,
-  limit: number,
   page: number,
   locale: string | undefined,
   apiKey: string,
@@ -159,7 +162,7 @@ async function fetchTinyfishPage(
     } catch {
       throw new WebSearchUnavailableError('tinyfish_invalid_response', false);
     }
-    return parseResults(payload, query).slice(0, limit);
+    return parseResults(payload, query);
   } catch (error) {
     if (error instanceof WebSearchUnavailableError) throw error;
     if ((error as Error).name === 'AbortError')
@@ -174,17 +177,29 @@ export async function searchTinyfish(
   query: string,
   limit: number,
   opts: { locale?: string } = {},
-): Promise<TinyfishSearchResult[]> {
+) {
   const apiKey = process.env.TINYFISH_API_KEY?.trim();
   if (!apiKey) throw new WebSearchUnavailableError('missing_tinyfish_api_key', false);
 
-  const requests = [fetchTinyfishPage(query, limit, 0, opts.locale, apiKey)];
+  const requests = [fetchTinyfishPage(query, 0, opts.locale, apiKey)];
   if (limit > RESULTS_PER_PAGE)
-    requests.push(fetchTinyfishPage(query, limit - RESULTS_PER_PAGE, 1, opts.locale, apiKey));
+    requests.push(fetchTinyfishPage(query, 1, opts.locale, apiKey));
   const pages = await Promise.allSettled(requests);
-  const [first] = pages;
-  if (first.status === 'rejected') throw first.reason;
+  // Account-wide failures must not be hidden behind a healthy page.
+  for (const page of pages) {
+    if (
+      page.status === 'rejected' &&
+      page.reason instanceof WebSearchUnavailableError &&
+      page.reason.scope === 'provider'
+    ) {
+      throw page.reason;
+    }
+  }
+  const failedPage = pages.findIndex((page) => page.status === 'rejected');
+  const failure = pages[failedPage];
 
+  // Limit only after cross-page deduplication: a repeated URL must not hide
+  // a later distinct result from a page we already requested.
   const merged: TinyfishSearchResult[] = [];
   const seen = new Set<string>();
   for (const page of pages) {
@@ -193,8 +208,24 @@ export async function searchTinyfish(
       if (seen.has(result.url)) continue;
       seen.add(result.url);
       merged.push(result);
-      if (merged.length >= limit) return merged;
     }
   }
-  return merged;
+
+  // A failed page with no usable evidence differs from a successful empty search.
+  if (failure?.status === 'rejected') {
+    if (!(failure.reason instanceof WebSearchUnavailableError)) throw failure.reason;
+    if (!merged.length) {
+      if (failedPage === 0) throw failure.reason;
+      throw new WebSearchUnavailableError(
+        failure.reason.diagnostics,
+        failure.reason.retryable,
+        'optional_page',
+      );
+    }
+    return {
+      results: merged.slice(0, limit),
+      failed: { page: failedPage, reason: failure.reason.diagnostics.split(':', 1)[0] },
+    };
+  }
+  return { results: merged.slice(0, limit), failed: null };
 }
