@@ -2169,7 +2169,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
   await moreAction.click();
-  const replyMenu = page.getByRole('menu');
+  const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
   await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS(
     'min-block-size',
@@ -2197,8 +2197,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     .not.toBe('0px');
   const options = page.getByRole('button', { name: 'Conversation options' });
   await options.click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  const conversationMenu = page.getByRole('menu', { name: 'Conversation options' });
+  await expect(conversationMenu.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(conversationMenu).toBeHidden();
   const topBox = await options.boundingBox();
   const chromeBox = await chrome.boundingBox();
   expect(topBox!.y).toBeGreaterThanOrEqual(chromeBox!.y - 1);
