@@ -140,10 +140,22 @@ export function createTurnEventController(
         )
           return fail('Invalid quote occurrence');
         const start = positions[occurrence ?? 0];
-        if (start === undefined || (positions.length !== 1 && occurrence === undefined))
+        // The model recovers from a citation rejection only when the reply
+        // says which way it failed: a quote copied from the page never
+        // matches, and a repeated one needs an occurrence to pick from.
+        if (start === undefined || (positions.length !== 1 && occurrence === undefined)) {
+          if (!positions.length)
+            return fail(
+              'This quote does not appear in the answer text you have written so far. Quote a phrase from your own prose, never text copied from a page or snippet.',
+            );
+          if (occurrence === undefined)
+            return fail(
+              `This quote appears ${positions.length} times in your prose. Supply occurrence (zero-based) to choose which one.`,
+            );
           return fail(
-            'Quote must match already-written visible prose uniquely; otherwise supply occurrence',
+            `This quote appears ${positions.length} times in your prose; occurrence ${occurrence} is out of range.`,
           );
+        }
         const citations: TurnCitation[] = [...new Set<string>(input.sourceIds)].map((sourceId) => ({
           id: `citation-${sourceId}`,
           sourceId,

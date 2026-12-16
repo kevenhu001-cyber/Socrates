@@ -124,6 +124,10 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
       : `[status: failed]\n[retryable: no]\n[error_code: ${result.errorCode || 'tool_failed'}]\nDo not repeat this failed call. Continue with verified results or another safe approach, and mention only a material limitation.`;
   }
 
+  if (result.status !== 'completed' && toolName === 'cite_sources') {
+    return `[status: failed]\n[error_code: ${result.errorCode || 'invalid_tool_arguments'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n[error: ${result.errorMessage || result.error || result.status || 'Citation failed.'}]\nThe answer text is already written. Do not rewrite, repeat, paraphrase, extend, or narrate it. To recover, send one corrected cite_sources call and no prose: every quote must be copied verbatim from the answer already written in this turn, never from a source page or search snippet. If a quote repeats, supply its zero-based occurrence. If no exact answer quote supports a claim, omit that claim; if you cannot correct the call, finish without citations.`;
+  }
+
   if (result.status !== 'completed' && toolName === 'web_search') {
     return `[status: failed]\n[error_code: ${result.errorCode || 'web_search_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\nRecover silently: if retryable and live evidence is still needed, try one meaningfully revised query. Otherwise use another available source or answer from verified evidence already gathered. Never quote diagnostics; mention only a material limitation that remains after recovery.`;
   }
@@ -161,6 +165,10 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
         ? 'Wait briefly and retry this read once. If it fails again, stop and state the limitation without repeating the provider error.'
         : 'Do not blindly repeat the same call. If the error points to a missing or rejected connection, ask the user to verify it; otherwise continue without this source or use another tool.';
     return `[status: failed]\n[error_code: ${result.errorCode || 'connector_failed'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n${result.detail || result.error || ''}\n${context} ${nextStep}`;
+  }
+
+  if (result.status === 'completed' && toolName === 'cite_sources') {
+    return `${result.output || 'Annotated claims with registered source references.'}\nCitation annotation is complete. The answer text is already final and visible. Do not rewrite, repeat, extend, summarize, or narrate it; finish now without more prose.`;
   }
 
   if (result.status === 'completed') return result.output || result.stdout || '(no output)';

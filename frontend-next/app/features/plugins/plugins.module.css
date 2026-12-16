@@ -149,7 +149,13 @@
   color: var(--sc-text);
   font-size: inherit;
 }
+.detailModal,
 .detailSheet {
+  background: var(--sc-canvas);
+  color: var(--sc-text);
+}
+.detailSheet {
+  min-height: 100%;
   padding: 0.5rem max(1.25rem, var(--sc-view-gutter)) var(--sc-page-bottom);
 }
 .detail {
@@ -180,6 +186,9 @@
   font-size: var(--sc-font-size-ui);
 }
 .promptList {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -187,38 +196,56 @@
   min-height: 12rem;
   padding: clamp(1.25rem, 5vw, 2.75rem) 1rem;
   border-radius: 1.375rem;
-  /* Broad, offset light pools leave a quieter area behind the action. */
-  --prompt-tint: 62%;
-  --prompt-base: color-mix(in oklab, var(--sc-canvas) 68%, var(--prompt-cool));
-  --prompt-haze: color-mix(in oklab, var(--prompt-cool) 55%, var(--prompt-warm));
-  --prompt-button: color-mix(in srgb, var(--sc-canvas) 94%, var(--sc-text));
-  --prompt-button-hover: color-mix(in srgb, var(--sc-canvas) 89%, var(--sc-text));
-  background:
-    radial-gradient(
-      ellipse 74% 150% at var(--prompt-warm-x) var(--prompt-warm-y),
-      color-mix(in oklab, var(--prompt-warm) var(--prompt-tint), var(--sc-canvas)),
-      transparent 85%
-    ),
-    radial-gradient(
-      ellipse 78% 145% at var(--prompt-cool-x) var(--prompt-cool-y),
-      color-mix(in oklab, var(--prompt-cool) var(--prompt-tint), var(--sc-canvas)),
-      transparent 86%
-    ),
-    radial-gradient(
-      ellipse 57% 100% at 44% -16%,
-      color-mix(in oklab, var(--prompt-haze) 35%, var(--prompt-base)),
-      transparent 84%
-    ),
-    var(--prompt-base);
+  /* Saturated analogous light fields, with magenta bridging the warm/cool pair. */
+  --prompt-button: var(--sc-float);
+  --prompt-button-hover: color-mix(in srgb, var(--sc-float) 92%, var(--sc-text));
+  --prompt-button-text: var(--sc-text);
+  background: var(--prompt-cool);
   box-shadow: inset 0 0 0 1px var(--sc-line-soft);
 }
+.promptList::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  filter: saturate(1.25);
+  background:
+    radial-gradient(
+      ellipse 84% 165% at var(--prompt-warm-x) var(--prompt-warm-y) in oklch,
+      var(--prompt-warm),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 62% 130% at var(--prompt-bridge-x) var(--prompt-bridge-y) in oklch,
+      color-mix(in oklch, var(--prompt-bridge) 84%, var(--prompt-highlight)),
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 86% 155% at var(--prompt-cool-x) var(--prompt-cool-y) in oklch,
+      var(--prompt-cool),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 52% 112% at var(--prompt-highlight-x) var(--prompt-highlight-y) in oklch,
+      var(--prompt-highlight),
+      transparent 78%
+    ),
+    linear-gradient(
+      115deg in oklch,
+      var(--prompt-warm),
+      var(--prompt-bridge) 48%,
+      var(--prompt-cool)
+    );
+}
 :global(html[data-mantine-color-scheme='dark']) .promptList {
-  --prompt-tint: 90%;
-  --prompt-base: color-mix(in oklab, var(--sc-canvas) 48%, var(--prompt-cool));
-  --prompt-button: color-mix(in srgb, var(--sc-canvas) 88%, var(--sc-text));
-  --prompt-button-hover: color-mix(in srgb, var(--sc-canvas) 81%, var(--sc-text));
+  --prompt-button: var(--color-background-primary-solid);
+  --prompt-button-hover: var(--color-background-primary-solid-hover);
+  --prompt-button-text: var(--color-text-primary-solid);
 }
 .promptList .promptRow {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -226,8 +253,8 @@
   padding: 0.75rem 1.125rem;
   border-radius: 1.5rem;
   background: var(--prompt-button);
-  color: var(--sc-text);
-  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+  color: var(--prompt-button-text);
+  box-shadow: var(--sc-shadow-compact-control), inset 0 0 0 1px var(--sc-line-soft);
   font-size: var(--sc-font-size-ui);
   line-height: 1.45;
   text-align: start;

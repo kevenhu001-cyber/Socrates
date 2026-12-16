@@ -338,7 +338,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   );
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s on your mind, Student?');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
@@ -765,32 +765,19 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   await composer.fill('Write two paragraphs.');
   await composer.press('Enter');
   const message = page.locator('[data-author="assistant"]').last();
-  const reasoning = message.locator('details');
-  const reasoningBody = reasoning.locator('p');
-  await expect(reasoning).not.toHaveAttribute('open');
-  await reasoning.locator('summary').click();
-  await expect(reasoning).toHaveAttribute('open', '');
-  await expect(reasoningBody).toHaveText('First thought.');
+  /* Provider reasoning is only a presence signal. Private chain-of-thought
+     text never becomes expandable conversation content. */
+  await expect(message.locator('details')).toHaveCount(0);
+  await expect(message.getByText(/First thought/)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-reasoning')));
-  await expect(reasoningBody).toHaveText('First thought. Second thought. Third thought.');
-  /* Manual expansion and collapse are native reader state: later reasoning
-     deltas never reopen or reclose the details. */
-  await reasoning.locator('summary').click();
-  await expect(reasoning).not.toHaveAttribute('open', '');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-more-reasoning')));
-  await expect(reasoningBody).toHaveCount(0);
-  await reasoning.locator('summary').click();
-  await expect(reasoningBody).toHaveText(
-    'First thought. Second thought. Third thought. A late thought.',
-  );
-  await reasoning.locator('summary').click();
-  await expect(reasoning).not.toHaveAttribute('open', '');
+  await expect(message.locator('details')).toHaveCount(0);
+  await expect(message.getByText(/late thought/)).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-stream-answer')));
   const reply = message.locator('[data-status]').filter({ hasText: 'First paragraph.' });
   const first = reply.locator('p').first();
   await expect(first).toHaveText('First paragraph.');
   await expect(reply).toHaveAttribute('data-status', 'running');
-  await expect(reasoning).not.toHaveAttribute('open', '');
   await expect(first).not.toHaveCSS('animation-name', 'none');
   await expect.poll(() => first.evaluate((element) => element.getAnimations().length)).toBe(0);
   await first.evaluate((element) => {
@@ -897,20 +884,26 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   await editor.focus();
   await expect(editor).toBeFocused();
   await expect(editor).toHaveCSS('transition-duration', '0s');
-  const tabs = page.getByRole('navigation', { name: 'Main sections' });
-  await expect(tabs).toBeVisible();
-  const heightWithKeyboard = await tabs.evaluate((element) => {
+  const shell = page.locator('[data-phone-chat]');
+  await expect(shell).toBeVisible();
+  const keyboard = await shell.evaluate((element) => {
     const visual = window.visualViewport!;
     Object.defineProperty(visual, 'height', { configurable: true, value: 520 });
     visual.dispatchEvent(new Event('resize'));
-    const height = element.getBoundingClientRect().height;
+    const keyboardHeight = element.getBoundingClientRect().height;
+    const customHeight = element.style.getPropertyValue('--sc-chat-screen');
     Reflect.deleteProperty(visual, 'height');
     visual.dispatchEvent(new Event('resize'));
-    return height;
+    return {
+      keyboardHeight,
+      customHeight,
+      restoredHeight: element.style.getPropertyValue('--sc-chat-screen'),
+    };
   });
-  expect(heightWithKeyboard).toBe(0);
+  expect(keyboard.customHeight).toBe('520px');
+  expect(keyboard.keyboardHeight).toBeCloseTo(520, 0);
+  expect(keyboard.restoredHeight).toBe('');
   await expect(editor).toBeFocused();
-  await expect(tabs).toBeVisible();
 
   const openNav = page.getByRole('button', { name: 'Open navigation' });
   await openNav.click();
@@ -1120,7 +1113,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -1156,7 +1149,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
 
     detailGate.release();
     await expect(page.getByText('derivative measures', { exact: false }).first()).toBeVisible();
-    /* The highlight and the pill live on the link itself, not the row. */
+    /* The highlight and the rounded row live on the link itself, not its wrapper. */
     await expect(richLink).toHaveAttribute('aria-current', 'page');
     const linkStyle = await richLink.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -1167,7 +1160,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
         rowBackground: row.backgroundColor,
       };
     });
-    expect(linkStyle.radius).toBe('999px');
+    expect(linkStyle.radius).toBe('10px');
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -1322,6 +1315,66 @@ test('empty mobile composer uses one line and shrinks after clearing', async ({ 
   await expect.poll(height).toBeGreaterThan(empty);
   await input.fill('');
   await expect.poll(height).toBe(empty);
+});
+
+test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  const image = `data:image/svg+xml,${encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#456"/></svg>',
+  )}`;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Attachment layout',
+        messages: [
+          {
+            id: 'with-image',
+            role: 'user',
+            rawText: '看看这个',
+            attachments: [
+              {
+                id: 'local-image',
+                name: 'reference.svg',
+                kind: 'image',
+                mime: 'image/svg+xml',
+                size: 128,
+                dataUrl: image,
+              },
+            ],
+          },
+          { id: 'reply', role: 'assistant', rawText: '看到了。' },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const userTurn = page.locator('[data-author="user"]').first();
+  const bubble = userTurn.locator('[data-slot="message-content"]');
+  const attachment = userTurn.locator('[data-attachment-image]').first();
+  await expect(bubble).toHaveText('看看这个');
+  await expect(attachment).toBeVisible();
+  const bubbleBox = await bubble.boundingBox();
+  const attachmentBox = await attachment.boundingBox();
+  const turnBox = await userTurn.boundingBox();
+  expect(bubbleBox!.width).toBeLessThan(attachmentBox!.width * 0.65);
+  expect(Math.abs(bubbleBox!.x + bubbleBox!.width - (turnBox!.x + turnBox!.width))).toBeLessThan(1);
+
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
+  const inputBox = await input.boundingBox();
+  const toolsBox = await tools.boundingBox();
+  expect(toolsBox!.y).toBeGreaterThan(inputBox!.y + 12);
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
+    animations: 'disabled',
+  });
+  expect(errors).toEqual([]);
 });
 
 test('image search renders saved proxy images with sources inline', async ({ page }) => {
@@ -1637,7 +1690,8 @@ test('short tool bursts keep search details and focus stable across later steps'
   await expect(summary).toBeFocused();
   await expect(assistant.locator('p').first()).toHaveText('我会先查阅资料，核实不同来源的说法。');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const toggle = assistant.getByRole('button', { name: 'Found 7 sources', exact: true });
+  await expect(assistant.getByRole('button', { name: /Search sources/ })).toBeVisible();
+  const toggle = assistant.getByRole('button', { name: 'View activity', exact: true });
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -1742,9 +1796,21 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(
     answer.getByText('建议先稳定正文的位置，再把搜索结果收进可展开的来源列表。'),
   ).toBeVisible();
-  const activity = answer.getByRole('button', { name: 'Found 3 sources', exact: true });
+  const sources = answer.getByRole('button', { name: /Search sources/ });
+  const activity = answer.getByRole('button', { name: 'View activity', exact: true });
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(activity).toHaveAttribute('aria-expanded', 'false');
   await expect(answer.getByRole('button', { name: 'Read 2 pages', exact: true })).toHaveCount(0);
+  await sources.click();
+  const mdn = answer.getByRole('link', { name: 'MDN — developer.mozilla.org' });
+  await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
+  await expect(mdn.getByText('developer.mozilla.org', { exact: true })).toBeVisible();
+  await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
+  expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(answer.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
+  await sources.click();
+  await expect(mdn).toBeHidden();
+
   await activity.click();
   await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
   const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
@@ -1766,15 +1832,11 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await reads.click();
   const search = answer.getByRole('button', { name: 'Web search', exact: true });
   await search.click();
-  const mdn = answer.getByRole('link', { name: 'MDN — developer.mozilla.org' });
-  await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
-  await expect(mdn.getByText('developer.mozilla.org', { exact: true })).toBeVisible();
-  await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
-  expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await expect(answer.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
-  await expect(answer.getByRole('button', { name: /Search sources/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
+  await expect(answer.getByText('Sources', { exact: true })).toBeVisible();
+  await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
+  await expect(answer.getByRole('button', { name: /Search sources/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voice input' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -1803,7 +1865,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     }
   }
   await search.click();
-  await expect(answer.getByRole('link', { name: /MDN/ })).toBeHidden();
+  await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
   await expect(search).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('navigation', { name: 'Chat shortcuts' })).toHaveCount(0);
@@ -1818,9 +1880,10 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`/chat/${richId}`);
-  await answer.getByRole('button', { name: '找到 3 个来源', exact: true }).click();
-  await answer.getByRole('button', { name: '网页搜索', exact: true }).click();
+  await answer.getByRole('button', { name: /检索来源/ }).click();
   await expect(mdn).toBeVisible();
+  await answer.getByRole('button', { name: '查看活动记录', exact: true }).click();
+  await answer.getByRole('button', { name: '网页搜索', exact: true }).click();
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
     element.scrollTop = 0;
@@ -2048,9 +2111,12 @@ test('chat glass and settled actions stay aligned through quick changes', async 
 
   const assistant = page.locator('[data-author="assistant"]').last();
   const viewport = page.locator('[data-chat-viewport]');
-  const activities = assistant.getByRole('button', { name: 'Found 3 sources', exact: true });
+  const sources = assistant.getByRole('button', { name: /Search sources/ });
+  const activities = assistant.getByRole('button', { name: 'View activity', exact: true });
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(activities).toHaveAttribute('aria-expanded', 'false');
   await expect(assistant.getByText('Thoughts', { exact: true })).toBeHidden();
+  await sources.click();
   await activities.click();
   const searchSummary = assistant.getByRole('button', { name: 'Web search', exact: true }).first();
   await expect(searchSummary).toBeVisible();
@@ -2103,7 +2169,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
   await moreAction.click();
-  const replyMenu = page.getByRole('menu');
+  const replyMenu = page.getByRole('menu', { name: 'More actions' });
   await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
   await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS(
     'min-block-size',
@@ -2131,8 +2197,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     .not.toBe('0px');
   const options = page.getByRole('button', { name: 'Conversation options' });
   await options.click();
-  await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
+  const conversationMenu = page.getByRole('menu', { name: 'Conversation options' });
+  await expect(conversationMenu.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(conversationMenu).toBeHidden();
   const topBox = await options.boundingBox();
   const chromeBox = await chrome.boundingBox();
   expect(topBox!.y).toBeGreaterThanOrEqual(chromeBox!.y - 1);
@@ -2373,12 +2441,12 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(page.getByRole('heading', { name: '我们从哪里开始？' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '随时可以开始。' })).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
         await expect(thread).toHaveCSS(
           'background-color',
-          width === 400 ? 'rgb(13, 13, 13)' : 'rgb(18, 18, 18)',
+          'rgb(0, 0, 0)',
         );
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
@@ -2538,11 +2606,11 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
-  const dictate = page.getByRole('button', { name: 'Dictate' });
-  await expect(dictate).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
-  for (const control of [tools, dictate]) {
+  const voice = page.getByRole('button', { name: 'Voice input' });
+  await expect(voice).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dictate' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  for (const control of [tools, voice]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -2552,7 +2620,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.click();
   await expect(input).toBeFocused();
-  await expect(dictate).toBeVisible();
+  await expect(voice).toBeVisible();
   await input.fill('Hello');
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
   await input.clear();
@@ -2573,15 +2641,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu.getByText('AI clarifies only what matters, then starts')).toBeVisible();
-  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
-  await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
-  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Camera');
+  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Photos');
+  await expect(menu.getByRole('menuitem').nth(2)).toHaveText('Files');
   await expect
     .poll(async () => {
       const bounds = await menu.boundingBox();
@@ -2591,6 +2659,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     })
     .toBe(true);
   await menu.getByRole('menuitem', { name: 'More tools' }).click();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
   const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
   await expect(templateItem).toBeAttached();
   await templateItem.scrollIntoViewIfNeeded();
@@ -2645,7 +2714,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  for (const name of ['Tools and attachments', 'Dictate']) {
+  for (const name of ['Tools and attachments', 'Voice input']) {
     const bounds = await page.getByRole('button', { name }).boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -2702,7 +2771,7 @@ test('cookie consent overlays the mobile composer without moving it', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('mobile sections dock reaches the project and library directories', async ({
+test('mobile navigation reaches the project and library directories', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2725,12 +2794,19 @@ test('mobile sections dock reaches the project and library directories', async (
       },
     }),
   );
-  const dock = page.getByRole('navigation', { name: 'Main sections' });
+  const openDrawer = async () => {
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(drawer).toBeVisible();
+    return drawer;
+  };
   await page.goto('/');
-  await expect(dock).toBeVisible();
-  await dock.getByRole('link', { name: 'More' }).click();
+  const firstDrawer = await openDrawer();
+  await firstDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await expect(firstDrawer).toBeHidden();
+  const moreSections = page.getByRole('navigation', { name: 'More sections' });
+  await moreSections.getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page).toHaveURL('/projects');
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects yet')).toBeVisible();
@@ -2744,9 +2820,11 @@ test('mobile sections dock reaches the project and library directories', async (
   await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await dock.getByRole('link', { name: 'More' }).click();
+  const secondDrawer = await openDrawer();
+  await secondDrawer.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(secondDrawer).toBeHidden();
+  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
   await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible();
   const row = page.getByRole('row', { name: /Calculus notes\.pdf/ });
@@ -2760,8 +2838,10 @@ test('mobile sections dock reaches the project and library directories', async (
     path: testInfo.outputPath('mobile-library.png'),
     animations: 'disabled',
   });
-  await dock.getByRole('link', { name: 'Chat' }).click();
+  const homeDrawer = await openDrawer();
+  await homeDrawer.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL('/');
+  await expect(homeDrawer).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   /* The palette returns focus to the drawer search button. */
   const palette = page.getByRole('dialog', { name: 'Search' });
@@ -2781,7 +2861,8 @@ test('mobile sections dock reaches the project and library directories', async (
   );
   await drawerContent.getByRole('link', { name: 'More', exact: true }).click();
   await expect(page).toHaveURL('/more');
-  await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeHidden();
+  await moreSections.getByRole('link', { name: 'Library', exact: true }).click();
   await expect(page).toHaveURL('/library');
   expect(errors).toEqual([]);
 });
@@ -3399,7 +3480,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   await page.goto(`/chat/${richId}`);
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '17px');
+  await expect(page.getByText('Before the interactive widget.')).toHaveCSS('font-size', '16px');
   await expect(page.getByText('Between the two surfaces.')).toBeVisible();
   await expect(page.getByText('After the interactive widget.')).toBeVisible();
   await expect(page.getByText('The sui alias renders the same live surface.')).toBeVisible();
@@ -3702,6 +3783,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
   const program = [
@@ -3786,12 +3868,18 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(ranking.getByRole('cell').first()).toHaveText('1');
   const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
   await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  const inlineData = page.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(inlineData).toBeVisible();
+  await inlineData.click();
+  await expect(inlineData).toBeHidden();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
   await chartStage.press('Shift+F10');
   const csv = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Download CSV' }).click();
+  const inlineCsv = page.getByRole('menuitem', { name: 'Download CSV' });
+  await expect(inlineCsv).toBeVisible();
+  await inlineCsv.click();
   expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+  await expect(inlineCsv).toBeHidden();
   await chartStage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Show chart' }).click();
 
@@ -3828,10 +3916,16 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await chartStage.press('Shift+F10');
-  await workspace.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  const workspaceData = workspace.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(workspaceData).toBeVisible();
+  await workspaceData.click();
+  await expect(workspaceData).toBeHidden();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await expect(chartStage).toBeFocused();
   await chartStage.press('Shift+F10');
-  await workspace.getByRole('menuitem', { name: 'Show chart' }).click();
+  const showChart = workspace.getByRole('menuitem', { name: 'Show chart' });
+  await expect(showChart).toBeVisible();
+  await showChart.click();
   await workspace.evaluate((element) => {
     element.scrollTop = 0;
   });
@@ -4016,7 +4110,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
 
   const physicsCard = page.getByRole('region', { name: 'Projectile simulation', exact: true });
   await expect(physicsCard).toBeVisible();
-  const scene = physicsCard.getByRole('img', { name: 'Motion scene', exact: true });
+  const scene = physicsCard.getByRole('img', { name: 'Scientific scene', exact: true });
   await expect(scene).toBeVisible();
   const ball = scene.locator('circle');
   await expect(ball).toHaveCount(1);
@@ -4089,7 +4183,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
      live phase portrait and a motion scene that keeps integrating. */
   const pendulumCard = page.getByRole('region', { name: 'Pendulum simulation', exact: true });
   await expect(pendulumCard).toBeVisible();
-  await expect(pendulumCard.getByRole('img', { name: 'Motion scene', exact: true })).toBeVisible();
+  await expect(pendulumCard.getByRole('img', { name: 'Scientific scene', exact: true })).toBeVisible();
   await expect(
     pendulumCard.getByRole('img', { name: 'Phase portrait', exact: true }),
   ).toBeVisible();
@@ -4160,7 +4254,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await page.goto('/a/sim-fixture');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   const sharedPhysics = page.getByRole('region', { name: 'Projectile simulation', exact: true });
-  await expect(sharedPhysics.getByRole('img', { name: 'Motion scene', exact: true })).toBeVisible();
+  await expect(sharedPhysics.getByRole('img', { name: 'Scientific scene', exact: true })).toBeVisible();
   const sharedDemo = page.getByRole('region', { name: 'Shared parabola', exact: true });
   await expect(page.getByRole('region', { name: 'Failed simulation', exact: true })).toHaveCount(0);
   await expect(sharedDemo.getByRole('img', { name: 'Gain curve', exact: true })).toBeVisible();
@@ -4881,7 +4975,7 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
@@ -5513,7 +5607,7 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   );
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Files, web and plugins' }).click();
+  await page.getByRole('button', { name: 'Open workspace' }).click();
   const panel = page.locator('aside[aria-label="Files, web and plugins"]');
   await expect(panel.getByText('New tab', { exact: true })).toBeVisible();
   const search = panel.getByRole('searchbox', { name: 'Search files or enter URL' });
@@ -5525,7 +5619,9 @@ test('workbench previews files, offers connected apps and reads pages', async ({
   await expect(figmaTile).toBeVisible();
   await expect(githubTile).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Slack' })).toHaveCount(0);
-  await expect(figmaTile.locator('img')).toHaveAttribute('src', /figma/);
+  const figmaSource = await figmaTile.locator('img').getAttribute('src');
+  expect(figmaSource).toMatch(/^data:image\/svg\+xml,/);
+  expect(decodeURIComponent(figmaSource ?? '')).toContain('#0acf83');
   await expect(githubTile.locator('img')).toHaveAttribute('data-mono', 'true');
 
   // File search and the in-panel preview.

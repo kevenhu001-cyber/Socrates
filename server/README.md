@@ -16,6 +16,14 @@ npm run test:strict # same runner; fails if DATABASE_URL is absent
 npm start          # compiled runtime (dist/index.runtime.js)
 ```
 
+## Web search
+
+`web_search` uses TinyFish TinySearch as its only web-search provider. Set
+`TINYFISH_API_KEY` in the server environment; the API key must remain server-side
+and must not be exposed to clients. The tool returns ranked titles, snippets and
+URLs. Use `web_fetch` when a full page or exact quotation is needed. Image search
+is a separate Bing Images path and does not use TinyFish.
+
 ## Session prompt caching
 
 Session-scoped chat initializes its system context once and persists it in the
