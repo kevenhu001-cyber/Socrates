@@ -110,10 +110,12 @@ html[data-show-grid='true'] .main {
 /* A single opaque phone drawer. Only the navigation and history scroll;
    thumb actions stay visible and clear of the system home indicator. */
 .drawer.drawer {
-  --sc-phone-drawer: var(--sc-sidebar);
-  --sc-nav-text: var(--sc-text);
-  --sc-nav-active: var(--sc-active);
-  --sc-nav-active-text: var(--sc-text);
+  --sc-nav-text: var(--sc-phone-drawer-ink);
+  --sc-nav-active-text: var(--sc-nav-text);
+  --sc-sidebar-muted: var(--sc-nav-text);
+  --mantine-color-dimmed: var(--sc-nav-text);
+  --sc-nav-hover: color-mix(in srgb, var(--sc-nav-text) 7%, var(--sc-phone-drawer-base));
+  --sc-nav-active: color-mix(in srgb, var(--sc-nav-text) 14%, var(--sc-phone-drawer-base));
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
@@ -121,13 +123,11 @@ html[data-show-grid='true'] .main {
   border-start-end-radius: 0;
   border-end-start-radius: 0;
   border-end-end-radius: var(--sc-radius-dialog);
-  background: var(--sc-phone-drawer);
   box-shadow: none;
   overflow: hidden;
 }
 
 .drawerBody.drawerBody {
-  background: var(--sc-phone-drawer);
   display: flex;
   flex: 1;
   min-width: 0;
@@ -862,8 +862,8 @@ html[data-show-grid='true'] .main {
   }
 
   .navScroll {
-    padding: var(--sc-space-4) var(--sc-space-3) var(--sc-space-3);
-    gap: var(--sc-space-4);
+    padding: var(--sc-space-3) var(--sc-space-3) var(--sc-space-2);
+    gap: var(--sc-space-2);
     scrollbar-width: none;
   }
   .navScroll > * {
@@ -871,8 +871,7 @@ html[data-show-grid='true'] .main {
   }
   .phoneDirectory {
     display: grid;
-    gap: var(--sc-space-1);
-    padding-block-end: var(--sc-space-4);
+    padding-block-end: var(--sc-space-2);
     border-block-end: 1px solid var(--sc-line-soft);
   }
   .phoneHomeRow {
@@ -896,11 +895,13 @@ html[data-show-grid='true'] .main {
     height: 20px;
     color: inherit;
   }
+  .recents {
+    gap: 0;
+  }
   .drawerHeading {
     display: flex;
     align-items: center;
     min-height: var(--sc-control-touch);
-    margin-block-end: var(--sc-space-1);
   }
   .drawerHeading .sectionLabel {
     flex: 1;
@@ -965,16 +966,13 @@ html[data-show-grid='true'] .main {
   .recents .showMore {
     display: flex;
     justify-content: flex-start;
-    padding-inline: 10px;
-    border-radius: var(--sc-radius-row);
-    min-height: 36px;
-    color: var(--sc-sidebar-muted);
+    padding-inline: var(--sc-space-3);
+    border-radius: var(--sc-radius-pill);
+    min-height: var(--sc-control-touch);
+    color: var(--sc-nav-text);
     font-size: var(--sc-font-size-md);
     font-weight: var(--sc-weight-regular);
-  }
-  .recents .showMore {
     align-self: flex-start;
-    min-height: var(--sc-control-touch);
   }
   .recents > :global(.scSkeletonGroup) {
     padding: 12px 10px;
@@ -986,11 +984,15 @@ html[data-show-grid='true'] .main {
   .navFooter {
     justify-content: space-between;
     gap: var(--sc-space-2);
-    padding: var(--sc-space-2) var(--sc-space-3)
-      calc(var(--sc-space-2) + env(safe-area-inset-bottom));
+    padding: var(--sc-space-1-5) var(--sc-space-3)
+      calc(var(--sc-space-1-5) + env(safe-area-inset-bottom));
     border-block-start: 1px solid var(--sc-line-soft);
   }
   .phoneNewChat.phoneNewChat {
+    --button-background-color: var(--sc-nav-text);
+    --button-background-color-hover: color-mix(in srgb, var(--sc-nav-text) 90%, var(--sc-phone-drawer-base));
+    --button-background-color-active: color-mix(in srgb, var(--sc-nav-text) 82%, var(--sc-phone-drawer-base));
+    --button-text-color: var(--sc-phone-drawer-base);
     min-height: var(--sc-control-touch);
     flex: none;
     gap: var(--sc-space-2);
@@ -1002,8 +1004,9 @@ html[data-show-grid='true'] .main {
     align-items: center;
     flex: none;
     border-radius: var(--sc-radius-pill);
-    background: var(--sc-panel);
-    box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+    background: var(--sc-nav-hover);
+    --sc-avatar: var(--sc-nav-active);
+    --sc-avatar-text: var(--sc-nav-text);
   }
   .phoneUtilities .accountTrigger {
     justify-content: center;
@@ -1011,6 +1014,10 @@ html[data-show-grid='true'] .main {
     width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
     padding: 0;
+  }
+  .drawer .footerAction {
+    --button-text-color: var(--sc-nav-text);
+    color: var(--sc-nav-text);
   }
   .footerAction,
   .paletteClose {

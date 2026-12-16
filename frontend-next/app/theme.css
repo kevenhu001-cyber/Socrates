@@ -209,6 +209,8 @@
      the control tone; light mode overrides them brighter than the stage. */
   --sc-phone-well: var(--sc-phone-control);
   --sc-phone-drawer: var(--sc-panel);
+  --sc-phone-drawer-base: #fff;
+  --sc-phone-drawer-ink: #000;
 
   --sc-rail: var(--sc-sidebar);
   /* The rail separates by tone; its edge is a whisper of the hairline. */
@@ -350,6 +352,8 @@
   --sc-phone-control: #303030;
   --sc-phone-card: #202020;
   --sc-phone-drawer: #111;
+  --sc-phone-drawer-base: #000;
+  --sc-phone-drawer-ink: #fff;
   /* The composer fill lifts one step above the card plane, like the
      reference's #303030 field on the black stage. */
   --sc-composer-bg: var(--sc-float);
@@ -392,6 +396,8 @@
   --sc-line-strong: rgb(120 100 80 / 24%);
   --sc-brand-fill: #a85832;
   --sc-phone-drawer: var(--sc-sidebar);
+  --sc-phone-drawer-base: var(--sc-sidebar);
+  --sc-phone-drawer-ink: var(--sc-text);
 }
 
 :root[data-theme-style='philosophy'][data-mantine-color-scheme='dark'] {
@@ -417,6 +423,8 @@
   --sc-phone-backdrop: var(--sc-canvas);
   --sc-phone-control: var(--sc-soft);
   --sc-phone-drawer: var(--sc-sidebar);
+  --sc-phone-drawer-base: var(--sc-sidebar);
+  --sc-phone-drawer-ink: var(--sc-text);
 }
 
 @media (max-width: 47.999em) {

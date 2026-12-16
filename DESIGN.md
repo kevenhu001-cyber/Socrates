@@ -40,6 +40,8 @@ measurement or generic prompt into an undocumented global token.
   only filled command; group search, settings, and account as secondary actions.
 - Use one quiet pill for the current conversation, one overflow menu per row, and existing 44 px
   touch targets. Keep related chat actions in the menu rather than adding a second trailing control.
+- Use pure black ink on white and pure white ink on black in the standard theme. Show selection
+  with a single neutral fill, not a second text color. The optional Philosophy palette stays distinct.
 - Only the list scrolls. Keep the footer out of the scroll area and clear of the bottom safe area.
   Closing the drawer returns to its trigger; dismissing search returns to its drawer shortcut.
 
