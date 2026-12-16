@@ -51,7 +51,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding-inline: 0.5rem;
+  padding-inline: var(--sc-space-2);
   border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   font: inherit;
@@ -96,15 +96,15 @@
 }
 .detail {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   min-width: 0;
-  padding-block-start: 0.75rem;
+  padding-block-start: var(--sc-space-3);
   border-block-start: 1px solid var(--sc-line);
 }
 .relation {
   display: grid;
   gap: 0.2rem;
-  padding-inline-start: 0.625rem;
+  padding-inline-start: var(--sc-space-2-5);
   border-inline-start: 2px solid var(--sc-line-strong);
   overflow-wrap: anywhere;
 }

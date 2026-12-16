@@ -20,6 +20,10 @@ const literalLength = /(?:^|[\s/,])(?:\d*\.)?\d+(?:px|rem|em|%)(?=$|[\s/,)])/i;
 const bareFontSize = /^(?:\d*\.)?\d+(?:px|rem)$/i;
 const bareFontWeight = /^\d{3}$/;
 const time = /(?:^|[\s,])(?:\d*\.)?\d+(?:ms|s)\b/i;
+// Curves live in the theme's easing roles; `linear` stays legal for loop cadences.
+const easing = /cubic-bezier\(|steps\(|\bease(?:-in|-out|-in-out)?\b/i;
+// Local stacking inside a component stays 0-9; page layers use --sc-z-* roles.
+const pageLayer = /^-?\d{2,}$/;
 const legacyIconSource =
   /^(?:lucide-react(?:\/|$)|@openai\/apps-sdk-ui\/components\/Icon(?:\/|$)|@(?:heroicons|tabler)\/|react-icons(?:\/|$))/;
 const owners = new Set(['app/theme.css', 'app/sdk-ui.css']);
@@ -53,6 +57,13 @@ export function inspectCss(path, source, result = {}) {
       add(result, 'literal-radius', path, detail);
     if (/^(?:transition|animation)(?:-duration|-delay)?$/.test(prop) && time.test(withoutUrls))
       add(result, 'literal-motion', path, detail);
+    if (
+      /^(?:transition|animation)(?:-timing-function)?$/.test(prop) &&
+      easing.test(withoutUrls.replace(/var\([^)]*\)/gi, ''))
+    )
+      add(result, 'literal-easing', path, detail);
+    if (prop === 'z-index' && pageLayer.test(withoutUrls))
+      add(result, 'literal-z-index', path, detail);
     if (
       (prop === 'transition' && /(?:^|,)\s*all(?:\s|,|$)/i.test(value)) ||
       (prop === 'transition-property' && /(?:^|,)\s*all\s*(?:,|$)/i.test(value))

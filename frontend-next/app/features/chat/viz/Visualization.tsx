@@ -129,13 +129,15 @@ function chartPalette(dark: boolean, themeStyle: ThemeStyle): VizColors {
     line: dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.12)',
     grid: dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.05)',
     surface: readToken('--sc-panel', panelFallback(dark, themeStyle)),
-    primary: readToken('--sc-chart-primary', dark ? '#4baffb' : '#2c67c5'),
-    secondary: dark ? '#2dd4bf' : '#0d9488',
-    comparison: dark ? '#a78bfa' : '#7c3aed',
-    highlight: dark ? '#fbbf24' : '#f59e0b',
-    baseline: dark ? '#94a3b8' : '#64748b',
-    success: readToken('--mantine-color-teal-6', dark ? '#2dd4bf' : '#0c996e'),
-    danger: readToken('--mantine-color-red-6', dark ? '#f87171' : '#e5484d'),
+    // Series follow the shared data palette in app/theme.css; the literals
+    // are the same SDK steps for the first paint before styles resolve.
+    primary: readToken('--sc-data-1', dark ? '#60b5ff' : '#1874cc'),
+    secondary: readToken('--sc-data-2', dark ? '#04b84c' : '#00a240'),
+    comparison: readToken('--sc-data-3', dark ? '#ad7bf9' : '#8046d9'),
+    highlight: readToken('--sc-data-4', dark ? '#fb6a22' : '#e25507'),
+    baseline: readToken('--sc-data-neutral', '#8f8f8f'),
+    success: readToken('--sc-data-2', dark ? '#04b84c' : '#00a240'),
+    danger: readToken('--sc-data-5', dark ? '#fa423e' : '#e02e2a'),
   };
 }
 
@@ -466,8 +468,8 @@ function sandboxDocument(source: string, template: string, title: string, dark: 
   const csp =
     "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
   const vars = dark
-    ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#4baffb;--viz-accent-soft:rgb(75 175 251/.16)'
-    : '--viz-ink:#111111;--viz-muted:#5c5c5c;--viz-line:rgb(0 0 0/.12);--viz-accent:#2c67c5;--viz-accent-soft:rgb(44 103 197/.12)';
+    ? '--viz-ink:#f5f5f5;--viz-muted:#b8b8b8;--viz-line:rgb(255 255 255/.14);--viz-accent:#60b5ff;--viz-accent-soft:rgb(96 181 255/.16)'
+    : '--viz-ink:#111111;--viz-muted:#5c5c5c;--viz-line:rgb(0 0 0/.12);--viz-accent:#1874cc;--viz-accent-soft:rgb(24 116 204/.12)';
   const base =
     `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +

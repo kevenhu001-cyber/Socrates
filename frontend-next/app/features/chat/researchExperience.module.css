@@ -13,8 +13,8 @@
 .timeline {
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
-  padding-block: 0.5rem 1rem;
-  gap: 0.375rem;
+  padding-block: var(--sc-space-2) var(--sc-space-4);
+  gap: var(--sc-space-1-5);
 }
 .header {
   display: flex;
@@ -28,7 +28,7 @@
   flex: 1;
   min-block-size: var(--sc-control-touch);
   margin-inline: 0;
-  padding-inline: 0.625rem;
+  padding-inline: var(--sc-space-2-5);
 }
 .jobTitle {
   flex: 1;
@@ -38,20 +38,20 @@
 }
 .job .detail {
   margin-inline-start: 1.0625rem;
-  margin-block: 0 0.625rem;
+  margin-block: 0 var(--sc-space-2-5);
 }
 .body,
 .result {
-  gap: 0.625rem;
+  gap: var(--sc-space-2-5);
   overflow-wrap: anywhere;
 }
 .sources {
-  padding-inline: 0.625rem;
+  padding-inline: var(--sc-space-2-5);
 }
 .sourceLinks {
   display: grid;
-  gap: 0.375rem;
-  margin: 0.375rem 0;
+  gap: var(--sc-space-1-5);
+  margin: var(--sc-space-1-5) 0;
   padding: 0;
   list-style: none;
 }
@@ -59,14 +59,14 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.25rem 0.625rem;
+  gap: var(--sc-space-1) var(--sc-space-2-5);
   overflow-wrap: anywhere;
 }
 .sourceLinks li a {
   min-inline-size: 0;
 }
 .result {
-  padding-inline: 0.625rem;
+  padding-inline: var(--sc-space-2-5);
 }
 .result > button {
   justify-self: start;
@@ -87,22 +87,22 @@
 }
 .older .toggle {
   margin-inline-start: 0;
-  padding-inline: 0.625rem;
+  padding-inline: var(--sc-space-2-5);
 }
 .olderList {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--sc-space-1);
 }
 .report {
   min-width: 0;
 }
 .reportActions {
-  margin-block-start: 0.75rem;
+  margin-block-start: var(--sc-space-3);
 }
 .loading {
   display: grid;
-  gap: 0.625rem;
-  padding-block: 0.375rem;
+  gap: var(--sc-space-2-5);
+  padding-block: var(--sc-space-1-5);
 }
 .loading > span {
   height: 0.875rem;

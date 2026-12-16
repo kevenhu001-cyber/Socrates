@@ -14,11 +14,11 @@
   flex: none;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
-  padding-bottom: 0.375rem;
+  gap: var(--sc-space-1) var(--sc-space-2);
+  padding-bottom: var(--sc-space-1-5);
 }
 .group {
-  gap: 0.125rem;
+  gap: var(--sc-space-0-5);
 }
 .counter {
   min-inline-size: 3.25rem;
@@ -60,7 +60,7 @@
   width: max-content;
   min-width: 100%;
   box-sizing: border-box;
-  padding: 0.75rem;
+  padding: var(--sc-space-3);
 }
 .sheet canvas {
   display: block;
@@ -118,12 +118,7 @@
     inset: 0;
     background: linear-gradient(105deg, transparent 36%, var(--sc-line-soft) 50%, transparent 64%);
     transform: translateX(-105%);
-    animation: sweep var(--sc-motion-pdf-sweep) linear infinite;
+    animation: global(sc-sweep) var(--sc-motion-pdf-sweep) linear infinite;
     will-change: transform;
-  }
-  @keyframes sweep {
-    to {
-      transform: translateX(105%);
-    }
   }
 }

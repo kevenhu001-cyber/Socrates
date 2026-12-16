@@ -1,6 +1,6 @@
 .setup {
   display: grid;
-  gap: 1rem;
+  gap: var(--sc-space-4);
   width: min(100%, 44rem);
   /* The shared DirectoryHeader sits at the page's left edge; centering the
      form inside the wider page frame would indent it against that title. */
@@ -21,8 +21,8 @@
 
 .section {
   display: grid;
-  gap: 0.875rem;
-  padding-block: 1.25rem;
+  gap: var(--sc-space-3-5);
+  padding-block: var(--sc-space-5);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 
@@ -39,12 +39,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.625rem;
-  padding-block-start: 1.25rem;
+  gap: var(--sc-space-2-5);
+  padding-block-start: var(--sc-space-5);
 }
 
 .progress {
-  padding-block-start: 1rem;
+  padding-block-start: var(--sc-space-4);
 }
 
 @media (max-width: 47.999em) {

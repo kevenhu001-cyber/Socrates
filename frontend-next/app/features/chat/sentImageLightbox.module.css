@@ -5,7 +5,7 @@
   --image-control: var(--sc-control);
   display: flex;
   flex-direction: column;
-  padding-block-end: calc(0.75rem + env(safe-area-inset-bottom));
+  padding-block-end: calc(var(--sc-space-3) + env(safe-area-inset-bottom));
   overflow: hidden;
   color: var(--image-ink);
   color-scheme: dark;
@@ -22,15 +22,15 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
 }
 .toolbar {
   position: relative;
   z-index: 2;
   flex: none;
   min-block-size: calc(3.5rem + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(0.625rem, env(safe-area-inset-right)) 0
-    max(0.625rem, env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(var(--sc-space-2-5), env(safe-area-inset-right)) 0
+    max(var(--sc-space-2-5), env(safe-area-inset-left));
 }
 .actions {
   margin-inline-start: auto;
@@ -42,9 +42,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
   min-block-size: var(--image-control);
-  padding: 0.25rem 0.75rem;
+  padding: var(--sc-space-1) var(--sc-space-3);
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: var(--image-layer);
@@ -115,7 +115,7 @@ button.pill {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: 0.375rem clamp(1rem, 6.75vw, 7.5rem) 0;
+  padding: var(--sc-space-1-5) clamp(var(--sc-space-4), 6.75vw, 7.5rem) 0;
 }
 .viewport {
   width: 100%;
@@ -169,10 +169,10 @@ button.pill {
 .status {
   display: grid;
   min-height: 100%;
-  padding: 1rem;
+  padding: var(--sc-space-4);
   place-content: center;
   justify-items: center;
-  gap: 0.875rem;
+  gap: var(--sc-space-3-5);
 }
 .dialog :is(.previous, .next) {
   --image-control: var(--sc-control-touch);
@@ -190,8 +190,8 @@ button.pill {
 .counter {
   flex: none;
   align-self: center;
-  margin-block-start: 0.5rem;
-  padding: 0.2rem 0.65rem;
+  margin-block-start: var(--sc-space-2);
+  padding: var(--sc-space-1) var(--sc-space-2-5);
   border-radius: var(--sc-radius-pill);
   background: var(--image-layer);
   font-size: var(--sc-font-size-xs);
@@ -215,7 +215,7 @@ button.pill {
     --image-control: var(--sc-control-touch);
   }
   .stage {
-    padding-inline: max(0.5rem, env(safe-area-inset-left)) max(0.5rem, env(safe-area-inset-right));
+    padding-inline: max(var(--sc-space-2), env(safe-area-inset-left)) max(var(--sc-space-2), env(safe-area-inset-right));
   }
 }
 @media (forced-colors: active) {

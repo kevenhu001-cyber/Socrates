@@ -1183,7 +1183,7 @@ function ConversationComposer({
   const [chipExiting, setChipExiting] = useState(false);
   /* Adjust during render (not in an effect) so the slot never unmounts for a
      frame: the same element receives data-hidden and its collapse transition
-     can play before the 220ms unmount timer below fires. */
+     can play before the motion.base unmount timer below fires. */
   const [prevTutor, setPrevTutor] = useState(tutor);
   if (tutor !== prevTutor) {
     setPrevTutor(tutor);
@@ -1192,7 +1192,7 @@ function ConversationComposer({
   }
   useEffect(() => {
     if (!chipExiting) return undefined;
-    const id = setTimeout(() => setChipExiting(false), 220);
+    const id = setTimeout(() => setChipExiting(false), motion.base);
     return () => clearTimeout(id);
   }, [chipExiting]);
   const chipMounted = tutor || chipExiting;

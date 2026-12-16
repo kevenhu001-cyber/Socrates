@@ -4,7 +4,7 @@
 }
 .trace {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--sc-space-0-5);
 }
 .line,
 .trigger {
@@ -12,22 +12,22 @@
   align-items: center;
   min-inline-size: 0;
   max-inline-size: 100%;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   font-size: var(--sc-font-size-md);
-  line-height: 1.45;
+  line-height: var(--sc-leading-snug);
   text-align: start;
   color: var(--sc-dimmed);
 }
 .line {
-  padding-block: 0.25rem;
+  padding-block: var(--sc-space-1);
 }
 .trigger {
   min-block-size: var(--sc-control-small);
-  padding: 0.25rem 0.5rem;
-  margin-inline-start: -0.5rem;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  margin-inline-start: calc(-1 * var(--sc-space-2));
   background: transparent;
   border: 0;
-  border-radius: var(--sc-radius-pill);
+  border-radius: var(--sc-radius-panel);
   cursor: pointer;
 }
 .trigger > svg,
@@ -67,7 +67,7 @@
 .description {
   font-weight: var(--sc-weight-regular);
   color: var(--sc-dimmed);
-  margin-inline-start: 0.35rem;
+  margin-inline-start: var(--sc-space-1-5);
 }
 /* A description that trails the title reads as a count, a duration or a stage. */
 :is(.line, .trigger) > .description {
@@ -90,8 +90,8 @@
 .content {
   box-sizing: border-box;
   min-inline-size: 0;
-  margin: 0.25rem 0 0.625rem 0.375rem;
-  padding-inline-start: 0.75rem;
+  margin: var(--sc-space-1) 0 var(--sc-space-2-5) var(--sc-space-1-5);
+  padding-inline-start: var(--sc-space-3);
   border-inline-start: 1px solid var(--sc-line);
 }
 @media (pointer: coarse) {
@@ -99,7 +99,7 @@
     min-block-size: var(--sc-control-touch);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .trigger {
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),

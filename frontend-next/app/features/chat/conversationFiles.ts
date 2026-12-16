@@ -76,12 +76,12 @@ export function conversationOutputs(messages: readonly StoredMessage[]): Convers
 }
 
 const fileTypes = {
-  image: { en: 'Image', zh: '图像', color: 'var(--mantine-color-pink-6)' },
-  video: { en: 'Video', zh: '视频', color: 'var(--mantine-color-grape-6)' },
-  audio: { en: 'Audio', zh: '音频', color: 'var(--mantine-color-orange-6)' },
-  spreadsheet: { en: 'Spreadsheet', zh: '表格', color: 'var(--mantine-color-teal-6)' },
-  code: { en: 'Code', zh: '代码', color: 'var(--mantine-color-violet-6)' },
-  document: { en: 'Document', zh: '文档', color: 'var(--mantine-color-blue-6)' },
+  image: { en: 'Image', zh: '图像', color: 'var(--sc-file-image-ink)' },
+  video: { en: 'Video', zh: '视频', color: 'var(--sc-file-video-ink)' },
+  audio: { en: 'Audio', zh: '音频', color: 'var(--sc-file-audio-ink)' },
+  spreadsheet: { en: 'Spreadsheet', zh: '表格', color: 'var(--sc-file-spreadsheet-ink)' },
+  code: { en: 'Code', zh: '代码', color: 'var(--sc-file-code-ink)' },
+  document: { en: 'Document', zh: '文档', color: 'var(--sc-file-document-ink)' },
   other: { en: 'File', zh: '文件', color: 'var(--sc-dimmed)' },
 };
 
@@ -91,9 +91,9 @@ export function filePresentation(entry: LibraryEntry, t: Translate) {
   const Icon = libraryEntryIcon(entry);
   const color =
     getPreviewKind(entry) === 'pdf'
-      ? 'var(--mantine-color-red-6)'
+      ? 'var(--sc-file-pdf-ink)'
       : Icon === FilePresentationIcon
-        ? 'var(--mantine-color-orange-6)'
+        ? 'var(--sc-file-presentation-ink)'
         : type.color;
   const extension = fileExtension(entry.name);
   const label = /^[a-z0-9]{1,10}$/.test(extension) ? extension.toUpperCase() : t(type);

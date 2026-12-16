@@ -10,7 +10,7 @@
   background: var(--sc-sidebar);
 }
 .pageIntro {
-  margin-block-end: 1.5rem;
+  margin-block-end: var(--sc-space-6);
 }
 .pageIntro h1 {
   margin: 0;
@@ -27,7 +27,7 @@
 .rail {
   grid-area: rail;
   min-height: 0;
-  padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem var(--sc-page-bottom);
+  padding: max(var(--sc-space-2), env(safe-area-inset-top)) var(--sc-space-2) var(--sc-page-bottom);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -46,30 +46,30 @@
 }
 .search .clearSearch {
   border-radius: var(--sc-radius-pill);
-  margin-inline-end: -0.5rem;
+  margin-inline-end: calc(-1 * var(--sc-space-2));
 }
 .category {
-  margin-block-start: 1.25rem;
+  margin-block-start: var(--sc-space-5);
 }
 .rail[data-filtered] .category {
-  margin-block-start: 0.5rem;
+  margin-block-start: var(--sc-space-2);
 }
 .rail[data-filtered] h2 {
   display: none;
 }
 .rail[data-filtered] .tab {
-  padding-block: 0.625rem;
+  padding-block: var(--sc-space-2-5);
 }
 .tab small {
   display: block;
-  margin-block-start: 0.125rem;
+  margin-block-start: var(--sc-space-0-5);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-weight-regular);
 }
 .category h2 {
   margin: 0;
-  padding: 0 0.5rem 0.5rem;
+  padding: 0 var(--sc-space-2) var(--sc-space-2);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
   line-height: 1.5;
@@ -79,9 +79,9 @@
 .tab {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--sc-space-2-5);
   min-height: var(--sc-control);
-  padding: 0.25rem 0.625rem;
+  padding: var(--sc-space-1) var(--sc-space-2-5);
   border-radius: var(--sc-radius-row);
   color: var(--sc-text);
   font-size: var(--sc-font-size-md);
@@ -90,7 +90,7 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .returnLink {
-  margin-block-end: 0.875rem;
+  margin-block-end: var(--sc-space-3-5);
 }
 .returnLink:dir(rtl) svg {
   transform: scaleX(-1);
@@ -129,7 +129,7 @@
 }
 .noResults {
   color: var(--sc-dimmed);
-  padding: 0.5rem;
+  padding: var(--sc-space-2);
   text-align: center;
   font-size: var(--sc-font-size-md);
 }
@@ -163,7 +163,7 @@
   gap: 1.375rem;
 }
 .modelSettings .sectionHeader {
-  margin-block-end: 0.5rem;
+  margin-block-end: var(--sc-space-2);
 }
 .modelSettings .sectionIntro {
   flex-basis: 8rem;
@@ -173,8 +173,8 @@
 }
 .modelCard {
   display: grid;
-  gap: 0.625rem;
-  padding: 0.75rem 0.875rem;
+  gap: var(--sc-space-2-5);
+  padding: var(--sc-space-3) var(--sc-space-3-5);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-menu);
   background: var(--sc-group);
@@ -190,13 +190,13 @@
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .modelCard[data-preferences] > .status {
-  padding-block-end: 0.625rem;
+  padding-block-end: var(--sc-space-2-5);
 }
 .activeModel {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.375rem 0.625rem;
+  gap: var(--sc-space-1-5) var(--sc-space-2-5);
 }
 .activeModelCopy {
   flex: 1 1 8rem;
@@ -214,7 +214,7 @@
 .modelCapabilities {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
 }
 .modelCapabilities:empty {
   display: none;
@@ -222,7 +222,7 @@
 .modelFooter {
   display: flex;
   justify-content: flex-end;
-  padding-block-start: 0.375rem;
+  padding-block-start: var(--sc-space-1-5);
 }
 .preferenceOption.preferenceOption {
   min-block-size: var(--sc-control);
@@ -247,8 +247,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  margin-block-end: 0.75rem;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  margin-block-end: var(--sc-space-3);
 }
 .sectionIntro {
   flex: 1 1 12rem;
@@ -275,9 +275,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
+  gap: var(--sc-space-2) var(--sc-space-4);
   min-inline-size: 0;
-  padding-block: 0.625rem;
+  padding-block: var(--sc-space-2-5);
 }
 .preference {
   flex-wrap: wrap;
@@ -287,7 +287,7 @@
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .preferenceGroup > p {
-  margin-block-start: 0.875rem;
+  margin-block-start: var(--sc-space-3-5);
 }
 .preferenceGroup .preference ~ .preference,
 .record + .record {
@@ -303,7 +303,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.5rem;
+  gap: var(--sc-space-1) var(--sc-space-2);
   font-weight: var(--sc-weight-medium);
 }
 .preferenceTitle label {
@@ -335,7 +335,7 @@
 }
 .modelForm {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   align-items: center;
 }
 .modelForm > div {
@@ -355,14 +355,14 @@
 .nameDisplay {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
 }
 .nameEdit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
 }
 .nameEdit > [role='alert'] {
   flex-basis: 100%;
@@ -375,12 +375,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.875rem;
+  gap: var(--sc-space-2) var(--sc-space-3-5);
 }
 .bgPicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
   font-size: var(--sc-font-size-sm);
   color: var(--sc-dimmed);
   cursor: pointer;
@@ -410,7 +410,7 @@
 .status {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   align-items: center;
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
@@ -420,7 +420,7 @@
   color: var(--color-text-danger, var(--mantine-color-error));
 }
 .preferenceGroup > .status {
-  padding-block: 0.25rem 0.75rem;
+  padding-block: var(--sc-space-1) var(--sc-space-3);
 }
 .srOnly {
   position: absolute;
@@ -432,7 +432,7 @@
 }
 .readingPreview {
   margin: 0;
-  padding: 1rem 1.25rem 1.25rem;
+  padding: var(--sc-space-4) var(--sc-space-5) var(--sc-space-5);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-panel);
 }
@@ -443,9 +443,9 @@
 }
 .readingSample {
   display: grid;
-  gap: 0.875rem;
+  gap: var(--sc-space-3-5);
   inline-size: 82%;
-  margin: 1rem auto 0;
+  margin: var(--sc-space-4) auto 0;
   font-size: var(--sc-font-size-base);
   line-height: 1.6;
   text-align: start;
@@ -462,7 +462,7 @@
 .sampleQuestion {
   justify-self: end;
   max-inline-size: 90%;
-  padding: 0.45rem 0.875rem;
+  padding: 0.45rem var(--sc-space-3-5);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble);
   color: var(--sc-bubble-text, inherit);
@@ -474,7 +474,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   min-height: 44px;
   cursor: pointer;
   font-size: var(--sc-font-size-md);
@@ -490,11 +490,11 @@
   transform: rotate(180deg);
 }
 .advanced[open] {
-  padding-block-end: 0.875rem;
+  padding-block-end: var(--sc-space-3-5);
 }
 .field {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
   font-size: var(--sc-font-size-md);
 }
 @media (max-width: 47.999em) {
@@ -538,13 +538,13 @@
   }
   .rail {
     background: var(--sc-canvas);
-    padding: 0.75rem 1rem max(1.5rem, env(safe-area-inset-bottom));
+    padding: var(--sc-space-3) var(--sc-space-4) max(var(--sc-space-6), env(safe-area-inset-bottom));
   }
   .categoryIcon {
     color: var(--sc-dimmed);
   }
   .category {
-    margin-block-start: 1rem;
+    margin-block-start: var(--sc-space-4);
   }
   .categoryRows {
     background: var(--sc-group);
@@ -553,7 +553,7 @@
   .tab {
     position: relative;
     min-height: var(--sc-control-touch);
-    padding-inline: 0.875rem;
+    padding-inline: var(--sc-space-3-5);
     font-size: var(--sc-font-size-ui);
   }
   .tab + .tab::before {
@@ -573,7 +573,7 @@
     transform: scaleX(-1);
   }
   .panel {
-    padding-block-start: 1.25rem;
+    padding-block-start: var(--sc-space-5);
     border: 0;
     border-radius: 0;
     background: var(--sc-canvas);
@@ -586,11 +586,11 @@
   .usageGroup {
     border-radius: var(--sc-radius-panel);
     background: var(--sc-group);
-    padding: 0.875rem;
+    padding: var(--sc-space-3-5);
   }
   .preferenceGroup .preference,
   .preferenceGroup .record {
-    padding-inline: 0.875rem;
+    padding-inline: var(--sc-space-3-5);
   }
   .preferenceGroup .preference ~ .preference,
   .preferenceGroup .record + .record {
@@ -608,7 +608,7 @@
   }
   .preferenceGroup > p,
   .preferenceGroup > .status {
-    padding-inline: 0.875rem;
+    padding-inline: var(--sc-space-3-5);
   }
   .preferenceControl:has(.nameEdit, .modelForm) {
     inline-size: 100%;
@@ -617,7 +617,7 @@
     width: auto;
   }
   .readingPreview {
-    padding: 0.75rem 0.875rem 1rem;
+    padding: var(--sc-space-3) var(--sc-space-3-5) var(--sc-space-4);
   }
 }
 @media (max-width: 26em) {
@@ -631,7 +631,7 @@
   }
   .record.providerRecord {
     flex-direction: column;
-    gap: 0.375rem;
+    gap: var(--sc-space-1-5);
   }
   .providerRecord > :last-child {
     align-self: flex-end;

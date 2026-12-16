@@ -444,11 +444,6 @@ button.object:active {
 
 @media (prefers-reduced-motion: no-preference) {
   .actions {
-    animation: actions-in var(--sc-motion-quick) var(--sc-ease-out);
-  }
-  @keyframes actions-in {
-    from {
-      opacity: 0;
-    }
+    animation: global(sc-fade-in) var(--sc-motion-quick) var(--sc-ease-out);
   }
 }

@@ -15,7 +15,7 @@
   gap: 4px;
   min-width: 0;
   position: relative;
-  z-index: 13;
+  z-index: var(--sc-z-header);
   flex: none;
   min-height: var(--sc-topbar-height);
   padding-inline: 12px;
@@ -243,7 +243,7 @@
 @keyframes greeting-in {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    translate: 0 var(--sc-enter-rise);
   }
 }
 
@@ -658,19 +658,19 @@
 .toolsMenu [data-preset='web'] .menuRow > svg,
 .toolsMenu [data-preset='image'] .menuRow > svg,
 .toolsMenu [data-preset='explore'] .menuRow > svg {
-  color: var(--mantine-color-cyan-5);
+  color: var(--sc-data-1);
 }
 .toolsMenu [data-preset='analyze'] .menuRow > svg {
-  color: var(--mantine-color-green-6);
+  color: var(--sc-data-2);
 }
 .toolsMenu [data-preset='study'] .menuRow > svg {
-  color: var(--mantine-color-yellow-6);
+  color: var(--sc-data-4);
 }
 .toolsMenu [data-preset='write'] .menuRow > svg {
-  color: var(--mantine-color-pink-5);
+  color: var(--sc-data-6);
 }
 .toolsMenu [data-preset='site'] .menuRow > svg {
-  color: var(--mantine-color-violet-5);
+  color: var(--sc-data-3);
 }
 .menuAccentGlyph {
   color: var(--sc-link);
@@ -941,7 +941,7 @@
 .mobileSettingsTrigger > span {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sc-space-1-5);
   min-height: var(--sc-control);
   padding-inline: var(--sc-space-2);
   border-radius: inherit;
@@ -1163,7 +1163,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sc-space-6);
-  padding-block: clamp(1rem, 3.5dvh, 2.5rem) 1rem;
+  padding-block: clamp(var(--sc-space-4), 3.5dvh, var(--sc-space-10)) var(--sc-space-4);
 }
 
 /* Floating single-row pill in the browser-find mold: it rides the top edge
@@ -1171,15 +1171,15 @@
 .findBar {
   position: sticky;
   inset-block-start: 0;
-  z-index: 12;
+  z-index: var(--sc-z-sticky);
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sc-space-1-5);
   width: fit-content;
   max-width: calc(100% - 1rem);
   margin-inline-start: auto;
-  margin-block: 0.4rem 0;
-  padding: var(--sc-space-1) 0.3rem var(--sc-space-1) 0.7rem;
+  margin-block: var(--sc-space-1-5) 0;
+  padding: var(--sc-space-1) var(--sc-space-1) var(--sc-space-1) 0.7rem;
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-pill);
   box-shadow: var(--sc-shadow-float);
@@ -1333,14 +1333,14 @@
 .markdown .citationLink {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--sc-space-1);
   box-sizing: border-box;
   max-inline-size: calc(100% - 0.35rem);
   min-block-size: 24px;
   margin-inline: var(--sc-space-1);
   padding-inline: var(--sc-space-1-5);
   vertical-align: baseline;
-  border-radius: 0.625rem;
+  border-radius: var(--sc-radius-control);
   background: var(--sc-soft);
   color: var(--sc-dimmed);
   font-size: 0.8125em;
@@ -1537,7 +1537,7 @@
 .markdown pre,
 .expandedCode {
   margin: 0;
-  padding: 0.875rem var(--sc-space-4);
+  padding: var(--sc-space-3-5) var(--sc-space-4);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-code);
   color: var(--sc-text);
@@ -1726,8 +1726,8 @@
 }
 .toolMark {
   flex: none;
-  border-radius: 4px;
-  background: white;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-paper);
 }
 .surfacePreview {
   pointer-events: none;
@@ -1865,18 +1865,24 @@
   }
 }
 
+/* The placeholder borrows the geometry of the card that replaces it: a
+   result card's radius, or the figure frame when a chart stage is reserved,
+   so the swap changes content and never the silhouette. */
 .toolSkeleton {
   display: grid;
-  gap: 9px;
+  gap: var(--sc-space-2);
   min-width: 0;
-  padding: 12px;
+  padding: var(--sc-space-3);
   border: 1px solid var(--sc-line-soft);
-  border-radius: 14px;
+  border-radius: var(--sc-radius-menu);
   background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
   overflow: hidden;
 }
 .toolSkeleton[data-compact] {
-  padding-block: 10px;
+  padding-block: var(--sc-space-2-5);
+}
+.toolSkeleton:has(.toolSkeletonStage) {
+  border-radius: var(--sc-radius-figure);
 }
 .toolSkeletonTitle {
   width: 34%;
@@ -1914,7 +1920,7 @@
   margin-block: var(--sc-space-2-5) var(--sc-space-0-5);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-md);
-  line-height: 1.45;
+  line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
 }
 
@@ -2061,7 +2067,7 @@
   z-index: 1;
   bottom: 0;
   margin-block-start: auto;
-  padding-block: 0.5rem max(26px, env(safe-area-inset-bottom));
+  padding-block: var(--sc-space-2) max(26px, env(safe-area-inset-bottom));
   --chat-glass-base: var(--sc-canvas);
   --chat-glass-strength: 92%;
   --chat-glass-filter: blur(8px);
@@ -2347,16 +2353,10 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .scrollToBottom:not(:disabled) {
-    animation: scroll-button-in var(--sc-motion-fast) var(--sc-ease-out);
+    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
 
-@keyframes scroll-button-in {
-  from {
-    opacity: 0;
-    translate: 0 4px;
-  }
-}
 
 .virtualTranscript {
   position: relative;
@@ -2446,7 +2446,7 @@
     width: min(calc(100% - 2 * var(--sc-space-4)), var(--sc-content-width));
   }
   .footer {
-    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+    padding-block-end: max(var(--sc-space-4), env(safe-area-inset-bottom));
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
   }
@@ -2473,7 +2473,7 @@
   }
   .home {
     flex: 1 0 auto;
-    padding-block-start: min(1rem, 2dvh);
+    padding-block-start: min(var(--sc-space-4), 2dvh);
   }
   .homeGreeting {
     --greeting-size: var(--sc-font-size-2xl);
@@ -2820,7 +2820,7 @@
     color: inherit;
   }
   .footer[data-empty] {
-    padding-block: 0 max(1.5rem, env(safe-area-inset-bottom));
+    padding-block: 0 max(var(--sc-space-6), env(safe-area-inset-bottom));
   }
 }
 
@@ -2872,7 +2872,7 @@
 .codeLanguage {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--sc-space-2);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -2893,7 +2893,7 @@
   gap: var(--sc-space-1-5);
   min-inline-size: var(--sc-control-small);
   min-block-size: var(--sc-control-small);
-  padding-inline: 0.4rem;
+  padding-inline: var(--sc-space-1-5);
   border: 0;
   border-radius: var(--sc-radius-compact);
   background: transparent;
@@ -2918,7 +2918,7 @@
 .markdown .codeHeader + pre {
   white-space: pre;
   margin-block-start: 0;
-  padding-block-start: 0.35rem;
+  padding-block-start: var(--sc-space-1-5);
   border: 1px solid var(--sc-line-soft);
   border-block-start: 0;
   border-start-start-radius: 0;
@@ -2988,9 +2988,9 @@
 .figureCaption {
   margin: 0 var(--figure-gutter);
   font-size: var(--sc-font-size-md);
-  padding-block: var(--sc-space-2-5) 0.875rem;
+  padding-block: var(--sc-space-2-5) var(--sc-space-3-5);
   border-block-start: 1px solid var(--sc-line-soft);
-  line-height: 1.45;
+  line-height: var(--sc-leading-normal);
 }
 .figureExpanded {
   --figure-stage-height: clamp(22rem, 68dvh, 48rem);
@@ -3084,14 +3084,9 @@
       transparent 76%
     );
     transform: translateX(-105%);
-    animation: pending-sweep var(--sc-motion-pending-sweep) linear infinite;
+    animation: global(sc-sweep) var(--sc-motion-pending-sweep) linear infinite;
     will-change: transform;
     pointer-events: none;
-  }
-}
-@keyframes pending-sweep {
-  to {
-    transform: translateX(105%);
   }
 }
 .vizPending,
@@ -3120,7 +3115,7 @@
 .vizSource,
 .markdown .vizSource {
   margin: 0;
-  padding: 0.875rem var(--sc-space-4);
+  padding: var(--sc-space-3-5) var(--sc-space-4);
   max-block-size: 22rem;
   overflow: auto;
   border: 0;
@@ -3184,15 +3179,9 @@
   border-radius: 14px;
   background: var(--sc-rail);
   font-size: var(--sc-font-size-sm);
-  animation: queue-in var(--sc-motion-fast) var(--sc-ease-out);
+  animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-@keyframes queue-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
 
 .queueLabel {
   display: flex;
@@ -3257,7 +3246,7 @@
 
 /* The chart shares the surrounding paragraph canvas. */
 .surfacePanelWidget {
-  padding: clamp(0.75rem, 2.6vw, 1.25rem);
+  padding: clamp(var(--sc-space-3), 2.6vw, var(--sc-space-5));
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
@@ -3304,18 +3293,18 @@
 /* A note or an unrendered node is one quiet line on a soft ground, with the
    words doing the work; tone lives in a small dot, not a coloured wash. */
 .surfaceUnsupported {
-  padding: var(--sc-space-2-5) 0.875rem;
+  padding: var(--sc-space-2-5) var(--sc-space-3-5);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
-  line-height: 1.55;
+  line-height: var(--sc-leading-normal);
 }
 
 .surfaceCallout {
   display: grid;
   gap: 2px;
-  padding: var(--sc-space-2-5) 0.875rem;
+  padding: var(--sc-space-2-5) var(--sc-space-3-5);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
@@ -3339,22 +3328,22 @@
 }
 
 .surfaceCallout[data-tone='info'] .surfaceCalloutTitle::before {
-  background: var(--mantine-color-blue-6);
+  background: var(--sc-data-1);
 }
 .surfaceCallout[data-tone='success'] .surfaceCalloutTitle::before {
-  background: var(--mantine-color-teal-6);
+  background: var(--sc-data-2);
 }
 .surfaceCallout[data-tone='warning'] .surfaceCalloutTitle::before {
-  background: var(--mantine-color-orange-6);
+  background: var(--sc-data-4);
 }
 .surfaceCallout[data-tone='danger'] .surfaceCalloutTitle::before {
-  background: var(--mantine-color-red-6);
+  background: var(--sc-data-5);
 }
 
 .surfaceCalloutText {
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
-  line-height: 1.55;
+  line-height: var(--sc-leading-normal);
 }
 
 .surfaceMetric {
@@ -3384,38 +3373,38 @@
    saturated ink, no border. */
 .surfaceBadge[data-tone='info'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-blue-6) 16%, transparent);
-  color: var(--mantine-color-blue-6);
+  background: var(--sc-tone-info-soft);
+  color: var(--sc-tone-info);
 }
 
 .surfaceBadge[data-tone='success'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-teal-6) 16%, transparent);
-  color: var(--mantine-color-teal-6);
+  background: var(--sc-tone-success-soft);
+  color: var(--sc-tone-success);
 }
 
 .surfaceBadge[data-tone='warning'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-orange-6) 16%, transparent);
-  color: var(--mantine-color-orange-6);
+  background: var(--sc-tone-warning-soft);
+  color: var(--sc-tone-warning);
 }
 
 .surfaceBadge[data-tone='danger'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-red-6) 16%, transparent);
-  color: var(--mantine-color-red-6);
+  background: var(--sc-tone-danger-soft);
+  color: var(--sc-tone-danger);
 }
 
 .surfaceBadge[data-tone='purple'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-violet-6) 16%, transparent);
-  color: var(--mantine-color-violet-6);
+  background: var(--sc-tone-purple-soft);
+  color: var(--sc-tone-purple);
 }
 
 .surfaceBadge[data-tone='pink'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-pink-6) 16%, transparent);
-  color: var(--mantine-color-pink-6);
+  background: var(--sc-tone-pink-soft);
+  color: var(--sc-tone-pink);
 }
 
 /* Consecutive metrics read as one stat strip, not a stack of tiles. */
@@ -3424,31 +3413,28 @@
   /* Narrow enough that a three-metric strip stays three-across on a phone;
      the labels wrap to two lines there, as they do in the reference. */
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
-  gap: 0.875rem var(--sc-space-5);
+  gap: var(--sc-space-3-5) var(--sc-space-5);
 }
 
 .surfaceMetricLabel {
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-md);
-  line-height: 1.35;
+  line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
 }
 
 .surfaceMetricValue {
-  font-size: 1.625rem;
+  font-size: var(--sc-font-size-3xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.01em;
-  line-height: 1.3;
+  line-height: var(--sc-leading-tight);
   font-variant-numeric: tabular-nums;
 }
 
-/* The one number the widget exists to show gets the accent ink. */
+/* The one number the widget exists to show takes the first data step, the
+   same ink as the series it summarises (4.6:1 light, 7.3:1 dark). */
 .surfaceMetricValue[data-highlight='true'] {
-  color: var(--mantine-color-teal-6);
-}
-
-:global(html[data-mantine-color-scheme='dark']) .surfaceMetricValue[data-highlight='true'] {
-  color: var(--mantine-color-teal-4);
+  color: var(--sc-chart-primary);
 }
 
 .surfaceProgress {
@@ -3671,7 +3657,7 @@
   padding: 0 0 var(--sc-space-3);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-base);
-  line-height: 1.55;
+  line-height: var(--sc-leading-normal);
 }
 
 .surfaceImage {
@@ -3714,7 +3700,7 @@
 .surfaceTab {
   flex: none;
   min-height: 36px;
-  padding: 0 0.875rem;
+  padding: 0 var(--sc-space-3-5);
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: transparent;
@@ -3749,9 +3735,9 @@
 .surfaceEntity {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.875rem;
+  gap: var(--sc-space-3-5);
   min-width: 0;
-  padding: 0.875rem;
+  padding: var(--sc-space-3-5);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-menu);
   background: transparent;
@@ -3803,7 +3789,7 @@
 .surfaceEntityDescription {
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-sm);
-  line-height: 1.55;
+  line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
 }
 
@@ -3866,7 +3852,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
   overflow: hidden;
 }
@@ -3980,14 +3966,14 @@
 }
 .surfaceLearnOption[data-mark='correct'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-teal-6) 12%, transparent);
+  background: var(--sc-tone-success-soft);
 }
 .surfaceLearnOption[data-mark='incorrect'] {
   border-color: transparent;
-  background: color-mix(in srgb, var(--mantine-color-red-6) 12%, transparent);
+  background: var(--sc-tone-danger-soft);
 }
 .surfaceLearnOption[data-mark='missed'] {
-  border-color: var(--mantine-color-teal-6);
+  border-color: var(--sc-tone-success);
 }
 .surfaceLearnOption[data-mark='muted'] {
   opacity: 0.62;
@@ -4000,11 +3986,11 @@
   color: var(--mantine-color-text);
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter {
-  background: var(--mantine-color-teal-6);
+  background: var(--sc-tone-success-solid);
   color: var(--sc-on-saturated);
 }
 .surfaceLearnOption[data-mark='incorrect'] .surfaceLearnLetter {
-  background: var(--mantine-color-red-6);
+  background: var(--sc-tone-danger-solid);
   color: var(--sc-on-saturated);
 }
 
@@ -4046,7 +4032,7 @@
   display: grid;
   gap: var(--sc-space-3);
   min-width: 0;
-  padding: 0.875rem;
+  padding: var(--sc-space-3-5);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
@@ -4167,7 +4153,7 @@
 }
 
 .surfaceGeometryAxis {
-  stroke: var(--sc-line, var(--mantine-color-gray-3));
+  stroke: var(--sc-line);
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
@@ -4268,8 +4254,8 @@
 }
 
 .semanticNode rect {
-  fill: var(--sc-soft, var(--mantine-color-gray-0));
-  stroke: var(--sc-line, var(--mantine-color-gray-3));
+  fill: var(--sc-soft);
+  stroke: var(--sc-line);
   stroke-width: 1.4;
 }
 
@@ -4349,15 +4335,9 @@
   border-radius: var(--sc-radius-menu);
   background: var(--sc-float);
   box-shadow: var(--sc-shadow-float);
-  animation: slash-in var(--sc-motion-overlay) var(--sc-ease-out) both;
+  animation: global(sc-enter) var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
-@keyframes slash-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
 
 .slashItem {
   display: flex;
@@ -4612,7 +4592,7 @@
 }
 .pendingFigure {
   display: grid;
-  gap: 0.85rem;
+  gap: var(--sc-space-3-5);
   padding-block: var(--sc-space-4);
   position: relative;
   overflow: hidden;
@@ -4624,7 +4604,7 @@
   overflow: hidden;
   height: 0.8rem;
   width: 65%;
-  border-radius: 0.4rem;
+  border-radius: var(--sc-radius-compact);
   background: var(--sc-soft);
 }
 .pendingFigure i:first-child {
@@ -4654,7 +4634,7 @@
       transparent 72%
     );
     transform: translateX(-105%);
-    animation: sweepFigure var(--sc-motion-pending-sweep) linear infinite;
+    animation: global(sc-sweep) var(--sc-motion-pending-sweep) linear infinite;
     will-change: transform;
   }
   .pendingFigure i:nth-child(2)::after {
@@ -4666,11 +4646,6 @@
   .pendingFigure i:nth-child(4)::after,
   .pendingFigure i:nth-child(5)::after {
     animation-delay: calc(6 * var(--sc-motion-source-stagger));
-  }
-}
-@keyframes sweepFigure {
-  to {
-    transform: translateX(105%);
   }
 }
 
@@ -4927,8 +4902,8 @@
   --ui-bg-control: var(--sc-canvas);
   --ui-border-strong: var(--sc-line-strong);
   --ui-text-secondary: var(--sc-dimmed);
-  --ui-success: var(--mantine-color-teal-6);
-  --ui-info: var(--mantine-color-blue-6);
+  --ui-success: var(--sc-data-2);
+  --ui-info: var(--sc-data-1);
   border: 1px solid var(--sc-line);
   border-radius: var(--mantine-radius-sm);
 }
@@ -5016,24 +4991,24 @@
   --iui-radius-md: var(--mantine-radius-md);
   --iui-radius-lg: var(--mantine-radius-lg);
   --iui-radius-xl: var(--mantine-radius-xl);
-  --iui-info: var(--mantine-color-blue-6);
-  --iui-success: var(--mantine-color-teal-6);
-  --iui-warning: var(--mantine-color-orange-6);
-  --iui-danger: var(--mantine-color-red-6);
-  --iui-purple: var(--mantine-color-violet-6);
-  --iui-pink: var(--mantine-color-pink-6);
-  --iui-info-soft: var(--mantine-color-blue-light);
-  --iui-success-soft: var(--mantine-color-teal-light);
-  --iui-warning-soft: var(--mantine-color-orange-light);
-  --iui-danger-soft: var(--mantine-color-red-light);
-  --iui-purple-soft: var(--mantine-color-violet-light);
-  --iui-pink-soft: var(--mantine-color-pink-light);
-  --iui-chart-1: var(--iui-info);
-  --iui-chart-2: var(--iui-success);
-  --iui-chart-3: var(--iui-purple);
-  --iui-chart-4: var(--iui-warning);
-  --iui-chart-5: var(--iui-danger);
-  --iui-chart-6: var(--iui-pink);
+  --iui-info: var(--sc-tone-info);
+  --iui-success: var(--sc-tone-success);
+  --iui-warning: var(--sc-tone-warning);
+  --iui-danger: var(--sc-tone-danger);
+  --iui-purple: var(--sc-tone-purple);
+  --iui-pink: var(--sc-tone-pink);
+  --iui-info-soft: var(--sc-tone-info-soft);
+  --iui-success-soft: var(--sc-tone-success-soft);
+  --iui-warning-soft: var(--sc-tone-warning-soft);
+  --iui-danger-soft: var(--sc-tone-danger-soft);
+  --iui-purple-soft: var(--sc-tone-purple-soft);
+  --iui-pink-soft: var(--sc-tone-pink-soft);
+  --iui-chart-1: var(--sc-data-1);
+  --iui-chart-2: var(--sc-data-2);
+  --iui-chart-3: var(--sc-data-3);
+  --iui-chart-4: var(--sc-data-4);
+  --iui-chart-5: var(--sc-data-5);
+  --iui-chart-6: var(--sc-data-6);
 }
 
 .surface[data-openui] :global(.iui-svg) {
@@ -5141,11 +5116,6 @@
   }
 }
 
-@keyframes history-in {
-  from {
-    opacity: 0;
-  }
-}
 .historyStage,
 .historyContent {
   min-width: 0;
@@ -5177,7 +5147,7 @@
 .historySkeleton > div {
   display: grid;
   gap: 14px;
-  margin-bottom: 3rem;
+  margin-bottom: var(--sc-space-12);
 }
 .historySkeleton span {
   height: 0.8rem;
@@ -5199,7 +5169,7 @@
       display var(--sc-motion-fast) allow-discrete;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: history-in var(--sc-motion-overlay) var(--sc-ease-out);
+    animation: global(sc-fade-in) var(--sc-motion-overlay) var(--sc-ease-out);
   }
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {

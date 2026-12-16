@@ -12,13 +12,13 @@
 .aiDock {
   flex: none;
   width: min(calc(100% - 1.25rem), 43rem);
-  margin: 0 auto max(0.875rem, env(safe-area-inset-bottom));
+  margin: 0 auto max(var(--sc-space-3-5), env(safe-area-inset-bottom));
 }
 .aiComposer {
   display: flex;
   align-items: flex-end;
-  gap: 0.5rem;
-  padding: 0.375rem 0.4rem 0.375rem 0.5rem;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-1-5) 0.4rem var(--sc-space-1-5) var(--sc-space-2);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-pill);
   background: var(--sc-group);
@@ -55,7 +55,7 @@
   font: inherit;
   align-self: center;
   flex: none;
-  padding: 0.25rem 0.5rem;
+  padding: var(--sc-space-1) var(--sc-space-2);
   border-radius: var(--sc-radius-pill);
   color: var(--sc-dimmed);
   background: var(--sc-panel);
@@ -73,19 +73,19 @@
   --color-text-primary-solid: white;
 }
 .aiHint {
-  margin: 0.25rem 0.75rem 0;
+  margin: var(--sc-space-1) var(--sc-space-3) 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-xs);
 }
 .aiTools {
   display: grid;
-  gap: 0.375rem;
+  gap: var(--sc-space-1-5);
   min-inline-size: 11rem;
-  padding: 0.375rem;
+  padding: var(--sc-space-1-5);
 }
 @container deck (width < 30rem) {
   .aiComposer {
-    gap: 0.25rem;
+    gap: var(--sc-space-1);
   }
   .aiComposer textarea {
     font-size: 1rem;
@@ -101,7 +101,7 @@
   flex: none;
   gap: 0.4rem;
   min-block-size: 3.35rem;
-  padding: max(0.35rem, env(safe-area-inset-top)) 0.625rem 0.35rem;
+  padding: max(0.35rem, env(safe-area-inset-top)) var(--sc-space-2-5) 0.35rem;
 }
 .toolDocument {
   min-inline-size: 0;
@@ -120,7 +120,7 @@
 .smallPill,
 .sorterButton {
   gap: 0.0625rem;
-  padding: 0.125rem;
+  padding: var(--sc-space-0-5);
   border-radius: var(--sc-radius-pill);
   background: color-mix(in srgb, var(--sc-text) 12%, var(--sc-canvas));
 }
@@ -144,7 +144,7 @@
   cursor: pointer;
 }
 .addCommentButton {
-  margin-inline-start: 0.125rem;
+  margin-inline-start: var(--sc-space-0-5);
   border-inline-start: 1px solid var(--sc-line-soft);
 }
 :is(.addCommentButton, .zoomControl):is(:hover, [aria-expanded='true']),
@@ -167,7 +167,7 @@
   rotate: 180deg;
 }
 .controls {
-  padding: 0.25rem;
+  padding: var(--sc-space-1);
   border-radius: var(--sc-radius-pill);
 }
 .toolbar button,
@@ -192,7 +192,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
   align-content: start;
-  gap: 0.625rem;
+  gap: var(--sc-space-2-5);
   max-block-size: 66dvh;
   overflow: auto;
   padding: 0.15rem;
@@ -224,7 +224,7 @@
 }
 .sorterMeta {
   display: flex;
-  gap: 0.125rem;
+  gap: var(--sc-space-0-5);
   align-items: center;
   margin-top: 0.2rem;
   color: var(--sc-dimmed);
@@ -254,7 +254,7 @@
   display: none;
 }
 .error {
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
   justify-content: center;
   color: var(--mantine-color-error);
 }
@@ -262,23 +262,23 @@
   position: relative;
   flex: 1;
   display: flex;
-  gap: clamp(0.625rem, 1.75cqw, 1.75rem);
+  gap: clamp(var(--sc-space-2-5), 1.75cqw, 1.75rem);
   min-height: 0;
-  padding: 0.25rem clamp(0.65rem, 1.4cqw, 1.4rem) max(0.625rem, env(safe-area-inset-bottom)) 0.65rem;
+  padding: var(--sc-space-1) clamp(0.65rem, 1.4cqw, 1.4rem) max(var(--sc-space-2-5), env(safe-area-inset-bottom)) 0.65rem;
 }
 .rail {
   display: flex;
   flex-direction: column;
   width: clamp(8rem, 13.8cqw, 14rem);
   min-height: 0;
-  margin-block-start: clamp(0.625rem, 8.7dvh, 7rem);
+  margin-block-start: clamp(var(--sc-space-2-5), 8.7dvh, 7rem);
   flex: none;
-  padding: 0.625rem 0.375rem 0.375rem;
+  padding: var(--sc-space-2-5) var(--sc-space-1-5) var(--sc-space-1-5);
   border-radius: var(--sc-radius-dialog);
   background: var(--deck-panel);
 }
 .count {
-  padding: 0.3rem 0.5rem;
+  padding: 0.3rem var(--sc-space-2);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-xs);
 }
@@ -289,7 +289,7 @@
   overflow: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
-  gap: 0.125rem;
+  gap: var(--sc-space-0-5);
   min-width: 0;
 }
 .thumb,
@@ -305,7 +305,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  padding: 0.5rem;
+  padding: var(--sc-space-2);
   color: var(--sc-dimmed);
   border-radius: var(--sc-radius-control);
   cursor: pointer;
@@ -332,7 +332,7 @@
 .add {
   inline-size: calc(100% - 1.5rem);
   min-height: 3rem;
-  margin: 0.5rem 0.75rem 0.25rem;
+  margin: var(--sc-space-2) var(--sc-space-3) var(--sc-space-1);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-panel);
 }
@@ -370,7 +370,7 @@
   align-self: stretch;
   flex: 0 0 min(20rem, 31cqw);
   min-inline-size: 0;
-  margin-block: 0.5rem;
+  margin-block: var(--sc-space-2);
   border: 1px solid var(--sc-line-soft);
   overflow: auto;
   border-radius: var(--sc-radius-menu);
@@ -399,17 +399,17 @@
 }
 .footer,
 .controls {
-  gap: 0.25rem;
+  gap: var(--sc-space-1);
   font-size: var(--sc-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 .footer {
   flex: none;
-  margin-top: 0.625rem;
+  margin-top: var(--sc-space-2-5);
   color: var(--sc-dimmed);
 }
 .footer button:last-child {
-  padding: 0 0.75rem;
+  padding: 0 var(--sc-space-3);
   gap: 0.4rem;
   min-height: var(--sc-control);
   margin-inline-start: auto;
@@ -422,8 +422,8 @@
   resize: none;
   width: 100%;
   height: clamp(4rem, 13dvh, 9rem);
-  margin-top: 0.5rem;
-  padding: 0.75rem 1rem;
+  margin-top: var(--sc-space-2);
+  padding: var(--sc-space-3) var(--sc-space-4);
   font: 0.875rem/1.5 var(--sc-font-ui);
   color: inherit;
   background: var(--deck-panel);
@@ -459,7 +459,7 @@
 .presenterNotes {
   inline-size: min(28vw, 21rem);
   flex: none;
-  padding: 0.75rem 1rem;
+  padding: var(--sc-space-3) var(--sc-space-4);
   overflow: auto;
   border-inline-start: 1px solid var(--sc-presenter-line);
   color: inherit;
@@ -492,7 +492,7 @@
 }
 .controls {
   align-self: center;
-  margin: 0.625rem 0 max(0.625rem, env(safe-area-inset-bottom));
+  margin: var(--sc-space-2-5) 0 max(var(--sc-space-2-5), env(safe-area-inset-bottom));
   background: var(--sc-presenter-control);
 }
 .controls button {
@@ -508,13 +508,13 @@
 @container deck (width < 42rem) {
   .workspace {
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0 0.625rem max(0.625rem, env(safe-area-inset-bottom));
+    gap: var(--sc-space-2);
+    padding: 0 var(--sc-space-2-5) max(var(--sc-space-2-5), env(safe-area-inset-bottom));
     overflow-y: auto;
   }
   .toolbar {
-    gap: 0.25rem 0.375rem;
-    padding: max(0.35rem, env(safe-area-inset-top)) 0.5rem 0.35rem;
+    gap: var(--sc-space-1) var(--sc-space-1-5);
+    padding: max(0.35rem, env(safe-area-inset-top)) var(--sc-space-2) 0.35rem;
   }
   .toolDocument {
     flex: 1 1 9rem;
@@ -531,7 +531,7 @@
   .rail {
     flex-direction: row;
     width: 100%;
-    padding: 0.25rem;
+    padding: var(--sc-space-1);
     margin: 0;
     border-radius: var(--sc-radius-panel);
   }
@@ -559,13 +559,13 @@
     height: calc((100cqw - 1.25rem) * 9 / 16);
   }
   .footer {
-    margin-top: 0.375rem;
+    margin-top: var(--sc-space-1-5);
   }
   .commentDock {
     flex: 0 0 auto;
     inline-size: 100%;
     max-block-size: 40dvh;
-    margin-block: 0 0.375rem;
+    margin-block: 0 var(--sc-space-1-5);
   }
   .notes {
     font-size: 1rem;
@@ -631,6 +631,6 @@
 @container deck (width >= 42rem) {
   .stage .viewport:not([data-zoom]) {
     place-items: start center;
-    padding-block-start: clamp(0.75rem, 6.4dvh, 5rem);
+    padding-block-start: clamp(var(--sc-space-3), 6.4dvh, 5rem);
   }
 }

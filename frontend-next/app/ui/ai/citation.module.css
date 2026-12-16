@@ -25,11 +25,11 @@ button[data-slot='citation-trigger'] {
 }
 .preview {
   position: relative;
-  z-index: var(--sc-z-overlays, 300);
+  z-index: var(--sc-z-overlays);
   display: grid;
-  gap: 0.625rem;
+  gap: var(--sc-space-2-5);
   inline-size: min(17rem, calc(100vw - 24px));
-  padding: 0.75rem;
+  padding: var(--sc-space-3);
   overflow-wrap: anywhere;
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-menu);
@@ -40,7 +40,7 @@ button[data-slot='citation-trigger'] {
 .sourceHeading {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
 }
 .domain {
   color: var(--sc-dimmed);

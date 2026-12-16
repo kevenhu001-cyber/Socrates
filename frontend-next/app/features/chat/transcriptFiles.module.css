@@ -1,16 +1,16 @@
 .files {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.625rem;
+  gap: var(--sc-space-2-5);
   width: min(100%, 30rem);
-  margin-block: 0.875rem 0.375rem;
+  margin-block: var(--sc-space-3-5) var(--sc-space-1-5);
   min-width: 0;
 }
 
 .files[data-user] {
   width: 22rem;
   max-width: 100%;
-  margin-block: 0 0.5rem;
+  margin-block: 0 var(--sc-space-2);
   margin-inline-start: auto;
 }
 
@@ -49,10 +49,10 @@
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
-.open[download] > svg {
-  flex: none;
-  color: var(--sc-dimmed);
-  margin-inline: 0.5rem;
+/* A download-only row draws its glyph in the same box as the separate
+   download control, so every trailing icon in a file list shares one axis. */
+.tile .open[download] {
+  padding-inline-end: 0;
 }
 .filename {
   overflow-wrap: anywhere;
@@ -60,11 +60,12 @@
   color: var(--sc-dimmed);
 }
 
-.tile .download {
+.tile .download,
+.downloadGlyph {
   display: grid;
   place-items: center;
   flex: none;
-  margin-inline-end: 0.5rem;
+  margin-inline-end: var(--sc-space-2);
   inline-size: var(--sc-control);
   block-size: var(--sc-control);
   border-radius: var(--sc-radius-pill);
@@ -73,7 +74,8 @@
     opacity var(--sc-motion-fast) var(--sc-ease-out),
     background-color var(--sc-motion-fast);
 }
-.tile .download:is(:hover, :focus-visible) {
+.tile .download:is(:hover, :focus-visible),
+.tile .open[download]:is(:hover, :focus-visible) .downloadGlyph {
   background: var(--sc-hover);
   color: var(--sc-text);
 }
@@ -133,7 +135,8 @@
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .tile .download {
+  .tile .download,
+  .downloadGlyph {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
   }

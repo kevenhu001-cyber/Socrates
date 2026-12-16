@@ -14,7 +14,7 @@
   .panel[data-expanded] {
     position: fixed;
     inset: 0;
-    z-index: 100;
+    z-index: var(--sc-z-expanded);
   }
 }
 @media (max-width: 47.999em) {
@@ -269,8 +269,8 @@
   width: 18px;
   height: 18px;
   border-radius: var(--sc-radius-circle);
-  border: 2px solid white;
-  background: var(--mantine-color-blue-6);
-  box-shadow: 0 0 0 6px var(--mantine-color-blue-light);
+  border: 2px solid var(--sc-on-saturated);
+  background: var(--sc-data-1);
+  box-shadow: 0 0 0 6px var(--sc-tone-info-soft);
   pointer-events: none;
 }

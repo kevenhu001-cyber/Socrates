@@ -76,8 +76,8 @@ function Drawing({
     if (!host) return;
     const root = host.ownerDocument.documentElement;
     root.style.cssText = dark
-      ? '--viz-ink:#ececec;--viz-muted:#bbb;--viz-line:#666;--viz-accent:#73baff;--viz-accent-soft:#21415f'
-      : '--viz-ink:#212121;--viz-muted:#666;--viz-line:#aaa;--viz-accent:#246ac5;--viz-accent-soft:#dbeafe';
+      ? '--viz-ink:#ececec;--viz-muted:#bbb;--viz-line:#666;--viz-accent:#60b5ff;--viz-accent-soft:#21415f'
+      : '--viz-ink:#212121;--viz-muted:#666;--viz-line:#aaa;--viz-accent:#1874cc;--viz-accent-soft:#dbeafe';
     root.style.colorScheme = dark ? 'dark' : 'light';
     const frame = host.ownerDocument.defaultView?.frameElement;
     if (frame) {

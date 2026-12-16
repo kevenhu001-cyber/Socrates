@@ -10,7 +10,7 @@
   justify-content: space-between;
   gap: var(--sc-space-3);
   flex-wrap: wrap;
-  margin: max(1.5rem, env(safe-area-inset-top)) var(--sc-view-gutter) 0;
+  margin: max(var(--sc-space-6), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
 .brand {
   display: inline-flex;
@@ -26,7 +26,7 @@
 .form {
   width: min(22rem, calc(100% - 2 * var(--sc-view-gutter)));
   margin: auto;
-  padding-block: clamp(1rem, 4vh, 2.75rem) var(--sc-page-bottom);
+  padding-block: clamp(var(--sc-space-4), 4vh, 2.75rem) var(--sc-page-bottom);
 }
 .title {
   margin: 0 0 0.4rem;
@@ -103,24 +103,14 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .form {
-    animation: auth-enter var(--sc-motion-standard) var(--sc-ease-out) both;
-  }
-  @keyframes auth-enter {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+    animation: global(sc-enter) var(--sc-motion-standard) var(--sc-ease-out) both;
   }
 }
 
 .methodPage {
   width: min(24rem, calc(100% - 2 * var(--sc-view-gutter)));
   margin-inline: auto;
-  padding-block: clamp(3rem, 12svh, 7rem) var(--sc-page-bottom);
+  padding-block: clamp(var(--sc-space-12), 12svh, 7rem) var(--sc-page-bottom);
   display: flex;
   flex-direction: column;
   align-items: stretch;

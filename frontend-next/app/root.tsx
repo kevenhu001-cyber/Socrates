@@ -83,7 +83,7 @@ import {
 } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
 import { installMarkdownScrollbarAutohide } from './lib/markdownScrollbars';
-import { theme } from './lib/theme';
+import { motion, theme } from './lib/theme';
 import { BrandLoading } from './ui/BrandMark';
 
 // Mantine stays the single color-scheme owner. The SDK reads the same
@@ -273,7 +273,7 @@ function CookieConsent() {
       /* empty-catch: intentional — consent persistence is best-effort */
     }
     setLeaving(true);
-    window.setTimeout(() => setVisible(false), 180);
+    window.setTimeout(() => setVisible(false), motion.fast);
   };
   return (
     <div

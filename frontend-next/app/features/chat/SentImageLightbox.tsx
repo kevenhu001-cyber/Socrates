@@ -167,7 +167,7 @@ export default function SentImageLightbox({
       closeOnClickOutside={false}
       closeOnEscape={!menu}
       returnFocus={false}
-      zIndex={320}
+      zIndex="var(--sc-z-lightbox)"
       transitionProps={{ transition: 'fade', duration: reduced ? 0 : 160 }}
     >
       <Modal.Overlay backgroundOpacity={0.9} blur={2} />

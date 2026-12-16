@@ -11,8 +11,8 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.5rem 0.875rem;
+  gap: var(--sc-space-1);
+  padding: var(--sc-space-2) var(--sc-space-3-5);
   background: var(--sc-panel);
   border-bottom: 1px solid var(--sc-line-soft);
 }
@@ -28,7 +28,7 @@
 .ribbon input[type='color'] {
   width: var(--sc-control-small);
   height: var(--sc-control-small);
-  padding: 0.25rem;
+  padding: var(--sc-space-1);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-row);
   background: transparent;
@@ -39,12 +39,12 @@
   justify-content: space-between;
   color: var(--sc-dimmed);
   font-size: 0.75rem;
-  padding-block: 0.25rem max(0.25rem, env(safe-area-inset-bottom));
+  padding-block: var(--sc-space-1) max(var(--sc-space-1), env(safe-area-inset-bottom));
 }
 .desk {
   flex: 1;
   overflow: auto;
-  padding: 2rem;
+  padding: var(--sc-space-8);
   background: color-mix(in srgb, var(--sc-text) 6%, var(--sc-canvas));
 }
 .paper {
@@ -77,7 +77,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: clamp(1rem, 4cqw, 4rem);
+  padding: clamp(var(--sc-space-4), 4cqw, 4rem);
   color: inherit;
   background: var(--sc-canvas);
   line-height: 1.75;
@@ -148,13 +148,13 @@
   .ribbon {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-inline: 0.5rem;
+    padding-inline: var(--sc-space-2);
   }
   .desk {
-    padding: 0.625rem;
+    padding: var(--sc-space-2-5);
   }
   .paper :global(.tiptap) {
-    padding: 1.5rem 1rem;
+    padding: var(--sc-space-6) var(--sc-space-4);
     min-height: 80dvh;
   }
   .panes {
@@ -182,6 +182,6 @@
   text-decoration: underline;
 }
 .plateNotice {
-  margin: 1rem;
+  margin: var(--sc-space-4);
   color: var(--sc-dimmed);
 }

@@ -1,5 +1,5 @@
 .hint {
-  z-index: 500;
+  z-index: var(--sc-z-tooltip);
   overflow-wrap: anywhere;
   text-align: center;
   pointer-events: none;

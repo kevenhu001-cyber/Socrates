@@ -97,19 +97,19 @@ function SpatialField({
         ))}
         <path
           d={frame.wire || undefined}
-          stroke="var(--mantine-color-blue-5)"
+          stroke="var(--sc-data-1)"
           strokeWidth={1}
           fill="none"
         />
         <path
           d={frame.curve || undefined}
-          stroke="var(--mantine-color-blue-5)"
+          stroke="var(--sc-data-1)"
           strokeWidth={2}
           fill="none"
         />
         <path
           d={frame.arrows || undefined}
-          stroke="var(--mantine-color-teal-6)"
+          stroke="var(--sc-data-2)"
           strokeWidth={1.4}
           fill="none"
         />

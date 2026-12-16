@@ -4,7 +4,7 @@
   width: 100%;
   max-width: calc(46rem + 2 * var(--sc-view-gutter));
   margin-inline: auto;
-  padding: clamp(1.5rem, 6vh, 3rem) var(--sc-view-gutter) var(--sc-page-bottom);
+  padding: clamp(var(--sc-space-6), 6vh, var(--sc-space-12)) var(--sc-view-gutter) var(--sc-page-bottom);
   color: var(--sc-text);
   font: 400 1rem/1.5 var(--sc-font-ui);
 }
@@ -13,7 +13,7 @@
   display: block;
   width: 3rem;
   height: 3rem;
-  margin-bottom: 1rem;
+  margin-bottom: var(--sc-space-4);
   color: light-dark(var(--green-500), var(--green-400));
 }
 
@@ -52,15 +52,15 @@
 .page .subtitle {
   font-size: 1.5rem;
   letter-spacing: -0.015em;
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--sc-space-3);
 }
 .heading {
   align-items: center;
   font-size: 1.25rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--sc-space-2);
 }
 .section + .section {
-  margin-top: 1.5rem;
+  margin-top: var(--sc-space-6);
 }
 .heading,
 .row,
@@ -118,11 +118,11 @@
   color: var(--sc-dimmed);
 }
 .page > .add {
-  margin-top: 1rem;
+  margin-top: var(--sc-space-4);
 }
 .confirm {
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: var(--sc-space-2);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -138,13 +138,13 @@
   .notebook {
     width: 2.5rem;
     height: 2.5rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: var(--sc-space-3);
   }
   .page .title {
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--sc-space-5);
   }
   .page .subtitle {
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--sc-space-2);
     font-size: 1.375rem;
   }
   .heading {
@@ -152,10 +152,10 @@
     margin-bottom: 0;
   }
   .section + .section {
-    margin-top: 1rem;
+    margin-top: var(--sc-space-4);
   }
   .check {
-    margin-inline-end: 0.75rem;
+    margin-inline-end: var(--sc-space-3);
   }
   .check [role='checkbox']::before {
     inset-inline: -0.875rem -0.625rem;

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
+import { motion } from '../lib/theme';
 import styles from './toast.module.css';
 
 export interface ToastInput {
@@ -50,7 +51,7 @@ function ToastView({ item }: { item: ToastItem }) {
   }, [close, item.id, item.leaving, paused]);
   useEffect(() => {
     if (!item.leaving) return;
-    const timer = setTimeout(() => dismiss(item.id), 220);
+    const timer = setTimeout(() => dismiss(item.id), motion.base);
     return () => clearTimeout(timer);
   }, [dismiss, item.id, item.leaving]);
   return (

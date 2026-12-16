@@ -5,7 +5,16 @@ import {
   type VariantColorsResolver,
 } from '@mantine/core';
 
-export const motion = { overlay: 180, panel: 220, drawer: 240, dock: 340 } as const;
+/* Mirrors the duration tiers in app/theme.css for Mantine transitions and for
+   timers that unmount an element after its CSS exit has played. */
+const duration = { micro: 100, fast: 150, base: 200, large: 250, slow: 350 } as const;
+export const motion = {
+  ...duration,
+  overlay: duration.base,
+  panel: duration.base,
+  drawer: duration.large,
+  dock: duration.slow,
+} as const;
 
 const primaryVariants: VariantColorsResolver = (input) => {
   const colors = defaultVariantColorsResolver(input);

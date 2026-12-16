@@ -34,6 +34,25 @@ test('semantic tokens pass; literal colors, radii and animation durations fail',
   ]);
 });
 
+test('easing curves and page layers come from theme roles', () => {
+  assert.deepEqual(
+    inspectCss(
+      'app/feature.module.css',
+      '.x{transition:opacity var(--sc-motion-fast) var(--sc-ease-out);animation:global(sc-sweep) var(--sc-motion-shimmer) linear infinite;z-index:2}.y{z-index:var(--sc-z-toast)}',
+    ),
+    {},
+  );
+  const actual = inspectCss(
+    'app/feature.module.css',
+    '.x{transition:opacity var(--sc-motion-fast) cubic-bezier(.2,.8,.2,1);animation-timing-function:ease-in;z-index:100}',
+  );
+  assert.deepEqual(overages(actual, {}).map((entry) => entry.key[0]).sort(), [
+    'literal-easing',
+    'literal-easing',
+    'literal-z-index',
+  ]);
+});
+
 test('theme owner and SVG URL fragment are not debt', () => {
   assert.deepEqual(inspectCss('app/theme.css', ':root{--sc-text:#fff}'), {});
   assert.deepEqual(

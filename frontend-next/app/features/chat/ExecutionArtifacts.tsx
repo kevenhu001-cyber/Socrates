@@ -221,7 +221,9 @@ function FileTile({ file, alt }: { file: ConversationFile; alt?: string }) {
       ) : (
         <a className={`${outcome.summary} ${styles.open}`} {...downloadProps}>
           {contents}
-          <DownloadIcon size={18} />
+          <span className={styles.downloadGlyph} aria-hidden="true">
+            <DownloadIcon size={18} />
+          </span>
         </a>
       )}
     </span>

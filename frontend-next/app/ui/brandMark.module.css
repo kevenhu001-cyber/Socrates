@@ -29,7 +29,7 @@
     will-change: transform;
   }
   .loading[data-delayed] {
-    animation: brand-loading-in var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
+    animation: global(sc-fade-in) var(--sc-motion-quick) var(--sc-ease-out) var(--sc-loading-delay)
       both;
   }
   .loading[data-delayed] .animated {
@@ -37,11 +37,3 @@
   }
 }
 
-@keyframes brand-loading-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}

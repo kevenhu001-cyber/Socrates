@@ -648,7 +648,7 @@ function BootOverlay({ pending, label }: Readonly<{ pending: boolean; label: str
   }, [pending, state]);
   useEffect(() => {
     if (state !== 'leaving') return undefined;
-    const timer = window.setTimeout(() => setState('gone'), 240);
+    const timer = window.setTimeout(() => setState('gone'), motion.base);
     return () => window.clearTimeout(timer);
   }, [state]);
   if (state === 'gone') return null;
