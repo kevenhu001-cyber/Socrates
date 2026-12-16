@@ -283,7 +283,9 @@ function seriesListOf(payload) {
     if (!Array.isArray(entry.data)) {
       const data = firstDefined(entry, ['values', 'points', 'yValues', 'y_values', 'y']);
       if (Array.isArray(data)) entry.data = data;
-      else if (isRecord(entry.data)) entry.data = Object.values(entry.data);
+      else if (isRecord(entry.data)) {
+        entry.data = Object.entries(entry.data).map(([name, value]) => ({ name, value }));
+      }
     }
     if (entry.type && !entry.kind && ['line', 'area', 'bar', 'scatter'].includes(entry.type))
       entry.kind = entry.type;
@@ -385,8 +387,35 @@ function normalizeCategoryPayload(template, payload, warnings) {
     }
     if (entry.data.length && entry.data.every((point) => isRecord(point))) {
       const labels = entry.data.map((point) => firstDefined(point, POINT_LABEL_KEYS));
-      if (!Array.isArray(payload.categories) && labels.every((label) => label !== undefined))
-        payload.categories = labels.map(categoryOf);
+      if (labels.every((label) => label !== undefined)) {
+        if (!Array.isArray(payload.categories)) payload.categories = labels.map(categoryOf);
+        const categories = payload.categories.map((key) => String(categoryOf(key)));
+        const keys = labels.map((key) => String(categoryOf(key)));
+        // A missing named point is a gap, never a reason to shift later
+        // measurements onto earlier categories. Only align unambiguous keys.
+        if (
+          keys.length !== categories.length ||
+          keys.some((key, index) => key !== categories[index])
+        ) {
+          const points = new Map(keys.map((key, i) => [key, entry.data[i]]));
+          const axis = new Set(categories);
+          if (
+            points.size !== keys.length ||
+            axis.size !== categories.length ||
+            keys.some((key) => !axis.has(key))
+          ) {
+            warnings.push('Ambiguous category labels. Use unique labels matching the axis.');
+            next.data = [];
+            return next;
+          }
+          if (keys.length < categories.length) warnings.push('Missing named values are shown as gaps.');
+          next.data = coerceNumbers(
+            categories.map((key) => points.get(key) ?? null),
+            stats,
+          );
+          return next;
+        }
+      }
     }
     next.data = coerceNumbers(entry.data, stats);
     return next;
@@ -564,13 +593,15 @@ function normalizeHeatmapPayload(payload, warnings) {
     const cells = raw.map((item) =>
       Array.isArray(item) ? item : [item.x, item.y, item.value ?? item.v ?? item.z],
     );
-    const isDeclaredMatrix =
-      Array.isArray(payload.xCategories) &&
-      Array.isArray(payload.yCategories) &&
-      payload.xCategories.length === 3 &&
-      raw.length === payload.yCategories.length &&
-      Array.isArray(payload.values);
-    if (!isDeclaredMatrix) {
+    // A three-column matrix can look like [x,y,value] tuples. Honor
+    // explicit matrix fields and shaped values; keep legacy sparse data.
+    const dense =
+      raw === payload.matrix ||
+      raw === payload.z ||
+      (raw === payload.values && payload.xCategories?.length === 3 && raw.length === payload.yCategories?.length);
+    if (dense && raw.every(Array.isArray)) {
+      payload.values = raw;
+    } else {
       const xCats = Array.isArray(payload.xCategories) ? payload.xCategories.map(categoryOf) : [];
       const yCats = Array.isArray(payload.yCategories) ? payload.yCategories.map(categoryOf) : [];
       const indexIn = (list, key, declared) => {
@@ -701,6 +732,16 @@ export function normalizeFunctionExpression(source) {
   while (text.endsWith('$')) text = text.slice(0, -1);
   text = text.trim();
 
+  // If the equation explicitly binds a frequency variable, rename that
+  // variable only. Never infer a unit conversion or replace a free constant.
+  const binding = text.match(/^[a-zA-Z]\s*\(\s*(f|ω|\\omega)\s*\)\s*=\s*/);
+  if (binding && !/\bx\b/.test(text)) {
+    const rhs = text.slice(binding[0].length);
+    text = binding[1] === 'f'
+      ? rhs.replace(/(^|[^a-zA-Z_])f(?![a-zA-Z_0-9])/g, '$1x')
+      : rhs.replace(/ω|\\omega\b/g, 'x');
+  }
+
   // Strip equation LHS, e.g. "y = ", "y(x) = ", "f(x) = ", "y_1(x) = ", "f1(t) = "
   text = text.replace(
     /^(?:y(?:_\d+)?(?:\s*\(\s*[a-zA-Z_]\s*\))?|[a-zA-Z](?:_\d+|\d+)?\s*\(\s*[a-zA-Z_]\s*\))\s*=\s*/i,
@@ -767,8 +808,12 @@ export function normalizeFunctionExpression(source) {
       text = text.replace(/\bz\b/g, 'x');
     }
   }
+  // Do not turn malformed scientific notation into an Euler product.
+  if (/\d[eE][+-]{2,}\d/.test(text)) return text;
   const tokens = [];
-  const pattern = /\s*(?:(\d+\.?\d*|\.\d+)|([A-Za-z]+)|(.))/gy;
+  // Keep scientific notation atomic, just as parseFunctionExpression
+  // does. Inserting '*' between 1 and e-6 silently changes a capacitor.
+  const pattern = /\s*(?:((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z]+)|(.))/gy;
   let match;
   while ((match = pattern.exec(text)) !== null) {
     if (match[0] === '') break;
