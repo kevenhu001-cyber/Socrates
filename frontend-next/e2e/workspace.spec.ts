@@ -2514,7 +2514,8 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   const fast = page.getByRole('switch', { name: 'Fast response' });
   await expect(fast).toBeVisible();
   await fast.click();
-  await page.getByRole('button', { name: /^Model selection/ }).click();
+  await expect(fast).toBeChecked();
+  await page.getByRole('button', { name: /Model selection.*Beagle/ }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
   const study = page.getByRole('button', { name: /Study model/ });
   await expect(study).toBeVisible();
@@ -2527,13 +2528,65 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
      return focus to the collapsed trigger. */
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
-  await page.getByRole('button', { name: /^Model selection/ }).click();
+  await page.getByRole('button', { name: /Model selection.*Study model/ }).click();
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
   await expect(fast).toBeHidden();
+  await page.route('**/api/v2/chat/stream', async (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.providerId).toBe('test-provider');
+    expect(body.reasoning_effort).toBe('medium');
+    return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'data: [DONE]\n\n' });
+  });
+  await page.getByRole('textbox', { name: 'Ask anything' }).fill('Test the selected model');
+  const turn = page.waitForRequest('**/api/v2/chat/stream');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  expect((await turn).postDataJSON().providerId).toBe('test-provider');
   expect(errors).toEqual([]);
 });
+
+for (const width of [390, 1440]) {
+  test(`model lookup recovers an unsent draft at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const { errors, wasSent } = await fixture(page);
+    let configReads = 0;
+    let providerReads = 0;
+    let available = false;
+    await page.route('**/api/v2/config', (route) => {
+      configReads++;
+      return route.fulfill({ json: { hasBeagleKey: false } });
+    });
+    await page.route('**/api/v2/api-keys', (route) => {
+      providerReads++;
+      return available
+        ? route.fulfill({
+            json: {
+              providers: [{ id: 'test-provider', label: 'Study model', model: 'study-v1', hasKey: true }],
+            },
+          })
+        : route.fulfill({ status: 429, json: { error: 'Please try again shortly' } });
+    });
+
+    await page.goto('/');
+    const composer = page.getByRole('textbox', { name: 'Ask anything' });
+    await composer.fill('Keep this unsent draft');
+    await expect(page.getByText('Couldn’t load models.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Configure a model to send messages' })).toHaveCount(0);
+    const send = page.getByRole('button', { name: 'Send message' });
+    await expect(send).toBeDisabled();
+    const before = { configReads, providerReads };
+    available = true;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(send).toBeEnabled();
+    await expect(composer).toHaveValue('Keep this unsent draft');
+    await expect(page.getByText('Couldn’t load models.', { exact: true })).toHaveCount(0);
+    expect(providerReads).toBe(before.providerReads + 1);
+    expect(configReads).toBe(before.configReads);
+    expect(wasSent()).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('mobile dark mode keeps composer in view and opens the attachment and navigation menus', async ({
   page,
