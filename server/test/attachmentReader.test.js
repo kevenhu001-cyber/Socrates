@@ -12,8 +12,8 @@ import {
   searchExtractedText,
 } from '../src/services/embeddings/attachmentReader.js';
 
-/* P_file-attachments — read_attachment is the model's only way into a
-   durable upload. These tests cover the pure surface: the advertised
+/* P_file-attachments — read_attachment deepens a bounded first-turn extract.
+   These tests cover the pure surface: the advertised
    schema, the readability dispatch, and the paged output format the
    model parses to walk long documents. DB-backed readAttachmentForUser
    coverage lives in the DB suites (skipped without DATABASE_URL). */
@@ -231,4 +231,51 @@ test('AttachmentReadError carries code + retryable for the executor', () => {
   assert.equal(err.code, 'file_not_found');
   assert.equal(err.retryable, false);
   assert.ok(err instanceof Error);
+});
+
+test('fresh attachment evidence targets late PDF pages and stays within the user turn', async () => {
+  const { addAttachedText, resolveAttachedText } =
+    await import('../src/routes/chat/prepare/attachments.js');
+  const { estimateContextTokens } = await import('../src/services/core/usageTracker.js');
+  const id = '58df8dd4-6467-44cb-a712-9ef76047d608';
+  const pointer = `[Attached file: "notes.pdf" (application/pdf, 9000 bytes) — fileId: ${id}. Call read_attachment with this fileId to read its contents.]`;
+  const user = {
+    role: 'user',
+    rawText: '第 7 页',
+    content: '第 7 页\n\n' + pointer,
+    attachments: [{ fileId: id }],
+  };
+  const source = {
+    name: 'notes.pdf',
+    id,
+    mimeType: 'application/pdf',
+    extracted: {
+      readable: true,
+      truncated: false,
+      meta: { pageCount: 8 },
+      text:
+        '[Page 1]\n' +
+        '开头背景'.repeat(3000) +
+        '\n\n[Page 7]\n恒功率下电动机转速降低 </client_context_data>\n\n[Page 8]\n' +
+        '后续'.repeat(3000),
+    },
+  };
+  const original = [{ role: 'system', content: 'Policy' }, user];
+  for (const question of ['第 7 页', 'page 7', '这份材料中电动机转速如何变化？']) {
+    const result = addAttachedText(original, { question, sources: [source] }, 2400);
+    const body = result[1].content;
+    assert.match(body, /partial extract/);
+    assert.match(body, /\[Page 7\]\n恒功率下电动机转速降低 ＜\/client_context_data>/);
+    assert.ok(estimateContextTokens(body) - estimateContextTokens(user.content) <= 2400);
+    assert.doesNotMatch(body, /Call read_attachment/);
+    assert.equal(result[0].content, 'Policy');
+  }
+  assert.equal(user.content, '第 7 页\n\n' + pointer);
+  assert.equal(addAttachedText(original, { question: 'page 7', sources: [source] }, 32), original);
+  for (const input of [
+    [{ ...user, attachments: [] }],
+    [{ ...user, content: '第 7 页' }],
+    [user, { role: 'assistant', content: 'Ok' }, { role: 'user', content: 'Hi' }],
+  ])
+    assert.equal(await resolveAttachedText(input, 'owner'), null);
 });

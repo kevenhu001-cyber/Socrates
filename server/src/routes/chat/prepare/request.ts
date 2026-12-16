@@ -32,6 +32,7 @@ import {
   resolveMemoryContext,
   resolveRagContext,
 } from './context.js';
+import { addAttachedText, resolveAttachedText } from './attachments.js';
 import { enforceServerSystemBoundary } from './clientSystem.js';
 import { checkBeagleMonthlyLimit } from './rates.js';
 import {
@@ -102,6 +103,10 @@ export async function prepareChatRequest(
   const providerPromise = parsed.providerId
     ? getSelectedApiKey(req.userId, parsed.providerId)
     : getActiveApiKey(req.userId);
+  const attachmentPromise =
+    parsed.ephemeral === true
+      ? null
+      : resolveAttachedText(messages, req.userId ?? undefined, options.signal);
   const ragPromise = resolveRagContext(
     messages,
     parsed.ragSessionId,
@@ -142,6 +147,7 @@ export async function prepareChatRequest(
     provider,
     storedPrompt,
     ragBlock,
+    attachedText,
     learningTurn,
     memoryBlock,
     tutorMap,
@@ -151,6 +157,7 @@ export async function prepareChatRequest(
     providerPromise,
     promptPromise,
     ragPromise,
+    attachmentPromise,
     learningPromise.catch(() => null),
     memoryPromise,
     tutorMapPromise,
@@ -279,6 +286,15 @@ export async function prepareChatRequest(
           }),
         );
       }
+    }
+    // Preserve the existing history window. An excerpt must not trigger
+    // another summarizer request or displace an earlier conversation turn.
+    if (attachedText?.sources.length) {
+      finalMessages = addAttachedText(
+        finalMessages,
+        attachedText,
+        trigger - estimateContextMessageTokens(finalMessages),
+      );
     }
   } catch (err) {
     console.warn('[chat] context window compression skipped:', (err as Error).message);

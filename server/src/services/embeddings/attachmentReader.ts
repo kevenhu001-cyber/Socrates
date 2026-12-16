@@ -8,7 +8,8 @@
  *     fileId} — a durable reference, never a pre-parsed text dump.
  *   - The user message carries a `[Attached file: "name" (mime, size) —
  *     fileId: <uuid>]` pointer per attachment so the model knows the file
- *     exists and can call the `read_attachment` native tool on demand.
+ *     exists. New uploads include a bounded excerpt when available; the
+ *     model can call `read_attachment` to fetch additional content.
  *
  * Extraction strategy by stored mime/kind:
  *   - text/* and textual application types → encoding-detected read
@@ -51,11 +52,11 @@ export const READ_ATTACHMENT_TOOL = {
       'for image attachments, or metadata for media/binary files.\n\n' +
       '## When to call\n' +
       "- The user asks about an attached file's contents: summarize, analyze, quote, extract data, answer questions, review code.\n" +
-      '- Always read an attachment before answering questions about it — do not guess its contents from the filename.\n' +
+      '- Use a supplied attachment extract first. Read missing content when needed; never infer it from a filename.\n' +
       '- For long documents, page through with `offset` until `hasMore` is false.\n' +
       '- To locate content inside a long document, pass a short `question` first — the tool returns the most relevant passages with their char offsets, then read around a hit with `offset`.\n\n' +
       '## When NOT to call\n' +
-      "- The file's content was already returned by an earlier call in this turn — reuse it.\n" +
+      '- The user message or an earlier call already supplied sufficient file content — reuse it.\n' +
       '- The user mentions a file by name but no `[Attached file: …]` pointer with a fileId exists — there is nothing to read.\n\n' +
       '## Paging\n' +
       'Each call returns at most `limit` characters starting at `offset`. The result header reports ' +
@@ -420,7 +421,11 @@ export function searchExtractedText(
   return { query, hitCount: ranked.length, hits };
 }
 
-async function extractFile(file: FileRow, question?: string): Promise<Extracted> {
+async function extractFile(
+  file: FileRow,
+  question?: string,
+  localOnly = false,
+): Promise<Extracted> {
   const mime = String(file.mimeType || '').toLowerCase();
   const displayName = displayFileName(file.name);
   try {
@@ -436,6 +441,7 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
          own vision-capable provider — without it these documents were a
          dead end that could only ask the user to re-upload images. */
       if (
+        !localOnly &&
         mime === 'application/pdf' &&
         result?.pages?.length &&
         result.pagesMissingText?.length &&
@@ -561,17 +567,27 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
   }
 }
 
-async function extractCached(file: FileRow, question?: string): Promise<Extracted> {
+function revisionKey(file: FileRow) {
+  return `${file.id}:${file.sha256}`;
+}
+
+async function extractCached(
+  file: FileRow,
+  question?: string,
+  localOnly = false,
+): Promise<Extracted> {
   // The library replaces bytes under the same file ID. Key both prewarm
   // and reads by revision so a slow previous parse cannot win a later save.
-  const key = `${file.id}:${file.sha256}${question ? `|q:${question}` : ''}`;
+  const key = revisionKey(file) + (question ? `|q:${question}` : '');
   const hit = EXTRACT_CACHE.get(key);
   if (hit) {
     EXTRACT_CACHE.delete(key);
     EXTRACT_CACHE.set(key, hit);
     return hit;
   }
-  const extracted = await extractFile(file, question);
+  const extracted = await extractFile(file, question, localOnly);
+  // A partial local read must not prevent OCR on a later explicit tool call.
+  if (localOnly && (extracted.meta.scanned || extracted.meta.pagesWithoutText)) return extracted;
   if (extracted.text.length <= EXTRACT_CACHE_TEXT_CAP) {
     EXTRACT_CACHE.set(key, extracted);
     if (EXTRACT_CACHE.size > EXTRACT_CACHE_MAX) {
@@ -580,6 +596,49 @@ async function extractCached(file: FileRow, question?: string): Promise<Extracte
     }
   }
   return extracted;
+}
+
+async function ownedFile(fileId: string, userId: string) {
+  const db = getDb();
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.id, fileId), eq(files.userId, userId)))
+    .limit(1);
+  if (!file) {
+    throw new AttachmentReadError(
+      'file_not_found',
+      'Attachment not found — the file may have been deleted or does not belong to this user.',
+      false,
+    );
+  }
+  return file;
+}
+
+// Sending immediately after upload may race the background parse. Join the
+// same local work without starting any vision/OCR provider call.
+const preparing = new Map<string, Promise<Extracted>>();
+function localText(file: FileRow): Promise<Extracted> {
+  const key = revisionKey(file);
+  const pending = preparing.get(key);
+  if (pending) return pending;
+  const job = extractCached(file, undefined, true).finally(() => preparing.delete(key));
+  preparing.set(key, job);
+  return job;
+}
+
+export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal) {
+  const file = await ownedFile(fileId, userId);
+  const mime = file.mimeType.toLowerCase();
+  if (
+    signal.aborted ||
+    mime.startsWith('image/') ||
+    !(PARSER_MIMES.has(mime) || isTextReadable(mime, file.name, file.kind))
+  )
+    return null;
+  const extracted = await localText(file);
+  if (signal.aborted || !extracted.text.trim() || extracted.meta.scanned) return null;
+  return { id: file.id, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
 /**
@@ -593,7 +652,7 @@ export function prewarmAttachmentExtract(file: FileRow): void {
   const mime = String(file.mimeType || '').toLowerCase();
   if (!PARSER_MIMES.has(mime)) return;
   setTimeout(() => {
-    void extractCached(file).catch(() => {
+    void localText(file).catch(() => {
       /* reported by the tool call */
     });
   }, 120);
@@ -622,19 +681,7 @@ export async function readAttachmentForUser(input: {
       ? input.question.trim().slice(0, 500)
       : undefined;
 
-  const db = getDb();
-  const [file] = await db
-    .select()
-    .from(files)
-    .where(and(eq(files.id, fileId), eq(files.userId, userId)))
-    .limit(1);
-  if (!file) {
-    throw new AttachmentReadError(
-      'file_not_found',
-      'Attachment not found — the file may have been deleted or does not belong to this user.',
-      false,
-    );
-  }
+  const file = await ownedFile(fileId, userId);
 
   /* The question shapes the extraction only for images (it focuses the
      vision prompt); keying the cache by it for text files would store one
