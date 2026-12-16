@@ -108,12 +108,12 @@
 @media (hover: hover) {
   .tab:hover,
   .returnLink:hover {
-    background: color-mix(in srgb, var(--sc-hover) 50%, transparent);
+    background: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-hover) 50%, transparent));
   }
 }
 .tab[data-selected],
 .tab:active {
-  background: color-mix(in srgb, var(--sc-text) 7%, transparent);
+  background: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 7%, transparent));
 }
 .tab[data-selected] {
   font-weight: var(--sc-weight-medium);
@@ -315,7 +315,7 @@
 }
 .segments {
   --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
-  --segmented-control-thumb-background: var(--sc-desktop-edge, var(--sc-panel));
+  --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
   --segmented-control-thumb-shadow: 0 0 0 1px var(--sc-line-soft);
   --segmented-control-option-highlight-background-color: var(--sc-hover);
   --color-ring: var(--sc-focus);

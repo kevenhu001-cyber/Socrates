@@ -95,8 +95,8 @@ html[data-show-grid='true'] .main {
 
 .rail {
   /* Contrast against the rail itself, not the much darker chat canvas. */
-  --sc-nav-hover: color-mix(in srgb, var(--sc-text) 4%, transparent);
-  --sc-nav-active: color-mix(in srgb, var(--sc-text) 8%, transparent);
+  --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 4%, transparent));
+  --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 8%, transparent));
   background: var(--sc-sidebar);
   inset-block: 0;
   height: 100dvh;
@@ -114,8 +114,8 @@ html[data-show-grid='true'] .main {
   --sc-nav-active-text: var(--sc-nav-text);
   --sc-sidebar-muted: var(--sc-nav-text);
   --mantine-color-dimmed: var(--sc-nav-text);
-  --sc-nav-hover: color-mix(in srgb, var(--sc-nav-text) 7%, var(--sc-phone-drawer-base));
-  --sc-nav-active: color-mix(in srgb, var(--sc-nav-text) 14%, var(--sc-phone-drawer-base));
+  --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-nav-text) 7%, var(--sc-phone-drawer-base)));
+  --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-nav-text) 14%, var(--sc-phone-drawer-base)));
   display: flex;
   height: 100dvh;
   max-height: 100dvh;
@@ -1272,7 +1272,7 @@ html[data-show-grid='true'] .main {
 @media (min-width: 48em) {
   .rail .nav:not([data-collapsed]) {
     --sc-nav-text: color-mix(in srgb, var(--sc-text) 84%, var(--sc-sidebar));
-    --sc-nav-active: color-mix(in srgb, var(--sc-text) 10%, transparent);
+    --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 10%, transparent));
   }
   .rail .brand {
     font-size: var(--sc-font-size-xl);
