@@ -4,9 +4,8 @@
  *
  * Why a CLI wrapper: the project's MiniMax credential is centralized
  * in `~/.mmx/config.json` (set up via `mmx auth login`). Calling
- * `mmx vision describe` keeps quota + auth on the same surface as
- * `mmx search query` and `mmx quota`, instead of splitting across a
- * second env-var key.
+ * `mmx vision describe` keeps quota + auth on the mmx CLI surface
+ * instead of splitting them across a second env-var key.
  *
  * Limits / caveats:
  *   - The CLI takes a local file path or HTTP URL. For browser

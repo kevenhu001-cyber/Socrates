@@ -24,7 +24,6 @@ scripts/
 ├── clean-local-artifacts.sh     ← 移除本仓库未跟踪的临时产物（shots、debug.log 等）
 ├── restart-server.sh            ← 停 + 起 socrates-api systemd 服务
 ├── rotate-secrets.sh            ← 重新生成 secrets/SESSION_SECRET 等敏感值
-├── search.sh                    ← 全仓 ripgrep 助手（用法见脚本注释）
 └── test-deploy-flow.sh          ← 部署夹具：锁、候选构建、失败回滚（ci.yml + 本地）
 ```
 
