@@ -7,6 +7,7 @@ import {
   VISUALIZATION_ITEM_LIMITS,
   VISUALIZATION_TEMPLATES as SHARED_VISUALIZATION_TEMPLATES,
   normalizeVisualizationSpec,
+  numericLineAxis,
 } from '@socrates/core/visualizationNormalize';
 
 /**
@@ -332,11 +333,11 @@ export const VISUALIZATION_TEMPLATE_CONTRACTS = {
     },
   },
   line: {
-    guidance: `payload is {categories?,series:[{name?,role?,data:[numbers]}],xLabel?,yLabel?,annotations?}. series is always an array of objects. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. ${POINT_RULE} Optional annotations (point/line/band callouts on the first series) follow the function-template contract.`,
+    guidance: `payload is {categories?,series:[{name?,role?,data:[numbers]}],xLabel?,yLabel?,annotations?}. series is always an array of objects. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. Use xValues instead of categories for numeric coordinates such as elapsed time: one finite unique x per sample, including explicit null for missing y; add xLabel/yLabel with units. ${POINT_RULE} Optional annotations (point/line/band callouts on the first series) follow the function-template contract.`,
     payload: COMMON_NUMERIC_PAYLOAD,
   },
   area: {
-    guidance: `Use the line-chart payload: categories? plus an array of numeric series. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. ${POINT_RULE}`,
+    guidance: `Use the line-chart payload: categories? (or xValues for a numeric axis) plus an array of numeric series. ${NUMBER_RULE} If categories is present, every series.data has exactly one value per category. ${POINT_RULE}`,
     payload: COMMON_NUMERIC_PAYLOAD,
   },
   bar: {
@@ -716,8 +717,21 @@ export function validateVisualizationSpec(input: unknown) {
       parsed.data.template === 'paper_chart'
         ? (data as z.infer<typeof paperChartPayload>)
         : (data as z.infer<typeof categoryChartPayload>);
-    if (Array.isArray(chartData.categories))
+    const valueAxis =
+      ['line', 'area'].includes(parsed.data.template) && chartData.xAxisType === 'value';
+    if (valueAxis) {
+      const x = numericLineAxis(parsed.data.template, chartData);
+      if (!x) {
+        addIssue('payload.categories', 'numeric x coordinates must be finite and unique. Use scatter for repeated coordinates.');
+      } else {
+        chartData.series.forEach((series, index) => {
+          if (series.data.length !== x.length)
+            addIssue('payload.series.' + index + '.data', 'provide one value per x coordinate; use null for missing measurements.');
+        });
+      }
+    } else if (Array.isArray(chartData.categories)) {
       checkSeriesLengths(chartData.series, chartData.categories.length, 'payload.series');
+    }
     checkHasValues(chartData.series, 'payload.series');
   }
   if (parsed.data.template === 'histogram') {

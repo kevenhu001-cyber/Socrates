@@ -323,8 +323,27 @@ function boxSummaryOf(value, stats) {
   return numbers;
 }
 
+/** A value axis is explicit, never inferred from numeric category labels. */
+export function numericLineAxis(template, payload) {
+  const x = payload?.categories;
+  return ['line', 'area'].includes(template) &&
+    payload?.xAxisType === 'value' && Array.isArray(x) && x.length &&
+    x.every((v, i) => Number.isFinite(v) && (i === 0 || v > x[i - 1]))
+      ? x
+      : null;
+}
+
 function normalizeCategoryPayload(template, payload, warnings) {
-  if (payload.categories === undefined || payload.categories === null) {
+  const declaredX = firstDefined(payload, ['xValues', 'x_values']);
+  const valueAxis =
+    ['line', 'area'].includes(template) &&
+    (declaredX !== undefined || payload.xAxisType === 'value' || payload.xAxis?.type === 'value');
+  if (valueAxis) {
+    payload.xAxisType = 'value';
+    payload.categories =
+      declaredX ?? payload.categories ?? payload.x ?? axisCategories(payload.xAxis);
+  }
+  if (!valueAxis && (payload.categories === undefined || payload.categories === null)) {
     const categories =
       firstDefined(payload, ['labels', 'xValues', 'x_values', 'x']) ??
       axisCategories(payload.xAxis);
@@ -422,6 +441,24 @@ function normalizeCategoryPayload(template, payload, warnings) {
   });
   if (stats.dropped)
     warnings.push(`Ignored ${plural(stats.dropped, 'non-numeric value')}; they are shown as gaps.`);
+  if (valueAxis) {
+    // Pair every series by original index before sorting. An explicit null
+    // is a gap; never infer which position a too-short series left out.
+    if (!Array.isArray(payload.categories)) return;
+    const x = payload.categories.map((value) => coerceNumber(value) ?? value);
+    payload.categories = x;
+    if (x.some((value) => !Number.isFinite(value)) || new Set(x).size !== x.length) return;
+    if (payload.series.some((entry) => !Array.isArray(entry?.data) || entry.data.length !== x.length)) return;
+    const order = x.map((_, index) => index).sort((a, b) => x[a] - x[b]);
+    if (order.some((index, i) => index !== i)) {
+      payload.categories = order.map((i) => x[i]);
+      payload.series = payload.series.map((series) => ({
+        ...series,
+        data: order.map((i) => series.data[i]),
+      }));
+    }
+    return;
+  }
   if (Array.isArray(payload.categories)) payload.categories = payload.categories.map(categoryOf);
   if (template === 'radar') reconcileRadar(payload, warnings);
   else if (Array.isArray(payload.categories)) reconcileLengths(template, payload, warnings);

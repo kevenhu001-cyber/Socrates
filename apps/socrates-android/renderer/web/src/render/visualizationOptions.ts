@@ -1,4 +1,5 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
+import { numericLineAxis } from '@socrates/core/visualizationNormalize';
 import { robustExtent, sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './visualizationLabels.ts';
 import type { VizSpec } from './visualizationSpec.ts';
@@ -531,6 +532,7 @@ function cartesianChartOption(
   chartType: string,
 ): ChartOption {
   const payload = spec.payload;
+  const x = numericLineAxis(spec.template, payload);
   let categories: Array<string | number> = payload.categories || [];
   let axisLayout = categoryAxisLayout(categories);
   const seriesInput = payload.series || [];
@@ -548,7 +550,7 @@ function cartesianChartOption(
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
     aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
-    tooltip: { trigger: 'axis', ...tooltipBase },
+    tooltip: { trigger: 'axis', ...(x && { axisPointer: { snap: true } }), ...tooltipBase },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
       left: 10,
@@ -557,7 +559,17 @@ function cartesianChartOption(
       bottom: payload.xLabel ? 30 : 10,
       containLabel: true,
     },
-    xAxis: {
+    xAxis: x ? {
+      type: 'value',
+      scale: true,
+      name: payload.xLabel || '',
+      nameLocation: 'middle',
+      nameGap: 34,
+      nameTextStyle: { color: colors.muted, fontFamily },
+      axisLabel: { color: colors.muted, fontFamily, hideOverlap: true },
+      axisLine: { lineStyle: { color: colors.line } },
+      splitLine: { show: false },
+    } : {
       type: 'category',
       data: categories,
       name: payload.xLabel || '',
@@ -595,9 +607,21 @@ function cartesianChartOption(
       return {
         name: series.name || 'Series ' + (index + 1),
         type,
-        data: series.data,
+        data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
         showSymbol: false,
+        ...(x && {
+          connectNulls: false,
+          dimensions: [
+            { name: 'x', displayName: payload.xLabel || 'x' },
+            { name: 'y', displayName: payload.yLabel || 'y' },
+          ],
+          encode: { x: 'x', y: 'y', tooltip: ['x', 'y'] },
+          showSymbol: true,
+          symbol: 'circle',
+          symbolSize: (_: unknown, { dataIndex: i }: { dataIndex: number }) =>
+            x.length <= 40 || (series.data[i - 1] == null && series.data[i + 1] == null) ? 5 : 0,
+        }),
         barMaxWidth: type === 'bar' ? 54 : undefined,
         barCategoryGap: chartType === 'histogram' ? '8%' : undefined,
         areaStyle: kind === 'area' ? { opacity: 0.16 } : undefined,

@@ -364,3 +364,41 @@ test('function corrections preserve functions rather than instructing a switch t
   assert.match(feedback.correction, /functions.*expression/);
   assert.doesNotMatch(feedback.correction, /keep series as an array|keep series as an array/i);
 });
+
+test('line tools preserve explicitly measured horizontal distances and paired series', () => {
+  const render = (payload, template = 'line') =>
+    validateIntelligentUi({ nodes: [{ type: 'visualization', template, payload }] });
+  const result = render({
+    xValues: [10, 0, 1, 4],
+    series: [{ data: [19, 4, 6, null] }, { data: [8, null, 5, 7] }],
+    xLabel: 'time (s)',
+    yLabel: 'current (mA)',
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(result.visualizations[0].payload, {
+    xAxisType: 'value',
+    categories: [0, 1, 4, 10],
+    series: [{ data: [4, 6, null, 19] }, { data: [null, 5, 7, 8] }],
+    xLabel: 'time (s)',
+    yLabel: 'current (mA)',
+  });
+  const labels = render({ categories: [2020, 2022, 2030], series: [{ data: [2, 3, 4] }] });
+  assert.equal(labels.ok, true);
+  assert.equal(labels.visualizations[0].payload.xAxisType, undefined);
+  const area = render({
+    xAxis: { type: 'value', data: ['1e-3', '4e-3', '0'] },
+    y: [8, 9, null],
+  }, 'area');
+  assert.equal(area.ok, true, area.error);
+  assert.deepEqual(area.visualizations[0].payload.categories, [0, 0.001, 0.004]);
+  assert.deepEqual(area.visualizations[0].payload.series[0].data, [null, 8, 9]);
+  for (const [xValues, data, expected] of [
+    [[0, 0, 10], [1, 2, 4], /numeric x coordinates must be finite and unique/],
+    [[0, 'unknown', 10], [1, 2, 4], /numeric x coordinates must be finite and unique/],
+    [[0, 1, 10], [1, 4], /provide one value per x coordinate/],
+  ]) {
+    const bad = render({ xValues, series: [{ data }] });
+    assert.equal(bad.ok, false);
+    assert.match(bad.error, expected);
+  }
+});
