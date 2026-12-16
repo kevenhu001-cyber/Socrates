@@ -194,6 +194,7 @@ const ActivityVisibility = createContext<{
   recent?: Set<string>;
   sourceOnlySearch?: string;
   sourcesPromoted?: boolean;
+  promotedSourceKeys?: ReadonlySet<string>;
   showHistory: boolean;
 }>({ showHistory: true });
 
@@ -408,15 +409,27 @@ function visualizationOf(input: Record<string, unknown> | undefined) {
 
 type LinkedSource = SourceCardView & { url: string };
 
+function sourcePageKey(url: string) {
+  return url.split('#', 1)[0]!;
+}
+
 function uniquePages(sources: SourceCardView[]): LinkedSource[] {
   const seen = new Set<string>();
   return sources.filter((source): source is LinkedSource => {
     if (!source.url) return false;
-    const page = source.url.split('#', 1)[0]!;
+    const page = sourcePageKey(source.url);
     if (seen.has(page)) return false;
     seen.add(page);
     return true;
   });
+}
+
+function unpromotedPages(
+  sources: readonly LinkedSource[],
+  promotedSourceKeys: ReadonlySet<string> | undefined,
+) {
+  if (!promotedSourceKeys) return [...sources];
+  return sources.filter((source) => !promotedSourceKeys.has(sourcePageKey(source.url)));
 }
 
 type SearchResultItem = { url?: unknown; title?: unknown };
@@ -763,7 +776,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
-  const { sourceOnlySearch, sourcesPromoted } = useContext(ActivityVisibility);
+  const { sourceOnlySearch, sourcesPromoted, promotedSourceKeys } = useContext(ActivityVisibility);
 
   if (toolCallId === sourceOnlySearch) return null;
   const run = webRun(content, toolCallId, 'search');
@@ -789,6 +802,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const pages = uniquePages(
     searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
   );
+  const visiblePages = unpromotedPages(pages, sourcesPromoted ? promotedSourceKeys : undefined);
   const pending = searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
@@ -806,7 +820,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       detail={
         !stopped && (
           <div className={styles.searchStep}>
-            {pages.length > 0 && !sourcesPromoted && <SourceList sources={pages} />}
+            {visiblePages.length > 0 && <SourceList sources={visiblePages} />}
             {searches
               .filter(
                 (search) =>
@@ -830,7 +844,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const { id, content, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-  const { sourcesPromoted } = useContext(ActivityVisibility);
+  const { sourcesPromoted, promotedSourceKeys } = useContext(ActivityVisibility);
   const run = webRun(content, toolCallId, 'read');
   if (!run.length) return null;
 
@@ -867,6 +881,10 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   }
   if (!visibleStates.length) return null;
   const sources = [...pages.values()];
+  const visibleSources = unpromotedPages(
+    sources,
+    sourcesPromoted ? promotedSourceKeys : undefined,
+  );
   const pending = visibleStates.includes('running');
   const stopped = !pending && visibleStates.every((state) => state === 'stopped');
   const count = sources.length;
@@ -883,7 +901,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       state={pending ? 'running' : stopped ? 'stopped' : 'done'}
       title={title}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
-      detail={count > 0 && !sourcesPromoted && <SourceList sources={sources} />}
+      detail={visibleSources.length > 0 && <SourceList sources={visibleSources} />}
     />
   );
 }
@@ -2064,6 +2082,9 @@ function AssistantParts() {
      of steps produced them. The step timeline stays behind the activity
      control and drops the list it would otherwise repeat. */
   const sourcesPromoted = !running && hasAnswer && pages.length > 0;
+  const promotedSourceKeys = sourcesPromoted
+    ? new Set(pages.map((source) => sourcePageKey(source.url)))
+    : undefined;
   // If the user has opened or focused activity, retain that control at settle.
   // Otherwise a single successful lookup needs only a disclosure after prose.
   const sourceOnlySearch =
@@ -2143,7 +2164,7 @@ function AssistantParts() {
     : '';
   return (
     <ActivityVisibility.Provider
-      value={{ recent, sourceOnlySearch, sourcesPromoted, showHistory }}
+      value={{ recent, sourceOnlySearch, sourcesPromoted, promotedSourceKeys, showHistory }}
     >
       {showToggle ? (
         <button
