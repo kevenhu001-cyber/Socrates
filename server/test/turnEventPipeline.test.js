@@ -450,3 +450,100 @@ test(
     assert.equal(res.writableEnded, true);
   },
 );
+
+for (const scenario of ['same ID', 'distinct IDs', 'refusal']) {
+  test(`visual validation retry: ${scenario}`, { timeout: 10000 }, async () => {
+    const frames = [];
+    const req = new EventEmitter();
+    req.app = { locals: {} };
+    const messages = [{ role: 'user', content: 'Plot a line chart for x=[0,1,3], y=[1,3,7].' }];
+    req.body = { messages };
+    const res = new EventEmitter();
+    res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
+    res.flushHeaders = () => {};
+    res.write = (value) => frames.push(value);
+    res.end = () => {
+      res.writableEnded = true;
+      res.emit('finish');
+    };
+
+    const data = { name: 'measurements', data: [1, 3, 7] };
+    const valid = (invalid) => ({
+      nodes: [{
+        id: 'curve', type: 'visualization', template: 'line',
+        title: 'Synthetic measurements', accessibilitySummary: 'The measured values rise.',
+        payload: {
+          categories: ['0', '1', '3'], series: [invalid ? { ...data, data: [null, null, null] } : data],
+        },
+      }],
+    });
+    const reply = (id, invalid, reason = 'tool_calls', content) => new Response(
+      frame({ choices: [{
+        delta: { ...(content && { content }), tool_calls: [{
+          index: 0, id, type: 'function',
+          function: { name: 'render_intelligent_ui', arguments: JSON.stringify(valid(invalid)) },
+        }] },
+        finish_reason: reason,
+      }] }) + 'data: [DONE]\n\n',
+    );
+    const requests = [];
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), 'https://provider.example/v1/chat/completions');
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      if (requests.length === 1) {
+        return scenario === 'refusal'
+          ? reply('slot-0', false, 'content_filter', 'I cannot make a chart.')
+          : reply('slot-0', true);
+      }
+      if (requests.length === 2) return reply(scenario === 'distinct IDs' ? 'slot-1' : 'slot-0', false);
+      assert.equal(requests.length, 3, 'recovery adds no further provider requests');
+      return new Response(frame({
+        choices: [{ delta: { content: 'The third value is 7.' }, finish_reason: 'stop' }],
+      }) + 'data: [DONE]\n\n');
+    };
+    await runChatStreamPipeline({
+      req, res,
+      prep: { payload: {
+        messages, provider: { url: 'https://provider.example/v1', keyPlaintext: 'fixture', model: 'test' },
+        mode: 'chat',
+      } },
+      sessionIdFromQuery: null, projectIdFromBody: null, turnId: null,
+    });
+    const events = frames
+      .filter((text) => text.startsWith('event: turn_event'))
+      .map((text) => JSON.parse(text.split('data: ')[1]));
+    const commits = events.filter((event) => event.type === 'ui.commit');
+    const { reduceTurnEvent } = await import('../../packages/core/src/turnRuntime.js');
+    const runtime = events.reduce(reduceTurnEvent, null);
+    assert.equal(runtime.lifecycle, 'done');
+    assert.ok(requests[0].tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
+    assert.equal(frames.some((text) => text.startsWith('event: error')), false);
+    if (scenario === 'refusal') {
+      assert.equal(requests.length, 1);
+      assert.equal(commits.length, 0);
+      assert.equal(runtime.uiSurfaces.filter((surface) => surface.phase === 'committed').length, 0);
+      assert.ok(frames.some((text) => text.includes('I cannot make a chart.')));
+      return;
+    }
+    assert.equal(requests.length, 3);
+    assert.match(requests[1].messages.find((message) => message.role === 'tool').content, /retryable: yes/);
+    const rejected = events.find((event) => event.type === 'ui.abort');
+    assert.equal(rejected.surfaceId, 'slot-0');
+    assert.equal(commits.length, 1, 'the valid retry must actually produce a committed chart');
+    assert.notEqual(commits[0].surfaceId, rejected.surfaceId);
+    assert.deepEqual(commits[0].nodes[0].payload.series[0].data, [1, 3, 7]);
+    const results = requests[2].messages.filter((message) => message.role === 'tool');
+    const historyIds = requests[2].messages.flatMap((message) =>
+      message.tool_calls?.map((call) => call.id) || [],
+    );
+    assert.deepEqual(results.map((message) => message.tool_call_id), historyIds);
+    assert.deepEqual(historyIds, [rejected.surfaceId, commits[0].surfaceId]);
+    assert.deepEqual(
+      runtime.uiSurfaces.filter((surface) => surface.phase === 'committed').map((surface) => surface.id),
+      [commits[0].surfaceId],
+    );
+  });
+}

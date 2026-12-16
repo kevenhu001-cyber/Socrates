@@ -255,6 +255,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const MAX_EMPTY_ANSWER_REPAIRS = process.env.CHAT_EMPTY_ANSWER_REPAIR === '0' ? 0 : 1;
     let emptyAnswerRepairs = 0;
     let markupRepairHop = -1;
+    const usedToolCallIds = new Set<string>();
 
     for (
       let iter = 0;
@@ -340,6 +341,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               model: provider.model,
               userId: req.userId,
               cacheSessionId: sessionIdFromQuery ?? undefined,
+              usedToolCallIds,
               /* the operator's own statement
                * about their endpoint wins over the registry's host heuristic. */
               instantEncoding: provider.instantEncoding ?? null,
