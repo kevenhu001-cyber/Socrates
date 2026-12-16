@@ -1686,11 +1686,15 @@
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .toolGlyphRunning {
-    animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-out)
+    animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-pulse)
       var(--sc-motion-activity-delay) infinite;
   }
 }
 @keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
   50% {
     opacity: 0.65;
   }
@@ -3045,27 +3049,32 @@
   font-size: var(--sc-font-size-sm);
 }
 .vizPendingInline {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   min-block-size: 96px;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .vizPendingInline[data-pending] {
-    background-image: linear-gradient(
+  .vizPendingInline[data-pending]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
       105deg,
-      transparent 18%,
-      color-mix(in srgb, var(--sc-text) 8%, transparent) 46%,
-      transparent 72%
+      transparent 24%,
+      color-mix(in srgb, var(--sc-text) 8%, transparent) 50%,
+      transparent 76%
     );
-    background-size: 220% 100%;
-    background-repeat: no-repeat;
-    animation: pending-sweep var(--sc-motion-pending-sweep) ease-in-out infinite;
+    transform: translateX(-105%);
+    animation: pending-sweep var(--sc-motion-pending-sweep) linear infinite;
+    will-change: transform;
+    pointer-events: none;
   }
 }
 @keyframes pending-sweep {
-  from {
-    background-position-x: 120%;
-  }
   to {
-    background-position-x: -120%;
+    transform: translateX(105%);
   }
 }
 .vizPending,
@@ -3131,7 +3140,7 @@
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
   .vizPendingDot {
-    animation: breathe var(--sc-motion-activity-pulse) ease-in-out 3;
+    animation: breathe var(--sc-motion-activity-pulse) var(--sc-ease-pulse) 3;
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -4558,6 +4567,8 @@
 }
 .pendingFigure i {
   display: block;
+  position: relative;
+  overflow: hidden;
   height: 0.8rem;
   width: 65%;
   border-radius: 0.4rem;
@@ -4578,24 +4589,35 @@
   height: clamp(9rem, 28vw, 17rem);
   border-radius: 0.85rem;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .pendingFigure i {
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .pendingFigure i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
     background: linear-gradient(
       105deg,
-      var(--sc-soft) 34%,
-      var(--sc-active) 49%,
-      var(--sc-soft) 64%
+      transparent 28%,
+      var(--sc-active) 50%,
+      transparent 72%
     );
-    background-size: 260% 100%;
-    animation: sweepFigure var(--sc-motion-pending-sweep) ease-in-out infinite;
+    transform: translateX(-105%);
+    animation: sweepFigure var(--sc-motion-pending-sweep) linear infinite;
+    will-change: transform;
+  }
+  .pendingFigure i:nth-child(2)::after {
+    animation-delay: calc(2 * var(--sc-motion-source-stagger));
+  }
+  .pendingFigure i:nth-child(3)::after {
+    animation-delay: calc(4 * var(--sc-motion-source-stagger));
+  }
+  .pendingFigure i:nth-child(4)::after,
+  .pendingFigure i:nth-child(5)::after {
+    animation-delay: calc(6 * var(--sc-motion-source-stagger));
   }
 }
 @keyframes sweepFigure {
-  from {
-    background-position: 100% 0;
-  }
   to {
-    background-position: 0 0;
+    transform: translateX(105%);
   }
 }
 
@@ -5120,11 +5142,11 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .historyOverlay {
     transition:
-      opacity var(--sc-motion-fast) ease-out,
+      opacity var(--sc-motion-fast) var(--sc-ease-out),
       display var(--sc-motion-fast) allow-discrete;
   }
   .historyStage:has(.historyOverlay[aria-hidden='true']) > .historyContent {
-    animation: history-in var(--sc-motion-overlay) ease-out;
+    animation: history-in var(--sc-motion-overlay) var(--sc-ease-out);
   }
   .message[data-fresh] .markdown :global(.katex),
   .message[data-fresh] .surface {

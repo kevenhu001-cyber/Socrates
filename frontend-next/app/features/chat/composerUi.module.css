@@ -107,13 +107,6 @@
   gap: 3px;
 }
 
-.queueSend {
-  flex-shrink: 0;
-  --color-text-secondary-ghost: var(--sc-text);
-  --color-background-secondary-ghost-hover: var(--sc-hover);
-  --color-background-secondary-ghost-active: var(--sc-active);
-}
-
 .previewAttachmentGroup[data-align='block-start'] [data-slot='attachment-group'] {
   scrollbar-width: none;
 }

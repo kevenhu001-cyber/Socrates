@@ -10,7 +10,7 @@
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),
       color var(--sc-motion-fast) var(--sc-ease-out),
-      transform var(--sc-motion-fast) var(--sc-ease-out);
+      transform var(--sc-motion-press) var(--sc-ease-out);
   }
   .root:not(:disabled):active {
     transform: scale(0.96);

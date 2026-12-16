@@ -35,8 +35,14 @@
   background: var(--sc-soft);
 }
 .scSkeleton[data-visible][data-animate]::after {
+  /* Oversize the painted layer so transform movement never exposes the edge;
+     one 2x-width tile is repeated, making the loop seamless without repainting
+     background-position on every frame. */
+  inset: 0 -100%;
   background: var(--sc-skeleton-image);
-  background-size: 220% 100%;
+  background-size: 66.6667% 100%;
+  background-repeat: repeat;
+  transform: translateX(-33.3333%);
 }
 .scSkeletonLine::after {
   position: absolute;
@@ -76,12 +82,15 @@
 }
 @keyframes sc-skeleton-shimmer {
   to {
-    background-position-x: -220%;
+    transform: translateX(33.3333%);
   }
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
   .scSkeletonLine::after {
     display: none;
+  }
+  .scSkeleton.scSkeleton[data-visible][data-animate]::after {
+    animation: none;
   }
 }
 

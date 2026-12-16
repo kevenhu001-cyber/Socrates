@@ -1565,20 +1565,6 @@ function ConversationComposer({
             data-slot="input-group-addon"
             data-align="inline-end"
           >
-            {canQueueFollowUp && (
-              <SdkButton
-                type="button"
-                color="secondary"
-                variant="ghost"
-                size="sm"
-                pill
-                className={composerUi.queueSend}
-                aria-label={t({ en: 'Send after this reply', zh: '在这条回复结束后发送' })}
-                onClick={queueFollowUp}
-              >
-                {t({ en: 'Queue', zh: '排队' })}
-              </SdkButton>
-            )}
             <AuiIf
               condition={(state) => state.thread.isRunning || Boolean(state.composer.submission)}
             >

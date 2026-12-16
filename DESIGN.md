@@ -119,6 +119,9 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   recurring busy indicators have named roles in `app/theme.css`. They preserve
   established timings and existing reduced-motion guards; startup recovery delays
   and the reduced-motion nonzero sentinel are not ordinary animation tokens.
+  Continuous busy pulses (tool/figure activity dots) use the symmetric
+  `--sc-ease-pulse`; transform sheens stay linear so their cadence does not
+  accelerate or stall at the loop boundary.
 - Document paper and media overlays have fixed content roles that intentionally
   do not flip with appearance. Syntax and file-type accents remain scheme-aware.
   Default-dark mobile drawer, editor and attachment roles remain scoped to their

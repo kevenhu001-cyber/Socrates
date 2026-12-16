@@ -300,9 +300,11 @@ html[data-show-grid='true'] .main {
   padding-inline: 10px;
 }
 .recentSkeleton span {
+  position: relative;
+  overflow: hidden;
   height: 26px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-line-strong);
+  background: var(--sc-soft);
 }
 .recentSkeleton span:nth-child(1) {
   width: 26%;
@@ -320,27 +322,41 @@ html[data-show-grid='true'] .main {
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .recentSkeleton {
-    animation:
-      recent-loading-in var(--sc-motion-loading-in) var(--sc-ease-out) var(--sc-loading-delay) both,
-      recent-loading-pulse var(--sc-motion-pending-sweep) ease-in-out
-        calc(var(--sc-loading-delay) + var(--sc-motion-loading-in)) infinite;
+    animation: recent-loading-in var(--sc-motion-loading-in) var(--sc-ease-out) var(--sc-loading-delay)
+      both;
+  }
+  .recentSkeleton span::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--sc-panel) 62%, transparent),
+      transparent
+    );
+    transform: translateX(-105%);
+    animation: recent-loading-sheen var(--sc-motion-shimmer) linear infinite;
+    will-change: transform;
+  }
+  .recentSkeleton span:nth-child(2)::after {
+    animation-delay: calc(2 * var(--sc-motion-source-stagger));
+  }
+  .recentSkeleton span:nth-child(3)::after {
+    animation-delay: calc(4 * var(--sc-motion-source-stagger));
+  }
+  .recentSkeleton span:nth-child(4)::after {
+    animation-delay: calc(6 * var(--sc-motion-source-stagger));
   }
 }
 @keyframes recent-loading-in {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 0.85;
-  }
 }
-@keyframes recent-loading-pulse {
-  0%,
-  100% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 0.45;
+@keyframes recent-loading-sheen {
+  to {
+    transform: translateX(105%);
   }
 }
 .recentGroup > p {
@@ -457,7 +473,7 @@ html[data-show-grid='true'] .main {
   width: 28px;
   height: 28px;
   border-radius: var(--sc-radius-circle);
-  transition: opacity var(--sc-motion-fast) ease-out;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 .recentAction::before,
 .recentAction::after {
@@ -551,7 +567,7 @@ html[data-show-grid='true'] .main {
 .accountChevron {
   flex: none;
   color: var(--sc-sidebar-muted);
-  transition: transform var(--sc-motion-fast) ease-out;
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 .accountTrigger[aria-expanded='true'] .accountChevron {

@@ -1120,10 +1120,26 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     await expect(recentLoader).toHaveAttribute('data-test-continuous', '');
     const skeletonStyle = await recentLoader.evaluate((element) => {
       const style = getComputedStyle(element);
-      return { delay: style.animationDelay, names: style.animationName };
+      const bars = [...element.querySelectorAll('span')].map((bar) => {
+        const sheen = getComputedStyle(bar, '::after');
+        return {
+          delay: sheen.animationDelay,
+          duration: sheen.animationDuration,
+          name: sheen.animationName,
+          timing: sheen.animationTimingFunction,
+        };
+      });
+      return { bars, delay: style.animationDelay, names: style.animationName };
     });
-    expect(skeletonStyle.names).toContain('recent-loading-pulse');
-    expect(skeletonStyle.delay).toBe('0.16s, 0.28s');
+    expect(skeletonStyle.names).toContain('recent-loading-in');
+    expect(skeletonStyle.names).not.toContain('recent-loading-pulse');
+    expect(skeletonStyle.delay).toBe('0.16s');
+    expect(skeletonStyle.bars[0]).toMatchObject({
+      duration: '1.45s',
+      timing: 'linear',
+    });
+    expect(skeletonStyle.bars[0].name).toContain('recent-loading-sheen');
+    expect(skeletonStyle.bars[1].delay).toBe('0.07s');
     expect(
       await recentLoader
         .locator('span')

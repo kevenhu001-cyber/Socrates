@@ -118,6 +118,8 @@
   --sc-motion-brand-orbit: 2.6s;
   --sc-motion-consent-out: 160ms;
   --sc-ease-slider: cubic-bezier(0.2, 0.72, 0.3, 1);
+  /* Symmetric easing for continuous busy feedback; entrances keep ease-out. */
+  --sc-ease-pulse: cubic-bezier(0.42, 0, 0.58, 1);
 
   /* Fixed media and document ink are independent of app color scheme. */
   --sc-paper: #fff;

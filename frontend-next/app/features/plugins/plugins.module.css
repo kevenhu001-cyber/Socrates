@@ -292,7 +292,7 @@
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .row,
   .promptRow {
-    transition: background-color var(--sc-motion-quick) ease-out;
+    transition: background-color var(--sc-motion-quick) var(--sc-ease-out);
   }
   .detail {
     animation: reveal var(--sc-motion-standard) var(--sc-ease-out) both;
