@@ -28,7 +28,9 @@ const {
   validateApiKeysAtBoot,
   validateEnvironment,
 } = await import('./boot/startup.js');
-const { installProcessSafetyNets, installShutdown } = await import('./boot/lifecycle.js');
+const { installHttpListenerWatchdog, installProcessSafetyNets, installShutdown } = await import(
+  './boot/lifecycle.js'
+);
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 
@@ -62,6 +64,7 @@ async function main() {
   });
 
   installShutdown(server);
+  installHttpListenerWatchdog(server, PORT);
   installProcessSafetyNets();
 
   /* Flush buffered spans before the process exits, otherwise the last few
