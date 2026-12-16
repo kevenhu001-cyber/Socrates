@@ -346,6 +346,146 @@ test(
 );
 
 test(
+  'citation retries and post-citation rewrites cannot duplicate the visible answer',
+  { timeout: 15000 },
+  async () => {
+    const dns = await import('node:dns/promises');
+    const lookup = dns.default.lookup;
+    const frames = [];
+    const req = new EventEmitter();
+    req.app = { locals: {} };
+    const messages = [
+      { role: 'system', content: 'Base' },
+      { role: 'user', content: 'Check the official result.' },
+    ];
+    req.body = { messages };
+    const res = new EventEmitter();
+    res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
+    res.flushHeaders = () => {};
+    res.write = (text) => {
+      frames.push(text);
+      return true;
+    };
+    res.end = () => {
+      res.writableEnded = true;
+      res.emit('finish');
+    };
+    const originalAnswer = 'The official result is 42.\n\n';
+    const rewrittenAnswer = 'A rewritten answer that must never reach the user.\n\n';
+    const postCitationAnswer = 'A post-citation rewrite that must never reach the user.\n\n';
+    let providerRequests = 0;
+    const call = (index, id, name, args) => ({
+      index,
+      id,
+      type: 'function',
+      function: { name, arguments: JSON.stringify(args) },
+    });
+    const response = (delta, reason = 'tool_calls') =>
+      new Response(
+        frame({ choices: [{ delta }] }) +
+          frame({ choices: [{ delta: {}, finish_reason: reason }] }) +
+          'data: [DONE]\n\n',
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    dns.default.lookup = async () => [{ address: '8.8.8.8', family: 4 }];
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('evidence.test'))
+        return new Response('The official evidence page says 42.', {
+          headers: { 'Content-Type': 'text/plain' },
+        });
+      providerRequests++;
+      const body = JSON.parse(init.body);
+      if (providerRequests === 1) {
+        return response({
+          tool_calls: [call(0, 'fetch', 'web_fetch', { url: 'https://evidence.test/guide' })],
+        });
+      }
+      if (providerRequests === 2) {
+        return response({
+          content: originalAnswer,
+          tool_calls: [
+            call(0, 'cite-bad', 'cite_sources', {
+              claims: [
+                {
+                  quote: 'The official evidence page says 42.',
+                  sourceIds: ['source-1'],
+                },
+              ],
+            }),
+          ],
+        });
+      }
+      if (providerRequests === 3) {
+        const correction = body.messages.find(
+          (message) => message.role === 'tool' && message.tool_call_id === 'cite-bad',
+        );
+        assert.match(correction.content, /\[retryable: yes\]/);
+        assert.match(correction.content, /Do not rewrite, repeat, paraphrase, extend, or narrate/);
+        assert.match(correction.content, /copied verbatim from the answer already written/);
+        return response({
+          content: rewrittenAnswer,
+          tool_calls: [
+            call(0, 'cite-good', 'cite_sources', {
+              claims: [{ quote: 'The official result is 42.', sourceIds: ['source-1'] }],
+            }),
+          ],
+        });
+      }
+      const retriedAssistant = body.messages.find((message) =>
+        message.tool_calls?.some((toolCall) => toolCall.id === 'cite-good'),
+      );
+      assert.equal(retriedAssistant.content, '');
+      const completedCitation = body.messages.find(
+        (message) => message.role === 'tool' && message.tool_call_id === 'cite-good',
+      );
+      assert.match(completedCitation.content, /finish now without more prose/);
+      return response({ content: postCitationAnswer }, 'stop');
+    };
+    try {
+      await runChatStreamPipeline({
+        req,
+        res,
+        prep: {
+          payload: {
+            messages,
+            provider: {
+              url: 'https://provider.example/v1',
+              keyPlaintext: 'test',
+              model: 'test-model',
+            },
+            mode: 'chat',
+            maxTokens: 512,
+          },
+        },
+        sessionIdFromQuery: null,
+        projectIdFromBody: null,
+        turnId: null,
+      });
+    } finally {
+      dns.default.lookup = lookup;
+    }
+    const content = frames
+      .filter((text) => text.startsWith('data: {"choices"'))
+      .map((text) => JSON.parse(text.slice(5).trim()).choices?.[0]?.delta?.content || '')
+      .join('');
+    assert.equal(providerRequests, 4);
+    assert.equal(content, originalAnswer);
+    assert.equal(content.includes(rewrittenAnswer), false);
+    assert.equal(content.includes(postCitationAnswer), false);
+    const { reduceTurnEvent } = await import('../../packages/core/src/turnRuntime.js');
+    const events = frames
+      .filter((text) => text.startsWith('event: turn_event'))
+      .map((text) => JSON.parse(text.split('data: ')[1]));
+    const runtime = events.reduce(reduceTurnEvent, null);
+    assert.equal(runtime.lifecycle, 'done');
+    assert.equal(runtime.claims[0].quote, 'The official result is 42.');
+    assert.equal(runtime.citations[0].sourceId, runtime.sources[0].id);
+  },
+);
+
+test(
   'an upstream completion with reasoning but no answer ends as one explicit failure',
   { timeout: 5000 },
   async () => {

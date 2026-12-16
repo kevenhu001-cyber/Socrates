@@ -810,7 +810,8 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
             {searches
               .filter(
                 (search) =>
-                  search.state === 'running' || (!pages.length && search.state === 'done'),
+                  search.state === 'running' ||
+                  ((sourcesPromoted || !pages.length) && search.state === 'done'),
               )
               .map((search) => (
                 <TraceLine key={search.id}>
