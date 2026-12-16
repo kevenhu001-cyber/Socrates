@@ -5502,3 +5502,43 @@ test('voice strip separates cancel, draft transcription and send', async ({ page
   expect(uploads).toBe(2);
   expect(chat.errors).toEqual([]);
 });
+
+test('browser speech service refusal does not lock out microphone retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const chat = await fixture(page);
+  await page.route('**/api/v2/stt', (route) => route.fulfill({ status: 501 }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'permissions', {
+      value: { query: async () => ({ state: 'granted' }) },
+    });
+    let attempts = 0;
+    class Recognition {
+      onerror?: (event: { error: string }) => void;
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+
+      start() {
+        queueMicrotask(() => {
+          if (++attempts === 1) {
+            this.onerror?.({ error: 'not-allowed' });
+            return;
+          }
+          this.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'spoken' } }] });
+          this.onend?.();
+        });
+      }
+    }
+    Object.assign(window, { SpeechRecognition: Recognition });
+  });
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await input.fill('draft');
+  const dictate = page.getByRole('button', { name: 'Dictate', exact: true });
+  await dictate.click();
+  await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
+  await expect(input).toHaveValue('draft');
+  await dictate.click();
+  await expect(input).toHaveValue('draft spoken');
+  expect(chat.wasSent()).toBe(false);
+  expect(chat.errors).toEqual([]);
+});

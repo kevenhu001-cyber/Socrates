@@ -124,9 +124,6 @@
   border-radius: var(--sc-radius-pill);
   box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
 }
-.threadVoice {
-  display: flex;
-}
 .threadPill button {
   width: var(--sc-control-touch);
   height: var(--sc-control-touch);
@@ -2092,7 +2089,7 @@
   .composerOptions {
     min-height: 34px;
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut button) {
+  .composer :is(.composerIconButton, .dictationButton, .sendButton) {
     width: 34px;
     height: 34px;
     min-width: 34px;
@@ -2110,16 +2107,6 @@
   }
   .composerIconButton[aria-expanded='true'] svg {
     transform: none;
-  }
-  .voiceShortcut {
-    display: flex;
-  }
-  .voiceShortcut button {
-    background: var(--sc-desktop-ink, var(--sc-action));
-    color: var(--sc-desktop-chat, var(--sc-action-text));
-  }
-  .voiceShortcut button:hover {
-    filter: brightness(0.9);
   }
   .composerOptions {
     gap: 8px;
@@ -2460,21 +2447,6 @@
   .thread:has(.composerIconButton[aria-expanded='true']) .homeGreeting {
     visibility: hidden;
   }
-  .voiceShortcut {
-    display: flex;
-  }
-  .voiceShortcut button {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--sc-radius-circle);
-    background: var(--sc-composer-action) content-box;
-    color: white;
-    padding: 4px;
-  }
-  .voiceShortcut button svg {
-    width: 24px;
-    height: 24px;
-  }
   .composerIconButton[aria-expanded='true'] svg {
     transform: none;
   }
@@ -2754,11 +2726,6 @@
   .composer :is(.composerIconButton, .dictationButton, .sendButton) svg {
     width: 24px;
     height: 24px;
-  }
-  /* Dictation leaves a fixed slot on desktop so options never reflow; on the
-     phone a missing control must not reserve space at all. */
-  .composer .dictationSlot {
-    display: none;
   }
 
   .addControl,
@@ -3184,30 +3151,6 @@
 
 .queueActions {
   flex-shrink: 0;
-}
-
-/* Dictation: the mic breathes while recording, and the stop square replaces
-   the glyph so the toggle reads without colour alone. */
-.dictationSlot {
-  width: var(--control-size-md);
-  height: var(--control-size-md);
-  flex-shrink: 0;
-}
-
-@media (max-width: 47.999em) {
-  .dictationSlot {
-    width: var(--sc-control-touch);
-    height: var(--sc-control-touch);
-  }
-}
-
-.dictationRecording {
-  color: var(--sc-brand-text);
-}
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .dictationRecording {
-    animation: breathe var(--sc-motion-voice-pulse) ease-in-out infinite;
-  }
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and

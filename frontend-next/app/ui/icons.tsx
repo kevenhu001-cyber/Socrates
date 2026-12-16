@@ -3,7 +3,6 @@ import {
   Home,
   Grid,
   SidebarMenuMobile,
-  Voice4Bars,
   DotsVertical,
   Sidebar,
   ComposeEditSquare,
@@ -225,7 +224,6 @@ export const ZoomOutIcon = icon(Minus);
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);
 export const MobileMenuIcon = icon(SidebarMenuMobile);
-export const VoiceIcon = icon(Voice4Bars);
 export const MoreActionsIcon = icon(DotsVertical);
 export const BranchIcon = icon(Branch);
 export const BulbIcon = icon(Lightbulb);
