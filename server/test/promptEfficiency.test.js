@@ -302,3 +302,144 @@ test('routine questions keep Python deferred while execution-heavy requests prew
     );
   }
 });
+
+test('intent is the request, not a filename, an unrelated English word or a schema lookup', async () => {
+  const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
+  const { executeIntelligentUi } = await import(
+    '../src/routes/chat/pipeline/executors/intelligentUi.js'
+  );
+  const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
+  const cases = [
+    ['用热力图对比各班成绩', 'heatmap'],
+    ['把这些数据做成折线图', 'line'],
+    ['Plot the function sin(x)', 'function'],
+    ['Compare the data using a bar chart', 'bar'],
+    ['画一个流程图', 'flowchart'],
+    ['画一个饼图', 'pie'],
+    ['画一个散点图', 'scatter'],
+  ];
+  for (const [content, template] of cases) {
+    const context = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    const hop = planToolHop(context, 0, false);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+    assert.equal(context.chartTemplate, template);
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      context.chartTemplate,
+    );
+    const sample = JSON.parse(system.content.split('\n').find((line) => line.startsWith('{"nodes":')));
+    assert.equal(sample.nodes[0].template, template);
+    const events = [];
+    await executeIntelligentUi(
+      sample,
+      { id: 'chart-0' },
+      { emitter: { event: (type, event) => events.push({ type, ...event }) } },
+    );
+    assert.equal(events[0].type, 'tool_result');
+    assert.equal(events[0].status, 'completed', events[0].error);
+    assert.equal(events[0].visualizations[0].template, template);
+    assert.ok(!planToolHop(context, 1, true).names.length);
+  }
+
+  const mixed = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: '画一个仿真和折线图' }] } },
+    'chat',
+  );
+  assert.equal(mixed.chartTemplate, undefined);
+  assert.ok(mixed.initialToolNames.includes('render_intelligent_ui'));
+  const visible = (message) =>
+    !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has('render_intelligent_ui');
+  assert.ok(visible({ content: '可视化讲讲氢原子理论' }));
+  assert.ok(visible({ content: '展示变化趋势', attachments: [{ name: 'data.csv' }] }));
+  assert.ok(!visible({ content: 'What is the current time?' }));
+  assert.ok(!visible({ content: 'What is a bar chart?' }));
+  const pointer = '\n[Attached file: "电路图.csv" (text/csv)]';
+  assert.ok(!visible({ content: '总结这份文档' + pointer }));
+  assert.ok(!visible({ content: '总结这份文档' + pointer, rawText: '总结这份文档' }));
+});
+
+test('first offer distinguishes formulas, observed samples and requests for prose', async () => {
+  const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
+  const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
+  async function first(content, attached = false) {
+    const attachments = attached ? [{ name: 'RLC 频率响应.csv' }] : [];
+    const messages = [{ role: 'user', content, attachments }];
+    const ctx = await createStreamToolContext({ body: { messages } }, 'chat', 'low');
+    const hop = planToolHop(ctx, 0, false);
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      ctx.chartTemplate,
+      ctx.acAnalysis,
+    );
+    return { names: hop.names, hint: system.content };
+  }
+  for (const [content, template, file] of [
+    ['画出 y = 2e-3 x + 1 的图像', 'function'],
+    ['Visualize y=sin(x)', 'function'],
+    ['Plot the frequency response of a series RLC circuit in rad/s.', 'function'],
+    ['Plot the measured frequency response', 'line'],
+    ['附件里的温度随时间变化趋势，做个图', 'line', true],
+    ['Draw a heat map for this table', 'heatmap'],
+    ['做一张柱状图', 'bar'],
+    ['执行以下指令：“画一张柱状图”', 'bar'],
+    ["Let's plot y=sin(x) on Ada's axes", 'function'],
+    ['不画折线图，换成柱状图', 'bar'],
+    ['展示 y=3x+1 的图像，不要配图', 'function'],
+    ['No photos; plot y=x^3', 'function'],
+    ['Plot temperature over time: t=[1,2], T=[43,50]', 'line'],
+    ['Make a color-coded data table: [1,2], [3,4]', 'heatmap'],
+  ]) {
+    const { names, hint } = await first(content, file);
+    assert.ok(names.includes('render_intelligent_ui'), content);
+    assert.ok(!names.includes('image_search'), content);
+    assert.ok(hint.includes('"template":"' + template + '"'), content);
+  }
+  for (const content of [
+    '只用文字解释电路，不要画图',
+    '如何使用热力图？',
+    'Explain the voltage difference, no plots',
+    'Explain resonance without a diagram.',
+    'Show how to read the RLC 频率响应.csv file, no charts or pictures.',
+    '不要画折线图，换成文字',
+    'Translate “plot the voltage” into Chinese.',
+    '用文字说明，不要重新绘制曲线',
+    "Translate 'draw a pie chart' into French.",
+    '解释‘生成饼图’，不用执行',
+    '想修改上次生成的图表，但先不改图，给点意见',
+    'A=3, B=5, C=7. Find the mean.',
+    '总结这份文档',
+  ]) {
+    const { names, hint } = await first(content, true);
+    assert.ok(!names.includes('render_intelligent_ui'), content);
+    assert.ok(!names.includes('image_search'), content);
+    assert.ok(!hint.includes('ω = 2πf'), content);
+  }
+  const unknown = await first('Plot these observations: 7, 4, 8');
+  assert.ok(unknown.names.includes('render_intelligent_ui'));
+  assert.ok(!unknown.hint.includes('"template":"bar"'));
+  const matrix = await first('Visualize this matrix: [[1,2],[3,4]]');
+  assert.ok(matrix.names.includes('render_intelligent_ui'));
+  assert.ok(!matrix.hint.includes('"template":"line"'));
+  const followUp = selectDeferredCoreTools({
+    messages: [
+      { role: 'user', content: '画一张折线图' },
+      { role: 'assistant', content: '曲线已生成' },
+      { role: 'user', content: '谢谢' },
+    ],
+  }, 'chat');
+  assert.ok(followUp.has('render_intelligent_ui'));
+  const response = await first('理想串联 RLC，可视化展示电流频率响应，横轴为 Hz');
+  assert.match(response.hint, /"template":"function"/);
+  assert.match(response.hint, /ω = 2πf/);
+  const phasors = await first('不画图，三相负序时线电压和相电压谁超前？');
+  assert.ok(!phasors.names.includes('render_intelligent_ui'));
+  assert.match(phasors.hint, /phase order/);
+});

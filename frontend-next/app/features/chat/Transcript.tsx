@@ -85,6 +85,7 @@ import { SiteResult, siteArtifact } from './SiteResult';
 import {
   isSearchTool,
   messageId,
+  stepKey,
   toolId,
   type StoredMessage,
   type TurnObservationPart,
@@ -561,7 +562,6 @@ function ToolCardSkeleton({
 
 type ToolTrace = { phase?: string; startedAt?: number; endedAt?: number; durationMs?: number };
 const ToolTraceContext = createContext(new Map<string, ToolTrace>());
-const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
 const toolActivityId = (toolCallId: string) => 'activity:tool:' + toolCallId;
 
 function toolTraceIndex(messages?: StoredMessage[]) {
@@ -1232,11 +1232,12 @@ function ToolRow({
 }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
-  const nodes = useContext(SurfaceIndexContext).get(toolCallId);
-  const ownsConversation = Boolean(useContext(MessageActionsContext));
-  const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
   const { id, status } = useAuiState((state) => state.message);
-  const timing = useContext(ToolTraceContext).get(stepKey(id, toolCallId));
+  const key = stepKey(id, toolCallId);
+  const nodes = useContext(SurfaceIndexContext).get(key);
+  const ownsConversation = Boolean(useContext(MessageActionsContext));
+  const streamingSurface = useContext(StreamingSurfaceContext).has(key);
+  const timing = useContext(ToolTraceContext).get(key);
   const toolRecords = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   const executionTool = toolName === 'code_interpreter';
   const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
@@ -2020,6 +2021,26 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
 
+// Debounce the kind of work, not every token or call id. Brief retries keep
+// one quiet disclosure, while a slow step explains what is happening.
+function useLiveAction(tool: string | undefined, t: Translate) {
+  const [held, setHeld] = useState<string>();
+  useEffect(() => {
+    if (tool === held) return;
+    const timer = window.setTimeout(() => setHeld(tool), tool ? 400 : 0);
+    return () => window.clearTimeout(timer);
+  }, [tool, held]);
+  if (!tool || held !== tool) return;
+  if (isSearchTool(tool)) return t({ en: 'Searching the web', zh: '正在搜索网页' });
+  if (tool === 'web_fetch') return t({ en: 'Reading pages', zh: '正在阅读网页' });
+  if (tool === 'code_interpreter') return t({ en: 'Running code', zh: '正在运行代码' });
+  if (tool === 'read_attachment') return t({ en: 'Reading file', zh: '正在读取文件' });
+  if (tool === 'render_intelligent_ui' || tool === 'render_visualization')
+    return t({ en: 'Creating interactive view', zh: '正在生成交互视图' });
+  if (tool === 'patch_intelligent_ui')
+    return t({ en: 'Updating interactive view', zh: '正在更新交互视图' });
+}
+
 function AssistantParts() {
   const t = useLanguage();
   const { content, status, id: message } = useAuiState((state) => state.message);
@@ -2059,6 +2080,9 @@ function AssistantParts() {
       : undefined;
   type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  let activeTool: string | undefined;
   const traced = traceContent(content, sourceOnlySearch);
   for (let i = 0; i < content.length; i++) {
     const part = content[i]!;
@@ -2071,8 +2095,10 @@ function AssistantParts() {
       let visible = false;
       for (const member of members) {
         const memberKind = webActivityKind(member.toolName);
-        const timing = steps.get(stepKey(message, member.toolCallId));
-        const state = toolState(member.result, member.isError, timing, status);
+        const key = stepKey(message, member.toolCallId);
+        const committed = surfaces.has(key) && !previews.has(key);
+        const state = toolState(committed ? null : member.result, member.isError, steps.get(key), status);
+        if (state === 'running') activeTool = member.toolName;
         visible ||= !memberKind || visibleWebState(state);
         urgent ||= state === 'stopped' || (!memberKind && state === 'error');
       }
@@ -2094,9 +2120,15 @@ function AssistantParts() {
     for (const row of rows) if (row.urgent) recent.add(row.id);
   }
   if (focusWithin && rows.some((row) => row.id === focusWithin)) recent.add(focusWithin);
-  const hasHistory = rows.some((row) => !row.urgent || !recent.has(row.id));
+  // Code already has a disclosure for its input and console. Don't require
+  // opening an otherwise empty parent just to see that one run.
+  const directCode =
+    !running && calls.length === 1 && calls[0]?.toolName === 'code_interpreter' &&
+    !hasOtherActivity && !showHistory && !historyFocused;
+  if (directCode) recent.add(toolActivityId(calls[0]!.toolCallId));
+  const hasHistory = !directCode && rows.some((row) => !row.urgent || !recent.has(row.id));
   const showToggle = hasHistory || showHistory || historyFocused || (running && candidates.length > 0);
-  const working = t({ en: 'Working', zh: '正在处理' });
+  const working = useLiveAction(showHistory ? undefined : activeTool, t) ?? t({ en: 'Working', zh: '正在处理' });
   // The Sources row already states how many sources the turn found.
   const historyLabel = running
     ? working

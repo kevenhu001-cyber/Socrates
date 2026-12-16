@@ -102,6 +102,9 @@ export function messageId(message: StoredMessage) {
   return message.clientId || message.id;
 }
 
+// Provider tool IDs need only be unique within a turn (e.g. call_0).
+export const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
+
 export function isVisibleMessage(message: StoredMessage) {
   return message.role === 'assistant' || message.role === 'user';
 }
@@ -490,17 +493,28 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const tool = record(item);
     return (tool.name ?? tool.tool ?? tool.toolName) !== 'cite_sources';
   });
-  // Resuming a stream can deliver validated UI nodes before the first tool_use.
-  if (message.state === 'working') {
+  // A reconnect may supply a validated surface without the original tool_use.
+  // Keep a slot through commit and replay, but never restore an abandoned draft.
+  if (message.turnRuntime?.uiSurfaces?.length) {
     const known = new Set(calls.map(toolId));
-    for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-      if (surface.phase !== 'streaming' || !surface.nodes?.length || known.has(surface.toolCallId))
+    for (const surface of message.turnRuntime.uiSurfaces) {
+      const committed = surface.phase === 'committed';
+      const preview = message.state === 'working' && surface.phase === 'streaming';
+      if (
+        (!committed && !preview) ||
+        !surface.toolCallId ||
+        !Array.isArray(surface.nodes) ||
+        !surface.nodes.length ||
+        known.has(surface.toolCallId)
+      )
         continue;
+      known.add(surface.toolCallId);
       calls.push({
         id: surface.toolCallId,
         name: 'render_intelligent_ui',
         textOffset: surface.textOffset,
-        draft: true,
+        draft: preview,
+        status: committed ? 'completed' : 'running',
       });
     }
   }

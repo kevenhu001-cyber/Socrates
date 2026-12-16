@@ -4525,7 +4525,56 @@ test('geometry SVGs preserve equal units and scope each arrow to its own figure'
   expect(errors).toEqual([]);
 });
 
-test('execution files preview from live and saved code tool output', async ({ page }) => {
+test('committed views stay with their own reply across replay, even with repeated call IDs', async ({ page }) => {
+  const { errors } = await fixture(page);
+  const view = (title: string, phase = 'committed') => ({
+    id: title,
+    toolCallId: 'call_0',
+    phase,
+    nodes: [{ id: 'node', type: 'panel', title }],
+  });
+  const calls = [{ id: 'call_0', name: 'render_intelligent_ui', ok: true }];
+  const messages = ['First', 'Second', 'Recovered', 'Aborted'].flatMap((title, index) => [
+    { id: 'prompt-' + index, role: 'user', rawText: title },
+    {
+      id: 'reply-' + index,
+      role: 'assistant',
+      rawText: 'Result ' + index,
+      toolCalls: index < 2 ? calls : [],
+      turnRuntime: {
+        uiSurfaces:
+          index === 3
+            ? [view('Aborted panel', 'aborted'), view('Failed panel', 'failed')]
+            : index === 2
+              ? [
+                  view('Recovered panel'),
+                  { ...view('Next panel'), toolCallId: 'call_1' },
+                ]
+              : [view(title + ' panel')],
+      },
+    },
+  ]);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({ json: { id: richId, title: 'Restored views', messages } }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const replies = page.locator('[data-author="assistant"]');
+  const checkReplay = async () => {
+    await expect(replies.nth(0).getByText('First panel', { exact: true })).toBeVisible();
+    await expect(replies.nth(1).getByText('Second panel', { exact: true })).toBeVisible();
+    await expect(replies.nth(2).getByText(/^(Recovered|Next) panel$/)).toHaveText([
+      'Recovered panel',
+      'Next panel',
+    ]);
+    await expect(replies.nth(3)).not.toContainText(/Aborted panel|Failed panel|View activity/);
+  };
+  await checkReplay();
+  await page.reload();
+  await checkReplay();
+  expect(errors).toEqual([]);
+});
+
+test('execution files preview from live and saved code tool output', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   let rawFetches = 0;
   await page.route('**/api/v2/chat/stream', (route) =>
@@ -4591,11 +4640,20 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
-  const runToggle = page.getByRole('button', { name: /Run code/ });
+  const runToggle = page.getByRole('button', { name: /Ran code/ });
   await expect(runToggle).toHaveAttribute('aria-expanded', 'false');
   const runRow = page.locator('[data-slot="trace-collapsible"]').filter({ has: runToggle });
   const files = page.getByRole('region', { name: 'Execution files' });
   await expect(files).toBeVisible();
+  await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.locator('[data-author="assistant"]').last().screenshot({
+      path: testInfo.outputPath(`execution-${width}.png`),
+      animations: 'disabled',
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
   await runToggle.click();
   await expect(runRow.locator('pre').filter({ hasText: 'print(1)' })).toBeVisible();
   await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText(
@@ -4626,6 +4684,10 @@ test('execution files preview from live and saved code tool output', async ({ pa
   );
   expect(rawFetches).toBe(0);
 
+  await expect(files.getByRole('link', { name: 'Download values.csv' })).toHaveAttribute(
+    'download',
+    'values.csv',
+  );
   await previewReport.click();
   const panel = page.getByRole('complementary', { name: 'File preview' });
   await expect(panel).toBeVisible();
@@ -4645,7 +4707,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
   await expect(panel.getByRole('heading', { level: 2, name: 'Notes' })).toBeVisible();
   await expect(panel.locator('.katex')).toHaveCount(1);
   await expect(panel.locator('strong')).toHaveText('Bold');
-  await panel.getByRole('button', { name: 'Source' }).click();
+  await panel.getByRole('radio', { name: 'Source' }).click();
   await expect(panel.locator('pre')).toContainText('## Notes');
   await panel.getByRole('button', { name: 'Close file preview' }).click();
 
@@ -4675,8 +4737,8 @@ test('execution files preview from live and saved code tool output', async ({ pa
     }),
   );
   await page.goto(`/chat/${richId}`);
-  const savedRow = page.locator('details').filter({ hasText: 'Run code' });
-  await savedRow.locator('summary').click();
+  const savedRow = page.locator('[data-slot="trace-collapsible"]').filter({ has: runToggle });
+  await runToggle.click();
   await expect(savedRow.locator('pre').filter({ hasText: 'Stored output' })).toContainText(
     'Stored warning',
   );
@@ -5236,7 +5298,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   const liveAnswer = page.locator('[data-author="assistant"]').last();
   const pendingFigure = liveAnswer.locator('[role="status"][aria-busy="true"]');
   await send('{"nodes":[');
-  await expect(liveAnswer.getByText('Create interactive view', { exact: true })).toBeVisible();
+  await expect(liveAnswer.getByRole('button', { name: 'Creating interactive view' })).toBeVisible();
   await expect(pendingFigure).toHaveCount(0);
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();
