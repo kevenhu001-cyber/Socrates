@@ -1320,6 +1320,7 @@ test('keyboard reaches composer tools without moving the reader from history', a
   await expect(tools).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeVisible();
+  await expect.poll(() => menu.evaluate((item) => item.contains(item.ownerDocument.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
