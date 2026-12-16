@@ -2,18 +2,22 @@ import { PendingFigure } from './PendingFigure';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Modal, useComputedColorScheme } from '@mantine/core';
 import DOMPurify from 'dompurify';
-import katexStyles from 'katex/dist/katex.min.css?inline';
+import katexUrl from 'katex/dist/katex.min.css?url';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
-import { ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
+import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import { RichText } from './RichText';
 import { typesetDrawing } from './viz/typesetMath';
 import styles from './chat.module.css';
 
 // Only the parent can write this document. Scripts, navigation and remote
 // resources remain disabled even during the very first incomplete frame.
-const shell =
-  "<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; font-src 'self' data:; img-src data:; base-uri 'none'; form-action 'none'\"><body><main></main>";
+// Use the same cached stylesheet as prose. Keep the frame script-free
+// and allow only the build-owned stylesheet URL alongside inline styles.
+function drawingShell() {
+  const stylesheet = new URL(katexUrl, document.baseURI);
+  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${stylesheet.origin}${stylesheet.pathname}; font-src 'self' data:; img-src data:; base-uri 'none'; form-action 'none'"><link rel="stylesheet" href="${stylesheet.href}"><body><main></main>`;
+}
 const css =
   'body{margin:0;font-family:system-ui,sans-serif;color:var(--viz-ink)}main>svg{display:block;width:100%;height:auto;max-height:100vh;overflow:hidden}main>svg:not([fill]){fill:currentColor}';
 function artwork(source: string) {
@@ -99,10 +103,17 @@ function Drawing({
       svg.setAttribute('role', 'img');
       svg.setAttribute('aria-label', title);
       setFailed(false);
-      host.ownerDocument.defaultView?.frameElement?.setAttribute('data-painted', '');
+      const element = host.ownerDocument.defaultView?.frameElement;
+      element?.setAttribute('data-painted', '');
       previous.current = complete;
       const box = svg.viewBox.baseVal;
-      if (box.width > 0 && box.height > 0) setRatio(box.width / box.height);
+      if (box.width > 0 && box.height > 0) {
+        setRatio(box.width / box.height);
+        // Preserve the source aspect ratio. Avoid enlarging a small viewBox
+        // to fill the desktop column; full-size inspection lives in the viewer.
+        if (element instanceof HTMLElement)
+          element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
+      }
       // Preserve finished layers on append-only snapshots. Never move
       // untrusted nodes from the source string into the parent document.
       const current = host.querySelector('svg');
@@ -133,13 +144,13 @@ function Drawing({
         title={title}
         tabIndex={-1}
         sandbox="allow-same-origin"
-        srcDoc={shell}
+        srcDoc={drawingShell()}
         onLoad={(event) => {
           const doc = event.currentTarget.contentDocument;
           const main = doc?.querySelector('main');
           if (!doc || !main) return;
           const style = doc.createElement('style');
-          style.textContent = katexStyles + css;
+          style.textContent = css;
           doc.head.append(style);
           setHost(main);
         }}
@@ -151,7 +162,9 @@ function Drawing({
           aria-haspopup="dialog"
           aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
           onClick={onExpand}
-        />
+        >
+          <ExpandIcon size={16} aria-hidden />
+        </button>
       )}
     </>
   );

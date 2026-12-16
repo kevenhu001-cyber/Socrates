@@ -1319,6 +1319,11 @@
   line-height: var(--sc-leading-prose);
 }
 
+/* Tool boundaries split a single answer into multiple Markdown roots. */
+.assistantMessage .markdown:not([data-rich-text]) ~ .markdown:not([data-rich-text]) {
+  margin-block-start: var(--sc-space-3);
+}
+
 /* Prose around legacy scaffold cards reads at the transcript size. */
 .scaffoldProse {
   font-size: var(--sc-font-size-body);
@@ -1780,32 +1785,13 @@
 .sourceList > li {
   min-width: 0;
 }
-.responseSources {
-  margin-block-start: 4px;
+.sourceLink > svg {
+  flex: none;
+  color: var(--sc-faint);
 }
-.responseSources summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--sc-font-size-md);
-  color: var(--sc-dimmed);
-  border-radius: var(--sc-radius-control);
-}
-.responseSources summary::-webkit-details-marker {
-  display: none;
-}
-.responseSources summary:focus-visible {
+.sourceLink:focus-visible {
   outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-.responseSources summary span {
-  color: var(--sc-dimmed);
-}
-.responseSources[open] summary svg:last-child {
-  transform: rotate(180deg);
+  outline-offset: -2px;
 }
 .sourceLink {
   display: flex;
@@ -1874,7 +1860,8 @@
     white-space: normal;
   }
   .sourceHost {
-    max-width: none;
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -2114,10 +2101,10 @@
   .footer:not([data-empty]) .composer :is(.input textarea, .inputMirror) {
     font-size: var(--sc-font-size-base);
   }
-  .assistantMessage .markdown:has(+ [data-visible='true']) {
+  .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-space-3);
   }
-  .assistantMessage [data-visible='true'] + .markdown {
+  .assistantMessage [data-activity-id] + .markdown {
     margin-block-start: var(--sc-space-3);
   }
   .headerMode {
@@ -2409,11 +2396,11 @@
   .thread .assistantMessage .markdown > p + p {
     margin-block-start: 1.25em;
   }
-  .thread .assistantMessage .markdown:has(+ [data-visible='true']) {
-    margin-block-end: var(--sc-space-3);
+  .thread .assistantMessage .markdown:has(+ [data-activity-id]) {
+    margin-block-end: var(--sc-space-1);
   }
-  .thread .assistantMessage [data-visible='true'] + .markdown {
-    margin-block-start: var(--sc-space-3);
+  .thread .assistantMessage [data-activity-id] + .markdown {
+    margin-block-start: var(--sc-space-1);
   }
   .thread .message[data-author='user'] {
     position: relative;
@@ -2888,6 +2875,7 @@
   gap: 0.45rem;
   min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 .codeLanguage svg {
@@ -2914,10 +2902,21 @@
   cursor: pointer;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .codeHeader .codeLanguage svg {
+    display: none;
+  }
+  .codeHeader .codeAction[data-compact] {
+    --sc-icon-target: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+    min-block-size: var(--sc-control-touch);
+  }
+}
 .codeHeader .codeAction[data-compact]:hover {
   background: var(--sc-hover);
 }
 .markdown .codeHeader + pre {
+  white-space: pre;
   margin-block-start: 0;
   padding-block-start: 0.35rem;
   border: 1px solid var(--sc-line-soft);
@@ -2926,6 +2925,11 @@
   border-start-end-radius: 0;
   border-end-start-radius: var(--sc-radius-figure);
   border-end-end-radius: var(--sc-radius-figure);
+}
+.markdown .codeHeader[data-wrap] + pre,
+.expandedCode[data-wrap] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .expandedCode {
   max-height: 70dvh;
@@ -4436,7 +4440,7 @@
 }
 .drawingFrame {
   position: relative;
-  padding: clamp(0.375rem, 1.6vw, 0.875rem);
+  padding: var(--sc-space-2);
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
@@ -4471,6 +4475,25 @@
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
+.drawingExpand > svg {
+  position: absolute;
+  inset-block-start: var(--sc-space-1);
+  inset-inline-end: var(--sc-space-1);
+  padding: var(--sc-space-1-5);
+  box-sizing: content-box;
+  color: var(--sc-dimmed);
+  background: var(--sc-panel);
+  border-radius: var(--sc-radius-circle);
+}
+.drawingExpand:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+@media (min-width: 48em) and (hover: hover) and (pointer: fine) {
+  .drawingExpand:not(:hover, :focus-visible) > svg {
+    opacity: 0;
+  }
+}
 .drawingExpand:active {
   background: color-mix(in srgb, currentColor 5%, transparent);
 }
@@ -4484,8 +4507,25 @@
 }
 .liveFigure .drawing {
   pointer-events: none;
+  margin-inline: auto;
   opacity: 0;
   transition: opacity var(--sc-motion-standard) var(--sc-ease-out);
+}
+/* Keep authored SVG labels near their intended size in wide transcripts. */
+.inlineResult .liveFigure .drawing {
+  max-inline-size: var(--drawing-measure, 100%);
+}
+.inlineResult .drawingFrame {
+  background: transparent;
+  border-color: transparent;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .drawingFrame:has(.drawingExpand) {
+    padding-block-start: var(--sc-space-8);
+  }
+}
+.surfacePanelWidget .liveFigure .drawing {
+  max-inline-size: none;
 }
 .liveFigure .drawing[data-painted] {
   opacity: 1;
@@ -4599,8 +4639,8 @@
 }
 .pendingFigure i[data-figure] {
   width: 100%;
-  height: clamp(9rem, 28vw, 17rem);
-  border-radius: 0.85rem;
+  height: clamp(9rem, 36vw, 21rem);
+  border-radius: var(--sc-radius-figure);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .pendingFigure i::after {

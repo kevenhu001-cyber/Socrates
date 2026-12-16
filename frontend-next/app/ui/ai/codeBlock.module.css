@@ -52,3 +52,20 @@
     min-block-size: var(--sc-control-touch);
   }
 }
+
+.actions {
+  flex: none;
+}
+.wrapAction.wrapAction {
+  min-block-size: var(--sc-control-small);
+  color: var(--sc-dimmed);
+}
+.wrapAction[aria-pressed='true'] {
+  color: var(--sc-text);
+  background: var(--sc-active);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .wrapAction.wrapAction {
+    min-block-size: var(--sc-control-touch);
+  }
+}

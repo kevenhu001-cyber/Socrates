@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Stack, Group, Menu } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useState } from 'react';
+import CodeBlock from '../app/ui/ai/CodeBlock';
 import { IconButton } from '../app/ui/IconButton';
 import { ActionHint } from '../app/ui/ActionHint';
 import { MarkdownDownload, OutcomeHeading } from '../app/features/chat/Outcome';
@@ -133,5 +134,14 @@ export const ActionMenu: Story = {
         <Menu.Item color="red">Remove from library</Menu.Item>
       </Menu.Dropdown>
     </Menu>
+  ),
+};
+
+export const CodeReading: Story = {
+  render: () => (
+    <CodeBlock
+      language="python"
+      code={'def slope(x):\n    return 2 * x\n\nprint([(position, slope(position)) for position in range(0, 101, 5)])'}
+    />
   ),
 };

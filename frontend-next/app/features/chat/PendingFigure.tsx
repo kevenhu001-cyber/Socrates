@@ -14,11 +14,13 @@ export function PendingFigure({ exercise = false }: { exercise?: boolean }) {
           : t({ en: 'Drawing', zh: '正在绘制' })
       }
     >
-      <i />
-      <i />
-      <i data-figure={!exercise || undefined} />
-      {exercise && (
+      {!exercise ? (
+        <i data-figure />
+      ) : (
         <>
+          <i />
+          <i />
+          <i />
           <i />
           <i />
         </>

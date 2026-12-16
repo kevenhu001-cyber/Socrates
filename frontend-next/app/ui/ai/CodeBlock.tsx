@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Group, Modal, VisuallyHidden } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
@@ -34,6 +35,23 @@ function copyIconFor(status: CopyStatus) {
 export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeBlockProps>) {
   const t = useLanguage();
   const [expanded, modal] = useDisclosure(false);
+  const [wrap, setWrap] = useState(false);
+  const wrapLabel = t({ en: 'Wrap lines', zh: '自动换行' });
+  // The inline sheet and full-screen reader share the same reading preference.
+  // Leave short snippets free of an action that would have no visible effect.
+  const wrapAction = /[^\r\n]{32}/.test(code) && (
+    <Button
+      type="button"
+      color="secondary"
+      variant={wrap ? 'soft' : 'ghost'}
+      size="sm"
+      className={block.wrapAction}
+      aria-pressed={wrap}
+      onClick={() => setWrap(!wrap)}
+    >
+      {wrapLabel}
+    </Button>
+  );
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const { status, copy } = useCopyFeedback();
   const heading = title || language || t({ en: 'Code', zh: '代码' });
@@ -45,12 +63,14 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
       data-slot="code-block-header"
       className={styles.codeHeader}
       data-language={language || undefined}
+      data-wrap={wrap || undefined}
     >
       <span className={styles.codeLanguage}>
         <CodeIcon size={18} aria-hidden />
         {heading}
       </span>
-      <Group gap={2} wrap="nowrap">
+      <Group gap={2} wrap="nowrap" className={block.actions}>
+        {wrapAction}
         <IconButton
           compact
           className={styles.codeAction}
@@ -89,6 +109,7 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
         closeButtonProps={{ 'aria-label': t({ en: 'Close code preview', zh: '关闭代码预览' }) }}
       >
         <Group justify="flex-end" mb="sm">
+          {wrapAction}
           <Button
             type="button"
             color="secondary"
@@ -102,7 +123,7 @@ export function CodeBlockHeader({ language, code, label: title }: Readonly<CodeB
           </Button>
           <VisuallyHidden aria-live="polite">{status === 'idle' ? '' : label}</VisuallyHidden>
         </Group>
-        <pre className={styles.expandedCode}>
+        <pre className={styles.expandedCode} data-wrap={wrap || undefined}>
           <HighlightedCode language={language ?? ''} code={code} />
         </pre>
       </Modal>

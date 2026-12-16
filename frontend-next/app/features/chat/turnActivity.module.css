@@ -5,7 +5,8 @@
   margin-block: 0.125rem;
 }
 .entry [data-slot='trace-collapsible-trigger'] {
-  inline-size: fit-content;
+  inline-size: max-content;
+  max-inline-size: calc(100% + var(--sc-space-1));
   min-block-size: var(--sc-control-small);
   border-radius: var(--sc-radius-panel);
   padding-inline: var(--sc-space-1) var(--sc-space-1-5);
@@ -69,6 +70,7 @@
 .entry[data-status='running'] [data-slot='trace-icon'] {
   color: var(--sc-text);
 }
+.entry > [data-slot='trace-line'] .title,
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title {
   white-space: normal;
 }
@@ -79,7 +81,7 @@
   min-inline-size: 0;
   padding-block: 0 var(--sc-space-2);
 }
-.history {
+.outline {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -91,45 +93,26 @@
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
-  font-size: var(--sc-font-size-sm);
+  max-inline-size: 100%;
+  margin-block-end: var(--sc-space-2);
+  font-weight: var(--sc-weight-medium);
+  font-size: var(--sc-font-size-md);
+  line-height: var(--sc-leading-snug);
+  text-align: start;
   cursor: pointer;
 }
-.history .liveLabel {
-  font-size: var(--sc-font-size-ui);
-  line-height: var(--sc-leading-snug);
-}
-.history [data-slot='trace-description'] {
-  margin-inline-start: 0;
-  font-variant-numeric: tabular-nums;
-}
-.history[aria-expanded='true'] > svg {
-  transform: rotate(90deg);
-}
-.history:focus-visible {
+.outline:focus-visible {
   outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
 }
 @media (hover: hover) {
-  .history:hover {
+  .outline:hover {
     background: var(--sc-hover);
     color: var(--sc-text);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .history > svg {
-    transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-  }
-}
-
 .parts {
   display: contents;
-}
-.reveal[data-visible='false'] {
-  display: none;
-}
-.revealInner {
-  min-inline-size: 0;
-  display: flow-root;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   /* Only explicit detail expansion animates height. Stream updates never
@@ -166,11 +149,6 @@
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] {
   background: transparent;
 }
-.detailFlow > :is(.outcome, .matches, p) {
-  padding: var(--sc-space-3) var(--sc-space-4);
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-soft);
-}
 @media (max-width: 47.999em), (pointer: coarse) {
   .entry [data-slot='trace-line'] {
     min-block-size: var(--sc-control-touch);
@@ -178,11 +156,122 @@
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .entry [data-slot='trace-collapsible-trigger'],
-  .history {
+  .outline {
     min-block-size: var(--sc-control-touch);
   }
   .entry [data-slot='trace-icon'] > svg {
     width: 19px;
     height: 19px;
   }
+}
+
+.number {
+  min-inline-size: var(--sc-space-4);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--sc-faint);
+}
+.sites {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+}
+/* Consecutive actions read together like a short note between paragraphs.
+   Only a step with details open needs its own full-width line. */
+.entry[data-activity-id] {
+  display: inline-grid;
+  inline-size: max-content;
+  max-inline-size: calc(100% - var(--sc-space-3));
+  vertical-align: middle;
+  margin-block: 0;
+  margin-inline-end: var(--sc-space-3);
+}
+.entry[data-activity-id]:has([aria-expanded='true']) {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  margin-inline-end: 0;
+}
+.entry[data-activity-id] [data-slot='trace-line'] {
+  gap: var(--sc-space-1-5);
+}
+.entry[data-activity-id] [data-slot='trace-icon'] {
+  inline-size: var(--sc-space-4);
+}
+.entry[data-activity-id] [data-slot='trace-icon'] > :is(svg, img) {
+  width: var(--sc-space-4);
+  height: var(--sc-space-4);
+}
+.entry[data-activity-id]
+  [data-slot='trace-collapsible-trigger']:not([aria-expanded='true'])
+  .title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.entry[data-activity-id] .detailFlow {
+  padding-block: var(--sc-space-1) var(--sc-space-2);
+}
+.detailFlow > :is(.outcome, .matches, p) {
+  margin-block: 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-font-size-md);
+  line-height: var(--sc-leading-normal);
+  overflow-wrap: anywhere;
+}
+.entry
+  [data-slot='trace-collapsible-trigger']:is([aria-expanded='true'], :hover)
+  [data-slot='trace-line'] {
+  color: var(--sc-text);
+}
+.entry .target {
+  color: var(--sc-faint);
+}
+.entry[data-activity-id] [data-slot='trace-line'] {
+  font-size: var(--sc-font-size-md);
+}
+.sources {
+  margin-block-start: var(--sc-space-2);
+}
+.sources .entry [data-slot='trace-icon'] {
+  inline-size: auto;
+}
+.sites > span {
+  inline-size: var(--sc-space-5);
+  block-size: var(--sc-space-5);
+  outline: 1px solid var(--sc-canvas);
+}
+.sites > span + span {
+  margin-inline-start: calc(-1 * var(--sc-space-1));
+}
+.sources .entry [data-slot='trace-line'] {
+  font-size: var(--sc-font-size-md);
+}
+.sources .entry [data-slot='trace-description'] {
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+}
+@media (max-width: 47.999em) {
+  .outline {
+    margin-block-end: var(--sc-space-1);
+  }
+}
+
+/* Console output continues below the input sheet. Keep the same code
+   reader, copy and expand actions without drawing another panel. */
+.console {
+  min-inline-size: 0;
+}
+.console [data-slot='code-block'] {
+  margin: 0;
+}
+.console :is([data-slot='code-block-header'], [data-slot='code-block-content']) {
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+}
+.console [data-slot='code-block-content'] {
+  color: var(--sc-dimmed);
 }
