@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, apiResponse } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
+import { readReplyLanguage } from '../../lib/replyLanguage';
 import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import {
@@ -757,6 +758,7 @@ export function useConversation({
             reasoning_effort: reasoning === 'auto' ? undefined : reasoning,
             learningMode: mode === 'tutor' ? (learningMode ?? undefined) : undefined,
             clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            replyLanguage: readReplyLanguage(),
           },
           {
             fetch: apiResponse,

@@ -82,6 +82,7 @@ import {
   useDisplayPrefs,
 } from './lib/display';
 import { useLanguage, usePreferences } from './lib/language';
+import { installMarkdownScrollbarAutohide } from './lib/markdownScrollbars';
 import { theme } from './lib/theme';
 import { BrandLoading } from './ui/BrandMark';
 
@@ -190,6 +191,7 @@ export function Layout({ children }: { children: ReactNode }) {
   useEffect(() => {
     void usePreferences.persist.rehydrate();
     void useDisplayPrefs.persist.rehydrate();
+    installMarkdownScrollbarAutohide();
   }, []);
 
   const fontScale = useDisplayPrefs((state) => state.fontScale);

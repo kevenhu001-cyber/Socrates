@@ -70,7 +70,6 @@
 
 .headerMode {
   --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
-  --segmented-control-thumb-background: var(--sc-desktop-menu, var(--sc-panel));
   --segmented-control-thumb-shadow: none;
   grid-column: 2;
   justify-self: center;
@@ -78,12 +77,12 @@
 }
 :is(.headerMode, .homeMode) {
   --segmented-control-gutter: 0px;
+  --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
 }
 :is(.headerMode, .homeMode) [role='radio']:focus-visible {
   outline-offset: -2px;
 }
-/* The reference keeps the resting segment dimmed against the track and the
-   selected one white; the track/thumb differ by only a few points. */
+/* The selected segment keeps full ink; only the resting label is dimmed. */
 :is(.headerMode, .homeMode) :is([role='radio'][data-state='off']) {
   color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
 }
@@ -1238,6 +1237,9 @@
 }
 
 .userMessage {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
   padding: var(--sc-space-2-5) var(--sc-space-4);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
@@ -1457,6 +1459,34 @@
   overscroll-behavior-inline: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+}
+/* Horizontal scrollbars on wide markdown blocks stay invisible until the
+   reader actually scrolls — markdownScrollbars.ts toggles [data-scrolling]
+   from capture-phase scroll events and clears it once scrolling stops. The
+   thin gutter stays reserved either way, so the thumb fading in never
+   reflows the block. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html)) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
+  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+}
+/* Safari only learned scrollbar-color in 26.2; everywhere older the
+   pseudo-elements below paint the same hidden-until-scrolled bar. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar-thumb {
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
 .markdown pre,
 .expandedCode {
@@ -1782,6 +1812,24 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .sourceLink {
     min-height: var(--sc-control-touch);
+  }
+}
+/* A phone cannot give a title and a host one line each: stack them so the
+   title stays readable and the host stops being cut to an initial. */
+@media (max-width: 47.999em) {
+  .sourceCopy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sc-space-0-5);
+  }
+  .sourceTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .sourceHost {
+    max-width: none;
   }
 }
 
@@ -2417,7 +2465,6 @@
   }
   .homeMode.homeMode {
     --segmented-control-background: var(--sc-phone-track, var(--sc-group));
-    --segmented-control-thumb-background: var(--sc-phone-editor, var(--sc-panel));
     --segmented-control-thumb-shadow: none;
     margin: 4px auto;
     flex: 0 1 min(48vw, 13.25rem);
@@ -2439,8 +2486,6 @@
     flex-grow: 1.2;
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .homeMode {
-    --segmented-control-background: var(--sc-phone-track);
-    --segmented-control-thumb-background: var(--sc-phone-editor);
     --sc-dimmed: var(--sc-phone-mode-muted);
     --sc-text: var(--sc-on-saturated);
   }
@@ -2635,24 +2680,6 @@
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-y: auto;
     white-space: pre-wrap;
-  }
-  .footer:not([data-empty])
-    .composer:not([data-has-context], [data-voice], :has(.attachmentList:not(:empty))) {
-    grid-template-areas: 'files files files files' 'add input options send';
-    border-radius: var(--sc-radius-composer);
-    .input {
-      align-self: center;
-      padding-block: var(--sc-space-1);
-    }
-    .input textarea {
-      padding-inline: var(--sc-space-1);
-    }
-    &:not([data-draft]) .input textarea::placeholder {
-      text-align: center;
-    }
-    .composerOptions {
-      align-self: end;
-    }
   }
   .addControl,
   .sendControl,
