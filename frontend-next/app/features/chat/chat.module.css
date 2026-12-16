@@ -159,6 +159,12 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  /* Containing block for absolute descendants: the copy/status announcers
+     inside messages are absolutely positioned 1px boxes at their static
+     position deep in the scrolled content. Without this they escape the
+     viewport's clip entirely and keep extending the AppShell main area's
+     scrollable overflow — the phantom second scrollbar beside this one. */
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
