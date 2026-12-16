@@ -1369,6 +1369,51 @@ test('keyboard reaches composer tools without moving the reader from history', a
   ))).toBeLessThanOrEqual(2);
 });
 
+test('keyboard Stop returns to the draft without moving the reader', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    const fetchPage = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith('/api/v2/chat/stream')) return fetchPage(input, init);
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('data: {"delta":"Partial answer"}\n\n'));
+          init?.signal?.addEventListener('abort', () => {
+            controller.error(new DOMException('The operation was aborted.', 'AbortError'));
+          }, { once: true });
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } }));
+    };
+  });
+  await page.goto(`/chat/${chatId}`);
+  const input = page.getByRole('textbox', { name: 'Follow up' });
+  await input.fill('Start a response');
+  await input.press('Enter');
+  await expect(page.getByText('Partial answer', { exact: true })).toBeVisible();
+  await input.fill('Keep this draft');
+  const earlier = page.getByText('History entry 125', { exact: true });
+  await earlier.scrollIntoViewIfNeeded();
+  await expect(earlier).toBeInViewport();
+  const viewport = page.locator('[data-chat-viewport]');
+  const position = () => viewport.evaluate((element) => element.scrollTop);
+  const stop = page.getByRole('button', { name: 'Stop generating' });
+  await stop.evaluate((button) => button.focus({ preventScroll: true }));
+  await expect(stop).toBeFocused();
+  const before = await position();
+
+  await page.keyboard.press('Enter');
+  await expect(stop).toHaveCount(0);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Keep this draft');
+  expect(Math.abs((await position()) - before)).toBeLessThanOrEqual(1);
+  await page.keyboard.press('End');
+  await page.keyboard.type('!');
+  await expect(input).toHaveValue('Keep this draft!');
+  expect(errors).toEqual([]);
+});
+
 test('empty mobile composer uses one line and shrinks after clearing', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
