@@ -1,5 +1,6 @@
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
+import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +25,7 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
   const [error, setError] = useState<'password' | 'load' | null>(null);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(1);
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
   const [zoomIndex, setZoomIndex] = useState(2);
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
@@ -84,10 +86,11 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
       const natural = pdfPage.getViewport({ scale: 1 });
       const scale = (Math.min(width - 24, 960) / natural.width) * zoom;
       const box = pdfPage.getViewport({ scale });
-      // High-DPI phones must not allocate a whole poster-sized bitmap at 300%.
+      // Match up to 3× screens at fit-to-page, without allocating an
+      // unbounded bitmap as the user zooms or opens an oversized page.
       const density = Math.min(
         window.devicePixelRatio || 1,
-        2,
+        3,
         Math.sqrt(12_000_000 / (box.width * box.height)),
         8192 / Math.max(box.width, box.height),
       );
@@ -159,7 +162,7 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
     );
 
   const busy = paintedPage !== page;
-  const pageLabel = t({ en: 'Page', zh: '页码' });
+  const pageLabel = t({ en: 'Go to page', zh: '跳转到页码' });
   const previous = t({ en: 'Previous page', zh: '上一页' });
   const next = t({ en: 'Next page', zh: '下一页' });
   const zoomOut = t({ en: 'Zoom out', zh: '缩小' });
@@ -186,10 +189,41 @@ function PdfReader({ url, t, onRetry }: PdfProps & { onRetry: () => void }) {
           >
             <ChevronLeftIcon size={18} />
           </Button>
-          <span aria-live="polite" className={styles.counter}>
-            <span className={styles.srOnly}>{pageLabel}: </span>
-            {pages ? `${page} / ${pages}` : '– / –'}
-          </span>
+          {pages > 1 ? (
+            <span className={styles.pageNumber}>
+              <Input
+                aria-label={pageLabel}
+                title={pageLabel}
+                variant="soft"
+                size="sm"
+                gutterSize="2xs"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                value={pageDraft ?? String(page)}
+                onFocus={(event) => event.currentTarget.select()}
+                onBlur={() => setPageDraft(null)}
+                onChange={(event) => setPageDraft(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    const destination = Number(pageDraft ?? page);
+                    if (Number.isInteger(destination) && destination >= 1 && destination <= pages)
+                      setPage(destination);
+                    event.currentTarget.blur();
+                  }
+                }}
+              />
+              <span className={styles.pageTotal}>/ {pages}</span>
+            </span>
+          ) : (
+            <span className={styles.counter}>{pages ? '1 / 1' : '– / –'}</span>
+          )}
+          {pages > 0 && (
+            <span className={styles.srOnly} role="status">
+              {t({ en: `Page ${page} of ${pages}`, zh: `第 ${page} 页，共 ${pages} 页` })}
+            </span>
+          )}
           <Button
             color="secondary"
             variant="ghost"
