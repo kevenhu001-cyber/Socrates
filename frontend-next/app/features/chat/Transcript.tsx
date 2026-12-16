@@ -2066,6 +2066,7 @@ function AssistantParts() {
   const [showHistory, setShowHistory] = useState(false);
   const [focusWithin, setFocusWithin] = useState<string>();
   const [historyFocused, setHistoryFocused] = useState(false);
+  const [historyEngaged, setHistoryEngaged] = useState(false);
   const steps = useContext(ToolTraceContext);
   const hasAnswer = content.some((part) => part.type === 'text' && part.text.trim());
   const calls = content.filter((part) => part.type === 'tool-call');
@@ -2085,8 +2086,8 @@ function AssistantParts() {
   const promotedSourceKeys = sourcesPromoted
     ? new Set(pages.map((source) => sourcePageKey(source.url)))
     : undefined;
-  // If the user has opened or focused activity, retain that control at settle.
-  // Otherwise a single successful lookup needs only a disclosure after prose.
+  // After the user has used this control, don't move the Sources button as
+  // focus leaves the activity. A passive single lookup only needs Sources.
   const sourceOnlySearch =
     !running &&
     hasAnswer &&
@@ -2095,7 +2096,7 @@ function AssistantParts() {
     searches.length === 1 &&
     pages.length &&
     !showHistory &&
-    !historyFocused &&
+    !historyEngaged &&
     !focusWithin
       ? searches[0]!.id
       : undefined;
@@ -2171,12 +2172,18 @@ function AssistantParts() {
           type="button"
           className={activityStyles.history}
           aria-expanded={showHistory}
-          onFocus={() => setHistoryFocused(true)}
+          onFocus={() => {
+            setHistoryEngaged(true);
+            setHistoryFocused(true);
+          }}
           onBlur={() => setHistoryFocused(false)}
-          onClick={() => setShowHistory(!showHistory)}
+          onClick={() => {
+            setHistoryEngaged(true);
+            setShowHistory(!showHistory);
+          }}
         >
           {running && <LoadingIndicator size={14} aria-hidden="true" />}
-          <span>{historyLabel}</span>
+          <span className={running ? activityStyles.liveLabel : undefined}>{historyLabel}</span>
           {duration && <TraceDescription>{duration}</TraceDescription>}
           <TraceChevron />
         </button>

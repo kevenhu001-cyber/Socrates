@@ -94,6 +94,10 @@
   font-size: var(--sc-font-size-sm);
   cursor: pointer;
 }
+.history .liveLabel {
+  font-size: var(--sc-font-size-ui);
+  line-height: var(--sc-leading-snug);
+}
 .history [data-slot='trace-description'] {
   margin-inline-start: 0;
   font-variant-numeric: tabular-nums;
