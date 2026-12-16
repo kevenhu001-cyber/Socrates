@@ -15,6 +15,9 @@ test('published OpenAPI is a deterministic projection of canonical schema and ex
   assert.equal(published.openapi, canonical.openapi);
   assert.ok(published.paths['/api/health']);
   assert.ok(published.paths['/api/oauth/token']);
+  const pdfCitation = '/api/files/citation/pdf-bytes';
+  assert.equal(canonical.paths[pdfCitation]?.['x-internal'], true);
+  assert.equal(published.paths[pdfCitation], undefined);
   assert.ok(!published.tags.some((tag) => tag.name === 'admin'));
   for (const [path, pathItem] of Object.entries(canonical.paths)) {
     for (const [method, operation] of Object.entries(pathItem)) {

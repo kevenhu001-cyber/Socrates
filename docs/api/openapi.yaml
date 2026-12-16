@@ -2116,6 +2116,69 @@ paths:
                   name: { type: string }
                   kind: { type: string }
 
+  /api/files/citation/pdf-bytes:
+    x-internal: true
+    get:
+      tags: [files]
+      operationId: getVerifiedPdfCitationBytes
+      summary: Read the original PDF for a verified in-app citation
+      description: |
+        Also mounted at /api/v2/files/citation/pdf-bytes. The authenticated
+        caller must own the referenced upload, and bearer credentials need
+        files:read. The opaque proof binds the account, PDF revision, and
+        physical page; the reader repeats both proof headers on every byte
+        request. The server returns PDF bytes, not extracted page text. The
+        reader opens the cited page. Public-share credentials are not accepted.
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: X-Pdf-Reference
+          required: true
+          description: Opaque reference from a verified PDF citation in the caller's conversation
+          schema: { type: string }
+        - in: header
+          name: X-Pdf-Page
+          required: true
+          description: One-based physical PDF page from the citation, not the printed page label
+          schema: { type: integer, minimum: 1, maximum: 300 }
+        - in: header
+          name: Range
+          description: Optional byte range requested by the PDF reader
+          schema: { type: string }
+      responses:
+        '200':
+          description: Entire PDF; response is private and not cached
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '206':
+          description: Partial PDF bytes; response is private and not cached
+          headers:
+            Content-Range:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Authenticated credential lacks files:read
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: PDF unavailable to this caller or reference is missing, invalid, or stale
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '416': { description: Requested byte range is not satisfiable }
+        '503':
+          description: PDF bytes are temporarily unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/files/{fileId}:
     parameters:
       - $ref: '#/components/parameters/FileId'
