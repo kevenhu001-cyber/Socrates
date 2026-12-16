@@ -279,3 +279,58 @@ test('fresh attachment evidence targets late PDF pages and stays within the user
   ])
     assert.equal(await resolveAttachedText(input, 'owner'), null);
 });
+
+test('a fresh CJK PDF question grounds the first turn in the equation, not an earlier repeated topic', async () => {
+  const fs = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { PDFDocument, Font } = await import('mupdf');
+  const { extractText } = await import('../src/services/fileParsers/index.js');
+  const { addAttachedText } = await import('../src/routes/chat/prepare/attachments.js');
+  const doc = new PDFDocument();
+  const dir = await fs.mkdtemp(join(tmpdir(), 'socrates-pdf-evidence-'));
+  const pathname = join(dir, '课程手册.pdf');
+  const question = '为什么串联谐振时可以用通频带宽反求品质因数？';
+  try {
+    const latin = new Font('Helvetica');
+    const chinese = new Font('zh-Hans');
+    const resources = doc.addObject({
+      Font: { L: doc.addSimpleFont(latin), C: doc.addCJKFont(chinese, 'zh-Hans') },
+    });
+    latin.destroy();
+    chinese.destroy();
+    const zh = (value) =>
+      Buffer.from(value, 'utf16le').swap16().toString('hex');
+    const generic = '章节提要。为什么要复习串联谐振？本节仅列课程目录，请阅读后面的实验报告。';
+    for (let page = 1; page <= 12; page++) {
+      const lines = Array.from({ length: 27 }, (_, i) => (
+        'BT /C 11 Tf 44 ' + (792 - i * 24) + ' Td <' + zh(page === 9 && i === 0
+          ? '串联谐振。半功率点之间的通频带宽可以用于反求品质因数。'
+          : generic) + '> Tj ET'
+      ));
+      if (page === 9) {
+        lines.push('BT /L 13 Tf 44 112 Td (R = 10 ohm; I) Tj /L 8 Tf 4 Ts (2) Tj /L 13 Tf 0 Ts (R is power) Tj ET');
+        lines.push('BT /L 13 Tf 44 94 Td (f0 = 1591.55 Hz; BW = 159.15 Hz; Q = f0/BW = 10) Tj ET');
+      }
+      doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources, lines.join('\n')));
+    }
+    await fs.writeFile(pathname, doc.saveToBuffer('compress').asUint8Array());
+    const extracted = await extractText('application/pdf', pathname);
+    assert.equal(extracted.meta.pageCount, 12);
+    assert.ok(extracted.text.includes('I^{2}R'));
+    assert.ok(extracted.text.includes('品质因数'));
+    const source = { id: '58df8dd4-6467-44cb-a712-9ef76047d608', name: '课程手册.pdf', mimeType: 'application/pdf', extracted };
+    const messages = [{ role: 'system', content: 'Policy' }, { role: 'user', content: question, rawText: question }];
+    const output = addAttachedText(messages, { question, sources: [source] }, 2400);
+    const evidence = output.at(-1).content;
+    assert.match(evidence, /\[Page 9\]/);
+    assert.match(evidence, /Q = f0\/BW = 10/);
+    assert.match(evidence, /I\^\{2\}R/);
+    assert.doesNotMatch(evidence, /\[Page (?:1|10)\]/);
+    const [start, end] = evidence.match(/chars (\d+)–(\d+) of/).slice(1).map(Number);
+    assert.ok(extracted.text.slice(start, end).includes('BW = 159.15 Hz'));
+  } finally {
+    doc.destroy();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
