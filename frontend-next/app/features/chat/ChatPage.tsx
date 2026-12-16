@@ -88,7 +88,6 @@ import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
-  ArrowLeftIcon,
   CopyIcon,
   ExternalLinkIcon,
   TrashIcon,
@@ -97,7 +96,6 @@ import {
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   DiagramIcon,
   ExamsIcon,
   FileTextIcon,
@@ -1935,12 +1933,6 @@ function AttachmentMenu({
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [showMoreTools, setShowMoreTools] = useState(false);
-  const toolsPageNavigation = useRef<HTMLButtonElement>(null);
-  function changeToolsPage(next: boolean) {
-    setShowMoreTools(next);
-    requestAnimationFrame(() => toolsPageNavigation.current?.focus());
-  }
   const [menuOffset, setMenuOffset] = useState(4);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
@@ -1990,6 +1982,7 @@ function AttachmentMenu({
     return (
       <Menu.RadioItem
         key={item.id}
+        data-preset={item.id}
         value={item.id}
         checked={active}
         closeMenuOnClick
@@ -2053,7 +2046,6 @@ function AttachmentMenu({
           timingFunction: 'var(--sc-ease-out)',
         }}
         onOpen={() => {
-          setShowMoreTools(false);
           const trigger = toolsTrigger.current;
           const composer = trigger?.closest('[data-composer-root]');
           if (trigger && composer) {
@@ -2068,11 +2060,8 @@ function AttachmentMenu({
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
             apply: ({ availableHeight, elements }) => {
-              // Only the phone sheet follows the editor. Keep desktop actions by the plus.
-              if (mobile) {
-                const field = toolsTrigger.current?.closest('[data-composer-root]');
-                if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
-              }
+              const field = toolsTrigger.current?.closest('[data-composer-root]');
+              if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2080,7 +2069,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : '16rem'}
+        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 320}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2114,244 +2103,212 @@ function AttachmentMenu({
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
-          {showMoreTools ? (
-            <>
-              <Menu.Item
-                ref={toolsPageNavigation}
-                closeMenuOnClick={false}
-                leftSection={<ArrowLeftIcon size={20} />}
-                onClick={() => changeToolsPage(false)}
-              >
-                {t({ en: 'Back to tools', zh: '返回工具' })}
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Label>{t({ en: 'Study', zh: '学习' })}</Menu.Label>
-              {newChat && (
-                <Menu.CheckboxItem
-                  checked={tutor}
-                  closeMenuOnClick
-                  onChange={(checked) => setMode(checked ? 'tutor' : 'chat')}
-                >
-                  <span className={styles.menuRow}>
-                    <LearningIcon size={20} />
-                    <span className={styles.menuRowTitle}>
-                      {t({ en: 'Tutor mode', zh: '辅导模式' })}
-                    </span>
-                    <span className={styles.menuRowSub}>
-                      {t({ en: 'Learn step by step', zh: '逐步引导学习' })}
-                    </span>
-                  </span>
-                </Menu.CheckboxItem>
-              )}
-              {preset('study')}
-              <Menu.Item
-                component={Link}
-                to="/exam"
-                state={examContext ? { examContext } : undefined}
-                leftSection={<ExamsIcon size={20} />}
-              >
-                <span className={styles.menuRow}>
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Practice exam', zh: '练习考试' })}
-                  </span>
-                  <span className={styles.menuRowSub} data-context={examContext?.source}>
-                    {examContext?.source === 'draft'
-                      ? t({ en: 'Start from your draft', zh: '用当前草稿出题' })
-                      : examContext?.source === 'reply'
-                        ? t({ en: 'Practice from the latest reply', zh: '围绕刚才的回答出题' })
-                        : t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}
-                  </span>
-                </span>
-              </Menu.Item>
-              <Menu.Divider />
-              <Menu.Label>{t({ en: 'Create & analyze', zh: '创作与分析' })}</Menu.Label>
-              {preset('analyze')}
-              {preset('explore')}
-              {preset('site')}
-              {!mobile && (
-                <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-                  <span className={styles.menuRow}>
-                    <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
-                    <span className={styles.menuRowSub}>
-                      {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
-                    </span>
-                  </span>
-                </Menu.Item>
-              )}
-              <Menu.Divider />
-              <Menu.Label>{t({ en: 'Workspace', zh: '工作区' })}</Menu.Label>
-              <Menu.Item
-                component={Link}
-                to="/projects"
-                leftSection={<ProjectsIcon size={20} />}
-                disabled={incognito}
-              >
-                <span className={styles.menuRow}>
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
-                  </span>
-                  <span className={styles.menuRowSub}>
-                    {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
-                  </span>
-                </span>
-              </Menu.Item>
-              {mobile && (
-                <Menu.Item leftSection={<MoreAppsIcon size={16} />} onClick={onWorkspace}>
-                  {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
-                </Menu.Item>
-              )}
-              {mobile && (
-                <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-                  <span className={styles.menuRow}>
-                    <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
-                    <span className={styles.menuRowSub}>
-                      {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
-                    </span>
-                  </span>
-                </Menu.Item>
-              )}
-              {mobile && showIncognito && (
-                <Menu.CheckboxItem
-                  checked={incognito}
-                  closeMenuOnClick
-                  onChange={(checked) => setIncognito(checked)}
-                >
-                  <span className={styles.menuRow}>
-                    <IncognitoIcon size={20} />
-                    <span className={styles.menuRowTitle}>
-                      {t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-                    </span>
-                    <span className={styles.menuRowSub}>
-                      {t({ en: 'Not saved on this device or account', zh: '不保存到本机或账户' })}
-                    </span>
-                  </span>
-                </Menu.CheckboxItem>
-              )}
-              <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-                <span className={styles.menuRow}>
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Connected apps', zh: '已连接的应用' })}
-                  </span>
-                  <span className={styles.menuRowSub}>
-                    {t({ en: 'Use apps from your account', zh: '使用账户中的应用' })}
-                  </span>
-                </span>
-              </Menu.Item>
-              <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-                <span className={styles.menuRow}>
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Prompt templates', zh: '提示词模板' })}
-                  </span>
-                  <span className={styles.menuRowSub}>
-                    {t({ en: 'Reusable instructions', zh: '可复用的提示词' })}
-                  </span>
-                </span>
-              </Menu.Item>
-            </>
-          ) : (
-            <>
-              {incognito && (
-                <Menu.Label>
-                  {t({
-                    en: 'Attachments, projects and deep research are off in incognito',
-                    zh: '隐秘聊天中不可用附件、项目和深度调研',
-                  })}
-                </Menu.Label>
-              )}
-              {mobile ? (
-                <div className={styles.captureRow}>
-                  <Menu.Item
-                    leftSection={<CameraIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => camera.current?.click()}
-                  >
-                    {t({ en: 'Camera', zh: '相机' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<PhotosIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => images.current?.click()}
-                  >
-                    {t({ en: 'Photos', zh: '照片' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<PaperclipIcon size={20} />}
-                    disabled={incognito}
-                    onClick={openFilePicker}
-                  >
-                    {t({ en: 'Files', zh: '文件' })}
-                  </Menu.Item>
-                </div>
-              ) : (
-                <Menu.Item
-                  leftSection={<PaperclipIcon size={20} />}
-                  disabled={incognito}
-                  onClick={openFilePicker}
-                >
-                  <span className={styles.menuRow}>
-                    <span className={styles.menuRowTitle}>
-                      {t({ en: 'Add photos and files', zh: '添加照片和文件' })}
-                    </span>
-                    <span className={styles.menuRowSub}>
-                      {t({ en: 'Upload from your computer', zh: '从计算机上传' })}
-                    </span>
-                    <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-                  </span>
-                </Menu.Item>
-              )}
-              <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
-                <span className={styles.menuRow}>
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Add from library', zh: '从资料空间添加' })}
-                  </span>
-                  <span className={styles.menuRowSub}>
-                    {t({ en: 'Browse saved files', zh: '查找已保存的文件' })}
-                  </span>
-                </span>
-              </Menu.Item>
-              <Menu.Divider />
-              {preset('image')}
-              {preset('web')}
-              {preset('write')}
-              <Menu.CheckboxItem
-                checked={research}
-                closeMenuOnClick
-                disabled={incognito}
-                onChange={(checked) => {
-                  setDirective(checked ? t(RESEARCH_MODE) : null);
-                  if (checked)
-                    window.requestAnimationFrame(() =>
-                      document
-                        .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
-                        ?.focus(),
-                    );
-                }}
-              >
-                <span className={styles.menuRow}>
-                  <ResearchIcon size={20} />
-                  <span className={styles.menuRowTitle}>
-                    {t({ en: 'Deep research', zh: '深度调研' })}
-                  </span>
-                  <span className={styles.menuRowSub}>
-                    {t({
-                      en: 'AI clarifies only what matters, then starts',
-                      zh: '由 AI 确认关键细节并自动启动',
-                    })}
-                  </span>
-                </span>
-              </Menu.CheckboxItem>
-              <Menu.Divider />
-              <Menu.Item
-                ref={toolsPageNavigation}
-                closeMenuOnClick={false}
-                leftSection={<MoreAppsIcon size={20} />}
-                rightSection={<ChevronRightIcon size={16} />}
-                onClick={() => changeToolsPage(true)}
-              >
-                {t({ en: 'More tools', zh: '更多工具' })}
-              </Menu.Item>
-            </>
+          {incognito && (
+            <Menu.Label>
+              {t({
+                en: 'Attachments, projects and deep research are off in incognito',
+                zh: '隐秘聊天中不可用附件、项目和深度调研',
+              })}
+            </Menu.Label>
           )}
+          {mobile ? (
+            <div className={styles.captureRow}>
+              <Menu.Item
+                leftSection={<CameraIcon size={20} />}
+                disabled={incognito}
+                onClick={() => camera.current?.click()}
+              >
+                {t({ en: 'Camera', zh: '相机' })}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<PhotosIcon size={20} />}
+                disabled={incognito}
+                onClick={() => images.current?.click()}
+              >
+                {t({ en: 'Photos', zh: '照片' })}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<PaperclipIcon size={20} />}
+                disabled={incognito}
+                onClick={openFilePicker}
+              >
+                {t({ en: 'Files', zh: '文件' })}
+              </Menu.Item>
+            </div>
+          ) : (
+            <Menu.Item
+              leftSection={<PaperclipIcon size={20} />}
+              disabled={incognito}
+              onClick={openFilePicker}
+            >
+              <span className={styles.menuRow}>
+                <span className={styles.menuRowTitle}>
+                  {t({ en: 'Add photos and files', zh: '添加照片和文件' })}
+                </span>
+                <span className={styles.menuRowSub}>
+                  {t({ en: 'Upload from your computer', zh: '从计算机上传' })}
+                </span>
+                <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+              </span>
+            </Menu.Item>
+          )}
+          <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
+            <span className={styles.menuRow}>
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Add from library', zh: '从资料空间添加' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {t({ en: 'Browse saved files', zh: '查找已保存的文件' })}
+              </span>
+            </span>
+          </Menu.Item>
+          {preset('image')}
+          {preset('web')}
+          {preset('write')}
+          <Menu.Item
+            component={Link}
+            to="/projects"
+            leftSection={<ProjectsIcon size={20} />}
+            disabled={incognito}
+          >
+            <span className={styles.menuRow}>
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
+              </span>
+            </span>
+          </Menu.Item>
+          <Menu.CheckboxItem
+            checked={research}
+            closeMenuOnClick
+            disabled={incognito}
+            onChange={(checked) => {
+              setDirective(checked ? t(RESEARCH_MODE) : null);
+              if (checked)
+                window.requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
+                    ?.focus(),
+                );
+            }}
+          >
+            <span className={styles.menuRow}>
+              <ResearchIcon size={20} className={styles.menuAccentGlyph} />
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Deep research', zh: '深度调研' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {t({
+                  en: 'AI clarifies only what matters, then starts',
+                  zh: '由 AI 确认关键细节并自动启动',
+                })}
+              </span>
+            </span>
+          </Menu.CheckboxItem>
+          {mobile && (
+            <Menu.Item leftSection={<MoreAppsIcon size={16} />} onClick={onWorkspace}>
+              {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
+            </Menu.Item>
+          )}
+          {mobile && (
+            <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+              <span className={styles.menuRow}>
+                <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
+                <span className={styles.menuRowSub}>
+                  {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
+                </span>
+              </span>
+            </Menu.Item>
+          )}
+          {mobile && showIncognito && (
+            <Menu.CheckboxItem
+              checked={incognito}
+              closeMenuOnClick
+              onChange={(checked) => setIncognito(checked)}
+            >
+              <span className={styles.menuRow}>
+                <IncognitoIcon size={20} />
+                <span className={styles.menuRowTitle}>
+                  {t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+                </span>
+                <span className={styles.menuRowSub}>
+                  {t({ en: 'Not saved on this device or account', zh: '不保存到本机或账户' })}
+                </span>
+              </span>
+            </Menu.CheckboxItem>
+          )}
+          {newChat && (
+            <Menu.CheckboxItem
+              checked={tutor}
+              closeMenuOnClick
+              onChange={(checked) => setMode(checked ? 'tutor' : 'chat')}
+            >
+              <span className={styles.menuRow}>
+                <LearningIcon size={20} />
+                <span className={styles.menuRowTitle}>
+                  {t({ en: 'Tutor mode', zh: '辅导模式' })}
+                </span>
+                <span className={styles.menuRowSub}>
+                  {t({ en: 'Learn step by step', zh: '逐步引导学习' })}
+                </span>
+              </span>
+            </Menu.CheckboxItem>
+          )}
+          {preset('study')}
+          <Menu.Item
+            component={Link}
+            to="/exam"
+            state={examContext ? { examContext } : undefined}
+            leftSection={<ExamsIcon size={20} />}
+          >
+            <span className={styles.menuRow}>
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Practice exam', zh: '练习考试' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {examContext?.source === 'draft'
+                  ? t({ en: 'Start from your draft', zh: '用当前草稿出题' })
+                  : examContext?.source === 'reply'
+                    ? t({ en: 'Practice from the latest reply', zh: '围绕刚才的回答出题' })
+                    : t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}
+              </span>
+            </span>
+          </Menu.Item>
+          {preset('analyze')}
+          {preset('explore')}
+          {preset('site')}
+          {!mobile && (
+            <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+              <span className={styles.menuRow}>
+                <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
+                <span className={styles.menuRowSub}>
+                  {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
+                </span>
+              </span>
+            </Menu.Item>
+          )}
+          <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
+            <span className={styles.menuRow}>
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Connected apps', zh: '已连接的应用' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {t({ en: 'Use apps from your account', zh: '使用账户中的应用' })}
+              </span>
+            </span>
+          </Menu.Item>
+          <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
+            <span className={styles.menuRow}>
+              <span className={styles.menuRowTitle}>
+                {t({ en: 'Prompt templates', zh: '提示词模板' })}
+              </span>
+              <span className={styles.menuRowSub}>
+                {t({ en: 'Reusable instructions', zh: '可复用的提示词' })}
+              </span>
+            </span>
+          </Menu.Item>
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker
