@@ -198,7 +198,10 @@ describe('enforceServerSystemBoundary', () => {
     assert.match(out[0].content, /answer directly once the result is clear/i);
     assert.match(out[0].content, /Avoid repeated checks/i);
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /A tool call is not a substitute for an answer/i);
-    assert.match(FINAL_OUTPUT_CONSTRAINTS, /Match the user's language and register/i);
+    assert.match(
+      FINAL_OUTPUT_CONSTRAINTS,
+      /Answer in the language of the user's most recent message/i,
+    );
     assert.match(FINAL_OUTPUT_CONSTRAINTS, /Scale the response to the question/i);
     assert.match(
       FINAL_OUTPUT_CONSTRAINTS,

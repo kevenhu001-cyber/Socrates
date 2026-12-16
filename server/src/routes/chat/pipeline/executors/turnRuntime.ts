@@ -18,7 +18,7 @@ function executor(
           errorCode: 'invalid_tool_arguments',
           error: outcome.error,
           output: '',
-          retryable: false,
+          retryable: name === 'cite_sources' && !ctx.abortSignal.aborted,
         };
     ctx.emitter.event('tool_result', { id: call.id, name, ok: outcome.ok, ...result });
     return { result };

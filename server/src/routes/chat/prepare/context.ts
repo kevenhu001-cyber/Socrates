@@ -324,6 +324,17 @@ export async function buildLearningModeTurn(
   );
 }
 
+/** The device's answer-language preference for one turn. `auto` adds nothing:
+ *  the response defaults already answer in the language of the user's message,
+ *  so only an explicit pin needs a server-owned instruction. */
+export function buildReplyLanguageTurn(
+  replyLanguage: 'auto' | 'zh' | 'en' | undefined,
+): string | null {
+  if (replyLanguage !== 'zh' && replyLanguage !== 'en') return null;
+  const language = replyLanguage === 'zh' ? 'Chinese (简体中文)' : 'English';
+  return `[Answer language: ${language}; server-owned]\nWrite the whole answer in ${language}, whatever language the user's message, the tool results or the sources use. Keep code, identifiers, URLs and quoted source text unchanged.`;
+}
+
 /** Conservative token estimate for the tool definitions sent beside the
  * messages. They are not part of `finalMessages`, so the context budget must
  * subtract them explicitly; otherwise a small-window model can overflow

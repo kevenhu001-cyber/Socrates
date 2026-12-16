@@ -1240,6 +1240,9 @@
 }
 
 .userMessage {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
   padding: var(--sc-space-2-5) var(--sc-space-4);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble, var(--sc-soft));
@@ -1459,6 +1462,34 @@
   overscroll-behavior-inline: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
+}
+/* Horizontal scrollbars on wide markdown blocks stay invisible until the
+   reader actually scrolls — markdownScrollbars.ts toggles [data-scrolling]
+   from capture-phase scroll events and clears it once scrolling stops. The
+   thin gutter stays reserved either way, so the thumb fading in never
+   reflows the block. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html)) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
+  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+}
+/* Safari only learned scrollbar-color in 26.2; everywhere older the
+   pseudo-elements below paint the same hidden-until-scrolled bar. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar-thumb {
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
 .markdown pre,
 .expandedCode {
@@ -1784,6 +1815,24 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .sourceLink {
     min-height: var(--sc-control-touch);
+  }
+}
+/* A phone cannot give a title and a host one line each: stack them so the
+   title stays readable and the host stops being cut to an initial. */
+@media (max-width: 47.999em) {
+  .sourceCopy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sc-space-0-5);
+  }
+  .sourceTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .sourceHost {
+    max-width: none;
   }
 }
 
@@ -2659,24 +2708,6 @@
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-y: auto;
     white-space: pre-wrap;
-  }
-  .footer:not([data-empty])
-    .composer:not([data-has-context], [data-voice], :has(.attachmentList:not(:empty))) {
-    grid-template-areas: 'files files files files' 'add input options send';
-    border-radius: var(--sc-radius-composer);
-    .input {
-      align-self: center;
-      padding-block: var(--sc-space-1);
-    }
-    .input textarea {
-      padding-inline: var(--sc-space-1);
-    }
-    &:not([data-draft]) .input textarea::placeholder {
-      text-align: center;
-    }
-    .composerOptions {
-      align-self: end;
-    }
   }
   .addControl,
   .sendControl,
