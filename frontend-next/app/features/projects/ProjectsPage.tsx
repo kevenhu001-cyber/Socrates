@@ -498,10 +498,14 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
             <DirectoryHeader
               title={t({ en: 'Projects', zh: '项目' })}
               action={
-                <SdkButton color="primary" pill size="lg" onClick={openCreate}>
-                  <PlusIcon size={18} />
-                  {t({ en: 'Create project', zh: '创建项目' })}
-                </SdkButton>
+                /* An empty directory puts its single call to action in the
+                   empty state, where the reader already is. */
+                projects.length === 0 && !query ? undefined : (
+                  <SdkButton color="primary" pill size="lg" onClick={openCreate}>
+                    <PlusIcon size={18} />
+                    {t({ en: 'Create project', zh: '创建项目' })}
+                  </SdkButton>
+                )
               }
             />
             <div className={directory.phoneSheet}>
@@ -539,6 +543,12 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                     en: 'Create a project to group related chats and keep instructions in one place.',
                     zh: '创建项目，把相关对话分组，并将指令集中保存。',
                   })}
+                  action={
+                    <SdkButton color="primary" pill size="lg" onClick={openCreate}>
+                      <PlusIcon size={18} />
+                      {t({ en: 'Create project', zh: '创建项目' })}
+                    </SdkButton>
+                  }
                 />
               ) : visibleProjects.length === 0 ? (
                 <DirectoryEmpty

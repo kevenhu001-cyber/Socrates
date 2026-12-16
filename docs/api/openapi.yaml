@@ -3602,6 +3602,10 @@ paths:
         wrapper. The stream shares the authenticated chat rate-limit bucket.
         Clients may send an optional IANA `clientTimeZone` to resolve local
         times when a user requests a scheduled task in chat.
+        Clients may send an optional `replyLanguage` of `auto`, `zh` or `en`.
+        `auto` (and an absent field) answers in the language of the user's
+        message; `zh` or `en` pins the answer language for that turn. The
+        field is optional and additive.
         `ephemeral: true` requests an incognito live stream: the server does
         not create a chat turn, mirror turn events, checkpoint content, or write
         session message rows for the stream. The answer exists only while the
@@ -4431,7 +4435,7 @@ paths:
     post:
       tags: [search]
       operationId: performWebSearch
-      summary: Live web search proxy for prompt research context
+      summary: Find relevant passages on public pages using the active model
       requestBody:
         required: true
         content:
@@ -4440,8 +4444,8 @@ paths:
               type: object
               required: [query]
               properties:
-                query: { type: string }
-                count: { type: integer, default: 5 }
+                query: { type: string, minLength: 1, maxLength: 500 }
+                count: { type: integer, minimum: 1, maximum: 12, default: 10 }
       responses:
         '200':
           description: Search results

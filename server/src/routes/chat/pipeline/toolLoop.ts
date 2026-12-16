@@ -256,6 +256,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     let emptyAnswerRepairs = 0;
     let markupRepairHop = -1;
     const usedToolCallIds = new Set<string>();
+    let citationSealed = false;
 
     for (
       let iter = 0;
@@ -269,8 +270,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         names: activeToolNames,
         roundCallLimit,
         limits,
-      } = planToolHop(toolCtx, iter, continuingAnswer);
+      } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
       const proseOnly = continuingAnswer;
+      const citationSealedHop = citationSealed && fullText.trim().length > 0;
       continuingAnswer = false;
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
@@ -307,12 +309,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       const publish = (chunk: string) => {
         if (!chunk) return;
         turnEvents.generation();
-        fullText += chunk;
-        state.fullText = fullText;
         iterContent += chunk;
+        if (!citationSealedHop) {
+          fullText += chunk;
+          state.fullText = fullText;
+          emitter.content(chunk);
+        }
         completionTokens = estimateTokens(fullText);
         reportTtfb('content');
-        emitter.content(chunk);
       };
       let iterReasoning = '';
       let iterReasoningDetails: Record<string, unknown>[] | undefined;
@@ -510,6 +514,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           iterFinishReason === 'length' &&
           iterContent.trim() &&
           lengthContinues < MAX_LENGTH_CONTINUES &&
+          !citationSealedHop &&
           !abortController.signal.aborted
         ) {
           lengthContinues += 1;
@@ -594,7 +599,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          * compatibility gateways that reject `content: null`. The
          * hop's streamed prose is replayed here so the model keeps its
          * own wording in context instead of an artificial blank. */
-        content: iterContent || '',
+        content: citationSealedHop ? '' : iterContent || '',
         tool_calls: protocolToolCalls.map((t) => ({
           id: t.id,
           type: 'function',
@@ -715,6 +720,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
             : !prepCall.registryEntry || prepCall.rejection != null,
         });
       }
+
+      const citationBatch = prepared.filter((entry) => entry.toolName === 'cite_sources');
+      if (citationBatch.length) citationSealed = true;
 
       displayOutputs.clear();
       executionResults.clear();

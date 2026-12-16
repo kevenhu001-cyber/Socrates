@@ -36,7 +36,7 @@ import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
 import { describeImageFile } from './vision.js';
 import { applyOcrOutcome, ocrPdfPages } from './pdfOcr.js';
-import { buildRagIndex, chunkText, searchRagIndex, type RagChunk } from './rag.js';
+import { buildRagIndex, chunkText, searchRagIndex, tokenize, type RagChunk } from './rag.js';
 
 /* ─── Tool definition (sent to upstream on every chat turn) ─── */
 
@@ -361,15 +361,33 @@ const SEARCH_HIT_MAX = 8;
 const SEARCH_MIN_SCORE = 0;
 
 const SEARCH_INDEXES = new WeakMap<Extracted, ReturnType<typeof buildRagIndex<RagChunk>>>();
+const MULTILINGUAL_SEARCH_INDEXES = new WeakMap<Extracted, ReturnType<typeof buildRagIndex<RagChunk>>>();
 
-function searchIndexFor(extracted: Extracted) {
-  let index = SEARCH_INDEXES.get(extracted);
+// Search unspaced Chinese text with overlapping pairs, independent of
+// word boundaries in the source (e.g. "通频带宽" vs "带宽"). Keep the
+// original string for excerpts and offsets; English identifiers keep BM25
+// word tokens. The same splitter is used to index and query the attachment.
+const HAN_RUN = /[\p{Script=Han}]+/gu;
+function attachmentTokens(text: string): string[] {
+  const pairs: string[] = [];
+  const words = text.replace(HAN_RUN, (run) => {
+    const chars = [...run];
+    for (let i = 1; i < chars.length; i++) pairs.push(chars[i - 1] + chars[i]);
+    return ' ';
+  });
+  return [...tokenize(words), ...pairs];
+}
+
+function searchIndexFor(extracted: Extracted, rankWholeQuestion: boolean) {
+  const cache = rankWholeQuestion ? MULTILINGUAL_SEARCH_INDEXES : SEARCH_INDEXES;
+  let index = cache.get(extracted);
   if (!index) {
     index = buildRagIndex(
       chunkText(extracted.text, { maxChars: SEARCH_CHUNK_MAX_CHARS }),
       (c) => c.text,
+      rankWholeQuestion ? { tokenize: attachmentTokens } : {},
     );
-    SEARCH_INDEXES.set(extracted, index);
+    cache.set(extracted, index);
   }
   return index;
 }
@@ -383,8 +401,12 @@ export function searchExtractedText(
   extracted: Extracted,
   query: string,
   charBudget: number,
+  options: { rankWholeQuestion?: boolean } = {},
 ): AttachmentSearch {
-  const index = searchIndexFor(extracted);
+  const index = searchIndexFor(
+    extracted,
+    Boolean(options.rankWholeQuestion) && /\p{Script=Han}/u.test(query),
+  );
   // BM25 treats an entire unspaced sentence as one token. For CJK
   // phrases prefer literal passages, keeping the original source offsets.
   // Overlapping chunk windows may contain the very same occurrence.

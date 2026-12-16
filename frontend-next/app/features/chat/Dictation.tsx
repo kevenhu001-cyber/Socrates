@@ -1035,24 +1035,27 @@ export function DictationButton({
         </div>
       )}
       {/* Unavailable states stay clickable: the toast explains what is wrong,
-        which a disabled control never can. */}
-      <Button
-        type="button"
-        variant="ghost"
-        color="secondary"
-        size="md"
-        iconSize="sm"
-        uniform
-        pill
-        selected={recording}
-        className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
-        aria-pressed={phase !== 'idle'}
-        aria-label={label}
-        title={label}
-        onClick={toggle}
-      >
-        {glyph}
-      </Button>
+        which a disabled control never can. A host already carries the same
+        control, so this surface keeps exactly one way to dictate. */}
+      {!header && (
+        <Button
+          type="button"
+          variant="ghost"
+          color="secondary"
+          size="md"
+          iconSize="sm"
+          uniform
+          pill
+          selected={recording}
+          className={`${styles.dictationButton} ${recording ? styles.dictationRecording : ''}`}
+          aria-pressed={phase !== 'idle'}
+          aria-label={label}
+          title={label}
+          onClick={toggle}
+        >
+          {glyph}
+        </Button>
+      )}
     </>
   );
 }

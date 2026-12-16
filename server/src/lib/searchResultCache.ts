@@ -4,18 +4,15 @@
  * The chat app refreshes the topic research block on a schedule, which
  * means it hammers the same `(user, query, count)` triple repeatedly.
  * Caching the final result array for 5 minutes (per user) eliminates
- * the redundant Bing/Google/Baidu/Wikipedia/arxiv fetches and lets
- * topic refresh feel instant.
+ * redundant TinyFish API requests and lets topic refresh feel instant.
  *
  * Cache key includes:
- *   - userId           (per-user scoping; different users may have
- *                       different active LLM keys producing different
- *                       query expansions, so cross-user sharing is wrong)
+ *   - userId           (per-user scoping; cached search results are not
+ *                       shared across accounts)
  *   - query            (the raw user query)
  *   - count            (returned result count)
- *   - locale hint      (different hosts for CJK vs Latin)
- *   - apiKeyHint       (active LLM config hash — auto-invalidates when
- *                       the user switches providers)
+ *   - locale hint      (TinyFish language/location behavior differs)
+ *   - apiKeyHint       (legacy caller-supplied cache partition)
  *
  * Bound: 256 entries, LRU eviction on insertion.
  */
