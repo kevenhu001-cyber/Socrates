@@ -353,7 +353,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('button', { name: 'Turn off web search' })).toHaveCount(0);
   const editor = await composer.elementHandle();
   await page.getByRole('button', { name: 'Tools and attachments' }).click();
-  await page.getByRole('menuitem', { name: 'More tools' }).click();
   await page.getByRole('menuitem', { name: 'Connected apps' }).click();
   const picker = page.getByRole('dialog', { name: 'Connected apps' });
   await picker.getByRole('checkbox', { name: 'Google Drive' }).check();
@@ -1282,17 +1281,10 @@ test('tools open directly without a scrollbar and preserve editable drafts', asy
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
   await expect(menu).toHaveCSS('scrollbar-width', 'none');
-  const more = menu.getByRole('menuitem', { name: 'More tools' });
-  await expect(more).toBeInViewport();
-  await more.focus();
-  await more.press('Enter');
-  const back = menu.getByRole('menuitem', { name: 'Back to tools' });
-  await expect(back).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
   const templates = menu.getByText('Prompt templates', { exact: true });
   await templates.scrollIntoViewIfNeeded();
   await expect(templates).toBeInViewport();
-  await back.press('Enter');
-  await expect(more).toBeFocused();
   await menu.getByText('Write', { exact: true }).click();
   const example = page.getByRole('button', { name: /Draft a short invitation/ });
   await example.click();
@@ -2525,8 +2517,9 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
-  await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
-  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Camera');
+  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Photos');
+  await expect(menu.getByRole('menuitem').nth(2)).toHaveText('Files');
   await expect
     .poll(async () => {
       const bounds = await menu.boundingBox();
@@ -2535,7 +2528,6 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
       return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
     })
     .toBe(true);
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
   await expect(templateItem).toBeAttached();
   await templateItem.scrollIntoViewIfNeeded();
@@ -2546,7 +2538,6 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeHidden();
   await expect(tools).toBeFocused();
   await tools.click();
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await expect(menu.getByRole('menuitem', { name: /Canvas/ })).toBeAttached();
   await menu.getByRole('menuitem', { name: 'Canvas' }).click();
   await expect(page.getByRole('dialog', { name: 'Canvas' })).toBeVisible();
@@ -2564,7 +2555,6 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(menu).toBeInViewport();
   const scrollable = await menu.evaluate((element) => element.scrollHeight > element.clientHeight);
   expect(scrollable).toBe(true);
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeInViewport();
   await page.keyboard.press('Escape');
@@ -4846,7 +4836,6 @@ test('shared appearance and chat controls follow the reference across desktop an
     })
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('tools-phone.png'), animations: 'disabled' });
-  await menu.getByRole('menuitem', { name: 'More tools' }).click();
   await menu.getByRole('menuitem', { name: 'Prompt templates' }).scrollIntoViewIfNeeded();
   await expect(menu.getByRole('menuitem', { name: 'Prompt templates' })).toBeVisible();
 

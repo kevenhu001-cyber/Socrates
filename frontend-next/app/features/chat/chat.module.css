@@ -442,15 +442,15 @@
   min-width: 0;
 }
 .menuRowTitle {
-  min-width: 0;
+  flex: none;
   font-weight: var(--sc-weight-medium);
-  overflow-wrap: anywhere;
 }
 .menuRowSub {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--sc-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--sc-dimmed);
 }
 /* ChatGPT-style two-line rows: title over a dimmed description, so each
@@ -631,19 +631,41 @@
 }
 .menuKbd {
   flex: none;
-  margin-inline-start: auto;
+  padding: var(--sc-space-0-5) var(--sc-space-2);
+  border-radius: var(--sc-radius-control);
+  border: 1px solid var(--sc-composer-line);
+  background: var(--sc-active);
   color: var(--sc-dimmed);
   font-family: inherit;
   font-size: var(--sc-font-size-xs);
   line-height: var(--sc-leading-snug);
 }
-/* A checked item keeps its leading icon and label aligned with its neighbors. */
 .toolsMenu .menuRow > svg {
   flex: none;
 }
 .toolsMenu .menuChecked svg {
   width: var(--sc-space-4);
   height: var(--sc-space-4);
+}
+.toolsMenu [data-preset='web'] .menuRow > svg,
+.toolsMenu [data-preset='image'] .menuRow > svg,
+.toolsMenu [data-preset='explore'] .menuRow > svg {
+  color: var(--mantine-color-cyan-5);
+}
+.toolsMenu [data-preset='analyze'] .menuRow > svg {
+  color: var(--mantine-color-green-6);
+}
+.toolsMenu [data-preset='study'] .menuRow > svg {
+  color: var(--mantine-color-yellow-6);
+}
+.toolsMenu [data-preset='write'] .menuRow > svg {
+  color: var(--mantine-color-pink-5);
+}
+.toolsMenu [data-preset='site'] .menuRow > svg {
+  color: var(--mantine-color-violet-5);
+}
+.menuAccentGlyph {
+  color: var(--sc-link);
 }
 
 .shareTrigger {
@@ -2185,52 +2207,42 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: var(--tool-menu-available, 72dvh);
-    border-radius: var(--sc-radius-menu);
-    padding: var(--sc-space-1-5);
-    --chat-glass-filter: none;
+    max-height: min(var(--tool-menu-available, 72dvh), 27rem);
+    border-radius: var(--sc-radius-dialog);
+    box-shadow: var(--sc-shadow-composer);
+    padding: var(--sc-space-2);
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
+    min-height: 39px;
     padding: var(--sc-space-1-5) var(--sc-space-2-5);
     border-radius: var(--sc-radius-control);
     color: var(--sc-desktop-ink, var(--sc-text));
     font-size: var(--sc-font-size-md);
     line-height: var(--sc-leading-normal);
   }
-  /* Local covers travel with the list; each shadow disappears as its
-     end comes into view. No masks over labels or keyboard focus rings. */
-  @media (forced-colors: none) {
-    .composerMenu.toolsMenu {
-      --edge: color-mix(in srgb, var(--sc-text) 10%, transparent);
-      background-image:
-        linear-gradient(var(--chat-glass-base) 50%, transparent),
-        linear-gradient(transparent, var(--chat-glass-base) 50%),
-        linear-gradient(var(--edge), transparent),
-        linear-gradient(transparent, var(--edge));
-      background-position: top, bottom, top, bottom;
-      background-size: 100% var(--sc-space-6), 100% var(--sc-space-6),
-        100% var(--sc-space-3), 100% var(--sc-space-3);
-      background-attachment: local, local, scroll, scroll;
-      background-repeat: no-repeat;
-    }
+  .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
+    margin-inline-end: var(--sc-space-2-5);
+    color: var(--sc-dimmed);
   }
-  .toolsMenu .menuRowTitle {
-    font-weight: var(--sc-weight-regular);
+  .toolsMenu svg {
+    width: 18px;
+    height: 18px;
   }
-  /* One command per line. Retain the hints for assistive technology,
-     and show a second line when the current draft/reply changes the action. */
-  .toolsMenu .menuRowSub:not([data-context]) {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .toolsMenu .menuRow:has([data-context]) {
+  /* Selectable rows have an inline icon rather than Mantine's left section. */
+  .toolsMenu .menuRow:has(> svg) {
     display: grid;
-    gap: var(--sc-space-0-5);
+    grid-template-columns: 20px auto minmax(0, 1fr);
+  }
+  .toolsMenu .menuRow > svg {
+    justify-self: center;
+  }
+  .toolsMenu .menuRowSub {
+    color: var(--sc-desktop-subtle, var(--sc-dimmed));
+  }
+  .toolsMenu .menuKbd {
+    border: 0;
+    padding: 0 var(--sc-space-1-5);
+    border-radius: var(--sc-radius-pill);
   }
 }
 
@@ -2494,9 +2506,6 @@
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     margin-inline-end: 12px;
   }
-  .toolsMenu :global(.mantine-Menu-divider) {
-    display: none;
-  }
   .toolsMenu svg {
     width: 20px;
     height: 20px;
@@ -2523,17 +2532,11 @@
     flex: none;
   }
 
-  /* Keep the hint under its title, including rows with an inline checkbox icon. */
   .toolsMenu .menuRow {
-    display: grid;
-    gap: var(--sc-space-0-5) var(--sc-space-3);
-    line-height: var(--sc-leading-normal);
+    gap: var(--sc-space-3);
   }
-  .toolsMenu .menuRow:has(> svg) {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .toolsMenu .menuRow > svg {
-    grid-row: span 2;
+  .toolsMenu .menuRowTitle {
+    font-weight: var(--sc-weight-regular);
   }
   .toolsMenu .menuRowSub {
     color: var(--sc-phone-muted, var(--sc-dimmed));
