@@ -1016,7 +1016,7 @@
   position: relative;
   display: flex;
   flex: none;
-  width: min(100%, clamp(11rem, 56cqi, 14rem));
+  width: min(100%, 14rem);
   min-height: 64px;
   border-radius: var(--sc-radius-menu);
   background: color-mix(in srgb, var(--sc-composer-bg) 96%, var(--sc-text));
@@ -1036,11 +1036,11 @@
 
 .attachmentCard .attachmentBody {
   display: flex;
-  gap: 9px;
+  gap: var(--sc-space-2);
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 8px 36px 8px 11px;
+  padding: var(--sc-space-2) var(--sc-control) var(--sc-space-2) var(--sc-space-2-5);
   text-align: start;
 }
 
@@ -1050,32 +1050,11 @@
 .attachmentCard button.attachmentBody:hover {
   background: var(--sc-hover);
 }
-.attachmentMark {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 36px;
-  border-radius: var(--sc-radius-control);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-.attachmentInfo {
-  display: grid;
-  min-width: 0;
-  gap: 2px;
-}
-.attachmentName,
 .attachmentNote {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--sc-font-size-md);
-  line-height: 1.35;
-  font-weight: var(--sc-weight-medium);
-}
-
-.attachmentNote {
+  line-height: var(--sc-leading-snug);
   color: var(--sc-dimmed);
   font-size: var(--sc-font-size-xs);
   font-weight: var(--sc-weight-regular);
@@ -1273,6 +1252,7 @@
 
 /* Ignore Markdown's inter-block whitespace while preserving typed line breaks. */
 .userMessage .markdown {
+  line-height: inherit;
   white-space: normal;
 }
 .userMessage .markdown p {
@@ -1621,16 +1601,12 @@
   }
 }
 @media (min-width: 48em) {
+  /* On desktop the user toolbar already occupies most of the turn gap. */
   .message[data-author='user'] .bottom {
-    --turn-action-size: 32px;
-    gap: 0;
+    margin-block-end: calc(-1 * var(--sc-space-4));
   }
   .message[data-author='user'] .bottom button {
     border-radius: var(--sc-radius-control);
-  }
-  .message[data-author='user'] .bottom button svg {
-    width: 18px;
-    height: 18px;
   }
 }
 
@@ -1895,7 +1871,8 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  --turn-action-size: var(--sc-control-small);
+  --turn-action-size: var(--sc-control);
+  --turn-action-glyph: 18px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1905,11 +1882,21 @@
   opacity: 1;
   transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .bottom {
+    --turn-action-size: var(--sc-control-touch);
+    --turn-action-glyph: 20px;
+  }
+}
+.bottom button svg {
+  width: var(--turn-action-glyph);
+  height: var(--turn-action-glyph);
+}
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
   --turn-action-ink: color-mix(in srgb, var(--sc-dimmed) 87%, var(--sc-canvas));
   position: relative;
-  margin-inline-start: calc((20px - var(--turn-action-size)) / 2);
+  margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
 }
 .message[data-author='assistant'] .bottom > output {
@@ -2353,7 +2340,6 @@
   }
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-space-2), env(safe-area-inset-bottom));
-    width: min(calc(100% - 40px), var(--sc-content-width));
   }
   .footer:not([data-empty]) .composer {
     box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
@@ -2372,10 +2358,6 @@
   .footer:not([data-empty]) .composer .sendButton[data-generating]::before {
     inset: var(--sc-space-1-5);
   }
-  .thread .assistantMessage .markdown:not([data-rich-text]) {
-    line-height: var(--sc-leading-normal);
-    font-size: var(--sc-font-size-base);
-  }
   .thread .assistantMessage .markdown > p + p {
     margin-block-start: 1.25em;
   }
@@ -2384,13 +2366,6 @@
   }
   .thread .assistantMessage [data-visible='true'] + .markdown {
     margin-block-start: var(--sc-space-3);
-  }
-  .thread .message[data-author='assistant'] .bottom {
-    --turn-action-size: var(--sc-control);
-  }
-  .thread .message[data-author='assistant'] .bottom button svg {
-    width: 18px;
-    height: 18px;
   }
   .thread .message[data-author='user'] {
     position: relative;
@@ -2406,7 +2381,6 @@
     border-radius: var(--sc-radius-pill);
     flex-wrap: nowrap;
     visibility: hidden;
-    --turn-action-size: var(--sc-control-touch);
   }
   .thread .message[data-author='user']:focus-within,
   .thread .message[data-author='user']:has([aria-expanded='true']) {
@@ -2418,11 +2392,6 @@
   }
   .thread .message[data-author='user'] .bottom > time {
     display: none;
-  }
-  .thread .message[data-author='user'] .userMessage {
-    font-size: var(--sc-font-size-base);
-    padding: var(--sc-space-3) var(--sc-space-4);
-    border-radius: var(--sc-radius-bubble);
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
     --sc-phone-editor: var(--sc-dark-inset-surface);
@@ -2437,8 +2406,11 @@
     --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
+  .transcript,
   .footer {
-    width: min(calc(100% - 32px), var(--sc-content-width));
+    width: min(calc(100% - 2 * var(--sc-space-4)), var(--sc-content-width));
+  }
+  .footer {
     padding-block-end: max(1rem, env(safe-area-inset-bottom));
     --chat-glass-strength: 100%;
     --chat-glass-filter: none;
@@ -2597,8 +2569,6 @@
   }
   .transcript {
     padding-block-start: var(--sc-space-3);
-    gap: var(--sc-space-6);
-    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
     .footer:not([data-empty]) {
@@ -2606,11 +2576,9 @@
     --sc-phone-editor-edge: var(--sc-phone-edge);
   }
   .userMessage {
+    font-size: var(--sc-font-size-base);
     line-height: var(--sc-leading-normal);
-    padding: var(--sc-space-3) var(--sc-space-4);
-    border-radius: var(--sc-radius-bubble);
-    background: var(--sc-bubble, var(--sc-soft));
-    color: var(--sc-bubble-text, inherit);
+    padding-block: var(--sc-space-3);
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own
@@ -2633,8 +2601,8 @@
     margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
-    font-size: var(--sc-font-size-body);
-    line-height: var(--sc-leading-prose);
+    font-size: var(--sc-font-size-base);
+    line-height: var(--sc-leading-normal);
   }
   .assistantMessage .markdown :not(pre) > code {
     padding: 0;

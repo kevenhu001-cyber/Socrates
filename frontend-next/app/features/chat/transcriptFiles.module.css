@@ -34,7 +34,20 @@
 .tile .open {
   width: 100%;
   text-align: start;
+  padding-inline-end: var(--sc-space-1);
   background: transparent;
+}
+/* Keep identifying chapter/version text visible without growing an unbounded card. */
+.fileTitle,
+.tile .open strong[title] {
+  display: -webkit-box;
+  overflow: hidden;
+  font: var(--sc-weight-medium) var(--sc-font-size-md) / var(--sc-leading-snug) var(--sc-font-ui);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 .open[download] > svg {
   flex: none;
