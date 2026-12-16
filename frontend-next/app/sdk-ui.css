@@ -1,7 +1,14 @@
 /* Keep the app's existing browser reset; only add the SDK and its utilities. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import '@openai/apps-sdk-ui/css';
+/* Match the pinned SDK's layer order, except for its legacy CDN KaTeX.
+   Math renderers load their own matching stylesheet and local fonts on demand. */
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/base.css';
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/variables-primitive.css';
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/variables-semantic.css';
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/variables-components.css';
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/tailwind-utilities.css';
+@import '../node_modules/@openai/apps-sdk-ui/dist/es/styles/globals.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '../node_modules/@openai/apps-sdk-ui/dist/es';
 
