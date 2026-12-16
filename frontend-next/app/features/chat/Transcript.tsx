@@ -192,6 +192,7 @@ type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 const ActivityVisibility = createContext<{
   recent?: Set<string>;
   sourceOnlySearch?: string;
+  sourcesPromoted?: boolean;
   showHistory: boolean;
 }>({ showHistory: true });
 
@@ -762,7 +763,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
-  const { sourceOnlySearch } = useContext(ActivityVisibility);
+  const { sourceOnlySearch, sourcesPromoted } = useContext(ActivityVisibility);
 
   if (toolCallId === sourceOnlySearch) return null;
   const run = webRun(content, toolCallId, 'search');
@@ -805,7 +806,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       detail={
         !stopped && (
           <div className={styles.searchStep}>
-            {pages.length > 0 && <SourceList sources={pages} />}
+            {pages.length > 0 && !sourcesPromoted && <SourceList sources={pages} />}
             {searches
               .filter(
                 (search) =>
@@ -828,6 +829,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const { id, content, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const { sourcesPromoted } = useContext(ActivityVisibility);
   const run = webRun(content, toolCallId, 'read');
   if (!run.length) return null;
 
@@ -880,7 +882,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       state={pending ? 'running' : stopped ? 'stopped' : 'done'}
       title={title}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
-      detail={count > 0 && <SourceList sources={sources} />}
+      detail={count > 0 && !sourcesPromoted && <SourceList sources={sources} />}
     />
   );
 }
@@ -2036,6 +2038,10 @@ function AssistantParts() {
   });
   const pages = uniquePages(searches.flatMap((search) => search.pages));
   const hasOtherActivity = content.some((part) => part.type === 'data' && part.name === 'turn-activity');
+  /* A finished answer carries its sources next to the prose, whichever number
+     of steps produced them. The step timeline stays behind the activity
+     control and drops the list it would otherwise repeat. */
+  const sourcesPromoted = !running && hasAnswer && pages.length > 0;
   // If the user has opened or focused activity, retain that control at settle.
   // Otherwise a single successful lookup needs only a disclosure after prose.
   const sourceOnlySearch =
@@ -2090,19 +2096,22 @@ function AssistantParts() {
   const hasHistory = rows.some((row) => !row.urgent || !recent.has(row.id));
   const showToggle = hasHistory || showHistory || historyFocused || (running && candidates.length > 0);
   const working = t({ en: 'Working', zh: '正在处理' });
+  // The Sources row already states how many sources the turn found.
   const historyLabel = running
     ? working
-    : pages.length
+    : !sourcesPromoted && pages.length
       ? t({
           en: `Found ${pages.length} ${pages.length === 1 ? 'source' : 'sources'}`,
           zh: `找到 ${pages.length} 个来源`,
         })
       : t({ en: 'View activity', zh: '查看活动记录' });
-  const duration = !running && pages.length
+  const duration = !running && pages.length && !sourcesPromoted
     ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t)
     : '';
   return (
-    <ActivityVisibility.Provider value={{ recent, sourceOnlySearch, showHistory }}>
+    <ActivityVisibility.Provider
+      value={{ recent, sourceOnlySearch, sourcesPromoted, showHistory }}
+    >
       {showToggle ? (
         <button
           type="button"
@@ -2137,7 +2146,7 @@ function AssistantParts() {
       >
         <MessagePrimitive.Parts components={parts} />
       </div>
-      {sourceOnlySearch && <ResponseSources pages={pages} />}
+      {sourcesPromoted && <ResponseSources pages={pages} />}
     </ActivityVisibility.Provider>
   );
 }

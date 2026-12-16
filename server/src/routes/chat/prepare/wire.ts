@@ -59,6 +59,10 @@ export const ChatPayloadSchema = z
     reasoning_effort: z.enum(['none', 'low', 'medium', 'high']).optional(),
     response_speed: z.enum(['standard', 'fast']).optional().default('standard'),
     clientTimeZone: z.string().max(80).optional(),
+    /* The device's answer-language preference. `auto` (or an absent field from
+       an older client) lets the response defaults follow the user's message;
+       `zh`/`en` pin the answer language for this turn. */
+    replyLanguage: z.enum(['auto', 'zh', 'en']).optional(),
     webSearch: z.boolean().optional(),
     ephemeral: z.boolean().optional(),
     /* Backward-compatible input for older clients. Agent routing is now always

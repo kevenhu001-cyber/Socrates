@@ -27,6 +27,7 @@ import type { ProviderMessage } from '../../../lib/providerMessageSchema.js';
 import { composeChatTurnPrompt, resolveAssistantInstructions } from './prompts.js';
 import {
   buildLearningModeTurn,
+  buildReplyLanguageTurn,
   estimateToolSchemaTokens,
   resolveTutorKnowledgeMapContext,
   resolveMemoryContext,
@@ -199,7 +200,9 @@ export async function prepareChatRequest(
     teacherPrompt,
     assistantPrompt,
     recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap],
-    learningTurn,
+    learningTurn:
+      [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||
+      null,
   });
   let outboundPrompt = systemPrompt;
   if (provider.isBuiltIn) {
