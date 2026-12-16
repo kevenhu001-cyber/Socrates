@@ -66,27 +66,20 @@ export async function resolveAttachedText(
   return { question: question.trim().slice(0, 500), sources: sources.filter((s) => s != null) };
 }
 
-/** Chinese sentences have no space-delimited terms. Try a quoted phrase,
- * then the longest matching keyword; keep the same offsets as the source. */
+/** Respect a verbatim target, otherwise rank the whole question rather
+ * than selecting the first page containing any one of its words. */
 function passageStart(source: Source, question: string, tokens: number) {
   const { text } = source.extracted;
   const quoted = /["“「]([^"”」]{2,100})["”」]/u.exec(question)?.[1];
-  let at = text.indexOf(quoted || question);
-  if (at < 0 && /\p{Script=Han}/u.test(question)) {
-    const words = [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(question)]
-      .map(({ segment }) => segment)
-      .filter((word) => word.length >= 2 && /\p{Script=Han}/u.test(word))
-      .sort((a, b) => b.length - a.length);
-    for (const word of words.slice(0, 12)) {
-      at = text.indexOf(word);
-      if (at >= 0) break;
-    }
-  }
-  if (at >= 0) {
-    const page = source.mimeType === 'application/pdf' ? text.lastIndexOf('[Page ', at) : 0;
-    return Math.max(0, page, at - Math.min(160, Math.floor(tokens / 5)));
-  }
-  return searchExtractedText(source.extracted, quoted || question, 1400).hits[0]?.start ?? 0;
+  const target = quoted || question;
+  const at = text.indexOf(target);
+  const hit =
+    at >= 0
+      ? at
+      : (searchExtractedText(source.extracted, target, 1400, { rankWholeQuestion: !quoted })
+        .hits[0]?.start ?? 0);
+  const page = source.mimeType === 'application/pdf' ? text.lastIndexOf('[Page ', hit) : 0;
+  return Math.max(0, page, hit - Math.min(160, Math.floor(tokens / 5)));
 }
 
 /** Prefer the requested page, then a ranked passage, then the beginning.
@@ -106,9 +99,13 @@ function excerpt(source: Source, question: string, tokens: number) {
     if (next >= 0) end = next;
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
     start = passageStart(source, question, tokens);
-    if (isPdf && !text.startsWith('[Page ', start)) {
-      const previous = text.lastIndexOf('[Page ', start);
-      if (previous >= 0) label = /^\[Page \d+\]/.exec(text.slice(previous))?.[0] || '';
+    if (isPdf) {
+      const next = text.indexOf('\n[Page ', start + 1);
+      if (next >= 0) end = next;
+      if (!text.startsWith('[Page ', start)) {
+        const previous = text.lastIndexOf('[Page ', start);
+        if (previous >= 0) label = /^\[Page \d+\]/.exec(text.slice(previous))?.[0] || '';
+      }
     }
   }
   let chunk = text.slice(start, Math.min(end, start + tokens * 4));

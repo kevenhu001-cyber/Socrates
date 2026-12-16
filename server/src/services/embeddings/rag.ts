@@ -103,6 +103,7 @@ export interface RagIndexOptions {
   k1?: number;
   /** Length normalization (default 0.75). */
   b?: number;
+  tokenize?: (text: string) => string[];
 }
 
 /**
@@ -119,11 +120,13 @@ export function buildRagIndex<T>(
   documentFrequency: Map<string, number>;
   averageLength: number;
   documents: Array<IndexedChunk<T>>;
+  tokenize: (text: string) => string[];
 } {
   const k1 = options.k1 ?? 1.5;
   const b = options.b ?? 0.75;
+  const split = options.tokenize ?? tokenize;
   const documents: Array<IndexedChunk<T>> = records.map((record) => {
-    const tokens = tokenize(getText(record));
+    const tokens = split(getText(record));
     const termFrequencies = new Map<string, number>();
     for (const token of tokens) {
       termFrequencies.set(token, (termFrequencies.get(token) || 0) + 1);
@@ -138,7 +141,7 @@ export function buildRagIndex<T>(
   }
   const totalLength = documents.reduce((sum, document) => sum + document.length, 0);
   const averageLength = documents.length > 0 ? totalLength / documents.length : 0;
-  return { k1, b, documentFrequency, averageLength, documents };
+  return { k1, b, documentFrequency, averageLength, documents, tokenize: split };
 }
 
 export interface RagHit<T> {
@@ -155,15 +158,15 @@ export function searchRagIndex<T>(
   query: string,
   opts: { limit?: number; minScore?: number } = {},
 ): Array<RagHit<T>> {
-  const queryTokens = tokenize(query);
-  if (queryTokens.length === 0 || index.documents.length === 0) return [];
+  const queryTokens = new Set(index.tokenize(query));
+  if (queryTokens.size === 0 || index.documents.length === 0) return [];
   const minScore = opts.minScore ?? 0.5;
   const documentCount = index.documents.length;
   const scores: Array<RagHit<T>> = [];
 
   for (const document of index.documents) {
     let score = 0;
-    for (const term of new Set(queryTokens)) {
+    for (const term of queryTokens) {
       const frequency = document.termFrequencies.get(term);
       if (!frequency) continue;
       const df = index.documentFrequency.get(term) || 0;

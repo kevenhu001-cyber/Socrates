@@ -1463,6 +1463,34 @@
   scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
+/* Horizontal scrollbars on wide markdown blocks stay invisible until the
+   reader actually scrolls — markdownScrollbars.ts toggles [data-scrolling]
+   from capture-phase scroll events and clears it once scrolling stops. The
+   thin gutter stays reserved either way, so the thumb fading in never
+   reflows the block. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html)) {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
+  scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
+}
+/* Safari only learned scrollbar-color in 26.2; everywhere older the
+   pseudo-elements below paint the same hidden-until-scrolled bar. */
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))::-webkit-scrollbar-thumb {
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
+}
+.markdown
+  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling]::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--sc-text) 16%, transparent);
+}
 .markdown pre,
 .expandedCode {
   margin: 0;
