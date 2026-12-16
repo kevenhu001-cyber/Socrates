@@ -1,4 +1,5 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
+import { isLightColor, toRgba } from '@mantine/core';
 import { robustExtent, sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
 import type { SampledView } from '../surface/simulation/protocol';
@@ -386,6 +387,17 @@ function heatmapChartOption(
   const heatMin = Math.min.apply(null, heatValues);
   let heatMax = Math.max.apply(null, heatValues);
   if (heatMin === heatMax) heatMax = heatMin + 1;
+  const ramp = ['#e8efff', colors.primary];
+  const [start, end] = ramp.map(toRgba);
+  const showLabels = xCategories.length * yCategories.length <= 80;
+  // Check actual cell luminance: the theme's high end can be pale blue.
+  const cellInk = (value: number) => {
+    const t = (value - heatMin) / (heatMax - heatMin);
+    const channels = (['r', 'g', 'b'] as const).map((key) =>
+      Math.round(start[key] + t * (end[key] - start[key])),
+    );
+    return isLightColor('rgb(' + channels.join(',') + ')') ? '#000000' : '#ffffff';
+  };
   return {
     backgroundColor: 'transparent',
     textStyle,
@@ -399,7 +411,7 @@ function heatmapChartOption(
         escapeTooltip(params.value[2]),
       ...tooltipBase,
     },
-    grid: { left: 10, right: 64, top: 10, bottom: 10, containLabel: true },
+    grid: { left: 10, right: 10, top: 10, bottom: 64, containLabel: true },
     xAxis: {
       type: 'category',
       data: xCategories,
@@ -429,36 +441,31 @@ function heatmapChartOption(
       min: heatMin,
       max: heatMax,
       calculable: true,
-      orient: 'vertical',
-      right: 4,
-      top: 'center',
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 4,
+      itemWidth: 12,
+      itemHeight: 124,
+      formatter: formatNumericTick,
       textStyle: { color: colors.text, fontFamily },
-      inRange: { color: ['#e8efff', colors.primary] },
+      inRange: { color: ramp },
     },
     series: [
       {
         type: 'heatmap',
-        /* The ramp runs from a pale tint to the accent in both themes, so a
-         cell's label follows its own fill, not the page: ink on pale cells,
-         white on deep ones. Theme text made pale cells unreadable in dark. */
         data: matrix.flatMap((row, y) =>
           row.flatMap((value, x) =>
             typeof value === 'number' && Number.isFinite(value)
               ? [
                   {
                     value: [x, y, value],
-                    label: {
-                      color:
-                        (Number(value) - heatMin) / (heatMax - heatMin) > 0.6
-                          ? '#ffffff'
-                          : '#1c2637',
-                    },
+                    label: showLabels ? { color: cellInk(value) } : undefined,
                   },
                 ]
               : [],
           ),
         ),
-        label: { show: xCategories.length * yCategories.length <= 80, fontFamily },
+        label: { show: showLabels, fontFamily },
         emphasis: { itemStyle: { borderColor: colors.text, borderWidth: 1 } },
       },
     ],
@@ -680,13 +687,25 @@ function cartesianChartOption(
     series: seriesInput.map((series, index) => {
       const kind = chartType === 'combo' ? series.kind : spec.template;
       const type = (kind && SERIES_TYPE_BY_CHART[kind]) || 'line';
+      // A sample bordered by gaps has no line segment. Mark only those
+      // observations, without connecting across missing measurements.
+      const isolated = (i: number) =>
+        Number.isFinite(series.data[i]) && series.data[i - 1] == null && series.data[i + 1] == null;
+      const hasIsolated = type === 'line' && series.data.some((_, i) => isolated(i));
       return {
         ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
         name: series.name || 'Series ' + (index + 1),
         type,
         data: series.data,
         stack: isStacked ? 'total' : undefined,
-        showSymbol: false,
+        showSymbol: hasIsolated,
+        ...(hasIsolated && {
+          connectNulls: false,
+          showAllSymbol: true,
+          symbol: 'circle',
+          symbolSize: (_: unknown, { dataIndex }: { dataIndex: number }) =>
+            isolated(dataIndex) ? 7 : 0,
+        }),
         barMaxWidth: type === 'bar' ? 44 : undefined,
         /* A softly rounded top edge is the difference between a spreadsheet
            cell and a chart bar at transcript size. */

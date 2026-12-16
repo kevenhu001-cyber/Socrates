@@ -31,6 +31,36 @@ const AUDIT_CASES: Array<{
   warning?: RegExp;
 }> = [
   {
+    name: 'named data align with the axis, even when a middle value is missing',
+    template: 'line',
+    payload: {
+      categories: ['甲', '乙', '丙'],
+      series: [
+        { data: [{ name: '丙', value: 3 }, { name: '甲', value: 0 }] },
+        { data: { 乙: 2, 甲: 1, 丙: 3 } },
+      ],
+    },
+    expected: {
+      categories: ['甲', '乙', '丙'],
+      series: [{ data: [0, null, 3] }, { data: [1, 2, 3] }],
+    },
+    warning: /gaps/,
+  },
+  {
+    name: 'three columns in a dense matrix are not sparse triples',
+    template: 'heatmap',
+    payload: {
+      columns: ['甲', '乙', '丙'],
+      rows: ['A', 'B'],
+      matrix: [[1, 0, 5], [0, 1, 7]],
+    },
+    expected: {
+      xCategories: ['甲', '乙', '丙'],
+      yCategories: ['A', 'B'],
+      values: [[1, 0, 5], [0, 1, 7]],
+    },
+  },
+  {
     name: 'string numbers',
     template: 'bar',
     payload: { categories: ['甲', '乙', '丙'], series: [{ name: '分数', data: ['3', '5', '4'] }] },
@@ -451,6 +481,10 @@ describe('coerceNumber', () => {
 describe('normalizeFunctionExpression', () => {
   const cases: Array<[string, string]> = [
     ['2x', '2*x'],
+    ['2e^x', '2*e^x'],
+    ['1e-6x + 5.4E+3', '1e-6*x+5.4E+3'],
+    ['I(f)=2πf*10e-3', '2*pi*x*10e-3'],
+    ['I(ω)=ω*10e-3', 'x*10e-3'],
     ['3sin(x)', '3*sin(x)'],
     ['x(x+1)', 'x*(x+1)'],
     ['2πx', '2*pi*x'],
@@ -475,6 +509,24 @@ describe('normalizeFunctionExpression', () => {
       assert.doesNotThrow(() => parseFunctionExpression(output));
     });
   }
+  it('keeps current in mA identical on Hz and rad/s axes after formula repair', () => {
+    const fn = (expression: string) => {
+      const { functions } = payloadOf(spec('function', { functions: [expression] }));
+      return parseFunctionExpression((functions as Array<{ expression: string }>)[0]!.expression);
+    };
+    const hz = fn('I(f)=1000/sqrt(10^2+(2πf*10e-3-1/(2πf*1e-6))^2)');
+    const rad = fn('I(ω)=1000/sqrt(10^2+(ω*10e-3-1/(ω*1e-6))^2)');
+    for (const w of [1000, 10000, 20000]) {
+      const expected = 1000 / Math.hypot(10, w * 0.01 - 1 / (w * 0.000001));
+      assert.ok(Math.abs(rad(w) - expected) < 1e-10);
+      assert.ok(Math.abs(hz(w / (2 * Math.PI)) - expected) < 1e-10);
+    }
+  });
+  it('does not invent values for malformed exponents or unknown parameters', () => {
+    for (const input of ['I(f)=1e--3*f', 'I(f)=f+unknown']) {
+      assert.throws(() => parseFunctionExpression(normalizeFunctionExpression(input)));
+    }
+  });
   it('keeps already valid expressions in the spec as written', () => {
     assert.deepEqual(
       payloadOf(spec('function', { functions: [{ expression: 'sin(x)', label: 'sin' }] })),
