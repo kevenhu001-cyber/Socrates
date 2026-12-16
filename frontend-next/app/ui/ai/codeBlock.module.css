@@ -1,6 +1,6 @@
 .frame {
   min-inline-size: 0;
-  margin-block: var(--sc-space-2);
+  margin-block: var(--sc-sp-2);
 }
 .frame > :first-child {
   margin-block: 0;
@@ -10,7 +10,7 @@
   min-inline-size: 0;
   margin: 0;
   overflow: auto;
-  padding: var(--sc-space-2) var(--sc-space-4) var(--sc-space-3);
+  padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-3);
   border: 1px solid var(--sc-line-soft);
   border-block-start: 0;
   border-end-start-radius: var(--sc-radius-figure);

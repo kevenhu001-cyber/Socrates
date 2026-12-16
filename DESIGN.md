@@ -126,10 +126,10 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   do not flip with appearance. Syntax and file-type accents remain scheme-aware.
   Default-dark mobile drawer, editor and attachment roles remain scoped to their
   original consumers; do not reuse these as a general palette.
-- Type and spacing: font sizes use the `--sc-font-size-*` ladder (2xs–2xl, with
-  `--sc-font-size-body` for transcript prose), line heights use `--sc-leading-*`
+- Type and spacing: font sizes use the `--sc-fs-*` ladder (2xs–2xl, with
+  `--sc-fs-body` for transcript prose), line heights use `--sc-leading-*`
   (tight/snug/normal/prose), and weights use `--sc-weight-regular|medium|bold|strong`.
-  Gaps, padding and margins use the rem `--sc-space-*` rungs; px stays for
+  Gaps, padding and margins use the rem `--sc-sp-*` rungs; px stays for
   hairlines and control geometry. Function-based fluid sizes (calc/clamp) are
   geometry, not ladder rungs.
 - Figures and data: `--sc-figure-gutter` is the shared padding inside figure and
@@ -173,8 +173,8 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 - Every standalone figure — chart, diagram, simulation, illustration or fenced
   visualization — shares one quiet frame: `--sc-panel` fill, `--sc-line`
   hairline, `--sc-radius-figure` (20px) radius and `--sc-figure-gutter` padding.
-  The title uses `--sc-font-size-base` + `--sc-weight-bold`; the caption uses
-  `--sc-font-size-md` + `--sc-dimmed` below a hairline. A widget panel that groups
+  The title uses `--sc-fs-base` + `--sc-weight-bold`; the caption uses
+  `--sc-fs-md` + `--sc-dimmed` below a hairline. A widget panel that groups
   a chart with controls uses the same frame; a figure already inside a widget
   drops its own frame instead of nesting cards. Plain interactive results still
   draw on the transcript canvas; apart from the figure frame, only a bounded

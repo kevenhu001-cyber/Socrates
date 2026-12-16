@@ -12,10 +12,10 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   min-height: 54px;
-  padding: var(--sc-space-1-5) max(var(--sc-space-3), env(safe-area-inset-right)) var(--sc-space-1-5)
-    max(var(--sc-space-3), env(safe-area-inset-left));
+  padding: var(--sc-sp-1-5) max(var(--sc-sp-3), env(safe-area-inset-right)) var(--sc-sp-1-5)
+    max(var(--sc-sp-3), env(safe-area-inset-left));
   border-block-end: 1px solid var(--sc-line-soft);
 }
 .back {
@@ -85,18 +85,18 @@
   flex-direction: column;
 }
 .notice {
-  margin: var(--sc-space-2) var(--sc-space-3) 0;
+  margin: var(--sc-sp-2) var(--sc-sp-3) 0;
   flex: none;
 }
 .loading,
 .state {
   width: min(680px, 100% - 2rem);
-  margin: var(--sc-space-8) auto;
+  margin: var(--sc-sp-8) auto;
 }
 @media (max-width: 47.999em) {
   .topbar {
-    gap: var(--sc-space-1);
-    padding-inline: var(--sc-space-2);
+    gap: var(--sc-sp-1);
+    padding-inline: var(--sc-sp-2);
     flex-wrap: wrap;
   }
   .fileTitle {
@@ -115,7 +115,7 @@
   display: flex;
   align-items: center;
   min-inline-size: 0;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
 }
 .deckBack {
   inline-size: var(--sc-control-small);
@@ -124,11 +124,11 @@
 .deckTitle {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
   inline-size: min(13.5rem, 20vw);
   min-inline-size: 0;
   min-block-size: var(--sc-control);
-  padding-inline: var(--sc-space-2);
+  padding-inline: var(--sc-sp-2);
   border-radius: var(--sc-radius-pill);
   cursor: text;
   border: 1px solid var(--sc-line-soft);

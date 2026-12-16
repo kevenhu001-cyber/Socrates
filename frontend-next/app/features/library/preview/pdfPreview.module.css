@@ -14,16 +14,16 @@
   flex: none;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--sc-space-1) var(--sc-space-2);
-  padding-bottom: var(--sc-space-1-5);
+  gap: var(--sc-sp-1) var(--sc-sp-2);
+  padding-bottom: var(--sc-sp-1-5);
 }
 .group {
-  gap: var(--sc-space-0-5);
+  gap: var(--sc-sp-0-5);
 }
 .counter {
   min-inline-size: 3.25rem;
   text-align: center;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   color: var(--sc-dimmed);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -31,7 +31,7 @@
 .pageNumber {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
 }
 .pageNumber input {
   inline-size: 4ch;
@@ -41,7 +41,7 @@
 }
 .pageTotal {
   white-space: nowrap;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   color: var(--sc-dimmed);
   font-variant-numeric: tabular-nums;
 }
@@ -60,7 +60,7 @@
   width: max-content;
   min-width: 100%;
   box-sizing: border-box;
-  padding: var(--sc-space-3);
+  padding: var(--sc-sp-3);
 }
 .sheet canvas {
   display: block;

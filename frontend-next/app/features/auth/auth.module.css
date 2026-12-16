@@ -8,9 +8,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-space-3);
+  gap: var(--sc-sp-3);
   flex-wrap: wrap;
-  margin: max(var(--sc-space-6), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
+  margin: max(var(--sc-sp-6), env(safe-area-inset-top)) var(--sc-view-gutter) 0;
 }
 .brand {
   display: inline-flex;
@@ -19,14 +19,14 @@
   min-height: 2.75rem;
   color: inherit;
   font-family: var(--sc-font-display);
-  font-size: var(--sc-font-size-lg);
+  font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-bold);
   text-decoration: none;
 }
 .form {
   width: min(22rem, calc(100% - 2 * var(--sc-view-gutter)));
   margin: auto;
-  padding-block: clamp(var(--sc-space-4), 4vh, 2.75rem) var(--sc-page-bottom);
+  padding-block: clamp(var(--sc-sp-4), 4vh, 2.75rem) var(--sc-page-bottom);
 }
 .title {
   margin: 0 0 0.4rem;
@@ -40,7 +40,7 @@
   min-block-size: max(3rem, var(--sc-control-touch));
 }
 .signInAction.signInAction {
-  padding-inline: var(--sc-space-4);
+  padding-inline: var(--sc-sp-4);
 }
 .signInAction :global(.mantine-Button-label) {
   white-space: normal;
@@ -90,7 +90,7 @@
   align-self: center;
   color: inherit;
   min-height: 2.75rem;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   text-underline-offset: 0.16em;
 }
 .recovery {
@@ -110,11 +110,11 @@
 .methodPage {
   width: min(24rem, calc(100% - 2 * var(--sc-view-gutter)));
   margin-inline: auto;
-  padding-block: clamp(var(--sc-space-12), 12svh, 7rem) var(--sc-page-bottom);
+  padding-block: clamp(var(--sc-sp-12), 12svh, 7rem) var(--sc-page-bottom);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: var(--sc-space-6);
+  gap: var(--sc-sp-6);
 }
 .methodIntro {
   text-align: center;
@@ -124,7 +124,7 @@
   margin: 0;
 }
 .methodAgreement {
-  margin: var(--sc-space-6) auto 0;
+  margin: var(--sc-sp-6) auto 0;
   max-inline-size: 32ch;
   color: var(--sc-dimmed);
   line-height: var(--sc-leading-normal);
@@ -135,16 +135,16 @@
   text-underline-offset: 0.14em;
 }
 .methodList {
-  margin-block-start: var(--sc-space-2);
+  margin-block-start: var(--sc-sp-2);
 }
 .methodList .signInAction.signInAction {
   background: transparent;
   border-color: var(--sc-line);
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
 }
 .methodList .githubMark {
-  inline-size: var(--sc-font-size-lg);
-  block-size: var(--sc-font-size-lg);
+  inline-size: var(--sc-fs-lg);
+  block-size: var(--sc-fs-lg);
 }
 .methodList .signInAction.signInAction:hover {
   background: var(--sc-hover);
@@ -155,6 +155,6 @@
 }
 .methodRegistration button {
   color: var(--sc-text);
-  padding-inline: var(--sc-space-1);
+  padding-inline: var(--sc-sp-1);
   min-block-size: var(--sc-control-touch);
 }

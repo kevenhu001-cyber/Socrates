@@ -2,16 +2,16 @@
  * The shared Trace owns hit targets, the disclosure, and theme colors. */
 .entry {
   min-inline-size: 0;
-  margin-block: var(--sc-space-0-5);
+  margin-block: var(--sc-sp-0-5);
 }
 .entry [data-slot='trace-collapsible-trigger'] {
   inline-size: max-content;
-  max-inline-size: calc(100% + var(--sc-space-1));
+  max-inline-size: calc(100% + var(--sc-sp-1));
   min-block-size: var(--sc-control-small);
   border-radius: var(--sc-radius-panel);
-  padding-inline: var(--sc-space-1) var(--sc-space-1-5);
-  margin-inline-start: calc(-1 * var(--sc-space-1));
-  gap: var(--sc-space-1);
+  padding-inline: var(--sc-sp-1) var(--sc-sp-1-5);
+  margin-inline-start: calc(-1 * var(--sc-sp-1));
+  gap: var(--sc-sp-1);
 }
 /* The trigger already owns the hit target, so a line inside it adds no height. */
 .entry [data-slot='trace-line'] {
@@ -48,16 +48,16 @@
 }
 .matches {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   overflow-wrap: anywhere;
 }
 .matches li {
   display: flex;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   align-items: center;
 }
 .matches svg {
@@ -77,27 +77,27 @@
 
 .detailFlow {
   display: grid;
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   min-inline-size: 0;
-  padding-block: 0 var(--sc-space-2);
+  padding-block: 0 var(--sc-sp-2);
 }
 .outline {
   display: flex;
   inline-size: fit-content;
   align-items: center;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
   min-block-size: var(--sc-control-small, 32px);
-  margin-inline-start: calc(-1 * var(--sc-space-2));
-  padding: var(--sc-space-1) var(--sc-space-2);
+  margin-inline-start: calc(-1 * var(--sc-sp-2));
+  padding: var(--sc-sp-1) var(--sc-sp-2);
   border: 0;
   border-radius: var(--sc-radius-panel);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
   max-inline-size: 100%;
-  margin-block-end: var(--sc-space-2);
+  margin-block-end: var(--sc-sp-2);
   font-weight: var(--sc-weight-medium);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
   text-align: start;
   cursor: pointer;
@@ -128,15 +128,15 @@
 
 /* Keep the glyph and text on the reading edge as a disclosure opens. */
 .entry [data-slot='trace-line'] {
-  font-size: var(--sc-font-size-ui);
-  gap: var(--sc-space-2);
+  font-size: var(--sc-fs-ui);
+  gap: var(--sc-sp-2);
 }
 .entry [data-slot='trace-title'] {
   font-weight: var(--sc-weight-regular);
 }
 .entry [data-slot='trace-icon'] {
   justify-content: center;
-  inline-size: var(--sc-space-5);
+  inline-size: var(--sc-sp-5);
 }
 .entry .details {
   max-inline-size: 100%;
@@ -156,7 +156,7 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .entry [data-slot='trace-line'] {
     min-block-size: var(--sc-control-touch);
-    font-size: var(--sc-font-size-base);
+    font-size: var(--sc-fs-base);
     color: var(--sc-phone-muted, var(--sc-dimmed));
   }
   .entry [data-slot='trace-collapsible-trigger'],
@@ -170,8 +170,8 @@
 }
 
 .number {
-  min-inline-size: var(--sc-space-4);
-  font-size: var(--sc-font-size-sm);
+  min-inline-size: var(--sc-sp-4);
+  font-size: var(--sc-fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--sc-faint);
 }
@@ -186,10 +186,10 @@
 .entry[data-activity-id] {
   display: inline-grid;
   inline-size: max-content;
-  max-inline-size: calc(100% - var(--sc-space-3));
+  max-inline-size: calc(100% - var(--sc-sp-3));
   vertical-align: middle;
   margin-block: 0;
-  margin-inline-end: var(--sc-space-3);
+  margin-inline-end: var(--sc-sp-3);
 }
 .entry[data-activity-id]:has([aria-expanded='true']) {
   display: block;
@@ -198,14 +198,14 @@
   margin-inline-end: 0;
 }
 .entry[data-activity-id] [data-slot='trace-line'] {
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
 }
 .entry[data-activity-id] [data-slot='trace-icon'] {
-  inline-size: var(--sc-space-4);
+  inline-size: var(--sc-sp-4);
 }
 .entry[data-activity-id] [data-slot='trace-icon'] > :is(svg, img) {
-  width: var(--sc-space-4);
-  height: var(--sc-space-4);
+  width: var(--sc-sp-4);
+  height: var(--sc-sp-4);
 }
 .entry[data-activity-id]
   [data-slot='trace-collapsible-trigger']:not([aria-expanded='true'])
@@ -216,12 +216,12 @@
   -webkit-line-clamp: 2;
 }
 .entry[data-activity-id] .detailFlow {
-  padding-block: var(--sc-space-1) var(--sc-space-2);
+  padding-block: var(--sc-sp-1) var(--sc-sp-2);
 }
 .detailFlow > :is(.outcome, .matches, p) {
   margin-block: 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   overflow-wrap: anywhere;
 }
@@ -234,32 +234,32 @@
   color: var(--sc-faint);
 }
 .entry[data-activity-id] [data-slot='trace-line'] {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .sources {
-  margin-block-start: var(--sc-space-2);
+  margin-block-start: var(--sc-sp-2);
 }
 .sources .entry [data-slot='trace-icon'] {
   inline-size: auto;
 }
 .sites > span {
-  inline-size: var(--sc-space-5);
-  block-size: var(--sc-space-5);
+  inline-size: var(--sc-sp-5);
+  block-size: var(--sc-sp-5);
   outline: 1px solid var(--sc-canvas);
 }
 .sites > span + span {
-  margin-inline-start: calc(-1 * var(--sc-space-1));
+  margin-inline-start: calc(-1 * var(--sc-sp-1));
 }
 .sources .entry [data-slot='trace-line'] {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .sources .entry [data-slot='trace-description'] {
   margin: 0;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
 }
 @media (max-width: 47.999em) {
   .outline {
-    margin-block-end: var(--sc-space-1);
+    margin-block-end: var(--sc-sp-1);
   }
 }
 

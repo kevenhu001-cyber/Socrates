@@ -18,20 +18,20 @@
 .commentEnd {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
 }
 .header {
   flex: none;
   justify-content: space-between;
   min-block-size: var(--sc-control-touch);
-  padding: var(--sc-space-1) var(--sc-space-2) var(--sc-space-1) var(--sc-space-3-5);
+  padding: var(--sc-sp-1) var(--sc-sp-2) var(--sc-sp-1) var(--sc-sp-3-5);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 .header h3,
 .review h4 {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
   margin: 0;
   font-size: 0.875rem;
   font-weight: var(--sc-weight-bold);
@@ -39,9 +39,9 @@
 .body {
   display: grid;
   align-content: start;
-  gap: var(--sc-space-3);
+  gap: var(--sc-sp-3);
   min-block-size: 0;
-  padding: var(--sc-space-3) var(--sc-space-3-5);
+  padding: var(--sc-sp-3) var(--sc-sp-3-5);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -54,13 +54,13 @@
 .direct {
   display: grid;
   min-inline-size: 0;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
 }
 .actions {
   justify-content: flex-end;
 }
 .direct {
-  padding-block-end: var(--sc-space-3);
+  padding-block-end: var(--sc-sp-3);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 .direct > p:first-child {
@@ -73,7 +73,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
 }
 .picker {
   min-inline-size: 0;
@@ -89,13 +89,13 @@
 .commentTargets {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
   min-inline-size: 0;
 }
 .targets {
   max-block-size: 9rem;
   overflow: auto;
-  padding-block: var(--sc-space-1);
+  padding-block: var(--sc-sp-1);
 }
 .chip {
   display: inline-flex;
@@ -103,8 +103,8 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: 1.5rem;
-  gap: var(--sc-space-1);
-  padding: var(--sc-space-0-5) var(--sc-space-2);
+  gap: var(--sc-sp-1);
+  padding: var(--sc-sp-0-5) var(--sc-sp-2);
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: var(--sc-soft);
@@ -151,13 +151,13 @@ button.chip {
 }
 .comments {
   display: grid;
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .comment {
-  padding-block-start: var(--sc-space-2-5);
+  padding-block-start: var(--sc-sp-2-5);
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .comment[data-resolved] p {
@@ -185,7 +185,7 @@ button.chip {
   color: var(--mantine-color-error);
 }
 .review {
-  padding: var(--sc-space-2-5);
+  padding: var(--sc-sp-2-5);
   background: var(--sc-soft);
   border-radius: var(--sc-radius-control);
 }
@@ -206,7 +206,7 @@ button.chip {
 .delta {
   display: grid;
   gap: 0.1875rem;
-  margin-block-end: var(--sc-space-1-5);
+  margin-block-end: var(--sc-sp-1-5);
 }
 .delta dt {
   color: var(--sc-dimmed);
@@ -215,7 +215,7 @@ button.chip {
 .delta dd {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -225,7 +225,7 @@ button.chip {
   min-inline-size: 0;
   max-block-size: 6rem;
   overflow: auto;
-  padding: var(--sc-space-1) var(--sc-space-1-5);
+  padding: var(--sc-sp-1) var(--sc-sp-1-5);
   border-radius: var(--sc-radius-compact);
 }
 .before {
@@ -237,7 +237,7 @@ button.chip {
 }
 .footer {
   flex: none;
-  padding: var(--sc-space-2-5) var(--sc-space-3-5);
+  padding: var(--sc-sp-2-5) var(--sc-sp-3-5);
   border-block-start: 1px solid var(--sc-line-soft);
   overflow-wrap: anywhere;
 }

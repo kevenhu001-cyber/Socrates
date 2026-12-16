@@ -7,19 +7,19 @@
 .hint {
   margin: 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: 1.5;
 }
 .timeline {
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
-  padding-block: var(--sc-space-2) var(--sc-space-4);
-  gap: var(--sc-space-1-5);
+  padding-block: var(--sc-sp-2) var(--sc-sp-4);
+  gap: var(--sc-sp-1-5);
 }
 .header {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
 }
 .header .stop {
   min-block-size: var(--sc-control-touch);
@@ -28,7 +28,7 @@
   flex: 1;
   min-block-size: var(--sc-control-touch);
   margin-inline: 0;
-  padding-inline: var(--sc-space-2-5);
+  padding-inline: var(--sc-sp-2-5);
 }
 .jobTitle {
   flex: 1;
@@ -38,20 +38,20 @@
 }
 .job .detail {
   margin-inline-start: 1.0625rem;
-  margin-block: 0 var(--sc-space-2-5);
+  margin-block: 0 var(--sc-sp-2-5);
 }
 .body,
 .result {
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   overflow-wrap: anywhere;
 }
 .sources {
-  padding-inline: var(--sc-space-2-5);
+  padding-inline: var(--sc-sp-2-5);
 }
 .sourceLinks {
   display: grid;
-  gap: var(--sc-space-1-5);
-  margin: var(--sc-space-1-5) 0;
+  gap: var(--sc-sp-1-5);
+  margin: var(--sc-sp-1-5) 0;
   padding: 0;
   list-style: none;
 }
@@ -59,20 +59,20 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--sc-space-1) var(--sc-space-2-5);
+  gap: var(--sc-sp-1) var(--sc-sp-2-5);
   overflow-wrap: anywhere;
 }
 .sourceLinks li a {
   min-inline-size: 0;
 }
 .result {
-  padding-inline: var(--sc-space-2-5);
+  padding-inline: var(--sc-sp-2-5);
 }
 .result > button {
   justify-self: start;
 }
 .label {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
 }
 .steps,
@@ -83,26 +83,26 @@
 }
 .steps li::marker,
 .events li::marker {
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 .older .toggle {
   margin-inline-start: 0;
-  padding-inline: var(--sc-space-2-5);
+  padding-inline: var(--sc-sp-2-5);
 }
 .olderList {
   display: grid;
-  gap: var(--sc-space-1);
+  gap: var(--sc-sp-1);
 }
 .report {
   min-width: 0;
 }
 .reportActions {
-  margin-block-start: var(--sc-space-3);
+  margin-block-start: var(--sc-sp-3);
 }
 .loading {
   display: grid;
-  gap: var(--sc-space-2-5);
-  padding-block: var(--sc-space-1-5);
+  gap: var(--sc-sp-2-5);
+  padding-block: var(--sc-sp-1-5);
 }
 .loading > span {
   height: 0.875rem;

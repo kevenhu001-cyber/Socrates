@@ -2365,7 +2365,7 @@ function ShareConversation({
       aria-label={title}
       size={400}
       padding={24}
-      styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-space-3)' } }}
+      styles={{ header: { marginBottom: 0, paddingBottom: 'var(--sc-sp-3)' } }}
       closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
     >
       <Stack gap="md">

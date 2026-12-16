@@ -55,8 +55,8 @@ The favicon and logo use the existing repository assets.
 The authoritative production contract is [DESIGN.md](../DESIGN.md) and [AGENTS.md](AGENTS.md).
 Use the [component registry](design/COMPONENTS.md), `npm run lint:design`, and the isolated
 Storybook catalog (`npm run storybook`) when developing reusable UI. Font sizes, weights and
-line heights use the `--sc-font-size-*`/`--sc-weight-*`/`--sc-leading-*` roles and spacing uses
-the rem `--sc-space-*` rungs — px literals only for hairlines and control geometry.
+line heights use the `--sc-fs-*`/`--sc-weight-*`/`--sc-leading-*` roles and spacing uses
+the rem `--sc-sp-*` rungs — px literals only for hairlines and control geometry.
 
 Use the public [ChatGPT web interface](https://chatgpt.com/) as a composition reference and
 [OpenAI's public UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)

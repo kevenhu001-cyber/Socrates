@@ -852,14 +852,34 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   await expect(page.getByText('History entry 29', { exact: true })).toBeInViewport();
   const latest = page.getByLabel('Jump to latest message');
   await expect(latest).toHaveCSS('animation-name', 'none');
+  await latest.evaluate((element) => {
+    element.addEventListener('animationstart', () => {
+      element.setAttribute('data-e2e-entrance', 'started');
+    }, { once: true });
+    element.addEventListener('animationend', (event) => {
+      if (event.elapsedTime > 0 && element.getAttribute('data-e2e-entrance') === 'started') {
+        element.setAttribute('data-e2e-entrance', 'finished');
+      }
+    }, { once: true });
+  });
   const viewport = page.locator('[data-chat-viewport]');
-  await viewport.evaluate((element) => {
+  const scrollAway = () => viewport.evaluate((element) => {
     element.scrollTop = 0;
   });
+  await scrollAway();
   await expect(latest).toBeEnabled();
-  await expect(latest).toHaveCSS('animation-name', /scroll-button-in/);
+  await expect(latest).toHaveAttribute('data-e2e-entrance', 'finished');
+  await expect(latest).toHaveCSS('opacity', '1');
   await latest.click();
   await expect(latest).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await scrollAway();
+  await expect(latest).toBeEnabled();
+  await expect(latest).toHaveCSS('animation-name', 'none');
+  await latest.click();
+  await expect(latest).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   const find = page.getByRole('searchbox', { name: 'Find in conversation' });
   await page.getByRole('button', { name: 'Find in conversation' }).click();

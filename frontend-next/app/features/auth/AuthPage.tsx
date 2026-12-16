@@ -304,7 +304,7 @@ export default function AuthPage() {
                 {oauthError}
               </Alert>
             )}
-            <Stack gap="var(--sc-space-2-5)" className={styles.methodList}>
+            <Stack gap="var(--sc-sp-2-5)" className={styles.methodList}>
               <Button
                 component="a"
                 href={githubStart}

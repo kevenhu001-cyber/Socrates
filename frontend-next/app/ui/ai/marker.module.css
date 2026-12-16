@@ -3,7 +3,7 @@
 .marker {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   min-inline-size: 0;
 }
 .icon {

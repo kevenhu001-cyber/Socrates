@@ -15,10 +15,10 @@
 .bootReload {
   position: fixed;
   top: calc(50dvh + 1.75rem);
-  padding: var(--sc-space-3) var(--sc-space-4);
+  padding: var(--sc-sp-3) var(--sc-sp-4);
   border-radius: var(--sc-radius-pill);
   color: var(--sc-text);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   animation: sc-boot-reload 0s 12s backwards;
 }
 @keyframes sc-boot-reload {
@@ -287,7 +287,7 @@ samp {
   border-radius: var(--sc-radius-dialog);
   background: var(--sc-dialog);
   box-shadow: var(--sc-shadow-float);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   animation: sc-enter-lg var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
@@ -296,13 +296,13 @@ samp {
 }
 
 .cookieConsent > strong {
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
   font-weight: var(--sc-weight-medium);
 }
 
 .cookieConsent p {
   margin: 0;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   line-height: 1.55;
 }
 
@@ -347,12 +347,12 @@ samp {
 
 .docx-body {
   box-sizing: border-box;
-  padding: var(--sc-space-6) var(--sc-space-5);
+  padding: var(--sc-sp-6) var(--sc-sp-5);
   border: 1px solid var(--sc-paper-edge);
   border-radius: 1rem;
   background: var(--sc-paper);
   color: var(--sc-paper-ink);
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
   line-height: 1.75;
   overflow-wrap: break-word;
 }
@@ -361,7 +361,7 @@ samp {
 .docx-body h2,
 .docx-body h3,
 .docx-body h4 {
-  margin: var(--sc-space-5) 0 var(--sc-space-2);
+  margin: var(--sc-sp-5) 0 var(--sc-sp-2);
   line-height: 1.4;
 }
 
@@ -373,30 +373,30 @@ samp {
 }
 
 .docx-body h1 {
-  font-size: var(--sc-font-size-xl);
+  font-size: var(--sc-fs-xl);
   font-weight: var(--sc-weight-bold);
 }
 .docx-body h2 {
-  font-size: var(--sc-font-size-base);
+  font-size: var(--sc-fs-base);
   font-weight: var(--sc-weight-bold);
 }
 .docx-body h3 {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-bold);
 }
 .docx-body h4 {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
 }
 
 .docx-body p {
-  margin: 0 0 var(--sc-space-2);
+  margin: 0 0 var(--sc-sp-2);
 }
 
 .docx-body ul,
 .docx-body ol {
-  margin: 0 0 var(--sc-space-2);
-  padding-inline-start: var(--sc-space-5);
+  margin: 0 0 var(--sc-sp-2);
+  padding-inline-start: var(--sc-sp-5);
 }
 
 .docx-body img {
@@ -407,7 +407,7 @@ samp {
 .docx-body table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0 0 var(--sc-space-2);
+  margin: 0 0 var(--sc-sp-2);
 }
 
 .docx-body th,
@@ -425,7 +425,7 @@ samp {
 .doc-preview-pptx {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-space-4);
+  gap: var(--sc-sp-4);
   max-width: 960px;
   margin: 0 auto;
 }
@@ -490,7 +490,7 @@ samp {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-  padding: 0.6rem var(--sc-space-4);
+  padding: 0.6rem var(--sc-sp-4);
   border-bottom: 1px solid var(--sc-line);
 }
 
@@ -501,7 +501,7 @@ samp {
   border-radius: 0.625rem;
   background: transparent;
   color: var(--sc-dimmed, var(--mantine-color-dimmed));
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   cursor: pointer;
 }
 
@@ -513,14 +513,14 @@ samp {
 
 .xlsx-grid {
   overflow: auto;
-  padding: var(--sc-space-4);
+  padding: var(--sc-sp-4);
 }
 
 .xlsx-table {
   border-collapse: collapse;
   background: var(--mantine-color-body);
   color: var(--mantine-color-text);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 
 .xlsx-table th,

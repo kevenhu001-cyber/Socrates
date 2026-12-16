@@ -1,16 +1,16 @@
 .files {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   width: min(100%, 30rem);
-  margin-block: var(--sc-space-3-5) var(--sc-space-1-5);
+  margin-block: var(--sc-sp-3-5) var(--sc-sp-1-5);
   min-width: 0;
 }
 
 .files[data-user] {
   width: 22rem;
   max-width: 100%;
-  margin-block: 0 var(--sc-space-2);
+  margin-block: 0 var(--sc-sp-2);
   margin-inline-start: auto;
 }
 
@@ -34,7 +34,7 @@
 .tile .open {
   width: 100%;
   text-align: start;
-  padding-inline-end: var(--sc-space-1);
+  padding-inline-end: var(--sc-sp-1);
   background: transparent;
 }
 /* Keep identifying chapter/version text visible without growing an unbounded card. */
@@ -42,7 +42,7 @@
 .tile .open strong[title] {
   display: -webkit-box;
   overflow: hidden;
-  font: var(--sc-weight-medium) var(--sc-font-size-md) / var(--sc-leading-snug) var(--sc-font-ui);
+  font: var(--sc-weight-medium) var(--sc-fs-md) / var(--sc-leading-snug) var(--sc-font-ui);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   white-space: normal;
@@ -56,7 +56,7 @@
 }
 .filename {
   overflow-wrap: anywhere;
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
   color: var(--sc-dimmed);
 }
 
@@ -65,7 +65,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  margin-inline-end: var(--sc-space-2);
+  margin-inline-end: var(--sc-sp-2);
   inline-size: var(--sc-control);
   block-size: var(--sc-control);
   border-radius: var(--sc-radius-pill);
