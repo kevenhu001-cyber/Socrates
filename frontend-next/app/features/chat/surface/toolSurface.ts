@@ -2,7 +2,7 @@ import { parseIntelligentUiRecords, type IntelligentUiNode } from '@socrates/cor
 import { normalizeIntelligentUiArgs } from '@socrates/core/intelligentUiNormalize';
 import { applyIntelligentUiPatch } from '@socrates/core/intelligentUiPatch';
 import { validateIntelligentUi } from '@socrates/core/intelligentUiValidation';
-import { toolId, type StoredMessage } from '../messages';
+import { messageId, stepKey, toolId, type StoredMessage } from '../messages';
 
 type RecordValue = Record<string, unknown>;
 const successful = new Set(['completed', 'succeeded', 'done', 'success']);
@@ -77,7 +77,7 @@ export function streamingSurfaceIds(messages: StoredMessage[] | undefined): Set<
         Array.isArray(surface.nodes) &&
         surface.nodes.length
       ) {
-        ids.add(surface.toolCallId);
+        ids.add(stepKey(messageId(message), surface.toolCallId));
       }
     }
   }
@@ -94,7 +94,7 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
     if (!message.turnRuntime?.uiSurfaces?.length && !message.toolCalls?.length) continue;
     const cached = message.state === 'working' ? undefined : savedSurfaces.get(message);
     if (cached) {
-      for (const [id, nodes] of cached) index.set(id, nodes);
+      for (const [id, nodes] of cached) index.set(stepKey(messageId(message), id), nodes);
       continue;
     }
     const current = new Map<string, unknown[]>();
@@ -157,7 +157,7 @@ export function toolSurfaceIndex(messages: StoredMessage[] | undefined): Map<str
     }
     for (const [id, { nodes }] of recovered) current.set(id, nodes);
     if (message.state !== 'working') savedSurfaces.set(message, current);
-    for (const [id, nodes] of current) index.set(id, nodes);
+    for (const [id, nodes] of current) index.set(stepKey(messageId(message), id), nodes);
   }
   return index;
 }
