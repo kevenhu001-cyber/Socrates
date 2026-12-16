@@ -160,6 +160,44 @@ test('odp extracts slide text in order', async () => {
   }
 });
 
+test('PDF worker reads Chinese CMaps and inline scripts without mistaking short text for scans', async () => {
+  const mupdf = await import('mupdf');
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'socrates-pdf-'));
+  const doc = new mupdf.PDFDocument();
+  const pathToPdf = path.join(dir, 'exercise.pdf');
+  try {
+    const resources = doc.addObject({
+      Font: {
+        F1: doc.addSimpleFont(new mupdf.Font('Helvetica')),
+        F2: doc.addCJKFont(new mupdf.Font('zh-Hans'), 'zh-Hans'),
+      },
+    });
+    for (const content of [
+      'BT /F2 16 Tf 30 800 Td <753552a8673a8f6c901f> Tj ET',
+      'BT /F1 12 Tf 50 700 Td (P = I) Tj /F1 8 Tf 5 Ts (2) Tj /F1 12 Tf 0 Ts (R) Tj ET',
+      'BT /F1 12 Tf 50 700 Td (H) Tj /F1 8 Tf -3 Ts (2) Tj /F1 12 Tf 0 Ts (O) Tj ET',
+      '',
+      // Image with a page number: unlike a short equation, this still needs OCR.
+      'q 550 0 0 750 30 30 cm BI /W 1 /H 1 /CS /G /BPC 8 /F /AHx ID FF> EI Q ' +
+        'BT /F1 12 Tf 40 20 Td (5) Tj ET',
+    ]) {
+      doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources, content));
+    }
+    await fs.writeFile(pathToPdf, doc.saveToBuffer('compress').asUint8Array());
+    const pdf = await extractText('application/pdf', pathToPdf);
+    assert.deepEqual(pdf.pages, ['电动机转速', 'P = I^{2}R', 'H_{2}O', '', '5']);
+    assert.deepEqual(pdf.pagesMissingText, [4, 5]);
+    assert.match(pdf.text, /\[Page 2\]\nP = I\^\{2\}R/);
+    assert.equal(pdf.meta.pagesWithoutText, '4,5');
+    const encrypted = doc.saveToBuffer('encrypt=aes-256,user-password=test,owner-password=owner');
+    await fs.writeFile(pathToPdf, encrypted.asUint8Array());
+    await assert.rejects(extractText('application/pdf', pathToPdf), { code: 'ENCRYPTED' });
+  } finally {
+    doc.destroy();
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('corrupt inputs fail with PARSE_FAILED instead of crashing', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'socrates-corrupt-'));
   try {

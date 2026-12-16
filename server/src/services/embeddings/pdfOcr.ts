@@ -2,7 +2,7 @@
  * pdfOcr — vision-LLM OCR for PDF pages that have no text layer
  * (scanned or image-only pages).
  *
- * Why this exists: the pdf-parse extractor marks such pages as "(no
+ * Why this exists: the PDF extractor marks such pages as "(no
  * extractable text)" and scanned documents used to be a dead end — the
  * model could only tell the user to re-upload images. Rendering the page
  * and asking a vision model to transcribe it recovers the content where
@@ -18,10 +18,8 @@
  *      chat model may not be a vision model even when the flag is on)
  *   3. the key's configured model
  *
- * Rendering uses the `mupdf` npm package (self-contained wasm build —
- * pdf-parse's bundled pdf.js 1.x cannot rasterize pages, and adding a
- * canvas binding would pull in a native toolchain this project does not
- * have). Pages render at ~144 dpi, which OCR models read comfortably.
+ * Rendering uses the same self-contained MuPDF engine as text extraction.
+ * Pages render at ~144 dpi.
  *
  * Budget: a scan job must not hold a chat turn open forever. At most
  * OCR_PAGE_MAX pages per document, OCR_CONCURRENCY in flight, one shared
@@ -33,6 +31,7 @@
  * no vision-capable provider exists so callers keep the old note.
  */
 import fs from 'node:fs/promises';
+import { formatPdfPages } from '../fileParsers/pdf.js';
 import { getActiveApiKey } from '../core/apiKey.js';
 import { callChatCompletion } from '../core/llm/complete.js';
 
@@ -75,7 +74,7 @@ function compressPageList(pages: number[]): string {
 }
 
 /**
- * Splice OCR text into a pdf-parse ExtractResult in place and refresh the
+ * Splice OCR text into a PDF ExtractResult in place and refresh the
  * no-text-layer meta markers. Returns the page numbers still unread —
  * the caller uses them for the user-facing note.
  */
@@ -93,9 +92,7 @@ export function applyOcrOutcome(
   if (ocr.pageTexts.size && result.pages) {
     const bodies = result.pages.slice();
     for (const [pageNumber, text] of ocr.pageTexts) bodies[pageNumber - 1] = text;
-    result.text = bodies
-      .map((body, i) => `[Page ${i + 1}]\n${body || '(no extractable text on this page)'}`)
-      .join('\n\n');
+    result.text = formatPdfPages(bodies);
     result.meta.ocrPages = compressPageList([...ocr.pageTexts.keys()]);
     result.meta.ocrEngine = ocr.engine;
     if (!stillMissing.length) {

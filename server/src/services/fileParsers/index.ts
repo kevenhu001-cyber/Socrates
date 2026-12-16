@@ -2,7 +2,7 @@
  * Office / document text extraction — entry point.
  *
  * Runs extractions in a worker thread pool (via pool.ts) to isolate
- * synchronous, CPU-intensive parsing libraries (mammoth, exceljs, pdf-parse,
+ * synchronous, CPU-intensive parsing libraries (mammoth, exceljs, MuPDF,
  * jszip, etc.) from the main Node.js event loop.
  *
  * Each parser returns `{ text, truncated, meta }` where:

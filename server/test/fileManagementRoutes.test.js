@@ -14,11 +14,11 @@ const { appRouteFixture } = await import('./_appRouteFixture.js');
 const f = appRouteFixture();
 const endpoint = '/api/files';
 
-async function multipart(pathname, as, content, filename, type = 'text/plain') {
+async function multipart(pathname, as, content, filename, type = 'text/plain', method = 'POST') {
   const form = new FormData();
   if (content !== null) form.append('file', new Blob([content], { type }), filename);
   return fetch(`${f.url}${pathname}`, {
-    method: 'POST',
+    method,
     headers: { Cookie: `sid=${as.sid}; csrf=${as.csrf}`, 'X-CSRF-Token': as.csrf },
     body: form,
   }).then(async (r) => ({
@@ -61,6 +61,50 @@ test('file routes require authentication and isolate lists and metadata by owner
   assert.equal((await f.request(`${endpoint}/${id}/raw`, { as: f.other })).status, 404);
   assert.equal((await f.request(`${endpoint}/${id}/raw`)).status, 200);
   assert.equal((await f.request(`${endpoint}/${id}`, { method: 'DELETE' })).status, 204);
+});
+
+test('read_attachment sees saved content under the same file ID', async () => {
+  const { readAttachmentForUser } = await import('../src/services/embeddings/attachmentReader.js');
+  const uploaded = await multipart(endpoint, f.owner, 'version one', 'notes.txt');
+  const fileId = uploaded.body.id;
+  const read = () => readAttachmentForUser({ fileId, userId: f.owner.id });
+  assert.equal((await read()).text, 'version one');
+  const saved = await multipart(
+    `${endpoint}/${fileId}/content`,
+    f.owner,
+    'version two',
+    'notes.txt',
+    'text/plain',
+    'PUT',
+  );
+  assert.equal(saved.status, 200);
+  assert.equal((await read()).text, 'version two');
+});
+
+test('generic mobile PDF uploads need a matching signature and reach in-file search', async () => {
+  const mime = 'application/octet-stream';
+  assert.equal((await multipart(endpoint, f.owner, 'not a PDF', 'notes.pdf', mime)).status, 400);
+  const mupdf = await import('mupdf');
+  const { readAttachmentForUser } = await import('../src/services/embeddings/attachmentReader.js');
+  const doc = new mupdf.PDFDocument();
+  try {
+    const font = doc.addCJKFont(new mupdf.Font('zh-Hans'), 'zh-Hans');
+    const resources = doc.addObject({ Font: { C: font } });
+    const text = Buffer.from('恒功率下电动机转速随转矩增大而降低', 'utf16le').swap16().toString('hex');
+    const content = `BT /C 15 Tf 32 760 Td <${text}> Tj ET`;
+    doc.insertPage(-1, doc.addPage([0, 0, 595, 842], 0, resources, content));
+    const bytes = doc.saveToBuffer('compress').asUint8Array();
+    const uploaded = await multipart(endpoint, f.owner, bytes, '电力.PDF', mime);
+    assert.equal(uploaded.status, 201);
+    assert.equal(uploaded.body.kind, 'pdf');
+    assert.equal(uploaded.body.mimeType, 'application/pdf');
+    const fileId = uploaded.body.id;
+    assert.equal((await f.request(`${endpoint}/${fileId}/content`)).status, 200);
+    const match = await readAttachmentForUser({ fileId, userId: f.owner.id, question: '电动机转速' });
+    assert.match(match.text, /\[Page 1\]\n恒功率下电动机转速/);
+  } finally {
+    doc.destroy();
+  }
 });
 
 test('owned file listing uses cursor pagination and rename/delete affect only owned files', async () => {

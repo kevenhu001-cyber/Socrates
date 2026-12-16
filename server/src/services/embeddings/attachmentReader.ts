@@ -8,7 +8,8 @@
  *     fileId} — a durable reference, never a pre-parsed text dump.
  *   - The user message carries a `[Attached file: "name" (mime, size) —
  *     fileId: <uuid>]` pointer per attachment so the model knows the file
- *     exists and can call the `read_attachment` native tool on demand.
+ *     exists. New uploads include a bounded excerpt when available; the
+ *     model can call `read_attachment` to fetch additional content.
  *
  * Extraction strategy by stored mime/kind:
  *   - text/* and textual application types → encoding-detected read
@@ -51,11 +52,11 @@ export const READ_ATTACHMENT_TOOL = {
       'for image attachments, or metadata for media/binary files.\n\n' +
       '## When to call\n' +
       "- The user asks about an attached file's contents: summarize, analyze, quote, extract data, answer questions, review code.\n" +
-      '- Always read an attachment before answering questions about it — do not guess its contents from the filename.\n' +
+      '- Use a supplied attachment extract first. Read missing content when needed; never infer it from a filename.\n' +
       '- For long documents, page through with `offset` until `hasMore` is false.\n' +
       '- To locate content inside a long document, pass a short `question` first — the tool returns the most relevant passages with their char offsets, then read around a hit with `offset`.\n\n' +
       '## When NOT to call\n' +
-      "- The file's content was already returned by an earlier call in this turn — reuse it.\n" +
+      '- The user message or an earlier call already supplied sufficient file content — reuse it.\n' +
       '- The user mentions a file by name but no `[Attached file: …]` pointer with a fileId exists — there is nothing to read.\n\n' +
       '## Paging\n' +
       'Each call returns at most `limit` characters starting at `offset`. The result header reports ' +
@@ -349,7 +350,7 @@ const EXTRACT_CACHE = new Map<string, Extracted>();
 /* ── Question-driven search over an extracted document ──
    Chunks are indexed lazily and cached on the Extracted object itself so the
    index can never go stale against a different text, and it GCs with the
-   LRU entry. Pure BM25 — no network, deterministic for tests. */
+   LRU entry. Literal and BM25 search are both local and deterministic. */
 const SEARCH_CHUNK_MAX_CHARS = 1400;
 const SEARCH_HIT_MAX = 8;
 /* Inside one document, query terms often appear in many chunks, which pins
@@ -384,18 +385,35 @@ export function searchExtractedText(
   charBudget: number,
 ): AttachmentSearch {
   const index = searchIndexFor(extracted);
-  const ranked = searchRagIndex(index, query, {
-    limit: SEARCH_HIT_MAX,
-    minScore: SEARCH_MIN_SCORE,
-  });
+  // BM25 treats an entire unspaced sentence as one token. For CJK
+  // phrases prefer literal passages, keeping the original source offsets.
+  // Overlapping chunk windows may contain the very same occurrence.
+  let ranked: Array<{ record: RagChunk; score: number; match?: number }> = [];
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(query)) {
+    let next = 0;
+    for (const { chunk } of index.documents) {
+      const at = chunk.text.indexOf(query, Math.max(0, next - chunk.start));
+      if (at < 0) continue;
+      ranked.push({ record: chunk, score: 1, match: chunk.start + at });
+      next = chunk.end - query.length + 1;
+      if (ranked.length === SEARCH_HIT_MAX) break;
+    }
+  }
+  if (!ranked.length) {
+    ranked = searchRagIndex(index, query, { limit: SEARCH_HIT_MAX, minScore: SEARCH_MIN_SCORE });
+  }
   const hits: AttachmentSearchHit[] = [];
   let used = 0;
   for (const hit of ranked) {
     const remaining = charBudget - used;
     if (remaining <= 0) break;
-    const { start, end } = hit.record;
-    /* The tail hit may be clipped to the remaining budget; start/end still
-       point at the full chunk so a follow-up `offset` read can get the rest. */
+    const { end } = hit.record;
+    let { start } = hit.record;
+    // A tight budget should clip the context, not the requested phrase.
+    if (hit.match !== undefined && end - start > remaining) {
+      const context = Math.max(0, Math.floor((remaining - query.length) / 2));
+      start = Math.max(start, Math.min(end - remaining, hit.match - context));
+    }
     const excerpt = extracted.text.slice(start, Math.min(end, start + remaining));
     hits.push({ start, end, score: hit.score, excerpt });
     used += excerpt.length;
@@ -403,7 +421,11 @@ export function searchExtractedText(
   return { query, hitCount: ranked.length, hits };
 }
 
-async function extractFile(file: FileRow, question?: string): Promise<Extracted> {
+async function extractFile(
+  file: FileRow,
+  question?: string,
+  localOnly = false,
+): Promise<Extracted> {
   const mime = String(file.mimeType || '').toLowerCase();
   const displayName = displayFileName(file.name);
   try {
@@ -419,6 +441,7 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
          own vision-capable provider — without it these documents were a
          dead end that could only ask the user to re-upload images. */
       if (
+        !localOnly &&
         mime === 'application/pdf' &&
         result?.pages?.length &&
         result.pagesMissingText?.length &&
@@ -544,16 +567,27 @@ async function extractFile(file: FileRow, question?: string): Promise<Extracted>
   }
 }
 
-async function extractCached(file: FileRow, question?: string): Promise<Extracted> {
-  /* For images the question shapes the output, so it is part of the key. */
-  const key = `${file.id}${question ? `|q:${question.slice(0, 200)}` : ''}`;
+function revisionKey(file: FileRow) {
+  return `${file.id}:${file.sha256}`;
+}
+
+async function extractCached(
+  file: FileRow,
+  question?: string,
+  localOnly = false,
+): Promise<Extracted> {
+  // The library replaces bytes under the same file ID. Key both prewarm
+  // and reads by revision so a slow previous parse cannot win a later save.
+  const key = revisionKey(file) + (question ? `|q:${question}` : '');
   const hit = EXTRACT_CACHE.get(key);
   if (hit) {
     EXTRACT_CACHE.delete(key);
     EXTRACT_CACHE.set(key, hit);
     return hit;
   }
-  const extracted = await extractFile(file, question);
+  const extracted = await extractFile(file, question, localOnly);
+  // A partial local read must not prevent OCR on a later explicit tool call.
+  if (localOnly && (extracted.meta.scanned || extracted.meta.pagesWithoutText)) return extracted;
   if (extracted.text.length <= EXTRACT_CACHE_TEXT_CAP) {
     EXTRACT_CACHE.set(key, extracted);
     if (EXTRACT_CACHE.size > EXTRACT_CACHE_MAX) {
@@ -562,6 +596,49 @@ async function extractCached(file: FileRow, question?: string): Promise<Extracte
     }
   }
   return extracted;
+}
+
+async function ownedFile(fileId: string, userId: string) {
+  const db = getDb();
+  const [file] = await db
+    .select()
+    .from(files)
+    .where(and(eq(files.id, fileId), eq(files.userId, userId)))
+    .limit(1);
+  if (!file) {
+    throw new AttachmentReadError(
+      'file_not_found',
+      'Attachment not found — the file may have been deleted or does not belong to this user.',
+      false,
+    );
+  }
+  return file;
+}
+
+// Sending immediately after upload may race the background parse. Join the
+// same local work without starting any vision/OCR provider call.
+const preparing = new Map<string, Promise<Extracted>>();
+function localText(file: FileRow): Promise<Extracted> {
+  const key = revisionKey(file);
+  const pending = preparing.get(key);
+  if (pending) return pending;
+  const job = extractCached(file, undefined, true).finally(() => preparing.delete(key));
+  preparing.set(key, job);
+  return job;
+}
+
+export async function readAttachedTextForUser(fileId: string, userId: string, signal: AbortSignal) {
+  const file = await ownedFile(fileId, userId);
+  const mime = file.mimeType.toLowerCase();
+  if (
+    signal.aborted ||
+    mime.startsWith('image/') ||
+    !(PARSER_MIMES.has(mime) || isTextReadable(mime, file.name, file.kind))
+  )
+    return null;
+  const extracted = await localText(file);
+  if (signal.aborted || !extracted.text.trim() || extracted.meta.scanned) return null;
+  return { id: file.id, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
 /**
@@ -575,7 +652,7 @@ export function prewarmAttachmentExtract(file: FileRow): void {
   const mime = String(file.mimeType || '').toLowerCase();
   if (!PARSER_MIMES.has(mime)) return;
   setTimeout(() => {
-    void extractCached(file).catch(() => {
+    void localText(file).catch(() => {
       /* reported by the tool call */
     });
   }, 120);
@@ -604,19 +681,7 @@ export async function readAttachmentForUser(input: {
       ? input.question.trim().slice(0, 500)
       : undefined;
 
-  const db = getDb();
-  const [file] = await db
-    .select()
-    .from(files)
-    .where(and(eq(files.id, fileId), eq(files.userId, userId)))
-    .limit(1);
-  if (!file) {
-    throw new AttachmentReadError(
-      'file_not_found',
-      'Attachment not found — the file may have been deleted or does not belong to this user.',
-      false,
-    );
-  }
+  const file = await ownedFile(fileId, userId);
 
   /* The question shapes the extraction only for images (it focuses the
      vision prompt); keying the cache by it for text files would store one
