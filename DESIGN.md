@@ -143,6 +143,11 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   small caps labels), so it must clear AA on the surface it sits on: the light
   step is measured at 4.9:1 on the canvas and 4.5:1 on the user bubble. A
   darker or lighter substitute has to keep both figures.
+- Standard dark controls: use the SDK segmented thumb (or `--sc-segment-selected`
+  for a locally styled track) for mutually exclusive choices, never the adjacent
+  editor/menu surface. Use `--sc-sidebar-hover` and `--sc-sidebar-fill` for
+  workspace and settings navigation in this palette; leave other palettes on
+  their surface-specific fallbacks. Verify focus against the selected fill.
 - Historical occurrences and remaining review items are recorded in
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply

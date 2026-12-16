@@ -85,6 +85,7 @@ import { SiteResult, siteArtifact } from './SiteResult';
 import {
   isSearchTool,
   messageId,
+  stepKey,
   toolId,
   type StoredMessage,
   type TurnObservationPart,
@@ -192,6 +193,8 @@ type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
 const ActivityVisibility = createContext<{
   recent?: Set<string>;
   sourceOnlySearch?: string;
+  sourcesPromoted?: boolean;
+  promotedSourceKeys?: ReadonlySet<string>;
   showHistory: boolean;
 }>({ showHistory: true });
 
@@ -406,15 +409,27 @@ function visualizationOf(input: Record<string, unknown> | undefined) {
 
 type LinkedSource = SourceCardView & { url: string };
 
+function sourcePageKey(url: string) {
+  return url.split('#', 1)[0]!;
+}
+
 function uniquePages(sources: SourceCardView[]): LinkedSource[] {
   const seen = new Set<string>();
   return sources.filter((source): source is LinkedSource => {
     if (!source.url) return false;
-    const page = source.url.split('#', 1)[0]!;
+    const page = sourcePageKey(source.url);
     if (seen.has(page)) return false;
     seen.add(page);
     return true;
   });
+}
+
+function unpromotedPages(
+  sources: readonly LinkedSource[],
+  promotedSourceKeys: ReadonlySet<string> | undefined,
+) {
+  if (!promotedSourceKeys) return [...sources];
+  return sources.filter((source) => !promotedSourceKeys.has(sourcePageKey(source.url)));
 }
 
 type SearchResultItem = { url?: unknown; title?: unknown };
@@ -560,7 +575,6 @@ function ToolCardSkeleton({
 
 type ToolTrace = { phase?: string; startedAt?: number; endedAt?: number; durationMs?: number };
 const ToolTraceContext = createContext(new Map<string, ToolTrace>());
-const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
 const toolActivityId = (toolCallId: string) => 'activity:tool:' + toolCallId;
 
 function toolTraceIndex(messages?: StoredMessage[]) {
@@ -762,7 +776,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, content, status } = useAuiState((state) => state.message);
-  const { sourceOnlySearch } = useContext(ActivityVisibility);
+  const { sourceOnlySearch, sourcesPromoted, promotedSourceKeys } = useContext(ActivityVisibility);
 
   if (toolCallId === sourceOnlySearch) return null;
   const run = webRun(content, toolCallId, 'search');
@@ -788,6 +802,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const pages = uniquePages(
     searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
   );
+  const visiblePages = unpromotedPages(pages, sourcesPromoted ? promotedSourceKeys : undefined);
   const pending = searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
@@ -805,11 +820,12 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       detail={
         !stopped && (
           <div className={styles.searchStep}>
-            {pages.length > 0 && <SourceList sources={pages} />}
+            {visiblePages.length > 0 && <SourceList sources={visiblePages} />}
             {searches
               .filter(
                 (search) =>
-                  search.state === 'running' || (!pages.length && search.state === 'done'),
+                  search.state === 'running' ||
+                  ((sourcesPromoted || !pages.length) && search.state === 'done'),
               )
               .map((search) => (
                 <TraceLine key={search.id}>
@@ -828,6 +844,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const { id, content, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const { sourcesPromoted, promotedSourceKeys } = useContext(ActivityVisibility);
   const run = webRun(content, toolCallId, 'read');
   if (!run.length) return null;
 
@@ -864,6 +881,10 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   }
   if (!visibleStates.length) return null;
   const sources = [...pages.values()];
+  const visibleSources = unpromotedPages(
+    sources,
+    sourcesPromoted ? promotedSourceKeys : undefined,
+  );
   const pending = visibleStates.includes('running');
   const stopped = !pending && visibleStates.every((state) => state === 'stopped');
   const count = sources.length;
@@ -880,7 +901,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       state={pending ? 'running' : stopped ? 'stopped' : 'done'}
       title={title}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
-      detail={count > 0 && <SourceList sources={sources} />}
+      detail={visibleSources.length > 0 && <SourceList sources={visibleSources} />}
     />
   );
 }
@@ -1229,11 +1250,12 @@ function ToolRow({
 }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
-  const nodes = useContext(SurfaceIndexContext).get(toolCallId);
-  const ownsConversation = Boolean(useContext(MessageActionsContext));
-  const streamingSurface = useContext(StreamingSurfaceContext).has(toolCallId);
   const { id, status } = useAuiState((state) => state.message);
-  const timing = useContext(ToolTraceContext).get(stepKey(id, toolCallId));
+  const key = stepKey(id, toolCallId);
+  const nodes = useContext(SurfaceIndexContext).get(key);
+  const ownsConversation = Boolean(useContext(MessageActionsContext));
+  const streamingSurface = useContext(StreamingSurfaceContext).has(key);
+  const timing = useContext(ToolTraceContext).get(key);
   const toolRecords = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   const executionTool = toolName === 'code_interpreter';
   const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
@@ -2017,6 +2039,26 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
 
+// Debounce the kind of work, not every token or call id. Brief retries keep
+// one quiet disclosure, while a slow step explains what is happening.
+function useLiveAction(tool: string | undefined, t: Translate) {
+  const [held, setHeld] = useState<string>();
+  useEffect(() => {
+    if (tool === held) return;
+    const timer = window.setTimeout(() => setHeld(tool), tool ? 400 : 0);
+    return () => window.clearTimeout(timer);
+  }, [tool, held]);
+  if (!tool || held !== tool) return;
+  if (isSearchTool(tool)) return t({ en: 'Searching the web', zh: '正在搜索网页' });
+  if (tool === 'web_fetch') return t({ en: 'Reading pages', zh: '正在阅读网页' });
+  if (tool === 'code_interpreter') return t({ en: 'Running code', zh: '正在运行代码' });
+  if (tool === 'read_attachment') return t({ en: 'Reading file', zh: '正在读取文件' });
+  if (tool === 'render_intelligent_ui' || tool === 'render_visualization')
+    return t({ en: 'Creating interactive view', zh: '正在生成交互视图' });
+  if (tool === 'patch_intelligent_ui')
+    return t({ en: 'Updating interactive view', zh: '正在更新交互视图' });
+}
+
 function AssistantParts() {
   const t = useLanguage();
   const { content, status, id: message } = useAuiState((state) => state.message);
@@ -2036,6 +2078,13 @@ function AssistantParts() {
   });
   const pages = uniquePages(searches.flatMap((search) => search.pages));
   const hasOtherActivity = content.some((part) => part.type === 'data' && part.name === 'turn-activity');
+  /* A finished answer carries its sources next to the prose, whichever number
+     of steps produced them. The step timeline stays behind the activity
+     control and drops the list it would otherwise repeat. */
+  const sourcesPromoted = !running && hasAnswer && pages.length > 0;
+  const promotedSourceKeys = sourcesPromoted
+    ? new Set(pages.map((source) => sourcePageKey(source.url)))
+    : undefined;
   // If the user has opened or focused activity, retain that control at settle.
   // Otherwise a single successful lookup needs only a disclosure after prose.
   const sourceOnlySearch =
@@ -2052,6 +2101,9 @@ function AssistantParts() {
       : undefined;
   type Row = { id: string; urgent: boolean; visible: boolean };
   const candidates: Row[] = [];
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  let activeTool: string | undefined;
   const traced = traceContent(content, sourceOnlySearch);
   for (let i = 0; i < content.length; i++) {
     const part = content[i]!;
@@ -2064,8 +2116,10 @@ function AssistantParts() {
       let visible = false;
       for (const member of members) {
         const memberKind = webActivityKind(member.toolName);
-        const timing = steps.get(stepKey(message, member.toolCallId));
-        const state = toolState(member.result, member.isError, timing, status);
+        const key = stepKey(message, member.toolCallId);
+        const committed = surfaces.has(key) && !previews.has(key);
+        const state = toolState(committed ? null : member.result, member.isError, steps.get(key), status);
+        if (state === 'running') activeTool = member.toolName;
         visible ||= !memberKind || visibleWebState(state);
         urgent ||= state === 'stopped' || (!memberKind && state === 'error');
       }
@@ -2087,22 +2141,31 @@ function AssistantParts() {
     for (const row of rows) if (row.urgent) recent.add(row.id);
   }
   if (focusWithin && rows.some((row) => row.id === focusWithin)) recent.add(focusWithin);
-  const hasHistory = rows.some((row) => !row.urgent || !recent.has(row.id));
+  // Code already has a disclosure for its input and console. Don't require
+  // opening an otherwise empty parent just to see that one run.
+  const directCode =
+    !running && calls.length === 1 && calls[0]?.toolName === 'code_interpreter' &&
+    !hasOtherActivity && !showHistory && !historyFocused;
+  if (directCode) recent.add(toolActivityId(calls[0]!.toolCallId));
+  const hasHistory = !directCode && rows.some((row) => !row.urgent || !recent.has(row.id));
   const showToggle = hasHistory || showHistory || historyFocused || (running && candidates.length > 0);
-  const working = t({ en: 'Working', zh: '正在处理' });
+  const working = useLiveAction(showHistory ? undefined : activeTool, t) ?? t({ en: 'Working', zh: '正在处理' });
+  // The Sources row already states how many sources the turn found.
   const historyLabel = running
     ? working
-    : pages.length
+    : !sourcesPromoted && pages.length
       ? t({
           en: `Found ${pages.length} ${pages.length === 1 ? 'source' : 'sources'}`,
           zh: `找到 ${pages.length} 个来源`,
         })
       : t({ en: 'View activity', zh: '查看活动记录' });
-  const duration = !running && pages.length
+  const duration = !running && pages.length && !sourcesPromoted
     ? elapsedLabel(searchDuration(searches.map((search) => search.timing)), t)
     : '';
   return (
-    <ActivityVisibility.Provider value={{ recent, sourceOnlySearch, showHistory }}>
+    <ActivityVisibility.Provider
+      value={{ recent, sourceOnlySearch, sourcesPromoted, promotedSourceKeys, showHistory }}
+    >
       {showToggle ? (
         <button
           type="button"
@@ -2137,7 +2200,7 @@ function AssistantParts() {
       >
         <MessagePrimitive.Parts components={parts} />
       </div>
-      {sourceOnlySearch && <ResponseSources pages={pages} />}
+      {sourcesPromoted && <ResponseSources pages={pages} />}
     </ActivityVisibility.Provider>
   );
 }

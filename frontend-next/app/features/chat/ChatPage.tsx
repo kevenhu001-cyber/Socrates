@@ -1435,7 +1435,6 @@ function ConversationComposer({
               onOpenCanvas={onOpenCanvas}
               onWorkspace={onWorkspace}
             />
-            {mobile && followUp && <ComposerModelControls mobile compact />}
           </div>
           <div className={styles.input}>
             <ComposerPrimitive.Input
@@ -1537,7 +1536,7 @@ function ConversationComposer({
           </div>
           <div className={styles.composerOptions}>
             {!mobile && !followUp && <ComposerModelControls />}
-            {mobile && !followUp && <ComposerModelControls mobile />}
+            {mobile && <ComposerModelControls mobile />}
             <DictationButton
               header={voiceHost ?? (voiceReady ? voiceSlot : null)}
               composer={root}

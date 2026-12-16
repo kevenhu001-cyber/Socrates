@@ -74,12 +74,23 @@ export const executeWebSearch: ToolExecutor = async (
   if (searchError) {
     const detail =
       searchError.diagnostics || String((searchError && searchError.message) || searchError);
+    const diagnostic = typeof detail === 'string' ? detail : '';
     result = {
       status: 'failed',
       error: searchError.code || String((searchError && searchError.message) || searchError),
       errorCode: searchError.code || 'web_search_failed',
       retryable: searchError.retryable !== false,
-      userMessage: '暂时无法连接搜索服务，请稍后重试。',
+      userMessage: diagnostic.startsWith('missing_tinyfish_api_key')
+        ? '服务器尚未配置 TinyFish API Key，暂时无法搜索。'
+        : diagnostic.startsWith('tinyfish_unauthorized')
+          ? 'TinyFish API Key 无效，请检查服务器配置。'
+          : diagnostic.startsWith('tinyfish_quota_exceeded')
+            ? 'TinyFish 搜索额度不足，请稍后或充值后再试。'
+            : diagnostic.startsWith('tinyfish_rate_limited')
+              ? 'TinyFish 搜索请求过于频繁，请稍后再试。'
+              : diagnostic.startsWith('tinyfish_timeout')
+                ? 'TinyFish 搜索超时，请稍后再试。'
+                : '搜索暂时无法完成，请稍后重试。',
       detail,
     };
     emitter.event('tool_result', {

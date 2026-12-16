@@ -102,6 +102,9 @@ export function messageId(message: StoredMessage) {
   return message.clientId || message.id;
 }
 
+// Provider tool IDs need only be unique within a turn (e.g. call_0).
+export const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
+
 export function isVisibleMessage(message: StoredMessage) {
   return message.role === 'assistant' || message.role === 'user';
 }
@@ -389,6 +392,30 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
     }
   }
 
+  /* Consecutive thought intervals are one stage of work. Without this a turn
+     that thinks between tools, or after its prose, prints a column of
+     near-identical rows that each say nothing on their own. */
+  const pushObservation = (observation: TurnObservationPart) => {
+    const last = pending[pending.length - 1];
+    if (
+      last &&
+      !last.data.summary?.trim() &&
+      !observation.data.summary?.trim() &&
+      last.data.kind === 'reasoning' &&
+      observation.data.kind === 'reasoning' &&
+      last.data.phase === 'done' &&
+      observation.data.phase === 'done'
+    ) {
+      const total = (last.data.durationMs ?? 0) + (observation.data.durationMs ?? 0);
+      pending[pending.length - 1] = {
+        ...last,
+        data: { ...last.data, durationMs: total > 0 ? total : undefined },
+      };
+      return;
+    }
+    pending.push(observation);
+  };
+
   activities.forEach((entry, index) => {
     if (entry.kind === 'tool' && entry.toolCallId && visibleTools.has(entry.toolCallId)) {
       if (pending.length) beforeTool.set(entry.toolCallId, pending);
@@ -409,7 +436,7 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
     if (phase === 'done' && !summary && (entry.kind === 'synthesis' || duration < 1000)) return;
     // A synthesis marker between tools is not a separate live stage worth flashing.
     if (phase === 'running' && entry.kind === 'synthesis') return;
-    pending.push({
+    pushObservation({
       type: 'data',
       name: 'turn-activity',
       id: activityId(timed, timed === entry ? index : index - 1),
@@ -466,17 +493,28 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const tool = record(item);
     return (tool.name ?? tool.tool ?? tool.toolName) !== 'cite_sources';
   });
-  // Resuming a stream can deliver validated UI nodes before the first tool_use.
-  if (message.state === 'working') {
+  // A reconnect may supply a validated surface without the original tool_use.
+  // Keep a slot through commit and replay, but never restore an abandoned draft.
+  if (message.turnRuntime?.uiSurfaces?.length) {
     const known = new Set(calls.map(toolId));
-    for (const surface of message.turnRuntime?.uiSurfaces ?? []) {
-      if (surface.phase !== 'streaming' || !surface.nodes?.length || known.has(surface.toolCallId))
+    for (const surface of message.turnRuntime.uiSurfaces) {
+      const committed = surface.phase === 'committed';
+      const preview = message.state === 'working' && surface.phase === 'streaming';
+      if (
+        (!committed && !preview) ||
+        !surface.toolCallId ||
+        !Array.isArray(surface.nodes) ||
+        !surface.nodes.length ||
+        known.has(surface.toolCallId)
+      )
         continue;
+      known.add(surface.toolCallId);
       calls.push({
         id: surface.toolCallId,
         name: 'render_intelligent_ui',
         textOffset: surface.textOffset,
-        draft: true,
+        draft: preview,
+        status: committed ? 'completed' : 'running',
       });
     }
   }
@@ -539,7 +577,20 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     });
   }
   if (cursor < text.length) appendText(cursor, text.length);
-  content.push(...observations.trailing);
+  /* Thought intervals that trail the finished prose report work the reader
+     can no longer act on — the answer is already final. A public summary, a
+     failure or a user-requested stop still belongs to the turn. */
+  const answered = message.state !== 'working' && text.trim().length > 0;
+  content.push(
+    ...(answered
+      ? observations.trailing.filter(
+          (part) =>
+            Boolean(part.data.summary?.trim()) ||
+            part.data.phase === 'failed' ||
+            part.data.phase === 'stopped',
+        )
+      : observations.trailing),
+  );
   const status =
     message.state === 'working'
       ? { type: 'running' as const }

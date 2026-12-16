@@ -44,3 +44,20 @@ test('text continuation and unavailable tools do not consume tool rounds', () =>
   assert.equal(planToolHop(ctx, 0, false).toolsAllowed, false);
   assert.equal(ctx.toolPolicy.snapshot().iterationsUsed, 0);
 });
+
+test('only a committed surface in this turn makes a patch callable', () => {
+  const patch = 'patch_intelligent_ui';
+  const check = (iteration, phase) => {
+    const ctx = context();
+    ctx.initialToolNames.push(patch);
+    ctx.toolDefs.push({ function: { name: patch } });
+    const runtime = { uiSurfaces: phase ? [{ phase }] : [] };
+    const hop = planToolHop(ctx, iteration, false, runtime);
+    return hop.names.includes(patch);
+  };
+  assert.equal(check(0, 'committed'), false); // earlier turn, not a new render
+  assert.equal(check(1), false);
+  assert.equal(check(1, 'streaming'), false);
+  assert.equal(check(1, 'aborted'), false);
+  assert.equal(check(1, 'committed'), true);
+});

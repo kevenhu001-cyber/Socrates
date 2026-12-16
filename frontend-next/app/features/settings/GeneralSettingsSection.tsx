@@ -5,6 +5,12 @@ import { Switch } from '@openai/apps-sdk-ui/components/Switch';
 import { useAppearance, useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
 import {
+  normalizeReplyLanguage,
+  readReplyLanguage,
+  writeReplyLanguage,
+  type ReplyLanguage,
+} from '../../lib/replyLanguage';
+import {
   MutationStatus,
   PreferenceRow,
   PreferenceSegments,
@@ -13,15 +19,8 @@ import {
   SettingsSection,
 } from './SettingsShared';
 import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries';
-import { readDeviceSetting, writeDeviceSetting } from './settings.utils';
+import { readDeviceSetting } from './settings.utils';
 import styles from './settings.module.css';
-
-const REPLY_LANGUAGE_KEY = 'socrates-reply-language';
-type ReplyLanguage = 'auto' | 'zh' | 'en';
-
-function normalizeReplyLanguage(value: string): ReplyLanguage {
-  return value === 'zh' || value === 'en' ? value : 'auto';
-}
 
 export function GeneralSettingsSection() {
   const t = useLanguage();
@@ -33,9 +32,7 @@ export function GeneralSettingsSection() {
   const { colorScheme, changeColorScheme, themeStyle, setThemeStyle } = useAppearance();
   const showMath = useDisplayPrefs((state) => state.showMath);
   const setShowMath = useDisplayPrefs((state) => state.setShowMath);
-  const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() =>
-    normalizeReplyLanguage(readDeviceSetting(REPLY_LANGUAGE_KEY, 'auto')),
-  );
+  const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() => readReplyLanguage());
   const [storageUnavailable, setStorageUnavailable] = useState(false);
 
   useEffect(() => {
@@ -160,8 +157,9 @@ export function GeneralSettingsSection() {
                 { value: 'en', label: 'English' },
               ]}
               onChange={(next) => {
-                setReplyLanguage(next);
-                setStorageUnavailable(!writeDeviceSetting(REPLY_LANGUAGE_KEY, next));
+                const value = normalizeReplyLanguage(next);
+                setReplyLanguage(value);
+                setStorageUnavailable(!writeReplyLanguage(value));
               }}
             />
           </PreferenceRow>

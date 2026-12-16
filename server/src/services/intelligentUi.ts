@@ -263,33 +263,57 @@ export const INTELLIGENT_UI_TOOL = {
 };
 
 /** Compact request schema only; never use this for argument repair. */
-export const INTELLIGENT_UI_PROVIDER_TOOL = {
-  ...INTELLIGENT_UI_TOOL,
-  function: {
-    ...INTELLIGENT_UI_TOOL.function,
-    parameters: {
-      ...INTELLIGENT_UI_TOOL.function.parameters,
-      properties: {
-        ...INTELLIGENT_UI_TOOL.function.parameters.properties,
-        nodes: {
-          ...INTELLIGENT_UI_TOOL.function.parameters.properties.nodes,
-          items: {
-            ...INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items,
-            properties: {
-              ...INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties,
-              program: {
-                ...COMPACT_DEMONSTRATION_PROGRAM_SCHEMA,
-                description:
-                  INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties.program
-                    .description,
-              },
+function providerTool<T>(
+  program: T,
+  description = INTELLIGENT_UI_TOOL.function.description,
+) {
+  const { parameters } = INTELLIGENT_UI_TOOL.function;
+  const { nodes } = parameters.properties;
+  return {
+    ...INTELLIGENT_UI_TOOL,
+    function: {
+      ...INTELLIGENT_UI_TOOL.function,
+      description,
+      parameters: {
+        ...parameters,
+        properties: {
+          ...parameters.properties,
+          nodes: {
+            ...nodes,
+            items: {
+              ...nodes.items,
+              properties: { ...nodes.items.properties, program },
             },
           },
         },
       },
     },
+  };
+}
+
+export const INTELLIGENT_UI_PROVIDER_TOOL = providerTool({
+  ...COMPACT_DEMONSTRATION_PROGRAM_SCHEMA,
+  description:
+    INTELLIGENT_UI_TOOL.function.parameters.properties.nodes.items.properties.program.description,
+});
+
+// A plain chart does not need the deep numerical solver schema in every
+// request. Keep the program envelope open; the executor and repair layer
+// still use the full contract. Mixed simulations keep the detailed schema.
+export const CHART_PROVIDER_TOOL = providerTool(
+  {
+    type: 'object',
+    required: ['version', 'views'],
+    properties: {
+      version: COMPACT_DEMONSTRATION_PROGRAM_SCHEMA.properties.version,
+      views: { type: 'array', minItems: 1, maxItems: 8, items: { type: 'object' } },
+    },
+    additionalProperties: true,
+    description:
+      'Advanced demonstrations only. See get_ui_contract({kind:"demonstration",section:"basics"}) if available.',
   },
-};
+  'Render charts and interactive views inline. For common charts call directly with one visualization node (template + payload). Use strict JSON, no JS or HTML. Omit version and unreferenced IDs. Use get_ui_contract only for advanced cases when available.',
+);
 
 export type IntelligentUiValidation =
   | { ok: true; visualizations: Array<Record<string, unknown>>; warnings: string[] }

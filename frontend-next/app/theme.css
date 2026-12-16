@@ -215,8 +215,6 @@
   --sc-rail: var(--sc-sidebar);
   /* The rail separates by tone; its edge is a whisper of the hairline. */
   --sc-sidebar-line: color-mix(in srgb, var(--sc-line) 30%, transparent);
-  --sc-sidebar-fill: var(--sc-active);
-  --sc-sidebar-hover: var(--sc-hover);
   --sc-sidebar-muted: var(--sc-dimmed);
   --sc-nav-text: var(--sc-text);
   --sc-nav-hover: var(--sc-hover);
@@ -316,6 +314,13 @@
 :root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
   --sc-canvas: #000;
   --sc-sidebar: #171717;
+  /* Keep row highlights quieter than a selected switch. White alpha adapts
+     to both the black drawer and the raised desktop/settings rails. */
+  --sc-sidebar-hover: var(--alpha-12);
+  --sc-sidebar-fill: var(--alpha-20);
+  /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
+  --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
+  --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-chat: #191919;
   --sc-chat-canvas: #000;
@@ -324,7 +329,7 @@
   --sc-desktop-track: #141414;
   --sc-desktop-edge: #3b3b3b;
   --sc-desktop-ink: #d9d9d9;
-  --sc-desktop-subtle: #999;
+  --sc-desktop-subtle: var(--gray-700);
   --sc-desktop-app: #98c5ee;
   --sc-dark-inset-surface: #1c1c1c;
   --sc-phone-stage-edge: #292929;
@@ -340,7 +345,7 @@
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: #2e2e2e;
-  --sc-phone-muted: #aaa;
+  --sc-phone-muted: var(--gray-750);
   --sc-phone-track: #1b1b1b;
   --sc-phone-selected: #383838;
   --sc-phone-new: #0aa5ed;
@@ -357,6 +362,17 @@
   /* The composer fill lifts one step above the card plane, like the
      reference's #303030 field on the black stage. */
   --sc-composer-bg: var(--sc-float);
+}
+
+/* The inset ring must remain distinct from the selected neutral fill.
+   Keep inverse and primary actions on their original focus color. */
+:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])
+  :where([role='radiogroup'][data-size]) {
+  --sc-focus: var(--gray-800);
+}
+:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])
+  :where(nav, [data-workspace-rail]) {
+  --sc-focus: color-mix(in srgb, var(--gray-600) 75%, var(--gray-650));
 }
 
 :root[data-theme-style='philosophy'] {

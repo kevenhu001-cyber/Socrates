@@ -9,7 +9,7 @@ import {
 } from '../src/lib/prompts.js';
 import { appendTurnContext } from '../src/lib/chatPromptContext.js';
 import { ChatPayloadSchema } from '../src/routes/chat/prepare/wire.js';
-import { buildLearningModeTurn } from '../src/routes/chat/prepare/context.js';
+import { buildLearningModeTurn, buildReplyLanguageTurn } from '../src/routes/chat/prepare/context.js';
 
 describe('RN-6 learning-mode prompts', () => {
   test('every mode gets autonomous learning and inline feedback instructions', async () => {
@@ -83,5 +83,27 @@ describe('RN-6 learning-mode prompts', () => {
     );
     assert.throws(() => ChatPayloadSchema.parse({ ...base, learningMode: 'freestyle' }));
     assert.equal(ChatPayloadSchema.parse(base).learningMode, undefined);
+  });
+});
+
+describe('answer-language preference', () => {
+  test('only an explicit pin adds a turn block', () => {
+    assert.equal(buildReplyLanguageTurn(undefined), null);
+    assert.equal(buildReplyLanguageTurn('auto'), null);
+    assert.match(buildReplyLanguageTurn('zh'), /^\[Answer language: Chinese \(简体中文\)/);
+    assert.match(buildReplyLanguageTurn('en'), /^\[Answer language: English; server-owned\]/);
+  });
+
+  test('a pinned language overrides the language of sources and the message', () => {
+    const block = buildReplyLanguageTurn('en');
+    assert.match(block, /whatever language the user's message, the tool results or the sources use/);
+    assert.match(block, /Keep code, identifiers, URLs and quoted source text unchanged/);
+  });
+
+  test('the payload accepts the three known values only', () => {
+    const base = { messages: [{ role: 'user', content: 'x' }] };
+    assert.equal(ChatPayloadSchema.parse({ ...base, replyLanguage: 'zh' }).replyLanguage, 'zh');
+    assert.equal(ChatPayloadSchema.parse(base).replyLanguage, undefined);
+    assert.throws(() => ChatPayloadSchema.parse({ ...base, replyLanguage: 'fr' }));
   });
 });

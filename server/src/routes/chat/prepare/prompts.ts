@@ -24,6 +24,7 @@ import {
   getCodeInterpreterPrompt,
   getToolDiscoveryPrompt,
   getWebSearchRoutingPrompt,
+  getAcAnalysisPrompt,
   getVisualizationPrompt,
 } from '../../../lib/prompts.js';
 import {
@@ -31,7 +32,10 @@ import {
   hasClientSystemPrefix,
   renderClientBlocks,
 } from './clientSystem.js';
-import { MAX_VISUALIZATION_POINTS } from '../../../services/visualization.js';
+import {
+  MAX_VISUALIZATION_POINTS,
+  VISUALIZATION_TEMPLATE_CONTRACTS,
+} from '../../../services/visualization.js';
 import { getDb } from '../../../db/index.js';
 import { artifacts, sessions } from '../../../db/schema/index.js';
 import { and, eq } from 'drizzle-orm';
@@ -288,9 +292,15 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   messages: T[],
   toolNames: string[],
   clientTimeZone?: unknown,
+  chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
+  acAnalysis = false,
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
+  if (acAnalysis) {
+    const guidance = (await getAcAnalysisPrompt())?.trim();
+    if (guidance) blocks.push(guidance);
+  }
   if (nameSet.has('web_search')) {
     const search = (await getWebSearchRoutingPrompt())?.trim();
     if (search) blocks.push(search);
@@ -309,7 +319,20 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('render_intelligent_ui')) {
     const visual = (await getVisualizationPrompt())?.trim();
     if (visual) {
-      blocks.push(visual.replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS)));
+      const example = chartTemplate
+        ? JSON.stringify({
+            nodes: [{
+              type: 'visualization',
+              template: chartTemplate,
+              payload: VISUALIZATION_TEMPLATE_CONTRACTS[chartTemplate].payload,
+            }],
+          })
+        : '';
+      blocks.push(
+        visual
+          .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))
+          .replace('{{VISUAL_EXAMPLE}}', () => example),
+      );
     }
     if (nameSet.has('get_ui_contract')) blocks.push(GET_UI_CONTRACT_ROUTING_HINT);
   }

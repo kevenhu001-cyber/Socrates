@@ -1,10 +1,7 @@
 /**
  * Shared helpers for spawning the local `mmx` CLI.
  *
- * Centralised so the search engine (`searchEngines/mmx.js`) and the
- * vision service (`services/embeddings/vision.js`) don't drift in how they
- * prepare the subprocess environment. Both consumers rely on the
- * same invariants:
+ * The vision service uses the following subprocess invariants:
  *
  *   1. PATH includes `~/.npm-global/bin` (where `npm install -g
  *      mmx-cli` drops the binary) and other common global-prefix
@@ -57,8 +54,8 @@ export function buildSpawnEnv(extra: Record<string, string> = {}) {
 let mmxAvailable: boolean | null = null;
 
 /**
- * Cached PATH probe for the mmx binary. The CLI is an optional search
- * engine / vision helper: when it is not installed every spawn fails
+ * Cached PATH probe for the mmx binary. The CLI is an optional
+ * vision helper: when it is not installed every spawn fails
  * with ENOENT, which costs a failed child-process attempt and a warn
  * log on every call. Resolved once per process.
  */
@@ -81,7 +78,7 @@ export function isMmxCliAvailable(): boolean {
   }
   mmxAvailable = false;
   console.warn(
-    '[spawnMmx] mmx CLI not found on PATH — mmx-backed search/vision is disabled until it is installed and the server restarted',
+    '[spawnMmx] mmx CLI not found on PATH — mmx-backed vision is disabled until it is installed and the server restarted',
   );
   return false;
 }
