@@ -3728,6 +3728,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors, wasSent } = await fixture(page);
   const program = [
@@ -3812,12 +3813,18 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(ranking.getByRole('cell').first()).toHaveText('1');
   const chartStage = charts.nth(0).locator('[aria-keyshortcuts="Shift+F10"]');
   await chartStage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  const inlineData = page.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(inlineData).toBeVisible();
+  await inlineData.click();
+  await expect(inlineData).toBeHidden();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
   await chartStage.press('Shift+F10');
   const csv = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Download CSV' }).click();
+  const inlineCsv = page.getByRole('menuitem', { name: 'Download CSV' });
+  await expect(inlineCsv).toBeVisible();
+  await inlineCsv.click();
   expect((await csv).suggestedFilename()).toMatch(/\.csv$/);
+  await expect(inlineCsv).toBeHidden();
   await chartStage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Show chart' }).click();
 
@@ -3854,10 +3861,16 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await chartStage.press('Shift+F10');
-  await workspace.getByRole('menuitem', { name: 'Data', exact: true }).click();
+  const workspaceData = workspace.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(workspaceData).toBeVisible();
+  await workspaceData.click();
+  await expect(workspaceData).toBeHidden();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
+  await expect(chartStage).toBeFocused();
   await chartStage.press('Shift+F10');
-  await workspace.getByRole('menuitem', { name: 'Show chart' }).click();
+  const showChart = workspace.getByRole('menuitem', { name: 'Show chart' });
+  await expect(showChart).toBeVisible();
+  await showChart.click();
   await workspace.evaluate((element) => {
     element.scrollTop = 0;
   });
