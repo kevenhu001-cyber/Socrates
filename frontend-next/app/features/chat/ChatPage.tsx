@@ -80,7 +80,7 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
-import { composerPromptInsertion } from './surface/runtime';
+import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';

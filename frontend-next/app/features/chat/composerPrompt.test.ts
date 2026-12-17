@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composerPromptInsertion } from './runtime';
+import { composerPromptInsertion } from './composerPrompt';
 
 describe('composerPromptInsertion', () => {
   it('uses the widget prompt when the composer is empty', () => {
