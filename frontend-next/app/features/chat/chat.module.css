@@ -3692,6 +3692,8 @@
 }
 
 .comparison {
+  --comparison-quiet-fill: var(--gray-100);
+  --comparison-primary-fill: var(--gray-150);
   display: grid;
   gap: var(--sc-sp-3);
 }
@@ -3705,20 +3707,41 @@
 }
 
 .comparison button[data-variant] {
-  min-block-size: var(--sc-control-touch);
-  min-inline-size: var(--sc-control-touch);
+  block-size: var(--sc-control-small);
+  min-inline-size: var(--sc-control-small);
+  padding-inline: var(--sc-sp-2-5);
+}
+
+@media (max-width: 47.999em) {
+  .comparison {
+    --comparison-quiet-fill: var(--gray-150);
+    --comparison-primary-fill: var(--gray-0);
+  }
+}
+
+@media (pointer: coarse), (max-width: 47.999em) {
+  .comparison button[data-variant] {
+    min-block-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+  }
+
+  /* Paint a small pill inside the full touch target, including its focus ring. */
+  .comparison button[data-variant]::before,
+  .comparison button[data-variant]::after {
+    inset-block: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
+  }
 }
 
 /* Separate actions by their fills. The SDK retains its keyboard-only ring. */
 .comparison button[data-variant='solid']:not([data-disabled]) {
   --button-text-color: var(--sc-text);
-  --button-background-color: var(--gray-150);
+  --button-background-color: var(--comparison-quiet-fill);
   --button-background-color-hover: color-mix(in srgb, var(--button-background-color) 88%, var(--sc-text));
   --button-background-color-active: color-mix(in srgb, var(--button-background-color) 78%, var(--sc-text));
 }
 
 .comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
-  --button-background-color: var(--gray-0);
+  --button-background-color: var(--comparison-primary-fill);
 }
 
 :global([data-mantine-color-scheme='dark']) .comparison button[data-variant='solid']:not([data-disabled]) {
