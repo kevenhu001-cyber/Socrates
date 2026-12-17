@@ -1219,10 +1219,14 @@ function ConversationComposer({
      sending immediately, so the reader can edit before it goes out. */
   useEffect(() => {
     const onPrompt = (event: Event) => {
-      const prompt = (event as CustomEvent<{ prompt?: string }>).detail?.prompt;
-      if (!prompt) return;
-      setComposerText(root.current, prompt);
-      root.current?.querySelector('textarea')?.focus();
+      const { prompt, append } =
+        (event as CustomEvent<{ prompt?: string; append?: boolean }>).detail ?? {};
+      const input = root.current?.querySelector('textarea');
+      if (!prompt || !input) return;
+      const draft = append ? input.value : '';
+      if (draft !== prompt && !draft.endsWith(`\n\n${prompt}`))
+        setComposerText(root.current, draft ? `${draft}\n\n${prompt}` : prompt);
+      input.focus({ preventScroll: append });
     };
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);

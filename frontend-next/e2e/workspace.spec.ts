@@ -1482,9 +1482,13 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
+  // A sent image is transcript content, not draft context. The empty composer stays one row.
+  await expect(input).toBeInViewport();
+  await expect(tools).toBeInViewport();
+  await expect(page.locator('[data-composer-root]')).not.toHaveAttribute('data-stacked', 'true');
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(toolsBox!.y).toBeGreaterThan(inputBox!.y + 12);
+  expect(inputBox!.y + inputBox!.height / 2).toBeCloseTo(toolsBox!.y + toolsBox!.height / 2, 0);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -2171,8 +2175,15 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
   await expect(stopped.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
   await expect(stopped.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
-  await stopped.getByRole('button', { name: '1 source' }).click();
-  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  const stoppedSources = stopped.getByRole('button', { name: '1 source' });
+  await stoppedSources.click();
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
+  await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
+  // The previous popover exits through a transition. Only the stopped result should remain.
+  const reference = page.getByRole('link', { name: /Lunar geology reference/ });
+  await expect(reference).toHaveCount(1);
+  await expect(reference).toBeVisible();
+  await expect(reference).toHaveAttribute('href', 'https://example.org/moon');
   await expect(
     page
       .locator('[data-message-id="lookup-failed"]')
@@ -2448,6 +2459,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     );
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
+    await expect(work).toHaveAttribute('aria-expanded', 'false');
+    await work.click();
     await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
@@ -2467,6 +2480,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(work).toHaveAttribute('aria-expanded', 'false');
+  await work.click();
   await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByText(/^bash$/i)).toBeVisible();
   const chevronDuration = await searchSummary
@@ -5156,7 +5171,11 @@ test('pasted links preview only useful metadata and keep original links usable',
     available,
   );
   await expect(preview).toContainText('A useful preview excerpt.');
-  await expect(page.getByRole('link', { name: unavailable })).toHaveAttribute('href', unavailable);
+  const original = page
+    .locator('[data-message-id="link-message"]')
+    .getByRole('link', { name: 'example.net/missing', exact: true });
+  await expect(original).toBeVisible();
+  await expect(original).toHaveAttribute('href', unavailable);
   await expect(page.getByText('Upstream blocked preview')).toBeHidden();
   await page
     .locator('[data-message-id="link-message"]')

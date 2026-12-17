@@ -3691,6 +3691,115 @@
   border-block-end: 0;
 }
 
+.comparison {
+  --comparison-quiet-fill: var(--gray-100);
+  --comparison-primary-fill: var(--gray-150);
+  display: grid;
+  gap: var(--sc-sp-3);
+}
+
+.comparison > div {
+  min-inline-size: 0;
+}
+
+.comparison :is(button[data-variant], .surfaceMetricLabel, .surfaceMetricValue, .surfaceControlLabel) {
+  font-size: var(--sc-fs-base);
+}
+
+.comparison button[data-variant] {
+  block-size: var(--sc-control-small);
+  min-inline-size: var(--sc-control-small);
+  padding-inline: var(--sc-sp-2-5);
+}
+
+@media (max-width: 47.999em) {
+  .comparison {
+    --comparison-quiet-fill: var(--gray-150);
+    --comparison-primary-fill: var(--gray-0);
+  }
+}
+
+@media (pointer: coarse), (max-width: 47.999em) {
+  .comparison button[data-variant] {
+    min-block-size: var(--sc-control-touch);
+    min-inline-size: var(--sc-control-touch);
+  }
+
+  /* Paint a small pill inside the full touch target, including its focus ring. */
+  .comparison button[data-variant]::before,
+  .comparison button[data-variant]::after {
+    inset-block: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
+  }
+}
+
+/* Separate actions by their fills. The SDK retains its keyboard-only ring. */
+.comparison button[data-variant='solid']:not([data-disabled]) {
+  --button-text-color: var(--sc-text);
+  --button-background-color: var(--comparison-quiet-fill);
+  --button-background-color-hover: color-mix(in srgb, var(--button-background-color) 88%, var(--sc-text));
+  --button-background-color-active: color-mix(in srgb, var(--button-background-color) 78%, var(--sc-text));
+}
+
+.comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
+  --button-background-color: var(--comparison-primary-fill);
+}
+
+:global([data-mantine-color-scheme='dark']) .comparison button[data-variant='solid']:not([data-disabled]) {
+  --button-background-color: var(--gray-400);
+  --button-background-color-hover: color-mix(in srgb, var(--button-background-color) 92%, var(--sc-text));
+  --button-background-color-active: color-mix(in srgb, var(--button-background-color) 82%, var(--gray-0));
+}
+
+:global([data-mantine-color-scheme='dark']) .comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
+  --button-background-color: color-mix(in srgb, var(--gray-500), var(--gray-550) 38%);
+}
+
+.comparison .surfaceMetricRow {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: var(--sc-sp-2);
+  margin-block-end: var(--sc-sp-3);
+}
+
+.comparison .surfaceMetricValue {
+  line-height: var(--sc-leading-normal);
+}
+
+.comparison :global(.mantine-Slider-markLabel) {
+  font-size: var(--sc-fs-sm);
+}
+
+.comparison .surfaceControl {
+  padding: var(--sc-sp-3) var(--sc-sp-2) var(--sc-sp-4);
+}
+
+@container figure (min-width: 39rem) {
+  .comparison {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    gap: var(--sc-sp-5);
+  }
+
+  .comparison .surfaceChartStage {
+    min-block-size: 17rem;
+  }
+
+  .comparison .surfaceMetricRow {
+    grid-template-columns: 1fr;
+  }
+
+  .comparison .surfaceMetric {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sc-sp-2);
+  }
+}
+
+@media (pointer: coarse), (max-width: 47.999em) {
+  .comparison :is(:global(.mantine-Slider-root), :global(.mantine-Slider-trackContainer)) {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 .surfaceControl {
   width: 100%;
   /* Room for the min/mid/max labels under the track before the next row. */

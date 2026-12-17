@@ -1,5 +1,47 @@
 /** Editable mathematical examples, never a whitelist of allowed physical models. */
 export const PHYSICS_EXAMPLES = {
+  seriesRlc: {
+    version: 1,
+    parameters: [{ id: 'q', label: '品质因数 Q', value: 10, min: 2, max: 20, step: 0.5 }],
+    definitions: {
+      f0: '500/pi',
+      reference: '10',
+      offset: 'x/f0-f0/x',
+      half: '1/(2*q)',
+      middle: 'sqrt(1+half^2)',
+    },
+    views: [
+      {
+        kind: 'plot',
+        x: ['0.6*f0', '1.4*f0'],
+        y: [0, 1],
+        xLabel: '频率 (Hz)',
+        yLabel: '归一化电流',
+        curves: [
+          {
+            label: '初始',
+            expression: '1/sqrt(1+(reference*offset)^2)',
+            color: 'muted',
+            dashed: true,
+          },
+          { label: '当前', expression: '1/sqrt(1+(q*offset)^2)', color: 'ink' },
+        ],
+        markers: [
+          { label: '下限', x: 'f0*(middle-half)', y: '1/sqrt(2)', color: 'ink' },
+          { label: '上限', x: 'f0*(middle+half)', y: '1/sqrt(2)', color: 'ink' },
+        ],
+      },
+      {
+        kind: 'metrics',
+        values: [
+          { label: '谐振频率', expression: 'f0', unit: 'Hz' },
+          { label: '初始带宽', expression: 'f0/reference', unit: 'Hz' },
+          { label: '当前带宽', expression: 'f0/q', unit: 'Hz' },
+        ],
+      },
+      { kind: 'controls' },
+    ],
+  },
   oscillator: {
     version: 1,
     parameters: [
@@ -899,6 +941,8 @@ export const PHYSICS_EXAMPLES = {
 };
 
 export const PHYSICS_EXAMPLE_ASSUMPTIONS = {
+  seriesRlc:
+    'Ideal series RLC, fixed L=10 mH and C=100 µF. Vary R only. Each current curve is normalized to its own peak; the dots mark the half-power frequencies.',
   oscillator: 'Linear spring, no damping, SI units; force arrow uses an explicit display scale.',
   pendulum: 'Point mass, massless rigid rod, nonlinear gravity, no damping.',
   circularMotion: 'Prescribed circular kinematics, not a gravitational orbit solver.',
