@@ -212,5 +212,17 @@ export function repairMathEnvironments(source: string, streaming = false) {
 
 export function mathText(raw: string, streaming = false) {
   if (!/[$\\]|\[\/(?:math|inline)\]/.test(raw)) return raw;
-  return repairMathEnvironments(escapeCurrencyDollars(normalizeMathDelimiters(raw)), streaming);
+  const normalized = normalizeMathDelimiters(raw);
+  // The currency classifier understands a space before the next $ but treats
+  // "10；" in "$10；\(x\)" as a formula. Give prices a temporary boundary
+  // before a neighboring expression. Keep code, punctuation and spacing intact.
+  // Limit this to a neighboring TeX pair, not a number like $10，$ followed by prose.
+  const priceGap = /(\$\d[\d,.]*[，。；：！？．])( *)(?=\$[A-Za-z\\({+-][^$\n]*\$(?![\dA-Za-z]))/g;
+  const spaced = normalized.replace(priceGap, '$1 $2');
+  const escaped = escapeCurrencyDollars(spaced);
+  const prose =
+    spaced === normalized
+      ? escaped
+      : escaped.replace(priceGap, (_, price: string, gap: string) => price + gap.slice(1));
+  return repairMathEnvironments(prose, streaming);
 }
