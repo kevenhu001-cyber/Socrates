@@ -1,6 +1,6 @@
 .setup {
   display: grid;
-  gap: var(--sc-space-4);
+  gap: var(--sc-sp-4);
   width: min(100%, 44rem);
   /* The shared DirectoryHeader sits at the page's left edge; centering the
      form inside the wider page frame would indent it against that title. */
@@ -10,7 +10,7 @@
 .intro {
   margin: 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
   line-height: 1.6;
 }
 
@@ -21,15 +21,15 @@
 
 .section {
   display: grid;
-  gap: var(--sc-space-3-5);
-  padding-block: var(--sc-space-5);
+  gap: var(--sc-sp-3-5);
+  padding-block: var(--sc-sp-5);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 
 .sectionTitle {
   margin: 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   line-height: 1.45;
 }
@@ -39,12 +39,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sc-space-2-5);
-  padding-block-start: var(--sc-space-5);
+  gap: var(--sc-sp-2-5);
+  padding-block-start: var(--sc-sp-5);
 }
 
 .progress {
-  padding-block-start: var(--sc-space-4);
+  padding-block-start: var(--sc-sp-4);
 }
 
 @media (max-width: 47.999em) {

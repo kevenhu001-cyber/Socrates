@@ -44,18 +44,18 @@
     'JetBrains Mono', var(--sc-font-cjk), ui-monospace, SFMono-Regular, Menlo, Consolas,
     'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
-  /* Type ladder: UI font-size rungs; --sc-font-size-body is transcript prose. */
-  --sc-font-size-2xs: 0.6875rem; /* 11px */
-  --sc-font-size-xs: 0.75rem; /* 12 */
-  --sc-font-size-sm: 0.8125rem; /* 13 */
-  --sc-font-size-md: 0.875rem; /* 14 */
-  --sc-font-size-ui: 0.9375rem; /* 15 */
-  --sc-font-size-base: 1rem; /* 16 */
-  --sc-font-size-body: 1.0625rem; /* 17, transcript prose */
-  --sc-font-size-lg: 1.125rem; /* 18 */
-  --sc-font-size-xl: 1.25rem; /* 20 */
-  --sc-font-size-2xl: 1.5rem; /* 24 */
-  --sc-font-size-3xl: 1.625rem; /* 26, display: page titles and a widget's key metric */
+  /* Type ladder: UI font-size rungs; --sc-fs-body is transcript prose. */
+  --sc-fs-2xs: 0.6875rem; /* 11px */
+  --sc-fs-xs: 0.75rem; /* 12 */
+  --sc-fs-sm: 0.8125rem; /* 13 */
+  --sc-fs-md: 0.875rem; /* 14 */
+  --sc-fs-ui: 0.9375rem; /* 15 */
+  --sc-fs-base: 1rem; /* 16 */
+  --sc-fs-body: 1.0625rem; /* 17, transcript prose */
+  --sc-fs-lg: 1.125rem; /* 18 */
+  --sc-fs-xl: 1.25rem; /* 20 */
+  --sc-fs-2xl: 1.5rem; /* 24 */
+  --sc-fs-3xl: 1.625rem; /* 26, display: page titles and a widget's key metric */
   /* Line-height roles: compact controls, UI text, reading and prose. */
   --sc-leading-tight: 1.25;
   --sc-leading-snug: 1.4;
@@ -67,19 +67,19 @@
   --sc-weight-bold: 600;
   --sc-weight-strong: 700;
   /* Spacing ladder: rem rungs for gaps, padding and margin. */
-  --sc-space-0-5: 0.125rem;
-  --sc-space-1: 0.25rem;
-  --sc-space-1-5: 0.375rem;
-  --sc-space-2: 0.5rem;
-  --sc-space-2-5: 0.625rem;
-  --sc-space-3: 0.75rem;
-  --sc-space-3-5: 0.875rem;
-  --sc-space-4: 1rem;
-  --sc-space-5: 1.25rem;
-  --sc-space-6: 1.5rem;
-  --sc-space-8: 2rem;
-  --sc-space-10: 2.5rem;
-  --sc-space-12: 3rem;
+  --sc-sp-0-5: 0.125rem;
+  --sc-sp-1: 0.25rem;
+  --sc-sp-1-5: 0.375rem;
+  --sc-sp-2: 0.5rem;
+  --sc-sp-2-5: 0.625rem;
+  --sc-sp-3: 0.75rem;
+  --sc-sp-3-5: 0.875rem;
+  --sc-sp-4: 1rem;
+  --sc-sp-5: 1.25rem;
+  --sc-sp-6: 1.5rem;
+  --sc-sp-8: 2rem;
+  --sc-sp-10: 2.5rem;
+  --sc-sp-12: 3rem;
 
   --sc-content-width: 48rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);

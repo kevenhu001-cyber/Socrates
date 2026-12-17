@@ -11,19 +11,19 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   margin-inline: auto;
   max-width: 25rem;
   min-height: clamp(14rem, 40dvh, 36rem);
-  padding-block: var(--sc-space-8);
+  padding-block: var(--sc-sp-8);
   text-align: center;
 }
 
 .root[data-size='panel'] {
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   max-width: 20rem;
   min-height: 0;
-  padding-block: var(--sc-space-5);
+  padding-block: var(--sc-sp-5);
 }
 
 .icon {
@@ -32,7 +32,7 @@
   flex: none;
   width: 3rem;
   height: 3rem;
-  margin-block-end: var(--sc-space-1);
+  margin-block-end: var(--sc-sp-1);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
@@ -48,30 +48,30 @@
 }
 
 .title {
-  font-size: var(--sc-font-size-lg);
+  font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-bold);
   letter-spacing: -0.018em;
   text-wrap: balance;
 }
 
 .root[data-size='panel'] > .title {
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
 }
 
 .hint {
   max-inline-size: 38ch;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-normal);
   text-wrap: pretty;
 }
 
 .root[data-size='panel'] > .hint {
   max-inline-size: 34ch;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
 }
 
 .root > :is(button, a) {
-  margin-block-start: var(--sc-space-1-5);
+  margin-block-start: var(--sc-sp-1-5);
 }

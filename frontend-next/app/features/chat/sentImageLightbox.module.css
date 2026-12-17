@@ -5,7 +5,7 @@
   --image-control: var(--sc-control);
   display: flex;
   flex-direction: column;
-  padding-block-end: calc(var(--sc-space-3) + env(safe-area-inset-bottom));
+  padding-block-end: calc(var(--sc-sp-3) + env(safe-area-inset-bottom));
   overflow: hidden;
   color: var(--image-ink);
   color-scheme: dark;
@@ -22,15 +22,15 @@
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
 }
 .toolbar {
   position: relative;
   z-index: 2;
   flex: none;
   min-block-size: calc(3.5rem + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(var(--sc-space-2-5), env(safe-area-inset-right)) 0
-    max(var(--sc-space-2-5), env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) max(var(--sc-sp-2-5), env(safe-area-inset-right)) 0
+    max(var(--sc-sp-2-5), env(safe-area-inset-left));
 }
 .actions {
   margin-inline-start: auto;
@@ -42,15 +42,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
   min-block-size: var(--image-control);
-  padding: var(--sc-space-1) var(--sc-space-3);
+  padding: var(--sc-sp-1) var(--sc-sp-3);
   border: 0;
   border-radius: var(--sc-radius-pill);
   background: var(--image-layer);
   color: inherit;
   font: inherit;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   text-decoration: none;
   white-space: nowrap;
@@ -97,7 +97,7 @@ button.pill {
   min-height: var(--image-control);
   border-radius: 9px;
   color: inherit;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .menu :global(.mantine-Menu-item[data-hovered]),
 .menu [data-current] {
@@ -115,7 +115,7 @@ button.pill {
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: var(--sc-space-1-5) clamp(var(--sc-space-4), 6.75vw, 7.5rem) 0;
+  padding: var(--sc-sp-1-5) clamp(var(--sc-sp-4), 6.75vw, 7.5rem) 0;
 }
 .viewport {
   width: 100%;
@@ -163,16 +163,16 @@ button.pill {
 .status,
 .progress {
   color: #d0d0d0;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   text-align: center;
 }
 .status {
   display: grid;
   min-height: 100%;
-  padding: var(--sc-space-4);
+  padding: var(--sc-sp-4);
   place-content: center;
   justify-items: center;
-  gap: var(--sc-space-3-5);
+  gap: var(--sc-sp-3-5);
 }
 .dialog :is(.previous, .next) {
   --image-control: var(--sc-control-touch);
@@ -190,11 +190,11 @@ button.pill {
 .counter {
   flex: none;
   align-self: center;
-  margin-block-start: var(--sc-space-2);
-  padding: var(--sc-space-1) var(--sc-space-2-5);
+  margin-block-start: var(--sc-sp-2);
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
   border-radius: var(--sc-radius-pill);
   background: var(--image-layer);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
@@ -215,7 +215,7 @@ button.pill {
     --image-control: var(--sc-control-touch);
   }
   .stage {
-    padding-inline: max(var(--sc-space-2), env(safe-area-inset-left)) max(var(--sc-space-2), env(safe-area-inset-right));
+    padding-inline: max(var(--sc-sp-2), env(safe-area-inset-left)) max(var(--sc-sp-2), env(safe-area-inset-right));
   }
 }
 @media (forced-colors: active) {

@@ -9,7 +9,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 
 .row {
@@ -18,7 +18,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 2px 6px 6px 8px;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   color: var(--mantine-color-red-text);
   overflow-wrap: anywhere;
 }

@@ -105,7 +105,7 @@ test('bare font-size literals are debt; function, relative and token values are 
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:calc(var(--x) * 24px)}'), {});
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:clamp(1rem, 4vw, 2rem)}'), {});
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:1.5em}'), {});
-  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:var(--sc-font-size-md)}'), {});
+  assert.deepEqual(inspectCss('app/f.css', '.x{font-size:var(--sc-fs-md)}'), {});
   assert.deepEqual(inspectCss('app/f.css', '.x{font-size:inherit}'), {});
   assert.deepEqual(inspectCss('app/f.css', '.x{font-weight:var(--sc-weight-bold)}'), {});
 });

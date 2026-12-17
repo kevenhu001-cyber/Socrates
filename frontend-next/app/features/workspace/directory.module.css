@@ -4,16 +4,16 @@
   max-width: 68rem;
   min-height: 100%;
   margin-inline: auto;
-  padding: clamp(var(--sc-space-6), 4vh, var(--sc-space-12)) var(--sc-view-gutter) var(--sc-page-bottom);
+  padding: clamp(var(--sc-sp-6), 4vh, var(--sc-sp-12)) var(--sc-view-gutter) var(--sc-page-bottom);
 }
 .header {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--sc-space-3);
+  gap: var(--sc-sp-3);
   min-height: var(--sc-control);
-  margin-block-end: var(--sc-space-4);
+  margin-block-end: var(--sc-sp-4);
 }
 .header > :last-child:not(:first-child) {
   flex-shrink: 0;
@@ -34,7 +34,7 @@
 .loadingRow {
   display: grid;
   gap: 9px;
-  padding-block: var(--sc-space-4);
+  padding-block: var(--sc-sp-4);
   border-bottom: 1px solid var(--sc-line);
 }
 .loadingRow:last-child {
@@ -80,7 +80,7 @@
   background: transparent;
   border-bottom: 1px solid var(--sc-line);
   border-radius: 0;
-  padding: var(--sc-space-4) var(--sc-space-0-5);
+  padding: var(--sc-sp-4) var(--sc-sp-0-5);
 }
 .row:last-child {
   border-bottom: 0;
@@ -110,7 +110,7 @@
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   cursor: pointer;
   transition:
     color var(--sc-motion-fast) var(--sc-ease-out),
@@ -142,7 +142,7 @@
 }
 .filterCount {
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 .segmented {
@@ -154,7 +154,7 @@
   table-layout: fixed;
 }
 .itemTable th {
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   color: var(--sc-dimmed);
   font-weight: var(--sc-weight-medium);
 }
@@ -186,7 +186,7 @@
   border-block-start: 1px solid var(--sc-line);
   background: transparent;
   border-radius: 0;
-  padding: var(--sc-space-6) 0 var(--sc-space-1);
+  padding: var(--sc-sp-6) 0 var(--sc-sp-1);
 }
 /* Starter cards read like the reference's suggestion list: separate
    dashed-border cards with a quiet line icon leading the title. */
@@ -197,11 +197,11 @@
   background: transparent;
   border: 1px dashed var(--sc-line);
   border-radius: 1rem;
-  padding: 1.1rem var(--sc-space-5);
+  padding: 1.1rem var(--sc-sp-5);
   cursor: pointer;
 }
 .starter + .starter {
-  margin-block-start: var(--sc-space-4);
+  margin-block-start: var(--sc-sp-4);
 }
 .starterIcon {
   display: inline-flex;
@@ -282,7 +282,7 @@
     display: inline;
   }
   .row {
-    padding-block: var(--sc-space-3-5);
+    padding-block: var(--sc-sp-3-5);
   }
 
   /* Phone directory index: the title rides the stage backdrop while the
@@ -353,9 +353,9 @@
   .page[data-phone-directory] .itemTable tr {
     display: flex;
     align-items: center;
-    gap: var(--sc-space-3);
-    margin-block-end: var(--sc-space-2-5);
-    padding: var(--sc-space-3) var(--sc-space-3-5);
+    gap: var(--sc-sp-3);
+    margin-block-end: var(--sc-sp-2-5);
+    padding: var(--sc-sp-3) var(--sc-sp-3-5);
     border-radius: 18px;
     background: var(--sc-phone-card, var(--sc-soft));
   }

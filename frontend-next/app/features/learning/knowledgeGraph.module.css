@@ -51,11 +51,11 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  padding-inline: var(--sc-space-2);
+  padding-inline: var(--sc-sp-2);
   border: 1px solid transparent;
   border-radius: var(--sc-radius-pill);
   font: inherit;
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -96,15 +96,15 @@
 }
 .detail {
   display: grid;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   min-width: 0;
-  padding-block-start: var(--sc-space-3);
+  padding-block-start: var(--sc-sp-3);
   border-block-start: 1px solid var(--sc-line);
 }
 .relation {
   display: grid;
   gap: 0.2rem;
-  padding-inline-start: var(--sc-space-2-5);
+  padding-inline-start: var(--sc-sp-2-5);
   border-inline-start: 2px solid var(--sc-line-strong);
   overflow-wrap: anywhere;
 }
@@ -113,7 +113,7 @@
     height: 15.5rem;
   }
   .graphNode {
-    font-size: var(--sc-font-size-2xs);
+    font-size: var(--sc-fs-2xs);
   }
 }
 @media (prefers-reduced-motion: reduce) {

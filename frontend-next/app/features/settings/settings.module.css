@@ -10,11 +10,11 @@
   background: var(--sc-sidebar);
 }
 .pageIntro {
-  margin-block-end: var(--sc-space-6);
+  margin-block-end: var(--sc-sp-6);
 }
 .pageIntro h1 {
   margin: 0;
-  font-size: var(--sc-font-size-2xl);
+  font-size: var(--sc-fs-2xl);
   font-weight: var(--sc-weight-medium);
   line-height: 1.35;
   letter-spacing: -0.02em;
@@ -27,7 +27,7 @@
 .rail {
   grid-area: rail;
   min-height: 0;
-  padding: max(var(--sc-space-2), env(safe-area-inset-top)) var(--sc-space-2) var(--sc-page-bottom);
+  padding: max(var(--sc-sp-2), env(safe-area-inset-top)) var(--sc-sp-2) var(--sc-page-bottom);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -46,32 +46,32 @@
 }
 .search .clearSearch {
   border-radius: var(--sc-radius-pill);
-  margin-inline-end: calc(-1 * var(--sc-space-2));
+  margin-inline-end: calc(-1 * var(--sc-sp-2));
 }
 .category {
-  margin-block-start: var(--sc-space-5);
+  margin-block-start: var(--sc-sp-5);
 }
 .rail[data-filtered] .category {
-  margin-block-start: var(--sc-space-2);
+  margin-block-start: var(--sc-sp-2);
 }
 .rail[data-filtered] h2 {
   display: none;
 }
 .rail[data-filtered] .tab {
-  padding-block: var(--sc-space-2-5);
+  padding-block: var(--sc-sp-2-5);
 }
 .tab small {
   display: block;
-  margin-block-start: var(--sc-space-0-5);
+  margin-block-start: var(--sc-sp-0-5);
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-regular);
 }
 .category h2 {
   margin: 0;
-  padding: 0 var(--sc-space-2) var(--sc-space-2);
+  padding: 0 var(--sc-sp-2) var(--sc-sp-2);
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   line-height: 1.5;
   font-weight: var(--sc-weight-bold);
 }
@@ -79,18 +79,18 @@
 .tab {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-2-5);
+  gap: var(--sc-sp-2-5);
   min-height: var(--sc-control);
-  padding: var(--sc-space-1) var(--sc-space-2-5);
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
   border-radius: var(--sc-radius-row);
   color: var(--sc-text);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: 1.5;
   text-decoration: none;
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .returnLink {
-  margin-block-end: var(--sc-space-3-5);
+  margin-block-end: var(--sc-sp-3-5);
 }
 .returnLink:dir(rtl) svg {
   transform: scaleX(-1);
@@ -129,9 +129,9 @@
 }
 .noResults {
   color: var(--sc-dimmed);
-  padding: var(--sc-space-2);
+  padding: var(--sc-sp-2);
   text-align: center;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .panel {
   grid-area: panel;
@@ -163,7 +163,7 @@
   gap: 1.375rem;
 }
 .modelSettings .sectionHeader {
-  margin-block-end: var(--sc-space-2);
+  margin-block-end: var(--sc-sp-2);
 }
 .modelSettings .sectionIntro {
   flex-basis: 8rem;
@@ -173,8 +173,8 @@
 }
 .modelCard {
   display: grid;
-  gap: var(--sc-space-2-5);
-  padding: var(--sc-space-3) var(--sc-space-3-5);
+  gap: var(--sc-sp-2-5);
+  padding: var(--sc-sp-3) var(--sc-sp-3-5);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-menu);
   background: var(--sc-group);
@@ -190,13 +190,13 @@
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .modelCard[data-preferences] > .status {
-  padding-block-end: var(--sc-space-2-5);
+  padding-block-end: var(--sc-sp-2-5);
 }
 .activeModel {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--sc-space-1-5) var(--sc-space-2-5);
+  gap: var(--sc-sp-1-5) var(--sc-sp-2-5);
 }
 .activeModelCopy {
   flex: 1 1 8rem;
@@ -214,7 +214,7 @@
 .modelCapabilities {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-1-5);
+  gap: var(--sc-sp-1-5);
 }
 .modelCapabilities:empty {
   display: none;
@@ -222,7 +222,7 @@
 .modelFooter {
   display: flex;
   justify-content: flex-end;
-  padding-block-start: var(--sc-space-1-5);
+  padding-block-start: var(--sc-sp-1-5);
 }
 .preferenceOption.preferenceOption {
   min-block-size: var(--sc-control);
@@ -247,8 +247,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2) var(--sc-space-4);
-  margin-block-end: var(--sc-space-3);
+  gap: var(--sc-sp-2) var(--sc-sp-4);
+  margin-block-end: var(--sc-sp-3);
 }
 .sectionIntro {
   flex: 1 1 12rem;
@@ -256,7 +256,7 @@
 }
 .sectionIntro h2 {
   margin: 0;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: 1.45;
   font-weight: var(--sc-weight-bold);
 }
@@ -264,7 +264,7 @@
 .preferenceCopy p {
   margin: 0.2rem 0 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   line-height: 1.5;
 }
 .sectionIntro p {
@@ -275,9 +275,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-space-2) var(--sc-space-4);
+  gap: var(--sc-sp-2) var(--sc-sp-4);
   min-inline-size: 0;
-  padding-block: var(--sc-space-2-5);
+  padding-block: var(--sc-sp-2-5);
 }
 .preference {
   flex-wrap: wrap;
@@ -287,7 +287,7 @@
   border-block-start: 1px solid var(--sc-line-soft);
 }
 .preferenceGroup > p {
-  margin-block-start: var(--sc-space-3-5);
+  margin-block-start: var(--sc-sp-3-5);
 }
 .preferenceGroup .preference ~ .preference,
 .record + .record {
@@ -296,14 +296,14 @@
 .preferenceCopy {
   flex: 1 1 9rem;
   min-inline-size: 0;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   line-height: 1.5;
 }
 .preferenceTitle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-1) var(--sc-space-2);
+  gap: var(--sc-sp-1) var(--sc-sp-2);
   font-weight: var(--sc-weight-medium);
 }
 .preferenceTitle label {
@@ -335,7 +335,7 @@
 }
 .modelForm {
   display: flex;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   align-items: center;
 }
 .modelForm > div {
@@ -349,20 +349,20 @@
 .detailValue {
   min-inline-size: 0;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   text-align: end;
 }
 .nameDisplay {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
 }
 .nameEdit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
 }
 .nameEdit > [role='alert'] {
   flex-basis: 100%;
@@ -375,13 +375,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sc-space-2) var(--sc-space-3-5);
+  gap: var(--sc-sp-2) var(--sc-sp-3-5);
 }
 .bgPicker {
   display: inline-flex;
   align-items: center;
-  gap: var(--sc-space-1-5);
-  font-size: var(--sc-font-size-sm);
+  gap: var(--sc-sp-1-5);
+  font-size: var(--sc-fs-sm);
   color: var(--sc-dimmed);
   cursor: pointer;
 }
@@ -410,17 +410,17 @@
 .status {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   align-items: center;
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   line-height: 1.5;
 }
 .status[data-error] {
   color: var(--color-text-danger, var(--mantine-color-error));
 }
 .preferenceGroup > .status {
-  padding-block: var(--sc-space-1) var(--sc-space-3);
+  padding-block: var(--sc-sp-1) var(--sc-sp-3);
 }
 .srOnly {
   position: absolute;
@@ -432,21 +432,21 @@
 }
 .readingPreview {
   margin: 0;
-  padding: var(--sc-space-4) var(--sc-space-5) var(--sc-space-5);
+  padding: var(--sc-sp-4) var(--sc-sp-5) var(--sc-sp-5);
   border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-panel);
 }
 .readingPreview figcaption {
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   font-weight: var(--sc-weight-medium);
 }
 .readingSample {
   display: grid;
-  gap: var(--sc-space-3-5);
+  gap: var(--sc-sp-3-5);
   inline-size: 82%;
-  margin: var(--sc-space-4) auto 0;
-  font-size: var(--sc-font-size-base);
+  margin: var(--sc-sp-4) auto 0;
+  font-size: var(--sc-fs-base);
   line-height: 1.6;
   text-align: start;
 }
@@ -462,7 +462,7 @@
 .sampleQuestion {
   justify-self: end;
   max-inline-size: 90%;
-  padding: 0.45rem var(--sc-space-3-5);
+  padding: 0.45rem var(--sc-sp-3-5);
   border-radius: var(--sc-radius-bubble);
   background: var(--sc-bubble);
   color: var(--sc-bubble-text, inherit);
@@ -474,10 +474,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   min-height: 44px;
   cursor: pointer;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   list-style: none;
 }
 .advanced > summary::-webkit-details-marker {
@@ -490,12 +490,12 @@
   transform: rotate(180deg);
 }
 .advanced[open] {
-  padding-block-end: var(--sc-space-3-5);
+  padding-block-end: var(--sc-sp-3-5);
 }
 .field {
   display: grid;
-  gap: var(--sc-space-1-5);
-  font-size: var(--sc-font-size-md);
+  gap: var(--sc-sp-1-5);
+  font-size: var(--sc-fs-md);
 }
 @media (max-width: 47.999em) {
   .page {
@@ -522,7 +522,7 @@
   .topbar h1 {
     margin: 0;
     text-align: center;
-    font-size: var(--sc-font-size-base);
+    font-size: var(--sc-fs-base);
     font-weight: var(--sc-weight-bold);
   }
   .back {
@@ -538,13 +538,13 @@
   }
   .rail {
     background: var(--sc-canvas);
-    padding: var(--sc-space-3) var(--sc-space-4) max(var(--sc-space-6), env(safe-area-inset-bottom));
+    padding: var(--sc-sp-3) var(--sc-sp-4) max(var(--sc-sp-6), env(safe-area-inset-bottom));
   }
   .categoryIcon {
     color: var(--sc-dimmed);
   }
   .category {
-    margin-block-start: var(--sc-space-4);
+    margin-block-start: var(--sc-sp-4);
   }
   .categoryRows {
     background: var(--sc-group);
@@ -553,8 +553,8 @@
   .tab {
     position: relative;
     min-height: var(--sc-control-touch);
-    padding-inline: var(--sc-space-3-5);
-    font-size: var(--sc-font-size-ui);
+    padding-inline: var(--sc-sp-3-5);
+    font-size: var(--sc-fs-ui);
   }
   .tab + .tab::before {
     content: '';
@@ -573,7 +573,7 @@
     transform: scaleX(-1);
   }
   .panel {
-    padding-block-start: var(--sc-space-5);
+    padding-block-start: var(--sc-sp-5);
     border: 0;
     border-radius: 0;
     background: var(--sc-canvas);
@@ -586,11 +586,11 @@
   .usageGroup {
     border-radius: var(--sc-radius-panel);
     background: var(--sc-group);
-    padding: var(--sc-space-3-5);
+    padding: var(--sc-sp-3-5);
   }
   .preferenceGroup .preference,
   .preferenceGroup .record {
-    padding-inline: var(--sc-space-3-5);
+    padding-inline: var(--sc-sp-3-5);
   }
   .preferenceGroup .preference ~ .preference,
   .preferenceGroup .record + .record {
@@ -608,7 +608,7 @@
   }
   .preferenceGroup > p,
   .preferenceGroup > .status {
-    padding-inline: var(--sc-space-3-5);
+    padding-inline: var(--sc-sp-3-5);
   }
   .preferenceControl:has(.nameEdit, .modelForm) {
     inline-size: 100%;
@@ -617,7 +617,7 @@
     width: auto;
   }
   .readingPreview {
-    padding: var(--sc-space-3) var(--sc-space-3-5) var(--sc-space-4);
+    padding: var(--sc-sp-3) var(--sc-sp-3-5) var(--sc-sp-4);
   }
 }
 @media (max-width: 26em) {
@@ -631,7 +631,7 @@
   }
   .record.providerRecord {
     flex-direction: column;
-    gap: var(--sc-space-1-5);
+    gap: var(--sc-sp-1-5);
   }
   .providerRecord > :last-child {
     align-self: flex-end;

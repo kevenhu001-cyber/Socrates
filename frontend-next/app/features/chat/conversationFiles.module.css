@@ -11,7 +11,7 @@
 .outputItem:is(.outputItem) {
   min-height: 36px;
   border-radius: var(--sc-radius-row);
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .outputItem :global(.mantine-Menu-itemLabel) {
   min-width: 0;
@@ -26,7 +26,7 @@
   background: var(--sc-hover);
 }
 .fileType {
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
   color: var(--sc-dimmed);
   white-space: nowrap;
 }
@@ -43,10 +43,10 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: var(--sc-space-2);
+  gap: var(--sc-sp-2);
   justify-content: space-between;
   min-height: var(--sc-topbar-height);
-  padding-inline: var(--sc-space-3);
+  padding-inline: var(--sc-sp-3);
   border-block-end: 1px solid var(--sc-line-soft);
 }
 .title {
@@ -54,7 +54,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: var(--sc-font-size-ui);
+  font-size: var(--sc-fs-ui);
   font-weight: var(--sc-weight-medium);
 }
 .controls {
@@ -67,11 +67,11 @@
   min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--sc-space-3);
+  padding: var(--sc-sp-3);
 }
 .loading {
   height: min(45%, 16rem);
-  padding: var(--sc-space-4);
+  padding: var(--sc-sp-4);
 }
 
 @media (pointer: coarse) {
