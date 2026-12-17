@@ -4170,7 +4170,11 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   );
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
-  await block.getByRole('button', { name: 'Reset scale' }).click();
+  const resetScale = block.getByRole('button', { name: 'Reset scale' });
+  const resetBox = await resetScale.boundingBox();
+  const blockBox = await block.boundingBox();
+  expect(resetBox!.width).toBeLessThan(blockBox!.width * 0.7);
+  await resetScale.click();
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
   const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');

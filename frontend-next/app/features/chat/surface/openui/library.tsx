@@ -213,6 +213,7 @@ function ButtonView({ props }: ComponentRenderProps) {
       color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
       leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
       fullWidth={props.block === true}
+      style={{ alignSelf: props.block === true ? undefined : 'flex-start' }}
       disabled={!props.action || props.disabled === true}
       onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
     >
