@@ -1453,45 +1453,43 @@ function Surface({
       >
         {(resettable || expandable || expanded) && (
           <div className={styles.surfaceChrome}>
-            <div className={styles.surfaceChromeActions}>
-              {resettable && (
-                <Button
-                  disabled={!changed}
-                  variant="subtle"
-                  size="compact-xs"
-                  radius="xl"
-                  className={styles.surfaceReset}
-                  onClick={() => setState(defaults)}
-                >
-                  {t({ en: 'Reset values', zh: '重置参数' })}
-                </Button>
-              )}
-              {(expandable || expanded) && (
-                <Button
-                  ref={expandButtonRef}
-                  variant="subtle"
-                  size="compact-xs"
-                  radius="xl"
-                  className={styles.surfaceIconAction}
-                  aria-label={t({
-                    en: expanded ? 'Close expanded interactive result' : 'Expand interactive result',
-                    zh: expanded ? '关闭展开的交互结果' : '展开交互结果',
-                  })}
-                  aria-expanded={expanded}
-                  data-autofocus={expanded || undefined}
-                  onClick={() => {
-                    if (expanded) {
-                      closeExpanded();
-                      return;
-                    }
-                    setInlineHeight(surfaceRef.current?.getBoundingClientRect().height ?? 0);
-                    setExpanded(true);
-                  }}
-                >
-                  {expanded ? <XmarkIcon size={16} /> : <ExpandIcon size={16} />}
-                </Button>
-              )}
-            </div>
+            {resettable && (
+              <Button
+                disabled={!changed}
+                variant="subtle"
+                size="compact-xs"
+                radius="xl"
+                className={styles.surfaceReset}
+                onClick={() => setState(defaults)}
+              >
+                {t({ en: 'Reset values', zh: '重置参数' })}
+              </Button>
+            )}
+            {(expandable || expanded) && (
+              <Button
+                ref={expandButtonRef}
+                variant="subtle"
+                size="compact-xs"
+                radius="xl"
+                className={styles.surfaceIconAction}
+                aria-label={t({
+                  en: expanded ? 'Close expanded interactive result' : 'Expand interactive result',
+                  zh: expanded ? '关闭展开的交互结果' : '展开交互结果',
+                })}
+                aria-expanded={expanded}
+                data-autofocus={expanded || undefined}
+                onClick={() => {
+                  if (expanded) {
+                    closeExpanded();
+                    return;
+                  }
+                  setInlineHeight(surfaceRef.current?.getBoundingClientRect().height ?? 0);
+                  setExpanded(true);
+                }}
+              >
+                {expanded ? <XmarkIcon size={16} /> : <ExpandIcon size={16} />}
+              </Button>
+            )}
           </div>
         )}
         <div className={styles.surfaceBody}>

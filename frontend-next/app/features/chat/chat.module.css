@@ -3463,27 +3463,15 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--sc-sp-2);
-  min-width: 0;
+  gap: var(--sc-sp-1);
   margin-bottom: var(--sc-sp-1);
 }
-.surfaceChromeActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-}
-.surfaceReset {
-  display: flex;
-}
 .surfaceIconAction {
-  width: 2rem;
+  flex: 0 0 2rem;
   height: 2rem;
-  min-width: 2rem;
   padding: 0;
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-circle);
-  background: var(--sc-panel);
   color: var(--sc-dimmed);
 }
 .surfaceIconAction:hover {
@@ -3500,19 +3488,14 @@
 }
 .surfaceExpanded {
   position: fixed;
-  inset-block-start: 0;
-  inset-block-end: 0;
-  inset-inline-start: var(--app-shell-navbar-offset, 0px);
-  inset-inline-end: 0;
+  inset-block: 0;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
   z-index: var(--sc-z-overlays);
   display: flex;
   flex-direction: column;
   margin: 0;
-  padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 0;
-  border-radius: 0;
   background: var(--sc-canvas);
 }
 .surfaceExpanded .surfaceChrome {
@@ -3524,9 +3507,6 @@
   background: var(--sc-canvas);
 }
 .surfaceExpanded .surfaceIconAction {
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-circle);
-  background: var(--sc-panel);
   color: var(--sc-text);
   box-shadow: var(--sc-shadow-menu-compact);
 }
@@ -3539,27 +3519,15 @@
   margin-inline: auto;
   padding: 0 clamp(var(--sc-sp-3), 3vw, var(--sc-sp-6)) calc(6rem + env(safe-area-inset-bottom));
 }
-.surfaceExpanded .surfaceBody > * {
-  width: 100%;
-}
-:global(body[data-surface-expanded='true']) .footer {
+:global(body[data-surface-expanded]) .footer {
   z-index: calc(var(--sc-z-overlays) + 1);
 }
-:global(body[data-surface-expanded='true']) .threadHeader {
-  visibility: hidden;
-}
-:global(body[data-surface-expanded='true']) .scrollToBottom {
+:global(body[data-surface-expanded]) :is(.threadHeader, .scrollToBottom) {
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .surfaceExpanded {
-    animation: surface-expanded-in var(--sc-motion-overlay) var(--sc-ease-out);
-  }
-}
-@keyframes surface-expanded-in {
-  from {
-    opacity: 0.65;
-    transform: translateY(8px);
+    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
   }
 }
 
