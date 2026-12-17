@@ -85,6 +85,31 @@ export function ExpandableSurface({
     restoreFocus.current = false;
     if (expandButtonRef.current) focusWhenReady(expandButtonRef.current);
   }, [expanded]);
+  const expandButton = (expandable || expanded) && (
+    <Button
+      key="expand-toggle"
+      ref={expandButtonRef}
+      variant="subtle"
+      size="compact-xs"
+      radius="xl"
+      className={styles.surfaceIconAction}
+      aria-label={t({
+        en: expanded ? 'Close expanded interactive result' : 'Expand interactive result',
+        zh: expanded ? '关闭展开的交互结果' : '展开交互结果',
+      })}
+      aria-expanded={expanded}
+      onClick={() => {
+        if (expanded) {
+          closeExpanded();
+          return;
+        }
+        setInlineHeight(surfaceRef.current?.getBoundingClientRect().height ?? 0);
+        setExpanded(true);
+      }}
+    >
+      {expanded ? <XmarkIcon size={16} /> : <ExpandIcon size={16} />}
+    </Button>
+  );
   return (
     <div
       className={styles.surfaceDisplay}
@@ -99,31 +124,9 @@ export function ExpandableSurface({
       >
         {(actions || expandable || expanded) && (
           <div className={styles.surfaceChrome}>
+            {expanded && expandButton}
             {actions}
-            {(expandable || expanded) && (
-              <Button
-                ref={expandButtonRef}
-                variant="subtle"
-                size="compact-xs"
-                radius="xl"
-                className={styles.surfaceIconAction}
-                aria-label={t({
-                  en: expanded ? 'Close expanded interactive result' : 'Expand interactive result',
-                  zh: expanded ? '关闭展开的交互结果' : '展开交互结果',
-                })}
-                aria-expanded={expanded}
-                onClick={() => {
-                  if (expanded) {
-                    closeExpanded();
-                    return;
-                  }
-                  setInlineHeight(surfaceRef.current?.getBoundingClientRect().height ?? 0);
-                  setExpanded(true);
-                }}
-              >
-                {expanded ? <XmarkIcon size={16} /> : <ExpandIcon size={16} />}
-              </Button>
-            )}
+            {!expanded && expandButton}
           </div>
         )}
         <div className={styles.surfaceBody}>

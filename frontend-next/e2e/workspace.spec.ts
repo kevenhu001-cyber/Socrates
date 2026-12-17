@@ -4017,6 +4017,8 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   await expandDashboard.click();
   const expandedDashboard = page.getByRole('dialog', { name: 'Interactive result' });
   await expect(expandedDashboard).toBeVisible();
+  const closeDashboard = expandedDashboard.getByRole('button', { name: 'Close expanded interactive result' });
+  expect((await closeDashboard.boundingBox())?.x).toBeLessThan(64);
   await expect(subject).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
   await page.keyboard.press('Escape');
@@ -4183,9 +4185,11 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await chartStage.press('Shift+F10');
   const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
   await expect(expandedData).toBeVisible();
+  await expect(expandedData).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(expandedData).toBeHidden();
   await expect(expandedBlock).toBeVisible();
+  await expect(chartStage).toBeFocused();
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await page.keyboard.press('Escape');
