@@ -1,4 +1,4 @@
-import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
@@ -232,6 +232,10 @@ function SimulationCard({
   /* Presets evaluate against the runtime that produced the latest frame; while
      a parameter edit is still in flight the values on screen are newer. */
   const controlsStale = appliedValues !== values;
+  const simulationChanged =
+    playing ||
+    time !== 0 ||
+    parameters.some((parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]));
 
   // A static comparison has only one variable. Preserve authored view order,
   // warnings, solver recovery, playback and preset controls for richer programs.
@@ -297,10 +301,12 @@ function SimulationCard({
         {presets.length > 0 && (
           <Group gap={6} wrap="wrap">
             {presets.map((preset, index) => (
-              <Button
+              <Action
                 key={index}
-                size="compact-sm"
-                variant="light"
+                type="button"
+                color="secondary"
+                variant="soft"
+                size="sm"
                 disabled={!preset.values || controlsStale}
                 title={
                   !preset.values
@@ -315,7 +321,7 @@ function SimulationCard({
                 }}
               >
                 {preset.label || t({ en: `Preset ${index + 1}`, zh: `预设 ${index + 1}` })}
-              </Button>
+              </Action>
             ))}
           </Group>
         )}
@@ -432,9 +438,10 @@ function SimulationCard({
             <Stack gap={8}>
               <Group gap={6} wrap="wrap">
                 {duration > 0 && (
-                  <Button
-                    size="compact-sm"
-                    variant="light"
+                  <Action
+                    type="button"
+                    color="primary"
+                    size="sm"
                     aria-pressed={playing}
                     disabled={!frame || connection.current === null || Boolean(error)}
                     onClick={() => {
@@ -443,12 +450,14 @@ function SimulationCard({
                     }}
                   >
                     {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-                  </Button>
+                  </Action>
                 )}
-                <Button
-                  size="compact-sm"
-                  variant="light"
-                  disabled={!parameters.length && !(duration > 0)}
+                <Action
+                  type="button"
+                  color="secondary"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!simulationChanged}
                   onClick={() => {
                     setValues({ ...defaults.current });
                     setTime(0);
@@ -456,7 +465,7 @@ function SimulationCard({
                   }}
                 >
                   {t({ en: 'Reset', zh: '重置' })}
-                </Button>
+                </Action>
               </Group>
               {duration > 0 && (
                 <SurfaceSlider
