@@ -254,6 +254,11 @@
   --sc-line-strong: var(--color-border-strong);
   --sc-active: var(--color-background-primary-ghost-active);
   --sc-hover: var(--color-background-primary-ghost-hover);
+  /* Skeleton placeholders sit one plane off the canvas and the shimmer sweeps
+     toward the next raised plane; dark mode overrides both steps because the
+     soft well sinks below the raised canvas there. */
+  --sc-skeleton-base: var(--sc-soft);
+  --sc-skeleton-hi: var(--sc-panel);
   /* Neutral inset-ring ink (legacy --ring in both modes), not a blue cue. */
   --sc-focus: #7d7d7d;
   --sc-link: var(--color-text-info);
@@ -421,6 +426,10 @@
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
   --sc-shadow-composer-focus: 0 4px 18px rgb(0 0 0 / 26%);
+  /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
+     rows borrow the content plane and sweep toward the overlay plane. */
+  --sc-skeleton-base: var(--sc-panel);
+  --sc-skeleton-hi: var(--sc-float);
 }
 
 /* The default dark stage is pinned to the measured reference values —

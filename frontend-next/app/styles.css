@@ -3,9 +3,9 @@
 :root {
   --sc-skeleton-image: linear-gradient(
     90deg,
-    var(--sc-soft) 25%,
-    color-mix(in srgb, var(--sc-soft) 58%, var(--sc-panel)) 50%,
-    var(--sc-soft) 75%
+    var(--sc-skeleton-base) 25%,
+    color-mix(in srgb, var(--sc-skeleton-base) 58%, var(--sc-skeleton-hi)) 50%,
+    var(--sc-skeleton-base) 75%
   );
   --sc-loading-delay: 160ms;
 }
@@ -32,7 +32,7 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
+  background: var(--sc-skeleton-base);
 }
 .scSkeleton[data-visible][data-animate]::after {
   /* Oversize the painted layer so transform movement never exposes the edge;
@@ -50,7 +50,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--sc-panel) 68%, transparent),
+    color-mix(in srgb, var(--sc-skeleton-hi) 68%, transparent),
     transparent
   );
   content: '';
