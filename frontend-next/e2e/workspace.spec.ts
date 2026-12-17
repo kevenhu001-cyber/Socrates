@@ -1482,9 +1482,13 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
+  // A sent image is transcript content, not draft context. The empty composer stays one row.
+  await expect(input).toBeInViewport();
+  await expect(tools).toBeInViewport();
+  await expect(page.locator('[data-composer-root]')).not.toHaveAttribute('data-stacked', 'true');
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(toolsBox!.y).toBeGreaterThan(inputBox!.y + 12);
+  expect(inputBox!.y + inputBox!.height / 2).toBeCloseTo(toolsBox!.y + toolsBox!.height / 2, 0);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -5167,7 +5171,11 @@ test('pasted links preview only useful metadata and keep original links usable',
     available,
   );
   await expect(preview).toContainText('A useful preview excerpt.');
-  await expect(page.getByRole('link', { name: unavailable })).toHaveAttribute('href', unavailable);
+  const original = page
+    .locator('[data-message-id="link-message"]')
+    .getByRole('link', { name: 'example.net/missing', exact: true });
+  await expect(original).toBeVisible();
+  await expect(original).toHaveAttribute('href', unavailable);
   await expect(page.getByText('Upstream blocked preview')).toBeHidden();
   await page
     .locator('[data-message-id="link-message"]')
