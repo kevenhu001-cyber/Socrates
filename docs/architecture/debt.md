@@ -36,7 +36,7 @@ CI 对照 PR base SHA，既禁止新增违规也禁止扩大基线。
 `app/features/library/studio/**` 的文档纸面、封面与演示舞台使用固定媒体角色，
 不随明暗翻转；本轮只把演示舞台的固定色收进 `app/theme.css` 的
 `--sc-presenter-*`（舞台、墨色、控件、分隔线、弱化墨色），工作室 UI 铬件
-（页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-font-size-xs`
+（页脚、控件行、缩略图元信息、计数、AI 提示）改用 `--sc-fs-xs`
 字阶，选择手柄与色板圆点改用派生的紧凑圆角与 `--sc-radius-circle`。
 剩余非工作室残留为 1.625rem/1.75rem/2px 等距最近字阶超过约 1px 的显示尺寸，后续单独评估。
 既有规则只随实际减少而下调（literal-color 24→19、literal-font-size 34→27、

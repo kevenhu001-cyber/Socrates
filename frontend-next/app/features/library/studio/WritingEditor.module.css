@@ -33,7 +33,7 @@
 }
 .error {
   color: var(--color-text-danger, var(--mantine-color-error));
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
 }
 .toolbar {
   display: flex;
@@ -48,7 +48,7 @@
 .toolbar > span {
   color: var(--sc-dimmed);
   margin-inline-end: auto;
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
 }
 .proposal {
   padding: var(--sc-sp-3) var(--sc-sp-4);
@@ -59,7 +59,7 @@
   overflow-wrap: anywhere;
 }
 .proposal strong {
-  font-size: var(--sc-font-size-sm);
+  font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   color: var(--sc-dimmed);
 }

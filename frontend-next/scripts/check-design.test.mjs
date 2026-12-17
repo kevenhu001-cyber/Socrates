@@ -74,7 +74,7 @@ test('JSX inline styles use the same theme rules as CSS declarations', () => {
   assert.deepEqual(
     inspectInlineStyles(
       'app/feature.tsx',
-      'export const X = () => <span style={{ color: "var(--sc-text)", fontSize: "var(--sc-font-size-md)", borderRadius: "var(--sc-radius-row)" }} />;',
+      'export const X = () => <span style={{ color: "var(--sc-text)", fontSize: "var(--sc-fs-md)", borderRadius: "var(--sc-radius-row)" }} />;',
     ),
     {},
   );

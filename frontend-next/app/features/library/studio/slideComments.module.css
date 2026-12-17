@@ -33,7 +33,7 @@
   align-items: center;
   gap: var(--sc-sp-1-5);
   margin: 0;
-  font-size: var(--sc-font-size-md);
+  font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-bold);
 }
 .body {
@@ -110,7 +110,7 @@
   background: var(--sc-soft);
   color: var(--sc-dimmed);
   font: inherit;
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 button.chip {
   cursor: pointer;
@@ -179,7 +179,7 @@ button.chip {
 .footer,
 .feedback {
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 .feedback[data-error] {
   color: var(--mantine-color-error);
@@ -197,7 +197,7 @@ button.chip {
 }
 .diffObject > h4 {
   display: block;
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 .diffObject dl,
 .delta dd {
@@ -210,7 +210,7 @@ button.chip {
 }
 .delta dt {
   color: var(--sc-dimmed);
-  font-size: var(--sc-font-size-xs);
+  font-size: var(--sc-fs-xs);
 }
 .delta dd {
   display: grid;
