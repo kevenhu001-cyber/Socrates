@@ -192,3 +192,40 @@ it('keeps a search after the progress sentence without splitting Markdown code',
     { toolCallId: 'lookup' },
   ]);
 });
+
+it('recovers terminal history without mistaking a completed chart or old reply for a failure', () => {
+  const reply = { id: 'restored', role: 'assistant', rawText: '' };
+  const read = { name: 'web_search', id: 'read', status: 'completed' };
+  const failed = { ...reply, turnRuntime: { lifecycle: 'failed' }, toolCalls: [read] };
+  const rendered = toThreadMessage(failed);
+  expect(rendered.status).toEqual({ type: 'incomplete', reason: 'error' });
+  expect(rendered.metadata?.custom?.retryUnsafe).toBeUndefined();
+  expect(rendered.content).toContainEqual(
+    expect.objectContaining({ type: 'tool-call', toolName: 'web_search' }),
+  );
+  for (const name of ['save_memory', 'connector_unknown', undefined]) {
+    const withUnknownEffect = toThreadMessage({
+      ...failed,
+      toolCalls: [...failed.toolCalls, { name, status: 'failed' }],
+    });
+    expect(withUnknownEffect.metadata?.custom?.retryUnsafe).toBe(true);
+  }
+  const stopped = toThreadMessage({
+    ...reply,
+    rawText: 'A partial answer.',
+    turnRuntime: { lifecycle: 'stopped' },
+  });
+  expect(stopped.status).toEqual({ type: 'incomplete', reason: 'cancelled' });
+  expect(stopped.content).toContainEqual({ type: 'text', text: 'A partial answer.' });
+  expect(
+    toThreadMessage({
+      ...reply,
+      turnRuntime: { lifecycle: 'done' },
+      toolCalls: [{ id: 'chart', name: 'render_intelligent_ui', status: 'completed' }],
+    }).status,
+  ).toEqual({ type: 'complete', reason: 'stop' });
+  expect(toThreadMessage({ ...reply, rawText: 'Old reply' }).status).toEqual({
+    type: 'complete',
+    reason: 'stop',
+  });
+});
