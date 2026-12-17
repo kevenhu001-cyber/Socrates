@@ -110,6 +110,21 @@ class ApiIntegrationTest {
     }
 
     @Test
+    fun deleteMessageUsesOwnedSessionQuery() {
+        server.enqueue(jsonResponse(tokenPair("access-delete", "refresh-delete")))
+        server.enqueue(MockResponse().setResponseCode(204))
+        client.login("socrates@example.com", "secret")
+        server.takeRequest()
+
+        client.requestResourceQuery("DELETE", "messages/client-message-1", mapOf("sessionId" to "session-1"))
+
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/api/v2/messages/client-message-1?sessionId=session-1", delete.path)
+        assertEquals("Bearer access-delete", delete.getHeader("Authorization"))
+    }
+
+    @Test
     fun unauthorizedStreamRefreshesAndRetriesWithNewBearer() {
         server.enqueue(jsonResponse(tokenPair("access-old", "refresh-old")))
         server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))

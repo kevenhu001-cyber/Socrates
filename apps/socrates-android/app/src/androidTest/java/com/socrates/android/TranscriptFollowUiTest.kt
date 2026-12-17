@@ -23,6 +23,30 @@ import org.junit.Test
 class TranscriptFollowUiTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun userMessageActionsIncludeDelete() {
+        var deleted = ""
+        compose.setContent {
+            val context = LocalContext.current
+            val speech = remember { SpeechPlayback(context) {} }
+            DisposableEffect(speech) { onDispose { speech.dispose() } }
+            SocratesTheme {
+                Box(Modifier.width(340.dp).height(440.dp)) {
+                    Transcript(
+                        ChatUiState(
+                            current = ChatSession("local"),
+                            messages = listOf(ChatMessage(id = "user-1", role = "user", content = "删除这条消息")),
+                        ),
+                        speech = speech,
+                        onMessageAction = { action, message -> if (action == "delete") deleted = message.id },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("删除这条消息").performClick()
+        compose.onNodeWithContentDescription("删除消息").performClick()
+        compose.runOnIdle { assertEquals("user-1", deleted) }
+    }
+
     @Test fun readingSurvivesStreamGrowthAndViewportShrinkThenCanRejoin() {
         val history = (1..24).map { ChatMessage(id = "h$it", role = "user", content = "之前的消息 $it") }
         val body = mutableStateOf("正在回答")

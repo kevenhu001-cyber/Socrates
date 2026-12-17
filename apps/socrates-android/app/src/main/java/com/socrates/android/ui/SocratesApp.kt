@@ -420,6 +420,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                             "edit" -> { editMessage = message; editText = message.content }
                             "regenerate" -> vm.regenerate(message)
                             "branch" -> vm.branch(message)
+                            "delete" -> vm.deleteMessage(message)
                             "share" -> shareTranscript(context, listOf(message), vm::error)
                             "up", "down", "none" -> vm.feedback(message, action)
                         }
@@ -981,7 +982,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
                                     fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.OnUserBubble)
                             }
-                            SocratesMenu(showActions, { showActions = false }, modifier = Modifier.width(220.dp)) {
+                            SocratesMenu(showActions, { showActions = false }, modifier = Modifier.width(252.dp)) {
                                 TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, speech, feedback) { action, turn ->
                                     showActions = false
                                     onAction(action, turn)
@@ -1080,6 +1081,7 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
                 if (visibleText.isNotBlank()) TurnIcon(ReferenceGlyph.Share, "分享消息文本") { onAction("share", message) }
                 TurnIcon(ReferenceGlyph.Edit, "编辑并重发", enabled) { onAction("edit", message) }
                 TurnIcon(ReferenceGlyph.Branch, "从此处创建分支", durableEnabled) { onAction("branch", message) }
+                TurnIcon(ReferenceGlyph.Trash, "删除消息", enabled, danger = true) { onAction("delete", message) }
             } else {
                 TurnIcon(if (feedback == "up") ReferenceGlyph.ThumbUpFilled else ReferenceGlyph.ThumbUp,
                     if (feedback == "up") "撤回有用评价" else "有帮助", durableEnabled, feedback == "up") {
@@ -1103,6 +1105,8 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
                             leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
                         if (feedback != "none") SocratesMenuItem({ Text("清除反馈") }, { menu = false; onAction("none", message) },
                             leadingIcon = { ReferenceIcon(ReferenceGlyph.Close, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
+                        SocratesMenuItem({ Text("删除消息", color = SocratesDesign.Danger) }, { menu = false; onAction("delete", message) },
+                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = SocratesDesign.Danger) }, enabled = enabled)
                     }
                 }
             }
@@ -1111,11 +1115,12 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
 }
 
 @Composable
-private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = true, active: Boolean? = null, onClick: () -> Unit) {
+private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = true, active: Boolean? = null, danger: Boolean = false, onClick: () -> Unit) {
     SocratesIconButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.semantics { if (active != null) selected = active }) {
         val tint = when {
             !enabled -> SocratesDesign.Disabled
+            danger -> SocratesDesign.Danger
             active == true -> SocratesDesign.Ink
             else -> SocratesDesign.Muted
         }

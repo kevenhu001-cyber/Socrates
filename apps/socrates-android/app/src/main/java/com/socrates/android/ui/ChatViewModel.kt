@@ -725,6 +725,50 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun regenerate(message: ChatMessage) {
         ChatWire.userAnchor(_state.value.messages, message.id)?.let { editAndReplay(it, it.content) }
     }
+    /** Delete locally first like the Web client; durable deletion restores the snapshot on failure. */
+    fun deleteMessage(message: ChatMessage) {
+        val before = _state.value
+        val session = before.current ?: return
+        if (before.streaming || before.busy) return
+        if (session.kind == "exam") { error("教学与测验请使用对应学习流程。"); return }
+        if (before.messages.none { it.id == message.id }) return
+        val previousMessages = before.messages
+        val previousSession = session
+        val nextMessages = previousMessages.filterNot { it.id == message.id }
+        fun apply(ui: ChatUiState, messages: List<ChatMessage>, source: ChatSession, busy: Boolean, errorText: String? = null): ChatUiState {
+            val updated = source.copy(messages = messages)
+            return ui.copy(
+                current = updated,
+                messages = messages,
+                sessions = ui.sessions.map { if (it.id == updated.id) updated else it },
+                busy = busy,
+                error = errorText ?: ui.error,
+            )
+        }
+        if (before.incognito) {
+            _state.update { apply(it, nextMessages, session, false) }
+            return
+        }
+        if (!_state.compareAndSet(before, apply(before, nextMessages, session, true))) return
+        val epoch = accountEpoch
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val key = message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+                    api.requestResourceQuery("DELETE", "messages/$key", mapOf("sessionId" to session.id))
+                }
+                if (epoch == accountEpoch) _state.update { it.copy(busy = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch == accountEpoch) _state.update { ui ->
+                    if (ui.current?.id == previousSession.id) apply(ui, previousMessages, previousSession, false, e.message ?: "删除消息失败")
+                    else ui.copy(busy = false)
+                }
+            }
+        }
+    }
+
     fun branch(message: ChatMessage) {
         val ui = _state.value; val current = ui.current ?: return
         if (ui.streaming || ui.busy) return
