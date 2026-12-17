@@ -21,6 +21,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useDebouncedValue } from '@mantine/hooks';
 import { useNavigate } from 'react-router';
 import { useLanguage } from '../../lib/language';
+import { useAccount } from '../auth/session';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import { warmRoute } from '../../lib/routeWarmup';
 import { useCreateIntent } from '../../lib/useCreateIntent';
@@ -148,6 +149,7 @@ function libraryTemplates(t: Translate) {
 }
 
 type Template = ReturnType<typeof libraryTemplates>[number];
+type FileDraft = Template & { quick?: true };
 type StudioTemplate = ReturnType<typeof studioTemplates>[number];
 
 function TemplateShelf({
@@ -444,6 +446,11 @@ export function clientLoader({ request }: { request: Request }) {
 }
 
 export default function LibraryPage() {
+  const account = useAccount();
+  return <LibraryScreen key={account.data?.id} />;
+}
+
+function LibraryScreen() {
   const t = useLanguage();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -453,7 +460,9 @@ export default function LibraryPage() {
   const [browseOpen, setBrowseOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const createIntent = useCreateIntent();
-  const [draft, setDraft] = useState<Template | null>(null);
+  const [draft, setDraft] = useState<FileDraft | null>(null);
+  const [quickDraft, setQuickDraft] = useState<FileDraft | null>(null);
+  const draftHasText = Boolean(draft?.title.trim() || draft?.body.trim());
   const templates = libraryTemplates(t);
   const structuredTemplates = studioTemplates(t);
   const [view, setView] = useState<ViewMode>('list');
@@ -641,10 +650,27 @@ export default function LibraryPage() {
     if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
   }
 
-  function editTemplate(template: Template) {
+  function editTemplate(template: FileDraft) {
     setBrowseOpen(false);
     uploadMutation.reset();
     setDraft(template);
+  }
+
+  function editQuickDocument() {
+    editTemplate(quickDraft ?? { title: '', body: '', ext: 'md', quick: true });
+    setQuickDraft(null);
+  }
+
+  function closeFileDraft() {
+    if (uploadMutation.isPending) return;
+    // Only the quick document is resumable; a template must open as selected.
+    if (draft?.quick && draftHasText) setQuickDraft(draft);
+    discardFileDraft();
+  }
+
+  function discardFileDraft() {
+    setDraft(null);
+    uploadMutation.reset();
   }
 
   function createFile(event: FormEvent<HTMLFormElement>) {
@@ -785,9 +811,11 @@ export default function LibraryPage() {
                   </Menu.Item>
                   <Menu.Item
                     leftSection={<FileTextIcon size={18} />}
-                    onClick={() => editTemplate({ title: '', body: '', ext: 'md' })}
+                    onClick={editQuickDocument}
                   >
-                    {t({ en: 'New document', zh: '新建文档' })}
+                    {quickDraft
+                      ? t({ en: 'Resume draft', zh: '继续草稿' })
+                      : t({ en: 'New document', zh: '新建文档' })}
                   </Menu.Item>
                   <Menu.Item
                     leftSection={<FileTextIcon size={18} />}
@@ -1226,17 +1254,7 @@ export default function LibraryPage() {
           );
         })}
       </Modal>
-      <Modal
-        opened={Boolean(draft)}
-        centered
-        title={createLabel}
-        onClose={() => {
-          if (!uploadMutation.isPending) {
-            setDraft(null);
-            uploadMutation.reset();
-          }
-        }}
-      >
+      <Modal opened={Boolean(draft)} centered title={createLabel} onClose={closeFileDraft}>
         {draft && (
           <form onSubmit={createFile}>
             <Stack gap="md">
@@ -1261,6 +1279,19 @@ export default function LibraryPage() {
               />
               {uploadError}
               <Group justify="flex-end">
+                {draft.quick && draftHasText && (
+                  <Button
+                    type="button"
+                    color="secondary"
+                    variant="ghost"
+                    pill
+                    disabled={uploadMutation.isPending}
+                    title={t({ en: 'Clear this unsaved draft', zh: '清除这份未保存的草稿' })}
+                    onClick={discardFileDraft}
+                  >
+                    {t({ en: 'Discard draft', zh: '丢弃草稿' })}
+                  </Button>
+                )}
                 <Button
                   color="primary"
                   type="submit"
