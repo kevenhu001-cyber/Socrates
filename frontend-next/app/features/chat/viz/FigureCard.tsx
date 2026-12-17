@@ -1,5 +1,5 @@
 import { Menu, Text } from '@mantine/core';
-import { useRef, type ReactNode, type Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -37,17 +37,6 @@ function visibleFigureCenter(stage: HTMLDivElement) {
     : null;
 }
 
-/* Mantine opens the portal after `onOpen`; wait a few frames so keyboard-opened
-   menus start inside the menu rather than on its initial focus placeholder. */
-function focusFirstMenuItem(getDropdown: () => HTMLElement | null, frames = 10) {
-  const item = getDropdown()?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
-  if (item) {
-    item.focus();
-    if (document.activeElement === item) return;
-  }
-  if (frames) window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1));
-}
-
 export function FigureCard({
   title,
   label = title,
@@ -65,8 +54,6 @@ export function FigureCard({
   stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
-  const openedFromKeyboard = useRef(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const stage = (
     <div
       ref={stageRef}
@@ -105,7 +92,6 @@ export function FigureCard({
                 point = visibleFigureCenter(target);
               }
               if (!point) return;
-              openedFromKeyboard.current = true;
               target.dispatchEvent(
                 new MouseEvent('contextmenu', {
                   bubbles: true,
@@ -139,15 +125,10 @@ export function FigureCard({
           withinPortal
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
-          onOpen={() => {
-            if (openedFromKeyboard.current) {
-              openedFromKeyboard.current = false;
-              focusFirstMenuItem(() => dropdownRef.current);
-            }
-          }}
+          withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
-          <Menu.Dropdown ref={dropdownRef}>{actions}</Menu.Dropdown>
+          <Menu.Dropdown>{actions}</Menu.Dropdown>
         </Menu>
       ) : (
         stage
