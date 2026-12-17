@@ -3549,15 +3549,27 @@
 .surfaceChat {
   position: fixed;
   inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block-end: calc(5.25rem + env(safe-area-inset-bottom));
+  inset-block: 0 calc(5.25rem + env(safe-area-inset-bottom));
   z-index: 2;
   display: flex;
+  align-items: flex-end;
   justify-content: center;
   padding-inline: var(--sc-view-gutter);
   pointer-events: none;
 }
 
+.surfaceChatBackdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+  pointer-events: auto;
+}
+
 .surfaceChatPanel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(100%, var(--sc-content-width));
