@@ -16,6 +16,7 @@ export type VizFrameColors = {
   accentSoft: string;
   link: string;
   danger: string;
+  gutter: string;
 };
 
 type Fallback = { light: string; dark: string };
@@ -77,6 +78,7 @@ export function frameColors(dark: boolean, themeStyle?: ThemeStyle): VizFrameCol
     accentSoft: `color-mix(in srgb, ${palette.primary} 14%, transparent)`,
     link: readThemeColor('--sc-link', pick(FALLBACK.link, dark)),
     danger: palette.danger,
+    gutter: readThemeColor('--sc-figure-gutter', 'clamp(0.75rem, 2.4vw, 1.125rem)'),
   };
 }
 

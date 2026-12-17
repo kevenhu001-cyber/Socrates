@@ -14,9 +14,89 @@ export type CitationPart = {
     start: number;
     end: number;
     quote: string;
-    links: Array<{ url: string; title: string; host: string; kind?: undefined } | PdfPageTurnSource>;
+    links: Array<
+      | { url: string; title: string; host: string; snippet?: string; kind?: undefined }
+      | PdfPageTurnSource
+    >;
   }>;
 };
+
+function clipEvidenceSnippet(text: string, limit = 180) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit + 1);
+  const phraseEnd = Math.max(
+    cut.lastIndexOf('。'),
+    cut.lastIndexOf('！'),
+    cut.lastIndexOf('？'),
+    cut.lastIndexOf('. '),
+    cut.lastIndexOf('! '),
+    cut.lastIndexOf('? '),
+  );
+  if (phraseEnd > limit * 0.45) return cut.slice(0, phraseEnd + 1).trimEnd();
+  const wordEnd = cut.lastIndexOf(' ');
+  return cut.slice(0, wordEnd > limit * 0.55 ? wordEnd : limit).trimEnd() + '…';
+}
+
+function evidenceSnippet(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  if ((value.match(/\|/g)?.length ?? 0) >= 3) return undefined;
+  const flat = value
+    .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '')
+    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+    .replace(/[`*_~]/g, '')
+    .replace(/\s*\|\s*/g, ' · ')
+    .replace(/(\s*·\s*){2,}/g, ' · ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[·\s]+|[·\s]+$/g, '')
+    .trim();
+  if (!flat) return undefined;
+  return clipEvidenceSnippet(flat);
+}
+
+
+export function webSourceKey(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+    url.hash = '';
+    url.hostname = url.hostname.replace(/^www\./, '');
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+/** A bare autolinked URL should expose its provenance, not dominate the
+ * reading measure with a scheme and a multi-segment path. Keep the host and
+ * final path segment; the anchor target remains exact. */
+export function compactBareUrlLabel(text: string, href: string | undefined) {
+  const visible = text.trim();
+  if (!/^https?:\/\//i.test(visible) || !href) return '';
+  try {
+    const written = new URL(visible);
+    const target = new URL(href);
+    if (
+      (written.protocol !== 'https:' && written.protocol !== 'http:') ||
+      written.href !== target.href
+    )
+      return '';
+    const host = `${target.hostname.replace(/^www\./, '')}${target.port ? `:${target.port}` : ''}`;
+    const decode = (value: string) => {
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        return value;
+      }
+    };
+    const segments = target.pathname.split('/').filter(Boolean).map(decode);
+    if (!segments.length) return host;
+    const last = segments.at(-1)!;
+    const compact = segments.length === 1 ? `${host}/${last}` : `${host}/…/${last}`;
+    return compact.length > 56 ? `${compact.slice(0, 27)}…${compact.slice(-26)}` : compact;
+  } catch {
+    return '';
+  }
+}
 
 export function verifiedCitationRanges(
   evidence: TurnEvidenceView | null | undefined,
@@ -39,21 +119,91 @@ export function verifiedCitationRanges(
     if (!claim) return [];
     const links = claim.citationIds.flatMap<SourceLink>((id) => {
       const source = sources.get(citations.get(id) ?? '');
-      return source?.kind === 'pdf-page' ? [source] : source
-        ? [
-            {
-              url: source.url,
-              title: source.title,
-              host: new URL(source.url).hostname.replace(/^www\./, ''),
-            },
-          ]
-        : [];
+      if (source?.kind === 'pdf-page') return [source];
+      if (!source) return [];
+      const link = {
+        url: source.url,
+        title: source.title,
+        host: new URL(source.url).hostname.replace(/^www\./, ''),
+      };
+      const snippet = evidenceSnippet(source.snippet);
+      return [snippet ? { ...link, snippet } : link];
     });
     return links.length ? [{ start: claim.start, end: claim.end, quote: claim.quote, links }] : [];
   });
 }
 
+
+/** Search-result order describes retrieval, not trust. Pages the answer
+ * actually cites come first while stable ordering preserves the original
+ * retrieval order inside the cited and uncited groups. */
+export function prioritizeCitedSources<T extends { url: string }>(
+  pages: readonly T[],
+  custom: unknown,
+) {
+  const parts = (custom as { citationParts?: CitationPart[] } | undefined)?.citationParts;
+  if (!Array.isArray(parts) || pages.length < 2) return [...pages];
+  const ranks = new Map<string, number>();
+  for (const part of parts) {
+    for (const range of part.ranges ?? []) {
+      for (const link of range.links ?? []) {
+        if (link.kind === 'pdf-page' || typeof link.url !== 'string') continue;
+        const key = webSourceKey(link.url) || link.url.split('#', 1)[0]!;
+        if (!ranks.has(key)) ranks.set(key, ranks.size);
+      }
+    }
+  }
+  if (!ranks.size) return [...pages];
+  const uncited = Number.MAX_SAFE_INTEGER;
+  return [...pages].sort(
+    (a, b) =>
+      (ranks.get(webSourceKey(a.url) || a.url.split('#', 1)[0]!) ?? uncited) -
+      (ranks.get(webSourceKey(b.url) || b.url.split('#', 1)[0]!) ?? uncited),
+  );
+}
+
 type SourceLink = CitationPart['ranges'][number]['links'][number];
+
+const citationPunctuation = new Set([
+  '.',
+  '!',
+  '?',
+  '…',
+  ',',
+  ';',
+  ':',
+  '。',
+  '！',
+  '？',
+  '，',
+  '；',
+  '：',
+]);
+const citationClosingMarks = new Set(['"', "'", '’', '”', ')', ']', '}', '）', '】', '」', '』']);
+const citationMarkerRun =
+  /^(?:\[\d{1,3}(?:\s*[,，\-–~]\s*\d{1,3}){0,3}\]|【\d{1,3}(?:\s*[,，\-–~]\s*\d{1,3}){0,3}】)+/;
+
+/* Evidence reads most cleanly after the punctuation that closes its clause:
+   otherwise a compact inline mark leaves a comma, period or closing quote
+   floating after the control. Stay exact for ambiguous abbreviations and
+   decimals, but cross punctuation when it plainly ends the claim's clause.
+   Legacy numeric markers are stripped later, so they must not pin the safe
+   boundary before the punctuation. */
+function citationInsertionOffset(text: string, end: number) {
+  let offset = end;
+  let eastern = false;
+  while (citationPunctuation.has(text[offset] ?? '')) {
+    eastern ||= !['.', '!', '?', ',', ';', ':'].includes(text[offset]);
+    offset += 1;
+  }
+  if (offset === end) return end;
+  while (citationClosingMarks.has(text[offset] ?? '')) offset += 1;
+  const insertion = offset;
+  const marker = citationMarkerRun.exec(text.slice(offset));
+  if (marker) offset += marker[0].length;
+  const boundary = text[offset] === undefined || /\s/.test(text[offset]);
+  return eastern || boundary ? insertion : end;
+}
 
 function insertCitations(
   node: Paragraph,
@@ -72,23 +222,26 @@ function insertCitations(
       text.slice(range.start, range.end) !== range.quote
     )
       continue;
+    const insertionOffset = citationInsertionOffset(text, range.end);
     const child = node.children.find((item) => {
       const from = item.position?.start.offset;
       const to = item.position?.end.offset;
-      return from !== undefined && to !== undefined && range.end > from && range.end <= to;
+      return (
+        from !== undefined && to !== undefined && insertionOffset > from && insertionOffset <= to
+      );
     });
     if (!child) continue;
     // Never split a link, code span or formatted node. Text can be split only
     // when its raw Markdown offsets match the displayed characters.
     if (
-      child.position?.end.offset !== range.end &&
+      child.position?.end.offset !== insertionOffset &&
       (child.type !== 'text' ||
         text.slice(child.position?.start.offset, child.position?.end.offset) !== child.value)
     )
       continue;
-    const links = insertions.get(range.end) ?? new Map();
+    const links = insertions.get(insertionOffset) ?? new Map();
     for (const link of range.links) links.set(link.kind === 'pdf-page' ? link.id : link.url, link);
-    insertions.set(range.end, links);
+    insertions.set(insertionOffset, links);
   }
   if (!insertions.size) return;
 
@@ -131,6 +284,7 @@ function insertCitations(
               target: '_blank',
               rel: ['noopener', 'noreferrer'],
               ariaLabel: title === source.host ? source.host : `${title} · ${source.host}`,
+              ...(source.snippet ? { citationSnippet: source.snippet } : {}),
             },
           },
         });
@@ -142,6 +296,97 @@ function insertCitations(
     return result;
   });
 }
+
+function bareAutolinkKey(node: PhrasingContent) {
+  if (node.type !== 'link') return '';
+  const visible = node.children.length === 1 ? node.children[0] : undefined;
+  if (visible?.type !== 'text' || !compactBareUrlLabel(visible.value, node.url)) return '';
+  return webSourceKey(node.url);
+}
+
+function redundantSourceLine(children: readonly PhrasingContent[], sourceUrls: ReadonlySet<string>) {
+  let linkCount = 0;
+  let key = '';
+  let beforeLink = '';
+  let afterLink = '';
+  let linked = false;
+  for (const node of children) {
+    if (node.type === 'link') {
+      const candidate = bareAutolinkKey(node);
+      if (!candidate) return false;
+      linkCount += 1;
+      key = candidate;
+      linked = true;
+      continue;
+    }
+    if (node.type !== 'text') return false;
+    if (linked) afterLink += node.value;
+    else beforeLink += node.value;
+  }
+  return (
+    linkCount === 1 &&
+    /[—–-]\s*$/.test(beforeLink.trimEnd()) &&
+    !afterLink.trim() &&
+    sourceUrls.has(key)
+  );
+}
+
+function redundantSourceParagraph(
+  node: Paragraph,
+  sourceUrls: ReadonlySet<string>,
+  minimumLines = 2,
+) {
+  const lines: PhrasingContent[][] = [[]];
+  for (const child of node.children) {
+    if (child.type === 'break') lines.push([]);
+    else lines.at(-1)!.push(child);
+  }
+  const meaningful = lines.filter((line) => line.some((node) => node.type !== 'text' || node.value.trim()));
+  return (
+    meaningful.length >= minimumLines &&
+    meaningful.every((line) => redundantSourceLine(line, sourceUrls))
+  );
+}
+
+function redundantSourceBlock(node: RootContent, sourceUrls: ReadonlySet<string>) {
+  if (node.type === 'paragraph') return redundantSourceParagraph(node, sourceUrls);
+  if (node.type !== 'list' || node.children.length < 2) return false;
+  return node.children.every((item) => {
+    const paragraph = item.children.length === 1 ? item.children[0] : undefined;
+    return (
+      paragraph?.type === 'paragraph' &&
+      redundantSourceParagraph(paragraph, sourceUrls, 1)
+    );
+  });
+}
+
+function sourceListLabel(node: RootContent | undefined) {
+  if (node?.type !== 'paragraph') return false;
+  const text = node.children.map((child) => (child.type === 'text' ? child.value : '')).join('');
+  return /^(?:sources?|references?|来源|参考文献|参考资料)\s*[:：]?$/i.test(text.trim());
+}
+
+/* Some models answer citation instructions by appending a hand-written
+   bibliography even after `cite_sources` has already attached the same pages
+   to the transcript. Keep the verified inline/source browser and remove only
+   a trailing list whose every bare URL is already one of those retrieved
+   pages; a single link, prose bibliography, unknown URL or richer formatting
+   stays untouched. */
+export const remarkRedundantSourceList: Plugin<[ReadonlySet<string>], Root> =
+  (inputUrls) => (tree) => {
+    if (!inputUrls.size) return;
+    const sourceUrls = new Set(
+      [...inputUrls].flatMap((url) => {
+        const key = webSourceKey(url);
+        return key ? [key] : [];
+      }),
+    );
+    if (!sourceUrls.size) return;
+    const last = tree.children.at(-1);
+    if (!last || !redundantSourceBlock(last, sourceUrls)) return;
+    const label = sourceListLabel(tree.children.at(-2)) ? 1 : 0;
+    tree.children.splice(tree.children.length - 1 - label, 1 + label);
+  };
 
 /** Render only server-confirmed claims at their exact safe inline boundary.
  * Unknown or unsafe placements leave the separate Sources list unchanged. */

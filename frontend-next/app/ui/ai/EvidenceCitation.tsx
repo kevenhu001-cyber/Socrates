@@ -3,16 +3,17 @@ import { useMediaQuery } from '@mantine/hooks';
 import { useState, type ComponentPropsWithoutRef } from 'react';
 import { faviconUrlOf } from '@socrates/core/toolCardModel';
 import { useLanguage } from '../../lib/language';
+import { ArrowUpRightIcon } from '../icons';
 import styles from './citation.module.css';
 
-type CitationProps = ComponentPropsWithoutRef<'a'> & { href: string };
+type CitationProps = ComponentPropsWithoutRef<'a'> & { href: string; description?: string };
 
 export function CitationMark({ href, className }: Readonly<{ href: string; className?: string }>) {
   const [broken, setBroken] = useState(false);
   const url = faviconUrlOf(href);
   const { hostname } = new URL(href);
   return (
-    <span className={className ?? styles.mark} aria-hidden>
+    <span className={className ?? styles.mark} data-citation-mark aria-hidden>
       {url && !broken ? (
         <img src={url} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
       ) : (
@@ -28,7 +29,14 @@ export function CitationMark({ href, className }: Readonly<{ href: string; class
 // shadcn Inline Citation composition: Hover Card on fine pointers, the same
 // source preview opened explicitly on touch. Source URLs are verified by the
 // caller; this component never fetches page contents or parses answer citations.
-export function EvidenceCitation({ href, children, className, title, ...anchor }: CitationProps) {
+export function EvidenceCitation({
+  href,
+  children,
+  className,
+  title,
+  description,
+  ...anchor
+}: CitationProps) {
   const t = useLanguage();
   const touch = useMediaQuery('(hover: none), (pointer: coarse)');
   const domain = new URL(href).hostname.replace(/^www\./, '');
@@ -36,13 +44,15 @@ export function EvidenceCitation({ href, children, className, title, ...anchor }
     <>
       <div className={styles.sourceHeading}>
         <CitationMark key={href} href={href} />
-        <div>
-          <div className={styles.domain}>{domain}</div>
+        <div className={styles.headingCopy}>
           <div className={styles.label}>{title || children}</div>
+          <div className={styles.domain}>{domain}</div>
         </div>
       </div>
+      {description && <p className={styles.snippet}>{description}</p>}
       <a className={styles.open} href={href} target="_blank" rel="noopener noreferrer">
-        {t({ en: 'Open source', zh: '打开来源' })}
+        <span>{t({ en: 'Open source', zh: '打开来源' })}</span>
+        <ArrowUpRightIcon size={14} />
       </a>
     </>
   );
@@ -55,7 +65,7 @@ export function EvidenceCitation({ href, children, className, title, ...anchor }
   const chip = (
     <>
       <CitationMark key={href} href={href} />
-      {children}
+      <span data-citation-label>{children}</span>
     </>
   );
   return touch ? (

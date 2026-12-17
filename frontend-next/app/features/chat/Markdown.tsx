@@ -20,7 +20,14 @@ import { Skeleton } from '../../ui/Skeleton';
 import { useDisplayPrefs } from '../../lib/display';
 import { CodeBlockHeader, HighlightedCode } from '../../ui/ai/CodeBlock';
 import styles from './chat.module.css';
-import { remarkVerifiedCitations, type CitationPart } from './citations';
+import {
+  compactBareUrlLabel,
+  remarkRedundantSourceList,
+  remarkVerifiedCitations,
+  webSourceKey,
+  type CitationPart,
+} from './citations';
+import { isSearchTool } from './messages';
 import { mathText } from '../../lib/mathText';
 import { MATH_HINT, loadedKatex, preloadKatexPlugins } from '../../lib/mathHint';
 import { EvidenceCitation } from '../../ui/ai/EvidenceCitation';
@@ -146,8 +153,9 @@ function CitationAnchor({
   href,
   children,
   node,
+  citationSnippet,
   ...rest
-}: ComponentPropsWithoutRef<'a'> & ExtraProps) {
+}: ComponentPropsWithoutRef<'a'> & ExtraProps & { citationSnippet?: unknown }) {
   // Only remarkVerifiedCitations writes this normalized evidence tuple.
   const pdf = node?.properties.pdfCitation as [string, number, string] | undefined;
   if (pdf) {
@@ -172,13 +180,21 @@ function CitationAnchor({
   const citation = Boolean(className?.split(/\s+/).includes(styles.citationLink));
   if (!citation && isFileReference(href))
     return <TranscriptFileLink href={href}>{children}</TranscriptFileLink>;
+  const snippet = typeof citationSnippet === 'string' ? citationSnippet : '';
   if (citation && href)
     return (
-      <EvidenceCitation href={href} className={className} {...rest}>
+      <EvidenceCitation href={href} className={className} description={snippet} {...rest}>
         {children}
       </EvidenceCitation>
     );
   const external = typeof href === 'string' && /^https?:\/\//i.test(href);
+  const childText =
+    typeof children === 'string'
+      ? children
+      : Array.isArray(children) && children.every((child) => typeof child === 'string')
+        ? children.join('')
+        : '';
+  const bareUrl = external ? compactBareUrlLabel(childText, href) : '';
   return (
     <a
       className={className}
@@ -186,7 +202,7 @@ function CitationAnchor({
       {...rest}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
-      {children}
+      {bareUrl || children}
     </a>
   );
 }
@@ -251,6 +267,30 @@ const componentsByLanguage = {
   openui: { SyntaxHighlighter: SurfaceSyntax },
 };
 
+function retrievedSourceKeyText(content: unknown): string {
+  if (!Array.isArray(content)) return '';
+  const keys = new Set<string>();
+  for (const part of content) {
+    if (!part || typeof part !== 'object') continue;
+    const entry = part as { type?: unknown; toolName?: unknown; result?: unknown };
+    if (entry.type !== 'tool-call' || !isSearchTool(entry.toolName)) continue;
+    const result = entry.result;
+    const items = Array.isArray(result)
+      ? result
+      : result && typeof result === 'object' && Array.isArray((result as { results?: unknown }).results)
+        ? ((result as { results: unknown[] }).results)
+        : [];
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      const url = (item as { url?: unknown }).url;
+      if (typeof url !== 'string') continue;
+      const key = webSourceKey(url);
+      if (key) keys.add(key);
+    }
+  }
+  return [...keys].sort().join('\n');
+}
+
 export default function Markdown({
   preprocess,
 }: Readonly<{ preprocess?: (text: string) => string }>) {
@@ -268,6 +308,13 @@ export default function Markdown({
     const parts = state.message.metadata.custom?.citationParts as CitationPart[] | undefined;
     return parts?.find((candidate) => candidate.text === text);
   });
+  const retrievedKeyText = useAuiState((state) =>
+    state.message.role === 'assistant' ? retrievedSourceKeyText(state.message.content) : '',
+  );
+  const retrievedSourceKeys = useMemo(
+    () => new Set(retrievedKeyText ? retrievedKeyText.split('\n') : []),
+    [retrievedKeyText],
+  );
   const partText = useAuiState((state) => (state.part.type === 'text' ? state.part.text : ''));
   const wantsMath = showMath && MATH_HINT.test(partText);
   const { plugins: katex, pending } = useKatexPlugins(wantsMath);
@@ -284,22 +331,27 @@ export default function Markdown({
     NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']>
   >(() => {
     const syntax = mathReady ? mathRemarkPlugins : plainRemarkPlugins;
-    const base = streaming ? [...syntax, deferIncompleteFigures] : syntax;
-    if (!part) return base;
-    const normalized = prepare(part.text);
-    const ranges =
-      normalized === part.text
-        ? part.ranges
-        : part.ranges.flatMap((range) => {
-            if (part.text.slice(range.start, range.end) !== range.quote) return [];
-            const quote = prepare(range.quote);
-            const start = normalized.indexOf(quote);
-            return quote && start >= 0 && start === normalized.lastIndexOf(quote)
-              ? [{ ...range, quote, start, end: start + quote.length }]
-              : [];
-          });
-    return [...base, [remarkVerifiedCitations, ranges, styles.citationLink]];
-  }, [part, mathReady, streaming, prepare]);
+    let plugins: NonNullable<Parameters<typeof MarkdownTextPrimitive>[0]['remarkPlugins']> =
+      streaming ? [...syntax, deferIncompleteFigures] : [...syntax];
+    if (part) {
+      const normalized = prepare(part.text);
+      const ranges =
+        normalized === part.text
+          ? part.ranges
+          : part.ranges.flatMap((range) => {
+              if (part.text.slice(range.start, range.end) !== range.quote) return [];
+              const quote = prepare(range.quote);
+              const start = normalized.indexOf(quote);
+              return quote && start >= 0 && start === normalized.lastIndexOf(quote)
+                ? [{ ...range, quote, start, end: start + quote.length }]
+                : [];
+            });
+      plugins = [...plugins, [remarkVerifiedCitations, ranges, styles.citationLink]];
+    }
+    if (retrievedSourceKeys.size)
+      plugins = [...plugins, [remarkRedundantSourceList, retrievedSourceKeys]];
+    return plugins;
+  }, [part, mathReady, streaming, prepare, retrievedSourceKeys]);
   if (pending && !streaming) return <Skeleton data-typesetting className={styles.proseSkeleton} />;
   return (
     <MarkdownTextPrimitive

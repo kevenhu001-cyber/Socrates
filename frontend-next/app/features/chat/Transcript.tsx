@@ -23,8 +23,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Anchor, Group, Menu, Stack, Text, VisuallyHidden } from '@mantine/core';
-import { Input } from '@openai/apps-sdk-ui/components/Input';
+import { Anchor, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import { ActionHint } from '../../ui/ActionHint';
@@ -49,6 +48,7 @@ import {
   ReadAloudIcon,
   ReloadIcon,
   ShareIcon,
+  ShareNetworkIcon,
   StopReadingIcon,
   TerminalIcon,
   ThumbsDownIcon,
@@ -65,6 +65,7 @@ import {
   clipText,
   formatDurationMs,
   sourceCardsOf,
+  sumDurations,
   toolTargetOf,
   type SourceCardView,
 } from '@socrates/core/toolCardModel';
@@ -77,7 +78,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
 import { toolMark } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
-import { stripCitationMarkers } from './citations';
+import { prioritizeCitedSources, stripCitationMarkers, webSourceKey } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
 import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
@@ -92,6 +93,13 @@ import {
   type TurnObservationPart,
 } from './messages';
 import { activityRuns, webActivityKind, webRun } from './activityRuns';
+import {
+  quietActivityClusters,
+  quietActivityDetailItems,
+  quietThoughtKey,
+  quietToolKey,
+  type QuietActivityCluster,
+} from './quietActivity';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
@@ -197,6 +205,11 @@ const InlineActivityContext = createContext<{
   waitingFor?: string;
 }>({ runs: new Map() });
 
+/* Quiet work (reasoning plus web evidence lookup) is one living process while
+   it runs and one compact audit trail once the answer arrives. Artifact tools
+   never enter this index: their output must remain at its own prose boundary. */
+const QuietActivityContext = createContext<Map<string, QuietActivityCluster> | null>(null);
+
 /* Connector results and model-written tool summaries often carry Markdown
    (headings, bullets, links or math) inside one plain string. Console output
    stays preformatted; only clear prose markup takes the rich path. */
@@ -232,6 +245,7 @@ function ActivityRow({
   target,
   status,
   detail,
+  quiet = false,
 }: Readonly<{
   id?: string;
   state?: ActivityState;
@@ -240,6 +254,7 @@ function ActivityRow({
   target?: string;
   status?: string;
   detail?: ReactNode;
+  quiet?: boolean;
 }>) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -264,7 +279,12 @@ function ActivityRow({
     </>
   );
   return (
-    <Trace className={activityStyles.entry} data-status={state} data-activity-id={id}>
+    <Trace
+      className={activityStyles.entry}
+      data-status={state}
+      data-activity-id={id}
+      data-quiet-cluster={quiet || undefined}
+    >
       {detail ? (
         <TraceCollapsible
           open={open}
@@ -291,11 +311,23 @@ function ActivityRow({
   );
 }
 
-function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPart['data']>>) {
+function reasoningState(data: TurnObservationPart['data']): ActivityState {
+  return data.phase === 'failed'
+    ? 'error'
+    : data.phase === 'stopped' || data.phase === 'running'
+      ? data.phase
+      : 'done';
+}
+
+type ReasoningActivityProps = Pick<
+  DataMessagePartProps<TurnObservationPart['data']>,
+  'id' | 'data'
+>;
+
+function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
   const t = useLanguage();
-  const { phase, durationMs, summary, kind } = data;
-  const state =
-    phase === 'failed' ? 'error' : phase === 'stopped' || phase === 'running' ? phase : 'done';
+  const { durationMs, summary, kind } = data;
+  const state = reasoningState(data);
   let label: string;
   if (kind === 'synthesis') {
     label =
@@ -335,6 +367,14 @@ function Reasoning({ id, data }: Readonly<DataMessagePartProps<TurnObservationPa
       }
     />
   );
+}
+
+function Reasoning(props: Readonly<ReasoningActivityProps>) {
+  const clusters = useContext(QuietActivityContext);
+  const key = typeof props.id === 'string' ? quietThoughtKey(props.id) : '';
+  const cluster = key ? clusters?.get(key) : undefined;
+  if (cluster) return <QuietActivityClusterEntry cluster={cluster} ownerKey={key} />;
+  return <ReasoningRow {...props} />;
 }
 
 const toolNames = {
@@ -407,7 +447,7 @@ function visualizationOf(input: Record<string, unknown> | undefined) {
 type LinkedSource = SourceCardView & { url: string };
 
 function sourcePageKey(url: string) {
-  return url.split('#', 1)[0]!;
+  return webSourceKey(url) || url.split('#', 1)[0]!;
 }
 
 function uniquePages(sources: SourceCardView[]): LinkedSource[] {
@@ -515,40 +555,10 @@ function SourceList({ sources }: Readonly<{ sources: LinkedSource[] }>) {
 }
 
 function SourceBrowser({ pages }: Readonly<{ pages: LinkedSource[] }>) {
-  const t = useLanguage();
-  const [query, setQuery] = useState('');
-  const filter = pages.length > 5 ? query.trim().toLowerCase() : '';
-  const results = filter
-    ? pages.filter(({ title, host }) => `${title} ${host}`.toLowerCase().includes(filter))
-    : pages;
-  const label = t({ en: 'Filter by title or site', zh: '按标题或网站筛选' });
   return (
-    <>
-      {pages.length > 5 && (
-        <Input
-          type="search"
-          variant="soft"
-          size="lg"
-          autoComplete="off"
-          aria-label={label}
-          placeholder={label}
-          startAdornment={<SearchIcon size={16} />}
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-      )}
-      {filter && (
-        <Text role="status" size="sm" c="dimmed">
-          {results.length
-            ? t({
-                en: `${results.length} of ${pages.length}`,
-                zh: `匹配 ${results.length} 个，共 ${pages.length} 个`,
-              })
-            : t({ en: 'No matching sources', zh: '没有匹配的来源' })}
-        </Text>
-      )}
-      <SourceList sources={results} />
-    </>
+    <div className={styles.sourceScroll}>
+      <SourceList sources={pages} />
+    </div>
   );
 }
 
@@ -559,21 +569,33 @@ function ResponseSources({ pages }: Readonly<{ pages: LinkedSource[] }>) {
     if (!sites.has(page.host)) sites.set(page.host, page);
     if (sites.size === 3) break;
   }
+  const count =
+    pages.length === 1
+      ? t({ en: '1 source', zh: '1 个来源' })
+      : t({ en: `${pages.length} sources`, zh: `${pages.length} 个来源` });
   return (
-    <div className={activityStyles.sources}>
-      <ActivityRow
-        title={t({ en: 'Search sources', zh: '检索来源' })}
-        icon={
-          <span className={activityStyles.sites}>
+    <Popover
+      position="top-end"
+      width={320}
+      offset={8}
+      floatingStrategy="fixed"
+      middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
+    >
+      <Popover.Target>
+        <button type="button" className={styles.responseSourcesTrigger} aria-label={count}>
+          <span className={activityStyles.sites} aria-hidden>
             {[...sites.values()].map((site) => (
               <SiteMark source={site} key={site.host} />
             ))}
           </span>
-        }
-        status={String(pages.length)}
-        detail={<SourceBrowser pages={pages} />}
-      />
-    </div>
+          <span>{t({ en: 'Sources', zh: '来源' })}</span>
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown className={styles.sourcesPopover} aria-label={count}>
+        <div className={styles.sourcesPopoverTitle}>{count}</div>
+        <SourceBrowser pages={pages} />
+      </Popover.Dropdown>
+    </Popover>
   );
 }
 
@@ -840,9 +862,13 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const steps = useContext(ToolTraceContext);
   const { id, status } = useAuiState((state) => state.message);
   const { runs, promotedSourceKeys, waitingFor } = useContext(InlineActivityContext);
+  const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
 
   const run = webRun(runs, toolCallId, 'search');
   if (!run.length) return null;
+  if (cluster) {
+    return <QuietActivityClusterEntry cluster={cluster} ownerKey={quietToolKey(toolCallId)} />;
+  }
   const searches = run
     .map((part) => {
       const timing = steps.get(stepKey(id, part.toolCallId));
@@ -920,8 +946,12 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   const { runs, promotedSourceKeys, waitingFor } = useContext(InlineActivityContext);
+  const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
   const run = webRun(runs, toolCallId, 'read');
   if (!run.length) return null;
+  if (cluster) {
+    return <QuietActivityClusterEntry cluster={cluster} ownerKey={quietToolKey(toolCallId)} />;
+  }
 
   const pages = new Map<string, LinkedSource>();
   const visibleStates: ActivityState[] = [];
@@ -980,6 +1010,148 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
       title={title}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
       detail={visibleSources.length > 0 && <SourceList sources={visibleSources} />}
+    />
+  );
+}
+
+function QuietActivityClusterEntry({
+  cluster,
+  ownerKey,
+}: Readonly<{ cluster: QuietActivityCluster; ownerKey: string }>) {
+  if (ownerKey !== cluster.firstKey) return null;
+  return <QuietActivityClusterView cluster={cluster} />;
+}
+
+/* The collapsed row names the current act while work is live. Once the answer
+   owns the reading surface, the same row becomes a durable time-and-evidence
+   audit instead of a row of implementation fragments. */
+function QuietActivityClusterView({ cluster }: Readonly<{ cluster: QuietActivityCluster }>) {
+  const t = useLanguage();
+  const steps = useContext(ToolTraceContext);
+  const { id, status } = useAuiState((state) => state.message);
+  const { runs } = useContext(InlineActivityContext);
+  const metrics = cluster.items.map((item) => {
+    if (item.kind === 'thought' && item.part.type === 'data') {
+      const data = item.part.data as TurnObservationPart['data'];
+      return { item, state: reasoningState(data), durationMs: data.durationMs };
+    }
+    if (item.part.type !== 'tool-call') {
+      return { item, state: 'unreturned' as ActivityState, durationMs: undefined };
+    }
+    const kind = item.kind === 'read' ? 'read' : 'search';
+    const run = webRun(runs, item.part.toolCallId, kind);
+    const entries = run.map((part) => {
+      const timing = steps.get(stepKey(id, part.toolCallId));
+      return {
+        timing,
+        state: toolState(part.result, part.isError, timing, status),
+      };
+    });
+    const visible = entries.filter(({ state }) => visibleWebState(state));
+    const pending = visible.some(({ state }) => state === 'running');
+    const stopped = visible.length > 0 && visible.every(({ state }) => state === 'stopped');
+    return {
+      item,
+      state: visible.length
+        ? pending
+          ? ('running' as ActivityState)
+          : stopped
+            ? ('stopped' as ActivityState)
+            : ('done' as ActivityState)
+        : null,
+      durationMs: searchDuration(entries.map(({ timing }) => timing)),
+    };
+  });
+  const visibleMetrics = metrics.filter((metric) => metric.state !== null);
+  if (!visibleMetrics.length) return null;
+  const running = visibleMetrics.find(({ state }) => state === 'running');
+  const state: ActivityState = running
+    ? 'running'
+    : visibleMetrics.some(({ state }) => state === 'error')
+      ? 'error'
+      : visibleMetrics.every(({ state }) => state === 'stopped')
+        ? 'stopped'
+        : 'done';
+  const totalMs = sumDurations(metrics.map(({ durationMs }) => durationMs)) ?? undefined;
+  const elapsed = elapsedLabel(totalMs, t);
+  const detailItems = quietActivityDetailItems(cluster.items);
+  const kinds = new Set(metrics.map(({ item }) => item.kind));
+  const onlyKind = kinds.size === 1 ? metrics[0]?.item.kind : undefined;
+  let title: string;
+  if (state === 'running') {
+    if (running?.item.kind === 'search') {
+      title = t({ en: 'Searching the web', zh: '正在搜索网页' });
+    } else if (running?.item.kind === 'read') {
+      title = t({ en: 'Reading pages', zh: '正在阅读网页' });
+    } else if (
+      running?.item.part.type === 'data' &&
+      (running.item.part.data as TurnObservationPart['data']).kind === 'synthesis'
+    ) {
+      title = t({ en: 'Preparing the response', zh: '正在整理回复' });
+    } else {
+      title = t({ en: 'Thinking', zh: '正在思考' });
+    }
+  } else if (state === 'error') {
+    title = t({ en: 'Work interrupted', zh: '工作中断' });
+  } else if (state === 'stopped') {
+    title = t({ en: 'Work stopped', zh: '工作已停止' });
+  } else if (elapsed) {
+    title = t({ en: `Worked for ${elapsed}`, zh: `工作了 ${elapsed}` });
+  } else {
+    title = t({ en: 'Work details', zh: '工作过程' });
+  }
+  return (
+    <ActivityRow
+      quiet
+      id={`activity:quiet:${cluster.firstKey}`}
+      state={state}
+      title={title}
+      icon={
+        onlyKind === 'thought' ? (
+          <BulbIcon
+            size={16}
+            className={state === 'running' ? styles.toolGlyphRunning : undefined}
+            aria-hidden
+          />
+        ) : onlyKind === 'search' || onlyKind === 'read' ? (
+          <ToolSummaryIcon
+            isError={false}
+            running={state === 'running'}
+            Glyph={onlyKind === 'search' ? SearchIcon : GlobeIcon}
+          />
+        ) : (
+          <SearchIcon
+            size={16}
+            className={state === 'running' ? styles.toolGlyphRunning : undefined}
+            aria-hidden
+          />
+        )
+      }
+      status={state === 'done' || state === 'running' ? undefined : toolCaption(state, t)}
+      detail={
+        <div className={activityStyles.clusterSteps}>
+          <QuietActivityContext.Provider value={null}>
+            {detailItems.map((item) => {
+              if (item.kind === 'thought' && item.part.type === 'data') {
+                const partId = typeof item.part.id === 'string' ? item.part.id : item.key;
+                return (
+                  <Reasoning
+                    key={item.key}
+                    id={partId}
+                    data={item.part.data as TurnObservationPart['data']}
+                  />
+                );
+              }
+              if (item.part.type !== 'tool-call') return null;
+              return item.kind === 'read' ? (
+                <ReadActivity key={item.key} toolCallId={item.part.toolCallId} />
+              ) : (
+                <SearchActivity key={item.key} toolCallId={item.part.toolCallId} />
+              );
+            })}
+          </QuietActivityContext.Provider>
+        </div>
+      }
     />
   );
 }
@@ -1664,10 +1836,12 @@ function MessageActions({
   text,
   variant,
   switchVariant,
+  responsePages = [],
 }: Readonly<{
   text: string;
   variant?: VariantInfo;
   switchVariant: (parentKey: string, direction: 1 | -1) => void;
+  responsePages?: LinkedSource[];
 }>) {
   const t = useLanguage();
   const showShare = useContext(ShareConversationContext);
@@ -1800,15 +1974,6 @@ function MessageActions({
             {branchLabel}
           </Menu.Item>
         )}
-        {assistant && showShare && (
-          <Menu.Item
-            className={styles.menuTurnShare}
-            leftSection={<ShareIcon size={16} />}
-            onClick={showShare}
-          >
-            {share}
-          </Menu.Item>
-        )}
         {actions?.remove && (
           <>
             {(hasRevisionActions || actions.branch) && <Menu.Divider />}
@@ -1905,7 +2070,7 @@ function MessageActions({
       )}
       {assistant && showShare && (
         <TurnActionButton className={styles.inlineTurnShare} aria-label={share} onClick={showShare}>
-          <ShareIcon size={16} data-no-autosize />
+          <ShareNetworkIcon size={16} data-no-autosize />
         </TurnActionButton>
       )}
       {!assistant && (
@@ -1920,6 +2085,7 @@ function MessageActions({
         </ActionBarPrimitive.Edit>
       )}
       {assistant && moreMenu}
+      {assistant && responsePages.length > 0 && <ResponseSources pages={responsePages} />}
       {!touch && (assistant || !hasMenu) && timeLabel && (
         <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>
           {timeLabel}
@@ -2118,41 +2284,51 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
   return `${new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(value)} ${time}`;
 }
 
-// Keep each operation at its original message boundary throughout streaming,
-// completion and replay. Only the details of an individual step are collapsible.
-function AssistantParts() {
-  const { content, status, id: message } = useAuiState((state) => state.message);
-  const running = status?.type === 'running';
+function useOrderedResponsePages() {
+  const { content, status, id, metadata } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
+  return useMemo(() => {
+    const hasAnswer =
+      status?.type !== 'running' && content.some((part) => part.type === 'text' && part.text.trim());
+    if (!hasAnswer) return [];
+    const pages = uniquePages(
+      content.flatMap((part) => {
+        if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) return [];
+        const timing = steps.get(stepKey(id, part.toolCallId));
+        return toolState(part.result, part.isError, timing, status) === 'done'
+          ? searchSources(part.result)
+          : [];
+      }),
+    );
+    return prioritizeCitedSources(pages, metadata?.custom);
+  }, [content, id, metadata?.custom, status, steps]);
+}
+
+// Keep each operation at its original message boundary throughout streaming,
+// completion and replay. Completed reasoning/web-evidence bursts fold into one
+// quiet audit; artifact tools and prose boundaries stay exactly where they happened.
+function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[] }>) {
+  const { content, status } = useAuiState((state) => state.message);
+  const running = status?.type === 'running';
   const partsRoot = useRef<HTMLDivElement>(null);
   const runs = useMemo(() => activityRuns(content), [content]);
+  const quiet = useMemo(() => quietActivityClusters(content, runs), [content, runs]);
   const tail = content.at(-1);
   const waitingFor = running && tail?.type === 'tool-call' ? tail.toolCallId : undefined;
   const hasAnswer = !running && content.some((part) => part.type === 'text' && part.text.trim());
   const outlineCandidate =
     hasAnswer && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
-  // Link each source once at the end, keeping the queries in their own steps.
-  const pages = hasAnswer
-    ? uniquePages(
-        content.flatMap((part) => {
-          if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) return [];
-          const timing = steps.get(stepKey(message, part.toolCallId));
-          return toolState(part.result, part.isError, timing, status) === 'done'
-            ? searchSources(part.result)
-            : [];
-        }),
-      )
-    : [];
-  const promotedSourceKeys = pages.length
-    ? new Set(pages.map((source) => sourcePageKey(source.url)))
+  const promotedSourceKeys = orderedPages.length
+    ? new Set(orderedPages.map((source) => sourcePageKey(source.url)))
     : undefined;
   return (
     <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor }}>
-      {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-      <div ref={partsRoot} className={activityStyles.parts}>
-        <MessagePrimitive.Parts components={parts} />
-      </div>
-      {pages.length > 0 && <ResponseSources pages={pages} />}
+      <QuietActivityContext.Provider value={running ? null : quiet.byKey}>
+        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
+        <div ref={partsRoot} className={activityStyles.parts}>
+          <MessagePrimitive.Parts components={parts} />
+        </div>
+      </QuietActivityContext.Provider>
     </InlineActivityContext.Provider>
   );
 }
@@ -2195,6 +2371,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     const value = state.message.metadata?.custom?.html;
     return typeof value === 'string' && value ? value : null;
   });
+  const responsePages = useOrderedResponsePages();
   return (
     <TurnFilesProvider id={id}>
       <MessagePrimitive.Root
@@ -2226,7 +2403,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             className={role === 'user' ? styles.userMessage : styles.assistantMessage}
           >
             {role === 'assistant' ? (
-              <AssistantParts key={id} />
+              <AssistantParts key={id} orderedPages={responsePages} />
             ) : (
               <MessagePrimitive.Parts components={parts} />
             )}
@@ -2278,7 +2455,12 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
         {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
         {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
         {!readOnly && (
-          <MessageActions text={text} variant={variant} switchVariant={onSwitchVariant} />
+          <MessageActions
+            text={text}
+            variant={variant}
+            switchVariant={onSwitchVariant}
+            responsePages={responsePages}
+          />
         )}
       </MessagePrimitive.Root>
     </TurnFilesProvider>

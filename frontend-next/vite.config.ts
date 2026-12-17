@@ -19,6 +19,26 @@ const localApiStub = () =>
     forceAuthBypass: process.env.FORCE_LOCAL_AUTH_BYPASS === '1',
   });
 
+/* Browser heuristics may otherwise cache the dev HTML document on localhost.
+   When a port is reused after a production preview, that stale shell can keep
+   importing assets the dev server no longer owns. Documents stay immutable in
+   production through the edge config; dev must always revalidate. */
+function noStoreDevDocuments(): Plugin {
+  return {
+    name: 'socrates-no-store-dev-documents',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (
+          (req.method === 'GET' || req.method === 'HEAD') &&
+          req.headers.accept?.includes('text/html')
+        )
+          res.setHeader('Cache-Control', 'no-store');
+        next();
+      });
+    },
+  };
+}
+
 /* maplibre ships one stylesheet for every control it supports. This app only
    instantiates zoom controls, so drop the icon-heavy rules for controls that
    can never appear instead of shipping their embedded SVG sprites. */
@@ -125,6 +145,7 @@ function treeShakeSdkIcons(): Plugin {
 export default defineConfig({
   plugins: [
     localApiStub(),
+    noStoreDevDocuments(),
     tailwindcss(),
     reactRouter(),
     trimMaplibreCss(),

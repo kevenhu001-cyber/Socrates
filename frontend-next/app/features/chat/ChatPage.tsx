@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -96,10 +97,10 @@ import {
   CameraIcon,
   CheckIcon,
   ChevronDownIcon,
+  CodeIcon,
   DiagramIcon,
   ExamsIcon,
   FileTextIcon,
-  GlobeIcon,
   ImageIcon,
   IncognitoIcon,
   LearningIcon,
@@ -113,7 +114,6 @@ import {
   PencilIcon,
   PhotosIcon,
   PluginsIcon,
-  PreviewIcon,
   PlusIcon,
   ProjectsIcon,
   ReloadIcon,
@@ -994,6 +994,21 @@ function ConversationDraft({
     if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { key: storageKey, text, timer: setTimeout(flush, 300) };
   });
+  /* A send detaches the text before the route remounts, so the debounced empty
+     text change is not reliable evidence. Clear the draft at the send event;
+     queued messages can still be recalled into a fresh draft explicitly. */
+  useAuiEvent('composer.send', ({ messageId }) => {
+    if (messageId || !persistent) return;
+    if (pending.current) {
+      clearTimeout(pending.current.timer);
+      pending.current = null;
+    }
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* empty-catch: intentional — draft storage is best-effort */
+    }
+  });
   useEffect(() => {
     if (persistent) {
       try {
@@ -1297,29 +1312,63 @@ function ConversationComposer({
   };
   const [multiline, setMultiline] = useState(false);
   const mirrorRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  const measuredInputWidth = useRef<number | undefined>(undefined);
+  const autosizeFrame = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
     const rootEl = root.current;
     const mirror = mirrorRef.current;
-    if (mobile || !rootEl || !mirror) return undefined;
+    if (!rootEl || !mirror) return undefined;
+    /* Measure the actual grid controls rather than duplicating their CSS
+       widths. The composer morphs when the draft would wrap in the single-row
+       input track; reading that track after the morph would oscillate. */
+    const controlElements = () =>
+      [...rootEl.children].filter((child): child is HTMLElement => {
+        if (!(child instanceof HTMLElement)) return false;
+        const area = getComputedStyle(child).gridArea;
+        return (
+          area === 'add' ||
+          area === 'options' ||
+          area === 'send' ||
+          (inlineApp && area === 'context')
+        );
+      });
     const measure = () => {
-      const controls = [
-        styles.addControl,
-        styles.composerOptions,
-        styles.sendControl,
-        ...(inlineApp ? [styles.composerContext] : []),
-      ]
-        .map((cls) => rootEl.getElementsByClassName(cls)[0]?.clientWidth ?? 0)
+      const rootStyle = getComputedStyle(rootEl);
+      const horizontalPadding =
+        parseFloat(rootStyle.paddingLeft) + parseFloat(rootStyle.paddingRight);
+      const gap = parseFloat(rootStyle.columnGap) || 0;
+      const controls = controlElements()
+        .map((element) => element.clientWidth)
         .reduce((total, width) => total + width, 0);
-      /* Leave room for padding, grid gaps and rounding slack. */
-      mirror.style.width = `${Math.max(64, rootEl.clientWidth - controls - (inlineApp ? 38 : 33))}px`;
+      const columns = inlineApp ? 5 : 4;
+      const singleRowInputWidth =
+        rootEl.clientWidth - horizontalPadding - controls - gap * (columns - 1) - 1;
+      mirror.style.width = `${Math.max(64, singleRowInputWidth)}px`;
       /* A trailing zero-width space keeps a final newline visible to the wrap. */
       mirror.textContent = draft + '​';
       setMultiline(mirror.scrollHeight > 30);
+      /* react-textarea-autosize listens for window resizing, not grid-track
+         resizing. Its first measurement can happen while the input track is
+         still collapsed, which makes even an empty composer balloon to maxRows.
+         Reissue that signal only when the track width actually changes. */
+      const inputWidth = rootEl.querySelector('textarea')?.clientWidth ?? 0;
+      if (inputWidth && inputWidth !== measuredInputWidth.current) {
+        measuredInputWidth.current = inputWidth;
+        if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
+        autosizeFrame.current = requestAnimationFrame(() => {
+          autosizeFrame.current = undefined;
+          window.dispatchEvent(new Event('resize'));
+        });
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(rootEl);
-    return () => observer.disconnect();
+    for (const element of controlElements()) observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
+    };
   }, [draft, mobile, inlineApp, selectedConnectors, attachmentCount, canQueueFollowUp]);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const [editing, setEditing] = useState(false);
@@ -1366,7 +1415,7 @@ function ConversationComposer({
       : examReply && !examReply.state && textOf(examReply).trim()
         ? makeExamContext('reply', textOf(examReply))
         : undefined;
-  const contextCount = Number(chipMounted) + Number(Boolean(directive)) + selectedConnectors.length;
+  const contextCount = Number(chipMounted) + selectedConnectors.length;
   let composerPlaceholder = placeholder;
   if (!incognito) {
     if (conversation.running)
@@ -1378,6 +1427,29 @@ function ConversationComposer({
       });
     else if (followUp) composerPlaceholder = inputLabel;
   }
+  const directiveLabel = t(starter?.label ?? { en: 'Mode', zh: '模式' });
+  const DirectiveIcon = starter?.Icon;
+  const directivePrefix = useRef<HTMLButtonElement | null>(null);
+  const [directiveIndent, setDirectiveIndent] = useState(0);
+  /* The mode token is metadata rendered as if it were inline text. Measure
+     its real width so the textarea's first-line indent wraps exactly like the
+     reference composition instead of reserving a permanent left column. */
+  useLayoutEffect(() => {
+    const node = directivePrefix.current;
+    if (!directive || !node) {
+      setDirectiveIndent(0);
+      return undefined;
+    }
+    const measure = () => {
+      setDirectiveIndent(Math.ceil(node.getBoundingClientRect().width + 8));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    void document.fonts?.ready.then(measure);
+    return () => observer.disconnect();
+  }, [directive]);
+
   return (
     <div className={styles.composeArea}>
       {slash.menu}
@@ -1410,11 +1482,12 @@ function ConversationComposer({
           data-slot="input-group"
           ref={root}
           data-inline-app={inlineApp || undefined}
-          data-stacked={(!mobile && ((!inlineApp && contextCount > 0) || multiline)) || undefined}
-          data-has-context={contextCount > 0 || undefined}
+          data-stacked={((!inlineApp && contextCount > 0) || multiline || Boolean(directive)) || undefined}
+          data-has-context={(contextCount > 0 || Boolean(directive)) || undefined}
           data-many-contexts={contextCount > 1 || undefined}
           data-editing={(mobile && editing) || undefined}
           data-draft={draft.length > 0 || undefined}
+          style={{ '--directive-indent': `${directiveIndent}px` } as CSSProperties}
           onSubmit={(event) => {
             if (rejectedAttachments) event.preventDefault();
           }}
@@ -1439,7 +1512,6 @@ function ConversationComposer({
               userId={userId}
               examContext={examContext}
               incognito={incognito}
-              showIncognito={!followUp}
               onOpenConnectors={connectorsDisclosure.open}
               onOpenTemplates={templatesDisclosure.open}
               onOpenCanvas={onOpenCanvas}
@@ -1447,11 +1519,31 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.input}>
+            {directive && (
+              <button
+                type="button"
+                ref={directivePrefix}
+                className={styles.directiveInline}
+                data-preset={starter?.id}
+                aria-label={
+                  starter?.id === 'research'
+                    ? t({ en: 'Clear deep research mode', zh: '清除深度调研模式' })
+                    : t({ en: 'Clear mode', zh: '清除模式' })
+                }
+                onClick={() => {
+                  setDirective(null);
+                  root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                }}
+              >
+                {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
+                <span>{directiveLabel}</span>
+              </button>
+            )}
             <ComposerPrimitive.Input
               {...slash.inputProps}
               data-slot="input-group-control"
               minRows={1}
-              maxRows={8}
+              maxRows={draft ? 8 : 1}
               placeholder={composerPlaceholder}
               aria-label={inputLabel}
               submitMode={mobile ? 'ctrlEnter' : 'enter'}
@@ -1508,23 +1600,6 @@ function ConversationComposer({
               >
                 <LearningModeChip value={learningMode} onChange={setLearningMode} />
               </span>
-            )}
-            {directive && (
-              <Button
-                size="compact-sm"
-                variant="light"
-                radius="xl"
-                className={`${styles.composerChip} ${styles.contextChip}`}
-                rightSection={<XmarkIcon size={12} aria-hidden />}
-                aria-label={
-                  presetForDirective(directive)?.id === 'research'
-                    ? t({ en: 'Clear deep research mode', zh: '清除深度调研模式' })
-                    : t({ en: 'Clear mode', zh: '清除模式' })
-                }
-                onClick={() => setDirective(null)}
-              >
-                {t(presetForDirective(directive)?.label ?? { en: 'Mode', zh: '模式' })}
-              </Button>
             )}
             {selectedConnectors.map((connector) => (
               <Button
@@ -1760,22 +1835,8 @@ const MODE_PRESETS = [
     id: 'research',
     Icon: ResearchIcon,
     label: { en: 'Deep research', zh: '深度调研' },
-    sub: { en: 'AI clarifies only what matters, then starts', zh: '由 AI 确认关键细节并自动启动' },
+    hint: { en: 'Detailed report', zh: '详细报告' },
     instruction: RESEARCH_MODE,
-  },
-  {
-    example: {
-      en: 'Find this week’s science discoveries and link the original sources',
-      zh: '查找本周值得关注的科学发现，附上原始来源',
-    },
-    id: 'web',
-    Icon: GlobeIcon,
-    label: { en: 'Web search', zh: '网页搜索' },
-    sub: { en: 'Find current information', zh: '查找实时新闻和信息' },
-    instruction: {
-      en: '[web_search]\nSearch the web for current information and cite the sources you used. If search is unavailable, say so.',
-      zh: '[web_search]\n请搜索网页获取最新信息，附上实际使用的来源。如果无法搜索，请说明。',
-    },
   },
   {
     example: {
@@ -1785,7 +1846,7 @@ const MODE_PRESETS = [
     id: 'write',
     Icon: PencilIcon,
     label: { en: 'Write', zh: '写作' },
-    sub: { en: 'Edit, rewrite and export a draft', zh: '编辑、局部改写和导出文稿' },
+    hint: { en: 'Draft and edit', zh: '起草改写' },
     instruction: writingInstruction,
   },
   {
@@ -1796,7 +1857,7 @@ const MODE_PRESETS = [
     id: 'explore',
     Icon: DiagramIcon,
     label: { en: 'Explore', zh: '探索' },
-    sub: { en: 'Survey broadly before going deep', zh: '先全面梳理再深入' },
+    hint: { en: 'Broad view', zh: '广泛梳理' },
     instruction: {
       en: 'Explore this topic broadly first: map the main schools, key terms and open questions, then go deep on the most important thread and note what remains uncertain.',
       zh: '先广度探索这个主题：梳理主要流派、关键概念与未决问题，再深入最重要的线索，并指出仍不确定的部分。',
@@ -1810,7 +1871,7 @@ const MODE_PRESETS = [
     id: 'analyze',
     Icon: ListIcon,
     label: { en: 'Analyze', zh: '分析' },
-    sub: { en: 'Step-by-step reasoning', zh: '分步骤推理' },
+    hint: { en: 'Step by step', zh: '逐步推理' },
     instruction: {
       en: 'Analyze this step by step: state the givens, break the problem into parts, work through each part explicitly, then give the conclusion and how you would check it.',
       zh: '分步骤分析：先列已知条件，把问题拆解，逐项明确推理，最后给出结论与验证方法。',
@@ -1824,7 +1885,7 @@ const MODE_PRESETS = [
     id: 'study',
     Icon: NotebookIcon,
     label: { en: 'Study outline', zh: '学习提纲' },
-    sub: { en: 'A structured study outline', zh: '结构化学习提纲' },
+    hint: { en: 'Structured plan', zh: '结构化学习' },
     instruction: {
       en: 'Turn this into a study outline: prerequisites first, concepts in dependency order, with the key formulas/definitions and one practice question per section.',
       zh: '整理成学习提纲：前置知识优先，概念按依赖顺序排列，列出关键公式/定义，每节配一道练习题。',
@@ -1838,7 +1899,7 @@ const MODE_PRESETS = [
     id: 'image',
     Icon: ImageIcon,
     label: { en: 'Create image', zh: '生成图像' },
-    sub: { en: 'Describe an image to generate', zh: '描述要生成的图像' },
+    hint: { en: 'Visualize ideas', zh: '可视化内容' },
     instruction: {
       en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, use the image generation tool or connected app available in this environment; preserve the subject, style, composition, language, and constraints the user asked for. After submission, poll the matching task-result action until it is done, for at most 8 result checks; if it is still running after those checks, report that generation timed out and invite the user to retry. Never claim success or invent an image URL — when a completed result includes image URLs, show each generated image with Markdown image syntax, then briefly acknowledge. If no image tool is available, say so in one plain sentence and suggest connecting an image app from Plugins.',
       zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，使用当前环境可用的图像生成工具或已连接应用，保留用户要求的主题、风格、构图、语言与约束。提交后轮询对应的任务结果，最多检查 8 次；仍在运行则告知超时并建议重试。绝不要声称成功或编造图片链接——完成后用 Markdown 图片语法逐个展示生成的图片，再简要确认。如果没有可用的图像工具，用一句话说明，并建议在插件页连接图像应用。',
@@ -1850,9 +1911,9 @@ const MODE_PRESETS = [
       zh: '创建一个简洁的摄影作品集首页',
     },
     id: 'site',
-    Icon: PreviewIcon,
+    Icon: CodeIcon,
     label: { en: 'Create site', zh: '创建站点' },
-    sub: { en: 'Describe a page to build', zh: '描述要搭建的页面' },
+    hint: { en: 'Build a page', zh: '生成页面' },
     instruction: {
       en: "You are in site creation mode. The user describes a page or small site they want to build. Build the request as ONE complete, self-contained HTML document: inline <style> in <head>, no JavaScript, no remote scripts, fonts, images, forms, or credentials. Keep it clean, responsive, and readable in both light and dark browser defaults (declare an explicit color scheme). Match the user's language for all copy. When the brief is clear enough to build, call create_site with a short title and the full HTML source. Save it privately unless the user asks to share or publish. Ask a focused question if the brief is missing an essential detail. Never claim success without a tool result. If a URL is returned, share it as a Markdown link. Otherwise tell the user the site was created. If the call fails, explain that creation failed.",
       zh: '你处于站点创建模式。用户会描述想搭建的页面或小型网站。把需求构建为一个完整自包含的 HTML 文档：<style> 内联在 <head> 中，不使用 JavaScript、远程脚本、字体、图片、表单或凭据；保持简洁、响应式，并在明暗浏览器默认下都可读（声明 color-scheme）。文案使用用户的语言。需求足够明确时，调用 create_site 并给出简短标题和完整 HTML 源码；除非用户要求分享或发布，否则私密保存。若缺少关键信息，提出一个聚焦的问题。没有工具结果绝不声称成功；返回 URL 时以 Markdown 链接分享，否则告知站点已创建。调用失败时说明创建失败。',
@@ -1879,7 +1940,6 @@ function AttachmentMenu({
   userId,
   examContext,
   incognito,
-  showIncognito,
   onOpenTemplates,
   onOpenConnectors,
   onOpenCanvas,
@@ -1889,7 +1949,6 @@ function AttachmentMenu({
   userId?: string;
   examContext?: ExamContext;
   incognito: boolean;
-  showIncognito: boolean;
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
@@ -1897,15 +1956,11 @@ function AttachmentMenu({
 }>) {
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
-  const setIncognito = useIncognito((state) => state.setIncognito);
   const t = useLanguage();
   const [open, { open: show, close }] = useDisclosure(false);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useMotionSuppressed();
   const aui = useAui();
-  const newChat = !useMatch('/chat/:chatId');
-  const tutor = useChatOptions((state) => state.mode === 'tutor');
-  const setMode = useChatOptions((state) => state.setMode);
   const emptyThread = useAuiState((state) => state.thread.isEmpty);
   const research = presetForDirective(directive)?.id === 'research';
   const openBelow = !mobile && emptyThread;
@@ -1952,6 +2007,16 @@ function AttachmentMenu({
   );
   const uploadShortcut =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
+  const menuText = (label: string, hint?: string) => (
+    <span className={styles.menuText}>
+      <span className={styles.menuRowTitle}>{label}</span>
+      {hint && (
+        <span className={styles.menuRowHint} aria-hidden>
+          {hint}
+        </span>
+      )}
+    </span>
+  );
   /* Use Mantine's actual radio role. Clicking the active mode again clears it. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
@@ -1964,7 +2029,6 @@ function AttachmentMenu({
         value={item.id}
         checked={active}
         closeMenuOnClick
-        title={mobile ? undefined : t(item.sub)}
         onClick={() => {
           setDirective(active ? null : instruction);
           if (!mobile)
@@ -1978,12 +2042,20 @@ function AttachmentMenu({
       >
         <span className={styles.menuRow}>
           <item.Icon size={20} />
-          <span className={styles.menuRowTitle}>{t(item.label)}</span>
-          <span className={styles.menuRowSub}>{t(item.sub)}</span>
+          {menuText(t(item.label), 'hint' in item ? t(item.hint) : undefined)}
         </span>
       </Menu.RadioItem>
     );
   };
+  const libraryItem = (
+    <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
+      {menuText(
+        t({ en: 'Add from library', zh: '从资料空间添加' }),
+        t({ en: 'Search files', zh: '搜索文件' }),
+      )}
+    </Menu.Item>
+  );
+
   return (
     <>
       <input
@@ -2042,7 +2114,8 @@ function AttachmentMenu({
             padding: mobile ? { top: 52, bottom: 12 } : 12,
             apply: ({ availableHeight, elements }) => {
               const field = toolsTrigger.current?.closest('[data-composer-root]');
-              if (field) elements.floating.style.width = field.getBoundingClientRect().width + 'px';
+              if (mobile && field)
+                elements.floating.style.width = field.getBoundingClientRect().width + 'px';
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2050,7 +2123,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 320}
+        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 280}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2084,23 +2157,8 @@ function AttachmentMenu({
           </SdkButton>
         </Menu.Target>
         <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
-          {incognito && (
-            <Menu.Label>
-              {t({
-                en: 'Attachments, projects and deep research are off in incognito',
-                zh: '隐秘聊天中不可用附件、项目和深度调研',
-              })}
-            </Menu.Label>
-          )}
           {mobile ? (
-            <div className={styles.captureRow}>
-              <Menu.Item
-                leftSection={<CameraIcon size={20} />}
-                disabled={incognito}
-                onClick={() => camera.current?.click()}
-              >
-                {t({ en: 'Camera', zh: '相机' })}
-              </Menu.Item>
+            <>
               <Menu.Item
                 leftSection={<PhotosIcon size={20} />}
                 disabled={incognito}
@@ -2115,7 +2173,7 @@ function AttachmentMenu({
               >
                 {t({ en: 'Files', zh: '文件' })}
               </Menu.Item>
-            </div>
+            </>
           ) : (
             <Menu.Item
               leftSection={<PaperclipIcon size={20} />}
@@ -2124,42 +2182,24 @@ function AttachmentMenu({
             >
               <span className={styles.menuRow}>
                 <span className={styles.menuRowTitle}>
-                  {t({ en: 'Add photos and files', zh: '添加照片和文件' })}
-                </span>
-                <span className={styles.menuRowSub}>
-                  {t({ en: 'Upload from your computer', zh: '从计算机上传' })}
+                  {t({ en: 'Add files', zh: '添加文件' })}
                 </span>
                 <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
               </span>
             </Menu.Item>
           )}
-          <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
-            <span className={styles.menuRow}>
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Add from library', zh: '从资料空间添加' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {t({ en: 'Browse saved files', zh: '查找已保存的文件' })}
-              </span>
-            </span>
-          </Menu.Item>
+          {libraryItem}
           {preset('image')}
-          {preset('web')}
-          {preset('write')}
           <Menu.Item
             component={Link}
             to="/projects"
             leftSection={<ProjectsIcon size={20} />}
             disabled={incognito}
           >
-            <span className={styles.menuRow}>
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Chat in a project', zh: '在项目中聊天' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {t({ en: 'Keep related chats together', zh: '把相关对话放在一起' })}
-              </span>
-            </span>
+            {menuText(
+              t({ en: 'Work in a project', zh: '在项目中工作' }),
+              t({ en: 'Organize chats', zh: '整理对话' }),
+            )}
           </Menu.Item>
           <Menu.CheckboxItem
             checked={research}
@@ -2177,66 +2217,28 @@ function AttachmentMenu({
           >
             <span className={styles.menuRow}>
               <ResearchIcon size={20} className={styles.menuAccentGlyph} />
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Deep research', zh: '深度调研' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {t({
-                  en: 'AI clarifies only what matters, then starts',
-                  zh: '由 AI 确认关键细节并自动启动',
-                })}
-              </span>
+              {menuText(
+                t({ en: 'Deep research', zh: '深度调研' }),
+                t({ en: 'Detailed report', zh: '详细报告' }),
+              )}
             </span>
           </Menu.CheckboxItem>
           {mobile && (
-            <Menu.Item leftSection={<MoreAppsIcon size={16} />} onClick={onWorkspace}>
-              {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
+            <Menu.Item
+              leftSection={<CameraIcon size={20} />}
+              disabled={incognito}
+              onClick={() => camera.current?.click()}
+            >
+              {t({ en: 'Camera', zh: '相机' })}
             </Menu.Item>
           )}
-          {mobile && (
-            <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-              <span className={styles.menuRow}>
-                <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
-                <span className={styles.menuRowSub}>
-                  {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
-                </span>
-              </span>
-            </Menu.Item>
-          )}
-          {mobile && showIncognito && (
-            <Menu.CheckboxItem
-              checked={incognito}
-              closeMenuOnClick
-              onChange={(checked) => setIncognito(checked)}
-            >
-              <span className={styles.menuRow}>
-                <IncognitoIcon size={20} />
-                <span className={styles.menuRowTitle}>
-                  {t({ en: 'Incognito chat', zh: '隐秘聊天' })}
-                </span>
-                <span className={styles.menuRowSub}>
-                  {t({ en: 'Not saved on this device or account', zh: '不保存到本机或账户' })}
-                </span>
-              </span>
-            </Menu.CheckboxItem>
-          )}
-          {newChat && (
-            <Menu.CheckboxItem
-              checked={tutor}
-              closeMenuOnClick
-              onChange={(checked) => setMode(checked ? 'tutor' : 'chat')}
-            >
-              <span className={styles.menuRow}>
-                <LearningIcon size={20} />
-                <span className={styles.menuRowTitle}>
-                  {t({ en: 'Tutor mode', zh: '辅导模式' })}
-                </span>
-                <span className={styles.menuRowSub}>
-                  {t({ en: 'Learn step by step', zh: '逐步引导学习' })}
-                </span>
-              </span>
-            </Menu.CheckboxItem>
-          )}
+          {preset('site')}
+          <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+            {menuText(t({ en: 'Canvas', zh: '画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
+          </Menu.Item>
+          {preset('write')}
+          {preset('analyze')}
+          {preset('explore')}
           {preset('study')}
           <Menu.Item
             component={Link}
@@ -2244,51 +2246,31 @@ function AttachmentMenu({
             state={examContext ? { examContext } : undefined}
             leftSection={<ExamsIcon size={20} />}
           >
-            <span className={styles.menuRow}>
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Practice exam', zh: '练习考试' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {examContext?.source === 'draft'
-                  ? t({ en: 'Start from your draft', zh: '用当前草稿出题' })
-                  : examContext?.source === 'reply'
-                    ? t({ en: 'Practice from the latest reply', zh: '围绕刚才的回答出题' })
-                    : t({ en: 'Generate a scored exam', zh: '生成可评分的试卷' })}
-              </span>
-            </span>
+            {menuText(
+              t({ en: 'Practice exam', zh: '练习考试' }),
+              examContext?.source === 'draft'
+                ? t({ en: 'From draft', zh: '用草稿出题' })
+                : examContext?.source === 'reply'
+                  ? t({ en: 'Latest reply', zh: '围绕回答' })
+                  : t({ en: 'Scored quiz', zh: '评分练习' }),
+            )}
           </Menu.Item>
-          {preset('analyze')}
-          {preset('explore')}
-          {preset('site')}
-          {!mobile && (
-            <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-              <span className={styles.menuRow}>
-                <span className={styles.menuRowTitle}>{t({ en: 'Canvas', zh: '画布' })}</span>
-                <span className={styles.menuRowSub}>
-                  {t({ en: 'Draft alongside your chat', zh: '在对话旁编辑草稿' })}
-                </span>
-              </span>
+          {mobile && (
+            <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
+              {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
             </Menu.Item>
           )}
           <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-            <span className={styles.menuRow}>
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Connected apps', zh: '已连接的应用' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {t({ en: 'Use apps from your account', zh: '使用账户中的应用' })}
-              </span>
-            </span>
+            {menuText(
+              t({ en: 'Connected apps', zh: '已连接的应用' }),
+              t({ en: 'Context', zh: '上下文' }),
+            )}
           </Menu.Item>
           <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-            <span className={styles.menuRow}>
-              <span className={styles.menuRowTitle}>
-                {t({ en: 'Prompt templates', zh: '提示词模板' })}
-              </span>
-              <span className={styles.menuRowSub}>
-                {t({ en: 'Reusable instructions', zh: '可复用的提示词' })}
-              </span>
-            </span>
+            {menuText(
+              t({ en: 'Prompt templates', zh: '提示词模板' }),
+              t({ en: 'Reusable', zh: '可复用' }),
+            )}
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>

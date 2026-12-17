@@ -1,4 +1,5 @@
 import net from 'node:net';
+import { getDomain } from 'tldts';
 import { ApiError, BadRequest } from '../lib/errors.js';
 import { createPinnedAgent, resolveAndPin } from '../lib/publicHttp.js';
 import { declaredIconUrls, safeSvgIcon } from './faviconMarkup.js';
@@ -216,7 +217,7 @@ export async function readFavicon(
   throw notFound();
 }
 
-async function discoverFavicon(target: URL, deps: FaviconDeps): Promise<Favicon> {
+async function discoverSiteFavicon(target: URL, deps: FaviconDeps): Promise<Favicon> {
   const budget = AbortSignal.timeout(DISCOVERY_TIMEOUT_MS);
   const addresses = new Map<string, ReturnType<typeof resolveAndPin>>();
   const resolve = deps.resolve ?? resolveAndPin;
@@ -275,6 +276,34 @@ async function discoverFavicon(target: URL, deps: FaviconDeps): Promise<Favicon>
     if (found) return found;
   }
   throw transient ?? (budget.aborted ? unavailable() : notFound());
+}
+
+/* Documentation and region subdomains often serve pages without publishing an
+   icon on that exact host, while the registrable site carries the brand mark
+   (dev.mysql.com is a real example). Use the registrable origin only as a
+   fallback after the host's own conventional and declared candidates fail;
+   private suffixes such as github.io remain site-scoped so one tenant never
+   borrows the platform icon. */
+function registrableFallbackTarget(target: URL): URL | null {
+  const domain = getDomain(target.hostname, { allowPrivateDomains: true });
+  if (!domain || domain === target.hostname) return null;
+  return new URL('/favicon.ico', `${target.protocol}//${domain}`);
+}
+
+async function discoverFavicon(target: URL, deps: FaviconDeps): Promise<Favicon> {
+  try {
+    return await discoverSiteFavicon(target, deps);
+  } catch (error) {
+    const fallback = registrableFallbackTarget(target);
+    const retryable =
+      error instanceof ApiError && (error.status === 404 || error.status === 502);
+    if (!fallback || !retryable) throw error;
+    try {
+      return await discoverSiteFavicon(fallback, deps);
+    } catch {
+      throw error;
+    }
+  }
 }
 
 const iconCache = createRemoteCache<Favicon>(

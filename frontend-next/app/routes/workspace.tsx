@@ -43,7 +43,7 @@ import {
 } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
-import { ProfileAvatar, useChatOptions } from '../features/chat/models';
+import { normalizeRetiredDirective, ProfileAvatar, useChatOptions } from '../features/chat/models';
 import {
   conversationQuery,
   insertRow,
@@ -285,7 +285,7 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="min(79vw, 352px)"
+      size="min(87vw, 352px)"
       styles={{ content: { backgroundColor: 'var(--sc-phone-drawer-base)' } }}
       keepMounted
       closeOnEscape={false}
@@ -512,7 +512,11 @@ export default function Workspace() {
   const signIn = `/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`;
 
   useEffect(() => {
-    void useChatOptions.persist.rehydrate();
+    void useChatOptions.persist.rehydrate().then(() => {
+      const state = useChatOptions.getState();
+      const directive = normalizeRetiredDirective(state.directive);
+      if (directive !== state.directive) state.setDirective(directive);
+    });
   }, []);
   useAccountColorScheme(accountTheme, setColorScheme);
   useEffect(close, [location.key, mobile, close]);
@@ -1702,7 +1706,7 @@ function RecentConversations({
         <p className={styles.sectionLabel}>
           {mobile || byProject ? label : t({ en: 'Recent', zh: '最近' })}
         </p>
-        {user && (
+        {user && !mobile && (
           <Group gap={mobile ? 0 : 2}>
             {!mobile && (
               <ActionHint label={filterLabel}>

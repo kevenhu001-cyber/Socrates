@@ -176,19 +176,28 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 
 - Tool activity stays borderless and muted: one disclosure row with a 16/18px
   role icon, title, optional target and status; running rows use the single busy
-  treatment, failures only tint the trailing status. The message-level Outline
-  is a block-level navigation row above the answer, never inline with tool rows.
-  Expanded details sit flush in the reading column; source rows show the page
-  title first and the host separately with a favicon or monogram.
-- Every standalone figure — chart, diagram, simulation, illustration or fenced
-  visualization — shares one quiet frame: `--sc-panel` fill, `--sc-line`
-  hairline, `--sc-radius-figure` (20px) radius and `--sc-figure-gutter` padding.
-  The title uses `--sc-fs-base` + `--sc-weight-bold`; the caption uses
-  `--sc-fs-md` + `--sc-dimmed` below a hairline. A widget panel that groups
-  a chart with controls uses the same frame; a figure already inside a widget
-  drops its own frame instead of nesting cards. Plain interactive results still
-  draw on the transcript canvas; apart from the figure frame, only a bounded
-  exercise, a code sheet or a selected state carries its own fill.
+  treatment, failures only tint the trailing status. Adjacent reasoning and web
+  evidence steps fold into one compact `Work details` audit once the answer
+  settles; artifact-producing tools remain at their own prose boundary. The
+  message-level Outline is a block-level navigation row above the answer, never
+  inline with tool rows. Expanded details sit flush in the reading column;
+  their source rows show the page title first and the host separately with a
+  favicon or monogram. Answer-level evidence is a compact count-labelled `Sources`
+  popover in the settled action row, with a bounded internal scroll rather than
+  a second page-length bibliography.
+- Standalone charts, simulations, illustrations and fenced HTML/SVG/plot
+  documents share one quiet frame: `--sc-panel` fill without a visible
+  hairline, `--sc-radius-figure` (20px) radius and `--sc-figure-gutter`
+  padding. The title uses `--sc-fs-md` + `--sc-weight-medium` in `--sc-dimmed`; the
+  caption uses `--sc-fs-md` + `--sc-dimmed` below a hairline. Mermaid
+  and other flow diagrams are reading content rather than chrome: they draw
+  directly on the transcript canvas with tonal data-color nodes and preserve
+  legible geometry through horizontal overflow instead of shrinking into a
+  card. A widget panel that groups a chart with controls uses the quiet frame;
+  a figure already inside a widget drops its own frame instead of nesting
+  cards. Plain interactive results still draw on the transcript canvas; apart
+  from the figure frame, only a bounded exercise, a code sheet or a selected
+  state carries its own fill.
 - Panel titles share the figure title rung. A panel head places live badges
   opposite the title; when there is no title or description, badges start at the
   reading edge instead of floating right. Reset controls are quiet text actions;
@@ -216,9 +225,9 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 | Weights | regular 400 default/body, medium 500 labels/controls, bold 600 titles and headings, strong 700 display values only |
 | Icons | 16 single-line actions/tool rows, 18 header controls, 20 two-line/rail rows and source favicons, 24 empty-state glyphs |
 | Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 28` · `pill`; inputs and search use `control`; only the composer uses `composer` |
-| Spacing | rem `--sc-space-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
+| Spacing | rem `--sc-sp-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
 | Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
-| Figures | one `FigureCard` quiet frame; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |
+| Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |
 | Exceptions | Fixed artwork/media roles (library covers, presenter stage, media viewer, document paper, mark tile, slide thumbnail shadow), engine-native ECharts easing, connector-mark squircle geometry, the 2px inline text-highlight radius, the studio checklist 22px display step between `xl` and `2xl`, and functional startup/reduced-motion timings are documented, not theme drift |
 
 The design guard enforces literal colors, radii, font sizes, font weights, motion

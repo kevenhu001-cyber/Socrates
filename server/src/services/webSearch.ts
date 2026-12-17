@@ -8,7 +8,7 @@ import { searchTinyfish, type TinyfishSearchResult } from './searchEngines/tinyf
 export { WebSearchUnavailableError } from './searchEngines/tinyfish.js';
 
 export const WEB_SEARCH_CITATION_GUIDANCE =
-  'Write factual claims in natural prose, then call cite_sources with exact quotes and the Source IDs returned by the tools. Do not invent source IDs or write numerical reference markers. The UI renders inline citations and a Sources list. If a result has no Source ID, use a Markdown link to its URL.';
+  'Write factual claims in natural prose, then call cite_sources with exact quotes and the Source IDs returned by the tools. Do not invent source IDs or write numerical reference markers. The UI renders inline citations and a Sources list; do not append a separate bibliography, source list, or repeated raw URLs for results that have Source IDs. If a result has no Source ID, use a Markdown link to its URL.';
 
 export const WEB_SEARCH_TOOL = {
   type: 'function',

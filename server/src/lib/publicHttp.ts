@@ -58,12 +58,12 @@ export async function resolveAndPin(hostname: string) {
  * honours an undici dispatcher.
  */
 export function createPinnedAgent(addresses: { address: string; family: number }[]) {
-  // undici's connector invokes lookup with all-addresses semantics: the
+  // Undici's connector invokes lookup with all-addresses semantics: the
   // callback must yield an array of { address, family } records (NOT the
   // single-address `net.LookupFunction` form, which makes undici read an
   // undefined address). Every record here was already validated as a
-  // public IP, so returning the full set lets undici round-robin / retry
-  // across them while staying pinned.
+  // public IP. Keep dual-stack happy eyeballs enabled so one unreachable
+  // address family cannot make an otherwise reachable site look down.
   const lookup = (
     _hostname: string,
     _opts: unknown,
@@ -76,5 +76,12 @@ export function createPinnedAgent(addresses: { address: string; family: number }
   };
   // TLS still validates against the request hostname (undici sets the
   // SNI/servername from the URL); only the resolved IP is pinned.
-  return new Agent({ connect: { lookup: lookup as never, rejectUnauthorized: true } });
+  return new Agent({
+    connect: {
+      lookup: lookup as never,
+      rejectUnauthorized: true,
+      autoSelectFamily: true,
+      autoSelectFamilyAttemptTimeout: 750,
+    },
+  });
 }

@@ -44,7 +44,8 @@ entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
 desktop header groups model, reasoning and speed under one trigger, with Chat/Tutor in the center
-for new chats. On phones the attachment menu includes the mode switch for new chats.
+for new chats. On phones the composer exposes the compact reasoning-effort label while the attachment
+menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. The model picker appears when editing. The three-section
 dock opens chat, learning and a menu of directories. Search lives in the navigation drawer.
 The palette, wordmark and visual controls belong to Socrates.
@@ -113,16 +114,22 @@ when coming back from a settings detail page.
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
 Message-level outline is a block-level navigation row, separate from the inline tool activity.
-Tool activity is a borderless muted disclosure row whose result sits flush in the column — source
-links in the same disclosure, code in one soft sheet, and output as plain mono text. In search
-rows, count unique sites when collapsed and list distinct page URLs when expanded.
-Every standalone figure — chart, diagram, simulation, illustration or fenced visualization —
-shares one quiet frame (`--sc-panel`, `--sc-line`, `--sc-radius-figure`, `--sc-figure-gutter`),
-with its title on the base type rung and its caption on the dimmed rung below a hairline. A
-widget panel that groups a chart with controls uses the same frame; a figure already inside a
-widget drops its own frame instead of nesting cards. Plain interactive results still draw on the
-canvas; apart from the figure frame, only a bounded exercise, a code sheet or a selected state
-carries its own fill.
+Tool activity is a borderless muted disclosure row whose result sits flush in the column — code in
+one soft sheet and output as plain mono text, while answer-level source links gather in the unified
+Sources popover. Adjacent reasoning and web-evidence steps fold into one compact
+`Work details` audit after completion; artifact-producing tools remain at their prose
+boundary. Answer-level evidence is a compact count-labelled `Sources` popover in the
+settled action row, bounded to a short internally scrolling list without a filter field.
+While a lookup is still live, its row counts unique sites when collapsed and lists
+distinct page URLs when expanded.
+Standalone charts, simulations, illustrations and fenced HTML/SVG/plot documents share one quiet
+frame (`--sc-panel`, no visible hairline, `--sc-radius-figure`, `--sc-figure-gutter`), with a
+muted medium title and its caption on the dimmed rung below a hairline. Mermaid and other flow
+diagrams read directly on the transcript canvas with tonal data-color nodes; wide diagrams keep
+legible geometry and overflow horizontally rather than shrinking into a card. A widget panel that
+groups a chart with controls uses the quiet frame; a figure already inside a widget drops its own
+frame instead of nesting cards. Plain interactive results still draw on the canvas; apart from the
+figure frame, only a bounded exercise, a code sheet or a selected state carries its own fill.
 Chart axes and gridlines use `--sc-chart-line` / `--sc-chart-grid`; series use the shared data
 palette; tooltips use the menu radius and float shadow; and chart motion follows the 200ms/100ms
 motion tiers (disabled under reduced motion). Sandboxed HTML/plot frames inherit the resolved

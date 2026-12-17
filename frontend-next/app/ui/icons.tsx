@@ -16,6 +16,7 @@ import {
   Settings,
   PlusComposer,
   ArrowUp,
+  ArrowUpLg,
   ChevronDown,
   DotsHorizontal,
   Paperclip,
@@ -73,7 +74,7 @@ import {
   LinkDisabledBold,
   Logout,
   Mail,
-  Mic,
+  MicLgDictate,
   Minus,
   Moon,
   Nodes,
@@ -135,11 +136,12 @@ export const ScheduledIcon = icon(Clock);
 export const GearIcon = icon(Settings);
 export const PlusIcon = icon(PlusComposer);
 export const ArrowUpIcon = icon(ArrowUp);
-export const SendIcon = ArrowUpIcon;
+export const SendIcon = icon(ArrowUpLg);
 export const ChevronDownIcon = icon(ChevronDown);
 export const EllipsisIcon = icon(DotsHorizontal);
 export const PaperclipIcon = icon(Paperclip);
 export const ShareIcon = icon(Share);
+export const ShareNetworkIcon = icon(Nodes);
 export const StopIcon = icon(Stop);
 export const CopyIcon = icon(Copy);
 export const ReloadIcon = icon(ArrowRotateCw);
@@ -198,7 +200,7 @@ export const LanguageIcon = icon(Language);
 export const SignInIcon = icon(EnterLogin);
 export const SignOutIcon = icon(Logout);
 export const MailIcon = icon(Mail);
-export const MicIcon = icon(Mic);
+export const MicIcon = icon(MicLgDictate);
 export const MinusIcon = icon(Minus);
 export const MoonIcon = icon(Moon);
 export const DiagramIcon = icon(Nodes);

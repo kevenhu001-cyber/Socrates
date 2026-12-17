@@ -196,6 +196,13 @@ function ModelChoices({
   );
 }
 
+/* Web lookup is a baseline capability rather than a composer mode. Retire
+   the old forced-search directive when it is read from existing profiles. */
+export function normalizeRetiredDirective(directive: unknown): string | null {
+  if (typeof directive !== 'string') return null;
+  return directive.startsWith('[web_search]\n') ? null : directive;
+}
+
 /* The persist middleware hydrates in an effect, so anything read from it —
    the selected model, the chat/tutor mode — used to flip one paint after
    mount. Reading the same storage key synchronously for the initial state
@@ -231,7 +238,7 @@ function readPersistedChatOptions() {
         ? (state.reasoning as ReasoningLevel)
         : ('auto' as const),
       speed: state.speed === 'fast' ? ('fast' as const) : ('standard' as const),
-      directive: typeof state.directive === 'string' ? state.directive : null,
+      directive: normalizeRetiredDirective(state.directive),
     };
   } catch {
     return fallback;
@@ -377,11 +384,9 @@ type PickerView = 'model' | 'effort';
 function ModelPicker({
   entry,
   mobile = false,
-  compact = false,
 }: {
   entry: 'header' | 'composer' | 'exam';
   mobile?: boolean;
-  compact?: boolean;
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
@@ -490,7 +495,7 @@ function ModelPicker({
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={compact ? 'top-start' : mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'}
+      position={mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'}
       width={264}
       offset={offset}
       floatingStrategy="fixed"
@@ -508,21 +513,12 @@ function ModelPicker({
           <UnstyledButton
             {...triggerProps}
             type="button"
-            className={
-              compact
-                ? styles.compactSettings
-                : mobile
-                  ? styles.mobileSettingsTrigger
-                  : styles.effortButton
-            }
+            className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
             title={`${modelTitle} · ${triggerLabel}`}
           >
-            {compact ? (
-              <MemoryIcon size={21} aria-hidden />
-            ) : mobile ? (
+            {mobile ? (
               <span>
                 <span className={styles.mobileSettingsValue}>{effort}</span>
-                <ChevronDownIcon size={14} aria-hidden />
               </span>
             ) : (
               effort
@@ -643,14 +639,8 @@ export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) 
   return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
 }
 
-export function ComposerModelControls({
-  mobile = false,
-  compact = false,
-}: {
-  mobile?: boolean;
-  compact?: boolean;
-}) {
-  return <ModelPicker entry="composer" mobile={mobile} compact={compact} />;
+export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
+  return <ModelPicker entry="composer" mobile={mobile} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

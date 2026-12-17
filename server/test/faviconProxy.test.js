@@ -225,6 +225,25 @@ test('a site with no declared icon can use a conventional PNG; definitive misses
   assert.equal(seen.length, before);
 });
 
+test('a subdomain icon miss falls back to the registrable site icon', async () => {
+  const parent = `parent-${randomUUID()}.test`;
+  const host = `docs.${parent}`;
+  const seen = [];
+  const deps = {
+    resolve: publicDns,
+    fetchImpl: async (url) => {
+      seen.push(url);
+      if (url === `https://${parent}/favicon.ico`) return new Response(PNG);
+      return new Response(null, { status: 404 });
+    },
+  };
+  const icon = await getFavicon(`https://${host}/reference/page`, deps);
+  assert.equal(icon.type, 'image/png');
+  assert.deepEqual(icon.bytes, PNG);
+  assert.ok(seen.includes(`https://${host}/favicon.ico`));
+  assert.ok(seen.includes(`https://${parent}/favicon.ico`));
+});
+
 test('only inert vector markup is serialized for website SVG icons', async () => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <style>ignored</style><script>ignored</script><title>Safe label</title>

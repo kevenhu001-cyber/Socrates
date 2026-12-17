@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import remarkParse from 'remark-parse';
+import remarkGfm from 'remark-gfm';
+import { unified } from 'unified';
+import type { Paragraph, Root, Text } from 'mdast';
+import {
+  compactBareUrlLabel,
+  prioritizeCitedSources,
+  remarkRedundantSourceList,
+  remarkVerifiedCitations,
+  webSourceKey,
+} from './citations';
+
+
+function citedChildren(text: string, quote: string | string[]) {
+  const quotes = Array.isArray(quote) ? quote : [quote];
+  const ranges = quotes.map((item, index) => {
+    const start = text.indexOf(item);
+    return {
+      start,
+      end: start + item.length,
+      quote: item,
+      links: [
+        {
+          url: `https://nodejs.org/blog/release/${index}`,
+          title: 'Node.js release',
+          host: 'nodejs.org',
+        },
+      ],
+    };
+  });
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkVerifiedCitations, ranges, 'citation-link');
+  const tree = processor.runSync(processor.parse(text), text) as Root;
+  return (tree.children[0] as Paragraph).children;
+}
+
+
+function sourceListChildren(text: string, urls: readonly string[]) {
+  const processor = unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkRedundantSourceList, new Set(urls));
+  const tree = processor.runSync(processor.parse(text), text) as Root;
+  return tree.children;
+}
+
+describe('compactBareUrlLabel', () => {
+  it('keeps a bare source URL readable without its scheme', () => {
+    expect(
+      compactBareUrlLabel('https://sqlite.org/about.html', 'https://sqlite.org/about.html'),
+    ).toBe('sqlite.org/about.html');
+  });
+
+  it('compresses a deep documentation path to its host and final page', () => {
+    expect(
+      compactBareUrlLabel(
+        'https://www.postgresql.org/docs/current/tutorial-arch.html',
+        'https://www.postgresql.org/docs/current/tutorial-arch.html',
+      ),
+    ).toBe('postgresql.org/…/tutorial-arch.html');
+  });
+
+  it('does not rewrite prose links or non-http text', () => {
+    expect(compactBareUrlLabel('SQLite documentation', 'https://sqlite.org/about.html')).toBe('');
+    expect(compactBareUrlLabel('mailto:test@example.com', 'mailto:test@example.com')).toBe('');
+  });
+
+  it('bounds very long final path segments', () => {
+    const href = `https://example.com/docs/${'x'.repeat(120)}`;
+    const label = compactBareUrlLabel(href, href);
+    expect(label.length).toBeLessThanOrEqual(56);
+    expect(label).toContain('example.com');
+  });
+});
+
+describe('remarkVerifiedCitations placement', () => {
+  it('places evidence after terminal sentence punctuation', () => {
+    const text = 'The latest stable Node.js release was published December 9, 2026.';
+    const children = citedChildren(text, 'December 9, 2026');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link']);
+    expect((children[0] as Text).value).toBe(text);
+  });
+
+  it('crosses a closing quotation mark after terminal punctuation', () => {
+    const text = 'She wrote “Published in 2026.”';
+    const children = citedChildren(text, 'Published in 2026');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link']);
+    expect((children[0] as Text).value).toBe(text);
+  });
+
+  it('crosses CJK punctuation without requiring Latin whitespace', () => {
+    const text = '它于2026年发布。下一句话开始。';
+    const children = citedChildren(text, '2026年发布');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link', 'text']);
+    expect((children[0] as Text).value).toBe('它于2026年发布。');
+    expect((children[2] as Text).value).toBe('下一句话开始。');
+  });
+
+
+
+  it('does not let a stripped legacy marker pin evidence before punctuation', () => {
+    const text = 'The docs say "a single disk file."[1] It is portable.';
+    const children = citedChildren(text, 'a single disk file');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link', 'text']);
+    expect((children[0] as Text).value).toBe('The docs say "a single disk file."');
+    expect((children[2] as Text).value).toBe(' It is portable.');
+  });
+
+  it('places evidence after a clause comma instead of letting the comma float', () => {
+    const text = 'It is "serverless, zero-configuration, transactional SQL".';
+    const children = citedChildren(text, 'zero-configuration');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link', 'text']);
+    expect((children[0] as Text).value).toBe('It is "serverless, zero-configuration,');
+    expect((children[2] as Text).value).toBe(' transactional SQL".');
+  });
+
+  it('does not cross an ASCII dot inside a version number', () => {
+    const text = 'Version v26.15 is documented.';
+    const children = citedChildren(text, 'v26');
+    expect(children.map((child) => child.type)).toEqual(['text', 'link', 'text']);
+    expect((children[0] as Text).value).toBe('Version v26');
+    expect((children[2] as Text).value).toBe('.15 is documented.');
+  });
+});
+
+describe('prioritizeCitedSources', () => {
+  it('moves cited pages first without disturbing uncited retrieval order', () => {
+    const pages = [
+      { url: 'https://a.example/1' },
+      { url: 'https://b.example/2' },
+      { url: 'https://c.example/3' },
+      { url: 'https://d.example/4' },
+    ];
+    const ordered = prioritizeCitedSources(pages, {
+      citationParts: [
+        {
+          text: 'answer',
+          ranges: [
+            {
+              start: 0,
+              end: 6,
+              quote: 'answer',
+              links: [{ url: 'https://c.example/3#section', title: 'C', host: 'c.example' }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(ordered.map((page) => page.url)).toEqual([
+      'https://c.example/3',
+      'https://a.example/1',
+      'https://b.example/2',
+      'https://d.example/4',
+    ]);
+  });
+
+  it('matches cited pages across fragments and leading www aliases', () => {
+    const ordered = prioritizeCitedSources(
+      [{ url: 'https://example.com/other' }, { url: 'https://www.postgresql.org/docs/current/page.html' }],
+      {
+        citationParts: [
+          {
+            text: 'answer',
+            ranges: [
+              {
+                start: 0,
+                end: 6,
+                quote: 'answer',
+                links: [
+                  {
+                    url: 'https://postgresql.org/docs/current/page.html#intro',
+                    title: 'PostgreSQL',
+                    host: 'postgresql.org',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    );
+    expect(ordered[0]?.url).toBe('https://www.postgresql.org/docs/current/page.html');
+  });
+
+  it('leaves the order unchanged without usable citation metadata', () => {
+    const pages = [{ url: 'https://a.example/1' }, { url: 'https://b.example/2' }];
+    expect(prioritizeCitedSources(pages, undefined)).toEqual(pages);
+    expect(prioritizeCitedSources(pages, { citationParts: 'invalid' })).toEqual(pages);
+  });
+});
+
+
+describe('remarkRedundantSourceList', () => {
+  const pages = [
+    'https://sqlite.org/about.html',
+    'https://sqlite.org/howitworks.html',
+    'https://www.postgresql.org/docs/current/tutorial-arch.html',
+  ];
+
+  it('removes a trailing bare bibliography that repeats retrieved pages', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      ' SQLite, "About SQLite" — https://sqlite.org/about.html  ',
+      'SQLite, "How SQLite Works" — https://sqlite.org/howitworks.html  ',
+      'PostgreSQL, "Architecture" — https://postgresql.org/docs/current/tutorial-arch.html',
+    ].join('\n');
+    const children = sourceListChildren(text, pages);
+    expect(children).toHaveLength(1);
+    expect((children[0] as Paragraph).children[0]).toMatchObject({
+      type: 'text',
+      value: 'The recommendation is SQLite.',
+    });
+  });
+
+  it('removes a source label with a redundant trailing list', () => {
+    const text = [
+      'The recommendation is SQLite.',
+      '',
+      'Sources:',
+      '',
+      '- SQLite, "About SQLite" — https://sqlite.org/about.html',
+      '- SQLite, "How SQLite Works" — https://sqlite.org/howitworks.html',
+    ].join('\n');
+    expect(sourceListChildren(text, pages)).toHaveLength(1);
+  });
+
+  it('keeps a bibliography when any page was not retrieved', () => {
+    const text = [
+      ' SQLite, "About SQLite" — https://sqlite.org/about.html  ',
+      'SQLite, "How SQLite Works" — https://sqlite.org/howitworks.html',
+    ].join('\n');
+    expect(sourceListChildren(text, [pages[0]!])).toHaveLength(1);
+  });
+
+  it('keeps prose links and a single trailing reference', () => {
+    const prose = 'Read [the SQLite documentation](https://sqlite.org/about.html) first.';
+    expect(sourceListChildren(prose, pages)).toHaveLength(1);
+    const single = 'SQLite, "About SQLite" — https://sqlite.org/about.html';
+    expect(sourceListChildren(single, pages)).toHaveLength(1);
+  });
+});
+
+describe('webSourceKey', () => {
+  it('normalizes fragments and leading www without changing the page identity', () => {
+    expect(webSourceKey('https://www.postgresql.org/docs/current/page.html#intro')).toBe(
+      'https://postgresql.org/docs/current/page.html',
+    );
+  });
+});

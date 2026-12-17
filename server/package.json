@@ -68,6 +68,7 @@
     "playwright-core": "1.66.0",
     "pyodide": "^0.26.4",
     "rtf2text": "^1.0.1",
+    "tldts": "7.6.6",
     "undici": "^7.30.5",
     "web-push": "^4.0.0",
     "word-extractor": "1.0.4",

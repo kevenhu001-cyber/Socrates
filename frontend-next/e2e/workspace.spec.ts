@@ -1298,7 +1298,7 @@ test('settling a reply keeps its action row and does not pull the reader from hi
   expect(errors).toEqual([]);
 });
 
-test('tools open directly without a scrollbar and preserve editable drafts', async ({ page }) => {
+test('tools open directly and preserve editable drafts', async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 794, height: 781 });
   await page.goto('/');
@@ -1308,7 +1308,7 @@ test('tools open directly without a scrollbar and preserve editable drafts', asy
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('searchbox')).toHaveCount(0);
-  await expect(menu).toHaveCSS('scrollbar-width', 'none');
+  await expect(menu).toHaveCSS('scrollbar-width', 'thin');
   await expect(menu.getByRole('menuitem', { name: /More tools/ })).toHaveCount(0);
   const templates = menu.getByText('Prompt templates', { exact: true });
   await templates.scrollIntoViewIfNeeded();
@@ -1321,7 +1321,7 @@ test('tools open directly without a scrollbar and preserve editable drafts', asy
   await input.fill('Keep this draft');
   await tools.click();
   await expect(menu.getByRole('menuitemradio', { name: /^Write/ })).toBeChecked();
-  await menu.getByRole('menuitemradio', { name: /^Web search/ }).click();
+  await menu.getByRole('menuitemcheckbox', { name: /^Deep research/ }).click();
   await expect(input).toHaveValue('Keep this draft');
   await expect(page).toHaveURL(/\/$/);
 });
@@ -1802,11 +1802,16 @@ test('short tool bursts keep search details and focus stable across later steps'
   await expect(summary).toBeFocused();
   await expect(assistant.locator('p').first()).toHaveText('我会先查阅资料，核实不同来源的说法。');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(assistant.getByRole('button', { name: /Search sources/ })).toBeVisible();
+  await expect(assistant.getByRole('button', { name: /\d+ sources/ })).toBeVisible();
   await expect(assistant.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await expect(search).toBeVisible();
+  const work = assistant.getByRole('button', { name: 'Work details', exact: true });
+  await expect(work).toBeVisible();
+  await expect(search).toHaveCount(0);
   await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  const disclosureDuration = await search
+  await work.click();
+  const completedSearch = assistant.getByRole('button', { name: 'Web search', exact: true });
+  await expect(completedSearch).toBeVisible();
+  const disclosureDuration = await completedSearch
     .locator('xpath=ancestor::*[@data-activity-id][1]')
     .evaluate((element) =>
       Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)),
@@ -1904,26 +1909,31 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(
     answer.getByText('建议先稳定正文的位置，再把搜索结果收进可展开的来源列表。'),
   ).toBeVisible();
-  const sources = answer.getByRole('button', { name: /Search sources/ });
+  const sources = answer.getByRole('button', { name: /\d+ sources/ });
   const activity = answer.getByRole('button', { name: 'View activity', exact: true });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(activity).toHaveCount(0);
-  await expect(answer.getByRole('button', { name: 'Read 2 pages', exact: true })).toBeVisible();
   await sources.click();
-  const mdn = answer.getByRole('link', { name: 'MDN — developer.mozilla.org' });
+  const mdn = page.getByRole('link', { name: 'MDN — developer.mozilla.org' });
   await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
   await expect(mdn.getByText('developer.mozilla.org', { exact: true })).toBeVisible();
   await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
   expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await expect(answer.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
   await sources.click();
   await expect(mdn).toBeHidden();
 
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  const work = answer.getByRole('button', { name: 'Work details', exact: true });
+  await expect(work).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(1);
+  await work.click();
   const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
-  await expect(reads).toBeVisible();
-  // Both operations belong at the same paragraph break and fit on a phone.
   const lookup = answer.getByRole('button', { name: 'Web search', exact: true });
+  await expect(reads).toBeVisible();
+  await expect(lookup).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(3);
+  // The folded audit reads vertically on a phone: one aligned row per action,
+  // bounded by the prose before and after it.
   const before = answer.getByText(/重点看三个地方/);
   const after = answer.getByText(/建议先稳定正文/);
   await expect(async () => {
@@ -1931,11 +1941,11 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     const next = (await reads.boundingBox())!;
     const paragraph = (await before.boundingBox())!;
     expect(first.y).toBeGreaterThanOrEqual(paragraph.y + paragraph.height);
-    expect(next.y).toBeCloseTo(first.y, 0);
-    expect(next.x).toBeGreaterThanOrEqual(first.x + first.width);
+    expect(next.y).toBeGreaterThan(first.y);
+    expect(next.x).toBeCloseTo(first.x, 0);
     expect(next.y + next.height).toBeLessThanOrEqual((await after.boundingBox())!.y);
   }).toPass({ timeout: 3000 });
-  await page.screenshot({ path: testInfo.outputPath('inline-steps.png'), animations: 'disabled' });
+  await page.screenshot({ path: testInfo.outputPath('quiet-activity-steps.png'), animations: 'disabled' });
   await expect(reads.locator('img')).toHaveCount(0);
   await expect(reads).toHaveAttribute('aria-expanded', 'false');
   await reads.click();
@@ -1951,11 +1961,13 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
   await reads.click();
-  const search = answer.getByRole('button', { name: 'Web search', exact: true });
+  const search = lookup;
   await search.click();
-  await expect(answer.getByText('Sources', { exact: true })).toBeVisible();
+  await expect(
+    answer.locator('[data-slot=\'trace-title\']', { hasText: 'Sources' }).first(),
+  ).toBeVisible();
   await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
-  await expect(answer.getByRole('button', { name: /Search sources/ })).toBeVisible();
+  await expect(sources).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
@@ -2001,9 +2013,13 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`/chat/${richId}`);
-  await answer.getByRole('button', { name: /检索来源/ }).click();
+  const zhSources = answer.getByRole('button', { name: /\d+ 个来源/ });
+  await zhSources.click();
   await expect(mdn).toBeVisible();
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
+  await zhSources.click();
+  await expect(mdn).toBeHidden();
+  await answer.getByRole('button', { name: '工作过程', exact: true }).click();
   await answer.getByRole('button', { name: '网页搜索', exact: true }).click();
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
@@ -2082,8 +2098,8 @@ test('verified source appears beside its claim, while unmatched links stay in So
   await page.screenshot({ path: testInfo.outputPath('inline-citation-desktop.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(cite).toBeVisible();
-  await answer.getByRole('button', { name: /Search sources/ }).click();
-  await expect(answer.getByRole('link', { name: /Other result/ })).toHaveAttribute(
+  await answer.getByRole('button', { name: '2 sources' }).click();
+  await expect(page.getByRole('link', { name: /Other result/ })).toHaveAttribute(
     'href',
     extra.url,
   );
@@ -2143,24 +2159,24 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   );
   await page.goto('/chat/' + richId);
   const done = page.locator('[data-message-id="lookup-done"]');
-  const sources = done.getByRole('button', { name: /Search sources/ });
+  const sources = done.getByRole('button', { name: '1 source' });
   await expect(sources).toHaveCount(1);
   await expect(done.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
   await expect(done.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
   await sources.click();
-  await expect(done.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
     'href',
     'https://example.org/moon',
   );
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
   await expect(stopped.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
   await expect(stopped.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
-  await stopped.getByRole('button', { name: /Search sources/ }).click();
-  await expect(stopped.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await stopped.getByRole('button', { name: '1 source' }).click();
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
   await expect(
     page
       .locator('[data-message-id="lookup-failed"]')
-      .getByRole('button', { name: /Search failed|Search sources/ }),
+      .getByRole('button', { name: /Search failed|\d+ sources?/ }),
   ).toHaveCount(0);
 });
 
@@ -2201,10 +2217,10 @@ test('sources open on the first click after a focused search settles', async ({ 
   await reply.getByRole('button', { name: 'Searching the web', exact: true }).press('Shift');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
   await expect(reply.getByRole('button', { name: 'Web search', exact: true })).toBeFocused();
-  const sources = reply.getByRole('button', { name: /Search sources/ });
+  const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
-  await expect(reply.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
   await sources.press('Enter');
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(sources).toBeFocused();
@@ -2281,23 +2297,32 @@ test('chat glass and settled actions stay aligned through quick changes', async 
 
   const assistant = page.locator('[data-author="assistant"]').last();
   const viewport = page.locator('[data-chat-viewport]');
-  const sources = assistant.getByRole('button', { name: /Search sources/ });
-  const thoughts = assistant.getByRole('button', { name: 'Thoughts', exact: true });
+  const sources = assistant.getByRole('button', { name: '3 sources' });
+  const work = assistant.getByRole('button', { name: 'Work details', exact: true });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
-  await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
-  await expect(thoughts).toBeVisible();
+  await expect(work).toHaveAttribute('aria-expanded', 'false');
+  await expect(work).toBeVisible();
   await sources.click();
+  await expect(sources).toHaveAttribute('aria-expanded', 'true');
+  const sourceBrowser = page.getByRole('dialog', { name: '3 sources' });
+  const firstSource = sourceBrowser.getByRole('link', { name: /定义 — example\.org/ });
+  await expect(firstSource).toBeVisible();
+  await expect(firstSource).toHaveCSS('height', '44px');
+  await expect(sourceBrowser.getByRole('link', { name: /例题 — example\.org/ })).toBeVisible();
+  await expect(sourceBrowser.getByRole('link', { name: /计算 — math\.test/ })).toBeVisible();
+  await expect(sourceBrowser.getByRole('searchbox')).toHaveCount(0);
+  await sources.click();
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
+
+  await work.click();
+  const thoughts = assistant.getByRole('button', { name: 'Thoughts', exact: true });
+  await expect(thoughts).toBeVisible();
   const searchSummary = assistant.getByRole('button', { name: 'Web search', exact: true }).first();
   await expect(searchSummary).toBeVisible();
   await searchSummary.click();
   await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
   for (let index = 0; index < 4; index += 1) await searchSummary.click();
   await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
-  const firstSource = page.getByRole('link', { name: /定义 — example\.org/ });
-  await expect(firstSource).toBeVisible();
-  await expect(firstSource).toHaveCSS('height', '44px');
-  await expect(page.getByRole('link', { name: /例题 — example\.org/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /计算 — math\.test/ })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(1);
@@ -2305,7 +2330,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const bottom = assistant.locator('[data-turn-actions]');
   await expect(bottom.getByRole('button', { name: 'Copy message' })).toBeVisible();
   const moreAction = bottom.getByRole('button', { name: 'More actions' });
-  await expect(bottom.getByRole('button', { name: 'Share conversation' })).toHaveCount(0);
+  const inlineShare = bottom.getByRole('button', { name: 'Share conversation' });
+  await expect(inlineShare).toBeVisible();
   const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
@@ -2337,19 +2363,15 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
 
-  await moreAction.click();
-  const replyMenu = page.getByRole('menu', { name: 'More actions' });
-  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
-  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCSS(
-    'min-block-size',
-    '36px',
-  );
-  await replyMenu.getByRole('menuitem', { name: 'Share conversation' }).click();
+  await inlineShare.click();
   const shareDialog = page.getByRole('dialog', { name: 'Share conversation' });
   await expect(shareDialog).toBeVisible();
   expect(shareVisibility()).toBeNull();
   await page.keyboard.press('Escape');
   await moreAction.click();
+  const replyMenu = page.getByRole('menu', { name: 'More actions' });
+  await expect(replyMenu.getByRole('menuitem').first()).toHaveText('Regenerate');
+  await expect(replyMenu.getByRole('menuitem', { name: 'Share conversation' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: 'Regenerate' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(moreAction).toBeFocused();
@@ -2768,7 +2790,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
   await expect(page.locator('[data-composer-root]')).toHaveCSS(
     'background-color',
-    'rgb(28, 28, 28)',
+    'rgb(48, 48, 48)',
   );
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
@@ -2810,16 +2832,16 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.setViewportSize({ width: 390, height: 844 });
   await tools.click();
   const menu = page.getByRole('menu', { name: 'Tools and attachments' });
-  await expect(menu.getByText('AI clarifies only what matters, then starts')).toBeVisible();
+  await expect(menu.getByText('Detailed report')).toBeVisible();
   /* Opening Tools from idle must not grow the composer behind the menu. */
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
   await expect(menu).toHaveCSS('backdrop-filter', 'none');
   await expect(menu).toHaveCSS('background-color', 'rgb(33, 33, 33)');
-  await expect(menu.getByRole('menuitem').first()).toHaveText('Camera');
-  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Photos');
-  await expect(menu.getByRole('menuitem').nth(2)).toHaveText('Files');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Photos');
+  await expect(menu.getByRole('menuitem').nth(1)).toHaveText('Files');
+  await expect(menu.getByRole('menuitem', { name: 'Camera' })).toBeVisible();
   await expect
     .poll(async () => {
       const bounds = await menu.boundingBox();
@@ -2828,7 +2850,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
       return bounds.x === composer!.x && bounds.width === composer!.width && Math.abs(gap - 4) < 1;
     })
     .toBe(true);
-  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toBeVisible();
+  await expect(menu.getByRole('menuitemcheckbox', { name: /Incognito chat/ })).toHaveCount(0);
   const templateItem = menu.getByRole('menuitem', { name: 'Prompt templates' });
   await expect(templateItem).toBeAttached();
   await templateItem.scrollIntoViewIfNeeded();
@@ -3307,6 +3329,12 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await expect(previewSvg).toBeVisible();
   await expect(previewSvg.getByText('Input', { exact: true })).toBeVisible();
   await expect(previewSvg.getByText('Output', { exact: true })).toBeVisible();
+  const diagramScale = await previewSvg.evaluate((svg) => ({
+    intrinsic: Number(svg.getAttribute('width')),
+    rendered: svg.getBoundingClientRect().width,
+  }));
+  expect(diagramScale.intrinsic).toBeGreaterThan(0);
+  expect(Math.abs(diagramScale.rendered - diagramScale.intrinsic)).toBeLessThan(1);
   const fits = await previewSvg.evaluate((svg) => {
     const frame = svg.getBoundingClientRect();
     const nodes = Array.from(svg.querySelectorAll('.node'));
@@ -5959,7 +5987,7 @@ test('browser speech service refusal does not lock out microphone retry', async 
   expect(chat.errors).toEqual([]);
 });
 
-test('answer reading tools navigate sections, wrap code and filter sources', async ({ page }, testInfo) => {
+test('answer reading tools navigate sections, wrap code and browse sources', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 320, height: 740 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -6003,7 +6031,8 @@ test('answer reading tools navigate sections, wrap code and filter sources', asy
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(1);
+  await answer.getByRole('button', { name: 'Work details', exact: true }).click();
   const thought = answer.getByRole('button', { name: 'Thoughts' });
   const title = thought.locator('[data-slot="trace-title"]');
   expect(await title.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true);
@@ -6033,15 +6062,16 @@ test('answer reading tools navigate sections, wrap code and filter sources', asy
   await dialog.getByRole('button', { name: 'Wrap lines' }).click();
   await page.keyboard.press('Escape');
   await expect(wrap).toHaveAttribute('aria-pressed', 'false');
-  await answer.getByRole('button', { name: /Search sources/ }).click();
-  const filter = answer.getByRole('searchbox', { name: 'Filter by title or site' });
-  await filter.fill('SOURCE3');
-  await expect(answer.getByRole('link')).toHaveCount(1);
-  await expect(answer.getByRole('link')).toHaveAttribute('href', 'https://source3.test/page');
-  await filter.fill('unrelated');
-  await expect(answer.getByText('No matching sources')).toBeVisible();
-  await filter.clear();
-  await expect(answer.getByRole('link')).toHaveCount(8);
+  await answer.getByRole('button', { name: '8 sources' }).click();
+  const browser = page.getByRole('dialog', { name: '8 sources' });
+  await expect(browser.getByRole('searchbox')).toHaveCount(0);
+  await expect(browser.getByRole('link')).toHaveCount(8);
+  await expect(browser.getByRole('link', { name: /Chapter 3/ })).toHaveAttribute(
+    'href',
+    'https://source3.test/page',
+  );
+  const scroll = browser.locator('[class*=sourceScroll]');
+  expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });

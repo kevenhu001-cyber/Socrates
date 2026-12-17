@@ -270,7 +270,7 @@
      the navigation drawer. */
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-edge: color-mix(in srgb, var(--sc-text) 14%, transparent);
-  --sc-phone-new: #007bc4;
+  --sc-phone-new: var(--sc-action);
   --sc-phone-backdrop: var(--sc-sidebar);
   --sc-phone-sheet: var(--sc-panel);
   --sc-phone-control: var(--sc-group);
@@ -424,10 +424,8 @@
   --sc-tone-pink: var(--pink-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
-  --sc-shadow-composer-focus:
-    inset 0 0 1px rgb(255 255 255 / 28%), 0 0 0 1px rgb(255 255 255 / 4%),
-    0 10px 32px rgb(0 0 0 / 24%);
+  --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
+  --sc-shadow-composer-focus: 0 4px 18px rgb(0 0 0 / 26%);
 }
 
 /* The default dark stage is pinned to the measured reference values —
@@ -456,7 +454,7 @@
   --sc-dark-inset-surface: #1c1c1c;
   --sc-phone-stage-edge: #292929;
   --sc-phone-input-focus: #3c3c3c;
-  --sc-phone-send: #3065c7;
+  --sc-phone-send: var(--sc-action);
   --sc-phone-mode-muted: #c1c1c1;
   --sc-picker-edge: #515151;
   --sc-picker-ink: #eee;
@@ -470,7 +468,7 @@
   --sc-phone-muted: var(--gray-750);
   --sc-phone-track: #1b1b1b;
   --sc-phone-selected: #383838;
-  --sc-phone-new: #0aa5ed;
+  --sc-phone-new: var(--sc-action);
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet is pure black like the stage behind it; depth comes from the
      raised cards and control wells, not from a gray fill. */
@@ -478,8 +476,8 @@
   --sc-phone-sheet: var(--sc-phone-black-stage);
   --sc-phone-control: #303030;
   --sc-phone-card: #202020;
-  --sc-phone-drawer: #111;
-  --sc-phone-drawer-base: #000;
+  --sc-phone-drawer: var(--sc-sidebar);
+  --sc-phone-drawer-base: var(--sc-sidebar);
   --sc-phone-drawer-ink: #fff;
   /* The composer fill lifts one step above the card plane, like the
      reference's #303030 field on the black stage. */

@@ -68,7 +68,7 @@
   color: var(--sc-text);
 }
 .entry[data-status='running'] [data-slot='trace-icon'] {
-  color: var(--sc-text);
+  color: var(--sc-data-1);
 }
 .entry > [data-slot='trace-line'] .title,
 .entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title {
@@ -155,8 +155,8 @@
     min-block-size: var(--sc-control-touch);
   }
   .entry [data-slot='trace-icon'] > svg {
-    width: var(--sc-space-4);
-    height: var(--sc-space-4);
+    width: var(--sc-sp-4);
+    height: var(--sc-sp-4);
   }
 }
 
@@ -172,15 +172,12 @@
   align-items: center;
   gap: 0;
 }
-/* Consecutive actions read together like a short note between paragraphs.
-   Only a step with details open needs its own full-width line. */
+/* Consecutive actions form a vertical audit trail. The row container owns
+   the full reading line while the trigger itself remains compact. */
 .entry[data-activity-id] {
-  display: inline-grid;
-  inline-size: max-content;
-  max-inline-size: calc(100% - var(--sc-sp-3));
-  vertical-align: middle;
+  display: block;
+  min-inline-size: 0;
   margin-block: 0;
-  margin-inline-end: var(--sc-sp-3);
 }
 .entry[data-activity-id]:has([aria-expanded='true']) {
   display: block;
@@ -208,6 +205,24 @@
 }
 .entry[data-activity-id] .detailFlow {
   padding-block: var(--sc-sp-1) var(--sc-sp-2);
+}
+
+/* A folded work unit owns one rail. Steps inside it return to the reading
+   edge as a vertical audit trail instead of remaining a loose inline strip. */
+.entry[data-quiet-cluster] > [data-slot='trace-collapsible'] > .details {
+  margin: var(--sc-sp-0-5) 0 0 var(--sc-sp-2);
+  padding-inline-start: var(--sc-sp-3);
+  border-inline-start: 1px solid var(--sc-line-soft);
+}
+.clusterSteps {
+  display: grid;
+  min-inline-size: 0;
+}
+.clusterSteps .entry[data-activity-id] {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  margin-inline-end: 0;
 }
 .detailFlow > :is(.outcome, .matches, p) {
   margin-block: 0;

@@ -932,6 +932,16 @@ html[data-show-grid='true'] .main {
   .drawerHeading a.sectionLabel[aria-current] {
     color: var(--sc-nav-active-text);
   }
+  .drawer .recentRow {
+    --action-gutter: 0px;
+  }
+  .drawer .recentAction {
+    opacity: 0;
+  }
+  .drawer .recentRow:focus-within .recentAction,
+  .drawer .recentAction[aria-expanded='true'] {
+    opacity: 1;
+  }
   .drawer .drawerAction,
   .drawer .recentAction {
     display: inline-grid;
@@ -945,7 +955,6 @@ html[data-show-grid='true'] .main {
     color: var(--sc-dimmed);
     border-radius: var(--sc-radius-pill);
     text-decoration: none;
-    opacity: 1;
   }
   .drawer .drawerAction:active,
   .drawer .drawerAction[aria-expanded='true'] {
@@ -1002,13 +1011,13 @@ html[data-show-grid='true'] .main {
     gap: var(--sc-sp-2);
     padding: var(--sc-sp-1-5) var(--sc-sp-3)
       calc(var(--sc-sp-1-5) + env(safe-area-inset-bottom));
-    border-block-start: 1px solid var(--sc-line-soft);
+    border-block-start: 0;
   }
   .phoneNewChat.phoneNewChat {
-    --button-background-color: var(--sc-nav-text);
-    --button-background-color-hover: color-mix(in srgb, var(--sc-nav-text) 90%, var(--sc-phone-drawer-base));
-    --button-background-color-active: color-mix(in srgb, var(--sc-nav-text) 82%, var(--sc-phone-drawer-base));
-    --button-text-color: var(--sc-phone-drawer-base);
+    --button-background-color: var(--sc-action);
+    --button-background-color-hover: var(--sc-action-hover);
+    --button-background-color-active: var(--sc-action-hover);
+    --button-text-color: var(--sc-action-text);
     min-height: var(--sc-control-touch);
     flex: none;
     gap: var(--sc-sp-2);

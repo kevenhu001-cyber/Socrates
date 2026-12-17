@@ -68,6 +68,21 @@ export function FigureCard({
       onKeyDown={
         actions
           ? (event) => {
+              if (
+                (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+                event.target === event.currentTarget
+              ) {
+                const diagram = event.currentTarget.querySelector<HTMLElement>('[data-mermaid]');
+                if (diagram && diagram.scrollWidth > diagram.clientWidth) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  diagram.scrollBy({
+                    left: event.key === 'ArrowLeft' ? -48 : 48,
+                    behavior: 'instant',
+                  });
+                  return;
+                }
+              }
               if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
               event.preventDefault();
               event.stopPropagation();
