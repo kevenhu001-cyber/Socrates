@@ -45,15 +45,21 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
   );
 }
 
-function PlotView({ view }: { view: Extract<SampledView, { kind: 'plot' }> }) {
+function PlotView({
+  view,
+  comparison,
+}: {
+  view: Extract<SampledView, { kind: 'plot' }>;
+  comparison?: boolean;
+}) {
   const t = useLanguage();
   const spec = useMemo<VizSpec>(
     () => ({
       template: 'demonstrationPlot',
       title: view.label || t({ en: 'Plot', zh: '图表' }),
-      payload: { ...view },
+      payload: { ...view, comparison },
     }),
-    [view, t],
+    [view, t, comparison],
   );
   /* Every curve was filtered or sampled to nothing and no marker survived:
      axes alone would read as a broken chart, so the note says why. */
@@ -235,13 +241,13 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
   );
 }
 
-export function SimulationView({ view }: { view: SampledView }) {
+export function SimulationView({ view, comparison }: { view: SampledView; comparison?: boolean }) {
   const t = useLanguage();
   switch (view.kind) {
     case 'note':
       return <NoteView view={view} />;
     case 'plot':
-      return <PlotView view={view} />;
+      return <PlotView view={view} comparison={comparison} />;
     case 'scene':
       return <SceneFigure view={view} />;
     case 'field':
