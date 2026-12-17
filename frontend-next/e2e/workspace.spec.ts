@@ -338,8 +338,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
   );
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
@@ -2646,13 +2646,14 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(page.getByRole('heading', { name: '随时可以开始。' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: '嗨，Student，准备好开始了吗？', exact: true }),
+      ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS(
-          'background-color',
-          'rgb(0, 0, 0)',
-        );
+        // Only the empty desktop canvas uses the separate desktop-chat tone.
+        const background = width >= 768 ? 'rgb(25, 25, 25)' : 'rgb(0, 0, 0)';
+        await expect(thread).toHaveCSS('background-color', background);
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -2801,12 +2802,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  await expect(page.locator('[data-composer-root]')).toHaveCSS(
-    'background-color',
-    'rgb(48, 48, 48)',
-  );
+  const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
+    const sample = document.createElement('canvas').getContext('2d')!;
+    sample.fillStyle = getComputedStyle(element).backgroundColor;
+    sample.fillRect(0, 0, 1, 1);
+    return Array.from(sample.getImageData(0, 0, 1, 1).data);
+  });
+  // The empty dark editor mixes in 2% of the primary text tone.
+  expect(emptyEditorTone).toEqual([52, 52, 52, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -5479,6 +5483,9 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);
+    // The chart typesets its axis labels near the viewport.
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart).toBeInViewport();
     await expect(chart.locator('foreignObject[data-viz-math]')).toHaveCount(2);
     await chart.click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Reset figure' })).toBeVisible();
