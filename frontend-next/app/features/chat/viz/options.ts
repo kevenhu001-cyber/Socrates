@@ -899,11 +899,40 @@ function demonstrationPlotOption(
   };
   const color = (key: string | undefined, i: number) =>
     key === 'ink' ? colors.text : colorFor(key ? roles[key] : undefined, i, colors);
+  // A dashed reference and its live counterpart share one fixed scale.
+  // Markers annotate the data, not independently toggleable series.
+  const comparison = spec.payload.comparison === true;
+  const xAxis = base.xAxis as ChartOption;
   return {
     ...base,
-    xAxis: { ...(base.xAxis as ChartOption), ...bounds(plot.xScale, plot.x) },
+    ...(comparison && {
+      legend: {
+        ...(base.legend as ChartOption),
+        data: curveSeries.map((entry) => entry.name),
+        selectedMode: false,
+        icon: undefined,
+        itemWidth: 24,
+        itemHeight: 8,
+        lineStyle: { width: 2 },
+      },
+      dataZoom: [],
+    }),
+    xAxis: {
+      ...xAxis,
+      ...bounds(plot.xScale, plot.x),
+      ...(comparison && {
+        axisLabel: {
+          ...(xAxis.axisLabel as ChartOption),
+          showMinLabel: false,
+          showMaxLabel: false,
+          hideOverlap: true,
+        },
+      }),
+    },
     yAxis: { ...(base.yAxis as ChartOption), ...bounds(plot.yScale, plot.y) },
-    color: plot.curves.map((curve, i) => color(curve.color, i)),
+    color: plot.curves.map((curve, i) =>
+      comparison && curve.color === 'muted' ? colors.muted : color(curve.color, i),
+    ),
     series: [
       ...plot.curves.map((curve, i) => ({
         id: `curve-${i}`,
@@ -914,7 +943,11 @@ function demonstrationPlotOption(
         showSymbol: curve.points.length <= 1,
         symbolSize: 5,
         step: curve.interpolation === 'step' ? 'end' : false,
-        lineStyle: { type: curve.dashed ? 'dashed' : 'solid', width: 2 },
+        lineStyle: {
+          type: curve.dashed ? 'dashed' : 'solid',
+          width: comparison && curve.dashed ? 1.5 : 2,
+        },
+        ...(comparison && { symbol: 'none' }),
         emphasis: { disabled: true },
       })),
       ...plot.markers.map((marker, i) => ({

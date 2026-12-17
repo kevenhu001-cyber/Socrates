@@ -12,6 +12,8 @@
  * with FORCE_LOCAL_AUTH_BYPASS=1.
  */
 
+import { PHYSICS_EXAMPLES } from '../../packages/core/src/physicsExamples.js';
+
 function send(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -140,6 +142,50 @@ function seedSessions() {
     '| 3 | 6 |',
   ].join('\n');
   return new Map([
+    [
+      'local-stub-rlc',
+      {
+        id: 'local-stub-rlc',
+        title: '品质因数与带宽',
+        kind: 'chat',
+        mode: 'chat',
+        createdAt: now,
+        updatedAt: now,
+        messages: [
+          {
+            id: 'rlc-question',
+            role: 'user',
+            rawText: '串联 RLC 电路里，为什么 Q 越小，带宽越大？',
+            createdAt: now,
+          },
+          {
+            id: 'rlc-answer',
+            role: 'assistant',
+            rawText:
+              '固定电感 10 mH 和电容 100 μF，只增大电阻。谐振频率不变，但电流偏离峰值后下降得更慢。把 Q 从 10 调到 5，看看两个半功率点之间的距离。',
+            createdAt: now,
+            toolCalls: [{ id: 'rlc-call', name: 'render_intelligent_ui', input: {} }],
+            turnRuntime: {
+              uiSurfaces: [
+                {
+                  id: 'rlc-surface',
+                  toolCallId: 'rlc-call',
+                  phase: 'committed',
+                  nodes: [
+                    {
+                      id: 'rlc-plot',
+                      type: 'demonstration',
+                      title: '串联 RLC · 半功率带宽',
+                      program: PHYSICS_EXAMPLES.seriesRlc,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
     [
       'local-stub-derivative',
       {

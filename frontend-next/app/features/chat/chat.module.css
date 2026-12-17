@@ -3691,6 +3691,88 @@
   border-block-end: 0;
 }
 
+.comparison {
+  display: grid;
+  gap: var(--sc-sp-3);
+}
+
+.comparison > div {
+  min-inline-size: 0;
+}
+
+.comparison .surfaceMetricRow {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: var(--sc-sp-2);
+  margin-block-end: var(--sc-sp-3);
+}
+
+.comparison .surfaceMetricValue {
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+}
+
+.comparisonControls {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--sc-motion-standard) var(--sc-ease-out);
+}
+
+.comparisonControls[inert] {
+  grid-template-rows: 0fr;
+}
+
+.comparisonControls[inert] > div {
+  overflow: hidden;
+}
+
+.comparisonControls > div {
+  min-block-size: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--sc-sp-1);
+}
+
+.comparisonControls :global(.mantine-Slider-markLabel) {
+  font-size: var(--sc-fs-sm);
+}
+
+.comparisonControls .surfaceControl {
+  padding: var(--sc-sp-3) var(--sc-sp-2) var(--sc-sp-4);
+}
+
+@container figure (min-width: 39rem) {
+  .comparison {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    gap: var(--sc-sp-5);
+  }
+
+  .comparison .surfaceChartStage {
+    min-block-size: 17rem;
+  }
+
+  .comparison .surfaceMetricRow {
+    grid-template-columns: 1fr;
+  }
+
+  .comparison .surfaceMetric {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--sc-sp-2);
+  }
+}
+
+@media (pointer: coarse), (max-width: 47.999em) {
+  .comparison :is(button, :global(.mantine-Slider-root), :global(.mantine-Slider-trackContainer)) {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .comparisonControls {
+    transition: none;
+  }
+}
+
 .surfaceControl {
   width: 100%;
   /* Room for the min/mid/max labels under the track before the next row. */

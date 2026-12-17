@@ -1,5 +1,9 @@
 import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
+import { TranscriptReadOnlyContext } from '../../sessionContext';
+import { dispatchPrompt } from '../runtime';
+import styles from '../../chat.module.css';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
 import { FigureCard, FigureStatus } from '../../viz/FigureCard';
@@ -189,6 +193,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
     if (playing && duration > 0 && time >= duration) setPlaying(false);
   }, [playing, duration, time]);
 
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const [expanded, setExpanded] = useState(false);
+  const controlsId = useId();
+  const disclosure = useRef<HTMLButtonElement>(null);
   const parameters = ready?.parameters ?? [];
   const presets = frame?.presets ?? [];
   const warnings = frame?.warnings ?? [];
@@ -201,11 +209,29 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
      a parameter edit is still in flight the values on screen are newer. */
   const controlsStale = appliedValues !== values;
 
+  // A static comparison has only one variable. Preserve authored view order,
+  // warnings, solver recovery, playback and preset controls for richer programs.
+  const [plot, metrics, controls] = frame?.views ?? [];
+  const parameter = parameters[0];
+  const comparison =
+    frame?.views.length === 3 &&
+    plot?.kind === 'plot' &&
+    plot.curves.length === 2 &&
+    plot.curves[0]?.dashed &&
+    !plot.curves[1]?.dashed &&
+    metrics?.kind === 'metrics' &&
+    controls?.kind === 'controls' &&
+    parameters.length === 1 &&
+    !presets.length &&
+    !duration &&
+    !error &&
+    !warnings.length;
+
   const parameterBlock = () => {
     if (!parameters.length) return null;
     return (
       <Stack key="parameters" gap={10}>
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={10}>
+        <SimpleGrid cols={comparison ? 1 : { base: 1, sm: 2 }} spacing={10}>
           {parameters.map((parameter) => {
             const span = parameter.max - parameter.min;
             if (!Number.isFinite(span) || span <= 0) {
@@ -227,6 +253,16 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 max={parameter.max}
                 step={step}
                 value={value}
+                marks={
+                  comparison &&
+                  parameter.value > parameter.min + span * 0.15 &&
+                  parameter.value < parameter.max - span * 0.15
+                    ? [parameter.min, parameter.value, parameter.max].map((entry) => ({
+                        value: entry,
+                        label: formatValue(entry),
+                      }))
+                    : undefined
+                }
                 onChange={(next) =>
                   setValues((previous) => ({ ...previous, [parameter.id]: next }))
                 }
@@ -262,6 +298,93 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
       </Stack>
     );
   };
+
+  if (comparison && parameter && plot && metrics) {
+    const current = values[parameter.id] ?? parameter.value;
+    const changed = current !== parameter.value;
+    const explain = () => {
+      // Use only the compiler-validated identifier and finite numeric values,
+      // never expressions, titles or other model-authored text.
+      if (!Number.isFinite(current) || !Number.isFinite(parameter.value)) return;
+      const change = `${parameter.id}: ${parameter.value} → ${current}`;
+      dispatchPrompt(
+        t({
+          en: `Explain the difference in the comparison plot (${change}).`,
+          zh: `请解释对照图中的变化（${change}）。`,
+        }),
+        true,
+      );
+    };
+    return (
+      <FigureCard title={title || ready?.title} caption={ready?.caption}>
+        <div className={styles.comparison}>
+          <div>
+            <SimulationView view={plot} comparison />
+          </div>
+          <div>
+            <SimulationView view={metrics} />
+            <Group gap="xs" justify="space-between">
+              <Action
+                ref={disclosure}
+                type="button"
+                color="secondary"
+                variant="outline"
+                size="md"
+                aria-expanded={expanded}
+                aria-controls={controlsId}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Try it', zh: '试一试' })}
+              </Action>
+              {changed && (
+                <Action
+                  type="button"
+                  color="secondary"
+                  variant="ghost"
+                  size="md"
+                  onClick={() => {
+                    setValues(defaults.current);
+                    disclosure.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  {t({ en: 'Reset', zh: '重置' })}
+                </Action>
+              )}
+            </Group>
+            <div
+              id={controlsId}
+              inert={!expanded}
+              className={styles.comparisonControls}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.stopPropagation();
+                setExpanded(false);
+                disclosure.current?.focus({ preventScroll: true });
+              }}
+            >
+              <div>
+                {parameterBlock()}
+                {!readOnly && (
+                  <Action
+                    type="button"
+                    color="primary"
+                    size="md"
+                    disabled={
+                      !changed || plot.partial || metrics.items.some((item) => item.value == null)
+                    }
+                    aria-busy={controlsStale}
+                    onClick={explain}
+                  >
+                    {t({ en: 'Explain the difference', zh: '解释差异' })}
+                  </Action>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </FigureCard>
+    );
+  }
 
   const viewNodes = (views: SampledView[]) =>
     views.map((view, index) =>
