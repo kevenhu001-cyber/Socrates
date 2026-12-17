@@ -57,8 +57,8 @@ import {
 } from './api';
 import { ArtifactShare } from './ArtifactShare';
 import { FilePreviewModal } from './FilePreviewModal';
-import { downloadLibraryEntry } from './preview/download';
-import { createStudioDocument, parseStudioArtifact } from './studio/studioApi';
+import { downloadLibraryItem, libraryEditorPath } from './libraryEntryActions';
+import { createStudioDocument } from './studio/studioApi';
 import { studioTemplates } from './studio/starterTemplates';
 import { isStudioType, studioPath, STUDIO_TYPES } from './studio/studioTypes';
 import { createOfficeDocument } from './studio/officeCreate';
@@ -344,26 +344,7 @@ function EntryMenu({
         ) : null}
         <Menu.Item
           leftSection={<DownloadIcon size={16} />}
-          onClick={() => {
-            if (!isStudioType(entry.kind)) {
-              downloadLibraryEntry(entry);
-              return;
-            }
-            const doc = parseStudioArtifact({
-              source: entry.sourceText || '',
-              type: entry.kind,
-              title: entry.name,
-            });
-            if (!doc) return;
-            void import('./studio/studioExport')
-              .then(({ downloadStudioDocument }) => downloadStudioDocument(doc))
-              .catch(() =>
-                toast({
-                  tone: 'error',
-                  message: t({ en: 'Could not export this project.', zh: '无法导出这个项目。' }),
-                }),
-              );
-          }}
+          onClick={() => void downloadLibraryItem(entry, t)}
         >
           {entry.source === 'file'
             ? t({ en: 'Download original', zh: '下载原文件' })
@@ -513,10 +494,8 @@ export default function LibraryPage() {
   const projectError = createProject.error || importCopy.error || createOffice.error;
 
   function openEntry(entry: LibraryEntry) {
-    if (entry.source === 'artifact' && isStudioType(entry.kind))
-      void navigate(studioPath(entry.id));
-    else if (entry.source === 'file' && (entry.kind === 'docx' || entry.kind === 'pptx'))
-      void navigate(studioPath(entry.id));
+    const editor = libraryEditorPath(entry);
+    if (editor) void navigate(editor);
     else setPreviewTarget(entry);
   }
 

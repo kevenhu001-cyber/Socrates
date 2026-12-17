@@ -1,6 +1,7 @@
 import { Button, Drawer, Text } from '@mantine/core';
+import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { useMediaQuery } from '@mantine/hooks';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { apiLegacy } from '../../lib/api';
@@ -27,7 +28,7 @@ import { Spinner } from '../../ui/Spinner';
 import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, fetchLibraryPage } from '../library/api';
 import { toArtifactEntry, toFileEntry } from '../library/entries';
 import { FilePreviewModal } from '../library/FilePreviewModal';
-import { downloadLibraryEntry } from '../library/preview/download';
+import { downloadLibraryItem, libraryEditorPath } from '../library/libraryEntryActions';
 import type { LibraryEntry } from '../library/types';
 import { libraryEntryIcon } from '../library/utils';
 import { CONNECTORS_QUERY_KEY, fetchConnectors } from '../plugins/api';
@@ -77,6 +78,13 @@ export default function Workbench(props: Props) {
     activeTab.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [tab.id]);
   const page = tab.history[tab.index];
+  const studioEditor =
+    page.kind === 'file' && page.entry.source === 'artifact'
+      ? libraryEditorPath(page.entry)
+      : undefined;
+  const exportEntry = useMutation({
+    mutationFn: (entry: LibraryEntry) => downloadLibraryItem(entry, t),
+  });
   const labels = {
     home: t({ en: 'New tab', zh: '新标签页' }),
     files: t({ en: 'Library', zh: '资料空间' }),
@@ -207,8 +215,11 @@ export default function Workbench(props: Props) {
               ml="auto"
               title={download}
               aria-label={download}
-              disabled={page.entry.source === 'artifact' && page.entry.sourceText == null}
-              onClick={() => downloadLibraryEntry(page.entry)}
+              disabled={
+                !studioEditor && page.entry.source === 'artifact' && page.entry.sourceText == null
+              }
+              loading={exportEntry.isPending && exportEntry.variables?.key === page.entry.key}
+              onClick={() => exportEntry.mutate(page.entry)}
             >
               <DownloadIcon size={17} />
             </IconButton>
@@ -218,6 +229,19 @@ export default function Workbench(props: Props) {
       <div className={styles.body} key={tab.id + '-' + tab.index}>
         {live !== undefined ? (
           <LiveBrowser initialUrl={live} exit={() => setLive(undefined)} />
+        ) : studioEditor ? (
+          <ButtonLink
+            as={Link}
+            to={studioEditor}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="soft"
+            color="secondary"
+            style={mobile ? { minBlockSize: 'var(--sc-control-touch)' } : undefined}
+          >
+            {t({ en: 'Edit in new tab', zh: '在新标签页编辑' })}
+            <ExternalLinkIcon size={16} aria-hidden />
+          </ButtonLink>
         ) : page.kind === 'file' ? (
           <>
             {page.entry.source === 'file' && !incognito && (
