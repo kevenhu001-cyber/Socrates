@@ -245,6 +245,22 @@ $$
         assertTrue("TeX command should be covered by drawable spans", texts.none { it.contains("\\frac") || it.contains("\\int") })
     }
 
+    @Test fun mathUnderlyingTextCarriesCopyableTexWithoutMakingItVisible() {
+        show("Inline \\(x^2\\).")
+        awaitMarkdown { views -> views.any { view ->
+            val value = view.text
+            value is Spanned && value.getSpans(0, value.length, AsyncDrawableSpan::class.java).isNotEmpty()
+        } }
+        val spanned = renderedViews().mapNotNull { it.text as? Spanned }
+            .first { it.getSpans(0, it.length, AsyncDrawableSpan::class.java).isNotEmpty() }
+        assertTrue(spanned.toString(), spanned.toString().contains("\\(x^2\\)"))
+        val visible = StringBuilder(spanned)
+        spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java)
+            .sortedByDescending { spanned.getSpanStart(it) }
+            .forEach { visible.replace(spanned.getSpanStart(it), spanned.getSpanEnd(it), "[公式]") }
+        assertTrue(visible.toString(), visible.toString().contains("Inline [公式]."))
+    }
+
     @Test fun literalPricesAndProseCoexistWithCompletedNativeMath() {
         show("价格 ${'$'}5-${'$'}10；${'$'}only${'$'}；概率 ${'$'}1/2${'$'}；变量 ${'$'}x${'$'}。")
         awaitMarkdown { views -> views.any { view ->

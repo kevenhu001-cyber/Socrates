@@ -26,8 +26,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+internal fun newClientMessageId(): String = "msg-${UUID.randomUUID()}"
+
 data class ChatMessage(
-    val id: String = UUID.randomUUID().toString(), val role: String, val content: String,
+    val id: String = newClientMessageId(), val role: String, val content: String,
     val reasoning: String = "", val createdAt: String? = null,
     val imageDataUrl: String? = null, val attachmentName: String? = null,
     val wire: JSONObject? = null,
@@ -37,6 +39,8 @@ data class ChatSession(
     val mode: String = "chat", val phase: String = "chat", val kind: String = "chat",
     val messages: List<ChatMessage> = emptyList(), val createdAt: String? = null, val updatedAt: String? = null,
     val wire: JSONObject? = null,
+    /** Local draft shells are bound to a project/assistant but must not use a session draft key. */
+    val persisted: Boolean = false,
 )
 data class SessionPage(val sessions: List<ChatSession>, val nextCursor: String?)
 data class UploadedFile(val id: String, val name: String, val mimeType: String, val size: Long)
@@ -687,7 +691,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     private fun parseSession(json: JSONObject): ChatSession {
         val array = json.optJSONArray("messages") ?: JSONArray()
         val messages = (0 until array.length()).map { i -> ChatWire.hydrateMessage(array.optJSONObject(i) ?: JSONObject()) }
-        return ChatSession(id = json.optString("id"), title = json.optString("title"), topic = json.optString("topic"), mode = json.optString("mode", "chat"), phase = json.optString("phase", "chat"), kind = json.optString("kind", "chat"), messages = messages, createdAt = json.optString("createdAt").takeIf { it.isNotBlank() && it != "null" }, updatedAt = json.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }, wire = JSONObject(json.toString()))
+        return ChatSession(id = json.optString("id"), title = json.optString("title"), topic = json.optString("topic"), mode = json.optString("mode", "chat"), phase = json.optString("phase", "chat"), kind = json.optString("kind", "chat"), messages = messages, createdAt = json.optString("createdAt").takeIf { it.isNotBlank() && it != "null" }, updatedAt = json.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }, wire = JSONObject(json.toString()), persisted = true)
     }
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
     private fun encodePath(value: String) = Uri.encode(value)

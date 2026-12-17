@@ -88,7 +88,7 @@ internal class NativeLatexPlugin(
             visitor.blockStart(block)
             val latex = block.latex().orEmpty()
             val start = visitor.length()
-            visitor.builder().append(MATH_PLACEHOLDER)
+            visitor.builder().append(copyableLatex(latex, block = true))
             val drawable = NativeLatexAsyncDrawable(latex, loader, blockResolver, block = true)
             loader.prerenderForBackgroundFrame(drawable)
             visitor.setSpans(start, NativeJLatexMathSpan(visitor.configuration().theme(), drawable, inline = false))
@@ -97,7 +97,7 @@ internal class NativeLatexPlugin(
         builder.on(JLatexMathNode::class.java) { visitor, node ->
             val latex = node.latex().orEmpty()
             val start = visitor.length()
-            visitor.builder().append(MATH_PLACEHOLDER)
+            visitor.builder().append(copyableLatex(latex, block = false))
             val drawable = NativeLatexAsyncDrawable(latex, loader, inlineResolver, block = false)
             loader.prerenderForBackgroundFrame(drawable)
             visitor.setSpans(start, NativeJLatexMathSpan(visitor.configuration().theme(), drawable, inline = true))
@@ -129,9 +129,11 @@ internal class NativeLatexPlugin(
         private val inline: Boolean,
     ) : AsyncDrawableSpan(theme, drawable, ALIGN_CENTER, false) {
         override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
-            if (!inline) return super.getSize(paint, text, start, end, fm)
             val async = drawable
-            if (!async.hasResult()) return (paint.measureText(text, start, end) + .5f).toInt()
+            // The hidden copyable TeX can be much wider than the pending indicator. Keep the
+            // pre-bitmap layout compact regardless of how much source a selection would copy.
+            if (!async.hasResult()) return (paint.measureText(MATH_PLACEHOLDER) + .5f).toInt()
+            if (!inline) return super.getSize(paint, text, start, end, fm)
             val bounds = async.bounds
             if (fm != null) {
                 val half = bounds.bottom / 2
@@ -201,9 +203,22 @@ private class NativeLatexBlockParserFactory : org.commonmark.parser.block.Abstra
     }
 }
 
+/* The replacement span owns painting and measurement, so its underlying characters can carry
+ * selectable/copyable TeX without ever drawing as raw source while the bitmap loads. */
+private fun copyableLatex(latex: String, block: Boolean): String =
+    (if (block) "\\[" else "\\(") + latex.trim() + (if (block) "\\]" else "\\)")
+
 private const val MATH_PLACEHOLDER = "[公式]"
 private const val MAX_BITMAP_PIXELS = 1_500_000
 private const val RENDER_SCALE = 2
+
+/** TeX comments end at a physical newline, so cache normalization may collapse spaces/tabs
+ * inside each line but must never flatten lines into one. */
+private val horizontalLatexWhitespace = Regex("[ \\t]+")
+internal fun normalizeNativeLatexKey(source: String): String =
+    source.replace("\r\n", "\n").replace('\r', '\n').trim()
+        .split('\n')
+        .joinToString("\n") { it.trim().replace(horizontalLatexWhitespace, " ") }
 
 internal class NativeLatexAsyncDrawable(
     destination: String,
@@ -340,9 +355,9 @@ private class NativeLatexLoader(
 
     private fun keyFor(drawable: AsyncDrawable): NativeLatexKey {
         val block = (drawable as? NativeLatexAsyncDrawable)?.block == true
-        // TeX collapses insignificant whitespace. Normalizing the cache key prevents visually
-        // identical streaming frames from compiling separate bitmaps because a line break moved.
-        val latex = drawable.destination.trim().replace(whitespacePattern, " ")
+        // Collapse insignificant horizontal whitespace without erasing the physical newlines
+        // that terminate TeX comments.
+        val latex = normalizeNativeLatexKey(drawable.destination)
         return NativeLatexKey(latex, block, if (block) blockTextSize else inlineTextSize, textColor)
     }
 

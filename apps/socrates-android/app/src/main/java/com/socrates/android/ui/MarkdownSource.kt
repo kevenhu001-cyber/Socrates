@@ -218,7 +218,7 @@ internal object MarkdownSource {
         "argmin" to "\\operatorname{argmin}", "argmax" to "\\operatorname{argmax}",
     )
 
-    private fun repairMathBody(body: String): String {
+    internal fun repairMathBody(body: String): String {
         var repaired = Regex("\\\\(begin|end)\\{([A-Za-z*]+)\\}").replace(body) { match ->
             val replacement = mathEnvironmentNames[match.groupValues[2]]
             if (replacement == null) match.value else "\\${match.groupValues[1]}{$replacement}"
@@ -229,9 +229,41 @@ internal object MarkdownSource {
         repaired = rewriteMathMacro(repaired, "abs", 1) { "\\left\\vert ${it[0]} \\right\\vert" }
         repaired = rewriteMathMacro(repaired, "inner", 2) { "\\left\\langle ${it[0]},${it[1]} \\right\\rangle" }
         zeroArgumentMathMacros.forEach { (name, replacement) ->
-            repaired = repaired.replace(Regex("(?<!\\\\)\\\\$name(?![A-Za-z])")) { replacement }
+            repaired = replaceZeroArgumentMathMacro(repaired, name, replacement)
         }
         return repaired
+    }
+
+    private fun texCommandActive(source: String, at: Int): Boolean {
+        var cursor = at
+        var slashes = 0
+        while (cursor >= 0 && source[cursor] == '\\') {
+            slashes++
+            cursor--
+        }
+        return slashes % 2 == 1
+    }
+
+    private fun replaceZeroArgumentMathMacro(source: String, name: String, replacement: String): String {
+        val token = "\\" + name
+        var search = 0
+        var out: StringBuilder? = null
+        while (true) {
+            val at = source.indexOf(token, search)
+            if (at < 0) break
+            val end = at + token.length
+            if (!texCommandActive(source, at) || source.getOrNull(end)?.isLetter() == true) {
+                search = end
+                continue
+            }
+            val builder = out ?: StringBuilder(source.length + replacement.length).also { out = it }
+            builder.append(source, if (out == null) 0 else search, at)
+            builder.append(replacement)
+            search = end
+        }
+        val builder = out ?: return source
+        builder.append(source, search, source.length)
+        return builder.toString()
     }
 
     private fun rewriteMathMacro(source: String, name: String, arity: Int, replacement: (List<String>) -> String): String {
@@ -250,7 +282,7 @@ internal object MarkdownSource {
         while (true) {
             val at = source.indexOf(token, search)
             if (at < 0) return source
-            if (source.getOrNull(at - 1) == '\\') {
+            if (!texCommandActive(source, at)) {
                 search = at + token.length
                 continue
             }

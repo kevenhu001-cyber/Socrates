@@ -34,6 +34,20 @@ class MarkdownSourceTest {
         assertTrue(!display.contains("\\tag") && !display.contains("\\nonumber"))
     }
 
+    @Test fun macrosImmediatelyAfterTexRowBreaksAreStillCommands() {
+        val argumentRow = "x&=1" + "\\".repeat(3) + "norm{y}&=2"
+        assertTrue(MarkdownSource.repairMathBody(argumentRow).contains("\\left\\Vert y \\right\\Vert"))
+
+        val zeroArgumentRow = "x&=1" + "\\".repeat(3) + "R&=2"
+        assertTrue(MarkdownSource.repairMathBody(zeroArgumentRow).contains("\\mathbb{R}"))
+    }
+
+    @Test fun evenBackslashRunsDoNotCreateMacros() {
+        val inactive = "x&=1" + "\\".repeat(2) + "norm{y}&=2"
+        val repaired = MarkdownSource.repairMathBody(inactive)
+        assertFalse(repaired.contains("\\left\\Vert"))
+    }
+
     @Test fun priceRangesAreNotSubtractionFormulas() { listOf("§5-§10", "§5–§10", "§1,000-§2,000", "§5 到 §10").forEach(::unchanged) }
     @Test fun lowercaseWordsAndProseAreNotFormulas() { listOf("§only§", "§home§", "§xMax§", "§5 USD§", "§note see above§", "§5 (approx)§").forEach(::unchanged) }
     @Test fun numericFormulasFollowWebPolicy() { listOf("1/2", "3+4=7", "2^{10}", "-1", "0.5", "5", "1,000").forEach(::inline) }

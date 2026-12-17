@@ -43,8 +43,91 @@ class TranscriptFollowUiTest {
             }
         }
         compose.onNodeWithText("删除这条消息").performClick()
-        compose.onNodeWithContentDescription("删除消息").performClick()
+        compose.onNodeWithText("删除消息").performClick()
         compose.runOnIdle { assertEquals("user-1", deleted) }
+    }
+
+    @Test fun toolOnlyAssistantReplyKeepsDeleteAction() {
+        var deleted = ""
+        val wire = org.json.JSONObject().put("toolCalls", org.json.JSONArray().put(
+            org.json.JSONObject().put("id", "tool-1").put("name", "web_search").put("input", org.json.JSONObject())
+        ))
+        compose.setContent {
+            val context = LocalContext.current
+            val speech = remember { SpeechPlayback(context) {} }
+            DisposableEffect(speech) { onDispose { speech.dispose() } }
+            SocratesTheme {
+                Box(Modifier.width(340.dp).height(440.dp)) {
+                    Transcript(
+                        ChatUiState(
+                            current = ChatSession("local"),
+                            messages = listOf(ChatMessage(id = "assistant-1", role = "assistant", content = "", wire = wire)),
+                        ),
+                        speech = speech,
+                        onMessageAction = { action, message -> if (action == "delete") deleted = message.id },
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("消息操作").performClick()
+        compose.onNodeWithText("删除消息").performClick()
+        compose.runOnIdle { assertEquals("assistant-1", deleted) }
+    }
+
+    @Test fun historicalAssistantRegenerationIsLabeledAsNewChat() {
+        compose.setContent {
+            val context = LocalContext.current
+            val speech = remember { SpeechPlayback(context) {} }
+            DisposableEffect(speech) { onDispose { speech.dispose() } }
+            SocratesTheme {
+                Box(Modifier.width(340.dp).height(520.dp)) {
+                    Transcript(
+                        ChatUiState(
+                            current = ChatSession("local", persisted = true),
+                            messages = listOf(
+                                ChatMessage(id = "u1", role = "user", content = "第一问"),
+                                ChatMessage(id = "a1", role = "assistant", content = "第一答"),
+                                ChatMessage(id = "u2", role = "user", content = "第二问"),
+                                ChatMessage(id = "a2", role = "assistant", content = "第二答"),
+                            ),
+                        ),
+                        speech = speech,
+                    )
+                }
+            }
+        }
+        compose.onAllNodesWithContentDescription("消息操作")[0].performClick()
+        compose.onNodeWithText("在新对话中重新生成").assertIsDisplayed()
+    }
+
+    @Test fun incognitoHistoricalAssistantCannotRegenerate() {
+        compose.setContent {
+            val context = LocalContext.current
+            val speech = remember { SpeechPlayback(context) {} }
+            DisposableEffect(speech) { onDispose { speech.dispose() } }
+            SocratesTheme {
+                Box(Modifier.width(340.dp).height(520.dp)) {
+                    Transcript(
+                        ChatUiState(
+                            current = ChatSession("local"), incognito = true,
+                            messages = listOf(
+                                ChatMessage(id = "u1", role = "user", content = "第一问"),
+                                ChatMessage(id = "a1", role = "assistant", content = "第一答"),
+                                ChatMessage(id = "u2", role = "user", content = "第二问"),
+                                ChatMessage(id = "a2", role = "assistant", content = "第二答"),
+                            ),
+                        ),
+                        speech = speech,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("有帮助").assertDoesNotExist()
+        compose.onNodeWithContentDescription("没有帮助").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("消息操作")[0].performClick()
+        compose.onNodeWithText("重新生成").assertDoesNotExist()
+        compose.onNodeWithText("在新对话中重新生成").assertDoesNotExist()
+        compose.onNodeWithText("从此处创建分支").assertDoesNotExist()
     }
 
     @Test fun readingSurvivesStreamGrowthAndViewportShrinkThenCanRejoin() {

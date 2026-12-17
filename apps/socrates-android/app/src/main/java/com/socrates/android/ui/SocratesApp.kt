@@ -272,6 +272,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         if (composerDraft.isNotBlank() || vm.state.value.attachments.isNotEmpty()) pendingDraftChange = action
         else action()
     }
+    fun protectForkDraft(action: () -> Unit) {
+        if (!ui.incognito) protectDraft(action) else action()
+    }
     val findMatches = remember(ui.messages, findQuery) {
         if (findQuery.isBlank()) emptyList()
         else ui.messages.filter { VisibleChatText.body(it.role, it.content).contains(findQuery, ignoreCase = true) }
@@ -417,9 +420,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         onSurfacePrompt = { text -> vm.cancelOrdinaryOpen(); vm.updateComposerDraft(text); composerFocusRequest++ },
                         onModeStarter = startMode) { action, message ->
                         when (action) {
-                            "edit" -> { editMessage = message; editText = message.content }
-                            "regenerate" -> vm.regenerate(message)
-                            "branch" -> vm.branch(message)
+                            "edit" -> protectForkDraft { editMessage = message; editText = message.content }
+                            "regenerate" -> protectForkDraft { vm.regenerate(message) }
+                            "branch" -> protectForkDraft { vm.branch(message) }
                             "delete" -> vm.deleteMessage(message)
                             "share" -> shareTranscript(context, listOf(message), vm::error)
                             "up", "down", "none" -> vm.feedback(message, action)
@@ -596,8 +599,11 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     editMessage?.let { message ->
         SocratesAlert(onDismissRequest = { editMessage = null }, title = { Text("编辑并重新发送") },
-            text = { Column { Text("此操作会删除本消息之后的对话，再生成新回复。"); SocratesField(editText, { editText = it }, modifier = Modifier.heightIn(max = 300.dp)) } },
-            confirmButton = { SocratesTextButton(onClick = { vm.editAndReplay(message, editText); editMessage = null }, enabled = editText.isNotBlank() && !ui.streaming && !ui.busy) { Text("确认重发") } },
+            text = { Column {
+                Text(if (ui.incognito) "此操作会删除本消息之后的对话，再生成新回复。" else "原对话会保留；此操作会在新对话分支中使用修改后的消息重新生成。")
+                SocratesField(editText, { editText = it }, modifier = Modifier.heightIn(max = 300.dp))
+            } },
+            confirmButton = { SocratesTextButton(onClick = { vm.editAndReplay(message, editText); editMessage = null }, enabled = editText.isNotBlank() && !ui.streaming && !ui.busy) { Text(if (ui.incognito) "确认重发" else "在新对话中重发") } },
             dismissButton = { SocratesTextButton(onClick = { editMessage = null }) { Text("取消") } })
     }
     sessionAction?.let { session ->
@@ -920,7 +926,20 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(ui.messages, key = { it.id }, contentType = { it.role }) { message ->
-                MessageBubble(message, ui.streaming && message.id == ui.messages.lastOrNull()?.id, !ui.streaming && !ui.busy, !ui.streaming && !ui.busy && !ui.incognito, speech, ui.feedbackRatings["${ui.current?.id}:${message.id}"] ?: message.wire?.optString("feedback")?.takeIf { it in setOf("up", "down") } ?: "none", onMessageAction, onSurfacePrompt, fresh = message.role == "user" && message.id == ui.freshUserMessageId, highlighted = message.id == highlightId)
+                val lastMessageId = ui.messages.lastOrNull()?.id
+                val durableConversation = !ui.incognito && ui.current?.persisted == true
+                MessageBubble(message,
+                    streaming = ui.streaming && message.id == lastMessageId,
+                    actionsEnabled = !ui.streaming && !ui.busy,
+                    durableActionsEnabled = durableConversation,
+                    canRegenerate = if (ui.incognito) message.id == lastMessageId else durableConversation,
+                    regenerateInNewChat = durableConversation && message.id != lastMessageId,
+                    speech = speech,
+                    feedback = ui.feedbackRatings["${ui.current?.id}:${message.id}"] ?: message.wire?.optString("feedback")?.takeIf { it in setOf("up", "down") } ?: "none",
+                    onAction = onMessageAction,
+                    onSurfacePrompt = onSurfacePrompt,
+                    fresh = message.role == "user" && message.id == ui.freshUserMessageId,
+                    highlighted = message.id == highlightId)
                 if (ui.streaming && message.role == "assistant" && message.id == ui.messages.lastOrNull()?.id && message.content.isBlank()) {
                     val tools = message.wire?.optJSONArray("toolCalls")?.length() ?: 0
                     val completed = completedToolCount(message.wire)
@@ -952,7 +971,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabled: Boolean = true, durableActionsEnabled: Boolean = actionsEnabled, speech: SpeechPlayback, feedback: String, onAction: (String, ChatMessage) -> Unit = { _, _ -> }, onSurfacePrompt: (String) -> Unit = {}, fresh: Boolean = false, highlighted: Boolean = false) {
+private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabled: Boolean = true, durableActionsEnabled: Boolean = actionsEnabled, canRegenerate: Boolean = true, regenerateInNewChat: Boolean = false, speech: SpeechPlayback, feedback: String, onAction: (String, ChatMessage) -> Unit = { _, _ -> }, onSurfacePrompt: (String) -> Unit = {}, fresh: Boolean = false, highlighted: Boolean = false) {
     val user = message.role == "user"
     val visibleText = remember(message.role, message.content) { VisibleChatText.body(message.role, message.content) }
     val searchHighlight = if (!user && highlighted) Modifier.drawBehind {
@@ -983,10 +1002,23 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                                     fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.OnUserBubble)
                             }
                             SocratesMenu(showActions, { showActions = false }, modifier = Modifier.width(252.dp)) {
-                                TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, speech, feedback) { action, turn ->
+                                val clipboard = LocalClipboardManager.current
+                                fun action(key: String) {
                                     showActions = false
-                                    onAction(action, turn)
+                                    onAction(key, message)
                                 }
+                                SocratesMenuItem({ Text("复制消息") }, {
+                                    showActions = false
+                                    clipboard.setText(AnnotatedString(visibleText))
+                                }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Copy, modifier = Modifier.size(18.dp)) })
+                                SocratesMenuItem({ Text("分享消息文本") }, { action("share") },
+                                    leadingIcon = { ReferenceIcon(ReferenceGlyph.Share, modifier = Modifier.size(18.dp)) })
+                                SocratesMenuItem({ Text("编辑并重发") }, { action("edit") }, enabled = actionsEnabled,
+                                    leadingIcon = { ReferenceIcon(ReferenceGlyph.Edit, modifier = Modifier.size(18.dp)) })
+                                if (durableActionsEnabled) SocratesMenuItem({ Text("从此处创建分支") }, { action("branch") }, enabled = actionsEnabled,
+                                    leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) })
+                                SocratesMenuItem({ Text("删除消息", color = SocratesDesign.Danger) }, { action("delete") }, enabled = actionsEnabled,
+                                    leadingIcon = { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = SocratesDesign.Danger) })
                             }
                         }
                     }
@@ -1058,56 +1090,54 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
             if (!user) MessageAttachmentList(message)
         }
         // Same height during and after generation: finishing a reply must not move the last line.
-        if (message.content.isNotBlank() && (!user || visibleText.isBlank())) {
+        // Tool-only assistant rows still need their overflow menu even without answer text.
+        val hasToolActivity = (message.wire?.optJSONArray("toolCalls")?.length() ?: 0) > 0
+        val hasTurnActions = if (user) message.content.isNotBlank() && visibleText.isBlank()
+            else message.content.isNotBlank() || hasToolActivity
+        if (hasTurnActions) {
             val placement = if (user) Modifier else Modifier.padding(top = 6.dp, bottom = 2.dp).offset(x = (-12).dp)
             Box(placement.heightIn(min = SocratesDesign.Touch)) {
-                if (!streaming) TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, speech, feedback, onAction)
+                if (!streaming) TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, canRegenerate, regenerateInNewChat, speech, feedback, onAction)
             }
         }
     }
 }
 
 @Composable
-private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Boolean, durableEnabled: Boolean, speech: SpeechPlayback,
+private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Boolean, durableEnabled: Boolean, canRegenerate: Boolean, regenerateInNewChat: Boolean, speech: SpeechPlayback,
                         feedback: String, onAction: (String, ChatMessage) -> Unit) {
-    val user = message.role == "user"
     val playing = speech.playingId == message.id
     var menu by remember(message.id) { mutableStateOf(false) }
-    BoxWithConstraints(if (user && visibleText.isNotBlank()) Modifier.fillMaxWidth() else Modifier) {
+    BoxWithConstraints {
         val compact = maxWidth < SocratesDesign.Touch * 6
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-            if (visibleText.isNotBlank()) TranscriptCopyButton(visibleText, if (user) "复制消息" else "复制回复")
-            if (user) {
-                if (visibleText.isNotBlank()) TurnIcon(ReferenceGlyph.Share, "分享消息文本") { onAction("share", message) }
-                TurnIcon(ReferenceGlyph.Edit, "编辑并重发", enabled) { onAction("edit", message) }
-                TurnIcon(ReferenceGlyph.Branch, "从此处创建分支", durableEnabled) { onAction("branch", message) }
-                TurnIcon(ReferenceGlyph.Trash, "删除消息", enabled, danger = true) { onAction("delete", message) }
-            } else {
+            if (visibleText.isNotBlank()) TranscriptCopyButton(visibleText, "复制回复")
+            if (durableEnabled) {
                 TurnIcon(if (feedback == "up") ReferenceGlyph.ThumbUpFilled else ReferenceGlyph.ThumbUp,
-                    if (feedback == "up") "撤回有用评价" else "有帮助", durableEnabled, feedback == "up") {
+                    if (feedback == "up") "撤回有用评价" else "有帮助", enabled, feedback == "up") {
                     onAction(if (feedback == "up") "none" else "up", message)
                 }
                 TurnIcon(if (feedback == "down") ReferenceGlyph.ThumbDownFilled else ReferenceGlyph.ThumbDown,
-                    if (feedback == "down") "撤回负面评价" else "没有帮助", durableEnabled, feedback == "down") {
+                    if (feedback == "down") "撤回负面评价" else "没有帮助", enabled, feedback == "down") {
                     onAction(if (feedback == "down") "none" else "down", message)
                 }
-                TurnIcon(if (playing) ReferenceGlyph.SpeakerOff else ReferenceGlyph.Speaker,
-                    if (playing) "停止朗读" else "朗读回复", active = playing) { speech.toggle(message.id, visibleText) }
-                if (!compact && visibleText.isNotBlank()) TurnIcon(ReferenceGlyph.Share, "分享回复文本") { onAction("share", message) }
-                Box {
-                    TurnIcon(ReferenceGlyph.MoreHorizontal, "消息操作", active = menu) { menu = true }
-                    SocratesMenu(menu, { menu = false }) {
-                        if (compact && visibleText.isNotBlank()) SocratesMenuItem({ Text("分享回复文本") }, { menu = false; onAction("share", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Share, modifier = Modifier.size(18.dp)) })
-                        SocratesMenuItem({ Text("重新生成（移除后续消息）") }, { menu = false; onAction("regenerate", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Refresh, modifier = Modifier.size(18.dp)) }, enabled = enabled)
-                        SocratesMenuItem({ Text("从此处创建分支") }, { menu = false; onAction("branch", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
-                        if (feedback != "none") SocratesMenuItem({ Text("清除反馈") }, { menu = false; onAction("none", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Close, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
-                        SocratesMenuItem({ Text("删除消息", color = SocratesDesign.Danger) }, { menu = false; onAction("delete", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = SocratesDesign.Danger) }, enabled = enabled)
-                    }
+            }
+            if (visibleText.isNotBlank()) TurnIcon(if (playing) ReferenceGlyph.SpeakerOff else ReferenceGlyph.Speaker,
+                if (playing) "停止朗读" else "朗读回复", active = playing) { speech.toggle(message.id, visibleText) }
+            if (!compact && visibleText.isNotBlank()) TurnIcon(ReferenceGlyph.Share, "分享回复文本") { onAction("share", message) }
+            Box {
+                TurnIcon(ReferenceGlyph.MoreHorizontal, "消息操作", active = menu) { menu = true }
+                SocratesMenu(menu, { menu = false }) {
+                    if (compact && visibleText.isNotBlank()) SocratesMenuItem({ Text("分享回复文本") }, { menu = false; onAction("share", message) },
+                        leadingIcon = { ReferenceIcon(ReferenceGlyph.Share, modifier = Modifier.size(18.dp)) })
+                    if (canRegenerate) SocratesMenuItem({ Text(if (regenerateInNewChat) "在新对话中重新生成" else "重新生成") }, { menu = false; onAction("regenerate", message) },
+                        leadingIcon = { ReferenceIcon(ReferenceGlyph.Refresh, modifier = Modifier.size(18.dp)) }, enabled = enabled)
+                    if (durableEnabled) SocratesMenuItem({ Text("从此处创建分支") }, { menu = false; onAction("branch", message) },
+                        leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) }, enabled = enabled)
+                    if (durableEnabled && feedback != "none") SocratesMenuItem({ Text("清除反馈") }, { menu = false; onAction("none", message) },
+                        leadingIcon = { ReferenceIcon(ReferenceGlyph.Close, modifier = Modifier.size(18.dp)) }, enabled = enabled)
+                    SocratesMenuItem({ Text("删除消息", color = SocratesDesign.Danger) }, { menu = false; onAction("delete", message) },
+                        leadingIcon = { ReferenceIcon(ReferenceGlyph.Trash, modifier = Modifier.size(18.dp), tint = SocratesDesign.Danger) }, enabled = enabled)
                 }
             }
         }
@@ -1115,12 +1145,11 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
 }
 
 @Composable
-private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = true, active: Boolean? = null, danger: Boolean = false, onClick: () -> Unit) {
+private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = true, active: Boolean? = null, onClick: () -> Unit) {
     SocratesIconButton(onClick = onClick, enabled = enabled,
         modifier = Modifier.semantics { if (active != null) selected = active }) {
         val tint = when {
             !enabled -> SocratesDesign.Disabled
-            danger -> SocratesDesign.Danger
             active == true -> SocratesDesign.Ink
             else -> SocratesDesign.Muted
         }

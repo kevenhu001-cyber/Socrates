@@ -81,10 +81,41 @@ class ChatWireTest {
         assertNotEquals(source.id, fork.id); assertEquals(1, fork.messages.size); assertNotEquals("u", fork.messages[0].id)
         assertEquals("project", fork.wire!!.getString("projectId")); assertEquals("source", fork.wire.getJSONObject("branchedFrom").getString("sessionId"))
         assertFalse(fork.wire.has("streamingText")); assertFalse(fork.messages[0].wire!!.has("clientId")); assertTrue(user.wire!!.has("clientId"))
+        assertFalse("an unsaved fork must not inherit the source session's durable identity", fork.persisted)
     }
+
+    @Test fun localMessageIdsUseTheClientIdNamespaceRatherThanDatabaseUuids() {
+        val message = ChatMessage(role = "user", content = "hello")
+        assertTrue(message.id.startsWith("msg-"))
+        assertFalse(message.id.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")))
+        assertEquals(message.id, ChatWire.message(message).getString("clientId"))
+
+        val branch = ChatWire.branch(ChatSession(id = "source", messages = listOf(message)), message.id)
+        assertTrue(branch.messages.single().id.startsWith("msg-"))
+    }
+
     @Test fun regenerateTargetsOnlyThePrecedingUserTurn() {
         val rows = listOf(ChatMessage(id = "u1", role = "user", content = "first"), ChatMessage(id = "a1", role = "assistant", content = "one"), ChatMessage(id = "u2", role = "user", content = "second"))
         assertEquals("u1", ChatWire.userAnchor(rows, "a1")?.id); assertNull(ChatWire.userAnchor(rows, "missing"))
+        val orphaned = listOf(rows[0], rows[1], ChatMessage(id = "a2", role = "assistant", content = "orphaned"))
+        assertNull(ChatWire.userAnchor(orphaned, "a2"))
+    }
+
+    @Test fun regenerationForkExcludesTheReplayedPromptAndRekeysItSeparately() {
+        val first = ChatMessage(id = "u1", role = "user", content = "first")
+        val answer = ChatMessage(id = "a1", role = "assistant", content = "answer")
+        val replay = ChatMessage(id = "u2", role = "user", content = "regenerate me", wire = JSONObject().put("id", "db-user").put("clientId", "client-user"))
+        val source = ChatSession(id = "source", title = "title", messages = listOf(first, answer, replay), persisted = true)
+        val fork = ChatWire.regenerationFork(source, "u2")
+        assertEquals(listOf("first", "answer"), fork.messages.map { it.content })
+        assertFalse(fork.persisted)
+        assertEquals("title", fork.title)
+        assertEquals("client-user", fork.wire!!.getJSONObject("branchedFrom").getString("clientId"))
+
+        val prompt = ChatWire.forkMessage(replay)
+        assertTrue(prompt.id.startsWith("msg-"))
+        assertFalse(prompt.wire!!.has("clientId"))
+        assertEquals("regenerate me", prompt.content)
     }
     @Test fun toolEventsMergeByIdAndCompleteWithStructuredResults() {
         val history = ToolHistory()
