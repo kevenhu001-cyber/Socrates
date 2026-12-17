@@ -328,7 +328,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 ref={disclosure}
                 type="button"
                 color="secondary"
-                variant="outline"
+                variant="solid"
                 size="md"
                 aria-expanded={expanded}
                 aria-controls={controlsId}
