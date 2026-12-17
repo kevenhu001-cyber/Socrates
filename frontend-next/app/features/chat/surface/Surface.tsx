@@ -18,6 +18,8 @@ import {
   useDeferredValue,
   Suspense,
   useContext,
+  useEffect,
+  useId,
   useMemo,
   useState,
   type CSSProperties,
@@ -29,6 +31,7 @@ import {
   isSafeIntelligentUiStateKey,
   normalizeIntelligentUiImageUrl,
   parseIntelligentUiRecords,
+  resolveIntelligentUiValue,
   type IntelligentUiNode,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
@@ -39,6 +42,7 @@ import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
 import OpenUiView from './openui/OpenUiView';
+import { publishWidgetContext, unpublishWidgetContext } from './widgetContext';
 import {
   asNumber,
   asText,
@@ -71,11 +75,72 @@ import { RichText } from '../RichText';
  */
 
 const Simulation = lazy(() => import('./simulation/Simulation'));
+const NO_TOOLS: ReadonlyArray<unknown> = [];
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
   if (!text) return [];
   return parseIntelligentUiRecords(text);
+}
+
+function contextText(value: unknown, length = 80) {
+  const text = asText(value).replace(/\s+/g, ' ').trim();
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text;
+}
+
+function controlValueText(
+  node: IntelligentUiNode,
+  value: unknown,
+  resolution: { state: IntelligentUiState; tools: ReadonlyArray<unknown> },
+) {
+  if (node.type === 'choice' && Array.isArray(node.options)) {
+    for (const option of node.options.filter(isRecord)) {
+      if (Object.is(resolveIntelligentUiValue(option.value, resolution), value))
+        return contextText(resolveIntelligentUiValue(option.label ?? option.value, resolution));
+    }
+  }
+  if (node.type === 'tabs' && Array.isArray(node.tabs)) {
+    for (const tab of node.tabs.filter(isRecord)) {
+      if (tab.id === value)
+        return contextText(resolveIntelligentUiValue(tab.label ?? tab.id, resolution));
+    }
+  }
+  if (node.type === 'steps' && typeof value === 'number' && Array.isArray(node.items)) {
+    const item = node.items.filter(isRecord)[Math.max(0, Math.round(value))];
+    if (item)
+      return contextText(resolveIntelligentUiValue(item.title ?? item.label, resolution));
+  }
+  const suffix = contextText(resolveIntelligentUiValue(node.suffix, resolution), 16);
+  const text = contextText(value);
+  return suffix && text ? `${text} ${suffix}` : text;
+}
+
+function widgetDetails(
+  nodes: ReadonlyArray<IntelligentUiNode>,
+  state: IntelligentUiState,
+  defaults: IntelligentUiState,
+  tools: ReadonlyArray<unknown>,
+) {
+  const resolution = { state, tools };
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  let omitted = 0;
+  for (const node of nodes) {
+    const bind = typeof node.bind === 'string' ? node.bind : '';
+    if (!bind || seen.has(bind) || !(bind in state) || Object.is(state[bind], defaults[bind]))
+      continue;
+    seen.add(bind);
+    if (parts.length >= 6) {
+      omitted += 1;
+      continue;
+    }
+    const label =
+      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || bind;
+    const value = controlValueText(node, state[bind], resolution);
+    if (value) parts.push(`${label}: ${value}`);
+  }
+  if (omitted) parts.push(`+${omitted} more changed controls`);
+  return parts.join('; ');
 }
 
 function serializedKey(value: unknown, prefix: string) {
@@ -1257,7 +1322,7 @@ class SurfaceErrorBoundary extends Component<
 function Surface({
   source,
   title,
-  tools = [],
+  tools = NO_TOOLS,
 }: Readonly<{
   source: string;
   title?: string;
@@ -1265,6 +1330,7 @@ function Surface({
 }>) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
+  const widgetId = useId();
   const nodes = useMemo(() => surfaceNodes(source), [source]);
   const defaults = useMemo(() => initialStateForNodes(nodes), [nodes]);
   const children = useMemo(() => childMap(nodes), [nodes]);
@@ -1275,6 +1341,23 @@ function Surface({
     setSeenDefaults(defaults);
     setState((previous) => mergeDefaults(previous, defaults));
   }
+  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools), [
+    nodes,
+    state,
+    defaults,
+    tools,
+  ]);
+  const documentTitle = useMemo(() => {
+    if (title) return title;
+    const titled = nodes.find((node) => !node.parent && node.title);
+    return titled
+      ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
+      : undefined;
+  }, [title, nodes, state, tools]);
+  useEffect(() => {
+    publishWidgetContext(widgetId, documentTitle, details);
+    return () => unpublishWidgetContext(widgetId);
+  }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
@@ -1296,7 +1379,7 @@ function Surface({
     <section
       className={styles.surface}
       data-surface
-      aria-label={title || t({ en: 'Interactive result', zh: '交互结果' })}
+      aria-label={documentTitle || t({ en: 'Interactive result', zh: '交互结果' })}
     >
       {resettable && (
         <Button

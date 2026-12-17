@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { promptState } from './promptState';
+import { compactState, promptState } from './promptState';
 
 const en = (copy: Readonly<{ en: string; zh: string }>) => copy.en;
 
@@ -28,5 +28,26 @@ describe('promptState', () => {
   it('ignores non-object state', () => {
     expect(promptState(null, en)).toBe('');
     expect(promptState([], en)).toBe('');
+  });
+});
+
+describe('compactState', () => {
+  it('unwraps OpenUI field envelopes into one-line model context', () => {
+    expect(
+      compactState({
+        $scale: 2,
+        preferences: {
+          mode: { value: 'Cosine', componentType: 'SegmentedControl' },
+        },
+      }),
+    ).toBe('$scale: 2; preferences: {"mode":"Cosine"}');
+  });
+
+  it('bounds the number and size of live fields', () => {
+    const state = compactState(
+      Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`field${index}`, index])),
+      3,
+    );
+    expect(state).toBe('field0: 0; field1: 1; field2: 2; +7 more fields');
   });
 });

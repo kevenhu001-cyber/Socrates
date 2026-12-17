@@ -3592,7 +3592,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
 test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  const { errors } = await fixture(page);
+  const { errors, request } = await fixture(page, undefined, richId);
   await page.addInitScript(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -3725,6 +3725,17 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await second.press('Enter');
   await expect(page.getByText('Second section body')).not.toBeVisible();
   await expect(second).toBeFocused();
+
+  await chooseMediumEffort(page);
+  const composer = page.getByRole('textbox');
+  await composer.fill('What did I change?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('The slope is')).toBeVisible();
+  const widgetContext = request()?.messages.find(
+    (message) => message.role === 'system' && message.content.includes('[Live interactive UI state]'),
+  );
+  expect(widgetContext?.content).toContain('Function explorer');
+  expect(widgetContext?.content).toContain('Frequency: 2');
 
   /* The same fences in a public share render read-only: local controls still
      work, but prompt actions and mistake-book writes must not fire. */
@@ -3999,7 +4010,13 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 }, testInfo) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { errors, wasSent } = await fixture(page);
+  const { errors, wasSent, request } = await fixture(page, undefined, richId);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-chat-options',
+      JSON.stringify({ state: { reasoning: 'medium' } }),
+    );
+  });
   const program = [
     'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
     '$scale = 1',
@@ -4120,6 +4137,17 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
+  await manualFollowUp.fill('What is the current chart state?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('The slope is')).toBeVisible();
+  const liveOpenUiContext = request()?.messages.find(
+    (message) => message.role === 'system' && message.content.includes('[Live interactive UI state]'),
+  );
+  expect(liveOpenUiContext?.content).toContain('Interactive OpenUI result');
+  expect(liveOpenUiContext?.content).toContain('$scale: 2');
+  expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
+  const sentBeforeAction = wasSent();
   await chartStage.press('Shift+F10');
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
@@ -4137,7 +4165,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(followUp).toHaveValue(
     'Explain the chart.\n\nCurrent interactive state:\n- $scale: 2\n- $mode: Cosine',
   );
-  expect(wasSent()).toBe(false);
+  expect(wasSent()).toBe(sentBeforeAction);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
   const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });

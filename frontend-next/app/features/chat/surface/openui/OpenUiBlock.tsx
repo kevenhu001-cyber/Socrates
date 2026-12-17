@@ -1,7 +1,7 @@
 import { createParser, Renderer } from '@openuidev/react-lang';
 import { split, tokenize } from '@openuidev/lang-core';
 import { openUiProgramIssues } from '@socrates/core/openUiProgram';
-import { Component, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Component, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
@@ -10,7 +10,8 @@ import { FigureStatus } from '../../viz/FigureCard';
 import styles from '../../chat.module.css';
 import { openUiLibrary, openUiSchema } from './library';
 import { OpenUiSource } from './OpenUiSource';
-import { promptState } from './promptState';
+import { compactState, promptState } from './promptState';
+import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 
 const parser = createParser(openUiSchema, 'Col');
 
@@ -77,13 +78,16 @@ function Program({ source }: { source: string }) {
   const readOnly = useContext(TranscriptReadOnlyContext);
   const t = useLanguage();
   const [hasErrors, setHasErrors] = useState(false);
+  const widgetId = useId();
   const label = t({ en: 'Interactive OpenUI result', zh: 'OpenUI 交互结果' });
+  useEffect(() => () => unpublishWidgetContext(widgetId), [widgetId]);
   return (
     <section className={styles.surface} data-openui aria-label={label}>
       <Renderer
         response={source}
         library={openUiLibrary}
         publishObservability={false}
+        onStateUpdate={(state) => publishWidgetContext(widgetId, label, compactState(state))}
         onError={(errors) => setHasErrors(errors.some((error) => error.severity !== 'warning'))}
         onAction={(event) => {
           if (event.type === 'open_url' && typeof event.params.url === 'string')

@@ -1,5 +1,5 @@
 import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
@@ -17,6 +17,7 @@ import type {
   SimulationRequest,
 } from './protocol';
 import { changeDigits, formatValue } from './valueFormat';
+import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 
 /* A physics/demonstration surface node becomes one self-contained simulation
    card: the shared compiler runs in a dedicated worker, parameter changes and
@@ -74,6 +75,26 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   const latest = useRef<Input>({ values: {}, time: 0 });
   const tRef = useRef(t);
   tRef.current = t;
+  const widgetId = useId();
+  const details = useMemo(() => {
+    if (!ready) return '';
+    const parts: string[] = [];
+    for (const parameter of ready.parameters) {
+      const initial = defaults.current[parameter.id];
+      const current = values[parameter.id];
+      if (typeof current !== 'number' || Object.is(current, initial)) continue;
+      const unit = parameter.unit ? ` ${parameter.unit}` : '';
+      const digits = changeDigits(initial, current);
+      const currentText = digits == null ? String(current) : formatValue(current, digits);
+      parts.push(`${parameter.label || parameter.id}: ${currentText}${unit}`);
+    }
+    if (time > 0) parts.push(`time: ${formatValue(time)}`);
+    return parts.slice(0, 7).join('; ');
+  }, [ready, values, time]);
+  useEffect(() => {
+    publishWidgetContext(widgetId, ready?.title || title, details);
+    return () => unpublishWidgetContext(widgetId);
+  }, [widgetId, ready?.title, title, details]);
 
   useEffect(() => {
     let worker: Worker;

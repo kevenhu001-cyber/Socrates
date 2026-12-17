@@ -10,6 +10,37 @@ function stateValueText(value: unknown) {
   }
 }
 
+function plainValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(plainValue);
+  if (!value || typeof value !== 'object') return value;
+  const record = value as Record<string, unknown>;
+  if ('value' in record && 'componentType' in record) return plainValue(record.value);
+  return Object.fromEntries(
+    Object.entries(record).map(([key, entry]) => [key, plainValue(entry)]),
+  );
+}
+
+function compactText(value: unknown) {
+  const text = stateValueText(plainValue(value)).replace(/\s+/g, ' ').trim();
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
+}
+
+/** One-line live state for hidden model context; unlike promptState, this is
+ * not a user-editable handoff and can sacrifice formatting for compactness. */
+export function compactState(formState: unknown, maxFields = 8) {
+  if (!formState || typeof formState !== 'object' || Array.isArray(formState)) return '';
+  const entries = Object.entries(formState as Record<string, unknown>);
+  const parts: string[] = [];
+  for (const [key, value] of entries.slice(0, maxFields)) {
+    const label = key.replace(/\s+/g, ' ').trim();
+    const text = compactText(value);
+    if (label && text) parts.push(`${label}: ${text}`);
+  }
+  const omitted = entries.length - Math.min(entries.length, maxFields);
+  if (omitted) parts.push(`+${omitted} more fields`);
+  return parts.join('; ');
+}
+
 /** Render submitted widget state as a readable draft without silently dropping answers. */
 export function promptState(formState: unknown, t: Localize) {
   if (!formState || typeof formState !== 'object' || Array.isArray(formState)) return '';
