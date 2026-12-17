@@ -384,9 +384,9 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
+    0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
   --sc-shadow-composer-focus:
-    0 0 0 1px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
+    0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {

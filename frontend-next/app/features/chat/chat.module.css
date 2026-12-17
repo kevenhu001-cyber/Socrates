@@ -2531,7 +2531,6 @@
     .footer[data-empty] .composer:not([data-voice]) {
     --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
     --sc-shadow-composer: none;
-    --sc-shadow-composer-focus: inset 0 0 0 2px var(--sc-focus);
   }
 
   .footer:not([data-empty])::before {
