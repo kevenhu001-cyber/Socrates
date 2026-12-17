@@ -64,6 +64,12 @@ html[data-show-grid='true'] .main {
   transform: none;
 }
 
+/* An expanded interactive surface owns the conversation canvas; keep the
+   mobile shell chrome present in the layout but out of its way. */
+:global(body[data-surface-expanded='true']) .header {
+  visibility: hidden;
+}
+
 .header {
   display: flex;
   align-items: center;

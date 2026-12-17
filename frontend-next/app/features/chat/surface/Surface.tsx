@@ -11,16 +11,19 @@ import {
   Table,
   Text,
 } from '@mantine/core';
+import { useFocusTrap } from '@mantine/hooks';
 import {
   Component,
   lazy,
   memo,
   useDeferredValue,
   Suspense,
+  useCallback,
   useContext,
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -33,6 +36,7 @@ import {
   parseIntelligentUiRecords,
   resolveIntelligentUiValue,
   type IntelligentUiNode,
+  type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { useLanguage } from '../../../lib/language';
@@ -58,6 +62,7 @@ import {
   type UiAction,
 } from './runtime';
 import { RichText } from '../RichText';
+import { ExpandIcon, XmarkIcon } from '../../../ui/icons';
 
 /**
  * Renders an intelligent UI surface (`render_intelligent_ui` nodes).
@@ -76,6 +81,17 @@ import { RichText } from '../RichText';
 
 const Simulation = lazy(() => import('./simulation/Simulation'));
 const NO_TOOLS: ReadonlyArray<unknown> = [];
+const EXPANDABLE_NODE_TYPES = new Set<IntelligentUiNodeType>([
+  'chart',
+  'demonstration',
+  'entity',
+  'image-gallery',
+  'openui',
+  'physics',
+  'table',
+  'tabs',
+  'visualization',
+]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
@@ -1181,7 +1197,11 @@ function SimulationNode({ node, context }: NodeProps) {
   );
   return (
     <Suspense fallback={fallback}>
-      <Simulation source={simulationSource(node)} title={title || undefined} />
+      <Simulation
+        source={simulationSource(node)}
+        title={title || undefined}
+        expanded={context.expanded}
+      />
     </Suspense>
   );
 }
@@ -1354,6 +1374,46 @@ function Surface({
       ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
       : undefined;
   }, [title, nodes, state, tools]);
+  const [expanded, setExpanded] = useState(false);
+  const [inlineHeight, setInlineHeight] = useState(0);
+  const surfaceRef = useRef<HTMLElement | null>(null);
+  const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const focusTrapRef = useFocusTrap(expanded);
+  const expandable =
+    nodes.some((node) => EXPANDABLE_NODE_TYPES.has(node.type)) || nodes.length >= 8;
+  const closeExpanded = useCallback(() => {
+    setExpanded(false);
+    window.requestAnimationFrame(() =>
+      expandButtonRef.current?.focus({ preventScroll: true }),
+    );
+  }, []);
+  useEffect(() => {
+    if (!expanded) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeExpanded();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [expanded, closeExpanded]);
+  useEffect(() => {
+    if (!expanded) return;
+    const { body, documentElement } = document;
+    const overflow = body.style.overflow;
+    const paddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+    const basePadding = parseFloat(window.getComputedStyle(body).paddingRight) || 0;
+    body.style.overflow = 'hidden';
+    body.dataset.surfaceExpanded = 'true';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${basePadding + scrollbarWidth}px`;
+    return () => {
+      body.style.overflow = overflow;
+      body.style.paddingRight = paddingRight;
+      delete body.dataset.surfaceExpanded;
+    };
+  }, [expanded]);
   useEffect(() => {
     publishWidgetContext(widgetId, documentTitle, details);
     return () => unpublishWidgetContext(widgetId);
@@ -1374,31 +1434,75 @@ function Surface({
     nodesById,
     tools,
     readOnly,
+    expanded,
   };
   return (
-    <section
-      className={styles.surface}
-      data-surface
-      aria-label={t({ en: 'Interactive result', zh: '交互结果' })}
+    <div
+      className={styles.surfaceDisplay}
+      style={expanded && inlineHeight ? { minBlockSize: inlineHeight } : undefined}
     >
-      {resettable && (
-        <Button
-          disabled={!changed}
-          variant="subtle"
-          size="compact-xs"
-          radius="xl"
-          className={styles.surfaceReset}
-          onClick={() => setState(defaults)}
-        >
-          {t({ en: 'Reset values', zh: '重置参数' })}
-        </Button>
-      )}
-      <Stack gap={10}>
-        {roots.map((node) => (
-          <Node key={node.id} node={node} context={context} />
-        ))}
-      </Stack>
-    </section>
+      <section
+        ref={(node) => {
+          surfaceRef.current = node;
+          focusTrapRef(node);
+        }}
+        className={`${styles.surface}${expanded ? ` ${styles.surfaceExpanded}` : ''}`}
+        data-surface
+        role={expanded ? 'dialog' : undefined}
+        aria-label={t({ en: 'Interactive result', zh: '交互结果' })}
+      >
+        {(resettable || expandable || expanded) && (
+          <div className={styles.surfaceChrome}>
+            <div className={styles.surfaceChromeActions}>
+              {resettable && (
+                <Button
+                  disabled={!changed}
+                  variant="subtle"
+                  size="compact-xs"
+                  radius="xl"
+                  className={styles.surfaceReset}
+                  onClick={() => setState(defaults)}
+                >
+                  {t({ en: 'Reset values', zh: '重置参数' })}
+                </Button>
+              )}
+              {(expandable || expanded) && (
+                <Button
+                  ref={expandButtonRef}
+                  variant="subtle"
+                  size="compact-xs"
+                  radius="xl"
+                  className={styles.surfaceIconAction}
+                  aria-label={t({
+                    en: expanded ? 'Close expanded interactive result' : 'Expand interactive result',
+                    zh: expanded ? '关闭展开的交互结果' : '展开交互结果',
+                  })}
+                  aria-expanded={expanded}
+                  data-autofocus={expanded || undefined}
+                  onClick={() => {
+                    if (expanded) {
+                      closeExpanded();
+                      return;
+                    }
+                    setInlineHeight(surfaceRef.current?.getBoundingClientRect().height ?? 0);
+                    setExpanded(true);
+                  }}
+                >
+                  {expanded ? <XmarkIcon size={16} /> : <ExpandIcon size={16} />}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        <div className={styles.surfaceBody}>
+          <Stack gap={10}>
+            {roots.map((node) => (
+              <Node key={node.id} node={node} context={context} />
+            ))}
+          </Stack>
+        </div>
+      </section>
+    </div>
   );
 }
 

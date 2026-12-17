@@ -3456,10 +3456,38 @@
    transcript canvas: regions separate by spacing and hairlines, never by a
    card around a card, and fills are reserved for the one sheet (code, a
    selected state) that needs to read as a thing rather than as prose. */
+.surfaceDisplay {
+  min-width: 0;
+}
+.surfaceChrome {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sc-sp-2);
+  min-width: 0;
+  margin-bottom: var(--sc-sp-1);
+}
+.surfaceChromeActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
 .surfaceReset {
   display: flex;
-  margin-inline-start: auto;
-  margin-bottom: var(--sc-sp-1);
+}
+.surfaceIconAction {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  padding: 0;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-panel);
+  color: var(--sc-dimmed);
+}
+.surfaceIconAction:hover {
+  color: var(--sc-text);
 }
 .surfaceReset.surfaceReset:disabled {
   background: transparent;
@@ -3469,6 +3497,70 @@
 .surface {
   min-width: 0;
   margin-block: var(--sc-sp-1);
+}
+.surfaceExpanded {
+  position: fixed;
+  inset-block-start: 0;
+  inset-block-end: 0;
+  inset-inline-start: var(--app-shell-navbar-offset, 0px);
+  inset-inline-end: 0;
+  z-index: var(--sc-z-overlays);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  background: var(--sc-canvas);
+}
+.surfaceExpanded .surfaceChrome {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  margin-bottom: 0;
+  padding: calc(var(--sc-sp-2) + env(safe-area-inset-top)) var(--sc-sp-3) var(--sc-sp-2);
+  background: var(--sc-canvas);
+}
+.surfaceExpanded .surfaceIconAction {
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  box-shadow: var(--sc-shadow-menu-compact);
+}
+.surfaceExpanded .surfaceBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: safe center;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: 0 clamp(var(--sc-sp-3), 3vw, var(--sc-sp-6)) calc(6rem + env(safe-area-inset-bottom));
+}
+.surfaceExpanded .surfaceBody > * {
+  width: 100%;
+}
+:global(body[data-surface-expanded='true']) .footer {
+  z-index: calc(var(--sc-z-overlays) + 1);
+}
+:global(body[data-surface-expanded='true']) .threadHeader {
+  visibility: hidden;
+}
+:global(body[data-surface-expanded='true']) .scrollToBottom {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .surfaceExpanded {
+    animation: surface-expanded-in var(--sc-motion-overlay) var(--sc-ease-out);
+  }
+}
+@keyframes surface-expanded-in {
+  from {
+    opacity: 0.65;
+    transform: translateY(8px);
+  }
 }
 
 /* A fence-rendered surface sits in the markdown column like any other

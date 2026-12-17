@@ -21,6 +21,7 @@ export interface RenderContext {
   nodesById: ReadonlyMap<string, IntelligentUiNode>;
   tools: ReadonlyArray<unknown>;
   readOnly: boolean;
+  expanded?: boolean;
 }
 
 export type UiAction = {

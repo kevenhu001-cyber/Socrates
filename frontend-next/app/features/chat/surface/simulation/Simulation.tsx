@@ -49,7 +49,15 @@ function pump(client: Client, next: Input) {
   } satisfies SimulationRequest);
 }
 
-function SimulationCard({ sourceText, title }: { sourceText: string; title?: string }) {
+function SimulationCard({
+  sourceText,
+  title,
+  expanded,
+}: {
+  sourceText: string;
+  title?: string;
+  expanded?: boolean;
+}) {
   const t = useLanguage();
   const source = useMemo<RawSource>(() => {
     try {
@@ -353,10 +361,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
       <FigureCard title={title || ready?.title} caption={ready?.caption}>
         <div className={styles.comparison}>
           <div>
-            <SimulationView view={plot} comparison />
+            <SimulationView view={plot} comparison expanded={expanded} />
           </div>
           <div ref={comparisonControls}>
-            <SimulationView view={metrics} />
+            <SimulationView view={metrics} expanded={expanded} />
             {parameterBlock()}
             <Group gap="xs">
               {!readOnly && (
@@ -393,7 +401,11 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
 
   const viewNodes = (views: SampledView[]) =>
     views.map((view, index) =>
-      view.kind === 'controls' ? parameterBlock() : <SimulationView key={index} view={view} />,
+      view.kind === 'controls' ? (
+        parameterBlock()
+      ) : (
+        <SimulationView key={index} view={view} expanded={expanded} />
+      ),
     );
 
   return (
@@ -489,7 +501,15 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   );
 }
 
-export default function Simulation({ source, title }: { source: RawSource; title?: string }) {
+export default function Simulation({
+  source,
+  title,
+  expanded,
+}: {
+  source: RawSource;
+  title?: string;
+  expanded?: boolean;
+}) {
   const identity = JSON.stringify(source);
-  return <SimulationCard key={identity} sourceText={identity} title={title} />;
+  return <SimulationCard key={identity} sourceText={identity} title={title} expanded={expanded} />;
 }

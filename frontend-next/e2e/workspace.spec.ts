@@ -3704,6 +3704,29 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
   await expect(figure.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
+  const explorerSurface = page
+    .locator('[data-surface]')
+    .filter({ has: page.getByRole('slider', { name: 'Frequency' }) });
+  const expandSurface = explorerSurface.getByRole('button', { name: 'Expand interactive result' });
+  const expandToggle = explorerSurface.locator('button[aria-expanded]');
+  await expect(expandSurface).toBeVisible();
+  await expandSurface.click();
+  const expandedSurface = page.getByRole('dialog', { name: 'Interactive result' });
+  await expect(expandedSurface).toBeVisible();
+  await expect(expandedSurface.getByText('Function explorer', { exact: true })).toBeVisible();
+  await expect(expandedSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+  await expect(expandToggle).toBeFocused();
+  const expandedBox = await expandedSurface.boundingBox();
+  expect(expandedBox?.width).toBeGreaterThan(340);
+  expect(expandedBox?.height).toBeGreaterThan(640);
+  const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
+  await expandedComposer.click();
+  await expect(expandedComposer).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(expandedSurface).toHaveCount(0);
+  await expect(expandToggle).toBeFocused();
+  await expect(figure.getByText('Amplitude 1')).toBeVisible();
+
   const slider = page.getByRole('slider', { name: 'Frequency' });
   const oldSvg = await chartSvg.elementHandle();
   expect(oldSvg).toBeTruthy();
@@ -3983,7 +4006,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(1);
   await subject.selectOption('Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -4134,7 +4157,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(1);
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
