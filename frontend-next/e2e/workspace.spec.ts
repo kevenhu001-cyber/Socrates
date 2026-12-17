@@ -5486,6 +5486,9 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);
+    // The chart typesets its axis labels near the viewport.
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart).toBeInViewport();
     await expect(chart.locator('foreignObject[data-viz-math]')).toHaveCount(2);
     await chart.click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Reset figure' })).toBeVisible();
