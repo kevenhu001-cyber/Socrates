@@ -2,7 +2,6 @@ import {
   Button,
   Group,
   Menu,
-  Modal,
   Table,
   Text,
   useComputedColorScheme,
@@ -14,7 +13,6 @@ import {
   lazy,
   Suspense,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -48,8 +46,7 @@ import { useFrameParking } from './parking';
 import { dispatchPrompt } from '../surface/runtime';
 import { isStaticDrawing } from '../drawingPreview';
 import { RichText } from '../RichText';
-import { InteractiveDialogContext } from '../sessionContext';
-import { DataIcon, DownloadIcon, ExpandIcon, ReloadIcon } from '../../../ui/icons';
+import { DataIcon, DownloadIcon, ReloadIcon } from '../../../ui/icons';
 
 const LiveFigure = lazy(() => import('../LiveFigure'));
 const MermaidDiagram = lazy(() => import('../Mermaid'));
@@ -929,7 +926,6 @@ function exportCanvasFigure(content: HTMLElement, name: string, onFailure: () =>
 type VisualizationBodyOptions = Readonly<{
   kind: VisualizationRendererKind;
   spec: VizSpec;
-  inDialog: boolean;
   chartHeight?: number;
   onFailure?: () => void;
   engineFallback: ReactNode;
@@ -938,13 +934,12 @@ type VisualizationBodyOptions = Readonly<{
 function visualizationBody({
   kind,
   spec,
-  inDialog,
   chartHeight,
   onFailure,
   engineFallback,
 }: VisualizationBodyOptions): ReactNode {
   if (kind === 'echarts') {
-    return <Chart spec={spec} height={inDialog ? undefined : chartHeight} onFailure={onFailure} />;
+    return <Chart spec={spec} height={chartHeight} onFailure={onFailure} />;
   }
   if (kind === 'mermaid') return <Diagram spec={spec} />;
   if (kind === 'extension') return <SandboxedArt spec={spec} />;
@@ -1096,9 +1091,7 @@ function VisualizationCard({
   chartHeight,
 }: Readonly<Props>) {
   const t = useLanguage();
-  const workspace = useContext(InteractiveDialogContext);
   const stage = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const [showData, setShowData] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -1150,13 +1143,12 @@ function VisualizationCard({
     kind === 'geogebra' ||
     spec.template === 'geometry';
   const useActions = kind !== 'extension' && kind !== 'tldraw';
-  const body = (inDialog = false) =>
+  const body = () =>
     visualizationBody({
       kind,
       spec,
-      inDialog,
       chartHeight,
-      onFailure: inDialog ? undefined : handleFailure,
+      onFailure: handleFailure,
       engineFallback,
     });
   const name = spec.title || t({ en: 'Figure', zh: '图形' });
@@ -1203,7 +1195,7 @@ function VisualizationCard({
     );
   }
   const table = showData && data ? <FigureDataSection data={data} /> : null;
-  const showActions = useActions || spec.template === 'svg_illustration';
+  const showActions = useActions || canShowData || canExport;
   const downloadCsv = () => {
     if (!data) return;
     const content = [data.headings, ...data.rows]
@@ -1245,14 +1237,6 @@ function VisualizationCard({
                 {t({ en: 'Download figure', zh: '下载图形' })}
               </Menu.Item>
             )}
-            {!workspace && (
-              <Menu.Item
-                leftSection={<ExpandIcon size={16} aria-hidden />}
-                onClick={() => setExpanded(true)}
-              >
-                {t({ en: 'Expand figure', zh: '放大图形' })}
-              </Menu.Item>
-            )}
           </>
         )
       }
@@ -1264,19 +1248,6 @@ function VisualizationCard({
         </div>
         {table}
       </div>
-      <Modal
-        opened={expanded}
-        onClose={() => setExpanded(false)}
-        returnFocus={false}
-        onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })}
-        size="min(88rem, 96vw)"
-        title={<RichText inline text={name} />}
-        xOffset="0.5rem"
-        padding="sm"
-        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-      >
-        <div className={styles.figureExpanded}>{body(true)}</div>
-      </Modal>
       <FigureFailure
         exportFailed={exportFailed}
         chartFailed={chartFailed}

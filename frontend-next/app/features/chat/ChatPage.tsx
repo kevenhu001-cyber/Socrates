@@ -93,6 +93,7 @@ import {
   ExternalLinkIcon,
   TrashIcon,
   MoreActionsIcon,
+  BranchIcon,
   BulbIcon,
   CameraIcon,
   CheckIcon,
@@ -213,7 +214,7 @@ export default function ChatPage() {
       conversationKey={conversationKey}
       session={incognito ? undefined : session.data}
       userId={account.data.id}
-      userName={account.data.displayName?.split(/\s+/)[0] || undefined}
+      userName={account.data.displayName?.trim().split(/\s+/)[0] || undefined}
       projectId={
         incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)
       }
@@ -234,7 +235,9 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const chat = useChatOptions((state) => state.mode === 'chat');
   const greeting = chat
-    ? t({ en: 'Ready when you are.', zh: '随时可以开始。' })
+    ? name
+      ? t({ en: `Hi, ${name}. Ready to get started?`, zh: `嗨，${name}，准备好开始了吗？` })
+      : t({ en: 'Ready to get started?', zh: '准备好开始了吗？' })
     : name && !mobile
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
@@ -345,13 +348,12 @@ function ThreadHeader({
                 <MoreActionsIcon size={24} />
               </IconButton>
             </Menu.Target>
-            <Menu.Dropdown className={styles.messageActionMenu}>
+            <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
               <Menu.Label className={styles.threadMenuTitle}>
                 <Text size="sm" lineClamp={2}>
                   {title}
                 </Text>
               </Menu.Label>
-              <Menu.Divider />
               <Menu.Item
                 leftSection={<NewChatIcon size={16} />}
                 onClick={() => navigate('/', { state: { newDraft: true } })}
@@ -359,7 +361,7 @@ function ThreadHeader({
                 {newChatLabel}
               </Menu.Item>
               {parentPath && (
-                <Menu.Item component={Link} to={parentPath}>
+                <Menu.Item component={Link} to={parentPath} leftSection={<BranchIcon size={16} />}>
                   {parentLabel}
                 </Menu.Item>
               )}
@@ -750,7 +752,7 @@ function ConversationBody({
               {isEmpty ? (
                 home && (
                   <div className={styles.home}>
-                    <HomeTitle name={userName} />
+                    <HomeTitle name={incognito ? undefined : userName} />
                   </div>
                 )
               ) : (
@@ -1970,7 +1972,7 @@ function AttachmentMenu({
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [menuOffset, setMenuOffset] = useState(4);
+  const [menuOffset, setMenuOffset] = useState({ mainAxis: 4, crossAxis: -9 });
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -2095,7 +2097,7 @@ function AttachmentMenu({
         checkIcon={<CheckIcon size={16} aria-hidden />}
         opened={toolsOpen}
         onChange={setToolsOpen}
-        offset={{ mainAxis: menuOffset, crossAxis: mobile ? -4 : -9 }}
+        offset={{ ...menuOffset, crossAxis: mobile ? -4 : menuOffset.crossAxis }}
         transitionProps={{
           transition: toolsTransition,
           duration: reduceMotion ? 0 : motion.overlay,
@@ -2108,7 +2110,10 @@ function AttachmentMenu({
           if (trigger && composer) {
             const button = trigger.getBoundingClientRect();
             const field = composer.getBoundingClientRect();
-            setMenuOffset((openBelow ? field.bottom - button.bottom : button.top - field.top) + 4);
+            setMenuOffset({
+              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
+              crossAxis: field.left - button.left,
+            });
           }
         }}
         middlewares={{
@@ -2116,10 +2121,14 @@ function AttachmentMenu({
           shift: { padding: 16 },
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
-            apply: ({ availableHeight, elements }) => {
-              const field = toolsTrigger.current?.closest('[data-composer-root]');
-              if (mobile && field)
-                elements.floating.style.width = field.getBoundingClientRect().width + 'px';
+            apply: ({ availableHeight, availableWidth, elements }) => {
+              const width = toolsTrigger.current
+                ?.closest('[data-composer-root]')
+                ?.getBoundingClientRect().width;
+              if (width) {
+                const fitted = mobile ? width : Math.min(width, Math.max(0, availableWidth));
+                elements.floating.style.width = `${fitted}px`;
+              }
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2127,7 +2136,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 32px), var(--sc-content-width))' : 280}
+        width="min(calc(100vw - 2rem), var(--sc-content-width))"
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2185,9 +2194,10 @@ function AttachmentMenu({
               onClick={openFilePicker}
             >
               <span className={styles.menuRow}>
-                <span className={styles.menuRowTitle}>
-                  {t({ en: 'Add files', zh: '添加文件' })}
-                </span>
+                {menuText(
+                  t({ en: 'Add files', zh: '添加文件' }),
+                  t({ en: 'From your device', zh: '从本机上传' }),
+                )}
                 <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
               </span>
             </Menu.Item>

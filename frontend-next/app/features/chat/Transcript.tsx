@@ -562,7 +562,17 @@ function SourceBrowser({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   );
 }
 
-function ResponseSources({ pages }: Readonly<{ pages: LinkedSource[] }>) {
+type SourcesOrigin = 'trigger' | 'menu' | null;
+
+function ResponseSources({
+  pages,
+  origin,
+  setOrigin,
+}: Readonly<{
+  pages: LinkedSource[];
+  origin: SourcesOrigin;
+  setOrigin: (origin: SourcesOrigin) => void;
+}>) {
   const t = useLanguage();
   const sites = new Map<string, LinkedSource>();
   for (const page of pages) {
@@ -576,13 +586,22 @@ function ResponseSources({ pages }: Readonly<{ pages: LinkedSource[] }>) {
   return (
     <Popover
       position="top-end"
+      opened={origin !== null}
+      onChange={(opened) => setOrigin(opened ? 'trigger' : null)}
+      trapFocus={origin === 'menu'}
+      returnFocus={origin === 'menu'}
       width={320}
       offset={8}
       floatingStrategy="fixed"
       middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
     >
       <Popover.Target>
-        <button type="button" className={styles.responseSourcesTrigger} aria-label={count}>
+        <button
+          type="button"
+          className={styles.responseSourcesTrigger}
+          aria-label={count}
+          onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+        >
           <span className={activityStyles.sites} aria-hidden>
             {[...sites.values()].map((site) => (
               <SiteMark source={site} key={site.host} />
@@ -1862,9 +1881,16 @@ function MessageActions({
       s.message.status?.type === 'incomplete' &&
       (s.message.status.reason === 'error' || s.message.status.reason === 'cancelled'),
   );
-  const createdAtMs = useAuiState((s) => s.message.createdAt?.getTime() ?? null);
-  const date = createdAtMs != null && !assistant ? new Date(createdAtMs) : undefined;
-  const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }));
+  const createdAtMs = useAuiState((s) => {
+    if (s.message.role !== 'assistant') return s.message.createdAt?.getTime() ?? null;
+    const storedTime = s.message.metadata.custom?.authoredAt;
+    return typeof storedTime === 'number' ? storedTime : null;
+  });
+  const date = createdAtMs != null ? new Date(createdAtMs) : undefined;
+  const todayPrefix = assistant ? t({ en: 'Today, ', zh: '今天，' }) : '';
+  const timeLabel = formatMessageTime(date, t({ en: 'en', zh: 'zh' }), todayPrefix);
+  const [sourcesOrigin, setSourcesOrigin] = useState<SourcesOrigin>(null);
+  const hasResponseSources = assistant && responsePages.length > 0;
   const speech = useReadAloud(text);
   const incognito = useIncognito((state) => state.on);
   const rating = useMessageRating(id, actions?.saveFeedback);
@@ -1916,7 +1942,7 @@ function MessageActions({
   const more = t({ en: 'More actions', zh: '更多操作' });
   const share = t({ en: 'Share conversation', zh: '分享对话' });
   const branchLabel = t({ en: 'Branch from here', zh: '从这里分支' });
-  const reExplainLabel = t({ en: 'Re-explain from a different angle', zh: '换个角度重新解释' });
+  const reExplainLabel = t({ en: 'Explain another way', zh: '换个角度解释' });
   const deleteLabel = t({ en: 'Delete message', zh: '删除消息' });
   const bar = {
     className: styles.bottom,
@@ -1926,9 +1952,11 @@ function MessageActions({
   if (running) return <ActionBarPrimitive.Root {...bar} data-pending inert />;
   const moreMenu = hasMenu && (
     <Menu
-      position="bottom-end"
+      position={assistant ? 'bottom-start' : 'bottom-end'}
+      radius={assistant ? 'var(--sc-radius-dialog)' : undefined}
       shadow="md"
       withinPortal
+      onOpen={() => setSourcesOrigin(null)}
       middlewares={{ shift: { padding: 12 }, size: actionMenuSize }}
     >
       <Menu.Target>
@@ -1936,9 +1964,13 @@ function MessageActions({
           <EllipsisIcon size={16} data-no-autosize />
         </TurnActionButton>
       </Menu.Target>
-      <Menu.Dropdown className={`${styles.messageActionMenu} ${styles.turnMenu}`}>
-        {!assistant && timeLabel && (
-          <Menu.Label>
+      <Menu.Dropdown
+        className={`${styles.messageActionMenu} ${styles.turnMenu}`}
+        data-conversation-menu={assistant || undefined}
+        data-reply-menu={assistant || undefined}
+      >
+        {timeLabel && (
+          <Menu.Label className={assistant ? styles.replyMenuTime : undefined}>
             <time dateTime={date?.toISOString()}>{timeLabel}</time>
           </Menu.Label>
         )}
@@ -1968,18 +2000,24 @@ function MessageActions({
           </Menu.Item>
         )}
 
-        {hasRevisionActions && actions?.branch && <Menu.Divider />}
+        {!assistant && hasRevisionActions && actions?.branch && <Menu.Divider />}
         {actions?.branch && (
           <Menu.Item leftSection={<BranchIcon size={16} />} onClick={() => actions.branch?.(id)}>
             {branchLabel}
           </Menu.Item>
         )}
+        {hasResponseSources && (
+          <Menu.Item leftSection={<LibraryIcon size={16} />} onClick={() => setSourcesOrigin('menu')}>
+            {t({ en: 'View sources', zh: '查看来源' })}
+          </Menu.Item>
+        )}
         {actions?.remove && (
           <>
-            {(hasRevisionActions || actions.branch) && <Menu.Divider />}
+            {(hasRevisionActions || actions.branch || hasResponseSources) && <Menu.Divider />}
             <Menu.Item
               leftSection={<TrashIcon size={16} />}
-              color="red"
+              color={assistant ? undefined : 'red'}
+              className={assistant ? 'scTextDanger' : undefined}
               onClick={() => actions.remove?.(id)}
             >
               {deleteLabel}
@@ -2085,8 +2123,10 @@ function MessageActions({
         </ActionBarPrimitive.Edit>
       )}
       {assistant && moreMenu}
-      {assistant && responsePages.length > 0 && <ResponseSources pages={responsePages} />}
-      {!touch && (assistant || !hasMenu) && timeLabel && (
+      {hasResponseSources && (
+        <ResponseSources pages={responsePages} origin={sourcesOrigin} setOrigin={setSourcesOrigin} />
+      )}
+      {!touch && !assistant && !hasMenu && timeLabel && (
         <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>
           {timeLabel}
         </Text>
@@ -2172,12 +2212,12 @@ function EditMessage() {
   );
 }
 
-function formatMessageTime(value: Date | undefined, locale: string): string {
+function formatMessageTime(value: Date | undefined, locale: string, todayPrefix: string): string {
   if (!value || Number.isNaN(value.getTime())) return '';
   const now = new Date();
   const sameDay = value.toDateString() === now.toDateString();
   return sameDay
-    ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
+    ? todayPrefix + new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
     : new Intl.DateTimeFormat(locale, {
         month: 'short',
         day: 'numeric',

@@ -1,11 +1,11 @@
 import { PendingFigure } from './PendingFigure';
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Modal, useComputedColorScheme } from '@mantine/core';
+import { Button, useComputedColorScheme } from '@mantine/core';
 import DOMPurify from 'dompurify';
 import katexUrl from 'katex/dist/katex.min.css?url';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
-import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
+import { ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import { RichText } from './RichText';
 import { FigureCard } from './viz/FigureCard';
 import { typesetDrawing } from './viz/typesetMath';
@@ -60,15 +60,12 @@ function Drawing({
   title,
   streaming,
   zoom,
-  onExpand,
 }: Readonly<{
   source: string;
   title: string;
   streaming: boolean;
   zoom?: number;
-  onExpand?: () => void;
 }>) {
-  const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
@@ -111,7 +108,7 @@ function Drawing({
       if (box.width > 0 && box.height > 0) {
         setRatio(box.width / box.height);
         // Preserve the source aspect ratio. Avoid enlarging a small viewBox
-        // to fill the desktop column; full-size inspection lives in the viewer.
+        // to fill the desktop column; use the inline zoom controls if needed.
         if (element instanceof HTMLElement)
           element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
       }
@@ -140,7 +137,9 @@ function Drawing({
         className={styles.drawing}
         style={{
           aspectRatio: ratio,
-          width: zoom ? `calc(min(100cqw, ${ratio * 100}cqh) * ${zoom})` : undefined,
+          width: zoom && zoom > 1 ? (100 * zoom) + '%' : undefined,
+          maxInlineSize: zoom && zoom > 1 ? 'none' : undefined,
+          maxHeight: zoom && zoom > 1 ? 'none' : undefined,
         }}
         title={title}
         tabIndex={-1}
@@ -156,22 +155,11 @@ function Drawing({
           setHost(main);
         }}
       />
-      {onExpand && (
-        <button
-          className={styles.drawingExpand}
-          type="button"
-          aria-haspopup="dialog"
-          aria-label={t({ en: 'Expand figure', zh: '放大图形' })}
-          onClick={onExpand}
-        >
-          <ExpandIcon size={16} aria-hidden />
-        </button>
-      )}
     </>
   );
 }
 
-function DrawingViewer({ source, title }: Readonly<{ source: string; title: string }>) {
+function DrawingViewer({ source, title, streaming }: Readonly<{ source: string; title: string; streaming: boolean }>) {
   const t = useLanguage();
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -199,13 +187,14 @@ function DrawingViewer({ source, title }: Readonly<{ source: string; title: stri
       <div
         ref={viewport}
         className={styles.drawingViewport}
-        role="region"
-        aria-label={title}
-        tabIndex={0}
+        data-zoomed={zoom > 1 || undefined}
+        role={zoom > 1 ? 'group' : undefined}
+        aria-label={zoom > 1 ? t({ en: 'Zoomed figure', zh: '已缩放图形' }) : undefined}
+        tabIndex={zoom > 1 ? 0 : undefined}
       >
-        <Drawing source={source} title={title} streaming={false} zoom={zoom} />
+        <Drawing source={source} title={title} streaming={streaming} zoom={zoom} />
       </div>
-      <div className={styles.drawingControls}>
+      {!streaming && <div className={styles.drawingControls}>
         <IconButton
           aria-label={t({ en: 'Zoom out', zh: '缩小' })}
           disabled={zoom <= 1}
@@ -215,8 +204,8 @@ function DrawingViewer({ source, title }: Readonly<{ source: string; title: stri
         </IconButton>
         <Button
           variant="subtle"
-          title={t({ en: 'Fit to screen', zh: '适应屏幕' })}
-          aria-label={t({ en: 'Fit to screen', zh: '适应屏幕' })}
+          title={t({ en: 'Fit to width', zh: '适应宽度' })}
+          aria-label={t({ en: 'Fit to width', zh: '适应宽度' })}
           onClick={() => resize(1)}
         >
           {zoom * 100}%
@@ -228,7 +217,7 @@ function DrawingViewer({ source, title }: Readonly<{ source: string; title: stri
         >
           <ZoomInIcon />
         </IconButton>
-      </div>
+      </div>}
     </>
   );
 }
@@ -249,7 +238,6 @@ export default memo(function LiveFigure({
   streaming?: boolean;
 }>) {
   const t = useLanguage();
-  const [expanded, setExpanded] = useState(false);
   const name = title || t({ en: 'Diagram', zh: '示意图' });
   if (!/<svg\b[^>]*>/i.test(source) && streaming) return <PendingFigure />;
   const captionNode =
@@ -263,27 +251,8 @@ export default memo(function LiveFigure({
   return (
     <div className={styles.liveFigure}>
       <FigureCard title={showTitle ? name : undefined} label={name} caption={captionNode}>
-        <div className={styles.drawingFrame}>
-          <Drawing
-            source={source}
-            title={description || name}
-            streaming={streaming}
-            onExpand={streaming ? undefined : () => setExpanded(true)}
-          />
-        </div>
+        <DrawingViewer source={source} title={description || name} streaming={streaming} />
       </FigureCard>
-      <Modal
-        opened={expanded}
-        onClose={() => setExpanded(false)}
-        size="min(76rem, 96vw)"
-        title={<RichText inline text={name} />}
-        xOffset="0.5rem"
-        yOffset="0.5rem"
-        padding="sm"
-        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
-      >
-        <DrawingViewer source={source} title={description || name} />
-      </Modal>
     </div>
   );
 });

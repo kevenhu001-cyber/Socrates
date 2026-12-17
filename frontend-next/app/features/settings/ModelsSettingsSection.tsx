@@ -86,6 +86,9 @@ export function ModelsSettingsSection() {
   const preferences = account.data?.user.preferences;
   const savedImage = preferenceString(preferences, 'imageModel', '');
   const imageModel = imageDraft ?? savedImage;
+  const currentImageSave = saveImage.variables?.imageModel === imageModel.trim();
+  const imageSaved = currentImageSave && saveImage.isSuccess;
+  const savedImageLabel = t({ en: 'Image model saved.', zh: '图片模型已保存。' });
   const voice = preferences?.voiceLanguage;
   const voiceLabel = t({ en: 'Recognition language', zh: '识别语言' });
   const providers = keysQuery.data?.providers ?? [];
@@ -414,16 +417,29 @@ export function ModelsSettingsSection() {
                     type="submit"
                     loading={saveImage.isPending}
                     disabled={imageModel.trim() === savedImage}
+                    disabledTone={imageSaved ? 'relaxed' : undefined}
                   >
-                    {t({ en: 'Save', zh: '保存' })}
+                    <span className={styles.modelSaveLabel}>
+                      <span aria-hidden={imageSaved}>{t({ en: 'Save', zh: '保存' })}</span>
+                      <span aria-hidden={!imageSaved} className="scTextSuccess">
+                        {t({ en: 'Saved', zh: '已保存' })}
+                      </span>
+                    </span>
                   </SdkButton>
+                  <span role="status" className={styles.srOnly}>
+                    {imageSaved
+                      ? savedImageLabel
+                      : saveImage.isPending
+                        ? t({ en: 'Saving…', zh: '正在保存…' })
+                        : null}
+                  </span>
                 </form>
               </PreferenceRow>
-              {saveImage.variables?.imageModel === imageModel.trim() && (
+              {currentImageSave && saveImage.isError && (
                 <MutationStatus
                   {...saveImage}
                   onRetry={saveImageModel}
-                  savedLabel={t({ en: 'Image model saved.', zh: '图片模型已保存。' })}
+                  savedLabel={savedImageLabel}
                 />
               )}
               <PreferenceRow title={voiceLabel} htmlFor="settings-voice-language">
