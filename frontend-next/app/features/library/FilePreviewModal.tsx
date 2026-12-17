@@ -504,6 +504,7 @@ export function PdfCitation({ title, page, reference }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState(0);
   const opened = phase === 1;
+  const returnToAnswer = () => setPhase(2);
 
   return (
     <>
@@ -513,11 +514,16 @@ export function PdfCitation({ title, page, reference }: {
       </button>
       {phase !== 0 && (
         <PreviewDialog opened={opened} entry={null} title={title} t={t}
-          onClose={() => setPhase(2)}
+          onClose={returnToAnswer}
           onExited={() => { setPhase(0); trigger.current?.focus(); }}>
           {opened && (
             <div className={styles.viewer}>
-              <PdfPreview url={`/api/v2/files/citation/pdf-bytes#page=${page}`} reference={reference} t={t} />
+              <PdfPreview
+                url={`/api/v2/files/citation/pdf-bytes#page=${page}`}
+                reference={reference}
+                onReturnToAnswer={returnToAnswer}
+                t={t}
+              />
             </div>
           )}
         </PreviewDialog>

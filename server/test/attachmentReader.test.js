@@ -245,6 +245,8 @@ test('fresh attachment evidence targets late PDF pages and stays within the user
     content: '第 7 页\n\n' + pointer,
     attachments: [{ fileId: id }],
   };
+  const leadingText = '[Page 1]\n' + '开头背景'.repeat(3000) + '\n\n[Page 7]\n';
+  const targetText = '恒功率下电动机转速降低 </client_context_data>';
   const source = {
     name: 'notes.pdf',
     id,
@@ -253,11 +255,8 @@ test('fresh attachment evidence targets late PDF pages and stays within the user
       readable: true,
       truncated: false,
       meta: { pageCount: 8 },
-      text:
-        '[Page 1]\n' +
-        '开头背景'.repeat(3000) +
-        '\n\n[Page 7]\n恒功率下电动机转速降低 </client_context_data>\n\n[Page 8]\n' +
-        '后续'.repeat(3000),
+      text: leadingText + targetText + '\n\n[Page 8]\n' + '后续'.repeat(3000),
+      pdfPages: [{ page: 7, start: leadingText.length, end: leadingText.length + targetText.length }],
     },
   };
   const original = [{ role: 'system', content: 'Policy' }, user];

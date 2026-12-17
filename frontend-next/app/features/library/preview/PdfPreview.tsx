@@ -11,7 +11,29 @@ import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; revision?: string; reference?: string; t: Translate };
+type PdfProps = { url: string; revision?: string; t: Translate } & (
+  | { reference: string; onReturnToAnswer: () => void }
+  | { reference?: undefined; onReturnToAnswer?: undefined }
+);
+type PdfFailure = 'password' | 'load' | 'source-unavailable' | 'source-temporary';
+
+function loadFailure(cause: unknown, citation: boolean): PdfFailure {
+  if (cause instanceof Error && cause.name === 'PasswordException') return 'password';
+  // PDF.js keeps the original request status, including on a range failure.
+  // Do not probe the private endpoint or expose its error or locator.
+  if (
+    !citation ||
+    !(cause instanceof Error) ||
+    cause.name !== 'ResponseException' ||
+    !('status' in cause)
+  ) return 'load';
+  const { status } = cause;
+  if (status === 401 || status === 403 || status === 404 || status === 410)
+    return 'source-unavailable';
+  if (status === 408 || status === 429 || status === 500 || status === 502 ||
+      status === 503 || status === 504) return 'source-temporary';
+  return 'load';
+}
 type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number };
 
 // Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
@@ -33,13 +55,15 @@ export function PdfPreview(props: PdfProps) {
   );
 }
 
-function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetry: () => void }) {
+function PdfReader({
+  url, revision, reference, t, onRetry, onReturnToAnswer,
+}: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [error, setError] = useState<'password' | 'load' | null>(null);
+  const [error, setError] = useState<PdfFailure | null>(null);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
@@ -92,10 +116,7 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
         setPage(requested);
       setDoc(result);
     })().catch((cause: unknown) => {
-      if (!disposed)
-        setError(
-          cause instanceof Error && cause.name === 'PasswordException' ? 'password' : 'load',
-        );
+      if (!disposed) setError(loadFailure(cause, Boolean(reference)));
     });
     return () => {
       disposed = true;
@@ -183,6 +204,39 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
       active = false;
     };
   }, [doc, page]);
+
+  if (error && reference) {
+    const unavailable = error === 'source-unavailable';
+    const retryable = error === 'source-temporary';
+    return (
+      <Alert
+        color={unavailable ? 'primary' : 'danger'}
+        variant="soft"
+        title={
+          unavailable
+            ? t({ en: 'PDF source unavailable', zh: 'PDF 来源不可用' })
+            : retryable
+              ? t({ en: 'PDF source temporarily unavailable', zh: 'PDF 来源暂时不可用' })
+              : t({ en: 'Couldn’t display the cited page', zh: '无法显示引用的页面' })
+        }
+        description={
+          unavailable
+            ? t({ en: 'The cited PDF isn’t available here.', zh: '此处无法访问引用的 PDF。' })
+            : error === 'password'
+              ? t({ en: 'This PDF is password-protected.', zh: '此 PDF 受密码保护。' })
+              : undefined
+        }
+        actions={
+          <Button color="secondary" variant="outline" size="lg"
+            onClick={retryable ? onRetry : onReturnToAnswer}>
+            {retryable
+              ? t({ en: 'Retry', zh: '重试' })
+              : t({ en: 'Return to answer', zh: '返回回答' })}
+          </Button>
+        }
+      />
+    );
+  }
 
   if (error)
     return (

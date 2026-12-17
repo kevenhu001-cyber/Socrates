@@ -14,6 +14,8 @@ import {
   formatAttachmentReadOutput,
   readAttachmentForUser,
 } from '../../../../services/embeddings/attachmentReader.js';
+import { attachedPdfPage } from '../../prepare/attachments.js';
+import { requestMessages } from '../requestBody.js';
 import { isUuid } from '../../../../lib/validate.js';
 import type { ToolExecutor, ToolExecutionResult } from './types.js';
 import type { ToolResult } from '../types.js';
@@ -71,6 +73,7 @@ export const executeReadAttachment: ToolExecutor = async (
       offset: Number(args.offset) || 0,
       limit: Number(args.limit) || 0,
       question: typeof args.question === 'string' ? args.question : undefined,
+      targetPdfPage: attachedPdfPage(requestMessages(req.body), fileId),
     });
     const output = formatAttachmentReadOutput(page);
     result = { status: 'completed', output, retryable: false };
@@ -88,7 +91,9 @@ export const executeReadAttachment: ToolExecutor = async (
       hasMore: page.hasMore,
       ...(page.search ? { searchQuery: page.search.query, searchHits: page.search.hitCount } : {}),
       retryable: false,
-      userMessage: `已读取附件 ${page.name}`,
+      userMessage: page.pdfTextUnavailable
+        ? '未能提取所请求的 PDF 文本'
+        : '已读取附件 ' + page.name,
     });
   } catch (err) {
     if (err instanceof AttachmentReadError) {
