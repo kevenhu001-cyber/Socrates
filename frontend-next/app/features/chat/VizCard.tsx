@@ -1,16 +1,8 @@
 import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
-import { Menu, Modal, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
+import { Menu, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertIcon,
-  CheckIcon,
-  CodeIcon,
-  CopyIcon,
-  ExpandIcon,
-  PreviewIcon,
-  ReloadIcon,
-} from '../../ui/icons';
+import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useAppearance, type ThemeStyle } from '../../lib/display';
@@ -285,21 +277,19 @@ function SandboxedPreview({
   doc,
   language,
   title,
-  expanded = false,
   onShowSource,
   onRepair,
 }: Readonly<{
   doc: string;
   language: string;
   title: string;
-  expanded?: boolean;
   onShowSource: () => void;
   onRepair: () => void;
 }>) {
   const t = useLanguage();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [height, setHeight] = useState(language === 'plot' ? 380 : MIN_HEIGHT);
-  const { frame, parked } = useFrameParking(!expanded && state === 'ready');
+  const { frame, parked } = useFrameParking(state === 'ready');
   useLayoutEffect(() => {
     setState('loading');
     if (parked) return;
@@ -318,7 +308,7 @@ function SandboxedPreview({
         id?: unknown;
         source?: unknown;
       } | null;
-      if (data?.type === 'viz-context' && !expanded && frame.current) {
+      if (data?.type === 'viz-context' && frame.current) {
         const rect = frame.current.getBoundingClientRect();
         if (
           typeof data.x !== 'number' ||
@@ -353,12 +343,7 @@ function SandboxedPreview({
         return;
       }
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
-      if (
-        !expanded &&
-        language !== 'plot' &&
-        typeof data.height === 'number' &&
-        Number.isFinite(data.height)
-      ) {
+      if (language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
         setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
       }
@@ -373,7 +358,7 @@ function SandboxedPreview({
       window.removeEventListener('message', onMessage);
       clearTimeout(timer);
     };
-  }, [expanded, frame, language, parked]);
+  }, [frame, language, parked]);
 
   const frameState = parked ? 'loading' : state;
   return (
@@ -384,14 +369,14 @@ function SandboxedPreview({
     >
       <iframe
         ref={frame}
-        className={expanded ? `${styles.vizFrame} ${styles.vizExpandedFrame}` : styles.vizFrame}
+        className={styles.vizFrame}
         title={title}
         sandbox="allow-scripts"
         srcDoc={parked ? undefined : doc}
         tabIndex={frameState !== 'ready' ? -1 : undefined}
         aria-hidden={frameState !== 'ready' || undefined}
         onError={() => setState('error')}
-        style={expanded ? undefined : { height }}
+        style={{ height }}
       />
       {frameState === 'loading' && <VizPending />}
       {frameState === 'error' && (
@@ -411,7 +396,7 @@ function SandboxedPreview({
   );
 }
 
-// Each preview, including a newly opened dialog, owns its label observer.
+// Observe the one inline preview for SVG math labels.
 function typesetDiagram(element: HTMLDivElement | null) {
   if (element) return installVisualizationMath(element);
 }
@@ -425,7 +410,6 @@ export default function VizCard({
   const { themeStyle } = useAppearance();
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
@@ -437,7 +421,6 @@ export default function VizCard({
   const previewLabel = t({ en: 'Preview', zh: '预览' });
   const sourceLabel = t({ en: 'Source', zh: '源码' });
   const reload = t({ en: 'Reload', zh: '重新加载' });
-  const expand = t({ en: 'Expand', zh: '展开' });
   let copyLabel = t({ en: 'Copy source', zh: '复制源码' });
   if (status === 'copied') copyLabel = t({ en: 'Source copied', zh: '已复制源码' });
   if (status === 'failed') copyLabel = t({ en: 'Copy failed', zh: '复制失败' });
@@ -456,42 +439,20 @@ export default function VizCard({
         zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
       }),
     );
-  const showPreviewSource = () => {
-    setExpanded(false);
-    setShowSource(true);
-  };
-
-  let cardContent;
-  if (showSource) {
-    cardContent = (
-      <pre
-        className={styles.vizSource}
-        tabIndex={0}
-        role="textbox"
-        aria-readonly="true"
-        aria-label={sourceLabel}
-      >
-        <code>{source}</code>
-      </pre>
-    );
-  } else if (diagram) {
-    cardContent = (
-      <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>
-        {renderDiagram()}
-      </div>
-    );
-  } else {
-    cardContent = (
-      <SandboxedPreview
-        key={JSON.stringify([language, source, dark, tick])}
-        doc={doc}
-        language={language}
-        title={title}
-        onShowSource={() => setShowSource(true)}
-        onRepair={repair}
-      />
-    );
-  }
+  const preview = diagram ? (
+    <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>
+      {renderDiagram()}
+    </div>
+  ) : (
+    <SandboxedPreview
+      key={JSON.stringify([language, source, dark, tick])}
+      doc={doc}
+      language={language}
+      title={title}
+      onShowSource={() => setShowSource(true)}
+      onRepair={repair}
+    />
+  );
 
   return (
     <FigureCard
@@ -516,41 +477,28 @@ export default function VizCard({
           >
             {reload}
           </Menu.Item>
-          <Menu.Item leftSection={<ExpandIcon size={16} />} onClick={() => setExpanded(true)}>
-            {expand}
-          </Menu.Item>
         </>
       }
     >
       <VisuallyHidden>
         <output>{status !== 'idle' ? copyLabel : ''}</output>
       </VisuallyHidden>
-      <Modal
-        opened={expanded}
-        onClose={() => setExpanded(false)}
-        returnFocus={false}
-        onExitTransitionEnd={() => stageRef.current?.focus({ preventScroll: true })}
-        size="xl"
-        padding={0}
-        title={title}
-      >
-        {diagram ? (
-          <div ref={typesetDiagram} className={`${styles.vizDiagram} ${styles.figureExpanded}`}>
-            {renderDiagram()}
-          </div>
-        ) : (
-          <SandboxedPreview
-            key={doc}
-            expanded
-            doc={doc}
-            language={language}
-            title={title}
-            onShowSource={showPreviewSource}
-            onRepair={repair}
-          />
+      {/* Inspecting source is a view change, not a reload. Keep the fitted
+          document (and its form/canvas state) mounted behind the source. */}
+      <div className={styles.figureViews} data-source-view={showSource || undefined}>
+        <div inert={showSource}>{preview}</div>
+        {showSource && (
+          <pre
+            className={styles.vizSource}
+            tabIndex={0}
+            role="textbox"
+            aria-readonly="true"
+            aria-label={sourceLabel}
+          >
+            <code>{source}</code>
+          </pre>
         )}
-      </Modal>
-      {cardContent}
+      </div>
     </FigureCard>
   );
 }

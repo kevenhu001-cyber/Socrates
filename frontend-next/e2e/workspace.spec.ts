@@ -3373,9 +3373,8 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
     animations: 'disabled',
   });
   await stage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Expand', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Mermaid diagram' });
-  await expect(dialog.locator('[data-mermaid] svg')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Expand', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(stage).toBeFocused();
   await page.evaluate(() => {
@@ -3767,7 +3766,11 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(sharedUser.locator('[data-surface]')).toHaveCount(0);
   const quiz = page.locator('[data-learn-kind="quiz"]');
   await expect(quiz).toBeVisible();
-  await quiz.getByRole('button', { name: /Three/ }).click();
+  const answer = quiz.getByRole('button', { name: /Three/ });
+  await answer.press('Space');
+  await expect(answer).toHaveAttribute('aria-pressed', 'true');
+  await expect(answer).toHaveCSS('border-top-width', '0px');
+  await expect(answer).toBeFocused();
   await quiz.getByRole('button', { name: 'Check answer' }).click();
   await expect(quiz.getByText('Not quite')).toBeVisible();
   await expect(quiz.getByText('Answer: B')).toBeVisible();
@@ -3968,7 +3971,7 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
-  await page.getByRole('button', { name: 'Expand interactive result', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
   await subject.selectOption('Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -4113,75 +4116,23 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
-  const openWorkspace = page.getByRole('button', {
-    name: 'Expand interactive result',
-    exact: true,
-  });
-  await expect(openWorkspace).toHaveCount(1);
-  await openWorkspace.click();
-  const workspace = page.getByRole('dialog', { name: 'Interactive OpenUI result', exact: true });
-  await expect(workspace).toBeVisible();
-  await expect(workspace.getByRole('button', { name: 'Close expanded result' })).toBeFocused();
-  await expect(modeMetric).toContainText('Cosine');
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await chartStage.press('Shift+F10');
-  const workspaceData = workspace.getByRole('menuitem', { name: 'Data', exact: true });
-  await expect(workspaceData).toBeVisible();
-  await workspaceData.click();
-  await expect(workspaceData).toBeHidden();
+  await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
   await expect(charts.nth(0).getByRole('table', { name: 'Figure data' })).toContainText('8');
   await expect(chartStage).toBeFocused();
-  // Keep part of the data table visible below the sticky workspace header, but
-  // clip its center so the previous opening coordinates are outside the dialog.
-  const scrolled = await chartStage.evaluate((stage) => {
-    const dialog = stage.closest('dialog')!;
-    const header = dialog.querySelector('header')!;
-    const figure = stage.getBoundingClientRect();
-    const middle = (figure.top + figure.bottom) / 2;
-    dialog.scrollTop += middle - dialog.getBoundingClientRect().top + 8;
-    const rect = stage.getBoundingClientRect();
-    return {
-      center: (rect.top + rect.bottom) / 2,
-      dialogTop: dialog.getBoundingClientRect().top,
-      bottom: rect.bottom,
-      headerBottom: header.getBoundingClientRect().bottom,
-      scrollTop: dialog.scrollTop,
-    };
-  });
-  expect(scrolled.center).toBeLessThan(scrolled.dialogTop);
-  expect(scrolled.bottom).toBeGreaterThan(scrolled.headerBottom);
-  await page.keyboard.press('Shift+F10');
-  const showChart = workspace.getByRole('menuitem', { name: 'Show chart' });
-  await expect(showChart).toBeVisible();
-  expect(await workspace.evaluate((element) => element.scrollTop)).toBe(scrolled.scrollTop);
-  await showChart.click();
+  await chartStage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Show chart' }).click();
   await expect(chartStage).toBeFocused();
-  await workspace.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await workspace.screenshot({
-    path: testInfo.outputPath('openui-expanded-desktop.png'),
-    animations: 'disabled',
-  });
+  expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(workspace).toHaveCSS('width', '390px');
-  await workspace.evaluate((element) => {
-    element.scrollTop = 0;
-  });
-  await workspace.screenshot({
-    path: testInfo.outputPath('openui-expanded-phone.png'),
-    animations: 'disabled',
-  });
-  await page.keyboard.press('Escape');
-  await expect(workspace).toHaveCount(0);
-  await expect(openWorkspace).toBeFocused();
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
   await expect(modeMetric).toContainText('Cosine');
-  await openWorkspace.click();
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(workspace).toHaveCount(0);
   await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":2,"$mode":"Cosine"}');
   expect(wasSent()).toBe(false);
 
@@ -4687,15 +4638,16 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await expect(inlineWiring).toBeVisible();
   const inlineWidth = (await inlineWiring.boundingBox())!.width;
   expect(inlineWidth).toBeGreaterThan(180);
-  await wiring.getByRole('button', { name: 'Expand figure' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delta and star wiring' });
-  const expandedWiring = dialog
-    .frameLocator('iframe')
-    .getByRole('img', { name: 'Delta and star wiring' });
-  await expect(expandedWiring).toBeVisible();
-  expect((await expandedWiring.boundingBox())!.width).toBeGreaterThan(inlineWidth);
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
+  await expect(wiring.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
+  await wiring.getByRole('button', { name: 'Zoom in' }).click();
+  await expect
+    .poll(async () => (await inlineWiring.boundingBox())!.width)
+    .toBeGreaterThan(inlineWidth * 1.4);
+  await expect(wiring.locator('iframe')).toHaveCount(1);
+  await wiring.getByRole('button', { name: 'Fit to width' }).click();
+  await expect
+    .poll(async () => (await inlineWiring.boundingBox())!.width)
+    .toBeCloseTo(inlineWidth, 0);
   const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
@@ -5510,23 +5462,18 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(figure.locator('svg use')).toHaveCount(1, { timeout: 25000 });
     await expect(figure.locator('foreignObject .katex')).toHaveCount(2);
     await expect(figure.locator('foreignObject strong')).toHaveText('Voltage');
-    const expand = page
-      .getByRole('region', { name: 'Series circuit' })
-      .getByRole('button', { name: 'Expand figure' });
-    await expand.click();
-    const viewer = page.getByRole('dialog', { name: 'Series circuit' });
-    const drawing = viewer.locator('iframe');
-    await expect(drawing).toHaveAttribute('sandbox', 'allow-same-origin');
-    await expect(viewer.frameLocator('iframe').locator('svg use')).toHaveCount(1);
-    // Measure layout pixels independently of the dialog's opening transform.
+    const reader = page.getByRole('region', { name: 'Series circuit', exact: true });
+    await expect(reader.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
+    const drawing = reader.locator('iframe');
+    await expect(reader.frameLocator('iframe').locator('svg use')).toHaveCount(1);
+    const drawingInstance = await drawing.elementHandle();
     const drawingWidth = () => drawing.evaluate((frame) => frame.clientWidth);
     const fitted = await drawingWidth();
-    await viewer.getByRole('button', { name: 'Zoom in' }).click();
+    await reader.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(drawingWidth).toBeGreaterThan(fitted * 1.4);
-    await viewer.getByRole('button', { name: 'Fit to screen' }).click();
+    await reader.getByRole('button', { name: 'Fit to width' }).click();
     await expect.poll(drawingWidth).toBe(fitted);
-    await page.keyboard.press('Escape');
-    await expect(expand).toBeFocused();
+    expect(await drawingInstance!.evaluate((frame) => frame.isConnected)).toBe(true);
     await expect(page.locator('.katex-display')).toHaveCount(1);
     await expect(page.getByText('Costs $5 and $10.', { exact: true })).toBeVisible();
     await expect(page.locator('[data-surface] strong').first()).toHaveText('Resistance');
@@ -6092,5 +6039,62 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   const scroll = browser.locator('[class*=sourceScroll]');
   expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('inspecting figure source preserves the running inline document', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const { errors, wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Interactive figure',
+        messages: [
+          {
+            id: 'figure-counter',
+            role: 'assistant',
+            rawText: [
+              '~~~html',
+              '<label>Reading <input type="number" value="2"></label>',
+              '~~~',
+              '',
+              'Keep reading below the figure.',
+            ].join('\n'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const figure = page.getByRole('region', { name: 'Visualization', exact: true });
+  const stage = figure.getByRole('group', { name: 'Visualization', exact: true });
+  const frame = figure.locator('iframe');
+  await expect(frame).toBeVisible({ timeout: 15_000 });
+  const original = await frame.elementHandle();
+  const field = frame.contentFrame().getByRole('spinbutton', { name: 'Reading' });
+  await field.fill('37');
+  await expect(field).toHaveValue('37');
+  const under = page.getByText('Keep reading below the figure.', { exact: true });
+  await stage.focus();
+  const before = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
+  await expect(figure.getByRole('textbox', { name: 'Source' })).toBeVisible();
+  await expect(frame).toBeHidden();
+  await expect(figure.locator('[inert] iframe')).toHaveCount(1);
+  await expect(stage).toBeFocused();
+  const inSource = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Preview', exact: true }).click();
+  await expect(field).toHaveValue('37');
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(Math.abs(before - inSource)).toBeLessThan(2);
+  await expect(stage).toBeFocused();
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Reload', exact: true }).click();
+  await expect(field).toHaveValue('2');
+  expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
 });

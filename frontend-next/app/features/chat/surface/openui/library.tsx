@@ -370,13 +370,35 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
     }
     if (variant === 'cards') {
       return (
-        <div className={styles.openUiChoiceCards} role="radiogroup" aria-label={accessibleLabel}>
-          {options.map((option) => (
+        <div
+          className={styles.openUiChoiceCards}
+          role="radiogroup"
+          aria-label={accessibleLabel}
+          onKeyDown={(event) => {
+            const buttons = Array.from(
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
+            );
+            const index = buttons.findIndex((button) => button === event.target);
+            const step =
+              event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                ? 1
+                : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                  ? -1
+                  : 0;
+            if (!step || index < 0) return;
+            event.preventDefault();
+            const next = (index + step + buttons.length) % buttons.length;
+            field.setValue(options[next].value);
+            buttons[next].focus();
+          }}
+        >
+          {options.map((option, index) => (
             <button
               key={option.value}
               type="button"
               role="radio"
               aria-checked={option.value === value}
+              tabIndex={option.value === value || (!value && index === 0) ? 0 : -1}
               className={styles.openUiChoiceCard}
               data-selected={option.value === value || undefined}
               onClick={() => field.setValue(option.value)}

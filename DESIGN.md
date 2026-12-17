@@ -55,8 +55,13 @@ measurement or generic prompt into an undocumented global token.
 
 - Use an inline widget when the user can learn or act without leaving the answer: a chart with
   controls, small comparison, or focused calculator. Do not repeat its content in a tool card.
-- Use an expanded workspace for long reports, multi-panel editing, and page-sized visualizations.
-  Keep contextual access to the conversation and preserve inputs when moving between views.
+- Operate generated charts, simulations and exercises where they appear. Put the essential controls
+  on the card from first render. Do not open a larger workspace, dialog or full-card click target
+  to make a generated result usable. Zoom or inspect it locally without replacing it.
+- Use the workspace for an explicitly opened document, source file or editor, not a bigger
+  copy of a generated card. Preserve the conversation and its draft across that navigation.
+- Keep a result's stage, input and focus stable while data changes or the reader switches
+  between its chart and data views. Use existing neutral fills instead of borders on selected controls.
 - Load the renderer only for answers that use it. Show prose and the composer independently of
   renderer loading, and keep a local source fallback if the renderer cannot load. An unfinished
   generated program must not run actions. Render validated declarative components, not arbitrary
@@ -227,7 +232,7 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 | Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 28` · `pill`; inputs and search use `control`; only the composer uses `composer` |
 | Spacing | rem `--sc-sp-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
 | Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
-| Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |
+| Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; inline inspection/parked states preserve title, caption and actions |
 | Exceptions | Fixed artwork/media roles (library covers, presenter stage, media viewer, document paper, mark tile, slide thumbnail shadow), engine-native ECharts easing, connector-mark squircle geometry, the 2px inline text-highlight radius, the studio checklist 22px display step between `xl` and `2xl`, and functional startup/reduced-motion timings are documented, not theme drift |
 
 The design guard enforces literal colors, radii, font sizes, font weights, motion
@@ -249,7 +254,7 @@ Use conversation surfaces intentionally:
 | --- | --- |
 | Inline row or card | A result, small decision or focused action; avoid redundant prose, internal scrolling and deep navigation |
 | Collection | Comparable visual items with concise metadata, not every ordinary list |
-| Expanded workspace | Editing, rich report, diagram, simulation or preview; preserve conversation/context and close/return |
+| Workspace or file viewer | An explicitly opened document or editor; preserve conversation/context and close/return |
 | Persistent compact view | An ongoing activity only when it helps working and reading together |
 
 Reuse the existing tool result protocol and renderer, preserve result identity on replay, and test

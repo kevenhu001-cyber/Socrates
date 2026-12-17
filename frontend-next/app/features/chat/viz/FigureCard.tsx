@@ -1,6 +1,5 @@
 import { Menu, Text } from '@mantine/core';
-import { useContext, type ReactNode, type Ref } from 'react';
-import { InteractiveDialogContext } from '../sessionContext';
+import type { ReactNode, Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -26,16 +25,16 @@ export function FigureStatus({
   );
 }
 
-function visibleFigureCenter(stage: HTMLDivElement, workspace: HTMLDialogElement | null) {
-  const figure = stage.getBoundingClientRect();
-  const dialog = workspace?.getBoundingClientRect() ?? figure;
-  const headerBottom = workspace?.querySelector(':scope > header')?.getBoundingClientRect().bottom;
-  const left = Math.max(figure.left, dialog.left);
-  const right = Math.min(figure.right, dialog.right);
-  const top = Math.max(figure.top, headerBottom ?? dialog.top);
-  const bottom = Math.min(figure.bottom, dialog.bottom);
-  if (top < bottom && left < right) return { clientX: (left + right) / 2, clientY: (top + bottom) / 2 };
-  return null;
+function visibleFigureCenter(stage: HTMLDivElement) {
+  const rect = stage.getBoundingClientRect();
+  const bounds = stage.closest('[data-chat-viewport]')?.getBoundingClientRect();
+  const left = Math.max(rect.left, bounds?.left ?? 0);
+  const top = Math.max(rect.top, bounds?.top ?? 0);
+  const right = Math.min(rect.right, bounds?.right ?? window.innerWidth);
+  const bottom = Math.min(rect.bottom, bounds?.bottom ?? window.innerHeight);
+  return top < bottom && left < right
+    ? { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }
+    : null;
 }
 
 export function FigureCard({
@@ -55,7 +54,6 @@ export function FigureCard({
   stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
-  const workspace = useContext(InteractiveDialogContext);
   const stage = (
     <div
       ref={stageRef}
@@ -87,11 +85,11 @@ export function FigureCard({
               event.preventDefault();
               event.stopPropagation();
               const target = event.currentTarget;
-              let point = visibleFigureCenter(target, workspace);
-              if (!point && workspace) {
+              let point = visibleFigureCenter(target);
+              if (!point) {
                 // Reveal a hidden figure only in response to its menu shortcut.
                 target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-                point = visibleFigureCenter(target, workspace);
+                point = visibleFigureCenter(target);
               }
               if (!point) return;
               target.dispatchEvent(
@@ -123,12 +121,7 @@ export function FigureCard({
       {/* The virtual anchor is outside the key event path. Let Menu handle
         Escape without treating the opening shortcut as an outside click. */}
       {actions ? (
-        <Menu
-          withinPortal
-          portalProps={workspace ? { target: workspace } : undefined}
-          position="bottom-start"
-          clickOutsideEvents={['mousedown', 'touchstart']}
-        >
+        <Menu withinPortal position="bottom-start" clickOutsideEvents={['mousedown', 'touchstart']}>
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
           <Menu.Dropdown>{actions}</Menu.Dropdown>
         </Menu>
