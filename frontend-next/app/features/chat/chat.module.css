@@ -3545,6 +3545,124 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+
+.surfaceChat {
+  position: fixed;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
+  inset-block-end: calc(5.25rem + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--sc-view-gutter);
+  pointer-events: none;
+}
+
+.surfaceChatPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--sc-content-width));
+  height: min(42rem, calc(100dvh - 9rem));
+  overflow: hidden;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-dialog);
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-dialog);
+  pointer-events: auto;
+}
+
+.surfaceChatHeader {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: calc(var(--sc-control-small) + var(--sc-sp-2));
+  padding: var(--sc-sp-1) var(--sc-sp-2) 0;
+}
+
+.surfaceChatHandle {
+  position: absolute;
+  inset-block-start: var(--sc-sp-1-5);
+  inset-inline-start: 50%;
+  width: 2.25rem;
+  height: 0.25rem;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-line-strong);
+  transform: translateX(-50%);
+}
+
+.surfaceChatClose {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+
+.surfaceChatClose:hover {
+  color: var(--sc-text);
+}
+
+.surfaceChatScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-5);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-line-strong) transparent;
+}
+
+.surfaceChatMessage {
+  display: flex;
+  min-width: 0;
+}
+
+.surfaceChatMessage + .surfaceChatMessage {
+  margin-block-start: var(--sc-sp-4);
+}
+
+.surfaceChatMessage[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.surfaceChatBubble {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+}
+
+.surfaceChatMessage[data-role='user'] .surfaceChatBubble {
+  width: fit-content;
+  max-width: min(78%, 42rem);
+  padding: var(--sc-sp-2-5) var(--sc-sp-4);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-bubble);
+  background: var(--sc-bubble, var(--sc-soft));
+  color: var(--sc-bubble-text, inherit);
+}
+
+.surfaceChatEmpty {
+  margin: var(--sc-sp-4) 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  text-align: center;
+}
+
+@media (max-width: 47.999em) {
+  .surfaceChat {
+    padding-inline: 0;
+  }
+
+  .surfaceChatPanel {
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--sc-radius-dialog) var(--sc-radius-dialog) 0 0;
+  }
+
+  .surfaceChatScroll {
+    padding-inline: var(--sc-sp-3);
+  }
+}
 :global(body[data-surface-expanded]) .footer {
   z-index: calc(var(--sc-z-overlays) + 1);
 }
@@ -3559,6 +3677,10 @@
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .surfaceExpanded {
+    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
+  }
+
+  .surfaceChatPanel {
     animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
   }
 }

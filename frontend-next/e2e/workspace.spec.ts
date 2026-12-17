@@ -4059,6 +4059,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
       'socrates-web-chat-options',
       JSON.stringify({ state: { reasoning: 'medium' } }),
     );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
   });
   const program = [
     'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale, null, true), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
@@ -4214,10 +4215,26 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(completedPreview).toBeVisible();
   await expect(completedPreview).toContainText('The slope is 2. The derivative is 2x.');
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
+  await completedPreview.click();
+  const chatSheet = page.getByRole('dialog', { name: 'Conversation' });
+  await expect(chatSheet).toBeVisible();
+  await expect(chatSheet.getByText(/current chart state/)).toBeVisible();
+  await expect(chatSheet.getByText(/The slope is/)).toBeVisible();
+  await expect(expandedBlock).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-chat-sheet-light.png'), animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(chatSheet).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-chat-sheet.png'), animations: 'disabled' });
+  await chatSheet.getByRole('button', { name: 'Close conversation' }).click();
+  await expect(chatSheet).toHaveCount(0);
+  await expect(completedPreview).toBeFocused();
   await expect(completedPreview).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('openui-expanded-response-mobile.png') });
-  await completedPreview.click();
+  await page.keyboard.press('Escape');
   await expect(expandedBlock).toHaveCount(0);
   await expect(openUiToggle).toBeFocused();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');

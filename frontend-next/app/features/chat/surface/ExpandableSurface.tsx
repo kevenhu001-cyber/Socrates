@@ -1,16 +1,19 @@
 import { Button, UnstyledButton } from '@mantine/core';
 import { useAuiState } from '@assistant-ui/react';
 import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
+import { RichText } from '../../../ui/RichText';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { useLanguage } from '../../../lib/language';
-import { ExpandIcon, XmarkIcon } from '../../../ui/icons';
+import { ChevronDownIcon, ExpandIcon, XmarkIcon } from '../../../ui/icons';
 import styles from '../chat.module.css';
 
 type SectionProps = Omit<ComponentPropsWithoutRef<'section'>, 'children' | 'className' | 'role'>;
@@ -53,10 +56,105 @@ function clipResponsePreview(value: string, limit = 180) {
   return `${cut.slice(0, wordEnd > limit * 0.55 ? wordEnd : limit).trimEnd()}…`;
 }
 
-function ExpandedResponse({ onClose }: Readonly<{ onClose: () => void }>) {
+const EMPTY_THREAD_MESSAGES: never[] = [];
+
+function chatSheetText(value: string) {
+  return value
+    .replace(/```(?:openui|intelligent-ui|ui|visualization)\b[\s\S]*?(?:```|$)/gi, '')
+    .trim();
+}
+
+function ExpandedChatSheet({
+  onClose,
+  closeRef,
+}: Readonly<{
+  onClose: () => void;
+  closeRef: RefObject<HTMLButtonElement | null>;
+}>) {
+  const t = useLanguage();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const messages = useAuiState(
+    (state) => state.optional.thread?.messages ?? EMPTY_THREAD_MESSAGES,
+  );
+  const rows = useMemo(
+    () =>
+      messages.flatMap((message) => {
+        if (message.role !== 'user' && message.role !== 'assistant') return [];
+        const text = chatSheetText(
+          message.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n\n'),
+        );
+        return text ? [{ id: message.id, role: message.role, text }] : [];
+      }),
+    [messages],
+  );
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    closeRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [closeRef, onClose]);
+  return (
+    <div className={styles.surfaceChat} data-surface-chat-sheet>
+      <section
+        className={styles.surfaceChatPanel}
+        role="dialog"
+        aria-modal="false"
+        aria-label={t({ en: 'Conversation', zh: '对话' })}
+      >
+        <div className={styles.surfaceChatHeader}>
+          <span className={styles.surfaceChatHandle} aria-hidden />
+          <Button
+            ref={closeRef}
+            type="button"
+            variant="subtle"
+            size="compact-xs"
+            radius="xl"
+            className={styles.surfaceChatClose}
+            aria-label={t({ en: 'Close conversation', zh: '关闭对话' })}
+            onClick={onClose}
+          >
+            <ChevronDownIcon size={16} />
+          </Button>
+        </div>
+        <div ref={scrollRef} className={styles.surfaceChatScroll}>
+          {rows.length ? (
+            rows.map((row) => (
+              <div key={row.id} className={styles.surfaceChatMessage} data-role={row.role}>
+                <div className={styles.surfaceChatBubble}>
+                  <RichText text={row.text} className={styles.markdown} />
+                </div>
+              </div>
+            ))
+          ) : (
+            <p className={styles.surfaceChatEmpty}>
+              {t({ en: 'No text response yet.', zh: '暂无文本回复。' })}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ExpandedResponse() {
   const t = useLanguage();
   const baseline = useRef<{ id: string; running: boolean } | null>(null);
+  const responseButtonRef = useRef<HTMLButtonElement | null>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
+  const restoreResponseFocus = useRef(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [dismissedResponseId, setDismissedResponseId] = useState('');
+  const closeChat = useCallback(() => {
+    restoreResponseFocus.current = true;
+    setChatOpen(false);
+  }, []);
   const latestAssistantId = useAuiState(
     (state) =>
       [...(state.optional.thread?.messages ?? [])]
@@ -93,37 +191,47 @@ function ExpandedResponse({ onClose }: Readonly<{ onClose: () => void }>) {
     const timeout = window.setTimeout(() => setDismissedResponseId(responseId), 6000);
     return () => window.clearTimeout(timeout);
   }, [responseId, latestAssistantRunning]);
-  if (
-    !responseId ||
-    responseId === dismissedResponseId ||
-    (!previewText && !latestAssistantRunning)
-  ) {
-    return null;
-  }
+  useEffect(() => {
+    if (chatOpen || !restoreResponseFocus.current) return;
+    restoreResponseFocus.current = false;
+    if (responseButtonRef.current) focusWhenReady(responseButtonRef.current);
+  }, [chatOpen]);
+  const showPreview = Boolean(
+    responseId &&
+      responseId !== dismissedResponseId &&
+      (previewText || latestAssistantRunning),
+  );
+  if (!showPreview && !chatOpen) return null;
   return (
-    <UnstyledButton
-      className={styles.surfaceResponse}
-      aria-label={t(
-        latestAssistantRunning
-          ? {
-              en: `Response in progress: ${previewText || 'Thinking'}`,
-              zh: `正在生成回复：${previewText || '正在思考'}`,
-            }
-          : {
-              en: `Show response: ${previewText}`,
-              zh: `查看回复：${previewText}`,
-            },
+    <>
+      {showPreview && !chatOpen && (
+        <UnstyledButton
+          ref={responseButtonRef}
+          className={styles.surfaceResponse}
+          aria-label={t(
+            latestAssistantRunning
+              ? {
+                  en: `Response in progress: ${previewText || 'Thinking'}`,
+                  zh: `正在生成回复：${previewText || '正在思考'}`,
+                }
+              : {
+                  en: `Show response: ${previewText}`,
+                  zh: `查看回复：${previewText}`,
+                },
+          )}
+          onClick={() => setChatOpen(true)}
+        >
+          {latestAssistantRunning ? (
+            <ShimmerText as="span" className={styles.surfaceResponseText}>
+              {previewText || t({ en: 'Thinking', zh: '正在思考' })}
+            </ShimmerText>
+          ) : (
+            <span className={styles.surfaceResponseText}>{previewText}</span>
+          )}
+        </UnstyledButton>
       )}
-      onClick={onClose}
-    >
-      {latestAssistantRunning ? (
-        <ShimmerText as="span" className={styles.surfaceResponseText}>
-          {previewText || t({ en: 'Thinking', zh: '正在思考' })}
-        </ShimmerText>
-      ) : (
-        <span className={styles.surfaceResponseText}>{previewText}</span>
-      )}
-    </UnstyledButton>
+      {chatOpen && <ExpandedChatSheet onClose={closeChat} closeRef={sheetCloseRef} />}
+    </>
   );
 }
 
@@ -161,7 +269,7 @@ export function ExpandableSurface({
       const floatingOpen = Array.from(
         document.querySelectorAll<HTMLElement>('[role="menu"], [role="listbox"]'),
       ).some((element) => element.getClientRects().length > 0);
-      if (floatingOpen) return;
+      if (floatingOpen || document.querySelector('[data-surface-chat-sheet]')) return;
       event.preventDefault();
       event.stopPropagation();
       closeExpanded();
@@ -237,7 +345,7 @@ export function ExpandableSurface({
         <div className={styles.surfaceBody}>
           {typeof children === 'function' ? children(expanded) : children}
         </div>
-        {expanded && <ExpandedResponse onClose={closeExpanded} />}
+        {expanded && <ExpandedResponse />}
       </section>
     </div>
   );
