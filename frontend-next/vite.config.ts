@@ -1,7 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 import { reactRouter } from '@react-router/dev/vite';
+import { hash } from 'node:crypto';
 import { copyFileSync, cpSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import { defineConfig, type Plugin } from 'vite';
@@ -152,6 +153,16 @@ export default defineConfig({
     treeShakeSdkIcons(),
     pdfRuntimeAssets(),
   ],
+  css: {
+    modules: {
+      // Scope locals by module, not source line: moving a rule shouldn't rename
+      // unrelated classes in both the stylesheet and its JS consumers.
+      generateScopedName(local, filename) {
+        const path = relative(import.meta.dirname, filename).replaceAll('\\', '/');
+        return `_${hash('sha256', path, 'base64url').slice(0, 6)}_${local}`;
+      },
+    },
+  },
   ssr: { noExternal: ['@openai/apps-sdk-ui'] },
   resolve: {
     // Keep renderer/runtime package copies unified across the route graph.
