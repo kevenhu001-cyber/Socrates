@@ -30,6 +30,34 @@ describe('smart LaTeX normalization', () => {
     expect(mathText(source)).toBe('$$\nx = 2\n+ 3\n$$\n。Costs \\$5 and \\$10. Then $y$.');
   });
 
+  it('keeps currency separate from an incoming explicit formula', () => {
+    const before = '预算 \\$5 与 $10；';
+    const formula = 'f_0=\\omega_0/(2\\pi)';
+    expect(mathText(before + '\\(f_0=', true)).toBe('预算 \\$5 与 \\$10；⋯');
+    for (const streaming of [true, false]) {
+      expect(mathText('预算 $10；\\(x\\)，$y$。', streaming)).toBe('预算 \\$10；$x$，$y$。');
+      expect(mathText(before + '\\(' + formula + '\\)。', streaming)).toBe(
+        '预算 \\$5 与 \\$10；$' + formula + '$。',
+      );
+    }
+    for (const mark of '，。；：！？．') {
+      expect(mathText('$1,200.50' + mark + '$x$')).toBe('\\$1,200.50' + mark + '$x$');
+    }
+    for (const source of [
+      '$10；x$',
+      '$10；$后文',
+      '$10，$以及$y$。',
+      '$10$，$2\\pi f$',
+      '`$10；$x$`',
+    ]) {
+      expect(mathText(source)).toBe(source);
+    }
+    expect(mathText('\\(10，\\)以及$y$。')).toBe('$10，$以及$y$。');
+    expect(mathText('$10；$x$$5')).toBe('\\$10；$x$\\$5');
+    expect(mathText('$10；  \\(x\\)')).toBe('\\$10；  $x$');
+    expect(mathText('`$10；\\(x\\)`')).toBe('`$10；\\(x\\)`');
+  });
+
   it('preserves a completed list display while the next answer chunk is pending', () => {
     const source = '1. \\[\nx=1\n\\]\n\n[/inline]y[/inline]';
     expect(mathText(source, true)).toBe('1. $$\n   x=1\n   $$\n\n$y$');
