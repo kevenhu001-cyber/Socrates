@@ -1379,7 +1379,7 @@ function Surface({
     <section
       className={styles.surface}
       data-surface
-      aria-label={documentTitle || t({ en: 'Interactive result', zh: '交互结果' })}
+      aria-label={t({ en: 'Interactive result', zh: '交互结果' })}
     >
       {resettable && (
         <Button
