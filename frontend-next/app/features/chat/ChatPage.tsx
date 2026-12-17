@@ -1576,6 +1576,13 @@ function ConversationComposer({
                   pill
                   className={styles.sendButton}
                   data-generating
+                  onClick={(event) => {
+                    const stop = event.currentTarget;
+                    // Give keyboard users their editor back before this control is removed.
+                    if (!preparingSend && event.detail === 0 && stop.ownerDocument.activeElement === stop) {
+                      root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                    }
+                  }}
                   aria-label={
                     preparingSend
                       ? t({ en: 'Cancel upload', zh: '取消上传' })
