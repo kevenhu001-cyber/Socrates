@@ -26,6 +26,13 @@ const MAX_SHEETS = 50;
 const MAX_ROWS_PER_SHEET = 5000;
 const MAX_COLUMNS = 100;
 
+export type WorksheetSpan = {
+  name: string;
+  start: number;
+  firstRowEnd: number;
+  end: number;
+};
+
 function formatDate(d: Date): string {
   const iso = d.toISOString();
   return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : iso.slice(0, 16).replace('T', ' ');
@@ -65,6 +72,8 @@ export async function extract(filepath: string) {
 
   const parts: string[] = [];
   const sheetNames: string[] = [];
+  const xlsxSheets: WorksheetSpan[] = [];
+  let cursor = 0;
   let outChars = 0;
   let truncated = false;
   const omitted: string[] = [];
@@ -115,7 +124,24 @@ export async function extract(filepath: string) {
       omitted.push(`sheet "${worksheet.name}": rows ${rows.length + 1}–${dataRows}`);
       body += `\n[sheet truncated: showing the first ${rows.length} of ${dataRows} rows]`;
     }
-    if (!push(`${header}${body}\n\n`)) {
+    const complete = push(header + body + '\n\n');
+    // Normalize at a known sheet boundary. A cell can contain "## Sheet:"
+    // or other table-like text, so never locate a sheet by scanning for it.
+    if (parts.length > xlsxSheets.length) {
+      const section = cleanExtractedText(parts[parts.length - 1]);
+      const nl = body.indexOf('\n');
+      const first = nl < 0 ? '' : cleanExtractedText(header + body.slice(0, nl));
+      const end = cursor + section.length;
+      xlsxSheets.push({
+        name: worksheet.name,
+        start: cursor,
+        firstRowEnd: cursor + (section.startsWith(first) ? first.length : 0),
+        end,
+      });
+      // Two trailing newlines plus the join delimiter, also after cleanup.
+      cursor = end + 3;
+    }
+    if (!complete) {
       omitted.push(`output cap reached in sheet "${worksheet.name}"`);
       break;
     }
@@ -136,6 +162,7 @@ export async function extract(filepath: string) {
   if (omitted.length) meta.omitted = omitted.join('; ');
   return {
     text: cleanExtractedText(parts.join('\n')),
+    xlsxSheets,
     truncated,
     meta,
   };

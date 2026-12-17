@@ -68,20 +68,45 @@ export async function resolveAttachedText(
   return { question: question.trim().slice(0, 500), sources: sources.filter((s) => s != null) };
 }
 
+// A common word in the question (e.g. "current") isn't a sheet selection.
+// Only use an explicit worksheet marker to disambiguate repeated keys.
+function mentionsWorksheet(question: string, name: string) {
+  const i = question.indexOf(name);
+  if (!name || i < 0) return false;
+  const before = question.slice(0, i);
+  const after = question.slice(i + name.length);
+  return (
+    (!/\w$/.test(before) && /^["”」]?\s*工作表/u.test(after)) ||
+    (!/^\w/.test(after) && /(?:\b(?:work)?sheet\s+|工作表[：:\s]+)["“「]?$/iu.test(before))
+  );
+}
+
 /** Respect a verbatim target, otherwise rank the whole question rather
  * than selecting the first page containing any one of its words. */
 function passageStart(source: Source, question: string, tokens: number) {
   const { text } = source.extracted;
-  const quoted = /["“「]([^"”」]{2,100})["”」]/u.exec(question)?.[1];
+  const xlsxSheets = source.extracted.xlsxSheets ?? [];
+  const named = xlsxSheets.filter((s) => mentionsWorksheet(question, s.name));
+  const selected = named.length === 1 ? named[0] : undefined;
+  const phrases = question.matchAll(/["“「]([^"”」]{2,100})["”」]/gu);
+  const quoted = Array.from(phrases).find(([, key]) => key !== selected?.name)?.[1];
   const target = quoted || question;
-  const at = text.indexOf(target);
+  // Use only literal hits after the sheet title and first record. A fuzzy
+  // search offset is a chunk boundary, not evidence of a matching row.
+  const candidates = selected ? [selected] : xlsxSheets;
+  const matches = candidates.filter(
+    (s) => s.firstRowEnd > s.start && text.slice(s.firstRowEnd, s.end).includes(target),
+  );
+  const sheet = matches.length === 1 && named.length <= 1 ? matches[0] : undefined;
+  const at = text.indexOf(target, sheet?.firstRowEnd);
   const hit =
     at >= 0
       ? at
       : (searchExtractedText(source.extracted, target, 1400, { rankWholeQuestion: !quoted })
         .hits[0]?.start ?? 0);
   const page = source.mimeType === 'application/pdf' ? text.lastIndexOf('[Page ', hit) : 0;
-  return Math.max(0, page, hit - Math.min(160, Math.floor(tokens / 5)));
+  const start = Math.max(0, page, hit - Math.min(160, Math.floor(tokens / 5)));
+  return { start, sheet, hit };
 }
 
 /** Prefer the requested page, then a ranked passage, then the beginning.
@@ -107,7 +132,22 @@ function excerpt(source: Source, question: string, tokens: number) {
       if (next >= 0) end = next;
     }
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
-    start = passageStart(source, question, tokens);
+    const passage = passageStart(source, question, tokens);
+    start = passage.start;
+    if (passage.sheet) {
+      const sheet = passage.sheet;
+      end = sheet.end;
+      // Keep the matching row; drop a clipped preceding row.
+      const row = text.indexOf('\n', start);
+      if (start <= sheet.start) start = sheet.start;
+      else if (text[start - 1] !== '\n' && row >= 0 && row < passage.hit) start = row + 1;
+      const size = sheet.firstRowEnd - sheet.start;
+      if (start > sheet.firstRowEnd && size > 0 && size <= 512) {
+        label =
+          '[XLSX sheet and first record, chars ' + sheet.start + '–' + sheet.firstRowEnd + ']\n' +
+          text.slice(sheet.start, sheet.firstRowEnd);
+      }
+    }
     if (isPdf) {
       const next = text.indexOf('\n[Page ', start + 1);
       if (next >= 0) end = next;
@@ -124,6 +164,12 @@ function excerpt(source: Source, question: string, tokens: number) {
     chunk = chunk.slice(0, Math.floor(chunk.length * 0.85));
   chunk = chunk.replace(/[\uD800-\uDBFF]$/, '');
   if (!chunk.trim()) return;
+  if (
+    source.extracted.xlsxSheets && label &&
+    estimateContextTokens(escapePromptControlText(label + '\n' + chunk)) > tokens
+  ) {
+    label = '';
+  }
   const partial =
     start > 0 ||
     chunk.length < text.length ||

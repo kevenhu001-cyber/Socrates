@@ -30,7 +30,11 @@ import path from 'node:path';
 import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { files } from '../../db/schema/index.js';
-import { extractText as extractDocumentText, SUPPORTED_MIMES } from '../fileParsers/index.js';
+import {
+  extractText as extractDocumentText,
+  SUPPORTED_MIMES,
+  type ExtractResult,
+} from '../fileParsers/index.js';
 import { TOOL_NAMES } from '../tools/toolNames.js';
 import { cleanExtractedText, readTextFile } from '../fileParsers/text.js';
 import { displayFileName } from '../../lib/fileName.js';
@@ -314,6 +318,7 @@ interface Extracted {
   meta: Record<string, unknown>;
   truncated: boolean;
   note?: string;
+  xlsxSheets?: ExtractResult['xlsxSheets'];
 }
 
 function extOf(name: string): string {
@@ -522,6 +527,7 @@ async function extractFile(
       }
       const text = normalizeText(result?.text);
       return {
+        ...(result.xlsxSheets && { xlsxSheets: result.xlsxSheets }),
         readable: true,
         text,
         ...(mime === 'application/pdf' && result?.pages?.length && {
