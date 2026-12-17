@@ -31,7 +31,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
     if ((result.artifactFileIds || []).some((a) => /^image\//i.test(a.mimeType || ''))) {
       lines.push(
         '',
-        'Image artifacts are NOT rendered automatically. The image is optional: include it only when it materially helps the answer, using exactly `![short description](/api/files/<fileId>/raw)` with an id above. Otherwise describe the result in prose.',
+        'Any image files listed above are downloads only. Link the returned ID as a download using [Download file](/api/files/<fileId>/raw), not a Markdown image or inline SVG. Use render_intelligent_ui for any chart or diagram in the answer.',
       );
     }
     if (result.status !== 'completed') {
@@ -84,7 +84,10 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
           /FileNotFoundError/i,
           'Use an existing path from the scratch header or create the file first.',
         ],
-        [/Empty PNG|figure not found/i, 'Close old figures and save the new figure explicitly.'],
+        [
+          /Empty PNG|figure not found/i,
+          'For download use the requested image format. For inline visualization use render_intelligent_ui.',
+        ],
       ];
       const fix = fixes.find(([pattern]) => pattern.test(diagnostic));
       if (fix) lines.push('Suggested fix: ' + fix[1]);

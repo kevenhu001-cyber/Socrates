@@ -600,6 +600,8 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
           ? { type: 'incomplete' as const, reason: 'cancelled' as const }
           : { type: 'complete' as const, reason: 'stop' as const };
   const custom: Record<string, unknown> = {};
+  // assistant-ui supplies a synthetic Date for records missing one.
+  if (createdAt && Number.isFinite(createdAt.getTime())) custom.authoredAt = createdAt.getTime();
   const unambiguous = citationParts.filter(
     ({ text: part }) =>
       content.filter((entry) => entry.type === 'text' && entry.text === part).length === 1,

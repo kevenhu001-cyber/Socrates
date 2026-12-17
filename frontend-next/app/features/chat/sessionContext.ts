@@ -8,9 +8,6 @@ export const ShareConversationContext = createContext<(() => void) | undefined>(
    surfaces without their mutating affordances. */
 export const TranscriptReadOnlyContext = createContext(false);
 
-/** Keep nested menus in the browser top layer when a result is expanded. */
-export const InteractiveDialogContext = createContext<HTMLDialogElement | null>(null);
-
 /** Raw tool-call records for each rendered assistant message. Intelligent UI
  * expressions resolve `{tool:callId,path}` against this durable shape rather
  * than the display-normalized assistant-ui parts. */

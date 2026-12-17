@@ -14,6 +14,7 @@ import { codeInterpreter } from '../../../../services/codeInterpreter/index.js';
 import type { ToolExecutor, ToolExecutionResult } from './types.js';
 import type { ToolResult } from '../types.js';
 import { canRetryCorrectedCodeExecution } from '../toolResultPolicy.js';
+import { visualFileExports } from '../visualFileExport.js';
 
 export const executeCodeInterpreter: ToolExecutor = async (
   args,
@@ -26,14 +27,10 @@ export const executeCodeInterpreter: ToolExecutor = async (
 
   const rawCode = args.code || args.script || args.python || args.source || '';
   const code = (typeof rawCode === 'string' ? rawCode : '').toLowerCase();
-  const illustrationPatterns = [
-    /<svg[\s>]/, // building SVG strings
-    /turtle\.(forward|backward|left|right|circle|goto)/, // turtle graphics
-    /print\(.*<svg/i, // printing SVG from Python
-    /plt\.savefig.*\.svg/i, // saving matplotlib as SVG
-    /matplotlib.*svg/i, // matplotlib SVG output
-  ];
-  const isIllustrationAttempt = illustrationPatterns.some((p) => p.test(code));
+  const imageExports = visualFileExports(req.body);
+  const isIllustrationAttempt =
+    /turtle\.(forward|backward|left|right|circle|goto)/.test(code) ||
+    (!imageExports.has('svg') && /<svg[\s>]|savefig[^\n]*\.svg/.test(code));
   if (isIllustrationAttempt) {
     emitter.event('tool_result', {
       id: tc.id,
@@ -149,6 +146,7 @@ export const executeCodeInterpreter: ToolExecutor = async (
     language: typeof args.language === 'string' ? args.language : 'python',
     code: typeof rawCode === 'string' ? rawCode : '',
     signal: abortSignal,
+    imageExports,
     onProgress,
   });
 

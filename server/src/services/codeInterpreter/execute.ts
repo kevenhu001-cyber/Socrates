@@ -34,6 +34,9 @@ export interface ExecuteOpts {
   timeoutMs?: number;
   signal?: AbortSignal | null;
   onProgress?: ProgressListener | null;
+  /** Chat passes its explicitly requested formats. Other execution
+   * entrypoints keep their original file-output contract. */
+  imageExports?: ReadonlySet<string>;
 }
 
 export type ExecutionResponse = {
@@ -320,6 +323,9 @@ function exitCodeFor(status: string): number {
   const artifactFileIds: Array<{ id?: string; name?: string; mimeType?: string | null }> = [];
   const droppedArtifacts: string[] = [];
   for (const art of result.artifacts || []) {
+    const extension = art.name.match(/\.(png|jpe?g|webp|gif|svg)$/i)?.[1]?.toLowerCase();
+    const format = extension === 'jpeg' ? 'jpg' : extension;
+    if (format && opts.imageExports && !opts.imageExports.has(format)) continue;
     if (art.size > MAX_ARTIFACT_BYTES) {
       // Too big — drop it (still count as a failed artifact so the
       // user can see why their PNG didn't show).

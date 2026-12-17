@@ -1,5 +1,5 @@
 import { Button, Drawer, Text } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -24,7 +24,7 @@ import {
 } from '../../ui/icons';
 import { EmptyState } from '../../ui/EmptyState';
 import { Spinner } from '../../ui/Spinner';
-import { FIRST_LIBRARY_PAGE, LIBRARY_QUERY_KEY, fetchLibraryPage } from '../library/api';
+import { libraryQueryOptions } from '../library/api';
 import { toArtifactEntry, toFileEntry } from '../library/entries';
 import { FilePreviewModal } from '../library/FilePreviewModal';
 import { downloadLibraryEntry } from '../library/preview/download';
@@ -296,20 +296,21 @@ function Directory({
   const invalid = /^[a-z][\w+.-]*:/i.test(term) && !url;
   const showFiles =
     page.kind === 'files' || (page.kind === 'home' && !!term && !term.includes('://') && !invalid);
+  const keyword = showFiles ? term.normalize('NFC') : '';
+  const [debouncedKeyword] = useDebouncedValue(keyword, 200);
+  const searching = Boolean(keyword) && keyword !== debouncedKeyword;
   const library = useInfiniteQuery({
-    queryKey: LIBRARY_QUERY_KEY,
-    initialPageParam: FIRST_LIBRARY_PAGE,
-    queryFn: ({ pageParam, signal }) => fetchLibraryPage(pageParam, signal),
-    getNextPageParam: ({ filesCursor, artifactsCursor }) =>
-      filesCursor || artifactsCursor ? { filesCursor, artifactsCursor } : undefined,
-    enabled: showFiles,
+    ...libraryQueryOptions(keyword ? debouncedKeyword : undefined),
+    enabled: showFiles && !searching,
+    retry: false,
   });
-  const entries = library.data?.pages
-    .flatMap((batch) => [
-      ...batch.files.map((item) => toFileEntry(item, t)),
-      ...batch.artifacts.map((item) => toArtifactEntry(item, t)),
-    ])
-    .filter((item) => item.name.toLowerCase().includes(term.toLowerCase()));
+  // Results belong to the settled query, not the previous keystroke or page.
+  const entries = searching
+    ? undefined
+    : library.data?.pages.flatMap((batch) => [
+        ...batch.files.map((item) => toFileEntry(item, t)),
+        ...batch.artifacts.map((item) => toArtifactEntry(item, t)),
+      ]);
   const apps = useQuery({
     queryKey: CONNECTORS_QUERY_KEY,
     queryFn: fetchConnectors,
@@ -432,10 +433,23 @@ function Directory({
       )}
       {showFiles && (
         <>
-          {library.isPending && (
+          {(searching || library.isPending) && (
             <Spinner label={t({ en: 'Loading your library', zh: '正在加载资料空间' })} />
           )}
-          {library.isError && <Button onClick={() => void library.refetch()}>{retry}</Button>}
+          {!searching && library.isError && (
+            <>
+              <Text role="alert" size="sm">
+                {t({ en: 'Could not load files.', zh: '无法加载文件。' })}
+              </Text>
+              <Button
+                onClick={() =>
+                  void (library.isFetchNextPageError ? library.fetchNextPage() : library.refetch())
+                }
+              >
+                {retry}
+              </Button>
+            </>
+          )}
           {entries?.map((entry) => {
             const Icon = libraryEntryIcon(entry);
             return (
@@ -449,7 +463,7 @@ function Directory({
               </button>
             );
           })}
-          {entries?.length === 0 &&
+          {library.isSuccess && !library.hasNextPage && entries?.length === 0 &&
             (term ? (
               <EmptyState
                 size="panel"
@@ -471,7 +485,7 @@ function Directory({
                 })}
               />
             ))}
-          {library.hasNextPage && (
+          {!searching && !library.isFetchNextPageError && library.hasNextPage && (
             <Button
               variant="subtle"
               loading={library.isFetchingNextPage}

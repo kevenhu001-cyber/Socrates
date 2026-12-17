@@ -38,7 +38,7 @@
   min-height: 0;
   overflow: hidden;
   border-inline-start: 1px solid var(--sc-line-soft);
-  background: var(--sc-canvas);
+  background: var(--sc-panel);
 }
 .bar {
   display: flex;

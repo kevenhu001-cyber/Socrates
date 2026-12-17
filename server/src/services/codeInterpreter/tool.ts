@@ -16,7 +16,7 @@ export const CODE_INTERPRETER_TOOL = {
     name: TOOL_NAMES.codeInterpreter,
     description:
       '## What this tool does\n' +
-      'Executes Python 3.12 in a sandboxed Pyodide WASM runtime and returns stdout plus any matplotlib PNGs / CSV exports written to the current working directory.\n\n' +
+      'Executes Python 3.12 in a sandboxed Pyodide WASM runtime and returns stdout and requested downloadable files.\n\n' +
       // the runner is
       // `exec(compile(src, "<socrates>", "exec"), {"__name__": "__main__"})`.
       // This is a SYNCHRONOUS module-level exec, not a Jupyter cell. The
@@ -30,16 +30,15 @@ export const CODE_INTERPRETER_TOOL = {
       '- **No `break`/`continue` outside loops.** If you need early exit, use `return` inside a function or `sys.exit(N)` at the top level.\n' +
       '- **Indentation must form valid compound statements.** Every `def`, `for`, `if`, `try`, `with`, `while`, `class` needs a properly indented body. Empty bodies need `pass` or `...`.\n' +
       `- **Never call \`input()\`.** There is no stdin — it blocks until the ${DEFAULT_TIMEOUT_MS / 1000}s timeout. Pass data as a literal, read from a file in \`/artifacts\`, or generate it inline.\n` +
-      '- **Never call `plt.show()`.** matplotlib is pinned to `Agg` (no GUI). Use `plt.savefig("name.png", ...)` and the file will be returned as an artifact.\n' +
-      '- **Images are not displayed automatically.** If you want the user to see a generated image (PNG/JPEG/WebP), reference it explicitly in your reply with markdown: `![description](/api/files/<fileId>/raw)`. The file id is reported back in the tool result. Otherwise describe the image or result in prose.\n' +
+      '- **Never call `plt.show()`.** Return numerical data for inline charts; render them only with render_intelligent_ui. Save images only if the user asks for a file in that format.\n' +
       '- **Packages:** the runtime detects imports of Pyodide packages (numpy, pandas, matplotlib, scipy, sympy, …) and loads them on demand before running Python. First use may need a download. For a PyPI-only pure-Python wheel use `import micropip, asyncio; asyncio.run(micropip.install("pkg"))` — a bare `micropip.install(...)` call installs nothing. Never call `pip install` — there is no `subprocess`.\n' +
       '- **Group multi-step work in a single call.** Several independent calculations belong in one `code` body — the runner is one exec per tool call, and the per-turn tool-call budget (stated in the native-tool contract) is finite.\n\n' +
       '## When to call\n' +
       '- Default to answering without executing Python. Call only when substantial numerical computation or actual data/file processing is materially necessary, or the user explicitly asks to execute code.\n' +
-      '- Complex computation, user-file analysis, data preprocessing, or explicitly requested CSV/PNG exports. For ordinary inline charts and function graphs, use render_intelligent_ui with the Visualization component instead.\n' +
+      '- Complex computation, user-file analysis, data preprocessing, or explicitly requested file exports. For ordinary inline charts and function graphs, use render_intelligent_ui with the Visualization component instead.\n' +
       '- Numerical exploration that cannot be reliably done directly. Combine related operations in one call.\n\n' +
       '## When NOT to call\n' +
-      '- Illustrations of concrete subjects (animals, people, scenes, logos, icons) — those MUST go through render_intelligent_ui with a Visualization component using the svg_illustration template. SVG output here is rejected with `illustration_not_supported`. Never use code_interpreter for illustrations.\n' +
+      '- Illustrations of concrete subjects (animals, people, scenes, logos, icons) — those MUST go through render_intelligent_ui with a Visualization component using the svg_illustration template. Use Python for an explicitly requested SVG download, not for displaying an illustration inline.\n' +
       '- Conceptual answers, code review, prose, explanations — answer those directly in markdown.\n' +
       '- Ordinary arithmetic, unit conversion, routine equation solving, symbolic derivations, writing code without running it, and checks you can perform reliably in the answer.\n\n' +
       `## Limits\n` +
@@ -54,7 +53,7 @@ export const CODE_INTERPRETER_TOOL = {
       '- Files persist; the directory is only reaped on session delete or a 14-day TTL sweep.\n\n' +
       '## State across calls\n' +
       '**Files persist. EVERYTHING ELSE DOES NOT.** Imports, function definitions, variables, module-level state — all reset between calls. Re-import or recompute anything you need; do not rely on a variable from a previous run.\n\n' +
-      '## matplotlib guidance\n' +
+      '## matplotlib guidance for explicit image downloads\n' +
       '- Backend is pinned to `Agg` (no display). Figures render headless.\n' +
       '- A CJK-capable font (Noto Sans SC) is registered on first use when available. Leave the default font configuration in place.\n' +
       '- Save with `plt.savefig("name.png", dpi=120, bbox_inches="tight")` — dpi=120 keeps PNGs under ~500 KB at typical sizes; bbox_inches="tight" crops margins.\n' +

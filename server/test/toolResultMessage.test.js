@@ -10,7 +10,7 @@ import { executeProjectConnector } from '../src/routes/chat/pipeline/executors/c
 import { PROJECT_CONNECTOR_TOOL_NAMES } from '../src/services/integrations/projectConnectorTools.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 
-test('image artifact feedback offers an optional fixed markdown reference', () => {
+test('image artifacts are download-only rather than another inline renderer', () => {
   const content = formatToolResultContent('code_interpreter', {
     status: 'completed',
     exitCode: 0,
@@ -20,9 +20,9 @@ test('image artifact feedback offers an optional fixed markdown reference', () =
   });
 
   assert.match(content, /\[id:file-123\]/);
-  assert.match(content, /NOT rendered automatically/);
-  assert.match(content, /only when it materially helps/i);
-  assert.match(content, /!\[short description\]\(\/api\/files\/<fileId>\/raw\)/);
+  assert.match(content, /downloads only/);
+  assert.match(content, /render_intelligent_ui/);
+  assert.doesNotMatch(content, /!\[/);
 });
 
 test('non-image artifacts do not prompt the model to cite an image', () => {
@@ -34,7 +34,7 @@ test('non-image artifacts do not prompt the model to cite an image', () => {
     stdout: 'table saved',
   });
 
-  assert.doesNotMatch(content, /NOT rendered automatically/);
+  assert.doesNotMatch(content, /Any image files listed above/);
 });
 
 test('code interpreter failures preserve remediation details and stderr tail', () => {

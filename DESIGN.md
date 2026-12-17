@@ -209,6 +209,26 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   Chart motion is 200ms on entry and 100ms on update, and is disabled under
   reduced motion or forced colors. Sandboxed HTML/plot documents resolve the
   active palette's surface, ink, chart, link and danger roles.
+- Keep simple icon and pill commands visually compact: paint a 28–32px-high
+  control with a 16px role icon and use a transparent hit area of at least
+  44px on touch. The hit area does not need a second wrapper, fill or border.
+  Use a readable label at the same size between related button variants.
+- Match conversation command labels to the transcript reading size: `body` on
+  desktop, `base` on phones. Use the same row style in the conversation and
+  answer menus: 36px keyboard/mouse and 44px touch hit areas, with the visible
+  touch-row fill inset to 36px. Use 16px role icons, quiet hover and keyboard
+  focus, and separators only between groups of actions.
+  A conversation title is supporting text, not a command. Keep light/dark
+  menus on the floating surface without an outline; preserve its boundary in
+  forced colors. Composer tools and settings keep their own established layouts.
+- In the dialogue shell, use the canvas for chat and the panel tone for the
+  Workbench and file dock. Reserve the soft tone and control radius (10px)
+  for the Workbench search field; only the composer has the 28px radius.
+  Keep panel dividers and editable field edges, not idle button outlines.
+  Composer text, its measurement mirror, and Workbench content use the
+  same reading scale; secondary labels stay dimmed, not smaller controls.
+  Put Workbench search just below its toolbar. Shortcuts use a single
+  horizontal icon-and-label row at 36px desktop or 44px touch.
 - Directory search is soft-filled on desktop and phone; the settings rail search
   keeps its quieter 5% fill. Compact fields and search use
   `--sc-radius-control` (10px); only the composer uses
