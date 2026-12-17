@@ -27,6 +27,8 @@ export type ExtractResult = {
      right `[Page N]` blocks. Absent on every other parser. */
   pages?: string[];
   pagesMissingText?: number[];
+  /** XLSX only: normalized extraction offsets from the worksheet writer, never cell markup. */
+  xlsxSheets?: import('./xlsx.js').WorksheetSpan[];
 };
 
 export type Parser = (filepath: string) => Promise<ExtractResult>;
