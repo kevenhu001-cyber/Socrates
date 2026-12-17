@@ -3522,6 +3522,29 @@
   margin-inline: auto;
   padding: 0 clamp(var(--sc-sp-3), 3vw, var(--sc-sp-6)) calc(6rem + env(safe-area-inset-bottom));
 }
+.surfaceResponse {
+  position: fixed;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
+  inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+  z-index: 1;
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
+  margin-inline: auto;
+  padding: var(--sc-sp-2-5) var(--sc-sp-3);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-menu);
+  color: var(--sc-text);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-menu-compact);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  text-align: start;
+}
+.surfaceResponseText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 :global(body[data-surface-expanded]) .footer {
   z-index: calc(var(--sc-z-overlays) + 1);
 }

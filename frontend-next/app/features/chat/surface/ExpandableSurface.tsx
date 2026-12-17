@@ -1,4 +1,6 @@
-import { Button } from '@mantine/core';
+import { Button, UnstyledButton } from '@mantine/core';
+import { useAuiState } from '@assistant-ui/react';
+import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import {
   useCallback,
   useEffect,
@@ -20,6 +22,109 @@ function focusWhenReady(button: HTMLButtonElement, frames = 30) {
   button.focus({ preventScroll: true });
   if (document.activeElement === button) return;
   window.requestAnimationFrame(() => focusWhenReady(button, frames - 1));
+}
+
+function plainResponsePreview(value: string) {
+  return value
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '')
+    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+    .replace(/\$([^$\n]+)\$/g, '$1')
+    .replace(/[`*_~]/g, '')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function clipResponsePreview(value: string, limit = 180) {
+  if (value.length <= limit) return value;
+  const cut = value.slice(0, limit + 1);
+  const phraseEnd = Math.max(
+    cut.lastIndexOf('。'),
+    cut.lastIndexOf('！'),
+    cut.lastIndexOf('？'),
+    cut.lastIndexOf('. '),
+    cut.lastIndexOf('! '),
+    cut.lastIndexOf('? '),
+  );
+  if (phraseEnd > limit * 0.45) return cut.slice(0, phraseEnd + 1).trimEnd();
+  const wordEnd = cut.lastIndexOf(' ');
+  return `${cut.slice(0, wordEnd > limit * 0.55 ? wordEnd : limit).trimEnd()}…`;
+}
+
+function ExpandedResponse({ onClose }: Readonly<{ onClose: () => void }>) {
+  const t = useLanguage();
+  const baseline = useRef<{ id: string; running: boolean } | null>(null);
+  const [dismissedResponseId, setDismissedResponseId] = useState('');
+  const latestAssistantId = useAuiState(
+    (state) =>
+      [...(state.optional.thread?.messages ?? [])]
+        .reverse()
+        .find((message) => message.role === 'assistant')?.id ?? '',
+  );
+  const latestAssistantText = useAuiState((state) => {
+    const message = [...(state.optional.thread?.messages ?? [])]
+      .reverse()
+      .find((entry) => entry.role === 'assistant');
+    return plainResponsePreview(
+      message?.content
+        .map((part) => (part.type === 'text' ? part.text : ''))
+        .join(' ') ?? '',
+    );
+  });
+  const latestAssistantRunning = useAuiState((state) => {
+    const message = [...(state.optional.thread?.messages ?? [])]
+      .reverse()
+      .find((entry) => entry.role === 'assistant');
+    return message?.status?.type === 'running';
+  });
+  if (!baseline.current) {
+    baseline.current = { id: latestAssistantId, running: latestAssistantRunning };
+  }
+  const responseId =
+    latestAssistantId &&
+    (latestAssistantId !== baseline.current.id || baseline.current.running)
+      ? latestAssistantId
+      : '';
+  const previewText = clipResponsePreview(latestAssistantText);
+  useEffect(() => {
+    if (!responseId || latestAssistantRunning) return;
+    const timeout = window.setTimeout(() => setDismissedResponseId(responseId), 6000);
+    return () => window.clearTimeout(timeout);
+  }, [responseId, latestAssistantRunning]);
+  if (
+    !responseId ||
+    responseId === dismissedResponseId ||
+    (!previewText && !latestAssistantRunning)
+  ) {
+    return null;
+  }
+  return (
+    <UnstyledButton
+      className={styles.surfaceResponse}
+      aria-label={t(
+        latestAssistantRunning
+          ? {
+              en: `Response in progress: ${previewText || 'Thinking'}`,
+              zh: `正在生成回复：${previewText || '正在思考'}`,
+            }
+          : {
+              en: `Show response: ${previewText}`,
+              zh: `查看回复：${previewText}`,
+            },
+      )}
+      onClick={onClose}
+    >
+      {latestAssistantRunning ? (
+        <ShimmerText as="span" className={styles.surfaceResponseText}>
+          {previewText || t({ en: 'Thinking', zh: '正在思考' })}
+        </ShimmerText>
+      ) : (
+        <span className={styles.surfaceResponseText}>{previewText}</span>
+      )}
+    </UnstyledButton>
+  );
 }
 
 /** Fixed-position expansion keeps the same React subtree mounted, so widget
@@ -132,6 +237,7 @@ export function ExpandableSurface({
         <div className={styles.surfaceBody}>
           {typeof children === 'function' ? children(expanded) : children}
         </div>
+        {expanded && <ExpandedResponse onClose={closeExpanded} />}
       </section>
     </div>
   );

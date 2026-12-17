@@ -4049,7 +4049,11 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 }, testInfo) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { errors, wasSent, request } = await fixture(page, undefined, richId);
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => {
+    finishResponse = resolve;
+  });
+  const { errors, wasSent, request } = await fixture(page, holdResponse, richId);
   await page.addInitScript(() => {
     localStorage.setItem(
       'socrates-web-chat-options',
@@ -4192,13 +4196,24 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(chartStage).toBeFocused();
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
-  await page.keyboard.press('Escape');
-  await expect(expandedBlock).toHaveCount(0);
-  await expect(openUiToggle).toBeFocused();
-  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
   await manualFollowUp.fill('What is the current chart state?');
   await page.getByRole('button', { name: 'Send message' }).click();
+  const responsePreview = expandedBlock.getByRole('button', { name: /Response in progress/ });
+  await expect(responsePreview).toBeVisible();
+  await expect(responsePreview).toContainText('Thinking');
+  finishResponse();
+  const completedPreview = expandedBlock.getByRole('button', { name: /Show response/ });
+  await expect(completedPreview).toBeVisible();
+  await expect(completedPreview).toContainText('The slope is 2. The derivative is 2x.');
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(completedPreview).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response-mobile.png') });
+  await completedPreview.click();
+  await expect(expandedBlock).toHaveCount(0);
+  await expect(openUiToggle).toBeFocused();
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   await expect(page.getByText('The slope is')).toBeVisible();
   const liveOpenUiContext = request()?.messages.find(
     (message) => message.role === 'system' && message.content.includes('[Live interactive UI state]'),
