@@ -206,7 +206,7 @@ export default function AuthPage() {
             </Button>
             <Button
               radius="xl"
-              variant="default"
+              variant="light"
               loading={switchNativeAccount.isPending}
               onClick={() => switchNativeAccount.mutate()}
             >
@@ -310,7 +310,7 @@ export default function AuthPage() {
                 href={githubStart}
                 size="md"
                 radius="xl"
-                variant="default"
+                variant="light"
                 className={styles.signInAction}
                 leftSection={<span className={styles.githubMark} aria-hidden="true" />}
               >
@@ -320,7 +320,7 @@ export default function AuthPage() {
                 type="button"
                 size="md"
                 radius="xl"
-                variant="default"
+                variant="light"
                 className={styles.signInAction}
                 leftSection={<MailIcon size={18} />}
                 onClick={() => changeMode('code')}
@@ -331,7 +331,7 @@ export default function AuthPage() {
                 type="button"
                 size="md"
                 radius="xl"
-                variant="default"
+                variant="light"
                 className={styles.signInAction}
                 leftSection={<KeyIcon size={18} />}
                 onClick={() => changeMode('password')}
@@ -465,7 +465,7 @@ export default function AuthPage() {
                     type="button"
                     size="md"
                     radius="xl"
-                    variant="default"
+                    variant="light"
                     className={styles.signInAction}
                     onClick={() => changeMode('code')}
                   >

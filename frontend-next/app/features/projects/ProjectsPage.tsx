@@ -484,7 +484,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
               })}
               action={
                 <Button
-                  variant="default"
+                  variant="light"
                   leftSection={<ArrowLeftIcon size={16} />}
                   onClick={() => navigate('/projects')}
                 >
@@ -559,7 +559,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                     zh: '请尝试其他关键词。',
                   })}
                   action={
-                    <Button variant="default" onClick={() => setQuery('')}>
+                    <Button variant="light" onClick={() => setQuery('')}>
                       {t({ en: 'Clear search', zh: '清除搜索' })}
                     </Button>
                   }
@@ -622,7 +622,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
           ) : null}
           <Group justify="flex-end" gap="sm">
             <Button
-              variant="default"
+              variant="light"
               onClick={() => {
                 deleteMutation.reset();
                 setDeleteTarget(null);

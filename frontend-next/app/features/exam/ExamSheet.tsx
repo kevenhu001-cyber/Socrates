@@ -86,7 +86,7 @@ export function ExamSheet({
                   key={question.index}
                   size="compact-xs"
                   radius="xl"
-                  variant={row ? 'filled' : answered ? 'light' : 'default'}
+                  variant={row ? 'filled' : answered ? 'light' : 'subtle'}
                   color={row ? (row.isCorrect ? 'teal' : 'red') : undefined}
                   aria-label={t({ en: `Question ${index + 1}`, zh: `第 ${index + 1} 题` })}
                   onClick={() =>
@@ -168,7 +168,7 @@ export function ExamSheet({
         })}
         {onSave && !submitted && questions.length > 0 && (
           <Group justify="flex-end">
-            <Button variant="default" loading={saving} onClick={() => onSave({ ...exam, answers })}>
+            <Button variant="light" loading={saving} onClick={() => onSave({ ...exam, answers })}>
               {t({ en: 'Save answers', zh: '保存答案' })}
             </Button>
             <Button

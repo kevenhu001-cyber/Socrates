@@ -126,7 +126,7 @@ export function CalculatorView({ props }: ComponentRenderProps) {
           <Button
             key={key}
             size="sm"
-            variant={key === '=' ? 'filled' : 'default'}
+            variant={key === '=' ? 'filled' : 'light'}
             aria-label={key === 'Backspace' ? t({ en: 'Backspace', zh: '退格' }) : undefined}
             onClick={() => dispatch(key)}
           >
@@ -200,7 +200,7 @@ export function TimerView({ props, statementId }: ComponentRenderProps) {
       </Text>
       <Button
         size="compact-sm"
-        variant="default"
+        variant="light"
         disabled={left === 0}
         onClick={() => {
           if (start == null) setStart(left);
@@ -268,7 +268,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
       <Group gap={6}>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={index <= 0}
           onClick={() => select(index - 1)}
         >
@@ -276,7 +276,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
         </Button>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={!last}
           onClick={() => {
             if (!playing && index === last) setValue(0);
@@ -287,7 +287,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
         </Button>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={index >= last}
           onClick={() => select(index + 1)}
         >

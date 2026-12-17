@@ -232,7 +232,7 @@ function MintAgentKeyModal({
             </Alert>
           ) : null}
           <Group justify="flex-end">
-            <Button variant="default" onClick={close} disabled={createKey.isPending}>
+            <Button variant="light" onClick={close} disabled={createKey.isPending}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" loading={createKey.isPending}>
@@ -464,7 +464,7 @@ export function PermissionsSettingsSection() {
             </Alert>
           )}
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setRevokeTarget(null)}>
+            <Button variant="light" onClick={() => setRevokeTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button

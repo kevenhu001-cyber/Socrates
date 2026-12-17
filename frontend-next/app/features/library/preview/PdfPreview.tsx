@@ -204,7 +204,7 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
         }
         actions={
           error === 'load' && (
-            <Button color="secondary" variant="outline" size="lg" onClick={onRetry}>
+            <Button color="secondary" variant="soft" size="lg" onClick={onRetry}>
               {t({ en: 'Retry', zh: '重试' })}
             </Button>
           )

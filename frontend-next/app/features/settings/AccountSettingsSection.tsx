@@ -254,7 +254,7 @@ export function AccountSettingsSection() {
             <Button
               size="sm"
               color="secondary"
-              variant="outline"
+              variant="soft"
               onClick={() => void account.refetch()}
             >
               {t({ en: 'Check again', zh: '重新检查' })}
@@ -340,7 +340,7 @@ export function AccountSettingsSection() {
                 zh: '修改后其他设备会被退出登录。',
               })}
             >
-              <Button color="secondary" variant="outline" onClick={() => setPasswordOpen(true)}>
+              <Button color="secondary" variant="soft" onClick={() => setPasswordOpen(true)}>
                 {t({ en: 'Change password', zh: '更改密码' })}
               </Button>
             </PreferenceRow>
@@ -357,7 +357,7 @@ export function AccountSettingsSection() {
               zh: '退出后，其他设备仍保持登录。',
             })}
           >
-            <Button color="secondary" variant="outline" onClick={() => setSignOutOpen(true)}>
+            <Button color="secondary" variant="soft" onClick={() => setSignOutOpen(true)}>
               {t({ en: 'Sign out', zh: '退出登录' })}
             </Button>
           </PreferenceRow>
@@ -371,7 +371,7 @@ export function AccountSettingsSection() {
             >
               <Button
                 color="danger"
-                variant="outline"
+                variant="soft"
                 aria-label={t({ en: 'Delete account', zh: '删除账户' })}
                 onClick={() => setDeleteOpen(true)}
               >

@@ -354,7 +354,7 @@ export default function ChecklistEditor({
             <Button
               type="button"
               color="secondary"
-              variant="outline"
+              variant="soft"
               data-autofocus
               onClick={() => setDeleting(null)}
             >

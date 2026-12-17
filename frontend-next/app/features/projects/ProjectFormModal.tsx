@@ -162,7 +162,7 @@ export function ProjectFormModal({ opened, project, t, onClose }: ProjectFormMod
             w={120}
           />
           <Group justify="flex-end" gap="sm" mt="xs">
-            <Button variant="default" onClick={close} type="button">
+            <Button variant="light" onClick={close} type="button">
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" loading={mutation.isPending} disabled={!name.trim()}>

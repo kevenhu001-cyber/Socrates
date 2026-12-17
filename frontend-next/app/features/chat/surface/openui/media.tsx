@@ -77,7 +77,7 @@ export function SearchImageView({ props }: ComponentRenderProps) {
             : t({ en: 'No matching images.', zh: '没有匹配的图片。' })}
         </Text>
         {query.isError && (
-          <Button size="compact-sm" variant="default" onClick={() => void query.refetch()}>
+          <Button size="compact-sm" variant="light" onClick={() => void query.refetch()}>
             {t({ en: 'Retry', zh: '重试' })}
           </Button>
         )}
@@ -94,7 +94,7 @@ export function SearchImageView({ props }: ComponentRenderProps) {
           <Text size="sm" c="dimmed">
             {t({ en: 'This image could not be loaded.', zh: '无法加载这张图片。' })}
           </Text>
-          <Button size="compact-sm" variant="default" onClick={() => setFailed(false)}>
+          <Button size="compact-sm" variant="light" onClick={() => setFailed(false)}>
             {t({ en: 'Retry', zh: '重试' })}
           </Button>
         </Group>
@@ -128,7 +128,7 @@ export function SearchImageView({ props }: ComponentRenderProps) {
           <Group gap={4}>
             <Button
               size="compact-xs"
-              variant="default"
+              variant="light"
               disabled={index === 0}
               onClick={() => setSelection({ term, index: index - 1 })}
             >
@@ -139,7 +139,7 @@ export function SearchImageView({ props }: ComponentRenderProps) {
             </Text>
             <Button
               size="compact-xs"
-              variant="default"
+              variant="light"
               disabled={index === images.length - 1}
               onClick={() => setSelection({ term, index: index + 1 })}
             >
@@ -280,7 +280,7 @@ export function MapView({ props, statementId }: ComponentRenderProps) {
           <Button
             key={place.id}
             size="compact-sm"
-            variant={selected === place.label ? 'filled' : 'default'}
+            variant={selected === place.label ? 'filled' : 'light'}
             aria-pressed={selected === place.label}
             onClick={() => select(place)}
           >

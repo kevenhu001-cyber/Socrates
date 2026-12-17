@@ -1491,7 +1491,7 @@ function ConversationListOptions({
               </Alert>
             )}
             <Group justify="flex-end" gap="sm">
-              <SdkButton color="secondary" variant="outline" onClick={() => setDeleteTarget(null)}>
+              <SdkButton color="secondary" variant="soft" onClick={() => setDeleteTarget(null)}>
                 {t({ en: 'Cancel', zh: '取消' })}
               </SdkButton>
               <SdkButton
@@ -2157,7 +2157,7 @@ function RecentLink({
             </Alert>
           )}
           <Group justify="flex-end">
-            <Button variant="default" size="compact-sm" onClick={closeTagging}>
+            <Button variant="light" size="compact-sm" onClick={closeTagging}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" size="compact-sm" loading={saveTags.isPending}>
@@ -2182,7 +2182,7 @@ function RecentLink({
           })}
         </Text>
         <Group justify="flex-end">
-          <Button variant="default" size="compact-sm" onClick={setConfirming.close}>
+          <Button variant="light" size="compact-sm" onClick={setConfirming.close}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button

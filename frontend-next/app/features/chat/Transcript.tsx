@@ -1830,7 +1830,7 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       </Marker>
       {!readOnly && (
         <ActionBarPrimitive.Reload asChild>
-          <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
+          <Button color="secondary" variant="soft" pill size="sm" className={styles.turnRetry}>
             {t({ en: 'Try again', zh: '重试' })}
           </Button>
         </ActionBarPrimitive.Reload>
@@ -2190,7 +2190,7 @@ function EditMessage() {
           <Button
             onClickCapture={restoreOnCancel}
             color="secondary"
-            variant="outline"
+            variant="soft"
             size="lg"
             pill
           >
@@ -2707,7 +2707,7 @@ export function ScrollToBottom() {
     <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
       <Button
         color="secondary"
-        variant="outline"
+        variant="soft"
         size="lg"
         uniform
         pill

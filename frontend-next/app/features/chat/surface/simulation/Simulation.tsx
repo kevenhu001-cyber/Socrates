@@ -274,7 +274,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
               <Button
                 key={index}
                 size="compact-sm"
-                variant="default"
+                variant="light"
                 disabled={!preset.values || controlsStale}
                 title={
                   !preset.values
@@ -386,7 +386,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 {duration > 0 && (
                   <Button
                     size="compact-sm"
-                    variant="default"
+                    variant="light"
                     aria-pressed={playing}
                     disabled={!frame || connection.current === null || Boolean(error)}
                     onClick={() => {
@@ -399,7 +399,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 )}
                 <Button
                   size="compact-sm"
-                  variant="default"
+                  variant="light"
                   disabled={!parameters.length && !(duration > 0)}
                   onClick={() => {
                     setValues({ ...defaults.current });

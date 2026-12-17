@@ -202,15 +202,13 @@ function ButtonView({ props }: ComponentRenderProps) {
       size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
       radius="xl"
       variant={
-        kind === 'outline'
-          ? 'outline'
+        kind === 'outline' || kind === 'ghost'
+          ? 'subtle'
           : kind === 'soft'
             ? 'light'
-            : kind === 'ghost'
-              ? 'subtle'
-              : kind === 'solid'
-                ? 'filled'
-                : 'default'
+            : kind === 'solid'
+              ? 'filled'
+              : 'light'
       }
       color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
       leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}

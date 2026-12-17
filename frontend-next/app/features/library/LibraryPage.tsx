@@ -1066,7 +1066,7 @@ export default function LibraryPage() {
                     })
               }
               action={
-                <Button color="secondary" variant="outline" pill onClick={clearFilters}>
+                <Button color="secondary" variant="soft" pill onClick={clearFilters}>
                   {t({ en: 'Clear filters', zh: '清除筛选' })}
                 </Button>
               }
@@ -1304,7 +1304,7 @@ export default function LibraryPage() {
               onChange={(event) => setRenameValue(event.currentTarget.value)}
             />
             <Group justify="flex-end" gap="sm">
-              <Button color="secondary" variant="outline" pill type="button" onClick={closeRename}>
+              <Button color="secondary" variant="soft" pill type="button" onClick={closeRename}>
                 {t({ en: 'Cancel', zh: '取消' })}
               </Button>
               <Button
@@ -1347,7 +1347,7 @@ export default function LibraryPage() {
           <Group justify="flex-end" gap="sm">
             <Button
               color="secondary"
-              variant="outline"
+              variant="soft"
               pill
               onClick={() => {
                 deleteMutation.reset();
@@ -1394,7 +1394,7 @@ export default function LibraryPage() {
           <Group justify="flex-end" gap="sm">
             <Button
               color="secondary"
-              variant="outline"
+              variant="soft"
               pill
               onClick={() => {
                 bulkDeleteMutation.reset();

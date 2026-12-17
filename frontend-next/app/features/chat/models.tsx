@@ -527,7 +527,7 @@ function ModelPicker({
         ) : (
           <Button
             {...triggerProps}
-            variant={header ? 'subtle' : 'default'}
+            variant={header ? 'subtle' : 'light'}
             size="sm"
             className={header ? styles.headerModel : undefined}
             leftSection={

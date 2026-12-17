@@ -37,7 +37,7 @@ export default function SharedRoute() {
           <BrandMark size={18} />
           <span>Socrates</span>
         </Link>
-        <Button component={Link} to="/" variant="default" radius="xl" size="sm">
+        <Button component={Link} to="/" variant="light" radius="xl" size="sm">
           {t({ en: 'New chat', zh: '新对话' })}
         </Button>
       </header>
@@ -55,7 +55,7 @@ export default function SharedRoute() {
                   {query.error.message}
                 </Text>
               )}
-              <Button variant="default" radius="xl" size="sm" onClick={() => void query.refetch()}>
+              <Button variant="light" radius="xl" size="sm" onClick={() => void query.refetch()}>
                 {t({ en: 'Try again', zh: '重试' })}
               </Button>
             </Stack>

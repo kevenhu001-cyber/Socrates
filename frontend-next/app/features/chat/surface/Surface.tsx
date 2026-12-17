@@ -672,7 +672,7 @@ function EntityNode({
           <Button
             size="compact-sm"
             radius="xl"
-            variant="default"
+            variant="light"
             onClick={() => action && executeAction(action, context)}
           >
             <RichText inline text={actionLabel} />
@@ -1016,7 +1016,7 @@ function ChoiceNode({ node, context }: NodeProps) {
               key={`${node.id}-${index}`}
               size="compact-sm"
               radius="xl"
-              variant={selected ? 'filled' : 'default'}
+              variant={selected ? 'filled' : 'light'}
               aria-pressed={selected}
               onClick={() => bind && setBoundValue(context, bind, optionValue)}
             >
@@ -1068,7 +1068,7 @@ function ButtonNode({ node, context }: NodeProps) {
     <Button
       size="compact-sm"
       radius="xl"
-      variant={node.primary === true ? 'filled' : 'default'}
+      variant={node.primary === true ? 'filled' : 'light'}
       onClick={() => executeAction(action, context)}
     >
       <RichText inline text={label} />

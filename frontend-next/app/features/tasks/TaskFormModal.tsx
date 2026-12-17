@@ -204,7 +204,7 @@ function TaskForm({
         ) : null}
 
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={pending}>
+          <Button variant="light" onClick={onClose} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button type="submit" loading={pending} disabled={!title.trim()}>

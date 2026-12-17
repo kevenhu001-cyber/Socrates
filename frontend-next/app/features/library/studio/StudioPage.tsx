@@ -198,7 +198,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
             <Button
               size="sm"
               color="secondary"
-              variant="outline"
+              variant="soft"
               pill
               loading={exportFile.isPending}
               onClick={() => exportFile.mutate(draft)}
@@ -344,7 +344,7 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
           <Button
             size="sm"
             color="secondary"
-            variant="outline"
+            variant="soft"
             disabled={isPending}
             onClick={() => blocker.state === 'blocked' && blocker.proceed()}
           >
