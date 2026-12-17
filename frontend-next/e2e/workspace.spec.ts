@@ -2171,8 +2171,15 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
   await expect(stopped.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
   await expect(stopped.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
-  await stopped.getByRole('button', { name: '1 source' }).click();
-  await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toBeVisible();
+  const stoppedSources = stopped.getByRole('button', { name: '1 source' });
+  await stoppedSources.click();
+  await expect(sources).toHaveAttribute('aria-expanded', 'false');
+  await expect(stoppedSources).toHaveAttribute('aria-expanded', 'true');
+  // The previous popover exits through a transition. Only the stopped result should remain.
+  const reference = page.getByRole('link', { name: /Lunar geology reference/ });
+  await expect(reference).toHaveCount(1);
+  await expect(reference).toBeVisible();
+  await expect(reference).toHaveAttribute('href', 'https://example.org/moon');
   await expect(
     page
       .locator('[data-message-id="lookup-failed"]')
