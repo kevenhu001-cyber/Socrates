@@ -1230,6 +1230,7 @@ class SurfaceErrorBoundary extends Component<
   {
     children: ReactNode;
     fallback: (error: string, retry: () => void) => ReactNode;
+    resetKey: string;
   },
   { error: string | null }
 > {
@@ -1239,6 +1240,10 @@ class SurfaceErrorBoundary extends Component<
     const message =
       error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 180) : 'Render error';
     return { error: message };
+  }
+
+  componentDidUpdate(previous: Readonly<{ resetKey: string }>) {
+    if (previous.resetKey !== this.props.resetKey && this.state.error) this.retry();
   }
 
   retry = () => this.setState({ error: null });
@@ -1321,7 +1326,7 @@ function SurfaceWithBoundary(props: Readonly<{
 }>) {
   return (
     <SurfaceErrorBoundary
-      key={props.source}
+      resetKey={props.source}
       fallback={(error, retry) => (
         <SurfaceFallback source={props.source} title={props.title} error={error} onRetry={retry} />
       )}

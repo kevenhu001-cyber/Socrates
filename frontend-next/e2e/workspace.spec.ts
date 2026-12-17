@@ -1131,7 +1131,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -2651,9 +2651,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        // Only the empty desktop canvas uses the separate desktop-chat tone.
-        const background = width >= 768 ? 'rgb(25, 25, 25)' : 'rgb(0, 0, 0)';
-        await expect(thread).toHaveCSS('background-color', background);
+        await expect(thread).toHaveCSS('background-color', 'rgb(25, 25, 25)');
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -4136,7 +4134,9 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Cosine');
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":2,"$mode":"Cosine"}');
+  await expect(followUp).toHaveValue(
+    'Explain the chart.\n\nCurrent interactive state:\n- $scale: 2\n- $mode: Cosine',
+  );
   expect(wasSent()).toBe(false);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
@@ -4566,7 +4566,16 @@ test('committed cards stay inline when edited', async ({ page }) => {
                     runtimeEvent(4, {
                       type: 'ui.commit',
                       surfaceId: 'second-surface',
-                      nodes: [{ id: 'second-note', type: 'panel', title: 'Second result' }],
+                      nodes: [
+                        { id: 'second-note', type: 'panel', title: 'Second result' },
+                        {
+                          id: 'second-flash',
+                          type: 'learning',
+                          kind: 'flashcard',
+                          front: 'Second question',
+                          back: 'Second answer',
+                        },
+                      ],
                     }),
                   );
                 },
@@ -4650,15 +4659,18 @@ test('committed cards stay inline when edited', async ({ page }) => {
   const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
-  const flip = reply.getByRole('button', { name: 'Turn the card' });
-  await flip.click();
+  await reply.getByRole('button', { name: 'Turn the card' }).nth(1).click();
+  await expect(reply.getByText('Second answer')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
+  await reply.getByRole('button', { name: 'Turn the card' }).first().click();
   await expect(reply.getByText('Answer on the back')).toBeVisible();
-  await expect(reply.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-edit')));
   await expect(reply.getByText('Updated result', { exact: true })).toBeVisible();
   await expect(reply.getByText('Second result')).toHaveCount(0);
   await expect(reply.getByText('Answer on the back')).toBeVisible();
-  await expect(reply.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await expect(reply.getByText('Second answer')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
   await expect(reply.getByText('Updated interactive view', { exact: true })).toBeVisible();
   await expect(reply.getByRole('button', { name: 'Updated interactive view' })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
@@ -5156,7 +5168,7 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();

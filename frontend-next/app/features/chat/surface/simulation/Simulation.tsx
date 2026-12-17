@@ -16,6 +16,7 @@ import type {
   SimulationReply,
   SimulationRequest,
 } from './protocol';
+import { changeDigits, formatValue } from './valueFormat';
 
 /* A physics/demonstration surface node becomes one self-contained simulation
    card: the shared compiler runs in a dedicated worker, parameter changes and
@@ -45,10 +46,6 @@ function pump(client: Client, next: Input) {
     values: next.values,
     time: next.time,
   } satisfies SimulationRequest);
-}
-
-function formatValue(value: number, digits = 4): string {
-  return Number.isFinite(value) ? String(Number(value.toFixed(digits))) : String(value);
 }
 
 function SimulationCard({ sourceText, title }: { sourceText: string; title?: string }) {
@@ -306,7 +303,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
         String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
       const parameterLabel = clip(parameter.label || parameter.id, 48) || parameter.id;
       const unit = parameter.unit ? ` ${clip(parameter.unit, 12)}` : '';
-      const change = `${parameterLabel}: ${formatValue(parameter.value)}${unit} → ${formatValue(current)}${unit}`;
+      const digits = changeDigits(parameter.value, current);
+      const beforeText = digits == null ? String(parameter.value) : formatValue(parameter.value, digits);
+      const currentText = digits == null ? String(current) : formatValue(current, digits);
+      const change = `${parameterLabel}: ${beforeText}${unit} → ${currentText}${unit}`;
       const readouts = metrics.items
         .flatMap((item) => {
           if (item.value == null || !Number.isFinite(item.value)) return [];
