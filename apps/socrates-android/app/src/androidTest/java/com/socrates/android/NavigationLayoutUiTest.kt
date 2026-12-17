@@ -83,7 +83,7 @@ class NavigationLayoutUiTest {
             density = base.density
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
                 SocratesTheme {
-                    Box(Modifier.requiredSize(320.dp, 180.dp)) {
+                    Box(Modifier.requiredSize(400.dp, 180.dp)) {
                         ChatHeader(false, false, false, null, {}, { menu++ }, {}, { work = it })
                     }
                 }
@@ -91,7 +91,7 @@ class NavigationLayoutUiTest {
         }
         val header = compose.onNodeWithTag("chat-header").fetchSemanticsNode().boundsInRoot
         val left = compose.onNodeWithContentDescription("打开侧边栏").fetchSemanticsNode().boundsInRoot
-        val right = compose.onNodeWithContentDescription("打开工作区").fetchSemanticsNode().boundsInRoot
+        val right = compose.onNodeWithContentDescription("模型设置").fetchSemanticsNode().boundsInRoot
         assertTrue(left.left >= header.left)
         assertTrue(right.right <= header.right)
         assertTrue(left.right <= right.left)
@@ -100,7 +100,7 @@ class NavigationLayoutUiTest {
             assertTrue(bounds.height >= 44f * density - 1f)
         }
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithContentDescription("打开工作区").performClick()
+        compose.onNodeWithText("工作").performClick()
         compose.runOnIdle { assertEquals(1, menu); assertTrue(work) }
     }
 
@@ -114,10 +114,10 @@ class NavigationLayoutUiTest {
             }
         }
         compose.onNodeWithText("工作").assertDoesNotExist()
+        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, newChat) }
         compose.onNodeWithContentDescription("对话菜单").performClick()
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
-        compose.onNodeWithText("新建对话").performClick()
-        compose.runOnIdle { assertEquals(1, newChat) }
     }
 
     @Test fun shortLargeTypeDrawerKeepsBothBottomControlsVisibleWithSearchExpanded() {
@@ -248,10 +248,11 @@ class NavigationLayoutUiTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("语音选项").assertIsDisplayed()
-        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed()
         compose.onNodeWithText("论文分析").assertIsDisplayed()
-        compose.onNodeWithText("新建对话").assertIsDisplayed()
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("新建对话").assertDoesNotExist()
+        compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
     }
 
     @Test fun providerDetailsAndActivationAreSeparateActions() {

@@ -71,16 +71,24 @@ internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onEr
 @Composable
 internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhoto: () -> Unit,
     onFileSources: () -> Unit, onPlugins: () -> Unit,
-    onReasoning: () -> Unit, reasoning: String) {
+    onReasoning: () -> Unit, reasoning: String,
+    directive: String?, onMode: (ChatModePreset) -> Unit) {
     val density = LocalDensity.current
     Popup(alignment = Alignment.BottomStart,
         offset = with(density) { IntOffset(24.dp.roundToPx(), -12.dp.roundToPx()) },
         onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.widthIn(max = 258.dp).width(258.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.MenuRadius)).background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.MenuRadius))) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.widthIn(max = 282.dp).width(282.dp).heightIn(max = 560.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.MenuRadius)).background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.MenuRadius))) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                AttachmentMenuLabel("添加")
                 AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera)
                 AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto)
                 AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources)
+                AttachmentMenuLabel("对话模式")
+                ChatModePresets.all.forEach { preset ->
+                    AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
+                        active = directive == preset.instruction, hint = preset.hint)
+                }
+                AttachmentMenuLabel("更多")
                 AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
                 AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
             }
@@ -100,14 +108,23 @@ internal fun FileSourceSheet(onDismiss: () -> Unit, onDevice: () -> Unit, onLibr
 }
 
 @Composable
-private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false) {
+private fun AttachmentMenuLabel(title: String) {
+    Text(title, Modifier.padding(start = 6.dp, top = 8.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted)
+}
+
+@Composable
+private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).background(SocratesDesign.Selected, CircleShape), contentAlignment = Alignment.Center) {
             ReferenceIcon(icon, tint = if (active) SocratesDesign.Accent else SocratesDesign.Ink)
         }
         Spacer(Modifier.width(12.dp))
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = if (active) SocratesDesign.Accent else SocratesDesign.Ink)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (active) SocratesDesign.Accent else SocratesDesign.Ink)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Accent)
     }
 }
@@ -140,7 +157,7 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
             modifier = Modifier.widthIn(min = 44.dp)
                 .semantics { contentDescription = "推理强度"; stateDescription = label },
             contentPadding = PaddingValues(0.dp)) {
-            Text(if (open) "思考强度" else label, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            Text(if (open) "思考强度" else "思考·$label", style = MaterialTheme.typography.labelMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = muted,
                 modifier = Modifier.background(if (open) SocratesDesign.LineSubtle else Color.Transparent, CircleShape)
                     .padding(horizontal = 9.dp, vertical = 5.dp))

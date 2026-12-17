@@ -2,6 +2,7 @@ package com.socrates.android
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
@@ -16,6 +17,29 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("模型设置").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
         capture("home")
+    }
+
+    @Test fun homeStarterChipActivatesWritingModeWithExample() {
+        waitHome()
+        compose.onNodeWithText("写作").performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithText("写作模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("写作模式", substring = true).assertExists()
+        compose.onNodeWithContentDescription("消息输入框")
+            .assertTextContains("写一封邀请同事参加读书会的简短邮件")
+        capture("home-writing-mode")
+        compose.onNodeWithContentDescription("关闭写作模式").performClick()
+        compose.onNodeWithText("写作模式", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun attachmentMenuActivatesResearchMode() {
+        waitHome()
+        compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onAllNodesWithText("深度调研")[1].performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithText("深度调研模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("深度调研模式", substring = true).assertExists()
+        compose.onNodeWithText("描述想调研的问题").assertExists()
+        compose.onNodeWithContentDescription("关闭深度调研模式").performClick()
+        compose.onNodeWithText("深度调研模式", substring = true).assertDoesNotExist()
     }
 
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
@@ -179,6 +203,10 @@ class NativeUiTest {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.onNodeWithContentDescription("打开侧边栏").assertIsDisplayed()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
+    }
+
+    @After fun clearNativeSettings() {
+        compose.activity.getSharedPreferences("socrates_native_settings", 0).edit().clear().apply()
     }
 
     private fun waitHome() {
