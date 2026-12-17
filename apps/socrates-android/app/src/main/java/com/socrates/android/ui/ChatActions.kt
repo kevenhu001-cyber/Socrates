@@ -73,27 +73,22 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     onFileSources: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
-    val density = LocalDensity.current
-    Popup(alignment = Alignment.BottomStart,
-        offset = with(density) { IntOffset(24.dp.roundToPx(), -12.dp.roundToPx()) },
-        onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.widthIn(max = 282.dp).width(282.dp).heightIn(max = 560.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.MenuRadius)).background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.MenuRadius))) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                AttachmentMenuLabel("添加")
-                val attachmentHint = if (incognito) "隐秘聊天不可用" else null
-                AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
-                AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito, hint = attachmentHint)
-                AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources, enabled = !incognito, hint = attachmentHint)
-                AttachmentMenuLabel("对话模式")
-                ChatModePresets.all.forEach { preset ->
-                    val modeEnabled = !incognito || preset.ephemeral
-                    AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
-                        active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
-                }
-                AttachmentMenuLabel("更多")
-                AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
-                AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
+    SocratesSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            AttachmentMenuLabel("添加")
+            val attachmentHint = if (incognito) "隐秘聊天不可用" else null
+            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
+            AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito, hint = attachmentHint)
+            AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources, enabled = !incognito, hint = attachmentHint)
+            AttachmentMenuLabel("对话模式")
+            ChatModePresets.all.forEach { preset ->
+                val modeEnabled = !incognito || preset.ephemeral
+                AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
+                    active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
             }
+            AttachmentMenuLabel("更多")
+            AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
+            AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
         }
     }
 }
