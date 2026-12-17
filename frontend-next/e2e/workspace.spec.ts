@@ -2448,6 +2448,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     );
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
+    await expect(work).toHaveAttribute('aria-expanded', 'false');
+    await work.click();
     await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
     await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
@@ -2467,6 +2469,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(work).toHaveAttribute('aria-expanded', 'false');
+  await work.click();
   await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByText(/^bash$/i)).toBeVisible();
   const chevronDuration = await searchSummary
