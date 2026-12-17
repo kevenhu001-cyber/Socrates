@@ -1814,12 +1814,13 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     state.message.status?.type === 'incomplete' ? state.message.status.reason : null,
   );
   const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  const retryUnsafe = useAuiState((state) => state.message.metadata.custom?.retryUnsafe === true);
   if (reason !== 'error' && reason !== 'cancelled') return null;
   const failed = reason === 'error';
   let notice = t({ en: 'Stopped generating', zh: '已停止生成' });
   if (failed) {
     notice =
-      typeof failure === 'string' && failure
+      !retryUnsafe && typeof failure === 'string' && failure
         ? failure
         : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
@@ -1828,7 +1829,15 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       <Marker tone={failed ? 'error' : 'status'}>
         <MarkerContent>{notice}</MarkerContent>
       </Marker>
-      {!readOnly && (
+      {!readOnly && retryUnsafe && (
+        <Text size="sm" c="dimmed">
+          {t({
+            en: 'Review the tool activity before asking a follow-up.',
+            zh: '请先查看工具活动，再继续追问。',
+          })}
+        </Text>
+      )}
+      {!readOnly && !retryUnsafe && (
         <ActionBarPrimitive.Reload asChild>
           <Button color="secondary" variant="soft" pill size="sm" className={styles.turnRetry}>
             {t({ en: 'Try again', zh: '重试' })}

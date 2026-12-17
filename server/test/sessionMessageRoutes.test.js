@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { appRouteFixture } from './_appRouteFixture.js';
+import { createTurnRuntime } from '@socrates/core/turnRuntime';
+import { finalizeTurn } from '../src/routes/chat/pipeline/finalizeTurn.js';
 import { containsUniqueEvidence, sealKnowledgeEvidence } from '../src/lib/knowledgeEvidence.js';
 import {
   sessions,
@@ -13,6 +15,7 @@ import {
   mistakes,
   usageEvents,
   sessionPromptSnapshots,
+  chatTurns,
 } from '../src/db/schema/index.js';
 
 const f = appRouteFixture();
@@ -651,4 +654,88 @@ test('session detail ?tail=N returns the newest page plus page metadata; without
   assert.equal(full.body.messages.length, 5);
   assert.equal('messagesPage' in full.body, false);
   assert.equal((await f.request(`/api/sessions/${s.id}?tail=2`, { as: f.other })).status, 404);
+});
+
+test('session history preserves a tool-only failure, partial and stopped replies, and a completed chart', async () => {
+  const s = await session();
+  const cases = [
+    { key: 'tool-only', phase: 'failed', text: '', tool: 'web_search' },
+    { key: 'partial', phase: 'failed', text: 'Checking the document.', tool: 'web_fetch' },
+    { key: 'stopped', phase: 'stopped', text: 'A partial answer.', tool: 'web_search' },
+    { key: 'chart', phase: 'done', text: '', tool: 'render_intelligent_ui' },
+  ];
+  for (const { key, phase, text, tool } of cases) {
+    const [turn] = await f.db
+      .insert(chatTurns)
+      .values({
+        userId: f.owner.id,
+        sessionId: s.id,
+        clientTurnId: key,
+        status: phase === 'stopped' ? 'interrupted' : 'running',
+      })
+      .returning();
+    const abortController = new AbortController();
+    if (phase === 'stopped') abortController.abort('turn_interrupted');
+    const runtime = createTurnRuntime(turn.id);
+    /** @type {import('@socrates/contracts').TurnRuntime} */
+    const turnRuntime =
+      key === 'chart'
+        ? {
+            ...runtime,
+            uiSurfaces: [
+              {
+                id: 'chart',
+                toolCallId: 'chart',
+                phase: 'committed',
+                textOffset: 0,
+                nodes: [{ id: 'value', type: 'metric', label: 'Count', value: 42 }],
+              },
+            ],
+          }
+        : runtime;
+    const noop = () => {};
+    await finalizeTurn({
+      req: /** @type {any} */ ({
+        userId: f.owner.id,
+        body: { clientTurn: { assistantClientId: key } },
+      }),
+      emitter: /** @type {any} */ ({ fatal: noop, finish: noop, event: noop }),
+      turnEvents: { done: noop },
+      activity: { done: noop },
+      abortController,
+      turnId: turn.id,
+      sessionIdFromQuery: s.id,
+      provider: /** @type {any} */ ({ model: 'test-model' }),
+      userPrompt: 'Check the documents',
+      fullText: text,
+      fullReasoning: '',
+      turnRuntime,
+      executedToolCalls: [
+        { id: key, name: tool, input: {}, status: 'completed', textOffset: text.length },
+      ],
+      promptTokens: 1,
+      completionTokens: text.length,
+      sawProviderUsage: false,
+      accumulatedProviderUsage: () => null,
+      clearTurnTimer: noop,
+      checkpointTurn: noop,
+      onStreamCompleted: noop,
+      activityStartedAt: Date.now(),
+    });
+  }
+  await message(s, { clientId: 'old-session', role: 'assistant', rawText: 'Old reply' });
+  const detail = await f.request(`/api/v2/sessions/${s.id}?tail=10`);
+  assert.equal(detail.status, 200);
+  const rows = new Map(detail.body.messages.map((row) => [row.clientId, row]));
+  assert.equal(rows.get('tool-only').turnRuntime.lifecycle, 'failed');
+  assert.equal(rows.get('tool-only').rawText, '');
+  assert.equal(rows.get('tool-only').toolCalls[0].name, 'web_search');
+  assert.equal(rows.get('partial').turnRuntime.lifecycle, 'failed');
+  assert.equal(rows.get('partial').rawText, 'Checking the document.');
+  assert.equal(rows.get('stopped').turnRuntime.lifecycle, 'stopped');
+  assert.equal(rows.get('stopped').rawText, 'A partial answer.');
+  assert.notEqual(rows.get('chart').turnRuntime.lifecycle, 'failed');
+  assert.equal(rows.get('chart').turnRuntime.uiSurfaces[0].phase, 'committed');
+  assert.equal(rows.get('old-session').turnRuntime, null);
+  assert.equal((await f.request(`/api/v2/sessions/${s.id}?tail=10`, { as: f.other })).status, 404);
 });
