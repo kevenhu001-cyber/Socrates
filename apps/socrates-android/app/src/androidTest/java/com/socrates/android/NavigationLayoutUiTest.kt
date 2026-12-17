@@ -74,6 +74,21 @@ class NavigationLayoutUiTest {
         compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
     }
 
+    @Test fun branchedConversationHeaderLinksOriginalConversation() {
+        var action = ""
+        val wire = org.json.JSONObject().put("branchedFrom", org.json.JSONObject().put("sessionId", "parent-session"))
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, true, ChatSession(id = "fork", title = "分支对话", wire = wire), { action = it }, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("原始对话").performClick()
+        compose.runOnIdle { assertEquals("parent", action) }
+    }
+
     @Test fun narrowLargeTypeHeaderKeepsFloatingActionsSeparate() {
         var density = 1f
         var menu = 0

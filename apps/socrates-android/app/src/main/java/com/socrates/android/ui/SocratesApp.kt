@@ -380,6 +380,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                             if (!ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)) vm.error("设备暂不支持添加会话快捷方式。")
                         }
                         "find" -> if (!work) find = true
+                        "parent" -> ui.current?.wire?.optJSONObject("branchedFrom")?.optString("sessionId")?.takeIf(String::isNotBlank)?.let { parent ->
+                            protectDraft { vm.openSessionById(parent) }
+                        }
                         "pin" -> ui.current?.let(vm::togglePinned)
                         "archive" -> ui.current?.let { if (com.socrates.android.data.SessionActions.isArchived(it)) vm.restoreSession(it) else vm.archiveSession(it) }
                         "project" -> if (!ui.streaming && !ui.busy) projectPicker = true
@@ -677,6 +680,8 @@ internal fun ChatHeader(
                     fun action(key: String) { menu = false; onConversationAction(key) }
                     SocratesMenuItem({ Text("隐秘聊天") }, { action("incognito") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.EyeOff) })
                     SocratesMenuItem({ Text("分享会话链接") }, { action("link") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Share) })
+                    val parentId = session?.wire?.optJSONObject("branchedFrom")?.optString("sessionId")?.takeIf(String::isNotBlank)
+                    if (parentId != null) SocratesMenuItem({ Text("原始对话") }, { action("parent") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch) })
                     if (session != null) {
                         SocratesMenuItem({ Text(if (com.socrates.android.data.SessionActions.isPinned(session)) "取消置顶" else "置顶") }, { action("pin") }, leadingIcon = { ReferenceIcon(if (com.socrates.android.data.SessionActions.isPinned(session)) ReferenceGlyph.PinFilled else ReferenceGlyph.Pin) })
                         SocratesMenuItem({ Text("添加到项目") }, { action("project") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Folder) })
