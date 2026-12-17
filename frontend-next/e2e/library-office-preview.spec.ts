@@ -228,7 +228,14 @@ test.describe('PDF on a high-density mobile screen', () => {
     await expect(page.getByText('Second page', { exact: true })).toHaveCount(1);
     await jump.fill('999');
     await jump.press('Enter');
-    await expect(jump).toHaveValue('2');
+    await expect(jump).toBeFocused();
+    await expect(jump).toHaveValue('999');
+    await expect(jump).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toHaveText('Enter a page number from 1 to 2.');
+    await jump.fill('2');
+    await jump.press('Enter');
+    await expect(page.getByRole('region', { name: 'PDF page' })).toBeFocused();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(async () => (await pixels()).cssWidth).toBeGreaterThan(fit.cssWidth * 2.9);

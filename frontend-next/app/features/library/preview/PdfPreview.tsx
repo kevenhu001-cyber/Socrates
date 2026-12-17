@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { accountQuery } from '../../auth/session';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
 
@@ -67,6 +67,8 @@ function PdfReader({
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
+  const [pageInvalid, setPageInvalid] = useState(false);
+  const pageRangeId = useId();
   const [zoomIndex, setZoomIndex] = useState(2);
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
@@ -298,25 +300,38 @@ function PdfReader({
             <span className={styles.pageNumber}>
               <Input
                 aria-label={pageLabel}
+                aria-describedby={pageInvalid ? pageRangeId : undefined}
+                aria-invalid={pageInvalid || undefined}
+                invalid={pageInvalid}
                 title={pageLabel}
                 variant="soft"
                 size="sm"
                 gutterSize="2xs"
                 inputMode="numeric"
+                enterKeyHint="go"
                 autoComplete="off"
                 spellCheck={false}
                 value={pageDraft ?? String(page)}
                 onFocus={(event) => event.currentTarget.select()}
-                onBlur={() => setPageDraft(null)}
-                onChange={(event) => setPageDraft(event.currentTarget.value)}
+                onBlur={() => {
+                  setPageDraft(null);
+                  setPageInvalid(false);
+                }}
+                onChange={(event) => {
+                  setPageDraft(event.currentTarget.value);
+                  setPageInvalid(false);
+                }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    const destination = Number(pageDraft ?? page);
-                    if (Number.isInteger(destination) && destination >= 1 && destination <= pages)
-                      setPage(destination);
-                    event.currentTarget.blur();
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  const destination = Number(pageDraft ?? page);
+                  if (!Number.isInteger(destination) || destination < 1 || destination > pages) {
+                    setPageInvalid(true);
+                    event.currentTarget.select();
+                    return;
                   }
+                  setPage(destination);
+                  frame.current?.focus({ preventScroll: true });
                 }}
               />
               <span className={styles.pageTotal}>/ {pages}</span>
@@ -372,6 +387,11 @@ function PdfReader({
           </Button>
         </div>
       </div>
+      {pageInvalid && (
+        <div id={pageRangeId} role="alert" className={styles.pageTotal}>
+          {t({ en: `Enter a page number from 1 to ${pages}.`, zh: `请输入 1 到 ${pages} 之间的页码。` })}
+        </div>
+      )}
       {busy && (
         <span className={styles.srOnly} role="status">
           {t({ en: 'Loading preview', zh: '正在加载预览' })}
