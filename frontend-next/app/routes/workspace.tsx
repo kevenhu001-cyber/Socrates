@@ -285,7 +285,7 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="min(87vw, 352px)"
+      size="min(79vw, 352px)"
       styles={{ content: { backgroundColor: 'var(--sc-phone-drawer-base)' } }}
       keepMounted
       closeOnEscape={false}
