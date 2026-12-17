@@ -7,9 +7,12 @@ import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { isUuid } from '../../../lib/validate.js';
 import { estimateContextTokens } from '../../../services/core/usageTracker.js';
 import {
+  pdfTextUnavailableNote,
   readAttachedTextForUser,
+  requestedPdfPage,
   searchExtractedText,
 } from '../../../services/embeddings/attachmentReader.js';
+import { contentText, isRecord } from '../pipeline/requestBody.js';
 
 const MAX_FILES = 4;
 const MAX_TOKENS = 2400;
@@ -17,7 +20,7 @@ const MAX_SEARCH_CHARS = 500_000;
 const POINTER_HINT = '. Call read_attachment with this fileId to read its contents.';
 type Source = NonNullable<Awaited<ReturnType<typeof readAttachedTextForUser>>>;
 
-function lastUserIndex(messages: ProviderMessage[]) {
+function lastUserIndex(messages: readonly { role?: unknown }[]) {
   let index = messages.length - 1;
   while (index >= 0 && messages[index].role !== 'user') index--;
   return index;
@@ -26,17 +29,12 @@ function lastUserIndex(messages: ProviderMessage[]) {
 /** Only the newest, explicit attachment. Android keeps fileId for replay
  * after a user edits/removes extracted text, but withholds its pointer.
  * A pasted pointer alone must not fetch a library file either. */
-export async function resolveAttachedText(
-  messages: ProviderMessage[],
-  userId: string | undefined,
-  signal?: AbortSignal,
+function attachedTextRequest(
+  messages: readonly { role?: unknown; content?: unknown; rawText?: unknown; attachments?: unknown }[],
 ) {
   const last = messages[lastUserIndex(messages)];
-  if (!userId || !last || !Array.isArray(last.attachments)) return null;
-  const content =
-    typeof last.content === 'string'
-      ? last.content
-      : last.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  if (!last || !Array.isArray(last.attachments)) return null;
+  const content = contentText(last.content);
   const question =
     typeof last.rawText === 'string' ? last.rawText : content.split('[Attached file:')[0];
   const pointers = content.startsWith(question) ? content.slice(question.length) : '';
@@ -44,8 +42,7 @@ export async function resolveAttachedText(
   const ids = new Set<string>();
   for (const item of last.attachments) {
     if (
-      typeof item === 'object' &&
-      item &&
+      isRecord(item) &&
       !('text' in item) &&
       isUuid(item.fileId) &&
       pointers.includes(' — fileId: ' + item.fileId + POINTER_HINT + ']')
@@ -54,10 +51,25 @@ export async function resolveAttachedText(
       if (ids.size === MAX_FILES) break;
     }
   }
-  if (!ids.size) return null;
+  return ids.size ? { ids, question: question.trim().slice(0, 500) } : null;
+}
 
+/** Inherit the user's page only for a single explicit attachment in the latest turn. */
+export function attachedPdfPage(messages: readonly Record<string, unknown>[], fileId: string) {
+  const request = attachedTextRequest(messages);
+  if (request?.ids.size === 1 && request.ids.has(fileId)) return requestedPdfPage(request.question);
+}
+
+export async function resolveAttachedText(
+  messages: ProviderMessage[],
+  userId: string | undefined,
+  signal?: AbortSignal,
+) {
+  if (!userId) return null;
+  const request = attachedTextRequest(messages);
+  if (!request) return null;
   const sources = await Promise.all(
-    [...ids].map((id) =>
+    [...request.ids].map((id) =>
       withTimeBudget(
         (s) => readAttachedTextForUser(id, userId, s),
         { timeoutMs: 3000, signal },
@@ -65,7 +77,7 @@ export async function resolveAttachedText(
       ).catch(() => null),
     ),
   );
-  return { question: question.trim().slice(0, 500), sources: sources.filter((s) => s != null) };
+  return { question: request.question, sources: sources.filter((s) => s != null) };
 }
 
 // A common word in the question (e.g. "current") isn't a sheet selection.
@@ -145,23 +157,26 @@ function firstCsvRecord(source: Source, start: number) {
 function excerpt(source: Source, question: string, tokens: number) {
   const { text, meta } = source.extracted;
   const isPdf = source.mimeType === 'application/pdf';
-  const requested = isPdf && /(?:第\s*(\d+)\s*页|\bp(?:age)?\.?\s*(\d+)\b)/i.exec(question);
+  const requested = isPdf ? requestedPdfPage(question) : undefined;
+  const unavailable = isPdf && pdfTextUnavailableNote(source.extracted, requested);
+  if (unavailable) {
+    return {
+      block:
+        '[Attachment: ' + JSON.stringify(source.name) + ', fileId: ' + source.id + ', availability only]\n' +
+        unavailable +
+        ' Do not guess or cite missing text. If OCR is unavailable, ask for a searchable PDF or an image of the relevant page with a vision-capable model.',
+      pages: [],
+      availabilityOnly: true,
+    };
+  }
   let start = 0;
   let end = text.length;
   let label = '';
-  if (requested) {
-    const page = Number(requested[1] || requested[2]);
-    const physical = source.extracted.pdfPages?.find(({ page: n }) => n === page);
-    if (physical) {
-      ({ start, end } = physical);
-      label = `[Page ${page}]`;
-    } else {
-      if (source.extracted.pdfPages?.length) return;
-      start = text.indexOf('[Page ' + page + ']\n');
-      if (start < 0) return;
-      const next = text.indexOf('\n[Page ', start + 1);
-      if (next >= 0) end = next;
-    }
+  if (requested !== undefined) {
+    const page = source.extracted.pdfPages?.find(({ page }) => page === requested);
+    if (!page) return;
+    ({ start, end } = page);
+    label = '[Page ' + page.page + ']';
   } else if (question && text.length <= MAX_SEARCH_CHARS && estimateContextTokens(text) > tokens) {
     const passage = passageStart(source, question, tokens);
     start = passage.start;
@@ -218,8 +233,8 @@ function excerpt(source: Source, question: string, tokens: number) {
   ]
     .filter(Boolean)
     .join('\n');
-  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to }) =>
-    Math.max(start, from) < Math.min(start + chunk.length, to) &&
+  const pages = (source.extracted.pdfPages ?? []).filter(({ start: from, end: to, ocr }) =>
+    !ocr && Math.max(start, from) < Math.min(start + chunk.length, to) &&
     text.slice(Math.max(start, from), Math.min(start + chunk.length, to)).trim(),
   ).map(({ page }) => page);
   return { block, pages, firstRecord: firstCsvRecord(source, start) };
@@ -269,6 +284,7 @@ export function addAttachedText(
       }
     }
     blocks.push(block);
+    if (part.availabilityOnly) continue;
     const suffix = ` — fileId: ${source.id}`;
     const clean = (text: string) => {
       const pointer = suffix + POINTER_HINT + ']';

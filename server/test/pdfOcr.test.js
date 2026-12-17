@@ -50,6 +50,8 @@ describe('applyOcrOutcome', () => {
     };
     const { stillMissing } = applyOcrOutcome(result, ocr);
     assert.deepEqual(stillMissing, [3]);
+    assert.deepEqual(result.pagesMissingText, [3]);
+    assert.deepEqual(result.pages, ['chapter one text', 'page two text', '']);
     assert.equal(result.meta.pagesWithoutText, '3');
     assert.equal(result.meta.scanned, undefined);
     assert.match(result.text, /\[Page 2\]\npage two text/);
