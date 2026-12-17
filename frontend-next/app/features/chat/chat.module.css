@@ -3554,6 +3554,66 @@
   line-height: var(--sc-leading-normal);
 }
 
+.surfaceError {
+  display: grid;
+  gap: var(--sc-sp-2-5);
+  padding: var(--sc-sp-3) var(--sc-sp-3-5);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-soft);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+}
+
+.surfaceErrorCopy {
+  display: grid;
+  gap: var(--sc-sp-1);
+  min-width: 0;
+}
+
+.surfaceErrorCopy strong {
+  color: var(--mantine-color-text);
+  font-weight: var(--sc-weight-medium);
+}
+
+.surfaceErrorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1-5);
+}
+
+.surfaceSource {
+  min-width: 0;
+}
+
+.surfaceSource summary {
+  inline-size: fit-content;
+  cursor: pointer;
+  color: var(--sc-dimmed);
+}
+
+.surfaceSource pre {
+  max-block-size: 12rem;
+  margin-block: var(--sc-sp-2) 0;
+  padding: var(--sc-sp-2-5);
+  overflow: auto;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-panel);
+  color: var(--sc-dimmed);
+  font-family: var(--sc-font-mono);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .surfaceError {
+    animation: none;
+  }
+}
+
 .surfaceCallout {
   display: grid;
   gap: 2px;
@@ -3832,6 +3892,18 @@
     justify-content: space-between;
     align-items: baseline;
     gap: var(--sc-sp-2);
+    min-width: 0;
+  }
+
+  .comparison .surfaceMetricLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .comparison .surfaceMetricValue {
+    flex: none;
+    font-size: var(--sc-fs-xl);
+    text-align: end;
   }
 }
 

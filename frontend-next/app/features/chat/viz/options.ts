@@ -150,7 +150,7 @@ function formatNumericTick(value: number): string {
 /* Canvas/SVG renderers need a concrete family list. Keep it aligned with
    themes.css so chart labels use the same Inter, platform-CJK and Noto faces as the UI. */
 export const VIZ_FONT_FAMILY =
-  "'Inter','Noto Sans SC','Source Han Sans SC','PingFang SC',SimHei,sans-serif";
+  "'Inter','PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Source Han Sans SC','Noto Sans SC',SimHei,sans-serif";
 
 function legendOptions(
   series: readonly unknown[],

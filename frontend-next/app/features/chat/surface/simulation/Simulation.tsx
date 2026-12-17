@@ -301,16 +301,31 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
     const current = values[parameter.id] ?? parameter.value;
     const changed = current !== parameter.value;
     const explain = () => {
-      // Use only the compiler-validated identifier and finite numeric values,
-      // never expressions, titles or other model-authored text.
       if (!Number.isFinite(current) || !Number.isFinite(parameter.value)) return;
-      const change = `${parameter.id}: ${parameter.value} → ${current}`;
+      const clip = (value: unknown, length = 80) =>
+        String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
+      const parameterLabel = clip(parameter.label || parameter.id, 48) || parameter.id;
+      const unit = parameter.unit ? ` ${clip(parameter.unit, 12)}` : '';
+      const change = `${parameterLabel}: ${formatValue(parameter.value)}${unit} → ${formatValue(current)}${unit}`;
+      const readouts = metrics.items
+        .flatMap((item) => {
+          if (item.value == null || !Number.isFinite(item.value)) return [];
+          const label = clip(item.label, 42);
+          const itemUnit = item.unit ? ` ${clip(item.unit, 12)}` : '';
+          const value = `${formatValue(item.value, item.digits ?? 2)}${itemUnit}`;
+          return [label ? `${label}: ${value}` : value];
+        })
+        .slice(0, 6)
+        .join('; ');
+      const subject = clip(title || ready?.title, 80);
+      const readoutText = readouts
+        ? t({ en: ` Current readouts: ${readouts}.`, zh: ` 当前读数：${readouts}。` })
+        : '';
       dispatchPrompt(
         t({
-          en: `Explain the difference in the comparison plot (${change}).`,
-          zh: `请解释对照图中的变化（${change}）。`,
+          en: `In the interactive comparison${subject ? ` "${subject}"` : ''}, explain what changed when ${change}.${readoutText} Connect the visual difference to the underlying concept.`,
+          zh: `在交互对照${subject ? `「${subject}」` : ''}中，请解释 ${change} 后发生了什么变化。${readoutText}请把图中的差异与背后的概念联系起来。`,
         }),
-        true,
       );
     };
     return (

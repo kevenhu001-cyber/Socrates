@@ -443,7 +443,7 @@ function sandboxDocument(
   const vars = vizVars(dark);
   const base =
     `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
-    'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
+    'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Noto Sans SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
     'body{padding:16px;box-sizing:border-box}' +
     (template === 'svg_illustration'
       ? 'html,body{width:100%;height:100%;padding:0;overflow:hidden}body{display:grid;grid-template:100%/100%;place-items:center}' +

@@ -72,6 +72,28 @@ class Boundary extends Component<
   }
 }
 
+function stateValueText(value: unknown) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  try {
+    return JSON.stringify(value) ?? '';
+  } catch {
+    return '[unserializable value]';
+  }
+}
+
+function promptState(formState: unknown, t: ReturnType<typeof useLanguage>) {
+  if (!formState || typeof formState !== 'object' || Array.isArray(formState)) return '';
+  const entries = Object.entries(formState as Record<string, unknown>).slice(0, 10);
+  if (!entries.length) return '';
+  const lines = entries.map(([key, value]) => {
+    const label = key.replace(/\s+/g, ' ').slice(0, 80);
+    const text = stateValueText(value).replace(/\s+/g, ' ').slice(0, 160);
+    return `- ${label}: ${text}`;
+  });
+  return `\n\n${t({ en: 'Current interactive state:', zh: '当前交互状态：' })}\n${lines.join('\n')}`;
+}
+
 function Program({ source }: { source: string }) {
   const readOnly = useContext(TranscriptReadOnlyContext);
   const t = useLanguage();
@@ -92,12 +114,8 @@ function Program({ source }: { source: string }) {
               typeof event.params.context === 'string'
                 ? event.params.context
                 : event.humanFriendlyMessage;
-            const form =
-              event.formState && Object.keys(event.formState).length
-                ? `\n\n${JSON.stringify(event.formState)}`
-                : '';
             if (prompt) {
-              dispatchPrompt(`${prompt}${form}`);
+              dispatchPrompt(`${prompt}${promptState(event.formState, t)}`);
             }
           }
         }}

@@ -91,13 +91,20 @@ export function setBoundValue(context: RenderContext, key: string, value: unknow
   );
 }
 
+/** Insert a widget-authored prompt without discarding an in-progress draft. */
+export function composerPromptInsertion(existing: string, prompt: string): string {
+  const draft = existing.trim() ? existing.replace(/\s+$/, '') : '';
+  if (!draft) return prompt;
+  return draft === prompt || draft.endsWith(`\n\n${prompt}`) ? draft : `${draft}\n\n${prompt}`;
+}
+
 /** A `prompt` action hands the text to the composer the same way dictation
  *  does, so the reader can edit before sending. */
-export function dispatchPrompt(prompt: string, append = false): void {
+export function dispatchPrompt(prompt: string): void {
   const text = prompt.trim();
   if (!text) return;
   document.dispatchEvent(
-    new CustomEvent('socrates:compose-prompt', { detail: { prompt: text, append } }),
+    new CustomEvent('socrates:compose-prompt', { detail: { prompt: text } }),
   );
 }
 

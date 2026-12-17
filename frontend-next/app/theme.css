@@ -1,6 +1,7 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
-/* Inter handles Latin; use the bundled Source Han-derived Noto face for Chinese
-   before platform fonts so Windows does not choose its default UI face first. */
+/* Inter handles Latin. Conversation text is dynamic, so Chinese uses the
+   platform's full CJK face first; the bundled Source Han-derived subset is a
+   fallback, never a gate that can turn missing dynamic glyphs into tofu. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -36,7 +37,9 @@
 }
 
 :root {
-  --sc-font-cjk: 'Noto Sans SC', 'Source Han Sans SC', 'Noto Sans CJK SC', 'PingFang SC', SimHei;
+  --sc-font-cjk:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
+    SimHei;
   --sc-font-ui:
     'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
     Arial, sans-serif;

@@ -12,6 +12,7 @@ import {
   Text,
 } from '@mantine/core';
 import {
+  Component,
   lazy,
   memo,
   useDeferredValue,
@@ -42,6 +43,7 @@ import {
   asNumber,
   asText,
   childMap,
+  dispatchPrompt,
   executeAction,
   isRecord,
   mergeDefaults,
@@ -1170,6 +1172,83 @@ function Node({ node, context }: NodeProps) {
   return <Renderer node={node} context={context} />;
 }
 
+function SurfaceFallback({
+  source,
+  title,
+  error,
+  onRetry,
+}: Readonly<{
+  source: string;
+  title?: string;
+  error: string;
+  onRetry: () => void;
+}>) {
+  const t = useLanguage();
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const clipped = source.length > 4000 ? `${source.slice(0, 4000)}\n…` : source;
+  const repair = () => {
+    const subjectEn = title ? ` "${title.replace(/\s+/g, ' ').slice(0, 100)}"` : '';
+    const subjectZh = title ? `「${title.replace(/\s+/g, ' ').slice(0, 100)}」` : '';
+    const reason = error ? `: ${error}` : '';
+    dispatchPrompt(
+      t({
+        en: `Repair the interactive result${subjectEn} in this conversation. The renderer failed${reason}. Regenerate a complete declarative render_intelligent_ui document that preserves the intended data and controls, and keep the essential explanation in prose.`,
+        zh: `修复当前对话中的交互结果${subjectZh}。渲染器执行失败${reason ? `（${error}）` : ''}。请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有数据和交互控件，并在正文中保留关键解释。`,
+      }),
+    );
+  };
+  return (
+    <div className={styles.surfaceError}>
+      <div className={styles.surfaceErrorCopy} role="alert">
+        <strong>{t({ en: 'This interactive result could not be displayed.', zh: '该交互结果无法显示。' })}</strong>
+        <span>
+          {t({
+            en: 'The conversation is intact. Retry the local renderer, or ask AI to repair the component.',
+            zh: '对话内容仍然保留。可以重试本地渲染，或让 AI 修复该组件。',
+          })}
+        </span>
+      </div>
+      <div className={styles.surfaceErrorActions}>
+        <Button size="compact-xs" variant="light" radius="xl" onClick={onRetry}>
+          {t({ en: 'Retry', zh: '重试' })}
+        </Button>
+        {!readOnly && (
+          <Button size="compact-xs" variant="subtle" radius="xl" onClick={repair}>
+            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+          </Button>
+        )}
+      </div>
+      <details className={styles.surfaceSource}>
+        <summary>{t({ en: 'View component source', zh: '查看组件源数据' })}</summary>
+        <pre>{clipped}</pre>
+      </details>
+    </div>
+  );
+}
+
+class SurfaceErrorBoundary extends Component<
+  {
+    children: ReactNode;
+    fallback: (error: string, retry: () => void) => ReactNode;
+  },
+  { error: string | null }
+> {
+  state = { error: null };
+
+  static getDerivedStateFromError(error: unknown) {
+    const message =
+      error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 180) : 'Render error';
+    return { error: message };
+  }
+
+  retry = () => this.setState({ error: null });
+
+  render() {
+    if (this.state.error) return this.props.fallback(this.state.error, this.retry);
+    return this.props.children;
+  }
+}
+
 function Surface({
   source,
   title,
@@ -1235,4 +1314,21 @@ function Surface({
   );
 }
 
-export default memo(Surface);
+function SurfaceWithBoundary(props: Readonly<{
+  source: string;
+  title?: string;
+  tools?: ReadonlyArray<unknown>;
+}>) {
+  return (
+    <SurfaceErrorBoundary
+      key={props.source}
+      fallback={(error, retry) => (
+        <SurfaceFallback source={props.source} title={props.title} error={error} onRetry={retry} />
+      )}
+    >
+      <Surface {...props} />
+    </SurfaceErrorBoundary>
+  );
+}
+
+export default memo(SurfaceWithBoundary);
