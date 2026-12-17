@@ -33,7 +33,7 @@ class NativeUiTest {
 
     @Test fun attachmentMenuActivatesResearchMode() {
         waitHome()
-        compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
         compose.onAllNodesWithText("深度调研")[1].performClick()
         compose.waitUntil(2_000) { compose.onAllNodesWithText("深度调研模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("深度调研模式", substring = true).assertExists()
@@ -49,7 +49,7 @@ class NativeUiTest {
         compose.onNodeWithText("隐秘聊天，不会被保存").assertExists()
         compose.onNodeWithText("深度调研").assertDoesNotExist()
         compose.onNodeWithText("写作").assertExists()
-        compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("深度调研", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("写作", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty())
@@ -63,7 +63,7 @@ class NativeUiTest {
         waitHome()
         fun compactRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
-            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
             val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
             org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
             org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
@@ -72,7 +72,7 @@ class NativeUiTest {
         }
         fun expandedRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
-            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
             val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
             org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
             org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
@@ -94,7 +94,7 @@ class NativeUiTest {
         compose.waitForIdle()
         expandedRow()
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithContentDescription("添加附件").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("聊天工具").assertCountEquals(1)
     }
 
 
@@ -109,12 +109,14 @@ class NativeUiTest {
         }
         compose.waitForIdle()
         val editor = input.fetchSemanticsNode().boundsInRoot
-        val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+        val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
-        compose.onNodeWithTag("chat-transcript").performClick()
+        compose.onNodeWithTag("chat-transcript").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(8f, 8f))
+        }
         compose.waitForIdle()
         val stableEditor = input.fetchSemanticsNode().boundsInRoot
-        val stableTools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+        val stableTools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
         org.junit.Assert.assertEquals(editor.width, stableEditor.width, .1f)
         org.junit.Assert.assertEquals(editor.height, stableEditor.height, .1f)
         org.junit.Assert.assertEquals(tools.width, stableTools.width, .1f)
@@ -171,7 +173,7 @@ class NativeUiTest {
     }
     @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
         waitHome()
-        compose.onNodeWithContentDescription("添加附件").performClick()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
         compose.onNodeWithText("文件").performClick()
         compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
