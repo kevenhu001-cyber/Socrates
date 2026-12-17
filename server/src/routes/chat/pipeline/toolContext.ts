@@ -243,6 +243,13 @@ function unquotedRequest(raw: string) {
   return adopt && !deny ? raw : outside;
 }
 
+// A legend, title, grid or axis can be omitted without omitting the chart.
+// Remove only these phrases from the negated object, not from the request.
+const ZH_CHART_PART =
+  /(?:(?:添加|加上|显示|标注|标出|绘制|画出|画)\s*)?(?:[这那](?:张|个)?\s*)?(?:图(?:表)?的?)?(?:图例|图注|图名|标题|网格(?:线)?|(?:坐标|横|纵|[xy])\s*轴(?:标签|刻度)?)/gi;
+const EN_CHART_PART =
+  /\b(?:(?:draw|add|include|show|label)\s+(?:(?:a|an|the|any)\s+)?)?(?:(?:chart|plot|graph|diagram)[ -]+)?(?:legends?|titles?|captions?|grid(?:\s+lines?)?|(?:[xy][ -]?)?ax(?:is|es)(?:\s+labels?)?)(?:\s+(?:for|of|on|in)\s+(?:(?:the|a|an)\s+)?(?:chart|plot|graph|diagram))?\b/gi;
+
 // A negation scopes to its object, not to every modality in the turn.
 // No photos does not mean no charts, nor should a quoted file name
 // request its own illustration. These hints do not alter provider input.
@@ -254,7 +261,11 @@ function visualExclusions(text: string) {
   for (const [scope] of text.matchAll(negated)) {
     const object = scope.split(/但|而是|换成|改用|改成|\b(?:but|instead)\b/i, 1)[0] ?? '';
     images ||= IMAGE_NOUN.test(object) || /配图/.test(object);
-    charts ||= VISUAL_NOUN.test(object.replace(/配图|图片|图像/g, '')) || /画|绘制|\bdraw\b/i.test(object);
+    const visualObject = object
+      .replace(ZH_CHART_PART, ' ')
+      .replace(EN_CHART_PART, ' ')
+      .replace(/配图|图片|图像/g, '');
+    charts ||= VISUAL_NOUN.test(visualObject) || /画|绘制|\bdraw\b/i.test(visualObject);
   }
   return { charts, images };
 }

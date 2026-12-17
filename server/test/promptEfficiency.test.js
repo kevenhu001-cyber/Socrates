@@ -282,6 +282,28 @@ test('explicit interactive widgets prewarm visual tools without warming definiti
   }
 });
 
+test('declining chart annotations does not suppress an explicitly requested plot', () => {
+  const select = (content) =>
+    selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
+  for (const content of [
+    '不要图例，把 y=x^3-x 画出来。',
+    '给我看 y=cos(x) 的函数曲线，不要显示网格线。',
+    'No chart legend; plot y=x^2 from -2 to 2.',
+    'Graph y=sin(x), but do not draw any axes.',
+  ]) {
+    assert.ok(!select(content).has('render_intelligent_ui'), content);
+    assert.ok(select(content).has('image_search'), content);
+  }
+  for (const content of [
+    '不要画图，讲讲横坐标和斜率。',
+    '不要做柱状图，也不用图例，只用文字总结。',
+    'No legend needed, and no chart either.',
+    'Do not draw a graph. Explain its title and axes in words.',
+  ]) {
+    assert.ok(select(content).has('render_intelligent_ui'), content);
+  }
+});
+
 test('routine questions keep Python deferred while execution-heavy requests prewarm it', () => {
   for (const content of [
     '计算 2 + 3',
