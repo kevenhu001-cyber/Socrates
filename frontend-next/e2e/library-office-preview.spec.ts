@@ -228,7 +228,14 @@ test.describe('PDF on a high-density mobile screen', () => {
     await expect(page.getByText('Second page', { exact: true })).toHaveCount(1);
     await jump.fill('999');
     await jump.press('Enter');
-    await expect(jump).toHaveValue('2');
+    await expect(jump).toBeFocused();
+    await expect(jump).toHaveValue('999');
+    await expect(jump).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toHaveText('Enter a page number from 1 to 2.');
+    await jump.fill('2');
+    await jump.press('Enter');
+    await expect(page.getByRole('region', { name: 'PDF page' })).toBeFocused();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(async () => (await pixels()).cssWidth).toBeGreaterThan(fit.cssWidth * 2.9);
@@ -249,6 +256,87 @@ test.describe('PDF on a high-density mobile screen', () => {
     expect(errors).toEqual([]);
   });
 });
+
+for (const width of [390, 1280]) {
+  test(`cited PDF returns from a missing source and retries a temporary failure at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.addInitScript(() => localStorage.setItem('socrates-cookie-consent', 'essential'));
+    const errors = await fixture(page);
+    const sessionId = 'dafaaace-4212-4e79-9355-c910c6cf6ee8';
+    const quote = 'The second page is the evidence.';
+    const reference = 'fixture-private-pdf-reference';
+    await page.route((url) => url.pathname === `/api/v2/sessions/${sessionId}`, (route) =>
+      route.fulfill({
+        json: {
+          id: sessionId,
+          title: 'PDF evidence',
+          messages: [
+            { id: 'pdf-question', role: 'user', rawText: 'Where is the evidence?' },
+            {
+              id: 'pdf-answer',
+              role: 'assistant',
+              rawText: quote,
+              turnRuntime: {
+                sources: [{ id: 'pdf-source', kind: 'pdf-page', title: 'Evidence PDF', page: 2, reference }],
+                citations: [{ id: 'pdf-citation', sourceId: 'pdf-source' }],
+                claims: [{ id: 'pdf-claim', quote, start: 0, end: quote.length, citationIds: ['pdf-citation'] }],
+              },
+            },
+          ],
+        },
+      }),
+    );
+    const attempts: number[] = [];
+    await page.route('**/api/v2/files/citation/pdf-bytes', (route) => {
+      const request = route.request();
+      expect(request.method()).toBe('GET');
+      expect(request.headers()['x-pdf-reference']).toBe(reference);
+      expect(request.headers()['x-pdf-page']).toBe('2');
+      const status = [404, 503][attempts.length] ?? 200;
+      attempts.push(status);
+      if (status === 200) return route.fulfill({ contentType: 'application/pdf', body: pdfBytes() });
+      return route.fulfill({ status, json: { code: status === 404 ? 'NOT_FOUND' : 'PDF_UNAVAILABLE' } });
+    });
+
+    await page.goto(`/chat/${sessionId}`);
+    const citation = page.getByRole('button', { name: 'Evidence PDF · page 2' });
+    const preview = page.getByRole('dialog');
+    await citation.click();
+    await expect(preview.getByText('PDF source unavailable', { exact: true })).toBeVisible();
+    await expect(preview.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+    await expect(preview.getByRole('link', { name: 'Open original' })).toHaveCount(0);
+    const back = preview.getByRole('button', { name: 'Return to answer' });
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await expect(preview).toHaveCount(0);
+    await expect(citation).toBeFocused();
+    expect(attempts).toEqual([404]);
+
+    await citation.press('Enter');
+    await expect(preview.getByText('PDF source temporarily unavailable', { exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: 'Retry', exact: true }).click();
+    const reader = preview.getByRole('region', { name: 'PDF page' });
+    await expect(reader).toHaveAttribute('aria-busy', 'false');
+    await expect(reader).toContainText('Second page');
+    const jump = preview.getByRole('textbox', { name: 'Go to page' });
+    await expect(jump).toHaveValue('2');
+    const canvas = reader.locator('canvas');
+    const fitted = await canvas.evaluate((element) => element.clientWidth);
+    await preview.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(() => canvas.evaluate((element) => element.clientWidth)).toBeGreaterThan(fitted);
+    await preview.getByRole('button', { name: 'Previous page' }).click();
+    await expect(reader).toContainText('Fine print at eight points');
+    await preview.getByRole('button', { name: 'Close preview' }).click();
+    await expect(citation).toBeFocused();
+
+    await citation.press('Enter');
+    await expect(reader).toContainText('Second page');
+    await expect(jump).toHaveValue('2');
+    await expect(preview.getByText('100%', { exact: true })).toBeVisible();
+    expect(attempts).toEqual([404, 503, 200, 200]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('Office keeps edits made while an earlier save is in flight', async ({ page }) => {
   await fixture(page);

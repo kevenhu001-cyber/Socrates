@@ -16,7 +16,12 @@ import {
 } from '../../../ui/icons';
 import { Skeleton } from '../../../ui/Skeleton';
 import { LIBRARY_QUERY_KEY } from '../api';
-import { readStudioTarget, saveStudioDocument } from './studioApi';
+import {
+  parseStudioArtifact,
+  readStudioTarget,
+  saveStudioDocument,
+  type StudioTarget,
+} from './studioApi';
 import type { StudioDocument } from './studioTypes';
 import styles from './studio.module.css';
 import { Spinner } from '../../../ui/Spinner';
@@ -100,10 +105,17 @@ function StudioWorkspace({ id, document }: { id: string; document: StudioDocumen
   const [saved, setSaved] = useState(document);
   const dirty = draft !== saved;
   const save = useMutation({
-    mutationFn: (next: StudioDocument) => saveStudioDocument(id, next),
-    onSuccess: (artifact, sent) => {
+    mutationFn: async (next: StudioDocument): Promise<StudioTarget> => {
+      const artifact = await saveStudioDocument(id, next);
+      const document = parseStudioArtifact(artifact);
+      if (!document) {
+        throw new Error(t({ en: 'Could not verify the saved project.', zh: '未能确认已保存的项目。' }));
+      }
+      return { kind: 'artifact', artifact, document };
+    },
+    onSuccess: (target, sent) => {
       setSaved(sent);
-      client.setQueryData(studioKey(id), artifact);
+      client.setQueryData<StudioTarget>(studioKey(id), target);
       void client.invalidateQueries({ queryKey: LIBRARY_QUERY_KEY });
     },
   });

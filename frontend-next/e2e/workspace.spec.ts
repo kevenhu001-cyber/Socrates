@@ -338,8 +338,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
   );
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
@@ -2646,13 +2646,14 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(page.getByRole('heading', { name: '随时可以开始。' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: '嗨，Student，准备好开始了吗？', exact: true }),
+      ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS(
-          'background-color',
-          'rgb(0, 0, 0)',
-        );
+        // Only the empty desktop canvas uses the separate desktop-chat tone.
+        const background = width >= 768 ? 'rgb(25, 25, 25)' : 'rgb(0, 0, 0)';
+        await expect(thread).toHaveCSS('background-color', background);
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -2801,12 +2802,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  await expect(page.locator('[data-composer-root]')).toHaveCSS(
-    'background-color',
-    'rgb(48, 48, 48)',
-  );
+  const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
+    const sample = document.createElement('canvas').getContext('2d')!;
+    sample.fillStyle = getComputedStyle(element).backgroundColor;
+    sample.fillRect(0, 0, 1, 1);
+    return Array.from(sample.getImageData(0, 0, 1, 1).data);
+  });
+  // The empty dark editor mixes in 2% of the primary text tone.
+  expect(emptyEditorTone).toEqual([52, 52, 52, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -5479,6 +5483,9 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);
+    // The chart typesets its axis labels near the viewport.
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart).toBeInViewport();
     await expect(chart.locator('foreignObject[data-viz-math]')).toHaveCount(2);
     await chart.click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Reset figure' })).toBeVisible();
@@ -6031,5 +6038,108 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   const scroll = browser.locator('[class*=sourceScroll]');
   expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('inspecting figure source preserves the running inline document', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const { errors, wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Interactive figure',
+        messages: [
+          {
+            id: 'figure-counter',
+            role: 'assistant',
+            rawText: [
+              '~~~html',
+              '<label>Reading <input type="number" value="2"></label>',
+              '~~~',
+              '',
+              'Keep reading below the figure.',
+            ].join('\n'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const figure = page.getByRole('region', { name: 'Visualization', exact: true });
+  const stage = figure.getByRole('group', { name: 'Visualization', exact: true });
+  const frame = figure.locator('iframe');
+  await expect(frame).toBeVisible({ timeout: 15_000 });
+  const original = await frame.elementHandle();
+  const field = frame.contentFrame().getByRole('spinbutton', { name: 'Reading' });
+  await field.fill('37');
+  await expect(field).toHaveValue('37');
+  const under = page.getByText('Keep reading below the figure.', { exact: true });
+  await stage.focus();
+  const before = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
+  await expect(figure.getByRole('textbox', { name: 'Source' })).toBeVisible();
+  await expect(frame).toBeHidden();
+  await expect(figure.locator('[inert] iframe')).toHaveCount(1);
+  await expect(stage).toBeFocused();
+  const inSource = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Preview', exact: true }).click();
+  await expect(field).toHaveValue('37');
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(Math.abs(before - inSource)).toBeLessThan(2);
+  await expect(stage).toBeFocused();
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Reload', exact: true }).click();
+  await expect(field).toHaveValue('2');
+  expect(wasSent()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors, wasSent } = await fixture(page);
+  const columns = [
+    { key: 'reading', label: 'Reading' },
+    ...Array.from({ length: 11 }, (_, i) => ({
+      key: `position${i}`,
+      label: `Measurement position ${i + 1}`,
+    })),
+  ];
+  const data = [2, -2, 1.2, '', -10, 0, 1.15, 10, null].map((reading) => ({ reading }));
+  const source = `root = Table(${JSON.stringify(columns)}, ${JSON.stringify(data)}, "Measurements", true)`;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Measurements',
+        messages: [
+          { id: 'readings', role: 'assistant', rawText: ['~~~openui', source, '~~~'].join('\n') },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const region = page.getByRole('region', { name: 'Scrollable table' });
+  const table = page.getByRole('table', { name: 'Measurements' });
+  const firstColumn = table.getByRole('columnheader').first();
+  const sort = firstColumn.getByRole('button');
+
+  await sort.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(region).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
+  await expect(sort).toBeFocused();
+  const values = table.getByRole('row').locator('td:first-child');
+  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
+  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
+  expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
 });

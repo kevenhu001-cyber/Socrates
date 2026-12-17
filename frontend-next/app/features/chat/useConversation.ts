@@ -16,9 +16,11 @@ import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import {
   buildProviderHistory,
+  canRetryIncompleteTurn,
   createAttachmentAdapter,
   isVisibleMessage,
   messageId,
+  messageState,
   textOf,
   toAttachment,
   toThreadMessage,
@@ -1058,7 +1060,10 @@ export function useConversation({
       // Only the last reply can be regenerated without changing the context
       // of later messages. Historical regeneration explicitly opens a fork.
       const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
-      const continueFailed = latestReply && (next.state === 'failed' || next.state === 'cancelled');
+      const state = next && messageState(next);
+      const incomplete = state === 'failed' || state === 'cancelled';
+      if (incomplete && next && !canRetryIncompleteTurn(next)) return;
+      const continueFailed = latestReply && incomplete;
       await start(visibleMessages.slice(0, index + 1), {
         fork: !latestReply && Boolean(sessionId.current),
         keepTranscript: latestReply,

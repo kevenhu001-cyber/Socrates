@@ -447,37 +447,20 @@ export default function VizCard({
         zh: `这个 ${language} 可视化无法渲染。请修复它，并返回一个完整、自包含的 \`${language}\` 代码块：\n\n\`\`\`${language}\n${source.slice(0, 1500)}\n\`\`\``,
       }),
     );
-  let cardContent;
-  if (showSource) {
-    cardContent = (
-      <pre
-        className={styles.vizSource}
-        tabIndex={0}
-        role="textbox"
-        aria-readonly="true"
-        aria-label={sourceLabel}
-      >
-        <code>{source}</code>
-      </pre>
-    );
-  } else if (diagram) {
-    cardContent = (
-      <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>
-        {renderDiagram()}
-      </div>
-    );
-  } else {
-    cardContent = (
-      <SandboxedPreview
-        key={JSON.stringify([language, source, dark, tick])}
-        doc={doc}
-        language={language}
-        title={title}
-        onShowSource={() => setShowSource(true)}
-        onRepair={repair}
-      />
-    );
-  }
+  const preview = diagram ? (
+    <div ref={typesetDiagram} className={styles.vizDiagram} key={tick}>
+      {renderDiagram()}
+    </div>
+  ) : (
+    <SandboxedPreview
+      key={JSON.stringify([language, source, dark, tick])}
+      doc={doc}
+      language={language}
+      title={title}
+      onShowSource={() => setShowSource(true)}
+      onRepair={repair}
+    />
+  );
 
   return (
     <FigureCard
@@ -508,7 +491,22 @@ export default function VizCard({
       <VisuallyHidden>
         <output>{status !== 'idle' ? copyLabel : ''}</output>
       </VisuallyHidden>
-      {cardContent}
+      {/* Inspecting source is a view change, not a reload. Keep the fitted
+          document (and its form/canvas state) mounted behind the source. */}
+      <div className={styles.figureViews}>
+        <div inert={showSource}>{preview}</div>
+        {showSource && (
+          <pre
+            className={styles.vizSource}
+            tabIndex={0}
+            role="textbox"
+            aria-readonly="true"
+            aria-label={sourceLabel}
+          >
+            <code>{source}</code>
+          </pre>
+        )}
+      </div>
     </FigureCard>
   );
 }

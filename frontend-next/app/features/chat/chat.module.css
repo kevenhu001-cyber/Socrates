@@ -5080,14 +5080,21 @@
   margin-block-start: 6px;
 }
 
-/* The table replaces its plot in place while preserving the measured stage. */
+/* Data and source views preserve the measured stage. */
 .figureViews {
   position: relative;
   min-width: 0;
 }
 .figureViews > [inert] {
   visibility: hidden;
+}
+.figureViews:has(> .figureData) > [inert] {
   min-height: 14rem;
+}
+.figureViews > .vizSource {
+  position: absolute;
+  inset: 0;
+  max-block-size: none;
 }
 .figureData {
   position: absolute;
@@ -5255,7 +5262,7 @@
 .openUiChoiceCards {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .openUiChoiceCard {

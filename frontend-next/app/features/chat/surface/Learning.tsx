@@ -2,11 +2,13 @@ import { Box, Button, Group, Text } from '@mantine/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import type { IntelligentUiNode } from '@socrates/core/intelligentUi';
@@ -85,11 +87,30 @@ function Quiz({ card }: { card: LearningUiNode }) {
   const [state, dispatch] = useReducer(quizReducer, initialQuizState);
   const [recordState, setRecordState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const savedMistakeId = useRef<string | null>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<'feedback' | 'choices' | null>(null);
   const key = useMemo(() => parseAnswerKey(card.correct), [card.correct]);
   const options = card.options ?? [];
   const multi = Boolean(card.multi);
   const answered = state.phase === 'answered';
   const picked = options.filter((option) => state.selected.includes(option.letter));
+  const keepKeyboardFocus = (
+    event: MouseEvent<HTMLButtonElement>,
+    next: 'feedback' | 'choices',
+  ) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget)
+      pendingFocus.current = next;
+  };
+  useLayoutEffect(() => {
+    if (pendingFocus.current !== (answered ? 'feedback' : 'choices')) return;
+    pendingFocus.current = null;
+    // Only replace focus that was lost when the keyboard action unmounted.
+    if (document.activeElement !== document.body) return;
+    if (answered) feedback.current?.focus();
+    else choices.current?.querySelector<HTMLButtonElement>('button[data-letter]')?.focus();
+  }, [answered]);
+
   const saveIncorrectAnswer = async (answer: readonly string[]) => {
     if (savedMistakeId.current || recordState === 'saving') return;
     setRecordState('saving');
@@ -118,7 +139,8 @@ function Quiz({ card }: { card: LearningUiNode }) {
       setRecordState('failed');
     }
   };
-  const settle = () => {
+  const settle = (event: MouseEvent<HTMLButtonElement>) => {
+    keepKeyboardFocus(event, 'feedback');
     const verdict = gradeQuiz(state.selected, key);
     dispatch({ type: 'submit' });
     dispatch({ type: 'resolve', verdict, feedback: '' });
@@ -177,6 +199,7 @@ function Quiz({ card }: { card: LearningUiNode }) {
         </Text>
       )}
       <div
+        ref={choices}
         className={styles.surfaceLearnOptions}
         role="group"
         aria-label={t({ en: 'Answer choices', zh: '选项' })}
@@ -211,7 +234,13 @@ function Quiz({ card }: { card: LearningUiNode }) {
         </Group>
       )}
       {answered && (
-        <div className={styles.surfaceLearnFeedback}>
+        <div
+          ref={feedback}
+          className={styles.surfaceLearnFeedback}
+          role="group"
+          aria-label={t({ en: 'Answer feedback', zh: '答题反馈' })}
+          tabIndex={-1}
+        >
           {state.verdict === 'correct' && (
             <Text size="sm" className="scTextSuccess" role="status">
               {strings.quizCorrect}
@@ -274,7 +303,10 @@ function Quiz({ card }: { card: LearningUiNode }) {
                 size="compact-xs"
                 variant="subtle"
                 radius="xl"
-                onClick={() => dispatch({ type: 'retry' })}
+                onClick={(event) => {
+                  keepKeyboardFocus(event, 'choices');
+                  dispatch({ type: 'retry' });
+                }}
               >
                 {strings.quizRetry}
               </Button>

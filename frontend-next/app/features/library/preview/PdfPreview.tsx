@@ -5,13 +5,35 @@ import { useQueryClient } from '@tanstack/react-query';
 import { accountQuery } from '../../auth/session';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; revision?: string; reference?: string; t: Translate };
+type PdfProps = { url: string; revision?: string; t: Translate } & (
+  | { reference: string; onReturnToAnswer: () => void }
+  | { reference?: undefined; onReturnToAnswer?: undefined }
+);
+type PdfFailure = 'password' | 'load' | 'source-unavailable' | 'source-temporary';
+
+function loadFailure(cause: unknown, citation: boolean): PdfFailure {
+  if (cause instanceof Error && cause.name === 'PasswordException') return 'password';
+  // PDF.js keeps the original request status, including on a range failure.
+  // Do not probe the private endpoint or expose its error or locator.
+  if (
+    !citation ||
+    !(cause instanceof Error) ||
+    cause.name !== 'ResponseException' ||
+    !('status' in cause)
+  ) return 'load';
+  const { status } = cause;
+  if (status === 401 || status === 403 || status === 404 || status === 410)
+    return 'source-unavailable';
+  if (status === 408 || status === 429 || status === 500 || status === 502 ||
+      status === 503 || status === 504) return 'source-temporary';
+  return 'load';
+}
 type ReadingPlace = { page: number; zoomIndex: number; x: number; y: number };
 
 // Keep the visible paper's centre, not pixels from a canvas that changes size on zoom.
@@ -33,16 +55,20 @@ export function PdfPreview(props: PdfProps) {
   );
 }
 
-function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetry: () => void }) {
+function PdfReader({
+  url, revision, reference, t, onRetry, onReturnToAnswer,
+}: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
   const frame = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
-  const [error, setError] = useState<'password' | 'load' | null>(null);
+  const [error, setError] = useState<PdfFailure | null>(null);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(1);
   const [pageDraft, setPageDraft] = useState<string | null>(null);
+  const [pageInvalid, setPageInvalid] = useState(false);
+  const pageRangeId = useId();
   const [zoomIndex, setZoomIndex] = useState(2);
   const [paintedPage, setPaintedPage] = useState(0);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
@@ -92,10 +118,7 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
         setPage(requested);
       setDoc(result);
     })().catch((cause: unknown) => {
-      if (!disposed)
-        setError(
-          cause instanceof Error && cause.name === 'PasswordException' ? 'password' : 'load',
-        );
+      if (!disposed) setError(loadFailure(cause, Boolean(reference)));
     });
     return () => {
       disposed = true;
@@ -184,6 +207,39 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
     };
   }, [doc, page]);
 
+  if (error && reference) {
+    const unavailable = error === 'source-unavailable';
+    const retryable = error === 'source-temporary';
+    return (
+      <Alert
+        color={unavailable ? 'primary' : 'danger'}
+        variant="soft"
+        title={
+          unavailable
+            ? t({ en: 'PDF source unavailable', zh: 'PDF 来源不可用' })
+            : retryable
+              ? t({ en: 'PDF source temporarily unavailable', zh: 'PDF 来源暂时不可用' })
+              : t({ en: 'Couldn’t display the cited page', zh: '无法显示引用的页面' })
+        }
+        description={
+          unavailable
+            ? t({ en: 'The cited PDF isn’t available here.', zh: '此处无法访问引用的 PDF。' })
+            : error === 'password'
+              ? t({ en: 'This PDF is password-protected.', zh: '此 PDF 受密码保护。' })
+              : undefined
+        }
+        actions={
+          <Button color="secondary" variant="outline" size="lg"
+            onClick={retryable ? onRetry : onReturnToAnswer}>
+            {retryable
+              ? t({ en: 'Retry', zh: '重试' })
+              : t({ en: 'Return to answer', zh: '返回回答' })}
+          </Button>
+        }
+      />
+    );
+  }
+
   if (error)
     return (
       <Alert
@@ -244,25 +300,38 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
             <span className={styles.pageNumber}>
               <Input
                 aria-label={pageLabel}
+                aria-describedby={pageInvalid ? pageRangeId : undefined}
+                aria-invalid={pageInvalid || undefined}
+                invalid={pageInvalid}
                 title={pageLabel}
                 variant="soft"
                 size="sm"
                 gutterSize="2xs"
                 inputMode="numeric"
+                enterKeyHint="go"
                 autoComplete="off"
                 spellCheck={false}
                 value={pageDraft ?? String(page)}
                 onFocus={(event) => event.currentTarget.select()}
-                onBlur={() => setPageDraft(null)}
-                onChange={(event) => setPageDraft(event.currentTarget.value)}
+                onBlur={() => {
+                  setPageDraft(null);
+                  setPageInvalid(false);
+                }}
+                onChange={(event) => {
+                  setPageDraft(event.currentTarget.value);
+                  setPageInvalid(false);
+                }}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    const destination = Number(pageDraft ?? page);
-                    if (Number.isInteger(destination) && destination >= 1 && destination <= pages)
-                      setPage(destination);
-                    event.currentTarget.blur();
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  const destination = Number(pageDraft ?? page);
+                  if (!Number.isInteger(destination) || destination < 1 || destination > pages) {
+                    setPageInvalid(true);
+                    event.currentTarget.select();
+                    return;
                   }
+                  setPage(destination);
+                  frame.current?.focus({ preventScroll: true });
                 }}
               />
               <span className={styles.pageTotal}>/ {pages}</span>
@@ -318,6 +387,11 @@ function PdfReader({ url, revision, reference, t, onRetry }: PdfProps & { onRetr
           </Button>
         </div>
       </div>
+      {pageInvalid && (
+        <div id={pageRangeId} role="alert" className={styles.pageTotal}>
+          {t({ en: `Enter a page number from 1 to ${pages}.`, zh: `请输入 1 到 ${pages} 之间的页码。` })}
+        </div>
+      )}
       {busy && (
         <span className={styles.srOnly} role="status">
           {t({ en: 'Loading preview', zh: '正在加载预览' })}

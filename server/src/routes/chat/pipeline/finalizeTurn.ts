@@ -291,6 +291,7 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     return;
   }
   if (!failure && abortController.signal.aborted && turnId) {
+    turnRuntime = settleTurnRuntime(turnRuntime, 'stopped');
     turnEvents.done('stopped', Date.now() - activityStartedAt);
     // Explicit Stop on a bound turn: persist the partial answer so a
     // re-attach sees what had streamed, then stop. The row itself was
@@ -343,6 +344,9 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
     hasReasoning: Boolean(fullReasoning.trim()),
   });
   if (failure) {
+    // Session history does not replay the terminal SSE event. Persist the same
+    // failed runtime lifecycle that the live transcript already received.
+    turnRuntime = settleTurnRuntime(turnRuntime, 'failed');
     emitter.fatal(failure);
   }
 
@@ -405,7 +409,7 @@ export async function finalizeTurn(input: FinalizeTurnInput): Promise<void> {
         fullText: fullText || null,
         fullReasoning: fullReasoning || null,
         toolCalls: executedToolCalls,
-        turnRuntime: settleTurnRuntime(turnRuntime, 'failed'),
+        turnRuntime,
         error: failure.message,
       }).catch(() => {});
     }
