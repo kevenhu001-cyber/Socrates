@@ -1,5 +1,5 @@
 import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
@@ -194,9 +194,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   }, [playing, duration, time]);
 
   const readOnly = useContext(TranscriptReadOnlyContext);
-  const [expanded, setExpanded] = useState(false);
-  const controlsId = useId();
-  const disclosure = useRef<HTMLButtonElement>(null);
+  const comparisonControls = useRef<HTMLDivElement>(null);
   const parameters = ready?.parameters ?? [];
   const presets = frame?.presets ?? [];
   const warnings = frame?.warnings ?? [];
@@ -321,65 +319,36 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
           <div>
             <SimulationView view={plot} comparison />
           </div>
-          <div>
+          <div ref={comparisonControls}>
             <SimulationView view={metrics} />
-            <Group gap="xs" justify="space-between">
-              <Action
-                ref={disclosure}
-                type="button"
-                color="secondary"
-                variant="solid"
-                size="md"
-                aria-expanded={expanded}
-                aria-controls={controlsId}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? t({ en: 'Collapse', zh: '收起' }) : t({ en: 'Try it', zh: '试一试' })}
-              </Action>
-              {changed && (
+            {parameterBlock()}
+            <Group gap="xs">
+              {!readOnly && (
                 <Action
                   type="button"
-                  color="secondary"
-                  variant="ghost"
+                  color="primary"
                   size="md"
-                  onClick={() => {
-                    setValues(defaults.current);
-                    disclosure.current?.focus({ preventScroll: true });
-                  }}
+                  disabled={!changed || controlsStale || plot.partial || metrics.items.some((item) => item.value == null)}
+                  onClick={explain}
                 >
-                  {t({ en: 'Reset', zh: '重置' })}
+                  {t({ en: 'Explain the difference', zh: '解释差异' })}
                 </Action>
               )}
+              <Action
+                type="button"
+                color="secondary"
+                variant="ghost"
+                size="md"
+                disabled={!changed}
+                onClick={(event) => {
+                  setValues(defaults.current);
+                  if (event.detail === 0)
+                    comparisonControls.current?.querySelector<HTMLElement>('[role="slider"]')?.focus({ preventScroll: true });
+                }}
+              >
+                {t({ en: 'Reset', zh: '重置' })}
+              </Action>
             </Group>
-            <div
-              id={controlsId}
-              inert={!expanded}
-              className={styles.comparisonControls}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape') return;
-                event.stopPropagation();
-                setExpanded(false);
-                disclosure.current?.focus({ preventScroll: true });
-              }}
-            >
-              <div>
-                {parameterBlock()}
-                {!readOnly && (
-                  <Action
-                    type="button"
-                    color="primary"
-                    size="md"
-                    disabled={
-                      !changed || plot.partial || metrics.items.some((item) => item.value == null)
-                    }
-                    aria-busy={controlsStale}
-                    onClick={explain}
-                  >
-                    {t({ en: 'Explain the difference', zh: '解释差异' })}
-                  </Action>
-                )}
-              </div>
-            </div>
           </div>
         </div>
       </FigureCard>

@@ -3764,31 +3764,11 @@
   line-height: var(--sc-leading-normal);
 }
 
-.comparisonControls {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--sc-motion-standard) var(--sc-ease-out);
-}
-
-.comparisonControls[inert] {
-  grid-template-rows: 0fr;
-}
-
-.comparisonControls[inert] > div {
-  overflow: hidden;
-}
-
-.comparisonControls > div {
-  min-block-size: 0;
-  overflow: clip;
-  overflow-clip-margin: var(--sc-sp-1);
-}
-
-.comparisonControls :global(.mantine-Slider-markLabel) {
+.comparison :global(.mantine-Slider-markLabel) {
   font-size: var(--sc-fs-sm);
 }
 
-.comparisonControls .surfaceControl {
+.comparison .surfaceControl {
   padding: var(--sc-sp-3) var(--sc-sp-2) var(--sc-sp-4);
 }
 
@@ -3817,12 +3797,6 @@
 @media (pointer: coarse), (max-width: 47.999em) {
   .comparison :is(:global(.mantine-Slider-root), :global(.mantine-Slider-trackContainer)) {
     min-block-size: var(--sc-control-touch);
-  }
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .comparisonControls {
-    transition: none;
   }
 }
 
