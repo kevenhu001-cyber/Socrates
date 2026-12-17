@@ -5002,14 +5002,21 @@
   margin-block-start: 6px;
 }
 
-/* The table replaces its plot in place while preserving the measured stage. */
+/* Data and source views preserve the measured stage. */
 .figureViews {
   position: relative;
   min-width: 0;
 }
 .figureViews > [inert] {
   visibility: hidden;
+}
+.figureViews:has(> .figureData) > [inert] {
   min-height: 14rem;
+}
+.figureViews > .vizSource {
+  position: absolute;
+  inset: 0;
+  max-block-size: none;
 }
 .figureData {
   position: absolute;
