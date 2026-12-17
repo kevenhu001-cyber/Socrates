@@ -84,6 +84,37 @@ function passageStart(source: Source, question: string, tokens: number) {
   return Math.max(0, page, hit - Math.min(160, Math.floor(tokens / 5)));
 }
 
+/** A late CSV match has lost its column context. Preserve the exact first
+ * record as evidence, not as an inferred schema. Text extraction has already
+ * normalized BOM and CRLF; quoted fields can still contain newlines. */
+function firstCsvRecord(source: Source, start: number) {
+  if (!start) return;
+  const { mimeType, name } = source;
+  const generic = ['', 'text/plain', 'application/octet-stream', 'binary/octet-stream'];
+  if (mimeType !== 'text/csv' && !(generic.includes(mimeType) && /\.csv$/i.test(name))) return;
+  const { text } = source.extracted;
+
+  // Sticky: never skip malformed cells. Require consistent row widths.
+  const cell = /(?:"(?:[^"]|"")*"|[^",\n]*)(,|\n|$)/y;
+  let columns = 0;
+  let width = 0;
+  let end = 0;
+  while (true) {
+    const match = cell.exec(text);
+    if (!match) return;
+    columns++;
+    if (match[1] === ',') continue;
+    if (!width) {
+      end = cell.lastIndex - 1;
+      if (!match[1] || columns < 2 || end > 512 || end >= start) return;
+      width = columns;
+    }
+    if (columns !== width) return;
+    if (!match[1]) return text.slice(0, end);
+    columns = 0;
+  }
+}
+
 /** Prefer the requested page, then a ranked passage, then the beginning.
  * Keep original extraction offsets so read_attachment can continue. */
 function excerpt(source: Source, question: string, tokens: number) {
@@ -145,7 +176,7 @@ function excerpt(source: Source, question: string, tokens: number) {
     Math.max(start, from) < Math.min(start + chunk.length, to) &&
     text.slice(Math.max(start, from), Math.min(start + chunk.length, to)).trim(),
   ).map(({ page }) => page);
-  return { block, pages };
+  return { block, pages, firstRecord: firstCsvRecord(source, start) };
 }
 
 /** Budget the whole addition (including metadata) against available space.
@@ -176,6 +207,11 @@ export function addAttachedText(
     const part = excerpt(source, context.question, bodyBudget);
     if (!part || estimateContextTokens(escapePromptControlText(part.block)) > perFile) continue;
     let { block } = part;
+    if (part.firstRecord) {
+      const record = part.firstRecord;
+      const candidate = block + '\n[CSV first record, chars 0–' + record.length + ']\n' + record;
+      if (estimateContextTokens(escapePromptControlText(candidate)) <= perFile) block = candidate;
+    }
     if (citations && source.sha256) {
       for (const page of part.pages.slice(0, 8 - citations.sources.length)) {
         const id = `pdf-source-${citations.sources.length + 1}`;
