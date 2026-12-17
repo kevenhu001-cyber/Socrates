@@ -79,11 +79,16 @@ internal fun NativeMarkdownBlocks(
                         }
                     }
                     is NativeMarkdownBlock.ListBlock -> NativeMarkdownList(block, markwon,
-                        streamingCaret = streamingCaret && index == caretBlock, animateEntrances = animateEntrances)
+                        streamingCaret = streamingCaret && index == caretBlock)
                 }
             }
-            if (animateEntrances && block !is NativeMarkdownBlock.ListBlock) key(index, block::class) {
-                NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { content() }
+            if (animateEntrances && block is NativeMarkdownBlock.Table) {
+                // Streaming Markdown is append-only: a block index is stable even when the tail
+                // changes shape. Like frontend-next, only rich blocks fade in; ordinary prose and
+                // list items must never replay motion while tokens arrive.
+                key(index) {
+                    NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { content() }
+                }
             } else content()
         }
     }
@@ -99,7 +104,7 @@ internal fun applyMarkdownProseTypography(view: android.widget.TextView, textPx:
 }
 
 private fun Modifier.drawQuoteRail(): Modifier = drawBehind {
-    val width = 2.dp.toPx()
+    val width = 3.dp.toPx()
     // start edge rather than a second TextView quote span; no double indentation or italic styling.
     val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) 0f else size.width - width
     drawRect(Color(NativeReadingColors.borderStrong), Offset(x, 0f), Size(width, size.height))
@@ -107,7 +112,7 @@ private fun Modifier.drawQuoteRail(): Modifier = drawBehind {
 
 @Composable
 private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Markwon,
-    streamingCaret: Boolean, animateEntrances: Boolean) {
+    streamingCaret: Boolean) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val markerLineHeight = with(density) { NativeReadingTypography.bodyLineHeightSp.sp.toDp() }
@@ -138,9 +143,7 @@ private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Mar
                                 streamingCaret = streamingCaret && itemIndex == caretItem, animateEntrances = false)
                     }
                 }
-                if (animateEntrances) key(itemIndex) {
-                    NativeSurfaceEntrance(Modifier.fillMaxWidth(), distance = 0.dp, duration = SocratesMotion.MediumMillis, initialAlpha = .55f) { row() }
-                } else row()
+                row()
             }
         }
     }

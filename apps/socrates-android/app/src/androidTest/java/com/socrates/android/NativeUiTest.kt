@@ -20,6 +20,15 @@ class NativeUiTest {
 
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
         waitHome()
+        fun compactRow() {
+            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
+            val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
+            org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
+            org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
+            org.junit.Assert.assertTrue(tools.right <= editor.left + 1f)
+            org.junit.Assert.assertTrue(editor.right <= effort.left + 1f)
+        }
         fun expandedRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
@@ -28,7 +37,7 @@ class NativeUiTest {
             org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
             org.junit.Assert.assertTrue(tools.right <= effort.left + 1f)
         }
-        expandedRow()
+        compactRow()
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
@@ -36,8 +45,11 @@ class NativeUiTest {
                 config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
         }
         compose.waitForIdle()
-        expandedRow()
+        compactRow()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收两行输入框")
+        compose.waitForIdle()
+        compactRow()
+        compose.onNodeWithContentDescription("消息输入框").performTextInput("\n第二行")
         compose.waitForIdle()
         expandedRow()
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
@@ -57,7 +69,7 @@ class NativeUiTest {
         compose.waitForIdle()
         val editor = input.fetchSemanticsNode().boundsInRoot
         val tools = compose.onNodeWithContentDescription("添加附件").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
+        org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
         compose.onNodeWithTag("chat-transcript").performClick()
         compose.waitForIdle()
         val stableEditor = input.fetchSemanticsNode().boundsInRoot
@@ -66,7 +78,7 @@ class NativeUiTest {
         org.junit.Assert.assertEquals(editor.height, stableEditor.height, .1f)
         org.junit.Assert.assertEquals(tools.width, stableTools.width, .1f)
         org.junit.Assert.assertEquals(tools.height, stableTools.height, .1f)
-        org.junit.Assert.assertTrue(stableEditor.bottom <= stableTools.top + 1f)
+        org.junit.Assert.assertEquals(stableEditor.center.y, stableTools.center.y, 1f)
     }
 
     @Test fun drawerShowsNativeNavigation() {
@@ -96,10 +108,10 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-browser-option").assertExists()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
-        compose.onNodeWithText("邮箱").assertDoesNotExist()
+        compose.onNodeWithTag("auth-email-input").assertIsDisplayed()
         compose.onNodeWithText("密码").assertDoesNotExist()
     }
     @Test fun tappingEditorKeepsFocusAcrossExpansionAndAcceptsMoreText() {
@@ -120,14 +132,14 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("添加附件").performClick()
         compose.onNodeWithText("文件").performClick()
-        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
     @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("登录或注册").assertIsDisplayed()
+        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-browser-option").assertExists()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
         compose.onNodeWithText("密码登录").assertDoesNotExist()
@@ -173,6 +185,7 @@ class NativeUiTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitForIdle()
     }
 
     private fun capture(name: String) {

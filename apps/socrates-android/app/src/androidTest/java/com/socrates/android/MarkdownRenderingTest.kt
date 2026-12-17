@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,7 +21,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.socrates.android.ui.MarkdownSource
+import com.socrates.android.ui.MarkdownTables
+import com.socrates.android.ui.NativeMarkdownBlock
 import com.socrates.android.ui.NativeMarkdown
+import com.socrates.android.ui.createNativeMarkdownMarkwon
+import com.socrates.android.ui.renderMarkdownBlocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -153,6 +158,14 @@ $$
         }.let { spans -> spans.size >= 4 && spans.all { it.drawable.result != null } } }
     }
 
+    @Test fun webMacrosInsideRepairedEnvironmentFinishNativeDrawing() {
+        show("\\[\\begin{align}u&=\\R+\\norm{x}\\tag{1}\\end{align}\\]")
+        awaitMarkdown { views -> views.flatMap { view ->
+            val t = view.text
+            if (t is Spanned) t.getSpans(0, t.length, AsyncDrawableSpan::class.java).toList() else emptyList()
+        }.let { spans -> spans.isNotEmpty() && spans.all { it.drawable.result != null } } }
+    }
+
     @Test fun markdownImagesAndLatexHaveIndependentCompletedDrawables() {
         val image = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
         val bytes = java.io.ByteArrayOutputStream().also { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -176,6 +189,43 @@ $$
             "${'$'}${'$'}c+d${'$'}${'$'}" to "\n\n$$\nc+d\n$$\n\n"
         )
         cases.forEach { (source, expected) -> assertTrue("failed normalization for $source", MarkdownSource.normalize(source).contains(expected)) }
+    }
+
+    @Test fun normalizationExpandsWebMathMacrosAndRepairsAmsEnvironments() {
+        val inline = MarkdownSource.normalize("\\(\\R+\\norm{x}+\\inner{a}{b}\\)")
+        assertTrue(inline, inline.contains("\\mathbb{R}"))
+        assertTrue(inline, inline.contains("\\left\\Vert x \\right\\Vert"))
+        assertTrue(inline, inline.contains("\\left\\langle a,b \\right\\rangle"))
+
+        val display = MarkdownSource.normalize("\\[\\begin{align}x&=1\\tag{1}\\nonumber\\end{align}\\]")
+        assertTrue(display, display.contains("\\begin{aligned}"))
+        assertTrue(display.contains("\\end{aligned}"))
+        assertTrue(display.contains("\\qquad(1)"))
+        assertTrue(!display.contains("\\tag") && !display.contains("\\nonumber"))
+    }
+
+    @Test fun repeatedCachedMathKeepsIndependentMutableDrawablesAndInvalidMathStillResolves() {
+        show("Repeated math: \\(x+1\\) and again \\(x+1\\).")
+        awaitMarkdown { views ->
+            val spans = views.filterIsInstance<TextView>().flatMap { view ->
+                val spanned = view.text as? Spanned ?: return@flatMap emptyList()
+                spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).toList()
+            }
+            spans.size >= 2 && spans.all { it.drawable.hasResult() }
+        }
+        val spans = renderedViews().flatMap { view ->
+            val spanned = view.text as? Spanned ?: return@flatMap emptyList()
+            spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).toList()
+        }
+        assertTrue("expected at least two repeated math spans", spans.size >= 2)
+        assertTrue("cached math must not share one mutable drawable wrapper", spans[0].drawable !== spans[1].drawable)
+        assertTrue("cached math must not share one mutable rendered drawable", spans[0].drawable.result !== spans[1].drawable.result)
+
+        show("Invalid math: \\(\\definitelynotacommand{x}\\).")
+        awaitMarkdown { views -> views.any { view ->
+            val spanned = view.text as? Spanned ?: return@any false
+            spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).any { it.drawable.hasResult() }
+        } }
     }
 
     @Test fun fixtureUsesNativeTextViewsAndDoesNotTurnTexIntoVisibleSource() {
@@ -240,29 +290,76 @@ $$
         } }
     }
 
-    @Test fun streamingExplicitMathShowsSelectableLiteralTailBesideRenderedPrefix() {
+    @Test fun streamingExplicitMathHidesUnfinishedTailBesideRenderedPrefix() {
         show("前文 **强调**；\\[x_i + \\frac{1}", streaming = true)
-        composeRule.onNodeWithText("公式生成中 · 原文").assertExists()
-        composeRule.onNodeWithText("\\[x_i + \\frac{1}").assertExists()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertExists()
+        composeRule.onNodeWithText("\\[x_i + \\frac{1}").assertDoesNotExist()
         awaitMarkdown { views -> views.any { it.text.toString().contains("前文 强调") } }
         assertTrue(renderedViews().none { it.text.toString().contains("\\frac") })
     }
 
-    @Test fun arrivingCloserReplacesPendingSourceWithCompletedNativeMath() {
+    @Test fun arrivingCloserReplacesPendingStatusWithCompletedNativeMath() {
         val source = mutableStateOf("前文 \\(x_i")
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             composeRule.activity.setContent { MaterialTheme { NativeMarkdown(source.value, streaming = true) } }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("公式生成中 · 原文").assertExists()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertExists()
         composeRule.runOnIdle { source.value = "前文 \\(x_i\\)" }
         awaitMarkdown { views -> views.any { view ->
             val t = view.text
             t is Spanned && t.getSpans(0, t.length, AsyncDrawableSpan::class.java)
                 .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
         } }
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
         composeRule.onNodeWithText("\\(x_i").assertDoesNotExist()
+    }
+
+    @Test fun backgroundMarkdownRenderPrecompilesNewlyClosedMathBeforePaint() {
+        // This is the streaming path: frames are parsed off the main thread before publication.
+        // The newly closed formula must already have a bitmap in that frame, not a placeholder beat.
+        val density = Density(2f, 1f)
+        val markwon = createNativeMarkdownMarkwon(composeRule.activity, density, 32f)
+        val normalized = MarkdownSource.normalize("前文 \\(x_i+\\frac{1}{2}\\)")
+        val blocks = renderMarkdownBlocks(markwon, normalized, MarkdownTables.pipeToken(normalized)) {}
+        val spans = blocks.filterIsInstance<NativeMarkdownBlock.Prose>().flatMap { block ->
+            val spanned = block.text as? Spanned ?: return@flatMap emptyList()
+            spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).toList()
+        }.filter { it.javaClass.name.contains("JLatex") }
+        assertTrue("closed streaming formula never produced a math span", spans.isNotEmpty())
+        assertTrue("background frames must precompile new math before paint", spans.all { it.drawable.hasResult() })
+    }
+
+    @Test fun completedFormulaSurvivesStreamingTailReparseWithoutRecompilation() {
+        val source = mutableStateOf("前文 \\(x_i\\)\n\n- 已完成项\n")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent { MaterialTheme { NativeMarkdown(source.value, streaming = true) } }
+        }
+        composeRule.waitForIdle()
+        awaitMarkdown { views -> views.any { view ->
+            val t = view.text
+            t is Spanned && t.getSpans(0, t.length, AsyncDrawableSpan::class.java)
+                .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+        } }
+        val firstSpanned = renderedViews().mapNotNull { it.tag as? Spanned }
+            .first { spanned -> spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).any { it.javaClass.name.contains("JLatex") } }
+        val firstResult = firstSpanned.getSpans(0, firstSpanned.length, AsyncDrawableSpan::class.java)
+            .first { it.javaClass.name.contains("JLatex") }.drawable.result
+
+        composeRule.runOnIdle { source.value = "前文 \\(x_i\\)\n\n- 已完成项\n\n后续正文继续流入。" }
+        awaitMarkdown { views ->
+            views.any { it.text.toString().contains("后续正文继续流入") } && views.any { view ->
+                val t = view.text
+                t is Spanned && t.getSpans(0, t.length, AsyncDrawableSpan::class.java)
+                    .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+            }
+        }
+        val reparsedSpanned = renderedViews().mapNotNull { it.tag as? Spanned }
+            .first { spanned -> spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java).any { it.javaClass.name.contains("JLatex") && it.drawable.result != null } }
+        val reparsedResult = reparsedSpanned.getSpans(0, reparsedSpanned.length, AsyncDrawableSpan::class.java)
+            .first { it.javaClass.name.contains("JLatex") && it.drawable.result != null }.drawable.result
+        assertTrue("streaming reparse must preserve stable native text identity", firstSpanned === reparsedSpanned)
+        assertEquals("streaming reparse must reuse the completed formula bitmap", firstResult, reparsedResult)
     }
 
     @Test fun stoppingStreamRemovesPendingStatusWithoutFabricatingCloser() {
@@ -271,9 +368,9 @@ $$
             composeRule.activity.setContent { MaterialTheme { NativeMarkdown("\\[x_i", streaming = streaming.value) } }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("公式生成中 · 原文").assertExists()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertExists()
         composeRule.runOnIdle { streaming.value = false }
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
         composeRule.onNodeWithText("\\[x_i").assertExists()
         // Final CommonMark treats the original \[ as an escaped literal [, not as repaired TeX.
         awaitMarkdown { views -> views.any { it.text.toString() == "[x_i" } }
@@ -285,20 +382,20 @@ $$
 
     @Test fun streamingPricesDoNotShowPendingMath() {
         show("价格 ${'$'}5-${'$'}10；变量 ${'$'}x${'$'}。", streaming = true)
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
         awaitMarkdown { views -> views.any { it.text.toString().contains("${'$'}5-${'$'}10") } }
     }
 
     @Test fun streamingCodeFenceDoesNotShowPendingMath() {
         show("```tex\n\\[x_i", streaming = true)
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
         composeRule.onNodeWithText("\\[x_i").assertExists()
     }
 
     @Test fun overIndentedCloserKeepsTexInsideCodeUntilValidCloser() {
         show("```tex\n    ```\n\\[x_i\n```\n正文 \\(y\\)", streaming = true)
         composeRule.onNodeWithText("    ```\n\\[x_i\n").assertExists()
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
         awaitMarkdown { views -> views.any { view ->
             val t = view.text
             t is Spanned && t.toString().contains("正文") &&
@@ -317,7 +414,7 @@ $$
         show("```tex\n\\[x_i", streaming = true)
         composeRule.onNodeWithText("\\[x_i").assertExists()
         composeRule.onNodeWithText("\\[x_i\n").assertDoesNotExist()
-        composeRule.onNodeWithText("公式生成中 · 原文").assertDoesNotExist()
+        composeRule.onNodeWithText("公式生成中 ⋯").assertDoesNotExist()
     }
 
     @Test fun codePanelRemovesOnlyTheOpeningFenceIndent() {

@@ -510,11 +510,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val chunk = synchronized(lock) {
                     if (revision == publishedRevision) null else {
                         publishedRevision = revision
-                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString()))
+                        Triple(textBuffer.toString(), reasoningBuffer.toString(), tools.snapshot(rawTextBuffer.toString())) to latestActivity
                     }
                 } ?: return
-                val (body, reason, toolWire) = chunk
-                if (turnEpoch == epoch) _state.update { ui -> ui.copy(messages = ui.messages.map { if (it.id == assistant.id) it.copy(content = body, reasoning = reason, wire = toolWire) else it }, activity = latestActivity) }
+                val (snapshot, activity) = chunk
+                val (body, reason, toolWire) = snapshot
+                if (turnEpoch == epoch) _state.update { ui -> ui.copy(messages = ui.messages.map { if (it.id == assistant.id) it.copy(content = body, reasoning = reason, wire = toolWire) else it }, activity = activity) }
             }
             val ticker = launch { while (isActive) { delay(32); publish() } }
             try {

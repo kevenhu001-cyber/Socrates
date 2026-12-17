@@ -3,6 +3,7 @@ package com.socrates.android
 import android.content.Context
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ActivityScenario
@@ -94,7 +95,9 @@ class FeatureDirectoryUiTest {
         openDirectory("资料库")
         compose.waitUntil(15_000) { compose.onAllNodesWithText("课程讲义.pdf").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("研究笔记").assertIsDisplayed()
-        listOf("全部", "文件", "图像", "作品").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("全部", "文件", "图像", "作品").forEach {
+            compose.onNode(hasText(it) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertExists()
+        }
         compose.onNodeWithText("图像").performClick()
         compose.onNodeWithText("课程图.png").assertIsDisplayed()
         compose.onNodeWithText("课程讲义.pdf").assertDoesNotExist()

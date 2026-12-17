@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +58,7 @@ internal fun NativeSidebarSurface(
     }
     val requestFocus = remember { FocusRequester() }
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var focusOnOpen by remember { mutableStateOf(false) }
     fun toggleSearch() {
         searching = !searching
@@ -92,7 +94,7 @@ internal fun NativeSidebarSurface(
                             SocratesField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(requestFocus),
                                 placeholder = { Text("搜索历史会话") }, singleLine = true, shape = CircleShape,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
+                                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); focus.clearFocus() }))
                             if (focusOnOpen) LaunchedEffect(Unit) { requestFocus.requestFocus(); focusOnOpen = false }
                             if (knownTags.isNotEmpty() || tag != null) {
                                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

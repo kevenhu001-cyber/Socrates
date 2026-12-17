@@ -55,8 +55,8 @@ class NativeControlsParityTest {
             "var Avatar = Color(0xFF0F7F6B)",
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
-            "val DialogRadius = 24.dp",
-            "val ComposerRadius = 22.dp",
+            "val DialogRadius = 20.dp",
+            "val ComposerRadius = 28.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
         assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
@@ -66,8 +66,8 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF4AA2EA)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFEEF5FB); OnUserBubble = Color(0xFF1A1C1F)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFF303030); OnUserBubble = Color(0xFFFFFFFF)"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -93,7 +93,7 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("if (compactConversation) CircleShape else RoundedCornerShape(SocratesDesign.ComposerRadius)"))
+        assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
         assertTrue(app.contains("ReasoningControl("))
@@ -101,7 +101,8 @@ class NativeControlsParityTest {
         assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
-        assertTrue(app.contains("val compactConversation = ui.messages.isNotEmpty()"))
+        assertTrue(app.contains("val compactConversation = !recording && !draftWraps"))
+        assertTrue(app.contains("rememberTextMeasurer()") && app.contains("compactTextWidth"))
         assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("input.placeRelative(0, 0)"))
         assertTrue(app.contains("val remaining = (width - attach.width - actions.width).coerceAtLeast(0)"))
@@ -135,7 +136,7 @@ class NativeControlsParityTest {
     }
 
     @Test fun markdownLinksUseTheFrontendLinkRole() {
-        assertTrue(uiSource("NativeMarkdown.kt").contains("linkColor(SocratesDesign.Link.toArgb())"))
+        assertTrue(uiSource("NativeMarkdown.kt").contains("linkColor(NativeReadingColors.textPrimary)"))
     }
 
     @Test fun fencedIntelligentUiPromptsPropagateToTheComposer() {
@@ -175,7 +176,7 @@ class NativeControlsParityTest {
         assertTrue(markdown.contains("prepareMarkdownFrame(version, markwon, { ensureActive() }, painted)"))
         assertTrue(app.contains("freshUserMessageId"))
         assertTrue(app.contains("initialAlpha = .65f"))
-        assertTrue(app.contains("distance = 5.dp"))
+        assertTrue(app.contains("distance = 0.dp"))
     }
 
     @Test fun activityDisclosureUsesRunningAndExpansionMotion() {

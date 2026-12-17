@@ -20,6 +20,20 @@ class MarkdownSourceTest {
     @Test fun multipleInlineFormulas() { assertEquals(s("§§a§§ 到 §§b§§"), MarkdownSource.normalize(s("§a§ 到 \\(b\\)"))) }
     @Test fun multilineMathKeepsAlignedEnvironment() { val value = "\\[\\begin{aligned}U&=-40\\\\R&=40\\end{aligned}\\]"; assertTrue(MarkdownSource.normalize(value).contains("\\begin{aligned}U&=-40\\\\R&=40\\end{aligned}")) }
 
+
+    @Test fun webMathMacrosAndAmsEnvironmentsAreRepairedBeforeTypesetting() {
+        val inline = MarkdownSource.normalize("\\(\\R+\\norm{x}+\\inner{a}{b}\\)")
+        assertTrue(inline.contains("\\mathbb{R}"))
+        assertTrue(inline.contains("\\left\\Vert x \\right\\Vert"))
+        assertTrue(inline.contains("\\left\\langle a,b \\right\\rangle"))
+
+        val display = MarkdownSource.normalize("\\[\\begin{align}x&=1\\tag{1}\\nonumber\\end{align}\\]")
+        assertTrue(display.contains("\\begin{aligned}"))
+        assertTrue(display.contains("\\end{aligned}"))
+        assertTrue(display.contains("\\qquad(1)"))
+        assertTrue(!display.contains("\\tag") && !display.contains("\\nonumber"))
+    }
+
     @Test fun priceRangesAreNotSubtractionFormulas() { listOf("§5-§10", "§5–§10", "§1,000-§2,000", "§5 到 §10").forEach(::unchanged) }
     @Test fun lowercaseWordsAndProseAreNotFormulas() { listOf("§only§", "§home§", "§xMax§", "§5 USD§", "§note see above§", "§5 (approx)§").forEach(::unchanged) }
     @Test fun numericFormulasFollowWebPolicy() { listOf("1/2", "3+4=7", "2^{10}", "-1", "0.5", "5", "1,000").forEach(::inline) }
