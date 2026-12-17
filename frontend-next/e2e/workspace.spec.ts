@@ -3373,7 +3373,6 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
     animations: 'disabled',
   });
   await stage.press('Shift+F10');
-  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Expand', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(stage).toBeFocused();
@@ -4640,14 +4639,10 @@ test('committed cards stay inline when edited', async ({ page }) => {
   expect(inlineWidth).toBeGreaterThan(180);
   await expect(wiring.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await wiring.getByRole('button', { name: 'Zoom in' }).click();
-  await expect
-    .poll(async () => (await inlineWiring.boundingBox())!.width)
-    .toBeGreaterThan(inlineWidth * 1.4);
+  await expect.poll(async () => (await inlineWiring.boundingBox())!.width).toBeGreaterThan(inlineWidth * 1.4);
   await expect(wiring.locator('iframe')).toHaveCount(1);
   await wiring.getByRole('button', { name: 'Fit to width' }).click();
-  await expect
-    .poll(async () => (await inlineWiring.boundingBox())!.width)
-    .toBeCloseTo(inlineWidth, 0);
+  await expect.poll(async () => (await inlineWiring.boundingBox())!.width).toBeCloseTo(inlineWidth, 0);
   const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
@@ -6095,6 +6090,52 @@ test('inspecting figure source preserves the running inline document', async ({ 
   await stage.press('Shift+F10');
   await page.getByRole('menuitem', { name: 'Reload', exact: true }).click();
   await expect(field).toHaveValue('2');
+  expect(wasSent()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors, wasSent } = await fixture(page);
+  const columns = [
+    { key: 'reading', label: 'Reading' },
+    ...Array.from({ length: 11 }, (_, i) => ({
+      key: `position${i}`,
+      label: `Measurement position ${i + 1}`,
+    })),
+  ];
+  const data = [2, -2, 1.2, '', -10, 0, 1.15, 10, null].map((reading) => ({ reading }));
+  const source = `root = Table(${JSON.stringify(columns)}, ${JSON.stringify(data)}, "Measurements", true)`;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Measurements',
+        messages: [
+          { id: 'readings', role: 'assistant', rawText: ['~~~openui', source, '~~~'].join('\n') },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const region = page.getByRole('region', { name: 'Scrollable table' });
+  const table = page.getByRole('table', { name: 'Measurements' });
+  const firstColumn = table.getByRole('columnheader').first();
+  const sort = firstColumn.getByRole('button');
+
+  await sort.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(region).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
+  await expect(sort).toBeFocused();
+  const values = table.getByRole('row').locator('td:first-child');
+  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
+  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
   expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
 });

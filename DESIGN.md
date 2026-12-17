@@ -55,13 +55,8 @@ measurement or generic prompt into an undocumented global token.
 
 - Use an inline widget when the user can learn or act without leaving the answer: a chart with
   controls, small comparison, or focused calculator. Do not repeat its content in a tool card.
-- Operate generated charts, simulations and exercises where they appear. Put the essential controls
-  on the card from first render. Do not open a larger workspace, dialog or full-card click target
-  to make a generated result usable. Zoom or inspect it locally without replacing it.
-- Use the workspace for an explicitly opened document, source file or editor, not a bigger
-  copy of a generated card. Preserve the conversation and its draft across that navigation.
-- Keep a result's stage, input and focus stable while data changes or the reader switches
-  between its chart and data views. Use existing neutral fills instead of borders on selected controls.
+- Use an expanded workspace for long reports, multi-panel editing, and page-sized visualizations.
+  Keep contextual access to the conversation and preserve inputs when moving between views.
 - Load the renderer only for answers that use it. Show prose and the composer independently of
   renderer loading, and keep a local source fallback if the renderer cannot load. An unfinished
   generated program must not run actions. Render validated declarative components, not arbitrary
@@ -214,6 +209,26 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   Chart motion is 200ms on entry and 100ms on update, and is disabled under
   reduced motion or forced colors. Sandboxed HTML/plot documents resolve the
   active palette's surface, ink, chart, link and danger roles.
+- Keep simple icon and pill commands visually compact: paint a 28–32px-high
+  control with a 16px role icon and use a transparent hit area of at least
+  44px on touch. The hit area does not need a second wrapper, fill or border.
+  Use a readable label at the same size between related button variants.
+- Match conversation command labels to the transcript reading size: `body` on
+  desktop, `base` on phones. Use the same row style in the conversation and
+  answer menus: 36px keyboard/mouse and 44px touch hit areas, with the visible
+  touch-row fill inset to 36px. Use 16px role icons, quiet hover and keyboard
+  focus, and separators only between groups of actions.
+  A conversation title is supporting text, not a command. Keep light/dark
+  menus on the floating surface without an outline; preserve its boundary in
+  forced colors. Composer tools and settings keep their own established layouts.
+- In the dialogue shell, use the canvas for chat and the panel tone for the
+  Workbench and file dock. Reserve the soft tone and control radius (10px)
+  for the Workbench search field; only the composer has the 28px radius.
+  Keep panel dividers and editable field edges, not idle button outlines.
+  Composer text, its measurement mirror, and Workbench content use the
+  same reading scale; secondary labels stay dimmed, not smaller controls.
+  Put Workbench search just below its toolbar. Shortcuts use a single
+  horizontal icon-and-label row at 36px desktop or 44px touch.
 - Directory search is soft-filled on desktop and phone; the settings rail search
   keeps its quieter 5% fill. Compact fields and search use
   `--sc-radius-control` (10px); only the composer uses
@@ -232,7 +247,7 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 | Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 28` · `pill`; inputs and search use `control`; only the composer uses `composer` |
 | Spacing | rem `--sc-sp-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
 | Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
-| Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; inline inspection/parked states preserve title, caption and actions |
+| Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |
 | Exceptions | Fixed artwork/media roles (library covers, presenter stage, media viewer, document paper, mark tile, slide thumbnail shadow), engine-native ECharts easing, connector-mark squircle geometry, the 2px inline text-highlight radius, the studio checklist 22px display step between `xl` and `2xl`, and functional startup/reduced-motion timings are documented, not theme drift |
 
 The design guard enforces literal colors, radii, font sizes, font weights, motion
@@ -254,7 +269,7 @@ Use conversation surfaces intentionally:
 | --- | --- |
 | Inline row or card | A result, small decision or focused action; avoid redundant prose, internal scrolling and deep navigation |
 | Collection | Comparable visual items with concise metadata, not every ordinary list |
-| Workspace or file viewer | An explicitly opened document or editor; preserve conversation/context and close/return |
+| Expanded workspace | Editing, rich report, diagram, simulation or preview; preserve conversation/context and close/return |
 | Persistent compact view | An ongoing activity only when it helps working and reading together |
 
 Reuse the existing tool result protocol and renderer, preserve result identity on replay, and test

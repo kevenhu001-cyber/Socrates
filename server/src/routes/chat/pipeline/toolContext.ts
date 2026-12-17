@@ -30,6 +30,7 @@ import { CONNECTOR_TOOL_NAMES } from '../../../services/integrations/connectorTo
 import type { JsonSchemaNode } from '../../../services/tools/toolCallSafety.js';
 import type { Request } from 'express';
 import { contentText, requestMessages } from './requestBody.js';
+import { visualFileExports } from './visualFileExport.js';
 
 type PersonalConnectorSnapshot = typeof connectorConnections.$inferSelect;
 type ProjectConnectorSnapshot = typeof projectConnectorConnections.$inferSelect;
@@ -324,7 +325,29 @@ function prewarmPlan(body: unknown) {
   const complex = COMPLEX_VISUAL.test(text);
   const chartTemplate = complex ? undefined : (replacement?.[0] ?? requestedChart(text, data));
   const omit = visualExclusions(text);
+  // File and source delivery are separate from the rendered figure.
+  const previewIntent = text.replace(
+    /(?:不要|不用|无需|别)\s*(?:预览|渲染|展示)|\b(?:do not|don't|no need to|without)\s+(?:preview|render|show)(?: it| the result)?\b/gi,
+    ' ',
+  );
+  const asksPreview =
+    /预览|同时.{0,8}(?:绘制|画|渲染|展示)|\b(?:preview|render it|show the result|in (?:the )?(?:answer|chat))\b/i.test(
+      previewIntent,
+    );
+  const fileExport = visualFileExports(body).size > 0;
+  const visualFileOnly =
+    fileExport &&
+    !asksPreview &&
+    /^(?:(?:请|帮我|请你|麻烦你|please)\s*){0,3}(?:导出|下载|另存为|保存为|保存成|\b(?:export|download|save)\b)/i.test(
+      text.trim(),
+    );
+  const visualSourceOnly =
+    /(?:svg|mermaid).{0,12}(?:源码|源代码|source code|markup)|(?:源码|源代码|source code|markup).{0,14}(?:svg|mermaid)/i.test(
+      text,
+    ) && !asksPreview;
   const skipVisual =
+    visualSourceOnly ||
+    visualFileOnly ||
     (omit.charts && !replacement) ||
     (chartTemplate && CHART_USAGE.test(text.trim()) && !VISUAL_VERB.test(text));
   // A short follow-up may refer to the preceding task.
@@ -398,7 +421,15 @@ function prewarmPlan(body: unknown) {
     /(?:用\s*python.{0,24}(?:运行|执行|计算|分析|绘制|处理|仿真)|(?:运行|执行).{0,16}python(?:代码|脚本)?|(?:^|[，。；！？\n])\s*(?:请\s*|帮我\s*)?(?:运行|执行)\s*(?:这段|上述|以下|我的)?\s*(?:代码|脚本|程序)(?=\s*(?:$|[\n，。；！？,.!?：:]|并|然后|并且))|python.{0,24}(?:run|execute|calculate|analyze|plot|process|simulate)|(?:run|execute|perform|calculate|analyze|process|plot).{0,30}(?:python|numpy|pandas|scipy|matplotlib|dataset|csv|excel|spreadsheet|simulation|monte carlo)|(?:分析|处理|清洗|统计|绘制).{0,20}(?:这份|这些|给定|上传|提供的)?(?:数据|csv|excel|表格)|(?:运行|执行|进行|完成|帮我做|帮我进行|做一下|做一个|perform|do|run).{0,16}(?:数据分析|数据处理|数据清洗|数据统计|数值模拟|数值仿真|数值积分|蒙特卡洛|批量计算|data analysis|data processing|numerical simulation|numerical integration|monte carlo|batch calculation)|(?:导出|转换).{0,20}(?:csv|excel|数据|文件|表格)|\b(?:import\s+(?:numpy|pandas|scipy|matplotlib)|from\s+(?:numpy|pandas|scipy|matplotlib)\b|run (?:this )?(?:code|script|simulation)|execute (?:this )?(?:code|script|simulation)|export (?:this )?(?:data|file|table|csv)|convert (?:this )?file)\b)/i.test(
       intent,
     );
-  if (needsCodeExecution) enable(TOOL_NAMES.codeInterpreter);
+  const inlineVisual = !skipVisual && shouldRender;
+  const alsoComputes =
+    attached ||
+    /计算|执行.{0,12}(?:脚本|代码|程序)|数值|仿真|拟合|清洗|统计|导出.{0,12}(?:csv|数据|表格)|\b(?:calculate|compute|numerical|fit|simulate|run|execute|preprocess|statistics|export (?:csv|data))\b/i.test(
+      text,
+    );
+  if (fileExport || (needsCodeExecution && (!inlineVisual || alsoComputes))) {
+    enable(TOOL_NAMES.codeInterpreter);
+  }
   const wantsImage =
     (IMAGE_VERB.test(visualIntent) && IMAGE_NOUN.test(visualIntent)) ||
     /(?:配图|附图|插入(?:网络|网上)?图片|网上.{0,12}(?:图片|照片)|(?:include|add|embed) (?:some |web |real )?(?:images|photos))/i.test(

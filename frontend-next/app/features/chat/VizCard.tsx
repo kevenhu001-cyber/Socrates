@@ -2,7 +2,14 @@ import { sampleFunction } from '@socrates/core/visualizationMath';
 import { normalizeFunctionExpression } from '@socrates/core/visualizationNormalize';
 import { Menu, useComputedColorScheme, VisuallyHidden } from '@mantine/core';
 import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertIcon, CheckIcon, CodeIcon, CopyIcon, PreviewIcon, ReloadIcon } from '../../ui/icons';
+import {
+  AlertIcon,
+  CheckIcon,
+  CodeIcon,
+  CopyIcon,
+  PreviewIcon,
+  ReloadIcon,
+} from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useAppearance, type ThemeStyle } from '../../lib/display';
@@ -343,7 +350,11 @@ function SandboxedPreview({
         return;
       }
       if (data?.type !== 'viz-ready' && data?.type !== 'viz-size') return;
-      if (language !== 'plot' && typeof data.height === 'number' && Number.isFinite(data.height)) {
+      if (
+        language !== 'plot' &&
+        typeof data.height === 'number' &&
+        Number.isFinite(data.height)
+      ) {
         const next = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(data.height) + 2));
         setHeight((current) => (Math.abs(current - next) > 2 ? next : current));
       }
@@ -485,7 +496,7 @@ export default function VizCard({
       </VisuallyHidden>
       {/* Inspecting source is a view change, not a reload. Keep the fitted
           document (and its form/canvas state) mounted behind the source. */}
-      <div className={styles.figureViews} data-source-view={showSource || undefined}>
+      <div className={styles.figureViews}>
         <div inert={showSource}>{preview}</div>
         {showSource && (
           <pre

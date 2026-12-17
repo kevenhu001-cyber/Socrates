@@ -754,8 +754,19 @@
   width: var(--sc-sp-4);
   height: var(--sc-sp-4);
 }
+.toolsMenu .menuRow,
+.toolsMenu .menuText {
+  gap: var(--sc-sp-2);
+}
 .toolsMenu .menuRow {
   flex: 1;
+}
+.toolsMenu .menuRowTitle {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+}
+.toolsMenu .menuRowHint {
+  font-size: var(--sc-fs-sm);
 }
 .toolsMenu [data-preset='image'] .menuRow > svg,
 .toolsMenu [data-preset='explore'] .menuRow > svg {
@@ -2139,15 +2150,24 @@
   --sc-action-menu-height: 70dvh;
 }
 .messageActionMenu .threadMenuTitle {
-  padding: var(--sc-sp-2) var(--sc-sp-2-5);
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
   color: var(--sc-dimmed);
   overflow-wrap: anywhere;
 }
-.turnMenu.turnMenu {
+.turnMenu.turnMenu:not([data-conversation-menu]) {
   --sc-action-menu-row: var(--sc-control);
 }
 .turnMenu :global(.mantine-Menu-divider) {
   margin-block: var(--sc-sp-0-5);
+}
+.turnMenu[data-reply-menu] {
+  min-inline-size: min(12.5rem, calc(100dvw - 2 * var(--sc-view-gutter)));
+}
+.turnMenu .replyMenuTime {
+  padding: var(--sc-sp-2) var(--sc-sp-2-5) var(--sc-sp-1);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-ui);
+  line-height: var(--sc-leading-snug);
 }
 .ratingGroup {
   display: inline-flex;
@@ -2187,6 +2207,9 @@
   font-size: var(--sc-fs-ui);
   line-height: var(--sc-leading-snug);
   cursor: pointer;
+}
+.bottom:has(> button[aria-haspopup='menu'][aria-expanded='true']) .responseSourcesTrigger {
+  visibility: hidden;
 }
 .bottom .responseSourcesTrigger .siteMark {
   inline-size: 22px;
@@ -2275,6 +2298,10 @@
     --sc-canvas: var(--sc-chat-canvas);
     --sc-composer-bg: var(--sc-desktop-field);
   }
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
+    .thread:has(.viewport[data-empty]) {
+    --sc-canvas: var(--sc-desktop-chat);
+  }
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
   }
@@ -2299,9 +2326,6 @@
   .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton) svg {
     width: 21px;
     height: 21px;
-  }
-  .footer:not([data-empty]) .composer :is(.input textarea, .inputMirror) {
-    font-size: var(--sc-fs-base);
   }
   .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-3);
@@ -2330,13 +2354,13 @@
     height: 20px;
   }
 
-  /* Balance the header, greeting and gap above the empty editor. */
+  /* Keep the invitation and empty composer together as one group. */
   .viewport[data-empty] {
-    gap: clamp(22px, 4vh, 36px);
-    padding-block: 12px clamp(64px, 15vh, 160px);
+    gap: clamp(var(--sc-sp-5), 3.4vh, var(--sc-sp-6));
+    padding-block: var(--sc-sp-3) clamp(64px, 15vh, 160px);
   }
   .homeGreeting {
-    --greeting-size: clamp(1.5rem, 3.2vw, 1.75rem);
+    --greeting-size: var(--sc-fs-3xl);
   }
   .homeTitle {
     color: var(--sc-text);
@@ -2356,7 +2380,7 @@
   }
   .composer .input textarea,
   .composer .inputMirror {
-    font-size: var(--sc-fs-base);
+    font-size: var(--sc-fs-body);
     color: var(--chat-ink);
   }
   .composer .input textarea::placeholder {
@@ -2462,20 +2486,24 @@
     overflow: hidden;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control);
+    min-height: var(--sc-control-small);
     padding: var(--sc-sp-1) var(--sc-sp-2-5);
-    border-radius: var(--sc-radius-control);
+    border-radius: var(--sc-radius-pill);
     color: var(--sc-desktop-ink, var(--sc-text));
     font-size: var(--sc-fs-md);
     line-height: var(--sc-leading-normal);
   }
+  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus-visible)) {
+    background: var(--sc-active);
+  }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    margin-inline-end: var(--sc-sp-2-5);
+    inline-size: var(--sc-sp-4);
+    margin-inline-end: var(--sc-sp-2);
     color: var(--sc-dimmed);
   }
   .toolsMenu svg {
-    width: 18px;
-    height: 18px;
+    width: var(--sc-sp-4);
+    height: var(--sc-sp-4);
   }
   .toolsMenu .menuRow > svg {
     justify-self: center;
@@ -2486,6 +2514,11 @@
     border-radius: var(--sc-radius-pill);
   }
 }
+@media (pointer: coarse) {
+  .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: var(--sc-control-touch);
+  }
+}
 
 .footer[data-empty] {
   position: relative;
@@ -2494,6 +2527,13 @@
 }
 
 @media (forced-colors: none) {
+  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
+    .footer[data-empty] .composer:not([data-voice]) {
+    --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
+    --sc-shadow-composer: none;
+    --sc-shadow-composer-focus: inset 0 0 0 2px var(--sc-focus);
+  }
+
   .footer:not([data-empty])::before {
     content: '';
     position: absolute;
@@ -2501,6 +2541,19 @@
     height: 0.75rem;
     background: linear-gradient(transparent, var(--chat-glass-tint, var(--chat-glass-base)));
     pointer-events: none;
+  }
+}
+
+.footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating]) svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 47.999em) {
+  /* Compact paint with the original 44px touch target and matching focus ring. */
+  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::before,
+  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
+    inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
   }
 }
 
@@ -2711,13 +2764,13 @@
     color: var(--sc-text);
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 44px;
-    padding: 6px 8px;
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-sp-1-5) var(--sc-sp-2);
     font-size: var(--sc-fs-md);
-    border-radius: var(--sc-radius-panel);
+    border-radius: var(--sc-radius-pill);
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    margin-inline-end: 12px;
+    margin-inline-end: var(--sc-sp-2-5);
   }
   .toolsMenu svg {
     width: 20px;
@@ -2725,7 +2778,7 @@
     flex: none;
   }
   .toolsMenu .menuRow {
-    gap: var(--sc-sp-3);
+    gap: var(--sc-sp-2-5);
   }
   .toolsMenu .menuRowTitle {
     font-weight: var(--sc-weight-regular);
@@ -4271,10 +4324,7 @@
 }
 
 @media (hover: hover) {
-  :is(.surfaceLearnOption, .openUiChoiceCard):is(
-      [data-mark='idle'],
-      [role='radio']:not([data-selected])
-    ):hover {
+  :is(.surfaceLearnOption, .openUiChoiceCard):is([data-mark='idle'], [role='radio']:not([data-selected])):hover {
     --choice-fill: var(--sc-hover);
   }
 }
@@ -4958,7 +5008,7 @@
   margin-block-start: 6px;
 }
 
-/* The table replaces its plot in place while preserving the measured stage. */
+/* Data and source views preserve the measured stage. */
 .figureViews {
   position: relative;
   min-width: 0;
@@ -4966,7 +5016,7 @@
 .figureViews > [inert] {
   visibility: hidden;
 }
-.figureViews:not([data-source-view]) > [inert] {
+.figureViews:has(> .figureData) > [inert] {
   min-height: 14rem;
 }
 .figureViews > .vizSource {

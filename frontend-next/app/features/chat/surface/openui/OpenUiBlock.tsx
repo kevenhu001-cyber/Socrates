@@ -97,7 +97,7 @@ function Program({ source }: { source: string }) {
                 ? `\n\n${JSON.stringify(event.formState)}`
                 : '';
             if (prompt) {
-              dispatchPrompt(`${prompt}${form}`, true);
+              dispatchPrompt(`${prompt}${form}`);
             }
           }
         }}

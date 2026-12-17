@@ -375,16 +375,9 @@ function ChoiceView({ props, statementId, kind }: ComponentRenderProps & { kind:
           role="radiogroup"
           aria-label={accessibleLabel}
           onKeyDown={(event) => {
-            const buttons = Array.from(
-              event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'),
-            );
+            const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
             const index = buttons.findIndex((button) => button === event.target);
-            const step =
-              event.key === 'ArrowRight' || event.key === 'ArrowDown'
-                ? 1
-                : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-                  ? -1
-                  : 0;
+            const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
             if (!step || index < 0) return;
             event.preventDefault();
             const next = (index + step + buttons.length) % buttons.length;

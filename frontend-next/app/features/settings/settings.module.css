@@ -182,6 +182,7 @@
 .modelCard[data-preferences] {
   padding-block: 0;
   gap: 0;
+  border-color: transparent;
 }
 .modelCard[data-preferences] .preference {
   min-block-size: 3.5rem;
@@ -345,6 +346,17 @@
 }
 .modelForm input {
   min-width: 0;
+}
+/* Both labels occupy the same action slot without moving the next preference. */
+.modelSaveLabel {
+  display: inline-grid;
+  place-items: center;
+}
+.modelSaveLabel > span {
+  grid-area: 1 / 1;
+}
+.modelSaveLabel > [aria-hidden='true'] {
+  visibility: hidden;
 }
 .detailValue {
   min-inline-size: 0;

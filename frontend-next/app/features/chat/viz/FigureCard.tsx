@@ -121,7 +121,11 @@ export function FigureCard({
       {/* The virtual anchor is outside the key event path. Let Menu handle
         Escape without treating the opening shortcut as an outside click. */}
       {actions ? (
-        <Menu withinPortal position="bottom-start" clickOutsideEvents={['mousedown', 'touchstart']}>
+        <Menu
+          withinPortal
+          position="bottom-start"
+          clickOutsideEvents={['mousedown', 'touchstart']}
+        >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
           <Menu.Dropdown>{actions}</Menu.Dropdown>
         </Menu>

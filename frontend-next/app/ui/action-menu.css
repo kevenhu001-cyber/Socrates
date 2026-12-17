@@ -32,8 +32,35 @@
   border-color: var(--sc-line-soft);
 }
 
+/* Conversation commands use the reading size, not Mantine's smaller menu default. */
+.scActionMenu[data-conversation-menu] {
+  --sc-focus: var(--sc-dimmed);
+  border-width: 0;
+  padding-block: var(--sc-sp-1);
+}
+.scActionMenu[data-conversation-menu] .mantine-Menu-item {
+  padding-block: var(--sc-sp-1);
+  font-size: var(--sc-fs-body);
+  line-height: var(--sc-leading-snug);
+}
 @media (max-width: 47.999em), (pointer: coarse) {
   .scActionMenu.scActionMenu {
     --sc-action-menu-row: var(--sc-control-touch);
+  }
+  .scActionMenu[data-conversation-menu] .mantine-Menu-item {
+    /* Tighten the visible hover area without sacrificing the row's hit area. */
+    border-block: var(--sc-sp-1) solid transparent;
+    background-clip: padding-box;
+  }
+}
+@media (max-width: 47.999em) {
+  .scActionMenu[data-conversation-menu] .mantine-Menu-item {
+    font-size: var(--sc-fs-base);
+  }
+}
+@media (forced-colors: active) {
+  .scActionMenu[data-conversation-menu] {
+    border-width: 1px;
+    border-color: CanvasText;
   }
 }

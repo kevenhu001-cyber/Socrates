@@ -137,7 +137,7 @@ function Drawing({
         className={styles.drawing}
         style={{
           aspectRatio: ratio,
-          width: zoom && zoom > 1 ? 100 * zoom + '%' : undefined,
+          width: zoom && zoom > 1 ? (100 * zoom) + '%' : undefined,
           maxInlineSize: zoom && zoom > 1 ? 'none' : undefined,
           maxHeight: zoom && zoom > 1 ? 'none' : undefined,
         }}
@@ -159,11 +159,7 @@ function Drawing({
   );
 }
 
-function DrawingViewer({
-  source,
-  title,
-  streaming,
-}: Readonly<{ source: string; title: string; streaming: boolean }>) {
+function DrawingViewer({ source, title, streaming }: Readonly<{ source: string; title: string; streaming: boolean }>) {
   const t = useLanguage();
   const viewport = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -198,32 +194,30 @@ function DrawingViewer({
       >
         <Drawing source={source} title={title} streaming={streaming} zoom={zoom} />
       </div>
-      {!streaming && (
-        <div className={styles.drawingControls}>
-          <IconButton
-            aria-label={t({ en: 'Zoom out', zh: '缩小' })}
-            disabled={zoom <= 1}
-            onClick={() => resize(zoom - 0.5)}
-          >
-            <ZoomOutIcon />
-          </IconButton>
-          <Button
-            variant="subtle"
-            title={t({ en: 'Fit to width', zh: '适应宽度' })}
-            aria-label={t({ en: 'Fit to width', zh: '适应宽度' })}
-            onClick={() => resize(1)}
-          >
-            {zoom * 100}%
-          </Button>
-          <IconButton
-            aria-label={t({ en: 'Zoom in', zh: '放大' })}
-            disabled={zoom >= 4}
-            onClick={() => resize(zoom + 0.5)}
-          >
-            <ZoomInIcon />
-          </IconButton>
-        </div>
-      )}
+      {!streaming && <div className={styles.drawingControls}>
+        <IconButton
+          aria-label={t({ en: 'Zoom out', zh: '缩小' })}
+          disabled={zoom <= 1}
+          onClick={() => resize(zoom - 0.5)}
+        >
+          <ZoomOutIcon />
+        </IconButton>
+        <Button
+          variant="subtle"
+          title={t({ en: 'Fit to width', zh: '适应宽度' })}
+          aria-label={t({ en: 'Fit to width', zh: '适应宽度' })}
+          onClick={() => resize(1)}
+        >
+          {zoom * 100}%
+        </Button>
+        <IconButton
+          aria-label={t({ en: 'Zoom in', zh: '放大' })}
+          disabled={zoom >= 4}
+          onClick={() => resize(zoom + 0.5)}
+        >
+          <ZoomInIcon />
+        </IconButton>
+      </div>}
     </>
   );
 }
