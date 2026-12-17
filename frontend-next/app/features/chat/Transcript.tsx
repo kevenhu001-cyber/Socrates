@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -574,6 +575,27 @@ function ResponseSources({
   setOrigin: (origin: SourcesOrigin) => void;
 }>) {
   const t = useLanguage();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  function directSourceKeys(event: KeyboardEvent<HTMLElement>) {
+    if (origin !== 'trigger' || event.nativeEvent.isComposing) return;
+    const onTrigger = event.currentTarget === trigger.current;
+    if (onTrigger && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setOrigin(null);
+      return;
+    }
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    // The nonmodal list is portaled, so link its first item to the opener's tab order.
+    const firstLink = panel.current?.querySelector<HTMLAnchorElement>('a[href]');
+    if (!firstLink || (event.shiftKey ? event.target !== firstLink : !onTrigger)) return;
+    event.preventDefault();
+    if (event.shiftKey) trigger.current?.focus({ preventScroll: true });
+    else firstLink.focus();
+  }
+
   const sites = new Map<string, LinkedSource>();
   for (const page of pages) {
     if (!sites.has(page.host)) sites.set(page.host, page);
@@ -597,10 +619,12 @@ function ResponseSources({
     >
       <Popover.Target>
         <button
+          ref={trigger}
           type="button"
           className={styles.responseSourcesTrigger}
           aria-label={count}
           onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+          onKeyDown={directSourceKeys}
         >
           <span className={activityStyles.sites} aria-hidden>
             {[...sites.values()].map((site) => (
@@ -610,7 +634,12 @@ function ResponseSources({
           <span>{t({ en: 'Sources', zh: '来源' })}</span>
         </button>
       </Popover.Target>
-      <Popover.Dropdown className={styles.sourcesPopover} aria-label={count}>
+      <Popover.Dropdown
+        ref={panel}
+        onKeyDown={directSourceKeys}
+        className={styles.sourcesPopover}
+        aria-label={count}
+      >
         <div className={styles.sourcesPopoverTitle}>{count}</div>
         <SourceBrowser pages={pages} />
       </Popover.Dropdown>
