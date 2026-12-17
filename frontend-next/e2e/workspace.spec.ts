@@ -3720,7 +3720,10 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect(expandedBox?.width).toBeGreaterThan(340);
   expect(expandedBox?.height).toBeGreaterThan(640);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
-  await expandedComposer.click();
+  for (let index = 0; index < 12; index += 1) {
+    if (await expandedComposer.evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
   await expect(expandedComposer).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(expandedSurface).toHaveCount(0);
@@ -3967,8 +3970,10 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   }
 });
 
-test('OpenUI dashboard filters the summary, chart and table together', async ({ page }) => {
+test('OpenUI dashboard filters the summary, chart and table together', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   const { wasSent } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -4006,7 +4011,16 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(1);
+  const expandDashboard = page.getByRole('button', { name: 'Expand interactive result' });
+  await expect(expandDashboard).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expandDashboard.click();
+  const expandedDashboard = page.getByRole('dialog', { name: 'Interactive result' });
+  await expect(expandedDashboard).toBeVisible();
+  await expect(subject).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
+  await page.keyboard.press('Escape');
+  await expect(expandedDashboard).toHaveCount(0);
   await subject.selectOption('Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -4157,8 +4171,26 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(2);
+  const openUiExpand = block.getByRole('button', { name: 'Expand interactive result' });
+  const openUiToggle = block.locator('button[aria-expanded]');
+  await expect(openUiExpand).toBeVisible();
+  await openUiExpand.click();
+  const expandedBlock = page.getByRole('dialog', { name: 'Interactive OpenUI result' });
+  await expect(expandedBlock).toBeVisible();
+  await expect(openUiToggle).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
+  await chartStage.press('Shift+F10');
+  const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(expandedData).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(expandedData).toBeHidden();
+  await expect(expandedBlock).toBeVisible();
   await slider.press('ArrowRight');
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  await page.keyboard.press('Escape');
+  await expect(expandedBlock).toHaveCount(0);
+  await expect(openUiToggle).toBeFocused();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
   await manualFollowUp.fill('What is the current chart state?');

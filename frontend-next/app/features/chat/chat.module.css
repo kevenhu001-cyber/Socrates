@@ -3522,6 +3522,12 @@
 :global(body[data-surface-expanded]) .footer {
   z-index: calc(var(--sc-z-overlays) + 1);
 }
+:global(body[data-surface-expanded]) .viewport {
+  visibility: hidden;
+}
+:global(body[data-surface-expanded]) .viewport :is(.surfaceExpanded, .footer) {
+  visibility: visible;
+}
 :global(body[data-surface-expanded]) :is(.threadHeader, .scrollToBottom) {
   visibility: hidden;
 }

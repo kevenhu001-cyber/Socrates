@@ -26,9 +26,11 @@ class LoadBoundary extends Component<
 export default function OpenUiView({
   source,
   streaming = false,
+  expandable = true,
 }: {
   source: string;
   streaming?: boolean;
+  expandable?: boolean;
 }) {
   const t = useLanguage();
   useEffect(() => {
@@ -57,7 +59,7 @@ export default function OpenUiView({
   return (
     <LoadBoundary key={source} fallback={fallback}>
       <Suspense fallback={pending}>
-        <Renderer source={source} />
+        <Renderer source={source} expandable={expandable} />
       </Suspense>
     </LoadBoundary>
   );

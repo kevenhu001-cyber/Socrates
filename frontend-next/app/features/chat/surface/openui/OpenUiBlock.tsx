@@ -7,11 +7,11 @@ import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt, openSafeUrl } from '../runtime';
 import { FigureStatus } from '../../viz/FigureCard';
-import styles from '../../chat.module.css';
 import { openUiLibrary, openUiSchema } from './library';
 import { OpenUiSource } from './OpenUiSource';
 import { compactState, promptState } from './promptState';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
+import { ExpandableSurface } from '../ExpandableSurface';
 
 const parser = createParser(openUiSchema, 'Col');
 
@@ -74,7 +74,7 @@ class Boundary extends Component<
   }
 }
 
-function Program({ source }: { source: string }) {
+function Program({ source, expandable }: { source: string; expandable: boolean }) {
   const readOnly = useContext(TranscriptReadOnlyContext);
   const t = useLanguage();
   const [hasErrors, setHasErrors] = useState(false);
@@ -82,7 +82,7 @@ function Program({ source }: { source: string }) {
   const label = t({ en: 'Interactive OpenUI result', zh: 'OpenUI 交互结果' });
   useEffect(() => () => unpublishWidgetContext(widgetId), [widgetId]);
   return (
-    <section className={styles.surface} data-openui aria-label={label}>
+    <ExpandableSurface label={label} expandable={expandable} data-openui>
       <Renderer
         response={source}
         library={openUiLibrary}
@@ -104,16 +104,22 @@ function Program({ source }: { source: string }) {
         }}
       />
       {hasErrors ? <OpenUiFallback source={source} /> : <OpenUiSource source={source} />}
-    </section>
+    </ExpandableSurface>
   );
 }
 
-export default function OpenUiBlock({ source }: { source: string }) {
+export default function OpenUiBlock({
+  source,
+  expandable = true,
+}: {
+  source: string;
+  expandable?: boolean;
+}) {
   const program = useMemo(() => inspectProgram(source), [source]);
   if (!program) return <OpenUiFallback source={source} />;
   return (
     <Boundary key={source} fallback={<OpenUiFallback source={source} />}>
-      <Program source={source} />
+      <Program source={source} expandable={expandable} />
     </Boundary>
   );
 }
