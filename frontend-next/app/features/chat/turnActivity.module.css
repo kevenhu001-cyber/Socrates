@@ -191,7 +191,9 @@
   margin-block: 0;
   margin-inline-end: var(--sc-sp-3);
 }
-.entry[data-activity-id]:has([aria-expanded='true']) {
+/* Radix keeps details visible while they close. Keep the row full-width
+   until that animation ends, so its neighbors do not jump or recenter. */
+.entry[data-activity-id]:has(.details:not([hidden])) {
   display: block;
   inline-size: 100%;
   max-inline-size: 100%;
