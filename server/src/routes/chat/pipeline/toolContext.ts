@@ -186,6 +186,34 @@ function chartInput(text: string, attached: boolean) {
   return { paired, matrix, namedValues, axes, measured, response, equation, color };
 }
 
+// A delivery verb alone is not a drawing request: "provide a title for
+// the chart" and "给出柱状图的步骤" ask for text, not the chart as an output.
+function requestsChartDeliverable(text: string, shape: string) {
+  const noun = CHARTS.find(([name]) => name === shape)?.[1];
+  if (!noun) return false;
+  const english =
+    /^(?:(?:please|(?:can|could|would) you)\s+){0,2}(?:give|provide|supply|produce|output)\s+(?:(?:me|us)\s+)?(?:a|an|one)\s+(.+)/i.exec(
+      text,
+    );
+  if (english) {
+    const chart = noun.exec(english[1]);
+    if (!chart || chart.index !== 0) return false;
+    const remainder = english[1].slice(chart[0].length).trim();
+    return /^(?:$|[,.!?;:]|\b(?:of|for|with|using|based on|to|that|which|and)\b)/i.test(remainder);
+  }
+
+  const chinese = /^(?:(?:请|麻烦你?|能否|可以|帮我)\s*){0,3}(?:给出|提供|输出)\s*([^。！？；\n]+)/.exec(text);
+  const object = chinese?.[1]?.trim();
+  if (!object || /^(?:上述|上面|现有|已有|[这那](?:张|个)|如何|怎么)/.test(object)) return false;
+  const chart = noun.exec(object);
+  if (!chart) return false;
+  const modifier = object.slice(0, chart.index).trim();
+  if (!/^(?:[一两几\d]?\s*[张幅份个]\s*)?(?:[^。！？；，\n]{1,100}的)?$/.test(modifier))
+    return false;
+  const remainder = object.slice(chart.index + chart[0].length).trim();
+  return /^(?:$|[，,。！？?!；;：:]|(?:吗|吧)$|来|以便|用来)/.test(remainder);
+}
+
 // Evidence guides the example only. Keep full schema for mixed simulations.
 const COMPLEX_VISUAL = /交互|仿真|演示|动画|模拟|滑块|interactive|simulat|animat|slider/i;
 function requestedChart(text: string, data: ReturnType<typeof chartInput>) {
@@ -328,7 +356,9 @@ function prewarmPlan(body: unknown) {
      workspace request. */
   const definitional =
     DEFINITION_QUESTION.test(text) || (text.length < 80 && DEFINITION_QUESTION.test(prior));
+  const chartHasInputs = attached || data.paired || data.namedValues || data.equation;
   const explicitlyVisual =
+    (chartTemplate && chartHasInputs && requestsChartDeliverable(text.trim(), chartTemplate)) ||
     /可视化(?:一下|讲|解释|展示|分析|说|演示|这|以下)|^(?:请|帮我|用)?可视化|^(?:please )?(?:chart|diagram|graph)\s/i.test(text) ||
     (chartTemplate && /^(?:请|帮我)?用|对比|比较|展示|转换|转成|以.{1,12}图|给我|show|compare|using|as a/i.test(text)) ||
     (attached && /展示.{0,16}趋势|可视化|趋势图|show (?:the )?trend/i.test(text));
