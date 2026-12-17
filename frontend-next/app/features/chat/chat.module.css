@@ -450,8 +450,14 @@
 :global([data-mantine-color-scheme='dark']) .composer {
   --composer-edge: transparent;
 }
+@media (min-width: 48em) {
+  /* The desktop light canvas and composer are both near-white. A hairline
+     keeps the primary input perceptible without adding a filled toolbar. */
+  :global([data-mantine-color-scheme='light']) .composer {
+    --composer-edge: var(--sc-line);
+  }
+}
 .composer:has(textarea:focus) {
-  border-color: transparent;
   box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
 }
 @media (forced-colors: active) {

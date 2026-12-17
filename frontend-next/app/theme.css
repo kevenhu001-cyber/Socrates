@@ -1,7 +1,7 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
 /* Inter handles Latin. Conversation text is dynamic, so Chinese uses the
-   platform's full CJK face first; the bundled Source Han-derived subset is a
-   fallback, never a gate that can turn missing dynamic glyphs into tofu. */
+   platform's full CJK face first; the bundled GB2312-coverage Noto subset is
+   the fallback for systems without one. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -23,10 +23,17 @@
 
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
+  src: url('../../assets/font/noto-sans-sc-cjk-dynamic.woff2') format('woff2');
   font-display: swap;
   font-weight: 100 900;
-  unicode-range: U+3000-30FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FA1F;
+  unicode-range:
+    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7,
+    U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169,
+    U+2190-2193, U+2200, U+2202-2203, U+2207-2209, U+220F, U+2211,
+    U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
+    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469,
+    U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
 }
 
 @font-face {
