@@ -66,7 +66,7 @@ application's internal design system. [Apps SDK UI](https://github.com/openai/ap
 provides controls and glyphs, not a second chat renderer. Its theme attribute follows the same
 resolved Mantine color scheme; do not add another preference store or a dual control for the same
 action. The default light/dark surface, text, border and action tokens alias the SDK's official
-semantic palette; the optional Philosophy palette remains a separate user choice. Keep
+semantic palette. Keep
 Socrates branding, fonts, and provider marks.
 
 Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
@@ -133,7 +133,7 @@ figure frame, only a bounded exercise, a code sheet or a selected state carries 
 Chart axes and gridlines use `--sc-chart-line` / `--sc-chart-grid`; series use the shared data
 palette; tooltips use the menu radius and float shadow; and chart motion follows the 200ms/100ms
 motion tiers (disabled under reduced motion). Sandboxed HTML/plot frames inherit the resolved
-theme surface, ink, chart and link roles, including the Philosophy palette.
+theme surface, ink, chart and link roles.
 Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. Controls use the fast motion token; layout and panels use the standard token. Honor reduced motion and retain
 keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the existing Noto Sans SC subset
 as the self-hosted fallback for platforms or glyphs they do not cover.

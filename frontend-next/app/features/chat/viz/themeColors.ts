@@ -1,10 +1,9 @@
-import type { ThemeStyle } from '../../../lib/display';
 import type { VizColors } from './options';
 
 /* One source for resolving theme roles into engines and sandboxed documents.
    The literals below are first-paint/SSR fallbacks only; every runtime read
-   prefers the CSS custom properties in app/theme.css so light, dark and
-   Philosophy palettes stay aligned. */
+   prefers the CSS custom properties in app/theme.css so light and dark
+   palettes stay aligned. */
 
 export type VizFrameColors = {
   bg: string;
@@ -44,18 +43,17 @@ export function readThemeColor(name: string, fallback: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-function panelFallback(dark: boolean, themeStyle?: ThemeStyle) {
-  if (themeStyle === 'philosophy') return dark ? '#201e1b' : '#fcfbf9';
+function panelFallback(dark: boolean) {
   return dark ? '#212121' : '#ffffff';
 }
 
-export function chartPalette(dark: boolean, themeStyle?: ThemeStyle): VizColors {
+export function chartPalette(dark: boolean): VizColors {
   return {
     text: readThemeColor('--sc-text', pick(FALLBACK.text, dark)),
     muted: readThemeColor('--sc-dimmed', pick(FALLBACK.muted, dark)),
     line: readThemeColor('--sc-chart-line', pick(FALLBACK.line, dark)),
     grid: readThemeColor('--sc-chart-grid', pick(FALLBACK.grid, dark)),
-    surface: readThemeColor('--sc-panel', panelFallback(dark, themeStyle)),
+    surface: readThemeColor('--sc-panel', panelFallback(dark)),
     primary: readThemeColor('--sc-data-1', pick(FALLBACK.primary, dark)),
     secondary: readThemeColor('--sc-data-2', pick(FALLBACK.secondary, dark)),
     comparison: readThemeColor('--sc-data-3', pick(FALLBACK.comparison, dark)),
@@ -66,8 +64,8 @@ export function chartPalette(dark: boolean, themeStyle?: ThemeStyle): VizColors 
   };
 }
 
-export function frameColors(dark: boolean, themeStyle?: ThemeStyle): VizFrameColors {
-  const palette = chartPalette(dark, themeStyle);
+export function frameColors(dark: boolean): VizFrameColors {
+  const palette = chartPalette(dark);
   return {
     bg: palette.surface,
     fg: palette.text,
@@ -83,8 +81,8 @@ export function frameColors(dark: boolean, themeStyle?: ThemeStyle): VizFrameCol
 }
 
 /** Custom properties baked into sandboxed documents and drawing frames. */
-export function vizVars(dark: boolean, themeStyle?: ThemeStyle): string {
-  const colors = frameColors(dark, themeStyle);
+export function vizVars(dark: boolean): string {
+  const colors = frameColors(dark);
   return (
     `--viz-ink:${colors.fg};--viz-muted:${colors.muted};--viz-line:${colors.line};` +
     `--viz-accent:${colors.accent};--viz-accent-soft:${colors.accentSoft}`

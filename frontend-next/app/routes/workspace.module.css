@@ -1150,10 +1150,6 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat]:has([data-thread-actions]) {
     --sc-topbar-height: 68px;
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
-    .shell[data-phone-chat]:has([data-thread-actions]) {
-    --sc-phone-chat: var(--sc-phone-black-stage);
-  }
   .shell[data-phone-chat] .header:has([data-thread-actions]) {
     padding-inline: max(var(--sc-sp-3-5), env(safe-area-inset-left))
       max(var(--sc-sp-3-5), env(safe-area-inset-right));

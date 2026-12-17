@@ -5207,16 +5207,13 @@ test('shared appearance and chat controls follow the reference across desktop an
     path: testInfo.outputPath('settings-light.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: /Theme style/ }).click();
-  await page.getByRole('option', { name: 'Philosophy' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 238)');
   await page.getByRole('link', { name: 'Close settings' }).click();
   await expect(page).toHaveURL(`/chat/${richId}`);
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 17, 16)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'philosophy');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();

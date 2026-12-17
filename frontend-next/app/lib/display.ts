@@ -1,19 +1,15 @@
-import { useSyncExternalStore } from 'react';
 import { useMantineColorScheme, type MantineColorScheme } from '@mantine/core';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { shouldReduceMotion } from './motionPreference';
 
-export type ThemeStyle = 'socrates' | 'philosophy';
-const themeStyleStorageKey = 'socrates-theme-style';
 export const colorSchemeStorageKey = 'mantine-color-scheme-value';
-const appearanceEvent = 'socrates:appearance';
 
 // Run before Mantine resolves its color scheme so existing browsers keep their
 // palette on the first paint after switching from the original frontend.
 export const appearanceBootstrap = `try {
-  const style = localStorage.getItem('${themeStyleStorageKey}');
-  if (style === 'philosophy') document.documentElement.dataset.themeStyle = style;
+  localStorage.removeItem('socrates-theme-style');
+  delete document.documentElement.dataset.themeStyle;
   const key = '${colorSchemeStorageKey}';
   const previous = localStorage.getItem('socrates-theme');
   if (!localStorage.getItem(key) && ['light', 'dark', 'system'].includes(previous)) {
@@ -30,25 +26,6 @@ export function hasLocalColorScheme() {
   } catch {
     return false;
   }
-}
-
-function getThemeStyle(): ThemeStyle {
-  return document.documentElement.dataset.themeStyle === 'philosophy' ? 'philosophy' : 'socrates';
-}
-
-function subscribeThemeStyle(listener: () => void) {
-  const storageChanged = (event: StorageEvent) => {
-    if (event.key !== themeStyleStorageKey && event.key !== null) return;
-    document.documentElement.dataset.themeStyle =
-      event.newValue === 'philosophy' ? 'philosophy' : 'socrates';
-    listener();
-  };
-  window.addEventListener(appearanceEvent, listener);
-  window.addEventListener('storage', storageChanged);
-  return () => {
-    window.removeEventListener(appearanceEvent, listener);
-    window.removeEventListener('storage', storageChanged);
-  };
 }
 
 interface PaletteChange {
@@ -86,24 +63,9 @@ function transitionPalette(update: () => void) {
 
 export function useAppearance() {
   const { colorScheme, setColorScheme } = useMantineColorScheme({ keepTransitions: true });
-  const themeStyle = useSyncExternalStore(
-    subscribeThemeStyle,
-    getThemeStyle,
-    () => 'socrates' as const,
-  );
   const changeColorScheme = (value: MantineColorScheme) =>
     transitionPalette(() => setColorScheme(value));
-  const setThemeStyle = (style: ThemeStyle) =>
-    transitionPalette(() => {
-      document.documentElement.dataset.themeStyle = style;
-      try {
-        localStorage.setItem(themeStyleStorageKey, style);
-      } catch {
-        // empty-catch: intentional — the current page can still use the chosen palette.
-      }
-      window.dispatchEvent(new Event(appearanceEvent));
-    });
-  return { colorScheme, changeColorScheme, themeStyle, setThemeStyle };
+  return { colorScheme, changeColorScheme };
 }
 
 /* Device-local reading preferences: interface text size (scales the rem

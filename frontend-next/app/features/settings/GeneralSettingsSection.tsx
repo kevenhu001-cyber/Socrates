@@ -29,7 +29,7 @@ export function GeneralSettingsSection() {
   const languageSave = usePatchPreferencesMutation();
   const language = usePreferences((state) => state.language);
   const setLanguage = usePreferences((state) => state.setLanguage);
-  const { colorScheme, changeColorScheme, themeStyle, setThemeStyle } = useAppearance();
+  const { colorScheme, changeColorScheme } = useAppearance();
   const showMath = useDisplayPrefs((state) => state.showMath);
   const setShowMath = useDisplayPrefs((state) => state.setShowMath);
   const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() => readReplyLanguage());
@@ -43,7 +43,6 @@ export function GeneralSettingsSection() {
 
   const colorLabel = t({ en: 'Color mode', zh: '颜色模式' });
   const languageLabel = t({ en: 'Interface language', zh: '界面语言' });
-  const themeStyleLabel = t({ en: 'Theme style', zh: '主题风格' });
   const replyLabel = t({ en: 'Answer language', zh: '回答语言' });
 
   return (
@@ -134,18 +133,6 @@ export function GeneralSettingsSection() {
         })}
       >
         <div className={styles.preferenceGroup} data-slot="settings-preference-group">
-          <PreferenceRow title={themeStyleLabel} htmlFor="settings-theme-style">
-            <PreferenceSelect
-              id="settings-theme-style"
-              label={themeStyleLabel}
-              value={themeStyle}
-              options={[
-                { value: 'socrates', label: t({ en: 'Modern', zh: '现代' }) },
-                { value: 'philosophy', label: t({ en: 'Philosophy', zh: '哲学' }) },
-              ]}
-              onChange={setThemeStyle}
-            />
-          </PreferenceRow>
           <PreferenceRow title={replyLabel} htmlFor="settings-answer-language">
             <PreferenceSelect
               id="settings-answer-language"

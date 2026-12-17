@@ -12,7 +12,6 @@ import {
 } from '../../ui/icons';
 import { useLanguage } from '../../lib/language';
 import { useCopyFeedback } from '../../lib/clipboard';
-import { useAppearance, type ThemeStyle } from '../../lib/display';
 import { FigureCard, FigureStatus } from './viz/FigureCard';
 import { installVisualizationMath, labelMathHtml } from './viz/typesetMath';
 import { sandboxMathScript } from './viz/sandboxMath';
@@ -252,9 +251,8 @@ export function vizDocument(
   language: string,
   source: string,
   dark: boolean,
-  themeStyle: ThemeStyle = 'socrates',
 ): string {
-  const colors = frameColors(dark, themeStyle);
+  const colors = frameColors(dark);
   return language === 'plot'
     ? plotDocument(source, dark, colors)
     : markupDocument(source, dark, colors);
@@ -418,15 +416,14 @@ export default function VizCard({
 }: Readonly<{ language: string; source: string }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light') === 'dark';
-  const { themeStyle } = useAppearance();
   const [tick, setTick] = useState(0);
   const [showSource, setShowSource] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const { status, copy } = useCopyFeedback();
   const diagram = language === 'mermaid';
   const doc = useMemo(
-    () => (diagram ? '' : vizDocument(language, source, dark, themeStyle)),
-    [dark, diagram, language, source, themeStyle],
+    () => (diagram ? '' : vizDocument(language, source, dark)),
+    [dark, diagram, language, source],
   );
   const title = t(LABELS[language] ?? LABELS.viz);
   const previewLabel = t({ en: 'Preview', zh: '预览' });

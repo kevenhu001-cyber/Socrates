@@ -26,7 +26,6 @@ import {
 import type { EChartsType } from 'echarts';
 import { normalizeVisualizationSpec } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
-import { useAppearance, type ThemeStyle } from '../../../lib/display';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
@@ -223,7 +222,6 @@ export function ChartStage({
   const [chart, setChart] = useState<EChartsType | null>(null);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
-  const { themeStyle } = useAppearance();
   const staticMotion = useMediaQuery('(prefers-reduced-motion: reduce), (forced-colors: active)');
   const painted = useRef(false);
   const [renderer] = useState<'canvas' | 'svg'>(() =>
@@ -270,7 +268,7 @@ export function ChartStage({
       const isSimulation = spec.template === 'demonstrationPlot';
       const option = optionForChart(
         spec,
-        chartPalette(dark, themeStyle),
+        chartPalette(dark),
         painted.current && !staticMotion && !isSimulation,
         chartDurations(),
       );
@@ -287,7 +285,7 @@ export function ChartStage({
       painted.current = false;
       setPhase('error');
     }
-  }, [chart, dark, spec, staticMotion, themeStyle]);
+  }, [chart, dark, spec, staticMotion]);
 
   useEffect(() => {
     if (phase === 'error') onFailure?.();
@@ -431,7 +429,6 @@ function sandboxDocument(
   template: string,
   title: string,
   dark: boolean,
-  themeStyle: ThemeStyle,
 ) {
   const allowScripts = template === 'interactive_simulation';
   if (!extensionIsSafe(source, allowScripts)) return '';
@@ -443,7 +440,7 @@ function sandboxDocument(
       : source.replace(/^\uFEFF?\s*<\?xml[^?]*\?>\s*/i, '');
   const csp =
     "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; font-src data:; form-action 'none'; base-uri 'none'";
-  const vars = vizVars(dark, themeStyle);
+  const vars = vizVars(dark);
   const base =
     `<style>:root{${vars};color-scheme:${dark ? 'dark' : 'light'}}` +
     'html,body{margin:0;padding:0;background:transparent;color:var(--viz-ink);font-family:"Noto Sans SC","Source Han Sans SC","PingFang SC",SimHei,ui-sans-serif,system-ui,sans-serif}' +
@@ -552,7 +549,6 @@ function handleSandboxMessage(
 function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const t = useLanguage();
   const dark = useComputedColorScheme('light', { getInitialValueInEffect: true }) === 'dark';
-  const { themeStyle } = useAppearance();
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [height, setHeight] = useState<number | null>(null);
@@ -560,8 +556,8 @@ function SandboxedArt({ spec }: Readonly<{ spec: VizSpec }>) {
   const source = String(spec.payload.source || '');
   const isSvg = spec.template === 'svg_illustration';
   const doc = useMemo(
-    () => sandboxDocument(source, spec.template, spec.title || '', dark, themeStyle),
-    [source, spec.template, spec.title, dark, themeStyle],
+    () => sandboxDocument(source, spec.template, spec.title || '', dark),
+    [source, spec.template, spec.title, dark],
   );
   useLayoutEffect(() => {
     setHeight(null);
