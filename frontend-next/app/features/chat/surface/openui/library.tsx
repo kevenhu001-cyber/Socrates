@@ -669,7 +669,10 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
       <Text className={styles.surfaceMetricLabel}>
         <MathLabel value={props.label} />
       </Text>
-      <Text className={styles.surfaceMetricValue}>
+      <Text
+        className={styles.surfaceMetricValue}
+        data-highlight={props.highlight === true || undefined}
+      >
         <MathLabel value={props.value} />
       </Text>
       {str(props.detail) && (

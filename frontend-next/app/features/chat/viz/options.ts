@@ -366,6 +366,7 @@ function shareChartOption(
           formatter: (params: { name: string }) => truncateLabel(params.name, funnel ? 12 : 18),
         },
         labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
+        labelLine: { length: 8, length2: 6 },
       },
     ],
   };

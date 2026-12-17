@@ -4061,7 +4061,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     );
   });
   const program = [
-    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
+    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale, null, true), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
     '$scale = 1',
     '$mode = "Sine"',
     'curve = Visualization("function", "OpenUI sine curve", {functions:[{expression:$scale > 1 ? "2*sin(x)" : "sin(x)",domain:[-2,2]}],yLabel:$scale > 1 ? "Scale 2" : "Scale 1"})',
@@ -4173,7 +4173,10 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await block.getByRole('button', { name: 'Reset scale' }).click();
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
+  const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');
+  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '26px');
   const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
+  await expect(modeMetric.locator('[data-highlight]')).toHaveCount(0);
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');

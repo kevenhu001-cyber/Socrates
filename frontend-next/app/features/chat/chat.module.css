@@ -3828,7 +3828,7 @@
 }
 
 .surfaceMetricValue {
-  font-size: var(--sc-fs-3xl);
+  font-size: var(--sc-fs-xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.01em;
   line-height: var(--sc-leading-tight);
@@ -3839,6 +3839,7 @@
    same ink as the series it summarises (4.6:1 light, 7.3:1 dark). */
 .surfaceMetricValue[data-highlight='true'] {
   color: var(--sc-chart-primary);
+  font-size: var(--sc-fs-3xl);
 }
 
 .surfaceProgress {
