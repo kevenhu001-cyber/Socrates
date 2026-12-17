@@ -248,6 +248,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     fun attachmentPickerReady(): Boolean {
         val current = vm.state.value
         if (!current.loggedIn) { vm.showAuth(true); return false }
+        if (current.incognito) { vm.error("隐秘聊天中不可用附件。"); return false }
         if (current.busy || current.streaming) { vm.error("请先等待当前操作完成，再添加附件。"); return false }
         if (current.attachments.size >= AttachmentDraft.MAX_COUNT) { vm.error("每条消息最多添加 ${AttachmentDraft.MAX_COUNT} 个附件。"); return false }
         return true
@@ -357,7 +358,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().then(if (resource != null || ui.showAuth) Modifier.clearAndSetSemantics { } else Modifier).background(if (!work && ui.messages.isNotEmpty()) SocratesDesign.ConversationPage else SocratesDesign.ChatPage)) {
             // AppSafeInsets adds the bottom gesture zone to safeDrawing; consume once at the viewport.
             Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
-                ChatHeader(work, voice.active, ui.messages.isNotEmpty(), ui.current, onConversationAction = { action ->
+                ChatHeader(work, voice.active, ui.messages.isNotEmpty(), ui.current, incognito = ui.incognito, onConversationAction = { action ->
                     when (action) {
                         "share" -> shareTranscript(context, ui.messages, vm::error)
                         "export" -> vm.openTranscriptExport()
@@ -382,6 +383,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "files" -> uploadedFiles = true
                         "plugins" -> openResource("插件", "", "")
                         "models" -> if (ui.loggedIn) resource = "模型与服务商" else vm.showAuth(true)
+                        "incognito" -> vm.toggleIncognito()
                         "manage" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = true }
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }
@@ -455,7 +457,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         attachmentMenu = false
         if (ui.loggedIn) fileSourceMenu = true else vm.showAuth(true)
     }, onPlugins = { attachmentMenu = false; openResource("插件", "", "") }, onReasoning = { attachmentMenu = false; reasoningMenu = true }, reasoning = ui.reasoningEffort,
-        directive = ui.composerDirective, onMode = { preset ->
+        directive = ui.composerDirective, incognito = ui.incognito, onMode = { preset ->
             vm.toggleComposerMode(preset)
             if (vm.state.value.composerDirective != null) composerFocusRequest++
         })
@@ -623,9 +625,10 @@ internal fun ChatHeader(
     onMenu: () -> Unit,
     onNew: () -> Unit,
     onWorkChange: (Boolean) -> Unit = {},
+    incognito: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val showWorkspaceTabs = work || !hasMessages
+    val showWorkspaceTabs = work || !hasMessages || incognito
     val chrome = SocratesDesign.ComposerSurface
     val gutter = if (showWorkspaceTabs) 4.dp else 12.dp
     BoxWithConstraints(Modifier.testTag("chat-header").fillMaxWidth().padding(horizontal = gutter).heightIn(min = 48.dp)) {
@@ -646,6 +649,9 @@ internal fun ChatHeader(
             horizontalArrangement = Arrangement.spacedBy(if (showWorkspaceTabs) 4.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (showWorkspaceTabs) {
+                CircleAction(if (incognito) "关闭隐秘聊天" else "开启隐秘聊天", { onConversationAction("incognito") }, enabled = !recording, well = incognito) {
+                    ReferenceIcon(ReferenceGlyph.EyeOff, null, Modifier.size(20.dp), tint = if (incognito) SocratesDesign.Accent else SocratesDesign.Faint)
+                }
                 if (hasModelSlot) {
                     CircleAction("模型设置", { onConversationAction("models") }, enabled = !recording) {
                         ReferenceIcon(ReferenceGlyph.Reasoning, null, Modifier.size(20.dp), tint = SocratesDesign.Faint)
@@ -662,6 +668,7 @@ internal fun ChatHeader(
                 }
                 SocratesMenu(menu, { menu = false }, modifier = Modifier.width(206.dp)) {
                     fun action(key: String) { menu = false; onConversationAction(key) }
+                    SocratesMenuItem({ Text("隐秘聊天") }, { action("incognito") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.EyeOff) })
                     SocratesMenuItem({ Text("分享会话链接") }, { action("link") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Share) })
                     if (session != null) {
                         SocratesMenuItem({ Text(if (com.socrates.android.data.SessionActions.isPinned(session)) "取消置顶" else "置顶") }, { action("pin") }, leadingIcon = { ReferenceIcon(if (com.socrates.android.data.SessionActions.isPinned(session)) ReferenceGlyph.PinFilled else ReferenceGlyph.Pin) })
@@ -877,7 +884,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
                 Modifier.fillMaxSize().padding(horizontal = 20.dp).testTag("chat-transcript"),
                 contentAlignment = BiasAlignment(0f, -.06f),
             ) {
-                val named = ui.loggedIn && ui.accountName.isNotBlank() && ui.accountName != "登录"
+                val named = !ui.incognito && ui.loggedIn && ui.accountName.isNotBlank() && ui.accountName != "登录"
                 val greeting = if (named) "嗨，${ui.accountName}，准备好开始了吗？" else "准备好开始了吗？"
                 val compact = maxWidth < 360.dp
                 val availableHeight = maxHeight
@@ -894,7 +901,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
                         if (availableHeight >= 250.dp && ui.composerDraft.currentText.isBlank() && ui.attachments.isEmpty()) {
                             Spacer(Modifier.height(20.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                ChatModePresets.homeStarters.chunked(2).forEach { rowPresets ->
+                                ChatModePresets.homeStarters.filter { !ui.incognito || it.ephemeral }.chunked(2).forEach { rowPresets ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         rowPresets.forEach { preset -> ModeStarterChip(preset) { onModeStarter(preset) } }
                                     }
@@ -912,7 +919,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(ui.messages, key = { it.id }, contentType = { it.role }) { message ->
-                MessageBubble(message, ui.streaming && message.id == ui.messages.lastOrNull()?.id, !ui.streaming && !ui.busy, speech, ui.feedbackRatings["${ui.current?.id}:${message.id}"] ?: message.wire?.optString("feedback")?.takeIf { it in setOf("up", "down") } ?: "none", onMessageAction, onSurfacePrompt, fresh = message.role == "user" && message.id == ui.freshUserMessageId, highlighted = message.id == highlightId)
+                MessageBubble(message, ui.streaming && message.id == ui.messages.lastOrNull()?.id, !ui.streaming && !ui.busy, !ui.streaming && !ui.busy && !ui.incognito, speech, ui.feedbackRatings["${ui.current?.id}:${message.id}"] ?: message.wire?.optString("feedback")?.takeIf { it in setOf("up", "down") } ?: "none", onMessageAction, onSurfacePrompt, fresh = message.role == "user" && message.id == ui.freshUserMessageId, highlighted = message.id == highlightId)
                 if (ui.streaming && message.role == "assistant" && message.id == ui.messages.lastOrNull()?.id && message.content.isBlank()) {
                     val tools = message.wire?.optJSONArray("toolCalls")?.length() ?: 0
                     val completed = completedToolCount(message.wire)
@@ -944,7 +951,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
 }
 
 @Composable
-private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabled: Boolean = true, speech: SpeechPlayback, feedback: String, onAction: (String, ChatMessage) -> Unit = { _, _ -> }, onSurfacePrompt: (String) -> Unit = {}, fresh: Boolean = false, highlighted: Boolean = false) {
+private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabled: Boolean = true, durableActionsEnabled: Boolean = actionsEnabled, speech: SpeechPlayback, feedback: String, onAction: (String, ChatMessage) -> Unit = { _, _ -> }, onSurfacePrompt: (String) -> Unit = {}, fresh: Boolean = false, highlighted: Boolean = false) {
     val user = message.role == "user"
     val visibleText = remember(message.role, message.content) { VisibleChatText.body(message.role, message.content) }
     val searchHighlight = if (!user && highlighted) Modifier.drawBehind {
@@ -975,7 +982,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                                     fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.OnUserBubble)
                             }
                             SocratesMenu(showActions, { showActions = false }, modifier = Modifier.width(220.dp)) {
-                                TurnActions(message, visibleText, actionsEnabled, speech, feedback) { action, turn ->
+                                TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, speech, feedback) { action, turn ->
                                     showActions = false
                                     onAction(action, turn)
                                 }
@@ -1053,14 +1060,14 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
         if (message.content.isNotBlank() && (!user || visibleText.isBlank())) {
             val placement = if (user) Modifier else Modifier.padding(top = 6.dp, bottom = 2.dp).offset(x = (-12).dp)
             Box(placement.heightIn(min = SocratesDesign.Touch)) {
-                if (!streaming) TurnActions(message, visibleText, actionsEnabled, speech, feedback, onAction)
+                if (!streaming) TurnActions(message, visibleText, actionsEnabled, durableActionsEnabled, speech, feedback, onAction)
             }
         }
     }
 }
 
 @Composable
-private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Boolean, speech: SpeechPlayback,
+private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Boolean, durableEnabled: Boolean, speech: SpeechPlayback,
                         feedback: String, onAction: (String, ChatMessage) -> Unit) {
     val user = message.role == "user"
     val playing = speech.playingId == message.id
@@ -1072,14 +1079,14 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
             if (user) {
                 if (visibleText.isNotBlank()) TurnIcon(ReferenceGlyph.Share, "分享消息文本") { onAction("share", message) }
                 TurnIcon(ReferenceGlyph.Edit, "编辑并重发", enabled) { onAction("edit", message) }
-                TurnIcon(ReferenceGlyph.Branch, "从此处创建分支", enabled) { onAction("branch", message) }
+                TurnIcon(ReferenceGlyph.Branch, "从此处创建分支", durableEnabled) { onAction("branch", message) }
             } else {
                 TurnIcon(if (feedback == "up") ReferenceGlyph.ThumbUpFilled else ReferenceGlyph.ThumbUp,
-                    if (feedback == "up") "撤回有用评价" else "有帮助", enabled, feedback == "up") {
+                    if (feedback == "up") "撤回有用评价" else "有帮助", durableEnabled, feedback == "up") {
                     onAction(if (feedback == "up") "none" else "up", message)
                 }
                 TurnIcon(if (feedback == "down") ReferenceGlyph.ThumbDownFilled else ReferenceGlyph.ThumbDown,
-                    if (feedback == "down") "撤回负面评价" else "没有帮助", enabled, feedback == "down") {
+                    if (feedback == "down") "撤回负面评价" else "没有帮助", durableEnabled, feedback == "down") {
                     onAction(if (feedback == "down") "none" else "down", message)
                 }
                 TurnIcon(if (playing) ReferenceGlyph.SpeakerOff else ReferenceGlyph.Speaker,
@@ -1093,9 +1100,9 @@ private fun TurnActions(message: ChatMessage, visibleText: String, enabled: Bool
                         SocratesMenuItem({ Text("重新生成（移除后续消息）") }, { menu = false; onAction("regenerate", message) },
                             leadingIcon = { ReferenceIcon(ReferenceGlyph.Refresh, modifier = Modifier.size(18.dp)) }, enabled = enabled)
                         SocratesMenuItem({ Text("从此处创建分支") }, { menu = false; onAction("branch", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) }, enabled = enabled)
+                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Branch, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
                         if (feedback != "none") SocratesMenuItem({ Text("清除反馈") }, { menu = false; onAction("none", message) },
-                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Close, modifier = Modifier.size(18.dp)) }, enabled = enabled)
+                            leadingIcon = { ReferenceIcon(ReferenceGlyph.Close, modifier = Modifier.size(18.dp)) }, enabled = durableEnabled)
                     }
                 }
             }
@@ -1195,8 +1202,9 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             tween(SocratesMotion.FastMillis, easing = CubicBezierEasing(.2f, .8f, .2f, 1f)),
             label = "composer focus shadow",
         )
-        // The visible shell is quieter than the action targets. Keep the measured rail
-        // fixed while switching between voice, send and stop or opening the effort picker.
+        // The visible shell is quieter than the action targets. BoxWithConstraints composes
+        // during measurement, so key copy-affecting inputs to avoid a stale captured placeholder.
+        key(ui.composerDraft.key, ui.incognito, modePreset?.id) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val textMeasurer = rememberTextMeasurer()
         val compactTextWidth = with(LocalDensity.current) {
@@ -1210,14 +1218,14 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             ).lineCount > 1
         }
         val compactConversation = !recording && !draftWraps && ui.attachments.isEmpty()
-        val placeholder = when (modePreset?.id) {
+        val placeholder = if (ui.incognito) "隐秘聊天，不会被保存" else when (modePreset?.id) {
             "research" -> "描述想调研的问题"
             "image" -> "描述想生成的图像"
             "site" -> "描述想创建的页面"
             "write" -> "描述想写的内容"
             "study" -> "描述想学习的主题"
             "analyze" -> "描述想分析的问题"
-            else -> if (ui.messages.isEmpty() || compactConversation) "询问 Socrates" else "回复 Socrates"
+            else -> "询问 Socrates"
         }
         androidx.compose.ui.layout.Layout(
             modifier = Modifier.fillMaxWidth().then(hiddenEditor).layout { measurable, constraints ->
@@ -1271,6 +1279,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                 reasoning.placeRelative((width - actions.width - reasoning.width).coerceAtLeast(attach.width), rowY + (rowHeight - reasoning.height) / 2)
                 actions.placeRelative(width - actions.width, rowY + (rowHeight - actions.height) / 2)
             }
+        }
         }
         }
         if (recording) VoiceComposer(voice) { phrase ->

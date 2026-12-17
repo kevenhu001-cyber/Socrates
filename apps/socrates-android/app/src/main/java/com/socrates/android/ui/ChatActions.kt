@@ -72,7 +72,7 @@ internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onEr
 internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhoto: () -> Unit,
     onFileSources: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
-    directive: String?, onMode: (ChatModePreset) -> Unit) {
+    directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
     val density = LocalDensity.current
     Popup(alignment = Alignment.BottomStart,
         offset = with(density) { IntOffset(24.dp.roundToPx(), -12.dp.roundToPx()) },
@@ -80,13 +80,15 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
         Column(Modifier.widthIn(max = 282.dp).width(282.dp).heightIn(max = 560.dp).navigationBarsPadding().shadow(12.dp, RoundedCornerShape(SocratesDesign.MenuRadius)).background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.MenuRadius))) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
                 AttachmentMenuLabel("添加")
-                AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera)
-                AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto)
-                AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources)
+                val attachmentHint = if (incognito) "隐秘聊天不可用" else null
+                AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
+                AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito, hint = attachmentHint)
+                AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources, enabled = !incognito, hint = attachmentHint)
                 AttachmentMenuLabel("对话模式")
                 ChatModePresets.all.forEach { preset ->
+                    val modeEnabled = !incognito || preset.ephemeral
                     AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
-                        active = directive == preset.instruction, hint = preset.hint)
+                        active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
                 }
                 AttachmentMenuLabel("更多")
                 AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
@@ -114,16 +116,23 @@ private fun AttachmentMenuLabel(title: String) {
 }
 
 @Composable
-private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null, enabled: Boolean = true) {
+    val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
+    val contentColor = when {
+        !enabled -> disabledContent
+        active -> SocratesDesign.Accent
+        else -> SocratesDesign.Ink
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).background(SocratesDesign.Selected, CircleShape), contentAlignment = Alignment.Center) {
-            ReferenceIcon(icon, tint = if (active) SocratesDesign.Accent else SocratesDesign.Ink)
+        val well = SocratesDesign.Selected
+        Box(Modifier.size(44.dp).background(if (enabled) well else well.copy(alpha = well.alpha * .45f), CircleShape), contentAlignment = Alignment.Center) {
+            ReferenceIcon(icon, tint = contentColor)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (active) SocratesDesign.Accent else SocratesDesign.Ink)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = contentColor)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Accent)
     }

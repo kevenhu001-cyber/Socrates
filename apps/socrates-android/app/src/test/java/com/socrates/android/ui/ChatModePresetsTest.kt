@@ -1,6 +1,7 @@
 package com.socrates.android.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -22,6 +23,12 @@ class ChatModePresetsTest {
         assertTrue(prompt?.contains("start_deep_research") == true)
         assertNull(ChatModePresets.forDirective("not a preset"))
         assertNull(ChatModePresets.systemPrompt(null))
+    }
+
+    @Test fun durableOnlyModesAreUnavailableInEphemeralChat() {
+        assertFalse(ChatModePresets.research.ephemeral)
+        assertFalse(ChatModePresets.site.ephemeral)
+        assertTrue(ChatModePresets.all.filterNot { it.id == "research" || it.id == "site" }.all { it.ephemeral })
     }
 
     @Test fun toolBackedModesCarryTheirExactToolContracts() {

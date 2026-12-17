@@ -32,6 +32,7 @@ data class ChatUiState(
     val resourceError: String? = null,
     val reasoningEffort: String = "medium",
     val composerDirective: String? = null,
+    val incognito: Boolean = false,
     val feedbackRatings: Map<String, String> = emptyMap(),
     val tagsSaving: Boolean = false, val tagsError: String? = null,
     val composerDraft: ComposerDraft = ComposerDraft(),
@@ -260,6 +261,38 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     internal fun toggleComposerMode(preset: ChatModePreset) {
         setComposerDirective(if (_state.value.composerDirective == preset.instruction) null else preset.instruction)
     }
+
+    fun toggleIncognito(): Boolean {
+        val before = _state.value
+        if (before.streaming || before.busy || before.openingSession != null || before.searchOpening) {
+            error("请先完成当前操作或停止回复，再切换隐秘聊天。")
+            return false
+        }
+        val target = !before.incognito
+        loadEpoch++
+        _state.update { ui ->
+            var next = ui.copy(
+                incognito = target,
+                current = null,
+                messages = emptyList(),
+                attachments = emptyList(),
+                activity = "",
+                composerDraft = ComposerDraft(focusInitial = false),
+                searchJump = null,
+                openingSession = null,
+                freshUserMessageId = null,
+            )
+            if (target) {
+                val preset = ChatModePresets.forDirective(next.composerDirective)
+                if (preset?.ephemeral == false) {
+                    preferences.edit().remove("composerDirective").apply()
+                    next = next.copy(composerDirective = null)
+                }
+                next
+            } else restoreComposerDraft(next)
+        }
+        return true
+    }
     fun clearTagsError() { _state.update { it.copy(tagsError = null) } }
     fun saveSessionTags(session: ChatSession, tags: List<String>, onSaved: () -> Unit) {
         val before = _state.value
@@ -423,12 +456,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return "composer-draft-v1:$digest"
     }
     private fun persistComposerDraft(ui: ChatUiState, text: String) {
+        if (ui.incognito) return
         preferences.edit().apply {
             if (text.isBlank()) remove(draftScope(ui)) else putString(draftScope(ui), text)
         }.apply()
     }
     private fun restoreComposerDraft(ui: ChatUiState): ChatUiState {
-        if (ui.composerDraft.initialText.isNotBlank() || ui.composerDraft.currentText.isNotBlank()) return ui
+        if (ui.incognito || ui.composerDraft.initialText.isNotBlank() || ui.composerDraft.currentText.isNotBlank()) return ui
         val saved = preferences.getString(draftScope(ui), null)?.takeIf(String::isNotBlank) ?: return ui
         return ui.copy(composerDraft = ui.composerDraft.copy(initialText = saved, text = null, focusInitial = false))
     }
@@ -442,7 +476,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.streaming) { error("请先停止当前回复，再切换工作区。"); return false }
         if (!api.isLoggedIn) { showAuth(true); return false }
         loadEpoch++
-        _state.update { ChatWorkspace.bound(it, id, title, assistant, source) }
+        _state.update { ChatWorkspace.bound(it, id, title, assistant, source).copy(incognito = false) }
         return true
     }
     fun selectSession(session: ChatSession) {
@@ -464,7 +498,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val full = withContext(Dispatchers.IO) { api.getSession(session.id) }
                 check(full.id == session.id) { "返回的会话不匹配，请重试。" }
-                _state.update { if (owns(it)) restoreComposerDraft(ChatWorkspace.open(it, full)) else it }
+                _state.update { if (owns(it)) restoreComposerDraft(ChatWorkspace.open(it, full).copy(incognito = false)) else it }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) { _state.update {
                 if (owns(it)) it.copy(busy = false, openingSession = null, error = e.message ?: "无法打开会话，请重试。") else it
@@ -520,7 +554,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val messageId = SearchNavigation.messageId(full, hit)
                 val learning = full.kind == "exam" || full.mode == "tutor"
                 // Do not replace the current conversation or draft until the real session loads successfully.
-                _state.update { ui -> restoreComposerDraft(ChatWorkspace.openSearch(ui, full, messageId, learning)) }
+                _state.update { ui -> restoreComposerDraft(ChatWorkspace.openSearch(ui, full, messageId, learning).copy(incognito = false)) }
                 onOpened(full, hit.kind == "message" && (messageId == null || learning))
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { if (epoch == loadEpoch && account == accountEpoch) onFailure(e.message ?: "无法打开会话，请重试。") }
@@ -546,15 +580,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (snapshot.current?.let { it.kind == "exam" } == true) {
             error("测验请使用作答与评分页面，不能作为普通聊天发送。"); return false
         }
+        if (snapshot.incognito && snapshot.attachments.isNotEmpty()) {
+            error("隐秘聊天中不可用附件。"); return false
+        }
         val user = try {
             replay?.copy(content = text.trim()) ?: AttachmentDraft.message(text, snapshot.attachments)
         } catch (e: IllegalArgumentException) { error(e.message ?: "附件无法发送。"); return false }
         var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false; activeServerTurnId = null
+        val ephemeral = snapshot.incognito
         val clientTurnId = UUID.randomUUID().toString()
-        activeClientTurnId = clientTurnId
-        activeTurnSessionId = session.id
+        activeClientTurnId = if (ephemeral) null else clientTurnId
+        activeTurnSessionId = if (ephemeral) null else session.id
         _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
@@ -578,22 +616,30 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val ticker = launch { while (isActive) { delay(32); publish() } }
             try {
                 withContext(Dispatchers.IO) {
-                    val saved = api.saveSession(session)
-                    sessionSaved = true
-                    session = session.copy(id = saved.id.ifBlank { session.id }, wire = (session.wire?.let { JSONObject(it.toString()) } ?: JSONObject()).apply { saved.wire?.let { wire -> wire.keys().forEach { key -> put(key, wire.get(key)) } } })
-                    activeTurnSessionId = session.id
+                    if (!ephemeral) {
+                        val saved = api.saveSession(session)
+                        sessionSaved = true
+                        session = session.copy(id = saved.id.ifBlank { session.id }, wire = (session.wire?.let { JSONObject(it.toString()) } ?: JSONObject()).apply { saved.wire?.let { wire -> wire.keys().forEach { key -> put(key, wire.get(key)) } } })
+                        activeTurnSessionId = session.id
+                    }
                     val turnContext = JSONObject(session.wire?.toString() ?: "{}").apply {
                         put("mode", session.mode)
                         put("reasoning_effort", _state.value.reasoningEffort)
-                        put("clientTurn", JSONObject()
-                            .put("id", clientTurnId)
-                            .put("userClientId", ChatWire.message(user).optString("clientId", user.id))
-                            .put("assistantClientId", assistant.id)
-                            .put("input", JSONObject().put("text", user.content)))
+                        if (ephemeral) {
+                            put("ephemeral", true)
+                            remove("projectId")
+                            remove("assistantId")
+                        } else {
+                            put("clientTurn", JSONObject()
+                                .put("id", clientTurnId)
+                                .put("userClientId", ChatWire.message(user).optString("clientId", user.id))
+                                .put("assistantClientId", assistant.id)
+                                .put("input", JSONObject().put("text", user.content)))
+                        }
                         if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session))
                         else ChatModePresets.systemPrompt(_state.value.composerDirective)?.let { put("_systemPrompt", it) }
                     }
-                    if (!stopped && turnEpoch == epoch) api.streamChat(session.id, session.messages,
+                    if (!stopped && turnEpoch == epoch) api.streamChat(if (ephemeral) null else session.id, session.messages,
                         onDelta = { synchronized(lock) { textBuffer.append(it); revision++ } },
                         onReasoning = { synchronized(lock) { reasoningBuffer.append(it); revision++ } },
                         onActivity = { event -> synchronized(lock) {
@@ -642,19 +688,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             if (!persisted) withContext(Dispatchers.IO) { api.saveSession(full) }
                         }
                     } catch (e: Exception) { if (failure == null) failure = e }
-                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.message else null) }
+                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.message else null) }
                 }
             }
         }
         return true
     }
-    /** Persist the server rewind before generating, so stale later turns cannot return on reload. */
+    /** Durable edits rewind on the server first; ephemeral turns have no server row and rewind locally. */
     fun editAndReplay(anchor: ChatMessage, revised: String) {
         val ui = _state.value; val session = ui.current ?: return
         if (ui.streaming || ui.busy || revised.isBlank()) return
         if (session.kind == "exam") { error("教学与测验请使用对应学习流程。"); return }
         val index = ui.messages.indexOfFirst { it.id == anchor.id }
         if (index < 0 || anchor.role != "user") return
+        if (ui.incognito) {
+            val rewound = ui.messages.take(index)
+            _state.update { it.copy(messages = rewound, current = session.copy(messages = rewound)) }
+            sendInternal(revised, anchor)
+            return
+        }
         val epoch = accountEpoch
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
@@ -676,6 +728,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun branch(message: ChatMessage) {
         val ui = _state.value; val current = ui.current ?: return
         if (ui.streaming || ui.busy) return
+        if (ui.incognito) { error("隐秘聊天没有可分支的已保存会话。"); return }
         val epoch = accountEpoch
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
@@ -692,7 +745,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val epoch = accountEpoch
         val before = _state.value
         val session = before.current ?: return
-        if (!before.loggedIn || before.streaming || before.busy || before.messages.none { it.id == message.id }) return
+        if (!before.loggedIn || before.streaming || before.busy || before.incognito || before.messages.none { it.id == message.id }) return
         if (!_state.compareAndSet(before, before.copy(busy = true))) return
         viewModelScope.launch {
             try {
@@ -725,6 +778,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun beginAttachmentPicker(): String? {
         val ui = _state.value
         if (!ui.loggedIn || !api.isLoggedIn) { showAuth(true); return null }
+        if (ui.incognito) { error("隐秘聊天中不可用附件。"); return null }
         if (ui.busy || ui.streaming || attachmentLoad?.let(::attachmentScopeValid) == true) {
             error("请先等待当前操作完成，再添加附件。"); return null
         }

@@ -42,6 +42,23 @@ class NativeUiTest {
         compose.onNodeWithText("深度调研模式", substring = true).assertDoesNotExist()
     }
 
+    @Test fun incognitoHomeUsesEphemeralPlaceholderAndHidesDurableModes() {
+        waitHome()
+        compose.onNodeWithContentDescription("开启隐秘聊天").performClick()
+        compose.onNodeWithContentDescription("关闭隐秘聊天").assertExists()
+        compose.onNodeWithText("隐秘聊天，不会被保存").assertExists()
+        compose.onNodeWithText("深度调研").assertDoesNotExist()
+        compose.onNodeWithText("写作").assertExists()
+        compose.onNodeWithContentDescription("添加附件").performClick()
+        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
+        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("深度调研", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
+        org.junit.Assert.assertTrue(compose.onAllNodes(hasText("写作", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("准备好开始了吗？").performTouchInput { click(center) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("关闭隐秘聊天").performClick()
+        compose.onNodeWithText("询问 Socrates").assertExists()
+    }
+
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
         waitHome()
         fun compactRow() {
