@@ -125,7 +125,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
   }
 
   if (result.status !== 'completed' && toolName === 'cite_sources') {
-    return `[status: failed]\n[error_code: ${result.errorCode || 'invalid_tool_arguments'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n[error: ${result.errorMessage || result.error || result.status || 'Citation failed.'}]\nThe answer text is already written. Do not rewrite, repeat, paraphrase, extend, or narrate it. To recover, send one corrected cite_sources call and no prose: every quote must be copied verbatim from the answer already written in this turn, never from a source page or search snippet. If a quote repeats, supply its zero-based occurrence. If no exact answer quote supports a claim, omit that claim; if you cannot correct the call, finish without citations.`;
+    return `[status: failed]\n[error_code: ${result.errorCode || 'invalid_tool_arguments'}]\n[retryable: ${retryable ? 'yes' : 'no'}]\n[error: ${result.errorMessage || result.error || result.status || 'Citation failed.'}]\nIf the answer is not written yet, write it first from the available evidence. Do not repeat or rewrite any answer text already shown. To recover, send one corrected cite_sources call: every quote must be copied verbatim from the answer already written in this turn, never text copied from a source page or search snippet. If a quote repeats, supply its zero-based occurrence. If you cannot cite an exact quote, omit the citation, not the answer.`;
   }
 
   if (result.status !== 'completed' && toolName === 'web_search') {
@@ -168,7 +168,7 @@ export function formatToolResultContent(toolName: string, result: ToolResult): s
   }
 
   if (result.status === 'completed' && toolName === 'cite_sources') {
-    return `${result.output || 'Annotated claims with registered source references.'}\nCitation annotation is complete. The answer text is already final and visible. Do not rewrite, repeat, extend, summarize, or narrate it; finish now without more prose.`;
+    return `${result.output || 'Annotated claims with registered source references.'}\nCitation annotation is complete. Do not repeat or rewrite cited text. If no work remains, finish without more prose.`;
   }
 
   if (result.status === 'completed') return result.output || result.stdout || '(no output)';

@@ -81,6 +81,34 @@ export interface ToolLoopInput {
   clearTurnTimer: () => void;
 }
 
+/**
+ * Some models repeat the answer when retrying a citation. Ignore only an
+ * exact, bounded prefix of prose this turn already displayed. A mismatch
+ * flushes the buffer verbatim; a new paragraph after the copy stays visible.
+ */
+function citationRetryPrefix(previous: string) {
+  const visible = previous.trimEnd();
+  let pending = '';
+  let decided = visible.length === 0;
+  return (chunk: string, final = false): string => {
+    if (decided) return chunk;
+    pending += chunk;
+    const suffix = pending.startsWith(visible) ? pending.slice(visible.length) : null;
+    const paragraphBreak = suffix?.match(/^\r?\n[ \t]*\r?\n/)?.[0];
+    if (!final && !paragraphBreak) {
+      if (visible.startsWith(pending)) return '';
+      if (suffix !== null && suffix.length <= 32 && !suffix.trim()) return '';
+    }
+    decided = true;
+    if (paragraphBreak && suffix !== null) {
+      const separator = /\r?\n[ \t]*\r?\n$/.test(previous) ? '' : paragraphBreak;
+      return separator + suffix.slice(paragraphBreak.length);
+    }
+    if (final && suffix !== null && !suffix.trim()) return '';
+    return pending;
+  };
+}
+
 export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void> {
   const {
     req,
@@ -257,6 +285,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     let markupRepairHop = -1;
     const usedToolCallIds = new Set<string>();
     let citationSealed = false;
+    let citationRetryText = '';
 
     for (
       let iter = 0;
@@ -272,8 +301,13 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         limits,
       } = planToolHop(toolCtx, iter, continuingAnswer, state.turnRuntime);
       const proseOnly = continuingAnswer;
-      const citationSealedHop = citationSealed && fullText.trim().length > 0;
+      const citationSealedHop = citationSealed && !proseOnly;
       continuingAnswer = false;
+      const previousCitationText = citationRetryText;
+      const filterCitationPrefix = previousCitationText
+        ? citationRetryPrefix(previousCitationText)
+        : null;
+      citationRetryText = '';
       // Stable tool guidance comes before the changing per-hop budget. A
       // counter update must not invalidate the large visualization/code prefix.
       let requestMessages = await appendToolRoutingHints(
@@ -306,7 +340,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
          degrade the next hop into re-asking the question. */
       let iterContent = '';
       const markup = createToolMarkupFilter();
-      const publish = (chunk: string) => {
+      const publish = (raw: string, final = false) => {
+        const chunk = filterCitationPrefix ? filterCitationPrefix(raw, final) : raw;
         if (!chunk) return;
         turnEvents.generation();
         iterContent += chunk;
@@ -428,7 +463,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ),
       );
 
-      if (!abortController.signal.aborted && !upstreamErr) publish(markup.finish());
+      if (!abortController.signal.aborted && !upstreamErr) publish(markup.finish(), true);
       /* Recorded after the call so a slow turn can be attributed without
          correlating logs: whether the provider reported real token counts is
          itself diagnostic, since a missing usage frame means the stream ended
@@ -721,8 +756,20 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         });
       }
 
-      const citationBatch = prepared.filter((entry) => entry.toolName === 'cite_sources');
-      if (citationBatch.length) citationSealed = true;
+      // A successful citation-only batch may close a visible answer. A
+      // rejected attempt or a batch doing other work must not hide synthesis.
+      const citationOnly =
+        prepared.length > 0 && prepared.every((entry) => entry.toolName === TOOL_NAMES.citeSources);
+      const citationsCommitted =
+        citationOnly &&
+        prepared.every((entry) => executionResults.get(entry.call.id)?.status === 'completed');
+      citationSealed =
+        citationsCommitted &&
+        hasVisibleAnswer({ fullText, turnRuntime: state.turnRuntime, executedToolCalls });
+      if (citationOnly && !citationsCommitted) {
+        const answer = iterContent || previousCitationText;
+        if (answer.length <= 4096) citationRetryText = answer;
+      }
 
       displayOutputs.clear();
       executionResults.clear();

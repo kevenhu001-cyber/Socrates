@@ -335,6 +335,7 @@ test(
     assert.equal(runtime.citations[0].sourceId, runtime.sources[0].id);
     assert.equal(runtime.uiSurfaces[0].revision, 1);
     assert.equal(runtime.uiSurfaces[0].nodes[0].title, 'Confirmed result');
+    assert.ok(frames.some((text) => text.includes('The source supports the result.')));
     assert.equal(
       frames.some((frame) => frame.includes('"status":"failed"')),
       false,
@@ -347,7 +348,7 @@ test(
 );
 
 test(
-  'citation retries and post-citation rewrites cannot duplicate the visible answer',
+  'citation retry drops only an exact duplicate paragraph and preserves new prose and claim offsets',
   { timeout: 15000 },
   async () => {
     const dns = await import('node:dns/promises');
@@ -374,7 +375,7 @@ test(
       res.emit('finish');
     };
     const originalAnswer = 'The official result is 42.\n\n';
-    const rewrittenAnswer = 'A rewritten answer that must never reach the user.\n\n';
+    const continuation = 'That is the result measured in the official trial.\n\n';
     const postCitationAnswer = 'A post-citation rewrite that must never reach the user.\n\n';
     let providerRequests = 0;
     const call = (index, id, name, args) => ({
@@ -423,25 +424,36 @@ test(
           (message) => message.role === 'tool' && message.tool_call_id === 'cite-bad',
         );
         assert.match(correction.content, /\[retryable: yes\]/);
-        assert.match(correction.content, /Do not rewrite, repeat, paraphrase, extend, or narrate/);
+        assert.match(correction.content, /If the answer is not written yet, write it first/);
         assert.match(correction.content, /copied verbatim from the answer already written/);
-        return response({
-          content: rewrittenAnswer,
-          tool_calls: [
-            call(0, 'cite-good', 'cite_sources', {
-              claims: [{ quote: 'The official result is 42.', sourceIds: ['source-1'] }],
-            }),
-          ],
-        });
+        return new Response(
+          frame({ choices: [{ delta: { content: originalAnswer.slice(0, 14) } }] }) +
+            frame({
+              choices: [
+                {
+                  delta: {
+                    content: originalAnswer.slice(14) + continuation,
+                    tool_calls: [
+                      call(0, 'cite-good', 'cite_sources', {
+                        claims: [{ quote: 'The official result is 42.', sourceIds: ['source-1'] }],
+                      }),
+                    ],
+                  },
+                  finish_reason: 'tool_calls',
+                },
+              ],
+            }) +
+            'data: [DONE]\n\n',
+        );
       }
       const retriedAssistant = body.messages.find((message) =>
         message.tool_calls?.some((toolCall) => toolCall.id === 'cite-good'),
       );
-      assert.equal(retriedAssistant.content, '');
+      assert.equal(retriedAssistant.content, continuation);
       const completedCitation = body.messages.find(
         (message) => message.role === 'tool' && message.tool_call_id === 'cite-good',
       );
-      assert.match(completedCitation.content, /finish now without more prose/);
+      assert.match(completedCitation.content, /If no work remains, finish without more prose/);
       return response({ content: postCitationAnswer }, 'stop');
     };
     try {
@@ -472,8 +484,7 @@ test(
       .map((text) => JSON.parse(text.slice(5).trim()).choices?.[0]?.delta?.content || '')
       .join('');
     assert.equal(providerRequests, 4);
-    assert.equal(content, originalAnswer);
-    assert.equal(content.includes(rewrittenAnswer), false);
+    assert.equal(content, originalAnswer + continuation);
     assert.equal(content.includes(postCitationAnswer), false);
     const { reduceTurnEvent } = await import('../../packages/core/src/turnRuntime.js');
     const events = frames
@@ -482,9 +493,115 @@ test(
     const runtime = events.reduce(reduceTurnEvent, null);
     assert.equal(runtime.lifecycle, 'done');
     assert.equal(runtime.claims[0].quote, 'The official result is 42.');
+    assert.equal(runtime.claims[0].start, 0);
     assert.equal(runtime.citations[0].sourceId, runtime.sources[0].id);
   },
 );
+
+for (const [draft, stopBeforeRecovery] of [
+  ['', false],
+  ['One moment.\n\n', false],
+  ['The measured result is 4\n\n', false],
+  ['', true],
+]) {
+  test(
+    `an unbound citation never hides the answer (draft characters: ${draft.trim().length}, needs repair: ${stopBeforeRecovery})`,
+    { timeout: 15000 },
+    async () => {
+      const dns = await import('node:dns/promises');
+      const lookup = dns.default.lookup;
+      const frames = [];
+      const requests = [];
+      let fetches = 0;
+      const req = new EventEmitter();
+      req.app = { locals: {} };
+      const messages = [{ role: 'user', content: 'Check the official result.' }];
+      req.body = { messages };
+      const res = new EventEmitter();
+      res.writeHead = res.setHeader = () => res;
+      res.getHeader = () => undefined;
+      res.flushHeaders = () => {};
+      res.write = (text) => frames.push(text);
+      res.end = () => {
+        res.writableEnded = true;
+        res.emit('finish');
+      };
+      const call = (id, name, args) => ({
+        index: 0,
+        id,
+        type: 'function',
+        function: { name, arguments: JSON.stringify(args) },
+      });
+      const progress = 'I will check.\n\n';
+      const answer = 'The measured result is 42.';
+      dns.default.lookup = async () => [{ address: '8.8.8.8', family: 4 }];
+      globalThis.fetch = async (url, init) => {
+        if (String(url) === 'https://evidence.test/guide') {
+          fetches++;
+          return new Response('The official evidence page says 42.', {
+            headers: { 'Content-Type': 'text/plain' },
+          });
+        }
+        assert.equal(String(url), 'https://provider.example/v1/chat/completions');
+        requests.push(JSON.parse(init.body));
+        const hop = requests.length;
+        const delta =
+          hop === 1
+            ? {
+                content: progress,
+                tool_calls: [call('fetch', 'web_fetch', { url: 'https://evidence.test/guide' })],
+              }
+            : hop === 2
+              ? {
+                  content: draft,
+                  tool_calls: [
+                    call('cite-bad', 'cite_sources', {
+                      claims: [{ quote: answer, sourceIds: ['source-1'] }],
+                    }),
+                  ],
+                }
+              : { content: hop === 3 && stopBeforeRecovery ? '' : answer };
+        return new Response(
+          frame({ choices: [{ delta, finish_reason: hop < 3 ? 'tool_calls' : 'stop' }] }) +
+            'data: [DONE]\n\n',
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      };
+      try {
+        await runChatStreamPipeline({
+          req,
+          res,
+          prep: {
+            payload: {
+              messages,
+              provider: { url: 'https://provider.example/v1', keyPlaintext: 'test', model: 'test' },
+              mode: 'chat',
+              maxTokens: 512,
+            },
+          },
+          sessionIdFromQuery: null,
+          projectIdFromBody: null,
+          turnId: null,
+        });
+      } finally {
+        dns.default.lookup = lookup;
+      }
+      const content = frames
+        .filter((text) => text.startsWith('data: {"choices"'))
+        .map((text) => JSON.parse(text.slice(5).trim()).choices?.[0]?.delta?.content || '')
+        .join('');
+      assert.equal(content, progress + draft + answer);
+      assert.equal(fetches, 1);
+      assert.equal(requests.length, stopBeforeRecovery ? 4 : 3);
+      if (stopBeforeRecovery) assert.equal(requests[3].tools, undefined);
+      assert.equal(frames.filter((text) => text.includes('data: [DONE]')).length, 1);
+      assert.ok(frames.some((text) => text.includes('"type":"turn.done","phase":"done"')));
+      assert.ok(
+        frames.some((text) => text.includes('"id":"cite-bad"') && text.includes('"ok":false')),
+      );
+    },
+  );
+}
 
 test(
   'an upstream completion with reasoning but no answer ends as one explicit failure',
