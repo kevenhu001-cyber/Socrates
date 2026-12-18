@@ -308,13 +308,17 @@ export async function streamChatCompletion(
             }
             if (content || hasTools) flushPublicSummary();
           }
-          if (Array.isArray(delta.tool_calls)) {
-            for (let i = 0; i < delta.tool_calls.length; i++) {
-              const call = delta.tool_calls[i];
-              if (isRecord(call)) _accumulateToolCall(call, i, delta.tool_calls.length);
+          /* A filtered finish never dispatches its calls, so accumulating
+             them would only leak tool previews for work that cannot run. */
+          if (finishReason !== 'content_filter') {
+            if (Array.isArray(delta.tool_calls)) {
+              for (let i = 0; i < delta.tool_calls.length; i++) {
+                const call = delta.tool_calls[i];
+                if (isRecord(call)) _accumulateToolCall(call, i, delta.tool_calls.length);
+              }
             }
+            if (isRecord(delta.function_call)) _accumulateToolCall(delta.function_call);
           }
-          if (isRecord(delta.function_call)) _accumulateToolCall(delta.function_call);
           if (content) onChunk(content);
           return 'continue';
         };

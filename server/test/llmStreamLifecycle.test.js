@@ -442,6 +442,49 @@ test('a content_filter snapshot suppresses output and tools', async () => {
   assert.equal(done[0].finishReason, 'content_filter');
 });
 
+test('a content_filter delta streams its text but never previews or dispatches tools', async () => {
+  globalThis.fetch = async () =>
+    new Response(
+      frame({
+        choices: [
+          {
+            delta: {
+              content: 'I cannot make a chart.',
+              tool_calls: [
+                {
+                  index: 0,
+                  id: 'x',
+                  type: 'function',
+                  function: { name: 'render_intelligent_ui', arguments: '{"nodes":[]}' },
+                },
+              ],
+            },
+            finish_reason: 'content_filter',
+          },
+        ],
+      }) + 'data: [DONE]\n\n',
+    );
+  const chunks = [],
+    tools = [],
+    toolDeltas = [],
+    done = [],
+    errors = [];
+  await streamChatCompletion(
+    opts,
+    (c) => chunks.push(c),
+    (d) => done.push(d),
+    (e) => errors.push(e),
+    undefined,
+    (tc) => tools.push(tc),
+    (delta) => toolDeltas.push(delta),
+  );
+  assert.deepEqual(chunks, ['I cannot make a chart.']);
+  assert.deepEqual(tools, []);
+  assert.deepEqual(toolDeltas, []);
+  assert.equal(done[0].finishReason, 'content_filter');
+  assert.deepEqual(errors, []);
+});
+
 test('a usage-only frame cannot suppress a later typed-block message snapshot', async () => {
   globalThis.fetch = async () =>
     new Response(
