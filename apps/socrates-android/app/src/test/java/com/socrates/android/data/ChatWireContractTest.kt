@@ -76,6 +76,16 @@ class ChatWireContractTest {
         assertEquals("client-1", ChatWire.renderKey(canonical))
     }
 
+
+    @Test
+    fun renderKeyFallsBackToDistinctDatabaseIdsForExplicitNullClientIds() {
+        val first = canonicalMessage().put("id", "server-1").put("clientId", JSONObject.NULL)
+        val second = canonicalMessage().put("id", "server-2").put("clientId", JSONObject.NULL)
+
+        assertEquals("server-1", ChatWire.renderKey(ChatWire.hydrateMessage(first)))
+        assertEquals("server-2", ChatWire.renderKey(ChatWire.hydrateMessage(second)))
+    }
+
     @Test
     fun contentBuildsTextAndImagePartsFromTheSameAttachments() {
         val message = ChatMessage(

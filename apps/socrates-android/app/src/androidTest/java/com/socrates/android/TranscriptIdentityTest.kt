@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.socrates.android.data.ChatMessage
 import com.socrates.android.data.ChatWire
+import com.socrates.android.data.ChatSession
 import com.socrates.android.ui.AndroidWidgetContext
 import com.socrates.android.ui.ChatUiState
 import com.socrates.android.ui.SpeechPlayback
@@ -47,7 +48,7 @@ class TranscriptIdentityTest {
     @Test fun canonicalAdoptionPreservesWidgetStateWhenRenderIdStaysStable() {
         AndroidWidgetContext.clear()
         val message = mutableStateOf(ChatWire.hydrateMessage(assistantWire("client-1")))
-        val ui = mutableStateOf(ChatUiState(messages = listOf(message.value)))
+        val ui = mutableStateOf(ChatUiState(current = ChatSession(id = "session-a"), messages = listOf(message.value)))
         compose.setContent {
             speech = speech ?: SpeechPlayback(compose.activity) {}
             MaterialTheme { Transcript(ui.value, speech = speech!!) }
@@ -74,6 +75,45 @@ class TranscriptIdentityTest {
             }
             compose.waitForIdle()
             assertTrue(AndroidWidgetContext.instruction().contains("难度: 高级"))
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
+
+
+    @Test fun switchingSessionsDoesNotCarryWidgetStateAcrossCopiedClientIds() {
+        AndroidWidgetContext.clear()
+        val sourceMessage = ChatWire.hydrateMessage(assistantWire("source-row-1"))
+        val branchMessage = ChatWire.hydrateMessage(assistantWire("branch-row-1"))
+        val ui = mutableStateOf(ChatUiState(
+            current = ChatSession(id = "source-session"),
+            messages = listOf(sourceMessage),
+        ))
+        compose.setContent {
+            speech = speech ?: SpeechPlayback(compose.activity) {}
+            MaterialTheme { Transcript(ui.value, speech = speech!!) }
+        }
+        try {
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("生成交互内容", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("生成交互内容", substring = true).performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("高级").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("高级").performClick()
+            compose.waitUntil(10_000) { AndroidWidgetContext.instruction().contains("难度: 高级") }
+
+            compose.runOnIdle {
+                ui.value = ChatUiState(current = ChatSession(id = "branch-session"), messages = listOf(branchMessage))
+            }
+
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("生成交互内容", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+            org.junit.Assert.assertEquals(0, compose.onAllNodesWithText("高级").fetchSemanticsNodes().size)
+            compose.waitUntil(10_000) { AndroidWidgetContext.instruction().isEmpty() }
         } finally {
             AndroidWidgetContext.clear()
         }

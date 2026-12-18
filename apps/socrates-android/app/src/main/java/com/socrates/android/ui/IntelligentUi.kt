@@ -101,7 +101,9 @@ internal fun parseIntelligentUiDocument(source: String): JSONObject? {
     return JSONObject().put("version", 1).put("nodes", nodes)
 }
 
-internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): Map<String, Any?> {
+internal class IntelligentUiDefaults(val implicitKeys: Set<String>) : LinkedHashMap<String, Any?>()
+
+internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): IntelligentUiDefaults {
     val result = linkedMapOf<String, Any?>()
     fun acceptState(value: JSONObject?) {
         value?.keys()?.forEach { key -> if (intelligentUiSafeStateKey(key) && !result.containsKey(key)) result[key] = value.opt(key) }
@@ -112,6 +114,7 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         val bind = node.optString("bind")
         if (intelligentUiSafeStateKey(bind) && !result.containsKey(bind) && node.has("value")) result[bind] = node.opt("value")
     }
+    val implicitKeys = mutableSetOf<String>()
     nodes.forEach { node ->
         val bind = node.optString("bind")
         if (!intelligentUiSafeStateKey(bind) || result.containsKey(bind)) return@forEach
@@ -124,8 +127,56 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
             }
             "steps" -> result[bind] = resolveNumber(node.opt("current"), result) ?: 0.0
         }
+        if (result.containsKey(bind)) implicitKeys += bind
     }
-    return result
+    return IntelligentUiDefaults(implicitKeys).apply { putAll(result) }
+}
+
+internal class IntelligentUiRuntimeState(
+    nodes: List<JSONObject>,
+    implicitKeys: Set<String>,
+) : MutableMap<String, Any?> by mutableStateMapOf() {
+    private var nodes = nodes
+    private val implicitKeys = implicitKeys.toMutableSet()
+    val touchedKeys = mutableSetOf<String>()
+
+    fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>) {
+        this.nodes = nodes
+        this.implicitKeys.clear()
+        this.implicitKeys += implicitKeys
+    }
+
+    private fun implicitNode(key: String): JSONObject? =
+        if (key in implicitKeys) nodes.firstOrNull { it.optString("bind") == key } else null
+
+    fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
+
+    fun markInteraction(key: String) {
+        if (key !in implicitKeys) return
+        val implicit = liveImplicitDefault(key)
+        if (implicit != null && intelligentUiSameValue(this[key], implicit)) touchedKeys.remove(key)
+        else touchedKeys += key
+    }
+
+    fun syncImplicitDefaults() {
+        repeat(4) {
+            var changed = false
+            implicitKeys.forEach { key ->
+                if (key in touchedKeys) return@forEach
+                val next = liveImplicitDefault(key) ?: return@forEach
+                if (!intelligentUiSameValue(this[key], next)) {
+                    this[key] = next
+                    changed = true
+                }
+            }
+            if (!changed) return
+        }
+    }
+
+    fun resetTouched() {
+        touchedKeys.clear()
+        syncImplicitDefaults()
+    }
 }
 
 internal fun mergeMissingIntelligentUiState(state: MutableMap<String, Any?>, defaults: Map<String, Any?>) {
@@ -135,12 +186,30 @@ internal fun mergeMissingIntelligentUiState(state: MutableMap<String, Any?>, def
 internal fun resetIntelligentUiState(state: MutableMap<String, Any?>, defaults: Map<String, Any?>) {
     state.keys.toList().forEach { key -> if (!defaults.containsKey(key)) state.remove(key) }
     defaults.forEach { (key, value) -> state[key] = value }
+    (state as? IntelligentUiRuntimeState)?.resetTouched()
+}
+
+private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? =
+    when (node.optString("type").lowercase()) {
+        "toggle" -> false
+        "slider" -> resolveNumber(node.opt("min"), state) ?: 0.0
+        "tabs" -> node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
+        "steps" -> resolveNumber(node.opt("current"), state) ?: 0.0
+        else -> null
+    }
+
+private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
+    val bind = node.optString("bind")
+    if (defaults is IntelligentUiDefaults && bind in defaults.implicitKeys) {
+        intelligentUiLiveImplicitDefault(node, state)?.let { return it }
+    }
+    return defaults[bind]
 }
 
 internal fun intelligentUiHasChanges(nodes: List<JSONObject>, state: Map<String, Any?>, defaults: Map<String, Any?>): Boolean =
     nodes.any { node ->
         val bind = node.optString("bind")
-        bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameValue(state[bind], defaults[bind])
+        bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameValue(state[bind], intelligentUiEffectiveDefault(node, state, defaults))
     }
 
 private val intelligentUiNumericCell = Regex("^-?\\d[\\d.,]*%?$")
@@ -150,8 +219,13 @@ private val intelligentUiForbiddenKeys = setOf("__proto__", "prototype", "constr
 internal fun intelligentUiSafeStateKey(value: String): Boolean =
     value.isNotEmpty() && value.length <= 80 && intelligentUiSafeId.matches(value) && value !in intelligentUiForbiddenKeys
 
-private fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: String, value: Any?) {
-    if (intelligentUiSafeStateKey(key)) state[key] = value
+internal fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: String, value: Any?) {
+    if (!intelligentUiSafeStateKey(key)) return
+    state[key] = value
+    (state as? IntelligentUiRuntimeState)?.let {
+        it.markInteraction(key)
+        it.syncImplicitDefaults()
+    }
 }
 
 private fun intelligentUiSameValue(first: Any?, second: Any?): Boolean {
@@ -213,7 +287,7 @@ internal fun intelligentUiWidgetDetails(
     var omitted = 0
     nodes.forEach { node ->
         val bind = node.optString("bind")
-        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameValue(state[bind], defaults[bind])) return@forEach
+        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameValue(state[bind], intelligentUiEffectiveDefault(node, state, defaults))) return@forEach
         seen += bind
         if (parts.size >= 6) {
             omitted++
@@ -249,8 +323,17 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
     /* Keep the state object independent of the streaming document key. Web parity:
        patches may add missing defaults, but controls the user already touched are
        not reset merely because the model is still refining the surface. */
-    val state = remember { mutableStateMapOf<String, Any?>().apply { putAll(defaults) } }
-    LaunchedEffect(documentKey) { mergeMissingIntelligentUiState(state, defaults) }
+    val state = remember {
+        IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+    }
+    LaunchedEffect(documentKey) {
+        state.updateContract(nodes, defaults.implicitKeys)
+        mergeMissingIntelligentUiState(state, defaults)
+        state.syncImplicitDefaults()
+    }
     val details = intelligentUiWidgetDetails(nodes, state, defaults)
     val title = intelligentUiDocumentTitle(nodes, state).ifBlank { "交互结果" }
     val widgetId = remember { "android-widget-${UUID.randomUUID()}" }
@@ -714,7 +797,11 @@ private fun IntelligentTabs(
         }
         Spacer(Modifier.height(8.dp))
         childNodes.filter { it.optString("tab").isBlank() || it.optString("tab") == selected }
-            .forEach { child -> IntelligentUiNodeView(child, children, state, onPrompt) }
+            .forEachIndexed { index, child ->
+                key(child.optString("id").ifBlank { "tab-child-$index" }) {
+                    IntelligentUiNodeView(child, children, state, onPrompt)
+                }
+            }
     }
 }
 

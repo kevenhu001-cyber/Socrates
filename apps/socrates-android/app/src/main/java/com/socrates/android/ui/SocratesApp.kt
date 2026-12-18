@@ -935,7 +935,7 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 64.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            items(ui.messages, key = { ChatWire.renderKey(it) }, contentType = { it.role }) { message ->
+            items(ui.messages, key = { "${ui.current?.id ?: "transient"}:${ChatWire.renderKey(it)}" }, contentType = { it.role }) { message ->
                 val lastMessageId = ui.messages.lastOrNull()?.id
                 val durableConversation = !ui.incognito && ui.current?.persisted == true
                 MessageBubble(message,

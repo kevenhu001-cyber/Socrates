@@ -68,6 +68,40 @@ class IntelligentUiTest {
         assertEquals(true, state["added"])
     }
 
+
+    @Test
+    fun untouchedSliderFollowsLiveMinimumUntilUserOverridesIt() {
+        val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(10)
+            .put(0))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", dynamicMinimum).put("max", 20),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        setIntelligentUiBoundValue(state, "gain", 12.0)
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        resetIntelligentUiState(state, defaults)
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))

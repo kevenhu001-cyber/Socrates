@@ -20,8 +20,9 @@ html[data-mode=dark] .artifact-text{color:#ececec}
 .visualization-figure{box-sizing:border-box;margin:0;padding:5px 12px 12px}
 .visualization-stage{box-sizing:border-box;position:relative;width:100%;height:280px;overflow:hidden;border-radius:10px}
 .visualization-stage[data-semantic-layout=narrow]{height:auto;min-height:0;overflow:visible}
-html[data-android-expanded=true] .visualization-stage:not([data-semantic-layout=narrow]):not(.visualization-stage-collapsed){height:480px}
+html[data-android-expanded=true] .visualization-stage:not([data-semantic-layout=narrow]):not([data-content-sized=true]):not(.visualization-stage-collapsed){height:480px}
 .visualization-stage-collapsed{height:auto;min-height:0;overflow:visible}
+.visualization-stage[data-content-sized=true]{height:auto;min-height:0;overflow:visible}
 .visualization-stage-progress{box-sizing:border-box;margin:0;min-height:180px;display:flex;align-items:center;justify-content:center;color:#6f6f6f;font-size:13px}
 html[data-mode=dark] .visualization-stage-progress{color:#a7a7a7}
 .visualization-caption{margin:8px 4px 0;color:#696969;font-size:12px;line-height:1.45;text-align:center}

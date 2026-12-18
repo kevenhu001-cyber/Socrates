@@ -12,7 +12,7 @@ object ChatWire {
      * database id, so keying transcript rows by the client id avoids remounting
      * interactive content when streaming adopts the canonical DTO. */
     fun renderKey(message: ChatMessage): String =
-        message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+        (message.wire?.opt("clientId") as? String)?.takeIf(String::isNotBlank) ?: message.id
 
     fun hydrateMessage(m: JSONObject): ChatMessage {
         val attachment = m.optJSONArray("attachments")?.optJSONObject(0)
@@ -102,7 +102,7 @@ object ChatWire {
     }
 
     fun providerMessage(message: ChatMessage): JSONObject {
-        val clientId = message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+        val clientId = (message.wire?.opt("clientId") as? String)?.takeIf(String::isNotBlank) ?: message.id
         return JSONObject().put("role", message.role).put("clientId", clientId)
             .put("rawText", message.content).put("content", content(message)).apply {
                 providerAttachments(message)?.let { put("attachments", it) }
@@ -141,7 +141,7 @@ object ChatWire {
     }
 
     private fun clientId(message: ChatMessage): String =
-        message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+        (message.wire?.opt("clientId") as? String)?.takeIf(String::isNotBlank) ?: message.id
 
     fun branch(session: ChatSession, anchorId: String): ChatSession {
         val index = session.messages.indexOfFirst { it.id == anchorId }
