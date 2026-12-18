@@ -60,6 +60,26 @@ function escapeTooltip(value: unknown): string {
   });
 }
 
+/* Declarative chart inputs may ask for a currency or percent readout. */
+function chartValueFormatter(payload: VizSpec['payload']) {
+  if (payload.valueFormat === 'percent')
+    return (value: unknown) =>
+      typeof value === 'number' && Number.isFinite(value) ? `${Number(value.toFixed(2))}%` : '-';
+  if (payload.valueFormat !== 'currency') return undefined;
+  const currency =
+    typeof payload.currency === 'string' && /^[a-z]{3}$/i.test(payload.currency)
+      ? payload.currency.toUpperCase()
+      : 'USD';
+  const format = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  });
+  return (value: unknown) =>
+    typeof value === 'number' && Number.isFinite(value) ? format.format(value) : '-';
+}
+
 type AnalysisMark = Record<string, unknown> & { seriesIndex?: number };
 
 /* Compact teaching-label numbers: 4 significant digits without trailing
@@ -472,6 +492,10 @@ function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): C
   return out;
 }
 
+function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string): ChartOption {
+  return annotationMarks(spec.payload.annotations, colors, fontFamily);
+}
+
 /* Tick precision follows the visible span, not the absolute coordinate. */
 function tickFormatter([lo, hi]: [number, number]) {
   const digits = Math.min(15, Math.max(0, 1 - Math.floor(Math.log10(hi - lo))));
@@ -637,17 +661,23 @@ function shareChartOption(
       : [],
   );
   const funnel = spec.template === 'funnel';
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: [colors.primary, colors.secondary, colors.comparison, colors.highlight, colors.baseline],
     aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
-    tooltip: { trigger: 'item', ...tooltipBase },
+    tooltip: { trigger: 'item', valueFormatter, ...tooltipBase },
     legend: {
-      type: categories.length > 6 ? 'scroll' : 'plain',
+      type: 'scroll',
       bottom: 0,
       width: '88%',
-      textStyle: { color: colors.text, fontFamily },
+      icon: 'rect',
+      itemWidth: 14,
+      itemHeight: 10,
+      itemGap: 12,
+      inactiveColor: colors.muted,
+      textStyle: { color: colors.muted, fontFamily },
       formatter: (name: string) => truncateLabel(name, 22),
     },
     series: [
@@ -679,6 +709,7 @@ function shareChartOption(
           formatter: (params: { name: string }) => truncateLabel(params.name, funnel ? 12 : 18),
         },
         labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
+        labelLine: { length: 8, length2: 6 },
       },
     ],
   };
@@ -840,6 +871,7 @@ function scatterChartOption(
 ): ChartOption {
   const payload = spec.payload;
   const scatterSeries = payload.series || [];
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
@@ -856,14 +888,14 @@ function scatterChartOption(
         '<br>' +
         escapeTooltip(payload.yLabel || 'y') +
         ': ' +
-        escapeTooltip(params.value[1]),
+        escapeTooltip(valueFormatter ? valueFormatter(params.value[1]) : params.value[1]),
       ...tooltipBase,
     },
     legend: legendOptions(scatterSeries, colors, fontFamily),
     grid: {
-      left: 48,
+      left: 12,
       right: 14,
-      top: scatterSeries.length > 1 ? 38 : 14,
+      top: (scatterSeries.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: 42,
       containLabel: true,
     },
@@ -875,23 +907,28 @@ function scatterChartOption(
       name: payload.xLabel || '',
       nameLocation: 'middle',
       nameGap: 26,
-      nameTextStyle: { color: colors.text, fontFamily },
-      axisLabel: { color: colors.text, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily },
+      axisLabel: { color: colors.muted, fontFamily },
       axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.grid } },
+      splitLine: { show: false },
     },
     yAxis: {
       type: 'value',
       name: payload.yLabel || '',
-      nameLocation: 'middle',
-      nameGap: 34,
-      nameTextStyle: { color: colors.text, fontFamily },
-      axisLabel: { color: colors.text, fontFamily },
+      nameLocation: 'end',
+      nameGap: 12,
+      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
+      },
       axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.grid } },
+      splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: [{ type: 'inside' }],
+    dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift' }],
     series: scatterSeries.map((series, index) => ({
+      ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
       name: series.name || 'Series ' + (index + 1),
       type: 'scatter',
       data: series.data.map((point) => {
@@ -937,18 +974,24 @@ function cartesianChartOption(
     categories = Array.from({ length: categoryCount }, (_, index) => String(index + 1));
     axisLayout = categoryAxisLayout(categories);
   }
-  const isStacked = chartType === 'stacked_bar';
+  const isStacked = chartType === 'stacked_bar' || payload.stacked === true;
+  const valueFormatter = chartValueFormatter(payload);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
     aria: { enabled: true, description: { summary: spec.accessibilitySummary } },
-    tooltip: { trigger: 'axis', ...(x && { axisPointer: { snap: true } }), ...tooltipBase },
+    tooltip: {
+      trigger: 'axis',
+      ...(x && { axisPointer: { snap: true } }),
+      valueFormatter,
+      ...tooltipBase,
+    },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
       left: 10,
       right: 12,
-      top: seriesInput.length > 1 ? 36 : 12,
+      top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: payload.xLabel ? 30 : 10,
       containLabel: true,
     },
@@ -966,14 +1009,15 @@ function cartesianChartOption(
       type: 'category',
       data: categories,
       name: payload.xLabel || '',
+      nameLocation: 'middle',
       nameGap: axisLayout.rotate ? 58 : 34,
-      nameTextStyle: { color: colors.text, fontFamily },
+      nameTextStyle: { color: colors.muted, fontFamily },
       axisLabel: {
-        color: colors.text,
+        color: colors.muted,
         fontFamily,
         interval: 0,
         rotate: axisLayout.rotate,
-        hideOverlap: categories.length > 20,
+        hideOverlap: true,
         margin: 12,
         formatter: (value: unknown) =>
           formatCategoryLabel(value, {
@@ -988,21 +1032,40 @@ function cartesianChartOption(
     yAxis: {
       type: 'value',
       name: payload.yLabel || '',
-      nameTextStyle: { color: colors.text, fontFamily },
-      axisLabel: { color: colors.text, fontFamily },
+      nameLocation: 'end',
+      nameGap: 12,
+      nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        ...(valueFormatter ? { formatter: (value: unknown) => valueFormatter(value) } : {}),
+      },
       axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { lineStyle: { color: colors.grid } },
+      splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
-    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside' }] : undefined,
+    dataZoom: chartType !== 'boxplot' ? [{ type: 'inside', zoomOnMouseWheel: 'shift' }] : undefined,
     series: seriesInput.map((series, index) => {
       const kind = chartType === 'combo' ? series.kind : spec.template;
       const type = (kind && SERIES_TYPE_BY_CHART[kind]) || 'line';
+      // A sample bordered by gaps has no line segment. Mark only those
+      // observations, without connecting across missing measurements.
+      const isolated = (i: number) =>
+        Number.isFinite(series.data[i]) && series.data[i - 1] == null && series.data[i + 1] == null;
+      const hasIsolated = type === 'line' && series.data.some((_, i) => isolated(i));
       return {
+        ...(index === 0 ? chartAnnotations(spec, colors, fontFamily) : {}),
         name: series.name || 'Series ' + (index + 1),
         type,
         data: x ? x.map((value, i) => [value, series.data[i]]) : series.data,
         stack: isStacked ? 'total' : undefined,
-        showSymbol: false,
+        showSymbol: hasIsolated,
+        ...(hasIsolated && {
+          connectNulls: false,
+          showAllSymbol: true,
+          symbol: 'circle',
+          symbolSize: (_: unknown, { dataIndex }: { dataIndex: number }) =>
+            isolated(dataIndex) ? 7 : 0,
+        }),
         ...(x && {
           connectNulls: false,
           dimensions: [
@@ -1010,12 +1073,10 @@ function cartesianChartOption(
             { name: 'y', displayName: payload.yLabel || 'y' },
           ],
           encode: { x: 'x', y: 'y', tooltip: ['x', 'y'] },
-          showSymbol: true,
-          symbol: 'circle',
-          symbolSize: (_: unknown, { dataIndex: i }: { dataIndex: number }) =>
-            x.length <= 40 || (series.data[i - 1] == null && series.data[i + 1] == null) ? 5 : 0,
+          ...(x.length <= 40 && { showSymbol: true, symbol: 'circle', symbolSize: 5 }),
         }),
-        barMaxWidth: type === 'bar' ? 54 : undefined,
+        barMaxWidth: type === 'bar' ? 44 : undefined,
+        itemStyle: type === 'bar' ? { borderRadius: [5, 5, 0, 0] } : undefined,
         barCategoryGap: chartType === 'histogram' ? '8%' : undefined,
         areaStyle: kind === 'area' ? { opacity: 0.16 } : undefined,
         emphasis: { focus: 'series' },
