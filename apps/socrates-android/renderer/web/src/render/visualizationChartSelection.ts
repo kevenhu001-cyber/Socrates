@@ -1,0 +1,272 @@
+import type { ChartInstance } from '../types/vendorRuntime.ts';
+import type { VizSpec } from './visualizationSpec.ts';
+
+export type NavigableSeries = { name?: string; data?: unknown[] };
+
+export type NavSelection = {
+  series: number;
+  point: number;
+  ordinal: number;
+  count: number;
+};
+
+export interface ChartSelectionController {
+  update(nextSpec: VizSpec, nextSeries: NavigableSeries[]): void;
+  dispose(): void;
+}
+
+type Translate = (key: string, fallback: string) => string;
+
+const EXPLORATION_KEYS = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'Home',
+  'End',
+  'Escape',
+]);
+
+/* Rendered data indices that correspond to real data points. Cartesian
+   function/demo plots draw helper artefacts — [x, null] separators and stem
+   baseline/tip triplets — that must never be selectable. */
+export function navigableIndices(
+  spec: VizSpec,
+  seriesIndex: number,
+  data: unknown[] | undefined,
+): number[] {
+  if (!Array.isArray(data)) return [];
+  if (spec.template !== 'function' && spec.template !== 'demonstrationPlot')
+    return data.map((_, i) => i);
+  const curves =
+    spec.template === 'demonstrationPlot'
+      ? (spec.payload.curves as Array<{ interpolation?: string }> | undefined)
+      : undefined;
+  const stem = curves?.[seriesIndex]?.interpolation === 'stem';
+  const out: number[] = [];
+  for (let i = 0; i < data.length; i++) {
+    if (stem && i % 3 !== 1) continue;
+    const point = data[i];
+    if (Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])) out.push(i);
+  }
+  return out;
+}
+
+export function nextNavSelection(
+  key: string,
+  prior: { series: number; point: number } | null,
+  series: ReadonlyArray<NavigableSeries>,
+  spec: VizSpec,
+): NavSelection | null {
+  const valids = series.map((entry, i) => navigableIndices(spec, i, entry?.data));
+  const firstNonEmpty = valids.findIndex((list) => list.length > 0);
+  if (firstNonEmpty < 0) return null;
+  let si =
+    prior && prior.series >= 0 && prior.series < series.length ? prior.series : firstNonEmpty;
+  if (!valids[si].length) si = firstNonEmpty;
+  const priorOrdinal = prior ? (valids[prior.series]?.indexOf(prior.point) ?? -1) : -1;
+  if (prior && (key === 'ArrowUp' || key === 'ArrowDown')) {
+    const step = key === 'ArrowDown' ? 1 : -1;
+    let candidate = si + step;
+    while (candidate >= 0 && candidate < series.length && !valids[candidate].length)
+      candidate += step;
+    if (candidate >= 0 && candidate < series.length) si = candidate;
+  }
+  const list = valids[si];
+  let ordinal = prior && prior.series === si ? list.indexOf(prior.point) : -1;
+  if (ordinal < 0) {
+    if (prior && prior.series !== si && priorOrdinal >= 0) {
+      ordinal = Math.min(list.length - 1, Math.max(0, priorOrdinal));
+      return { series: si, point: list[ordinal], ordinal, count: list.length };
+    }
+  }
+  if (ordinal < 0) ordinal = key === 'End' ? list.length - 1 : 0;
+  else {
+    if (key === 'ArrowRight') ordinal = Math.min(list.length - 1, ordinal + 1);
+    else if (key === 'ArrowLeft') ordinal = Math.max(0, ordinal - 1);
+    else if (key === 'Home') ordinal = 0;
+    else if (key === 'End') ordinal = list.length - 1;
+    else ordinal = Math.min(list.length - 1, ordinal);
+  }
+  return { series: si, point: list[ordinal], ordinal, count: list.length };
+}
+
+function printableValue(result: unknown) {
+  if (typeof result === 'string') return result;
+  if (typeof result === 'number' && Number.isFinite(result))
+    return String(Number(result.toPrecision(6)));
+  if (typeof result === 'boolean' || typeof result === 'bigint') return String(result);
+  return '';
+}
+
+function chartPointAnnouncement(
+  entry: NavigableSeries,
+  selection: NavSelection,
+  spec: VizSpec,
+) {
+  const raw = entry.data?.[selection.point];
+  const seriesName = printableValue(entry.name);
+  const ordinal = `${selection.ordinal + 1} / ${selection.count}`;
+  if (
+    Array.isArray(raw) &&
+    (spec.template === 'function' || spec.template === 'demonstrationPlot')
+  ) {
+    const xLabel = printableValue(spec.payload.xLabel) || 'x';
+    const yLabel = printableValue(spec.payload.yLabel) || 'y';
+    return [
+      seriesName,
+      ordinal,
+      `${xLabel}: ${printableValue(raw[0])}`,
+      `${yLabel}: ${printableValue(raw[1])}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const item =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as { name?: unknown; value?: unknown })
+      : undefined;
+  const category =
+    item?.name ??
+    spec.payload.categories?.[selection.point] ??
+    spec.payload.indicators?.[selection.point]?.name;
+  const value = item?.value ?? raw;
+  const categoryLabel = printableValue(category) || ordinal;
+  const valueLabel = Array.isArray(value)
+    ? value.map(printableValue).filter(Boolean).join(', ')
+    : printableValue(value);
+  return [seriesName, categoryLabel, valueLabel || '–'].filter(Boolean).join(' · ');
+}
+
+let selectionCounter = 0;
+
+/* Keyboard and tap point inspection for every native ECharts card. The
+   controller deliberately lives outside option generation because ECharts
+   highlight/showTip are actions on the mounted chart, not declarative data. */
+export function installChartSelection(
+  chart: ChartInstance,
+  stage: HTMLElement,
+  initialSpec: VizSpec,
+  initialSeries: NavigableSeries[],
+  translate: Translate,
+): ChartSelectionController {
+  let spec = initialSpec;
+  let series = initialSeries;
+  let selected: { series: number; point: number } | null = null;
+  let disposed = false;
+
+  const instructions = document.createElement('span');
+  instructions.className = 'sr-only chart-selection-instructions';
+  instructions.id = `chart-explore-${++selectionCounter}`;
+  instructions.textContent = translate(
+    'viz.chartExplore',
+    'Use arrow keys to explore data points. Press Escape to clear the selection.',
+  );
+  const announcement = document.createElement('span');
+  announcement.className = 'sr-only chart-selection-live';
+  announcement.setAttribute('aria-live', 'polite');
+  stage.insertAdjacentElement('afterend', announcement);
+  stage.insertAdjacentElement('afterend', instructions);
+  stage.tabIndex = 0;
+  stage.setAttribute('role', 'application');
+  stage.setAttribute('aria-describedby', instructions.id);
+
+  function announce(text: string) {
+    announcement.textContent = text;
+  }
+
+  function applySelection(selection: NavSelection | null) {
+    if (disposed || chart.isDisposed()) return;
+    if (selected)
+      chart.dispatchAction({
+        type: 'downplay',
+        seriesIndex: selected.series,
+        dataIndex: selected.point,
+      });
+    if (!selection) {
+      selected = null;
+      announce('');
+      chart.dispatchAction({ type: 'hideTip' });
+      return;
+    }
+    const entry = series[selection.series];
+    if (!entry) return;
+    selected = { series: selection.series, point: selection.point };
+    chart.dispatchAction({
+      type: 'highlight',
+      seriesIndex: selection.series,
+      dataIndex: selection.point,
+    });
+    chart.dispatchAction({
+      type: 'showTip',
+      seriesIndex: selection.series,
+      dataIndex: selection.point,
+    });
+    announce(chartPointAnnouncement(entry, selection, spec));
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (disposed || chart.isDisposed() || !series.some((entry) => entry.data?.length)) return;
+    const key = event.key;
+    if (!EXPLORATION_KEYS.has(key)) return;
+    if (key === 'Escape' && !selected) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (key === 'Escape') applySelection(null);
+    else applySelection(nextNavSelection(key, selected, series, spec));
+  };
+  stage.addEventListener('keydown', onKeyDown);
+
+  const onTap = (event: { offsetX: number; offsetY: number }) => {
+    if (
+      disposed ||
+      chart.isDisposed() ||
+      spec.template !== 'demonstrationPlot' ||
+      !chart.containPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY])
+    )
+      return;
+    let best: NavSelection | null = null;
+    let bestDistance = Infinity;
+    series.forEach((entry, seriesIndex) => {
+      const valids = navigableIndices(spec, seriesIndex, entry.data);
+      valids.forEach((pointIndex, ordinal) => {
+        const raw = entry.data?.[pointIndex];
+        if (!Array.isArray(raw)) return;
+        const x = Number(raw[0]);
+        const y = Number(raw[1]);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const pixel = chart.convertToPixel({ gridIndex: 0 }, [x, y]);
+        if (!Array.isArray(pixel) || !chart.containPixel({ gridIndex: 0 }, pixel)) return;
+        const distance = (pixel[0] - event.offsetX) ** 2 + (pixel[1] - event.offsetY) ** 2;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = { series: seriesIndex, point: pointIndex, ordinal, count: valids.length };
+        }
+      });
+    });
+    if (!best) return;
+    const hit: NavSelection = best;
+    applySelection(
+      selected && selected.series === hit.series && selected.point === hit.point ? null : hit,
+    );
+  };
+  chart.getZr().on('click', onTap);
+
+  return {
+    update(nextSpec, nextSeries) {
+      if (selected) applySelection(null);
+      spec = nextSpec;
+      series = nextSeries;
+    },
+    dispose() {
+      disposed = true;
+      stage.removeEventListener('keydown', onKeyDown);
+      chart.getZr().off('click', onTap);
+      stage.removeAttribute('role');
+      stage.removeAttribute('tabindex');
+      stage.removeAttribute('aria-describedby');
+      instructions.remove();
+      announcement.remove();
+    },
+  };
+}

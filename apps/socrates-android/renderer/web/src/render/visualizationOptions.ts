@@ -1079,6 +1079,164 @@ function cartesianChartOption(
   };
 }
 
+type DemonstrationPoint = [number, number | null];
+interface DemonstrationCurveInput {
+  label?: string;
+  color?: string;
+  interpolation?: 'linear' | 'step' | 'points' | 'stem';
+  dashed?: boolean;
+  points: DemonstrationPoint[];
+}
+interface DemonstrationPlotPayload {
+  x: [number, number];
+  y: [number, number];
+  xScale?: 'linear' | 'log';
+  yScale?: 'linear' | 'log';
+  curves: DemonstrationCurveInput[];
+  markers: Array<{ label?: string; at: [number, number]; color?: string }>;
+  comparison?: boolean;
+}
+
+/* A sampled simulation plot arrives with evaluated points, declared axis
+   domains and optional log scales; it reuses the scatter frame but pins the
+   axes to the worker-produced bounds. */
+function demonstrationPlotOption(
+  spec: VizSpec,
+  colors: VizColors,
+  fontFamily: string,
+  textStyle: ChartOption,
+  tooltipBase: ChartOption,
+): ChartOption {
+  const plot = spec.payload as unknown as DemonstrationPlotPayload;
+  const curveSeries = plot.curves.map((curve, i) => ({
+    name: curve.label || String(i + 1),
+    data: curve.points,
+  }));
+  const base = scatterChartOption(
+    { ...spec, payload: { ...spec.payload, series: curveSeries } },
+    colors,
+    fontFamily,
+    textStyle,
+    tooltipBase,
+  );
+  const bounds = (scale: 'linear' | 'log' | undefined, limits: [number, number]): ChartOption => ({
+    type: scale === 'log' ? 'log' : 'value',
+    min: limits[0],
+    max: limits[1],
+  });
+  const roles: Record<string, string> = {
+    blue: 'primary',
+    green: 'success',
+    red: 'danger',
+    orange: 'highlight',
+    violet: 'comparison',
+    muted: 'baseline',
+  };
+  const color = (key: string | undefined, i: number) =>
+    key === 'ink' ? colors.text : colorFor(key ? roles[key] : undefined, i, colors);
+  const comparison = spec.payload.comparison === true;
+  const xAxis = base.xAxis as ChartOption;
+  const yAxis = base.yAxis as ChartOption;
+  const formatPoint = (
+    base.tooltip as { formatter: (p: { seriesName?: string; value: number[] }) => string }
+  ).formatter;
+  return {
+    ...base,
+    ...(comparison && {
+      legend: {
+        ...(base.legend as ChartOption),
+        data: curveSeries.map((entry) => entry.name),
+        selectedMode: false,
+        icon: undefined,
+        itemWidth: 24,
+        itemHeight: 8,
+        lineStyle: { width: 2 },
+      },
+      dataZoom: [],
+    }),
+    xAxis: {
+      ...xAxis,
+      ...bounds(plot.xScale, plot.x),
+      axisLabel: {
+        ...(xAxis.axisLabel as ChartOption),
+        hideOverlap: true,
+        ...(comparison && {
+          showMinLabel: false,
+          showMaxLabel: false,
+        }),
+      },
+    },
+    yAxis: {
+      ...yAxis,
+      ...bounds(plot.yScale, plot.y),
+      axisLabel: { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+    },
+    color: plot.curves.map((curve, i) =>
+      comparison && curve.color === 'muted' ? colors.muted : color(curve.color, i),
+    ),
+    series: [
+      ...plot.curves.map((curve, i) => {
+        const stem = curve.interpolation === 'stem';
+        const baseline =
+          plot.yScale === 'log' ? plot.y[0] : Math.min(Math.max(0, plot.y[0]), plot.y[1]);
+        const data: DemonstrationPoint[] = stem
+          ? curve.points.flatMap((point): DemonstrationPoint[] => {
+              const py = point[1];
+              return py === null || py === undefined
+                ? []
+                : [
+                    [point[0], baseline],
+                    [point[0], py],
+                    [point[0], null],
+                  ];
+            })
+          : curve.points;
+        const dense = stem && curve.points.length > 120;
+        return {
+          id: `curve-${i}`,
+          name: curveSeries[i]?.name ?? String(i + 1),
+          type: curve.interpolation === 'points' ? 'scatter' : 'line',
+          data,
+          connectNulls: false,
+          showSymbol: stem || curve.points.length <= 1,
+          symbol: 'circle',
+          symbolSize: stem
+            ? (_value: unknown, p: { dataIndex: number }) =>
+                p.dataIndex % 3 === 1 ? (dense ? 3 : 5) : 0
+            : 5,
+          step: curve.interpolation === 'step' ? 'end' : false,
+          lineStyle: {
+            type: curve.dashed ? 'dashed' : 'solid',
+            width: dense ? 0.75 : stem || (comparison && curve.dashed) ? 1.5 : 2,
+            ...(dense && { opacity: 0.65 }),
+          },
+          ...(stem && {
+            tooltip: {
+              formatter: (params: { seriesName?: string; dataIndex: number; value: DemonstrationPoint }) =>
+                params.dataIndex % 3 === 1 && Number.isFinite(params.value?.[1])
+                  ? formatPoint(params as { seriesName?: string; value: number[] })
+                  : '',
+            },
+          }),
+          ...(comparison &&
+            !stem &&
+            curve.interpolation !== 'points' &&
+            curve.points.length > 1 && { symbol: 'none' }),
+          emphasis: { disabled: true },
+        };
+      }),
+      ...plot.markers.map((marker, i) => ({
+        id: `marker-${i}`,
+        name: marker.label || String(i + 1),
+        type: 'scatter',
+        data: [marker.at],
+        symbolSize: 7,
+        itemStyle: { color: color(marker.color, i) },
+      })),
+    ],
+  };
+}
+
 function chartAnimationOptions(): ChartOption {
   const prefersReduced =
     typeof window !== 'undefined' &&
@@ -1118,6 +1276,8 @@ export function optionForChart(
     baseOption = radarChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else if (chartType === 'scatter')
     baseOption = scatterChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
+  else if (spec.template === 'demonstrationPlot')
+    baseOption = demonstrationPlotOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else
     baseOption = cartesianChartOption(spec, colors, fontFamily, textStyle, tooltipBase, chartType);
 

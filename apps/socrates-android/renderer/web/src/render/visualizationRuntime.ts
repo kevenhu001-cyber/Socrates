@@ -2,6 +2,7 @@ import type { OwnedRootHandle } from '../react/lib/boot/ownedRoot';
 import type { VizSpec } from './visualizationSpec.ts';
 import type { ChartInstance } from '../types/vendorRuntime.ts';
 import type { FunctionReadoutController } from './visualizationFunctionReadout.ts';
+import type { ChartSelectionController } from './visualizationChartSelection.ts';
 export interface ExportableChart {
   dispatchAction?: (action: Record<string, unknown>) => void;
   getDataURL(options: {
@@ -32,4 +33,5 @@ export interface VisualizationRenderState {
   chart: (ExportableChart & Partial<Omit<ChartInstance, 'getDataURL' | 'dispatchAction'>>) | null;
   liveEntry: LiveChart | null;
   functionReadout?: FunctionReadoutController | null;
+  chartSelection?: ChartSelectionController | null;
 }

@@ -13,6 +13,7 @@ export type VisualizationRendererKind =
    card on every input event. `paper_chart` keeps Plotly's publication look. */
 export const CHART_TEMPLATES: readonly string[] = [
   'function',
+  'demonstrationPlot',
   'line',
   'area',
   'bar',
@@ -74,11 +75,21 @@ export function chartPrefersCanvas(
     return cells > SVG_HEATMAP_CELL_LIMIT;
   }
   const series = payload?.series;
-  return (
+  if (
     Array.isArray(series) &&
     series.some((entry) => {
       const data = (entry as { data?: unknown } | null)?.data;
       return Array.isArray(data) && data.length > SVG_SERIES_POINT_LIMIT;
+    })
+  )
+    return true;
+  const curves = payload?.curves;
+  return (
+    template === 'demonstrationPlot' &&
+    Array.isArray(curves) &&
+    curves.some((entry) => {
+      const points = (entry as { points?: unknown } | null)?.points;
+      return Array.isArray(points) && points.length > SVG_SERIES_POINT_LIMIT;
     })
   );
 }

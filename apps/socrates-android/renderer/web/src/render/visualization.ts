@@ -22,6 +22,7 @@ import {
   type VizColors,
 } from './visualizationOptions.ts';
 import { installFunctionReadout } from './visualizationFunctionReadout.ts';
+import { installChartSelection } from './visualizationChartSelection.ts';
 import { dispatchExtensionRepair, renderExtension } from './visualizationExtensions.ts';
 import { asVisualizationSpec, VizSpec } from './visualizationSpec.ts';
 import {
@@ -558,6 +559,19 @@ async function mountChartRenderer(
   renderState.liveEntry = { chart: chart, spec: spec };
   _liveCharts.push(renderState.liveEntry);
   watchChartResize(card, stage, chart, renderState.liveEntry);
+  renderState.chartSelection = installChartSelection(
+    chart,
+    stage,
+    spec,
+    Array.isArray(chartOptions.series) ? (chartOptions.series as Array<{ name?: string; data?: unknown[] }>) : [],
+    vizT,
+  );
+  const cleanupBeforeSelection = card._visualizationCleanup;
+  card._visualizationCleanup = function () {
+    renderState.chartSelection?.dispose();
+    renderState.chartSelection = null;
+    cleanupBeforeSelection?.();
+  };
   if (functionPlot) {
     renderState.functionReadout = installFunctionReadout(chart, stage, functionPlot, palette, vizT);
     const cleanupChart = card._visualizationCleanup;
@@ -818,6 +832,7 @@ function chartRuntimeForCard(
     spec,
     renderState.liveEntry,
     renderState.functionReadout,
+    renderState.chartSelection,
   );
   card._visualizationUpdate = runtime.update;
   return runtime;
@@ -853,6 +868,7 @@ function createChartRuntime(
   initialSpec: VizSpec,
   liveEntry: LiveChart | null,
   functionReadout: import('./visualizationFunctionReadout.ts').FunctionReadoutController | null,
+  chartSelection: import('./visualizationChartSelection.ts').ChartSelectionController | null,
 ) {
   let currentSpec = initialSpec;
   function update(rawNext: VizSpec) {
@@ -868,6 +884,12 @@ function createChartRuntime(
       const nextFunction = next.template === 'function' ? normalizeFunction(next) : undefined;
       const nextOptions = optionForChart(next, palette(), nextFunction);
       if (!nextOptions || chartOptionIsEmpty(next, nextOptions)) return false;
+      chartSelection?.update(
+        next,
+        Array.isArray(nextOptions.series)
+          ? (nextOptions.series as Array<{ name?: string; data?: unknown[] }>)
+          : [],
+      );
       chart.setOption(nextOptions, { replaceMerge: ['series'] });
       if (nextFunction) functionReadout?.update(nextFunction);
     } catch (error) {
@@ -885,6 +907,12 @@ function createChartRuntime(
     if (chart.isDisposed()) return;
     const fresh = optionForChart(currentSpec, palette());
     if (!fresh) return;
+    chartSelection?.update(
+      currentSpec,
+      Array.isArray(fresh.series)
+        ? (fresh.series as Array<{ name?: string; data?: unknown[] }>)
+        : [],
+    );
     chart.clear();
     chart.setOption(fresh, { notMerge: true });
   }

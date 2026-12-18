@@ -464,6 +464,66 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+    @Test fun demonstrationPlotDrawsStemsAndSupportsKeyboardPointSelection() {
+        fun pair(x: Double, y: Double) = org.json.JSONArray().put(x).put(y)
+        val stem = JSONObject()
+            .put("label", "stem")
+            .put("interpolation", "stem")
+            .put("points", org.json.JSONArray().put(pair(0.0, 0.0)).put(pair(0.5, 0.7)).put(pair(1.0, 1.0)))
+        val line = JSONObject()
+            .put("label", "line")
+            .put("points", org.json.JSONArray().put(pair(0.0, 1.0)).put(pair(1.0, 0.0)))
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "demonstrationPlot")
+            .put("title", "采样图")
+            .put("payload", JSONObject()
+                .put("x", pair(0.0, 1.0))
+                .put("y", pair(0.0, 1.0))
+                .put("xLabel", "t")
+                .put("yLabel", "v")
+                .put("curves", org.json.JSONArray().put(stem).put(line))
+                .put("markers", org.json.JSONArray().put(JSONObject().put("label", "mid").put("at", pair(0.5, 0.5)))))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "demonstrationPlot") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var stage=document.querySelector('.visualization-stage');
+                  return Boolean(window.echarts && stage && window.echarts.getInstanceByDom(stage));
+                })();
+            """.trimIndent())?.contains("true") == true
+        }
+        val drawn = evaluateJavascript(webView, """
+            (function(){
+              var chart=window.echarts.getInstanceByDom(document.querySelector('.visualization-stage'));
+              var series=chart.getOption().series;
+              return series.length + '/' + series[0].data.length + '/' + series[0].type + '/' + series[2].type;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("stem triplets and marker series missing in $drawn", drawn.contains("3/9/line/scatter"))
+        val announced = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              stage.focus();
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("second stem tip was not announced in $announced", announced.contains("2 / 3") && announced.contains("t: 0.5") && announced.contains("v: 0.7"))
+        val cleared = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+              return 'len:' + document.querySelector('.chart-selection-live').textContent.length;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("Escape did not clear the chart selection in $cleared", cleared.contains("len:0"))
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
