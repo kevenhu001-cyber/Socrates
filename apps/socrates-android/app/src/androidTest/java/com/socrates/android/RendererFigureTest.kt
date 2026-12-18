@@ -381,6 +381,53 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+    @Test fun functionChartKeepsSeriesMarksAndRejectsCornerTangents() {
+        val absFn = JSONObject()
+            .put("expression", "abs(x)")
+            .put("domain", org.json.JSONArray().put(-1).put(1))
+            .put("label", "abs")
+        val squareFn = JSONObject()
+            .put("expression", "x*x")
+            .put("domain", org.json.JSONArray().put(-1).put(1))
+            .put("label", "square")
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "function")
+            .put("title", "零点归属")
+            .put("payload", JSONObject()
+                .put("functions", org.json.JSONArray().put(absFn).put(squareFn))
+                .put("annotations", org.json.JSONArray().put(JSONObject()
+                    .put("kind", "point")
+                    .put("x", "0")
+                    .put("y", "0")
+                    .put("label", "数值坐标")))
+                .put("analysis", JSONObject()
+                    .put("zeros", true)
+                    .put("tangents", org.json.JSONArray().put(JSONObject().put("x", 0).put("label", "角点切线")))))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "function") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, "Boolean(window.echarts && document.querySelector('.visualization-stage div'))")?.contains("true") == true
+        }
+        val summary = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage div');
+              var chart=window.echarts.getInstanceByDom(stage);
+              if(!chart) return 'no-chart';
+              var series=chart.getOption().series.map(function(item){
+                return (item.markPoint && item.markPoint.data ? item.markPoint.data.length : -1) + '/' +
+                  (item.markLine && item.markLine.data ? item.markLine.data.length : -1);
+              }).join(',');
+              return series + '|' + document.body.innerText;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("expected per-series zero marks in $summary", summary.contains("2/0,1/0"))
+        assertTrue("corner tangent must not be invented in $summary", !summary.contains("角点切线"))
+        assertTrue("numeric string annotation missing in $summary", summary.contains("数值坐标"))
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
