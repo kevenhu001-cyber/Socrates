@@ -106,7 +106,12 @@ export function nextNavSelection(
     insertionOnly = true;
   }
   if (ordinal < 0) {
-    if (prior && prior.series !== si && priorOrdinal >= 0) {
+    if (
+      prior &&
+      prior.series !== si &&
+      priorOrdinal >= 0 &&
+      (key === 'ArrowUp' || key === 'ArrowDown')
+    ) {
       ordinal = Math.min(list.length - 1, Math.max(0, priorOrdinal));
       return { series: si, point: list[ordinal], ordinal, count: list.length };
     }

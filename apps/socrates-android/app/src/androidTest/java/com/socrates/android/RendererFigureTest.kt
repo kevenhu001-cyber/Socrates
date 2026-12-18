@@ -571,7 +571,21 @@ class RendererFigureTest {
               return document.querySelector('.chart-selection-live').textContent;
             })();
         """.trimIndent()).orEmpty()
-        assertTrue("hidden series was still announced in $hiddenSkipped", hiddenSkipped.contains("two · 1 / 3") && hiddenSkipped.contains("revenue: 20"))
+        assertTrue("hidden series was still announced in $hiddenSkipped", hiddenSkipped.contains("two · 2 / 3") && hiddenSkipped.contains("revenue: 40"))
+        val hiddenEnd = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var chart=window.echarts.getInstanceByDom(stage);
+              chart.dispatchAction({type:'legendToggleSelect',name:'one'});
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              chart.dispatchAction({type:'legendToggleSelect',name:'one'});
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("End did not reach the end after hiding the selected series in $hiddenEnd", hiddenEnd.contains("two · 3 / 3") && hiddenEnd.contains("revenue: 50"))
         evaluateJavascript(webView, """
             (function(){
               var stage=document.querySelector('.visualization-stage');
