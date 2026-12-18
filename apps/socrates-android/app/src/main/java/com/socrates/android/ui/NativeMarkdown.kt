@@ -52,7 +52,7 @@ import io.noties.markwon.MarkwonConfiguration
 import io.noties.markwon.MarkwonVisitor
 import io.noties.markwon.SoftBreakAddsNewLinePlugin
 import io.noties.markwon.core.MarkwonTheme
-import io.noties.markwon.ext.latex.JLatexMathPlugin
+import io.noties.markwon.image.AsyncDrawableSpan
 import io.noties.markwon.ext.strikethrough.StrikethroughPlugin
 import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.ext.tasklist.TaskListPlugin
@@ -82,6 +82,89 @@ private data class PreparedMarkdown(
 )
 
 
+/** Reuse immutable span products for blocks whose visible source did not change. Streaming
+ * reparses the same tail every tick; without object identity here every native TextView is
+ * reset even when the formula bitmap itself is already cached.
+ */
+private fun reuseRenderedBlocks(previous: List<NativeMarkdownBlock>, rendered: List<NativeMarkdownBlock>): List<NativeMarkdownBlock> =
+    rendered.mapIndexed { index, block ->
+        previous.getOrNull(index)?.let { reuseRenderedBlock(it, block) } ?: block
+    }
+
+private data class SpanFingerprint(val type: String, val start: Int, val end: Int, val flags: Int, val detail: Any?)
+
+private fun spanFingerprint(span: Any, spanned: android.text.Spanned): SpanFingerprint {
+    val detail: Any? = when (span) {
+        is AsyncDrawableSpan -> span.drawable.let { drawable ->
+            if (drawable is NativeLatexAsyncDrawable) listOf(drawable.destination, drawable.block) else drawable.destination
+        }
+        is io.noties.markwon.core.spans.LinkSpan -> span.link
+        is android.text.style.URLSpan -> span.url
+        is io.noties.markwon.core.spans.HeadingSpan -> span.level
+        is android.text.style.StyleSpan -> span.style
+        is android.text.style.TypefaceSpan -> span.family
+        is android.text.style.ForegroundColorSpan -> span.foregroundColor
+        is android.text.style.BackgroundColorSpan -> span.backgroundColor
+        is android.text.style.AbsoluteSizeSpan -> listOf(span.size, span.dip)
+        is android.text.style.RelativeSizeSpan -> span.sizeChange
+        else -> null
+    }
+    return SpanFingerprint(
+        span.javaClass.name,
+        spanned.getSpanStart(span),
+        spanned.getSpanEnd(span),
+        spanned.getSpanFlags(span),
+        detail,
+    )
+}
+
+private fun sameRenderedSpans(first: android.text.Spanned, second: android.text.Spanned): Boolean {
+    if (first.toString() != second.toString()) return false
+    fun fingerprints(spanned: android.text.Spanned) = spanned.getSpans(0, spanned.length, Any::class.java)
+        // TextViewSpan/ChangeWatcher/SpanController are attachment artifacts added after the
+        // immutable render product is installed. Comparing them would make every reused block
+        // differ from a not-yet-attached reparse without carrying any Markdown meaning.
+        .filterNot { it.javaClass.simpleName in setOf("TextViewSpan", "ChangeWatcher", "SpanController") }
+        .map { spanFingerprint(it, spanned) }
+        .sortedWith(compareBy<SpanFingerprint> { it.start }.thenBy { it.end }.thenBy { it.type }.thenBy { it.flags })
+    return fingerprints(first) == fingerprints(second)
+}
+
+private fun sameTable(first: NativeMarkdownBlock.Table, second: NativeMarkdownBlock.Table): Boolean =
+    first.rows.size == second.rows.size && first.rows.zip(second.rows).all { (oldRow, newRow) ->
+        oldRow.header == newRow.header && oldRow.cells.size == newRow.cells.size &&
+            oldRow.cells.zip(newRow.cells).all { (oldCell, newCell) ->
+                oldCell.alignment == newCell.alignment && sameRenderedSpans(oldCell.text, newCell.text)
+            }
+    }
+
+private fun reuseRenderedBlock(previous: NativeMarkdownBlock, rendered: NativeMarkdownBlock): NativeMarkdownBlock = when (rendered) {
+    is NativeMarkdownBlock.Prose ->
+        if (previous is NativeMarkdownBlock.Prose && sameRenderedSpans(previous.text, rendered.text)) previous else rendered
+    is NativeMarkdownBlock.Table ->
+        if (previous is NativeMarkdownBlock.Table && sameTable(previous, rendered)) previous else rendered
+    is NativeMarkdownBlock.Quote ->
+        if (previous is NativeMarkdownBlock.Quote) {
+            val children = reuseRenderedBlocks(previous.children, rendered.children)
+            if (children.size == previous.children.size && children.indices.all { children[it] === previous.children[it] }) previous
+            else rendered.copy(children = children)
+        } else rendered
+    is NativeMarkdownBlock.ListBlock ->
+        if (previous is NativeMarkdownBlock.ListBlock && previous.tight == rendered.tight) {
+            val items = rendered.items.mapIndexed { index, item ->
+                val oldItem = previous.items.getOrNull(index)
+                if (oldItem?.marker == item.marker) {
+                    val children = reuseRenderedBlocks(oldItem.children, item.children)
+                    if (children.size == oldItem.children.size && children.indices.all { children[it] === oldItem.children[it] }) oldItem
+                    else item.copy(children = children)
+                } else item
+            }
+            if (items.size == previous.items.size && items.indices.all { items[it] === previous.items[it] }) previous
+            else rendered.copy(items = items)
+        } else rendered
+}
+
+
 private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markwon, checkpoint: () -> Unit, previous: PreparedMarkdown? = null): PreparedMarkdown {
     val parts = MarkdownFences.parts(version.source)
     return PreparedMarkdown(version, parts.mapIndexed { index, part ->
@@ -96,22 +179,23 @@ private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markw
         else {
             val token = MarkdownTables.pipeToken(part.source)
             val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
-            val blocks = if (preview.markdown.isBlank()) emptyList()
+            val renderedBlocks = if (preview.markdown.isBlank()) emptyList()
             else renderMarkdownBlocks(markwon, preview.markdown, token, checkpoint)
+            val blocks = previous?.parts?.getOrNull(index)?.blocks
+                ?.let { reuseRenderedBlocks(it, renderedBlocks) } ?: renderedBlocks
             PreparedMarkdownPart(part, preview.pendingMath, blocks)
         }
     })
 }
 
-internal fun createNativeMarkdownMarkwon(context: android.content.Context, density: androidx.compose.ui.unit.Density, textPx: Float): Markwon =
-    Markwon.builder(context)
+internal fun createNativeMarkdownMarkwon(context: android.content.Context, density: androidx.compose.ui.unit.Density, textPx: Float): Markwon {
+    warmNativeMathRenderer(mathExecutor)
+    return Markwon.builder(context)
         // Registered before JLatexMathPlugin adds its general-purpose $$ processor.
         .usePlugin(MarkwonInlineParserPlugin.create {
             it.addInlineProcessor(MarkdownTableMath()).addInlineProcessor(MarkdownProseMath())
         })
-        .usePlugin(JLatexMathPlugin.create(textPx, textPx * 1.16f) { builder ->
-            builder.inlinesEnabled(true).executorService(mathExecutor)
-        })
+        .usePlugin(NativeLatexPlugin(textPx * 1.09f, textPx * 1.22f, NativeReadingColors.textPrimary, mathExecutor))
         .usePlugin(MarkdownImagesPlugin.create(context))
         .usePlugin(TablePlugin.create { theme ->
             // Unsupported/depth-limited subtrees retain the native span fallback, without zebra fills.
@@ -137,14 +221,14 @@ internal fun createNativeMarkdownMarkwon(context: android.content.Context, densi
                 }
             }
             override fun configureTheme(builder: MarkwonTheme.Builder) {
-                builder.headingTextSizeMultipliers(floatArrayOf(1.30f, 1.22f, 1.12f, 1.06f, 1f, 1f))
+                builder.headingTextSizeMultipliers(floatArrayOf(1.45f, 1.24f, 1.10f, 1f, 1f, 1f))
                     .headingBreakHeight(0)
-                    .blockMargin(with(density) { 20.dp.roundToPx() })
+                    .blockMargin(with(density) { 16.dp.roundToPx() })
                     .bulletWidth(with(density) { 4.dp.roundToPx() })
-                    .codeTextColor(SocratesDesign.Ink.toArgb())
-                    .codeBackgroundColor(NativeReadingColors.codeSurface)
-                    .linkColor(SocratesDesign.Link.toArgb())
-                    .isLinkUnderlined(false)
+                    .codeTextColor(SocratesDesign.Muted.toArgb())
+                    .codeBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    .linkColor(NativeReadingColors.textPrimary)
+                    .isLinkUnderlined(true)
             }
             override fun configureVisitor(builder: MarkwonVisitor.Builder) {
                 // Keep both paragraph breaks for selection, but give the blank separator
@@ -166,6 +250,7 @@ internal fun createNativeMarkdownMarkwon(context: android.content.Context, densi
                 }
             }
         }).build()
+}
 
 /** Native TextView spans, not a WebView. No HTML or JavaScript execution; bounded public HTTPS/data images only. */
 @Composable
@@ -195,7 +280,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
         }
     }
     val parts = painted?.takeIf { current.accepts(it.revision) }?.parts.orEmpty()
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         parts.forEachIndexed { partIndex, frame ->
             val part = frame.part
             if (part.language != null) {
@@ -223,7 +308,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
                     streamingCaret = streaming && partIndex == parts.lastIndex && frame.pendingMath == null,
                     animateEntrances = streaming,
                 )
-                frame.pendingMath?.let { PendingMathSource(it, streaming) }
+                frame.pendingMath?.let { PendingMathSource(streaming) }
             }
         }
     }
@@ -433,16 +518,11 @@ private fun PendingFigurePanel(language: String) {
     }
 }
 
-/** Literal, selectable source while an explicit delimiter is still arriving; never repaired TeX. */
+/** Match the Web streaming contract: incomplete TeX is withheld until it can be typeset. */
 @Composable
-private fun PendingMathSource(source: String, streaming: Boolean) {
-    Column(Modifier.fillMaxWidth().background(SocratesDesign.Selected, RoundedCornerShape(12.dp)).padding(12.dp)) {
-        if (streaming) Text("公式生成中 · 原文", fontSize = 12.sp, color = SocratesDesign.Muted)
-        SelectionContainer {
-            Text(source, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp),
-                fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
-        }
-    }
+private fun PendingMathSource(streaming: Boolean) {
+    if (streaming) Text("公式生成中 ⋯", Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 3.dp),
+        fontSize = 13.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
 }
 
 @Composable

@@ -85,8 +85,8 @@ object SocratesDesign {
     var ComposerBorder = Color(0xFFEFEFEF); private set
     var ComposerBorderFocus = Color(0x260D0D0D); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFEEF5FB); private set
-    var OnUserBubble = Color(0xFF1A1C1F); private set
+    var UserBubble = Color(0xFFF3F3F3); private set
+    var OnUserBubble = Color(0xFF0D0D0D); private set
     var SidebarSurface = Color(0xFFF9F9F9); private set
     var PhoneBackdrop = Color(0xFFF9F9F9); private set
     var PhoneControl = Color(0xFFF3F3F3); private set
@@ -94,7 +94,7 @@ object SocratesDesign {
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
-    val UserBubbleRadius = 22.dp
+    val UserBubbleRadius = 20.dp
     val Touch = 44.dp
     val PageGutter = 16.dp
     val HeaderHeight = 64.dp
@@ -103,9 +103,9 @@ object SocratesDesign {
     val ControlRadius = 10.dp
     val RowRadius = 8.dp
     val PanelRadius = 12.dp
-    val DialogRadius = 24.dp
+    val DialogRadius = 20.dp
     val MenuRadius = 16.dp
-    val ComposerRadius = 22.dp
+    val ComposerRadius = 28.dp
     val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
@@ -117,9 +117,9 @@ object SocratesDesign {
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFAFAFAF)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
-            CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF363637); ComposerBorder = Color(0xFF424243); ComposerBorderFocus = Color(0xFF555556)
+            CardSurface = Color(0xFF202020); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Match frontend-next's dark transcript override rather than reusing the send accent.
-            UserBubble = Color(0xFF183E73); OnUserBubble = Color(0xFFF5F8FF)
+            UserBubble = Color(0xFF303030); OnUserBubble = Color(0xFFFFFFFF)
             SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color(0xFF0B0B0B)
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
@@ -135,7 +135,7 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF5D5D5D)
             Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0xFFEFEFEF); ComposerBorderFocus = Color(0xFFDADADA)
-            UserBubble = Color(0xFFEEF5FB); OnUserBubble = Color(0xFF1A1C1F)
+            UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color(0xFFF9F9F9)
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(

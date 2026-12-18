@@ -46,7 +46,7 @@ private val NativeTypography = Typography(
 private val NativeShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )
 
 @Composable

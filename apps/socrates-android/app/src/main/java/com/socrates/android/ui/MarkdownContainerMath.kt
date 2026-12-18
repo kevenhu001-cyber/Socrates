@@ -76,7 +76,7 @@ internal class MarkdownContainerMath(
         fun shield(value: String) = if (pipeReplacement == null) value else value.replace("|", pipeReplacement)
         if (first === last) {
             if (body.trim().let { it.length >= 2 && it.all { char -> char == '$' } }) return literal(start, end)
-            return "$$\n$continuation${shield(body.trim())}\n$continuation$$"
+            return "$$\n$continuation${shield(MarkdownSource.repairMathBody(body).trim())}\n$continuation$$"
         }
         // Multiline delimiters must occupy their own lines. Do not strip container prefixes
         // from TeX by string heuristics: the production block parser consumes them itself.
@@ -89,7 +89,7 @@ internal class MarkdownContainerMath(
                 it.length >= 2 && it.all { char -> char == '$' }
             }
         }) return literal(start, end)
-        return "$$" + shield(source.substring(openerEnd, closerStart)) + "$$"
+        return "$$" + shield(MarkdownSource.repairMathBody(source.substring(openerEnd, closerStart))) + "$$"
     }
 
     /** Escape Markdown punctuation only in content, never in the real container prefixes.

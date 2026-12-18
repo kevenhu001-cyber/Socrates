@@ -1,11 +1,11 @@
 package com.socrates.android.ui
 
-/** frontend-next mobile assistant prose: 1.0625rem at line-height 1.53.
+/** frontend-next mobile assistant prose: 1rem at line-height 1.5.
  * This policy does not size formulas, tables or app-wide typography.
  */
 internal object NativeReadingTypography {
-    const val bodySizeSp = 17f
-    const val bodyLineHeightRatio = 1.53f
+    const val bodySizeSp = 16f
+    const val bodyLineHeightRatio = 1.5f
     const val bodyLineHeightSp = bodySizeSp * bodyLineHeightRatio
 
     // TextView adds spacing to ascent/descent, NOT to textSize. Subtract the actual font metrics
