@@ -10,9 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +40,7 @@ import com.socrates.android.data.ApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.math.roundToInt
 import java.net.URL
 
 internal typealias IntelligentImageLoader = suspend (String) -> Bitmap?
@@ -350,16 +349,17 @@ internal fun IntelligentImageGalleryNode(node: JSONObject, state: MutableMap<Str
     val label = resolveText(node.opt("label") ?: node.opt("title"), state)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (label.isNotBlank()) IntelligentInlineRichText(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
-        IntelligentGalleryTile(images[0], 0, Modifier.fillMaxWidth()) { selected = 0 }
-        if (images.size > 1) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                images.drop(1).forEachIndexed { offset, image ->
-                    val index = offset + 1
-                    IntelligentGalleryTile(image, index, Modifier.width(112.dp)) { selected = index }
+        val requestedColumns = resolveText(node.opt("columns"), state).toDoubleOrNull()?.let {
+            it.roundToInt()
+        } ?: if (images.size == 1) 1 else 2
+        val columns = requestedColumns.coerceIn(1, 4)
+        images.chunked(columns).forEachIndexed { rowIndex, rowImages ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowImages.forEachIndexed { columnIndex, image ->
+                    val index = rowIndex * columns + columnIndex
+                    IntelligentGalleryTile(image, index, Modifier.weight(1f)) { selected = index }
                 }
+                repeat(columns - rowImages.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -387,39 +387,45 @@ internal fun IntelligentEntityNode(
     var preview by remember { mutableStateOf(false) }
     if (title.isBlank() && subtitle.isBlank() && description.isBlank() && imageUrl == null && (fields == null || fields.length() == 0) && childNodes.isEmpty()) return
 
-    Column(
-        Modifier.fillMaxWidth().border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(16.dp)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (imageUrl != null) {
-            IntelligentImageBox(
-                imageUrl,
-                imageAlt,
-                Modifier.size(72.dp).clickable(role = Role.Button) { preview = true },
-            )
-        }
-        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
-        if (subtitle.isNotBlank()) IntelligentInlineRichText(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
-        if (description.isNotBlank()) NativeMarkdown(description, Modifier.fillMaxWidth())
-        if (fields != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (index in 0 until minOf(fields.length(), 20)) {
-                    val field = fields.optJSONObject(index) ?: continue
-                    val label = resolveText(field.opt("label"), state)
-                    val value = resolveText(field.opt("value"), state)
-                    if (label.isBlank() && value.isBlank()) continue
-                    Row(Modifier.fillMaxWidth()) {
-                        IntelligentInlineRichText(label, Modifier.width(88.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelSmall)
-                        IntelligentInlineRichText(value, Modifier.weight(1f), color = SocratesDesign.Ink, style = MaterialTheme.typography.bodySmall)
+    Column(Modifier.fillMaxWidth().border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(16.dp)).padding(12.dp)) {
+        val body: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
+                if (subtitle.isNotBlank()) IntelligentInlineRichText(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+                if (description.isNotBlank()) NativeMarkdown(description, Modifier.fillMaxWidth())
+                if (fields != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (index in 0 until minOf(fields.length(), 20)) {
+                            val field = fields.optJSONObject(index) ?: continue
+                            val label = resolveText(field.opt("label"), state)
+                            val value = resolveText(field.opt("value"), state)
+                            if (label.isBlank() && value.isBlank()) continue
+                            Row(Modifier.fillMaxWidth()) {
+                                IntelligentInlineRichText(label, Modifier.width(88.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelSmall)
+                                IntelligentInlineRichText(value, Modifier.weight(1f), color = SocratesDesign.Ink, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
+                if (action != null && actionLabel.isNotBlank()) {
+                    SocratesOutlinedButton(onClick = { executeIntelligentUiAction(action, state, onPrompt, context) }) {
+                        IntelligentInlineRichText(actionLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, enableLinks = false)
                     }
                 }
             }
         }
-        childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
-        if (action != null && actionLabel.isNotBlank()) {
-            SocratesOutlinedButton(onClick = { executeIntelligentUiAction(action, state, onPrompt, context) }) {
-                IntelligentInlineRichText(actionLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, enableLinks = false)
+        if (imageUrl != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                IntelligentImageBox(
+                    imageUrl,
+                    imageAlt,
+                    Modifier.size(96.dp).clickable(role = Role.Button) { preview = true },
+                )
+                Column(Modifier.weight(1f)) { body() }
             }
+        } else {
+            body()
         }
     }
     if (preview && imageUrl != null) {

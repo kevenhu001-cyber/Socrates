@@ -878,6 +878,10 @@ $$
         }
         composeRule.onNodeWithText("图示说明").assertIsDisplayed()
         composeRule.onNodeWithText("放射化学").assertIsDisplayed()
+        val firstTile = composeRule.onNodeWithContentDescription("第一张").fetchSemanticsNode().boundsInRoot
+        val secondTile = composeRule.onNodeWithContentDescription("第二张").fetchSemanticsNode().boundsInRoot
+        assertEquals(firstTile.top.toDouble(), secondTile.top.toDouble(), 1.0)
+        assertTrue(secondTile.left > firstTile.left)
         composeRule.onNodeWithText("继续 了解").performClick()
         composeRule.waitForIdle()
         assertEquals("继续介绍居里夫人", prompted)
