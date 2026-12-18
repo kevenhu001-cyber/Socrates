@@ -60,7 +60,7 @@ function escapeTooltip(value: unknown): string {
   });
 }
 
-type AnalysisMark = Record<string, unknown>;
+type AnalysisMark = Record<string, unknown> & { seriesIndex?: number };
 
 /* Compact teaching-label numbers: 4 significant digits without trailing
    noise, language-neutral because the marks are pure mathematics. */
@@ -126,7 +126,7 @@ function computeAnalysisMarks(
   const first = seriesList[0];
 
   if (request.zeros === true)
-    for (const item of seriesList)
+    for (const [seriesIndex, item] of seriesList.entries())
       for (const x of findZeros(item.evaluator, item.domain[0], item.domain[1]))
         marks.push({
           kind: 'point',
@@ -134,10 +134,11 @@ function computeAnalysisMarks(
           y: item.evaluator(x) || 0,
           label: `x≈${analysisNumber(x)}`,
           color: 'highlight',
+          seriesIndex,
         });
 
   if (request.extrema === true)
-    for (const item of seriesList)
+    for (const [seriesIndex, item] of seriesList.entries())
       for (const ex of findExtrema(item.evaluator, item.domain[0], item.domain[1]))
         marks.push({
           kind: 'point',
@@ -145,6 +146,7 @@ function computeAnalysisMarks(
           y: ex.y,
           label: `(${analysisNumber(ex.x)}, ${analysisNumber(ex.y)})`,
           color: 'success',
+          seriesIndex,
         });
 
   if (request.intersections === true)
@@ -162,6 +164,7 @@ function computeAnalysisMarks(
             y: point.y,
             label: `(${analysisNumber(point.x)}, ${analysisNumber(point.y)})`,
             color: 'danger',
+            seriesIndex: i,
           });
       }
 
@@ -205,8 +208,9 @@ function computeAnalysisMarks(
           y2: clipped[3],
           label,
           color: 'secondary',
+          seriesIndex: 0,
         });
-      marks.push({ kind: 'point', x: x0, y: y0, color: 'secondary' });
+      marks.push({ kind: 'point', x: x0, y: y0, color: 'secondary', seriesIndex: 0 });
     }
 
   if (Array.isArray(request.integrals))
@@ -223,7 +227,7 @@ function computeAnalysisMarks(
       const value = integrate(item.evaluator, lo, hi);
       if (value === null) continue;
       const label = typeof record.label === 'string' ? record.label : `∫≈${analysisNumber(value)}`;
-      marks.push({ kind: 'band', x1: lo, x2: hi, label, color: 'primary' });
+      marks.push({ kind: 'band', x1: lo, x2: hi, label, color: 'primary', seriesIndex: 0 });
     }
 
   return marks;
@@ -496,11 +500,7 @@ function functionChartOption(
   if (!normalized.series.length)
     throw new Error('No finite function values were produced for the requested domain.');
   const authored = Array.isArray(spec.payload.annotations) ? spec.payload.annotations : [];
-  const annotations = annotationMarks(
-    [...authored, ...normalized.analysisMarks],
-    colors,
-    fontFamily,
-  );
+  const hasAnyAnnotations = authored.length > 0 || normalized.analysisMarks.length > 0;
   const xPad =
     normalized.xExtent[0] === normalized.xExtent[1]
       ? Math.abs(normalized.xExtent[0]) * 0.05 || 1
@@ -587,9 +587,17 @@ function functionChartOption(
         markLine: { data: [] },
         markArea: { data: [] },
       };
-      if (index === 0 && Object.keys(annotations).length) {
+      const ownAnalysis = normalized.analysisMarks.filter(
+        (mark) => (typeof mark.seriesIndex === 'number' ? mark.seriesIndex : 0) === index,
+      );
+      const annotations = annotationMarks(
+        index === 0 ? [...authored, ...ownAnalysis] : ownAnalysis,
+        colors,
+        fontFamily,
+      );
+      if (Object.keys(annotations).length) {
         Object.assign(series, annotations);
-      } else if (index === bareIndex && !Object.keys(annotations).length) {
+      } else if (index === bareIndex && !hasAnyAnnotations) {
         const domain = item.domain;
         if (domain[0] <= 1 && domain[1] >= 1)
           series.markPoint = {
