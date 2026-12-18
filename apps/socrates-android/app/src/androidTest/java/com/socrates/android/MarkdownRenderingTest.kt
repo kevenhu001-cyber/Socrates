@@ -842,6 +842,20 @@ $$
         }
     }
 
+    @Test fun nonFiniteSliderStateFallsBackWithoutCrashing() {
+        val source = """{"id":"root","type":"panel","title":"滑杆","state":{"gain":"NaN"}}
+{"id":"slider","type":"slider","parent":"root","label":"增益","bind":"gain","min":0,"max":100}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("intelligent-slider").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("0").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun invertedSliderRangeFallsBackToMinimumWithoutCrashing() {
         val source = """{"id":"root","type":"panel","title":"滑杆"}
 {"id":"slider","type":"slider","parent":"root","label":"增益","bind":"gain","min":10,"max":5}""".trimIndent()

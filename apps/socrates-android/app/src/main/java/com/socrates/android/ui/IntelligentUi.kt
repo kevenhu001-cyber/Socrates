@@ -1045,8 +1045,8 @@ private fun resolveText(value: Any?, state: Map<String, Any?>): String {
 
 private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? {
     return when (val resolved = resolveValue(value, state)) {
-        is Number -> resolved.toDouble()
-        is String -> resolved.toDoubleOrNull()
+        is Number -> resolved.toDouble().takeIf { it.isFinite() }
+        is String -> resolved.toDoubleOrNull()?.takeIf { it.isFinite() }
         is Boolean -> if (resolved) 1.0 else 0.0
         else -> null
     }
