@@ -408,11 +408,11 @@ class RendererFigureTest {
         compose.waitForIdle()
         val webView = findWebView(compose.activity.window.decorView)!!
         compose.waitUntil(12_000) {
-            evaluateJavascript(webView, "Boolean(window.echarts && document.querySelector('.visualization-stage div'))")?.contains("true") == true
+            evaluateJavascript(webView, "Boolean(window.echarts && document.querySelector('.visualization-stage'))")?.contains("true") == true
         }
         val summary = evaluateJavascript(webView, """
             (function(){
-              var stage=document.querySelector('.visualization-stage div');
+              var stage=document.querySelector('.visualization-stage');
               var chart=window.echarts.getInstanceByDom(stage);
               if(!chart) return 'no-chart';
               var series=chart.getOption().series.map(function(item){
