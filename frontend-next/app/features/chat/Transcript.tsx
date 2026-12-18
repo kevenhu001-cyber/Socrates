@@ -836,10 +836,14 @@ type TurnActivityProps = Pick<
 >;
 
 function TurnActivity({ data }: Readonly<TurnActivityProps>) {
+  const hasToolEvidence = useAuiState((state) =>
+    state.message.content.some((part) => part.type === 'tool-call'),
+  );
   const summary = data.summary?.trim();
-  /* Internal timing beats stay quiet after the turn settles, but a public
-     turn summary is part of the answer provenance and must remain visible. */
-  if (!summary) return null;
+  /* Internal timing beats stay quiet after the turn settles. A public summary
+     is the only provenance for a no-tool answer, while completed tools and
+     their sources already carry that evidence in the streamlined transcript. */
+  if (!summary || hasToolEvidence) return null;
   return <div className={activityStyles.publicSummary}>{summary}</div>;
 }
 
