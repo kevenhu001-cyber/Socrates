@@ -786,6 +786,27 @@ $$
         }
     }
 
+    @Test fun unboundIntelligentUiTabsSwitchLocally() {
+        val source = """{"id":"root","type":"panel","title":"视图"}
+{"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"第一"},{"id":"two","label":"第二"}]}
+{"id":"oneText","type":"text","parent":"tabs","tab":"one","text":"第一内容"}
+{"id":"twoText","type":"text","parent":"tabs","tab":"two","text":"第二内容"}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("第二").performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("第二内容").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
+    }
+
     private fun isLatexDrawableSpan(span: Any): Boolean {
         val name = span.javaClass.name
         return name.contains("JLatexMathSpan") || name.contains("AsyncDrawableSpan") ||

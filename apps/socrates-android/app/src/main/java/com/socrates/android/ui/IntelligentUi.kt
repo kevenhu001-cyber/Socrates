@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -11,9 +12,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,13 +97,13 @@ internal fun parseIntelligentUiDocument(source: String): JSONObject? {
 internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): Map<String, Any?> {
     val result = linkedMapOf<String, Any?>()
     fun acceptState(value: JSONObject?) {
-        value?.keys()?.forEach { key -> if (!result.containsKey(key)) result[key] = value.opt(key) }
+        value?.keys()?.forEach { key -> if (intelligentUiSafeStateKey(key) && !result.containsKey(key)) result[key] = value.opt(key) }
     }
     acceptState(document.optJSONObject("state"))
     nodes.forEach { node ->
         acceptState(node.optJSONObject("state"))
         val bind = node.optString("bind")
-        if (bind.isNotBlank() && !result.containsKey(bind) && node.has("value")) result[bind] = node.opt("value")
+        if (intelligentUiSafeStateKey(bind) && !result.containsKey(bind) && node.has("value")) result[bind] = node.opt("value")
     }
     return result
 }
@@ -118,6 +122,17 @@ internal fun intelligentUiHasChanges(nodes: List<JSONObject>, state: Map<String,
         val bind = node.optString("bind")
         bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameValue(state[bind], defaults[bind])
     }
+
+private val intelligentUiNumericCell = Regex("^-?\\d[\\d.,]*%?$")
+private val intelligentUiSafeId = Regex("^[A-Za-z0-9._:-]+$")
+private val intelligentUiForbiddenKeys = setOf("__proto__", "prototype", "constructor")
+
+internal fun intelligentUiSafeStateKey(value: String): Boolean =
+    value.isNotEmpty() && value.length <= 80 && intelligentUiSafeId.matches(value) && value !in intelligentUiForbiddenKeys
+
+private fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: String, value: Any?) {
+    if (intelligentUiSafeStateKey(key)) state[key] = value
+}
 
 private fun intelligentUiSameValue(first: Any?, second: Any?): Boolean {
     if (first == second) return true
@@ -339,7 +354,16 @@ private fun IntelligentMetric(node: JSONObject, state: MutableMap<String, Any?>)
         val display = resolveText(node.opt("displayValue"), state).ifBlank {
             resolveText(node.opt("prefix"), state) + resolveText(node.opt("value"), state) + resolveText(node.opt("suffix"), state)
         }
-        Text(display, color = SocratesDesign.Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(display, color = SocratesDesign.Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            val delta = resolveText(node.opt("delta"), state)
+            if (delta.isNotBlank()) {
+                val trend = node.optString("trend").ifBlank { if (delta.startsWith("-")) "down" else "up" }
+                val glyph = if (trend == "down") "↓" else if (trend == "flat") "→" else "↑"
+                val color = if (trend == "down") SocratesDesign.Danger else if (trend == "flat") SocratesDesign.Muted else SocratesDesign.Accent
+                Text("$glyph $delta", color = color, style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 
@@ -388,12 +412,13 @@ private fun IntelligentSocratesSlider(node: JSONObject, state: MutableMap<String
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(resolveText(node.opt("label"), state), Modifier.weight(1f), color = SocratesDesign.Ink)
-            Text(formatScalar(state[bind] ?: current), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
+            val readout = resolveText(node.opt("displayValue"), state).ifBlank { formatScalar(state[bind] ?: current) }
+            Text(readout, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
         }
         SocratesSlider(
             value = current.toFloat().coerceIn(min.toFloat(), max.toFloat()),
             onValueChange = { next ->
-                if (bind.isNotBlank()) state[bind] = next.toDouble().coerceIn(min, max)
+                if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, next.toDouble().coerceIn(min, max))
             },
             range = min.toFloat()..max.toFloat(),
             step = step.toFloat(),
@@ -402,6 +427,7 @@ private fun IntelligentSocratesSlider(node: JSONObject, state: MutableMap<String
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntelligentChoice(node: JSONObject, state: MutableMap<String, Any?>) {
     val bind = node.optString("bind")
@@ -409,12 +435,12 @@ private fun IntelligentChoice(node: JSONObject, state: MutableMap<String, Any?>)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val label = resolveText(node.opt("label"), state)
         if (label.isNotBlank()) Text(label, color = SocratesDesign.Ink)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (index in 0 until options.length()) {
                 val option = options.optJSONObject(index) ?: continue
-                val value = option.opt("value")
-                val selected = state[bind] == value || (state[bind] == null && node.opt("value") == value)
-                SocratesFilterChip(selected = selected, onClick = { if (bind.isNotBlank()) state[bind] = value }, label = {
+                val value = resolveValue(option.opt("value"), state)
+                val selected = intelligentUiSameValue(state[bind], value) || (state[bind] == null && intelligentUiSameValue(node.opt("value"), value))
+                SocratesFilterChip(selected = selected, onClick = { if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, value) }, label = {
                     Text(resolveText(option.opt("label") ?: value, state))
                 })
             }
@@ -427,8 +453,12 @@ private fun IntelligentToggle(node: JSONObject, state: MutableMap<String, Any?>)
     val bind = node.optString("bind")
     val checked = (state[bind] as? Boolean) ?: node.optBoolean("value", false)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(resolveText(node.opt("label"), state), Modifier.weight(1f), color = SocratesDesign.Ink)
-        SocratesSwitch(checked = checked, onCheckedChange = { if (bind.isNotBlank()) state[bind] = it }, modifier = Modifier.testTag("intelligent-toggle"))
+        Column(Modifier.weight(1f)) {
+            Text(resolveText(node.opt("label"), state), color = SocratesDesign.Ink)
+            val description = resolveText(node.opt("description"), state)
+            if (description.isNotBlank()) Text(description, color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
+        }
+        SocratesSwitch(checked = checked, onCheckedChange = { if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, it) }, modifier = Modifier.testTag("intelligent-toggle"))
     }
 }
 
@@ -439,13 +469,13 @@ private fun IntelligentButton(node: JSONObject, state: MutableMap<String, Any?>,
     val label = resolveText(node.opt("label"), state).ifBlank { "继续" }
     SocratesButton(onClick = {
         when (action?.optString("type")) {
-            "set" -> action.optString("key").takeIf(String::isNotBlank)?.let { state[it] = resolveValue(action.opt("value"), state) }
+            "set" -> action.optString("key").takeIf(String::isNotBlank)?.let { setIntelligentUiBoundValue(state, it, resolveValue(action.opt("value"), state)) }
             "increment" -> action.optString("key").takeIf(String::isNotBlank)?.let {
                 val amount = resolveNumber(action.opt("amount"), state) ?: 1.0
-                state[it] = ((state[it] as? Number)?.toDouble() ?: 0.0) + amount
+                setIntelligentUiBoundValue(state, it, ((state[it] as? Number)?.toDouble() ?: 0.0) + amount)
             }
-            "prompt" -> resolveText(action.opt("prompt"), state).takeIf(String::isNotBlank)?.let(onPrompt)
-            "open_url" -> action.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let {
+            "prompt" -> resolveText(action.opt("prompt"), state).trim().takeIf(String::isNotBlank)?.let(onPrompt)
+            "open_url" -> intelligentUiSafeExternalUrl(resolveText(action.opt("url"), state))?.let {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
             }
         }
@@ -458,21 +488,33 @@ private fun IntelligentButton(node: JSONObject, state: MutableMap<String, Any?>,
 private fun IntelligentTable(node: JSONObject, state: MutableMap<String, Any?>) {
     val columns = node.optJSONArray("columns") ?: return
     val rows = node.optJSONArray("rows") ?: JSONArray()
+    val columnCount = columns.length().coerceAtMost(8)
+    val rowCount = rows.length().coerceAtMost(24)
     Column(Modifier.fillMaxWidth().border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(12.dp))) {
         Row(Modifier.fillMaxWidth().background(SocratesDesign.Selected).padding(horizontal = 10.dp, vertical = 8.dp)) {
-            for (index in 0 until columns.length()) {
+            for (index in 0 until columnCount) {
                 val column = columns.opt(index)
-                val label = if (column is JSONObject) column.optString("label").ifBlank { column.optString("key") } else column.toString()
+                val label = if (column is JSONObject) resolveText(column.opt("label") ?: column.opt("key"), state) else resolveText(column, state)
                 Text(label, Modifier.weight(1f), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
             }
         }
-        for (rowIndex in 0 until rows.length()) {
+        if (rowCount == 0) {
+            Text("暂无数据", Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        for (rowIndex in 0 until rowCount) {
             val row = rows.optJSONObject(rowIndex) ?: continue
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
-                for (index in 0 until columns.length()) {
+                for (index in 0 until columnCount) {
                     val column = columns.opt(index)
                     val key = if (column is JSONObject) column.optString("key").ifBlank { column.optString("label") } else column.toString()
-                    Text(resolveText(row.opt(key), state), Modifier.weight(1f), color = SocratesDesign.Ink, style = MaterialTheme.typography.bodySmall)
+                    val value = resolveText(row.opt(key), state)
+                    Text(
+                        value,
+                        Modifier.weight(1f),
+                        color = SocratesDesign.Ink,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = if (index > 0 && intelligentUiNumericCell.matches(value.trim())) TextAlign.End else TextAlign.Start,
+                    )
                 }
             }
         }
@@ -482,13 +524,32 @@ private fun IntelligentTable(node: JSONObject, state: MutableMap<String, Any?>) 
 @Composable
 private fun IntelligentSteps(node: JSONObject, state: MutableMap<String, Any?>) {
     val items = node.optJSONArray("items") ?: node.optJSONArray("steps") ?: return
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
+    val current = resolveNumber(node.opt("current"), state) ?: (state[bind] as? Number)?.toDouble() ?: 0.0
+    val currentIndex = round(current).toInt().coerceAtLeast(0)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (index in 0 until items.length()) {
             val item = items.opt(index)
-            Row {
-                Text("${index + 1}.", color = SocratesDesign.Muted, modifier = Modifier.width(28.dp))
+            val status = (item as? JSONObject)?.optString("status")?.lowercase()?.takeIf(String::isNotBlank)
+                ?: if (index < currentIndex) "completed" else if (index == currentIndex) "current" else "upcoming"
+            val selectable = bind.isNotBlank()
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(SocratesDesign.RowRadius))
+                    .clickable(enabled = selectable, role = Role.Button) { setIntelligentUiBoundValue(state, bind, index.toDouble()) }
+                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    if (status == "completed") "✓" else "${index + 1}.",
+                    color = if (status == "current") SocratesDesign.Accent else SocratesDesign.Muted,
+                    modifier = Modifier.width(28.dp),
+                )
                 when (item) {
-                    is JSONObject -> NativeMarkdown(resolveText(item.opt("content") ?: item.opt("text") ?: item.opt("title"), state), Modifier.weight(1f))
+                    is JSONObject -> Column(Modifier.weight(1f)) {
+                        NativeMarkdown(resolveText(item.opt("title") ?: item.opt("content") ?: item.opt("text"), state), Modifier.fillMaxWidth())
+                        val detail = resolveText(item.opt("description") ?: item.opt("detail"), state)
+                        if (detail.isNotBlank()) Text(detail, color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
+                    }
                     else -> Text(resolveText(item, state), Modifier.weight(1f), color = SocratesDesign.Ink)
                 }
             }
@@ -516,6 +577,7 @@ private fun IntelligentAccordion(node: JSONObject, state: MutableMap<String, Any
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IntelligentTabs(
     node: JSONObject,
@@ -525,15 +587,20 @@ private fun IntelligentTabs(
     onPrompt: (String) -> Unit,
 ) {
     val tabs = node.optJSONArray("tabs") ?: return
-    val bind = node.optString("bind")
+    val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
     val first = tabs.optJSONObject(0)?.optString("id").orEmpty()
-    val selected = state[bind] as? String ?: first
+    var localTab by remember(node.optString("id")) { mutableStateOf("") }
+    val candidate = if (bind.isNotBlank()) state[bind] as? String else localTab
+    val selected = (0 until tabs.length()).mapNotNull { tabs.optJSONObject(it)?.optString("id") }
+        .firstOrNull { it == candidate } ?: first
     Column(Modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (index in 0 until tabs.length()) {
                 val tab = tabs.optJSONObject(index) ?: continue
                 val id = tab.optString("id")
-                SocratesFilterChip(selected = selected == id, onClick = { if (bind.isNotBlank()) state[bind] = id }, label = {
+                SocratesFilterChip(selected = selected == id, onClick = {
+                    if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, id) else localTab = id
+                }, label = {
                     Text(resolveText(tab.opt("label") ?: id, state))
                 })
             }
@@ -678,11 +745,16 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     return value
 }
 
-private fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = when (value) {
+internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = when (value) {
     is JSONObject -> {
-        val copy = JSONObject()
-        value.keys().forEach { key -> copy.put(key, substituteExpressions(value.opt(key), state)) }
-        copy
+        val keys = value.keys().asSequence().toList()
+        if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank()) {
+            resolveValue(value, state)
+        } else {
+            val copy = JSONObject()
+            value.keys().forEach { key -> copy.put(key, substituteExpressions(value.opt(key), state)) }
+            copy
+        }
     }
     is JSONArray -> {
         val copy = JSONArray()
@@ -695,9 +767,18 @@ private fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? =
 
 private fun substituteString(value: String, state: Map<String, Any?>): String {
     if (!value.contains('{')) return value
-    return Regex("\\{([A-Za-z0-9._-]+)}").replace(value) { match ->
+    return Regex("\\{([A-Za-z0-9._:-]+)}").replace(value) { match ->
         state[match.groupValues[1]]?.let(::formatScalar) ?: match.value
     }
+}
+
+private fun intelligentUiSafeExternalUrl(raw: String): String? {
+    if (raw.isBlank()) return null
+    val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase()
+    if (scheme != "https" && scheme != "http") return null
+    if (!uri.userInfo.isNullOrEmpty()) return null
+    return raw
 }
 
 private fun truthy(value: Any?): Boolean = when (value) {

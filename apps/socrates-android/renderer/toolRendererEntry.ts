@@ -433,8 +433,23 @@ async function render(): Promise<void> {
         root.append(fallback);
         return;
       }
-      const card = await mountVisualization(spec, root, { toolCallId: `android-${Date.now()}` });
+      const card = await mountVisualization(spec, root, { toolCallId: 'android-visualization' });
       if (!card) throw new Error('此结果暂时无法渲染。');
+      window.SocratesAndroidUpdatePayload = (encoded: string) => {
+        try {
+          const next = decodePayload(encoded);
+          if (next.kind !== 'visualization' || Boolean(next.dark) !== Boolean(payload.dark)) return false;
+          const nextSpec = asVisualizationSpec(next.spec);
+          const update = (card as unknown as { _visualizationUpdate?: (value: unknown) => boolean })._visualizationUpdate;
+          if (!nextSpec || typeof update !== 'function' || !update(nextSpec)) return false;
+          const output = document.querySelector<HTMLElement>('[data-socrates-output]');
+          if (output) output.dataset.payload = encoded;
+          reportReady();
+          return true;
+        } catch {
+          return false;
+        }
+      };
       return;
     }
     if (payload.kind === 'figure') {

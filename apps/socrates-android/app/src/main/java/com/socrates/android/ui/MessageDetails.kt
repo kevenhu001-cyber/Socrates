@@ -349,7 +349,11 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
         val themed = JSONObject(payload.toString()).put("dark", dark)
         android.util.Base64.encodeToString(themed.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
     }
-    val updateKey = if (payload.optString("kind") == "figure" && payload.optString("language").lowercase() == "svg") "figure/svg/$dark" else null
+    val updateKey = when {
+        payload.optString("kind") == "figure" && payload.optString("language").lowercase() == "svg" -> "figure/svg/$dark"
+        payload.optString("kind") == "visualization" -> "visualization/$dark"
+        else -> null
+    }
     val renderRequest = remember(encoded, updateKey) { RenderRequest(encoded, updateKey) }
     val presentation = remember { mutableStateOf(RendererPresentation()) }
     val renderToken = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
@@ -398,17 +402,22 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                 }
                 val current = view.tag as? RenderRequest
                 if (current?.encoded != renderRequest.encoded) {
-                    renderToken.set(renderRequest.encoded)
-                    if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
-                        presentation.value = presentation.value.copy(error = "")
-                        view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})", null)
-                        view.tag = renderRequest
-                    } else {
+                    fun loadFresh() {
                         presentation.value = RendererPresentation()
                         val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
                             .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
                         view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
                         view.tag = renderRequest
+                    }
+                    renderToken.set(renderRequest.encoded)
+                    if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
+                        presentation.value = presentation.value.copy(error = "")
+                        view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})") { result ->
+                            if (result == "false" && view.tag == renderRequest) loadFresh()
+                        }
+                        view.tag = renderRequest
+                    } else {
+                        loadFresh()
                     }
                 }
             },

@@ -65,6 +65,53 @@ class RendererFigureTest {
         assertTrue("expected compact measured SVG height, initial=$initialHeight final=${webView.height}", webView.height < initialHeight * 9 / 10)
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
+    @Test fun visualizationPayloadUpdatesInPlaceWithoutReloadingTheRenderer() {
+        val value = mutableStateOf(1.0)
+        fun payload(): JSONObject {
+            val series = org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(value.value)))
+            val spec = JSONObject()
+                .put("version", 1)
+                .put("template", "bar")
+                .put("title", "动态图表")
+                .put("payload", JSONObject().put("categories", org.json.JSONArray().put("A")).put("series", series))
+            return JSONObject().put("kind", "visualization").put("spec", spec)
+        }
+        compose.setContent { MaterialTheme { RichResultView(payload(), "bar") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        evaluateJavascript(webView, """
+            window.updateResult = 'pending';
+            window.androidReloadMarker = 'alive';
+            (function(){
+              var card = document.querySelector('.visualization-card');
+              var original = card && card._visualizationUpdate;
+              if (original) card._visualizationUpdate = function(next) {
+                window.updateResult = original.call(card, next);
+                return window.updateResult;
+              };
+            })();
+            'installed'
+        """.trimIndent())
+        compose.runOnIdle { value.value = 3.0 }
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "String(window.updateResult)")?.contains("true") == true
+        }
+        val marker = evaluateJavascript(webView, "String(window.androidReloadMarker)")
+        assertTrue(marker?.contains("alive") == true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    private fun evaluateJavascript(webView: WebView, script: String): String? {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicReference<String?>()
+        compose.runOnUiThread { webView.evaluateJavascript(script) { value -> result.set(value); latch.countDown() } }
+        latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        return result.get()
+    }
+
     @Test fun streamedSvgUpdatesInPlaceAndRemeasures() {
         val source = mutableStateOf("<svg viewBox=\"0 0 100 20\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"100\" height=\"20\" fill=\"#eef\"/>")
         compose.setContent {

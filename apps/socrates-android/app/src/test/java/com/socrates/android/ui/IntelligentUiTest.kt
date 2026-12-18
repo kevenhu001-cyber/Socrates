@@ -69,6 +69,22 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun unsafeStateKeysAreRejectedFromDefaults() {
+        val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
+        val nodes = listOf(
+            JSONObject().put("id", "bad").put("type", "slider").put("bind", "constructor").put("value", 2),
+            JSONObject().put("id", "good").put("type", "slider").put("bind", "level").put("value", 3),
+        )
+
+        val defaults = intelligentUiDefaults(document, nodes)
+
+        assertTrue(!defaults.containsKey("__proto__"))
+        assertTrue(!defaults.containsKey("constructor"))
+        assertEquals(1, defaults["safe"])
+        assertEquals(3, defaults["level"])
+    }
+
+    @Test
     fun resetRestoresDefaultsAndRemovesPatchOnlyState() {
         val defaults = mapOf<String, Any?>("level" to 1.0, "mode" to "standard")
         val state = mutableMapOf<String, Any?>("level" to 2.0, "mode" to "advanced", "extra" to true)
@@ -96,6 +112,20 @@ class IntelligentUiTest {
         state["scale"] = 0.0
 
         assertEquals("难度: 高级", intelligentUiWidgetDetails(nodes, state, defaults))
+    }
+
+    @Test
+    fun visualizationPayloadStateReferencesResolveToScalarsAndPlaceholders() {
+        val payload = JSONObject()
+            .put("threshold", JSONObject().put("state", "level"))
+            .put("expression", "sin(x*{level})")
+            .put("nested", JSONObject().put("value", JSONObject().put("op", "mul").put("args", JSONArray().put(2).put(3))))
+
+        val resolved = substituteExpressions(payload, mapOf<String, Any?>("level" to 4)) as JSONObject
+
+        assertEquals(4, resolved.opt("threshold"))
+        assertEquals("sin(x*4)", resolved.optString("expression"))
+        assertEquals(6.0, (resolved.optJSONObject("nested")!!.opt("value") as Number).toDouble(), 0.0)
     }
 
     @Test
