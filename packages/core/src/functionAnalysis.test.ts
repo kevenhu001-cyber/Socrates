@@ -94,6 +94,9 @@ describe('integrate', () => {
 
   it('returns null for improper integrals across poles', () => {
     assert.equal(integrate(f('1/x'), -1, 1), null);
+    /* The pole is deliberately just off both Simpson grids: reporting the
+       huge aligned sample as finite area is worse than no number. */
+    assert.equal(integrate(f('1/(x-0.1)^2'), 0, 1), null);
   });
 });
 

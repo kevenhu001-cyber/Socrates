@@ -153,11 +153,7 @@ export function findIntersections(f, g, a, b) {
   });
 }
 
-/* Composite Simpson on an even panel count. Any non-finite panel makes the
-   integral improper for teaching purposes, and null is the honest answer. */
-export function integrate(f, from, to) {
-  if (!(from < to)) return null;
-  var n = 2048;
+function simpsonIntegral(f, from, to, n) {
   var h = (to - from) / n;
   var sum = 0;
   for (var i = 0; i <= n; i++) {
@@ -167,6 +163,21 @@ export function integrate(f, from, to) {
     sum += weight * y;
   }
   return (sum * h) / 3;
+}
+
+/* Composite Simpson on an even panel count. Any non-finite panel makes the
+   integral improper for teaching purposes, and a doubling that does not
+   converge is treated the same way: a pole just off the sampling grid must
+   not masquerade as a large finite area. */
+export function integrate(f, from, to) {
+  if (!(from < to)) return null;
+  var coarse = simpsonIntegral(f, from, to, 2048);
+  var fine = simpsonIntegral(f, from, to, 4096);
+  if (coarse === null || fine === null) return null;
+  var error = Math.abs(fine - coarse);
+  var scale = Math.max(1, Math.abs(fine));
+  if (!(error <= 1e-5 * scale)) return null;
+  return fine;
 }
 
 /* One-shot analysis of an expression string, for callers that hold source
