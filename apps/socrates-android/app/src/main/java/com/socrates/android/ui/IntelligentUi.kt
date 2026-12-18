@@ -267,7 +267,15 @@ internal fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: St
 
 private fun intelligentUiSameValue(first: Any?, second: Any?): Boolean {
     if (first == second) return true
-    return first is Number && second is Number && first.toDouble() == second.toDouble()
+    if (first !is Number || second !is Number) return false
+    if (first.toDouble() == second.toDouble()) return true
+    /* Slider gestures are Float-based. A decimal default such as 0.3 comes
+       back as the nearest Float bits, not the exact Double literal; compare
+       at the precision the control can actually emit instead of reporting a
+       phantom edit. */
+    val firstFloat = first.toFloat()
+    val secondFloat = second.toFloat()
+    return java.lang.Float.isFinite(firstFloat) && java.lang.Float.isFinite(secondFloat) && firstFloat == secondFloat
 }
 
 private fun intelligentUiContextText(value: Any?, state: Map<String, Any?>, length: Int = 80): String {

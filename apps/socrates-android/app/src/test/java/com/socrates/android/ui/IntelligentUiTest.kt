@@ -222,6 +222,27 @@ class IntelligentUiTest {
         assertTrue(intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
     }
 
+
+    @Test
+    fun floatRoundedDecimalSliderDefaultsAreNotReportedAsEdits() {
+        val nodes = listOf(
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain")
+                .put("min", 0).put("max", 1).put("step", 0.1).put("value", 0.3),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+        val emittedBySlider = 0.3f.toDouble()
+
+        setIntelligentUiBoundValue(state, "gain", emittedBySlider)
+
+        assertTrue(emittedBySlider != 0.3)
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(!state.touchedKeys.contains("gain"))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
