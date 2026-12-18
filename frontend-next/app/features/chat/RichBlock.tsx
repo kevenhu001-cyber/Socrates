@@ -7,6 +7,7 @@ import { RichText } from './RichText';
 export default function RichBlock({
   text,
   inline = false,
-}: Readonly<{ text: string; inline?: boolean }>) {
-  return <RichText text={text} inline={inline} />;
+  links = false,
+}: Readonly<{ text: string; inline?: boolean; links?: boolean }>) {
+  return <RichText text={text} inline={inline} links={links} />;
 }

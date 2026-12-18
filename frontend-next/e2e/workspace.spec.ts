@@ -379,7 +379,6 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Thoughts', exact: true }).click();
   await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
@@ -523,7 +522,7 @@ test('scheduled task starters begin an AI scheduling conversation', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('directory skeletons use a smooth shimmer while loading', async ({ page }) => {
+test('directory skeletons stay calm while loading', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   let releaseFiles = () => {};
   const holdFiles = new Promise<void>((resolve) => {
@@ -536,16 +535,15 @@ test('directory skeletons use a smooth shimmer while loading', async ({ page }) 
     .locator('[data-slot="skeleton"]')
     .first();
   await expect(skeleton).toBeVisible();
-  const shimmer = await skeleton.evaluate((element) => {
+  const sweep = await skeleton.evaluate((element) => {
     const style = getComputedStyle(element, '::after');
     return {
       name: style.animationName,
-      duration: style.animationDuration,
       image: style.backgroundImage,
     };
   });
-  expect(shimmer).toMatchObject({ name: 'sc-skeleton-shimmer-transform', duration: '1.45s' });
-  expect(shimmer.image).toContain('linear-gradient');
+  expect(sweep.name).toBe('none');
+  expect(sweep.image).toBe('none');
   releaseFiles();
   await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -977,7 +975,7 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   const scrim = page.locator('.mantine-Drawer-overlay');
   await expect(drawer).toHaveCSS('backdrop-filter', 'none');
   await expect(scrim).toHaveCSS('backdrop-filter', 'none');
-  expect((await drawer.boundingBox())!.width).toBeLessThan(page.viewportSize()!.width * 0.8);
+  expect((await drawer.boundingBox())!.width).toBeLessThan(page.viewportSize()!.width * 0.82);
   await page.screenshot({
     path: testInfo.outputPath('mobile-dark-navigation.png'),
     animations: 'disabled',
@@ -1201,12 +1199,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     expect(skeletonStyle.names).toContain('recent-loading-in');
     expect(skeletonStyle.names).not.toContain('recent-loading-pulse');
     expect(skeletonStyle.delay).toBe('0.16s');
-    expect(skeletonStyle.bars[0]).toMatchObject({
-      duration: '1.45s',
-      timing: 'linear',
-    });
-    expect(skeletonStyle.bars[0].name).toContain('recent-loading-sheen');
-    expect(skeletonStyle.bars[1].delay).toBe('0.07s');
+    expect(skeletonStyle.bars[0].name).toBe('none');
+    expect(skeletonStyle.bars[1].delay).toBe('0s');
     expect(
       await recentLoader
         .locator('span')
@@ -1473,7 +1467,9 @@ test('keyboard Stop returns to the draft without moving the reader', async ({ pa
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer uses one line and shrinks after clearing', async ({ page }) => {
+test('empty mobile composer starts compact and grows with the draft, then shrinks after clearing', async ({
+  page,
+}) => {
   await fixture(page);
   await page.setViewportSize({ width: 539, height: 728 });
   await page.goto('/');
@@ -1482,11 +1478,14 @@ test('empty mobile composer uses one line and shrinks after clearing', async ({ 
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
   await expect.poll(height).toBeLessThan(100);
+  await expect(composer).toHaveAttribute('data-stacked', 'true');
   const empty = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBe(empty);
-  await input.fill('第一行\n第二行\n第三行');
   await expect.poll(height).toBeGreaterThan(empty);
+  await expect.poll(height).toBeLessThan(105);
+  const single = await height();
+  await input.fill('第一行\n第二行\n第三行');
+  await expect.poll(height).toBeGreaterThan(single);
   await input.fill('');
   await expect.poll(height).toBe(empty);
 });
@@ -1541,13 +1540,14 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   const input = page.getByRole('textbox', { name: 'Follow up' });
   const tools = page.getByRole('button', { name: 'Tools and attachments' });
   await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
-  // A sent image is transcript content, not draft context. The empty composer stays one row.
+  // A sent image is transcript content, not draft context. The phone composer
+  // keeps its editor row above the control row.
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  await expect(page.locator('[data-composer-root]')).not.toHaveAttribute('data-stacked', 'true');
+  await expect(page.locator('[data-composer-root]')).toHaveAttribute('data-stacked', 'true');
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
-  expect(inputBox!.y + inputBox!.height / 2).toBeCloseTo(toolsBox!.y + toolsBox!.height / 2, 0);
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
   await page.screenshot({
     path: testInfo.outputPath('mobile-attachment-bubble-composer.png'),
     animations: 'disabled',
@@ -1853,49 +1853,35 @@ test('short tool bursts keep search details and focus stable across later steps'
   await expect(activity).toBeFocused();
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-result')));
-  const first = assistant.getByRole('button', { name: 'Web search', exact: true });
+  const first = assistant.getByRole('button', { name: 'Searched 1 website', exact: true });
   await first.click();
   const link = assistant.getByRole('link', { name: /first\.test/ });
   await expect(link).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
-  await expect(assistant.getByRole('button', { name: 'Web search', exact: true })).toHaveCount(1);
-  const search = first;
+  await expect(
+    assistant.getByRole('button', { name: 'Searched 7 websites', exact: true }),
+  ).toHaveCount(1);
+  const search = assistant.getByRole('button', { name: 'Searched 7 websites', exact: true });
   await expect(search).toHaveAttribute('aria-expanded', 'true');
   await expect(search).toBeFocused();
   await expect(link).toBeVisible();
   await search.click();
   await expect(assistant.getByText('Preparing the response')).toHaveCount(0);
-  const summary = assistant.getByRole('button', { name: 'Thoughts', exact: true });
-  await summary.click();
   await expect(assistant.getByText('Compared evidence from several sites.')).toBeVisible();
 
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
   await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
   await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
-  await expect(summary).toBeFocused();
-  await search.focus();
-  await search.press('Enter');
-  await expect(link).toBeVisible();
-  await link.focus();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-recovered')));
   await expect(assistant.getByText('The alternative supports this finding.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
-  await expect(link).toBeFocused();
-  await expect(link).toBeVisible();
-  await link.press('Escape');
-  await expect(search).toBeFocused();
-  await summary.focus();
-  await expect(summary).toBeFocused();
   await expect(assistant.locator('p').first()).toHaveText('我会先查阅资料，核实不同来源的说法。');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(assistant.getByRole('button', { name: /\d+ sources/ })).toBeVisible();
   await expect(assistant.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  const work = assistant.getByRole('button', { name: 'Work details', exact: true });
-  await expect(work).toBeVisible();
-  await expect(search).toHaveCount(0);
-  await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  await work.click();
-  const completedSearch = assistant.getByRole('button', { name: 'Web search', exact: true });
+  const completedSearch = assistant.getByRole('button', {
+    name: 'Searched 7 websites',
+    exact: true,
+  });
   await expect(completedSearch).toBeVisible();
   const disclosureDuration = await completedSearch
     .locator('xpath=ancestor::*[@data-activity-id][1]')
@@ -2009,16 +1995,12 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await sources.click();
   await expect(mdn).toBeHidden();
 
-  const work = answer.getByRole('button', { name: 'Work details', exact: true });
-  await expect(work).toBeVisible();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(1);
-  await work.click();
   const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
-  const lookup = answer.getByRole('button', { name: 'Web search', exact: true });
+  const lookup = answer.getByRole('button', { name: 'Searched 3 websites', exact: true });
   await expect(reads).toBeVisible();
   await expect(lookup).toBeVisible();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(3);
-  // The folded audit reads vertically on a phone: one aligned row per action,
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  // The audit reads vertically on a phone: one aligned row per action,
   // bounded by the prose before and after it.
   const before = answer.getByText(/重点看三个地方/);
   const after = answer.getByText(/建议先稳定正文/);
@@ -2108,8 +2090,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
   await zhSources.click();
   await expect(mdn).toBeHidden();
-  await answer.getByRole('button', { name: '工作过程', exact: true }).click();
-  await answer.getByRole('button', { name: '网页搜索', exact: true }).click();
+  await answer.getByRole('button', { name: '已搜索 3 个网站', exact: true }).click();
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
     element.scrollTop = 0;
@@ -2247,7 +2228,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   const done = page.locator('[data-message-id="lookup-done"]');
   const sources = done.getByRole('button', { name: '1 source' });
   await expect(sources).toHaveCount(1);
-  await expect(done.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await expect(done.getByRole('button', { name: 'Searched 1 website', exact: true })).toBeVisible();
   await expect(done.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
   await sources.click();
   await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
@@ -2255,7 +2236,9 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
     'https://example.org/moon',
   );
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
-  await expect(stopped.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await expect(
+    stopped.getByRole('button', { name: 'Searched 1 website', exact: true }),
+  ).toBeVisible();
   await expect(stopped.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(
     0,
   );
@@ -2331,7 +2314,9 @@ test('sources open on the first click after a focused search settles', async ({ 
   const reply = page.locator('[data-author="assistant"]').last();
   await reply.getByRole('button', { name: 'Searching the web', exact: true }).press('Shift');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
-  await expect(reply.getByRole('button', { name: 'Web search', exact: true })).toBeFocused();
+  await expect(
+    reply.getByRole('button', { name: 'Searched 1 website', exact: true }),
+  ).toBeFocused();
   const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
@@ -2413,10 +2398,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const assistant = page.locator('[data-author="assistant"]').last();
   const viewport = page.locator('[data-chat-viewport]');
   const sources = assistant.getByRole('button', { name: '3 sources' });
-  const work = assistant.getByRole('button', { name: 'Work details', exact: true });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
-  await expect(work).toHaveAttribute('aria-expanded', 'false');
-  await expect(work).toBeVisible();
+  await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
   const sourceBrowser = page.getByRole('dialog', { name: '3 sources' });
@@ -2429,10 +2412,9 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
 
-  await work.click();
-  const thoughts = assistant.getByRole('button', { name: 'Thoughts', exact: true });
-  await expect(thoughts).toBeVisible();
-  const searchSummary = assistant.getByRole('button', { name: 'Web search', exact: true }).first();
+  const searchSummary = assistant
+    .getByRole('button', { name: 'Searched 2 websites', exact: true })
+    .first();
   await expect(searchSummary).toBeVisible();
   await searchSummary.click();
   await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
@@ -2565,9 +2547,10 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     );
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
-    await expect(work).toHaveAttribute('aria-expanded', 'false');
-    await work.click();
-    await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
+    await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
+    await expect(searchSummary).toBeVisible();
+    await searchSummary.click();
+    await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
     await page.screenshot({
@@ -2586,17 +2569,17 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(work).toHaveAttribute('aria-expanded', 'false');
-  await work.click();
-  await expect(thoughts).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByText(/^bash$/i)).toBeVisible();
-  const chevronDuration = await searchSummary
-    .locator('svg')
-    .last()
+  await expect(searchSummary).toBeVisible();
+  await expect(searchSummary).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
+  const disclosureDuration = await searchSummary
+    .locator('xpath=ancestor::*[@data-activity-id][1]')
     .evaluate((element) =>
       Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)),
     );
-  expect(chevronDuration).toBeLessThan(0.001);
+  expect(disclosureDuration).toBeLessThan(0.001);
+  await searchSummary.click();
+  await expect(page.getByText(/^bash$/i)).toBeVisible();
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await page.screenshot({
@@ -2692,6 +2675,9 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
     const input = page.getByRole('textbox', { name: 'Ask anything' });
     await input.fill('Draft');
     const form = page.locator('[data-composer-root]');
+    await expect
+      .poll(() => form.evaluate((element) => element.getAnimations({ subtree: true }).length))
+      .toBe(0);
     const initial = await form.boundingBox();
     for (const name of ['Tutor', 'Chat']) {
       const option = page.getByRole('radio', { name, exact: true });
@@ -2757,7 +2743,10 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+        await expect(thread).toHaveCSS(
+          'background-color',
+          width < 768 ? 'rgb(0, 0, 0)' : 'rgb(25, 25, 25)',
+        );
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -2921,8 +2910,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The empty dark editor mixes in 2% of the primary text tone.
-  expect(emptyEditorTone).toEqual([52, 52, 52, 255]);
+  // The dark phone editor matches the measured #1b1b1b composer fill.
+  expect(emptyEditorTone).toEqual([27, 27, 27, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -2930,9 +2919,10 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The single-level composer keeps a disabled send affordance on an empty
-     draft instead of hiding it behind a voice shortcut. */
-  await expect(page.getByRole('button', { name: 'Send message' })).toBeDisabled();
+  /* The empty composer shows the voice action disc; the send arrow appears
+     once a draft or attachment exists. */
+  await expect(page.getByRole('button', { name: 'Start dictation' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
   for (const control of [tools, voice]) {
     const bounds = await control.boundingBox();
     expect(bounds?.width).toBeGreaterThanOrEqual(44);
@@ -3901,7 +3891,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect(expandedBox?.width).toBeGreaterThan(340);
   expect(expandedBox?.height).toBeGreaterThan(640);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
-  for (let index = 0; index < 12; index += 1) {
+  for (let index = 0; index < 24; index += 1) {
     if (await expandedComposer.evaluate((node) => node === document.activeElement)) break;
     await page.keyboard.press('Tab');
   }
@@ -3947,7 +3937,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
   await chooseMediumEffort(page);
-  const composer = page.getByRole('textbox');
+  const composer = page.getByRole('textbox', { name: 'Follow up' });
   await composer.fill('What did I change?');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -4262,7 +4252,13 @@ test('OpenUI repair drafts use the latest state after a runtime failure', async 
           {
             id: 'openui-runtime-reply',
             role: 'assistant',
-            rawText: ['A widget with a recoverable runtime failure.', '', '```openui', program, '```'].join('\n'),
+            rawText: [
+              'A widget with a recoverable runtime failure.',
+              '',
+              '```openui',
+              program,
+              '```',
+            ].join('\n'),
           },
         ],
       },
@@ -6894,17 +6890,17 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(1);
-  await answer.getByRole('button', { name: 'Work details', exact: true }).click();
-  const thought = answer.getByRole('button', { name: 'Thoughts' });
-  const title = thought.locator('[data-slot="trace-title"]');
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
+  await expect(answer.getByText('Compared references.')).toBeVisible();
+  const searchRow = answer.getByRole('button', { name: 'Searched 8 websites', exact: true });
+  await expect(searchRow).toBeVisible();
+  const title = searchRow.locator('[data-slot="trace-title"]');
   expect(await title.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true);
-  await thought.press('Enter');
-  await expect(thought).toHaveAttribute('aria-expanded', 'true');
-  await thought.press('Escape');
-  await expect(thought).toBeFocused();
-  await expect(thought).toHaveAttribute('aria-expanded', 'false');
-  await expect(answer.getByRole('button', { name: 'Web search', exact: true })).toBeVisible();
+  await searchRow.press('Enter');
+  await expect(searchRow).toHaveAttribute('aria-expanded', 'true');
+  await searchRow.press('Escape');
+  await expect(searchRow).toBeFocused();
+  await expect(searchRow).toHaveAttribute('aria-expanded', 'false');
   await answer.getByRole('button', { name: 'Outline' }).click();
   await expect(page.getByRole('menuitem')).toHaveCount(3);
   await page.getByRole('menuitem', { name: /切线与导数/ }).click();

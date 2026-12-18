@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
 import clsx from 'clsx';
 
-// shadcn/ui Skeleton: a placeholder shaped like the content it replaces.
-// Socrates keeps its global shimmer classes, so the reveal timing, the
-// group fade and the reduced-motion guards stay owned by app/styles.css.
+// shadcn/ui Skeleton: a calm placeholder shaped like the content it replaces.
+// Reveal timing, the group fade and the reduced-motion guards stay owned by
+// app/styles.css. Sweeping shimmer is intentionally not part of the system.
 // https://ui.shadcn.com/docs/components/base/skeleton
 
-/** The shimmer classes, for an element that cannot be a Skeleton itself. */
+/** The skeleton classes, for an element that cannot be a Skeleton itself. */
 export const SKELETON_LINE = 'scSkeletonLine';
 export const SKELETON_GROUP = 'scSkeletonGroup';
 

@@ -27,13 +27,10 @@
   font-display: swap;
   font-weight: 100 900;
   unicode-range:
-    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7,
-    U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
-    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169,
-    U+2190-2193, U+2200, U+2202-2203, U+2207-2209, U+220F, U+2211,
-    U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
-    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469,
-    U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7, U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169, U+2190-2193, U+2200, U+2202-2203,
+    U+2207-2209, U+220F, U+2211, U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
+    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469, U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
 }
 
 @font-face {
@@ -211,7 +208,7 @@
   --sc-slider-thumb: #fff;
   --sc-shadow-slider-thumb: 0 1px 4px rgb(0 0 0 / 24%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
-    /* Fullscreen presenter stage in the slide editor: a fixed media surface that
+  /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
      Consumers: library/studio SlidesEditor presenter chrome only. */
   --sc-presenter-stage: #111;
@@ -395,11 +392,9 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%),
-    0 4px 80px 8px rgb(0 0 0 / 2.4%);
+    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
   --sc-shadow-composer-focus:
-    0 0 0 1px rgb(0 0 0 / 7%), 0 4px 14px rgb(0 0 0 / 6%),
-    0 4px 80px 8px rgb(0 0 0 / 3%);
+    0 0 0 1px rgb(0 0 0 / 7%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -468,15 +463,23 @@
   --sc-dark-inset-surface: #1c1c1c;
   --sc-phone-stage-edge: #292929;
   --sc-phone-input-focus: #3c3c3c;
-  --sc-phone-send: var(--sc-action);
+  /* Measured against the dark phone reference: pure-black conversation
+     canvas, #1b1b1b composer, #131313 segmented track with a #1b1b1b thumb,
+     and the reference blue send disc (#3e66bf keeps white AA). */
+  --sc-phone-send: #3e66bf;
   --sc-phone-mode-muted: #c1c1c1;
-  --sc-phone-chat: var(--sc-canvas);
-  --sc-phone-editor: #212121;
-  --sc-phone-editor-edge: #2e2e2e;
-  --sc-phone-muted: var(--gray-750);
-  --sc-phone-track: #1c1c1c;
-  --sc-phone-selected: #383838;
-  --sc-phone-new: var(--sc-action);
+  --sc-phone-chat: #000000;
+  --sc-phone-editor: #1b1b1b;
+  --sc-phone-editor-edge: transparent;
+  --sc-phone-menu: #212121;
+  --sc-phone-text: #ececec;
+  --sc-phone-muted: #b4b4b4;
+  --sc-phone-dimmed: #b0b0b0;
+  --sc-phone-bubble: #112b3a;
+  --sc-phone-track: #131313;
+  --sc-phone-segment-thumb: #1b1b1b;
+  --sc-phone-selected: #303030;
+  --sc-phone-new: #4270de;
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet sits one step above the pure-black stage behind it; depth comes
      from the raised cards and control wells. */
@@ -484,8 +487,8 @@
   --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
   --sc-phone-card: #212121;
-  --sc-phone-drawer: var(--sc-sidebar);
-  --sc-phone-drawer-base: var(--sc-sidebar);
+  --sc-phone-drawer: #212121;
+  --sc-phone-drawer-base: #212121;
   --sc-phone-drawer-ink: #fff;
   /* The composer fill lifts one step above the card plane, like the
      reference's #303030 field on the black stage. */
@@ -494,12 +497,10 @@
 
 /* The inset ring must remain distinct from the selected neutral fill.
    Keep inverse and primary actions on their original focus color. */
-:root[data-mantine-color-scheme='dark']
-  :where([role='radiogroup'][data-size]) {
+:root[data-mantine-color-scheme='dark'] :where([role='radiogroup'][data-size]) {
   --sc-focus: var(--gray-800);
 }
-:root[data-mantine-color-scheme='dark']
-  :where(nav, [data-workspace-rail]) {
+:root[data-mantine-color-scheme='dark'] :where(nav, [data-workspace-rail]) {
   --sc-focus: color-mix(in srgb, var(--gray-600) 75%, var(--gray-650));
 }
 
@@ -550,12 +551,6 @@
 @keyframes sc-fade-in {
   from {
     opacity: 0;
-  }
-}
-/* A loading sheen crosses its host once per period: pair with `linear`. */
-@keyframes sc-sweep {
-  to {
-    transform: translateX(105%);
   }
 }
 

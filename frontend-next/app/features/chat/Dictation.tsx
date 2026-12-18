@@ -139,7 +139,8 @@ function probeServerStt(recheckUnavailable = false): Promise<ServerStt> {
   serverSttProbe ??= apiResponse('/api/v2/stt', { signal: AbortSignal.timeout?.(5000) })
     .then((response) => {
       if (response.ok) serverSttState = 'available';
-      else if (response.status === 501 || response.status === 404) markServerSttUnavailable('probe');
+      else if (response.status === 501 || response.status === 404)
+        markServerSttUnavailable('probe');
       return serverSttState;
     })
     .catch((): ServerStt => 'unknown')
@@ -495,7 +496,11 @@ async function submitRecording(session: RecorderSession, actions: RecorderAction
     else setComposerText(composer.current, text);
   } else {
     toast({ message: copy.transcribeFailed, tone: 'error' });
-    if (result.error === 'network' || result.error === 'status-429' || result.error === 'status-502') {
+    if (
+      result.error === 'network' ||
+      result.error === 'status-429' ||
+      result.error === 'status-502'
+    ) {
       // Keep a recoverable clip in memory, never its earlier send intent.
       session.clip = clip;
       session.onSend = undefined;
@@ -940,6 +945,7 @@ export function DictationButton({
         uniform
         pill
         className={styles.dictationButton}
+        data-dictation-trigger
         aria-label={label}
         title={label}
         onClick={() => void start()}

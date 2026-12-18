@@ -73,9 +73,9 @@ Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
 [December mobile web captures](../docs/ref/chatgpt-parity-mobile-web-2026-12-06.md) as separate
 baselines. Desktop uses a fluid 248–304px sidebar (288px at 1440) and a 52px collapsed rail, a centered greeting and a compact
 composer that opens a second row for explicit line breaks and active context. The same editor
-docks under the transcript after the first message without remounting during generation. Mobile
-starts as a collapsed 48px single row that expands over the section dock while editing, 5% composer gutters,
-16px transcript gutters, and 44px targets for attachment, dictation and send. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
+docks under the transcript after the first message without remounting during generation. Mobile keeps the editor above a control row (about 85px empty at 390px, growing with
+wrapped lines), with 16px composer gutters, 16px transcript gutters, and 44px targets
+for attachment, dictation and send; the empty action disc offers dictation. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
 not for replaying history or animating each streaming token. Newly streamed prose blocks fade in
 without replaying for appended text; the tail indicator fades away after the reveal. Frosted
 chrome is limited to surfaces overlapping the transcript, with opaque fallbacks. Reduce motion

@@ -1,10 +1,11 @@
 /**
  * Connector discovery tools.
  *
- * The model sees these two small tools instead of every connected connector.
- * `search_connectors` ranks the connected catalog against the request;
- * `get_connector_spec` returns the exact argument schema, a copy-ready
- * example, and activates that one tool for the next hop.
+ * The model sees these two small tools instead of every connected app action.
+ * `search_connectors` ranks the connected catalog against the request, returns
+ * each match with an argument summary, and activates the matches so they are
+ * callable on the next hop. `get_connector_spec` returns one tool's full schema,
+ * example and usage guidance, and (re)activates it.
  */
 
 import { canonicalToolExampleJson, describeToolSchema } from '../tools/toolCorrectionMessage.js';
@@ -20,7 +21,7 @@ export const SEARCH_CONNECTORS_TOOL = {
   function: {
     name: TOOL_NAMES.searchConnectors,
     description:
-      'Search available connected apps and deferred native capabilities (charts, computation, workspace, images, documents, papers). Returns matching tool names and a short description. Use this instead of guessing an unavailable tool. After choosing a result, call get_connector_spec with the exact tool name to read its arguments; that tool becomes callable on the next step.',
+      'Search the connected-app actions available to this user (for example calendar events, mail search, repos, notes). Returns matching exact tool names, a short description and a compact argument summary. Matching tools become callable on the next step. Call get_connector_spec with an exact result name when you need the full schema or a verified example.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -49,7 +50,7 @@ export const GET_CONNECTOR_SPEC_TOOL = {
   function: {
     name: TOOL_NAMES.getConnectorSpec,
     description:
-      'Read the exact argument schema and usage guidance for one available tool returned by search_connectors. Call this before the first call to that tool. The tool becomes callable on the next step.',
+      'Read the exact argument schema, usage guidance and verified example for one connected-app tool returned by search_connectors. Optional when the argument summary already makes the call clear; the tool is callable on the next step.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -74,21 +75,31 @@ function shortDescription(description: string): string {
   return `${text.slice(0, 317)}...`;
 }
 
+/** Compact one-line argument summary for search results, e.g. `query (required), limit`. */
+function argumentSummary(parameters: Record<string, unknown>): string {
+  const properties =
+    parameters?.properties && typeof parameters.properties === 'object'
+      ? Object.keys(parameters.properties as Record<string, unknown>)
+      : [];
+  if (!properties.length) return 'no arguments';
+  const required = new Set(
+    Array.isArray(parameters.required)
+      ? (parameters.required as unknown[]).filter((key): key is string => typeof key === 'string')
+      : [],
+  );
+  const shown = properties
+    .slice(0, 8)
+    .map((key) => (required.has(key) ? `${key} (required)` : key));
+  return shown.join(', ') + (properties.length > 8 ? ', …' : '');
+}
+
 export function formatConnectorSearchResult(
   catalog: ConnectorCatalog,
   query: string,
   matches: ConnectorMatch[],
 ): string {
   const services = catalog.services.length ? catalog.services.join(', ') : 'none';
-  const native = [
-    ...new Set(
-      catalog.entries.filter((entry) => entry.family === 'core').map((entry) => entry.service),
-    ),
-  ];
-  const inventory = [
-    `Connected services: ${services}.`,
-    ...(native.length ? [`Deferred capabilities: ${native.join(', ')}.`] : []),
-  ];
+  const inventory = [`Connected services: ${services}.`];
   if (!matches.length) {
     return [
       `No connector matched "${query}".`,
@@ -96,15 +107,19 @@ export function formatConnectorSearchResult(
       'A broader query with the app name and the action may match, for example "gmail search", "calendar events", "github repos", or "notion pages".',
     ].join('\n');
   }
-  const lines = matches.map(
-    (match, index) =>
+  const lines = matches.flatMap((match, index) => {
+    const entry = catalog.byTool.get(match.tool);
+    const args = entry ? argumentSummary(entry.parameters) : '';
+    return [
       `${index + 1}. ${match.tool} (${match.service}) - ${shortDescription(match.description)}`,
-  );
+      ...(args ? [`   args: ${args}`] : []),
+    ];
+  });
   return [
     `Matching connector tools (${matches.length}):`,
     ...lines,
     '',
-    'Specs for these tools are available via get_connector_spec; the selected tool becomes callable on the next step.',
+    'Matching tools become callable on the next step. Call get_connector_spec with an exact tool name only when you need the full schema or a verified example.',
     ...inventory,
   ].join('\n');
 }

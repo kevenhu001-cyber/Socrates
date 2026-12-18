@@ -77,6 +77,7 @@ import {
   GearIcon,
   HomeIcon,
   MobileMenuIcon,
+  PanelIcon,
   MoreAppsIcon,
   LanguageIcon,
   LearningIcon,
@@ -286,7 +287,7 @@ function WorkspaceNavigationShell({
       opened={drawerOpened}
       onClose={close}
       position="left"
-      size="min(79vw, 352px)"
+      size="min(81vw, 330px)"
       styles={{ content: { backgroundColor: 'var(--sc-phone-drawer-base)' } }}
       keepMounted
       closeOnEscape={false}
@@ -587,7 +588,13 @@ export default function Workspace() {
             aria-expanded={drawerOpened}
             aria-haspopup="dialog"
           >
-            {pluginsPage || tasksPage ? <SidebarIcon size={20} /> : <MobileMenuIcon size={24} />}
+            {homePage || activeThread ? (
+              <PanelIcon size={20} />
+            ) : pluginsPage || tasksPage ? (
+              <SidebarIcon size={20} />
+            ) : (
+              <MobileMenuIcon size={24} />
+            )}
           </IconButton>
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}

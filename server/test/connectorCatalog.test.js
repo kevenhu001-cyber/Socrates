@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  addDeferredCoreTools,
   buildConnectorCatalog,
   createConnectorActivation,
   searchConnectorCatalog,
@@ -10,19 +9,18 @@ import {
 } from '../src/services/integrations/connectorCatalog.js';
 import { formatConnectorSearchResult } from '../src/services/integrations/connectorDiscovery.js';
 
-test('deferred tools are discoverable in Chinese and listed separately from connected apps', () => {
-  const names = ['code_interpreter', 'render_intelligent_ui', 'image_search'];
-  const deferred = addDeferredCoreTools(
-    buildConnectorCatalog({}),
-    names.map((name) => ({ function: { name } })),
-    new Set(names),
-  );
-  for (const [index, query] of ['运行代码', '可视化', '配图'].entries()) {
-    assert.equal(searchConnectorCatalog(deferred, query, 1)[0]?.tool, names[index]);
-  }
-  const result = formatConnectorSearchResult(deferred, 'none', []);
-  assert.match(result, /Connected services: none/);
-  assert.match(result, /Deferred capabilities: .*computation/);
+test('search results carry an argument summary and list connected services', async () => {
+  const catalog = buildConnectorCatalog({
+    connectorConnectionsByProvider: { github: {} },
+    projectConnectorConnectionsByProvider: { googlecalendar: {} },
+  });
+  const matches = searchConnectorCatalog(catalog, 'calendar events', 5);
+  assert.ok(matches.length > 0);
+  const { formatConnectorSearchResult } =
+    await import('../src/services/integrations/connectorDiscovery.js');
+  const text = formatConnectorSearchResult(catalog, 'calendar events', matches);
+  assert.match(text, /args: /);
+  assert.match(text, /Connected services: .*googlecalendar/);
 });
 
 const catalog = buildConnectorCatalog({

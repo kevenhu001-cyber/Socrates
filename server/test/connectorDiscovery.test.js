@@ -32,7 +32,7 @@ function call(name) {
   return { id: 'call-1', type: 'function', function: { name, arguments: '{}' } };
 }
 
-test('search_connectors returns matches without activating them', async () => {
+test('search_connectors returns matches and activates them for the next hop', async () => {
   const { ctx, events } = context();
   const key = 'yes|1-2|project|googlecalendar';
   const before = connectorSearchTallySnapshot()[key] || 0;
@@ -43,7 +43,9 @@ test('search_connectors returns matches without activating them', async () => {
   );
   assert.equal(outcome.result.status, 'completed');
   assert.match(outcome.result.output, /oomol_google_calendar_list_events/);
-  assert.equal(ctx.connectorActivation.active().length, 0);
+  assert.match(outcome.result.output, /args: /);
+  assert.equal(ctx.connectorActivation.has('oomol_google_calendar_list_events'), true);
+  assert.ok(ctx.connectorActivation.active().length > 0);
   assert.equal(events[0].payload.ok, true);
   assert.equal(connectorSearchTallySnapshot()[key], before + 1);
 });

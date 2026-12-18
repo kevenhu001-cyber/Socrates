@@ -6,14 +6,7 @@ import {
   requestBodyVariants,
   nextCompatibilityVariant,
 } from '../src/services/core/llm/protocol.js';
-import {
-  addDeferredCoreTools,
-  splitInitialToolNames,
-} from '../src/services/integrations/connectorCatalog.js';
-import {
-  createStreamToolContext,
-  selectDeferredCoreTools,
-} from '../src/routes/chat/pipeline/toolContext.js';
+import { createStreamToolContext } from '../src/routes/chat/pipeline/toolContext.js';
 
 import { shutdownPubsub } from '../src/lib/pubsub.js';
 
@@ -92,30 +85,31 @@ test('memory retrieval ranks Chinese and English terms, deduplicates, skips gree
   );
 });
 
-test('deferred tools are discoverable only if registered; relevant tools are prewarmed', () => {
-  const body = { messages: [{ role: 'user', content: '你好' }] };
-  assert.ok(selectDeferredCoreTools(body, 'chat').has('code_interpreter'));
-  const intent = { messages: [{ role: 'user', content: '用 Python 计算并绘制图表' }] };
-  assert.ok(!selectDeferredCoreTools(intent, 'chat').has('code_interpreter'));
-  assert.ok(!selectDeferredCoreTools(intent, 'chat').has('render_intelligent_ui'));
-  const catalog = addDeferredCoreTools(
-    { entries: [], byTool: new Map() },
-    [
-      {
-        function: {
-          name: 'code_interpreter',
-          description: 'Run Python',
-          parameters: { type: 'object' },
-        },
-      },
-    ],
-    new Set(['code_interpreter', 'create_site']),
+test('every enabled native core tool is attached on the first hop', async () => {
+  const ctx = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: '你好' }] } },
+    'chat',
   );
-  assert.equal(catalog.byTool.has('code_interpreter'), true);
-  assert.equal(catalog.byTool.has('create_site'), false);
-  assert.deepEqual(splitInitialToolNames(['web_search', 'code_interpreter'], catalog), [
+  for (const name of [
     'web_search',
-  ]);
+    'web_fetch',
+    'read_attachment',
+    'save_memory',
+    'render_intelligent_ui',
+    'get_ui_contract',
+    'patch_intelligent_ui',
+    'cite_sources',
+    'code_interpreter',
+    'image_search',
+    'create_document',
+    'create_site',
+    'schedule_task',
+    'start_deep_research',
+    'arxiv_search',
+  ]) {
+    assert.ok(ctx.initialToolNames.includes(name), name);
+  }
+  assert.equal(ctx.connectorCatalog.byTool.size, 0);
 });
 
 test('the requested reasoning effort reaches the turn tool budget', async () => {
@@ -132,109 +126,32 @@ test('the requested reasoning effort reaches the turn tool budget', async () => 
   assert.equal(defaulted.toolPolicy.maxIterations, 12);
 });
 
-test('simple explanations do not prewarm visualization or workspace tools', () => {
-  const cases = [
-    ['解释一下贝叶斯定理', 'chat'],
-    ['推导这个方程', 'chat'],
-    ['解释这个图表', 'tutor'],
-    ['这个项目为什么慢', 'chat'],
-    ['执行代码是什么意思', 'chat'],
-    ['什么是 HTML', 'chat'],
-    ['文档是什么', 'chat'],
-    ['论文怎么写', 'chat'],
-    ['图片格式有哪些', 'chat'],
-  ];
-  for (const [content, mode] of cases) {
-    const deferred = selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, mode);
-    assert.ok(deferred.has('render_intelligent_ui'), `visual should stay deferred: ${content}`);
-    assert.ok(deferred.has('create_site'), `site should stay deferred: ${content}`);
-    assert.ok(deferred.has('create_document'), `document should stay deferred: ${content}`);
-    assert.ok(deferred.has('arxiv_search'), `arxiv should stay deferred: ${content}`);
-    assert.ok(deferred.has('image_search'), `image search should stay deferred: ${content}`);
-  }
-});
-
-test('a short follow-up inherits the topic without enabling a retired tool', () => {
-  const deferred = selectDeferredCoreTools(
-    {
-      messages: [
-        { role: 'user', content: '执行代码是什么意思' },
-        { role: 'assistant', content: 'Let me explain.' },
-        { role: 'user', content: '继续' },
-      ],
-    },
-    'chat',
-  );
-  assert.ok(deferred.has('code_interpreter'));
-});
-
-test('a short generation follow-up inherits assistant-offered artifact context', () => {
-  const deferred = selectDeferredCoreTools(
-    {
-      messages: [
-        { role: 'user', content: '展示瑞利散射' },
-        {
-          role: 'assistant',
-          content: '如果你需要，我可以直接生成这张图：散射强度曲线、太阳光谱和视锥细胞响应。',
-        },
-        { role: 'user', content: '生成' },
-      ],
-    },
-    'chat',
-  );
-  assert.ok(!deferred.has('render_intelligent_ui'));
-  assert.ok(!deferred.has('get_ui_contract'));
-  assert.ok(!deferred.has('patch_intelligent_ui'));
-});
-
-test('plan and algorithm wording never enables a code-execution tool by itself', () => {
-  const plan = selectDeferredCoreTools(
-    { messages: [{ role: 'user', content: '写一个项目计划' }] },
-    'chat',
-  );
-  assert.ok(plan.has('code_interpreter'));
-  assert.ok(!plan.has('create_document'));
-
-  const algorithm = selectDeferredCoreTools(
-    { messages: [{ role: 'user', content: '实现这个函数' }] },
-    'chat',
-  );
-  assert.ok(algorithm.has('code_interpreter'));
-});
-
-test('structural STEM questions prewarm the visual-first native tools', () => {
-  const cases = [
-    '实际线圈的并联谐振与最大功率传输，求 L、C、R',
-    '什么是并联谐振',
-    '解释 RC 电路中电容电压为什么上升',
-    'Explain how an RLC circuit reaches resonance',
-    'Why is the force diagram of a pendulum asymmetric?',
-  ];
-  for (const content of cases) {
-    const deferred = selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
-    for (const name of ['render_intelligent_ui', 'get_ui_contract', 'patch_intelligent_ui'])
-      assert.ok(!deferred.has(name), `${name} should be prewarmed: ${content}`);
-  }
-});
-
-test('explicit artifact requests prewarm the matching tool', () => {
-  const cases = [
-    ['画一个函数图像', 'render_intelligent_ui'],
-    ['画一个鹈鹕汽车的SVG，渲染出来', 'render_intelligent_ui'],
-    ['渲染 SVG', 'get_ui_contract'],
-    ['做一个交互演示', 'render_intelligent_ui'],
-    ['update a visual with the latest result', 'render_intelligent_ui'],
-    ['写一份实现计划', 'create_document'],
-    ['帮我做一个网站', 'create_site'],
-    ['每天晚上 8 点提醒我复习', 'schedule_task'],
-    ['找几篇关于 RAG 的论文', 'arxiv_search'],
-    ['找几张猫的图片', 'image_search'],
-  ];
-  for (const [content, tool] of cases) {
-    assert.ok(
-      !selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat').has(tool),
-      `${tool} should be prewarmed: ${content}`,
+test('core tools stay attached regardless of prompt intent', async () => {
+  for (const content of [
+    '解释一下贝叶斯定理',
+    '执行代码是什么意思',
+    '写一个项目计划',
+    '帮我做一个网站',
+    '每天晚上 8 点提醒我复习',
+    '找几篇关于 RAG 的论文',
+    '找几张猫的图片',
+    '画一个交互演示',
+  ]) {
+    const ctx = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
     );
+    for (const name of [
+      'render_intelligent_ui',
+      'image_search',
+      'code_interpreter',
+      'create_document',
+      'create_site',
+      'schedule_task',
+      'arxiv_search',
+    ]) {
+      assert.ok(ctx.initialToolNames.includes(name), `${name}: ${content}`);
+    }
   }
 });
 
@@ -248,7 +165,7 @@ test('explicit chart deliverables with supplied inputs prewarm the matching rend
   ]) {
     const result = await context(content);
     assert.ok(result.initialToolNames.includes('render_intelligent_ui'), content);
-    assert.ok(!result.initialToolNames.includes('image_search'), content);
+    assert.ok(result.initialToolNames.includes('image_search'), content);
     assert.equal(result.chartTemplate, kind);
   }
   for (const content of [
@@ -260,96 +177,29 @@ test('explicit chart deliverables with supplied inputs prewarm the matching rend
     'Provide a bar chart of my actual sales. No measurements are supplied.',
   ]) {
     const result = await context(content);
-    assert.ok(!result.initialToolNames.includes('render_intelligent_ui'), content);
-    assert.ok(!result.initialToolNames.includes('image_search'), content);
+    assert.equal(result.chartTemplate, undefined, content);
   }
 });
 
-test('explicit interactive widgets prewarm visual tools without warming definitions', () => {
-  const select = (content) =>
-    selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
-  for (const content of [
-    '做一个可调利率的计算器',
-    '创建一个交互式仪表盘',
-    'Build a small interactive dashboard',
-  ]) {
-    const deferred = select(content);
-    for (const name of ['render_intelligent_ui', 'get_ui_contract', 'patch_intelligent_ui'])
-      assert.ok(!deferred.has(name), name + ' should be available on the first hop: ' + content);
-  }
-  for (const content of ['交互式页面是什么？', 'What is an interactive component?']) {
-    assert.ok(select(content).has('render_intelligent_ui'));
-  }
-});
-
-test('declining chart annotations does not suppress an explicitly requested plot', () => {
-  const select = (content) =>
-    selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat');
-  for (const content of [
-    '不要图例，把 y=x^3-x 画出来。',
-    '给我看 y=cos(x) 的函数曲线，不要显示网格线。',
-    'No chart legend; plot y=x^2 from -2 to 2.',
-    'Graph y=sin(x), but do not draw any axes.',
-  ]) {
-    assert.ok(!select(content).has('render_intelligent_ui'), content);
-    assert.ok(select(content).has('image_search'), content);
-  }
-  for (const content of [
-    '不要画图，讲讲横坐标和斜率。',
-    '不要做柱状图，也不用图例，只用文字总结。',
-    'No legend needed, and no chart either.',
-    'Do not draw a graph. Explain its title and axes in words.',
-  ]) {
-    assert.ok(select(content).has('render_intelligent_ui'), content);
-  }
-});
-
-test('routine questions keep Python deferred while execution-heavy requests prewarm it', () => {
-  for (const content of [
-    '计算 2 + 3',
-    '推导这个方程',
-    '解释代码',
-    '解释如何执行代码',
-    '执行代码是什么意思',
-    'what does executing code mean',
-    '画一个函数图像',
-    'calculate 2 + 3',
-    'explain this code',
-    'Python 执行为什么慢',
-    '什么是数据分析',
-    'what is data analysis',
-    'what is Python',
-    'explain numerical simulation',
-    'what is a CSV file',
-  ]) {
-    assert.ok(
-      selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat').has(
-        'code_interpreter',
-      ),
-      content,
-    );
-  }
-  for (const content of [
-    '用 Python 计算这组数据',
-    '进行数据分析',
-    'perform data analysis',
-    '分析这份 CSV 数据',
-    '执行代码',
-    '请运行这段代码',
-    '帮我执行脚本',
-    '运行数值仿真',
-    '把结果导出为 CSV',
-    'run a numerical simulation',
-    'analyze this dataset',
-    'export this data as CSV',
-  ]) {
-    assert.ok(
-      !selectDeferredCoreTools({ messages: [{ role: 'user', content }] }, 'chat').has(
-        'code_interpreter',
-      ),
-      content,
-    );
-  }
+test('the visual schema is compact by default and full for simulations', async () => {
+  const { CHART_PROVIDER_TOOL, INTELLIGENT_UI_PROVIDER_TOOL } =
+    await import('../src/services/intelligentUi.js');
+  const plain = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: 'What is a derivative?' }] } },
+    'chat',
+  );
+  assert.equal(
+    plain.initialToolDefs.find((def) => def.function?.name === 'render_intelligent_ui'),
+    CHART_PROVIDER_TOOL,
+  );
+  const simulation = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: '模拟一个单摆运动' }] } },
+    'chat',
+  );
+  assert.equal(
+    simulation.initialToolDefs.find((def) => def.function?.name === 'render_intelligent_ui'),
+    INTELLIGENT_UI_PROVIDER_TOOL,
+  );
 });
 
 test('intent is the request, not a filename, an unrelated English word or a schema lookup', async () => {
@@ -403,14 +253,6 @@ test('intent is the request, not a filename, an unrelated English word or a sche
   );
   assert.equal(mixed.chartTemplate, undefined);
   assert.ok(mixed.initialToolNames.includes('render_intelligent_ui'));
-  const visible = (message) =>
-    !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has(
-      'render_intelligent_ui',
-    );
-  assert.ok(visible({ content: '可视化讲讲氢原子理论' }));
-  assert.ok(visible({ content: '理想串联 RLC，可视化展示频率响应' }));
-  assert.ok(!visible({ content: '什么是频率响应？' }));
-  assert.ok(!visible({ content: '如何使用热力图？' }));
   const followUp = await createStreamToolContext(
     {
       body: {
@@ -429,12 +271,6 @@ test('intent is the request, not a filename, an unrelated English word or a sche
   const next = planToolHop(followUp, 0, false);
   assert.ok(next.names.includes('render_intelligent_ui'));
   assert.ok(!next.names.includes('patch_intelligent_ui'));
-  assert.ok(visible({ content: '展示变化趋势', attachments: [{ name: 'data.csv' }] }));
-  assert.ok(!visible({ content: 'What is the current time?' }));
-  assert.ok(!visible({ content: 'What is a bar chart?' }));
-  const pointer = '\n[Attached file: "电路图.csv" (text/csv)]';
-  assert.ok(!visible({ content: '总结这份文档' + pointer }));
-  assert.ok(!visible({ content: '总结这份文档' + pointer, rawText: '总结这份文档' }));
 });
 
 test('first offer distinguishes formulas, observed samples and requests for prose', async () => {
@@ -472,7 +308,6 @@ test('first offer distinguishes formulas, observed samples and requests for pros
   ]) {
     const { names, hint } = await first(content, file);
     assert.ok(names.includes('render_intelligent_ui'), content);
-    assert.ok(!names.includes('image_search'), content);
     assert.ok(hint.includes('"template":"' + template + '"'), content);
   }
   for (const content of [
@@ -491,8 +326,8 @@ test('first offer distinguishes formulas, observed samples and requests for pros
     '总结这份文档',
   ]) {
     const { names, hint } = await first(content, true);
-    assert.ok(!names.includes('render_intelligent_ui'), content);
-    assert.ok(!names.includes('image_search'), content);
+    assert.ok(names.includes('render_intelligent_ui'), content);
+    assert.ok(!hint.includes('"nodes":[{"type":"visualization"'), content);
     assert.ok(!hint.includes('ω = 2πf'), content);
   }
   const unknown = await first('Plot these observations: 7, 4, 8');
@@ -501,22 +336,11 @@ test('first offer distinguishes formulas, observed samples and requests for pros
   const matrix = await first('Visualize this matrix: [[1,2],[3,4]]');
   assert.ok(matrix.names.includes('render_intelligent_ui'));
   assert.ok(!matrix.hint.includes('"template":"line"'));
-  const followUp = selectDeferredCoreTools(
-    {
-      messages: [
-        { role: 'user', content: '画一张折线图' },
-        { role: 'assistant', content: '曲线已生成' },
-        { role: 'user', content: '谢谢' },
-      ],
-    },
-    'chat',
-  );
-  assert.ok(followUp.has('render_intelligent_ui'));
   const response = await first('理想串联 RLC，可视化展示电流频率响应，横轴为 Hz');
   assert.match(response.hint, /"template":"function"/);
   assert.match(response.hint, /ω = 2πf/);
   const phasors = await first('不画图，三相负序时线电压和相电压谁超前？');
-  assert.ok(!phasors.names.includes('render_intelligent_ui'));
+  assert.ok(phasors.names.includes('render_intelligent_ui'));
   assert.match(phasors.hint, /phase order/);
 });
 
@@ -544,19 +368,11 @@ test('a simple slider function uses the compact contract and a live-state exampl
     assert.equal(ctx.chartTemplate, 'function', content);
     const hop = planToolHop(ctx, 0, false);
     assert.ok(hop.names.includes('render_intelligent_ui'), content);
-    for (const absent of [
-      'patch_intelligent_ui',
-      'image_search',
-      'code_interpreter',
-      'get_ui_contract',
-    ]) {
-      assert.ok(!hop.names.includes(absent), `${content} must not offer ${absent}`);
-    }
+    assert.ok(!hop.names.includes('patch_intelligent_ui'), content);
     const render = ctx.initialToolDefs.find(
       (def) => def.function?.name === 'render_intelligent_ui',
     );
     assert.equal(render, CHART_PROVIDER_TOOL, content);
-    assert.ok(ctx.connectorCatalog.byTool.has('get_ui_contract'), content);
     assert.equal(
       ctx.schemaForTool('render_intelligent_ui'),
       INTELLIGENT_UI_TOOL.function.parameters,
@@ -675,6 +491,18 @@ test('simulations and slider questions still route to the full renderer or to pr
       'low',
     );
     const hop = planToolHop(ctx, 0, false);
-    assert.ok(!hop.names.includes('render_intelligent_ui'), content);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      ctx.chartTemplate,
+      ctx.acAnalysis,
+      ctx.sliderFunction,
+    );
+    assert.ok(
+      !system.content.split('\n').some((row) => row.startsWith('{"nodes":')),
+      `${content} must not get a static example`,
+    );
   }
 });

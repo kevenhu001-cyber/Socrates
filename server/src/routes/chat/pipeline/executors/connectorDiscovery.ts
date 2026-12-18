@@ -1,10 +1,10 @@
 /**
  * Connector discovery executors.
  *
- * `search_connectors` ranks the connected catalog; `get_connector_spec`
- * returns one tool's exact schema and activates it for the next hop. The
- * actual connector executors are unchanged and still verify the connection
- * and arguments server-side.
+ * `search_connectors` ranks the connected catalog and activates its matches
+ * for the next hop; `get_connector_spec` returns one tool's exact schema and
+ * activates it too. The actual connector executors are unchanged and still
+ * verify the connection and arguments server-side.
  */
 
 import { searchConnectorCatalog } from '../../../../services/integrations/connectorCatalog.js';
@@ -74,6 +74,7 @@ export const executeSearchConnectors: ToolExecutor = async (args, call, ctx) => 
   const requestedLimit = Number(args.limit);
   const limit = Number.isFinite(requestedLimit) ? requestedLimit : 8;
   const matches = searchConnectorCatalog(ctx.connectorCatalog, query, limit);
+  for (const match of matches) ctx.connectorActivation.activate(match.tool);
   recordConnectorSearch({
     matches: matches.length,
     topFamily: matches[0]?.family || null,

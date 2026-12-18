@@ -287,7 +287,7 @@ export function buildToolErrorFeedback(input: ToolErrorFeedbackInput): ToolError
     );
     if (available.includes('search_connectors') && available.includes('get_connector_spec')) {
       lines.push(
-        'If the capability is missing, use search_connectors, then get_connector_spec with an exact search result. Wait until the tool is offered before calling it.',
+        'If the capability is missing, use search_connectors, then get_connector_spec with an exact search result when you need its schema. Matching search results become callable on the next step; wait until the tool is offered before calling it.',
       );
     }
   } else {

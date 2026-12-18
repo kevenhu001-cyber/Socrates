@@ -287,3 +287,142 @@
 .console [data-slot='code-block-content'] {
   color: var(--sc-dimmed);
 }
+
+/* Rows enter once, gently; state changes only shift ink so a running step
+   settling into its result never flashes or jumps. */
+.entry {
+  transition:
+    color var(--sc-motion-fast) var(--sc-ease-out),
+    opacity var(--sc-motion-fast) var(--sc-ease-out);
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .entry[data-activity-id] {
+    animation: activity-row-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+  .entry [data-slot='trace-icon'] > :is(svg, img) {
+    transition:
+      color var(--sc-motion-fast) var(--sc-ease-out),
+      opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+}
+@keyframes activity-row-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+  }
+}
+
+/* No disclosure chevron on body activity rows; the whole line is the target. */
+.entry [data-slot='trace-collapsible-trigger'] > svg {
+  display: none;
+}
+.entry [data-slot='trace-collapsible-trigger'] {
+  padding-inline-end: var(--sc-sp-1-5);
+}
+/* Summarized thought steps are quiet, iconless lines aligned to prose. */
+.entry[data-thought] [data-slot='trace-line'] {
+  align-items: flex-start;
+  min-block-size: var(--sc-control-small);
+  padding-block: 2px;
+}
+.entry[data-thought] .title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: var(--sc-leading-normal);
+}
+.entry[data-thought] .label {
+  display: inline;
+  overflow-wrap: anywhere;
+}
+/* Source domain chips shown beneath a live web search row. */
+.sourceChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-inline-size: 0;
+  margin-block: 2px var(--sc-sp-2);
+}
+.sourceChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  min-block-size: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-card, var(--sc-soft));
+  color: var(--sc-text);
+  font-size: var(--sc-fs-md);
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.sourceChip > span:first-child {
+  inline-size: 18px;
+  block-size: 18px;
+  border: 0;
+  background: transparent;
+}
+.sourceChip > span:first-child img {
+  inline-size: 14px;
+  block-size: 14px;
+}
+.sourceChip > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sourceChip:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sc-phone-card, var(--sc-soft)) 82%, var(--sc-text));
+}
+.sourceChip:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .sourceChip {
+    min-block-size: var(--sc-control-small);
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .sourceChip {
+    transition: none;
+  }
+}
+
+/* Tool details stay inside the reading column and scroll horizontally. */
+.detailFlow {
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+.detailFlow [data-slot='code-block'] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block: var(--sc-sp-2);
+  overflow: hidden;
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-phone-card, var(--sc-panel));
+}
+.detailFlow [data-slot='code-block-header'] {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: var(--sc-sp-4);
+}
+.detailFlow [data-slot='code-block-content'] {
+  max-inline-size: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: var(--sc-sp-4);
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .entry,
+  .entry [data-slot='trace-icon'] > :is(svg, img) {
+    transition: none;
+  }
+}

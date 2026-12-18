@@ -27,11 +27,13 @@ const plainMarkdownComponents = { table: MarkdownTable };
 export const RichText = memo(function RichText({
   text,
   inline = false,
-}: Readonly<{ text: string; inline?: boolean }>) {
+  links = false,
+}: Readonly<{ text: string; inline?: boolean; links?: boolean }>) {
   return (
     <SharedRichText
       text={text}
       inline={inline}
+      links={links}
       className={styles.markdown}
       skeletonClassName={styles.proseSkeleton}
       components={plainMarkdownComponents}
