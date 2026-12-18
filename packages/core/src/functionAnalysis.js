@@ -111,6 +111,10 @@ export function findZeros(f, a, b) {
     if (grid[i][1] !== null) scale = Math.max(scale, Math.abs(grid[i][1]));
   if (scale === 0) return [];
   var floor = Math.max(1e-9 * scale, 1e-12);
+  /* Endpoint and tangential admission must be much stricter than the
+     pole-rejection floor: exp(-x^2) is only 1e-11 at ±5 but is not zero,
+     while trig endpoint roots typically carry residue below 1e-15. */
+  var zeroFloor = Math.max(512 * Number.EPSILON * scale, 1e-13);
   var zeros = [];
   function push(x) {
     if (Number.isFinite(x) && x >= a && x <= b) zeros.push(x);
@@ -123,7 +127,7 @@ export function findZeros(f, a, b) {
   for (i = 0; i < grid.length; i++) if (grid[i][1] === 0) push(grid[i][0]);
   for (const endpointIndex of [0, grid.length - 1]) {
     const endpoint = grid[endpointIndex];
-    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= floor) push(endpoint[0]);
+    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= zeroFloor) push(endpoint[0]);
   }
 
   for (i = 0; i < grid.length - 1; i++) {
@@ -165,7 +169,7 @@ export function findZeros(f, a, b) {
     }
     var x = (lo + hi) / 2,
       minimum = evaluate(f, x);
-    if (minimum !== null && Math.abs(minimum) <= floor) push(x);
+    if (minimum !== null && Math.abs(minimum) <= zeroFloor) push(x);
   }
 
   zeros.sort(function (left, right) {

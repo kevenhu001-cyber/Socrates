@@ -50,6 +50,9 @@ describe('findZeros', () => {
     assert.equal(periodicEndpoint.length, 2);
     assert.ok(Math.abs(periodicEndpoint[1] - Math.PI) < 1e-8);
     assert.deepEqual(findZeros(f('x^2+1'), -1, 1), []);
+    /* exp(-x^2) is small at ±5 but never zero; endpoint residue admission
+       must mean floating-point noise, not merely a tiny positive tail. */
+    assert.deepEqual(findZeros(f('exp(-x*x)'), -5, 5), []);
   });
 });
 
