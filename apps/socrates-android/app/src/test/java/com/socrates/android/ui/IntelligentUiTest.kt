@@ -567,6 +567,24 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun toolBackedControlDefaultsResolveBeforeSelectionMatching() {
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("output", JSONObject().put("difficulty", "advanced"))
+        val nodes = listOf(
+            JSONObject().put("id", "choice").put("type", "choice").put("bind", "difficulty")
+                .put("value", JSONObject().put("tool", "call-1").put("path", "output.difficulty"))
+                .put("options", JSONArray()
+                    .put(JSONObject().put("value", "standard").put("label", "标准"))
+                    .put(JSONObject().put("value", "advanced").put("label", "高级"))),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject(), nodes, listOf(call))
+
+        assertEquals("advanced", defaults["difficulty"])
+    }
+
+    @Test
     fun declarativeExpressionsResolveBoundedToolReferences() {
         val call = JSONObject()
             .put("id", "call-1")

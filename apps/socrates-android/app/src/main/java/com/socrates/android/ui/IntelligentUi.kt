@@ -108,7 +108,7 @@ internal fun parseIntelligentUiDocument(source: String): JSONObject? {
 
 internal class IntelligentUiDefaults(val implicitKeys: Set<String>) : LinkedHashMap<String, Any?>()
 
-internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): IntelligentUiDefaults {
+internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>, toolRecords: List<JSONObject> = emptyList()): IntelligentUiDefaults {
     val result = linkedMapOf<String, Any?>()
     fun acceptState(value: JSONObject?) {
         value?.keys()?.forEach { key -> if (intelligentUiSafeStateKey(key) && !result.containsKey(key)) result[key] = value.opt(key) }
@@ -134,7 +134,26 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         }
         if (result.containsKey(bind)) implicitKeys += bind
     }
-    return IntelligentUiDefaults(implicitKeys).apply { putAll(result) }
+    val resolved = IntelligentUiDefaults(implicitKeys).apply { putAll(result) }
+    if (resolved.isNotEmpty()) {
+        val context = IntelligentUiRuntimeState(nodes, emptySet(), emptyMap(), toolRecords)
+        var passes = 0
+        var changed: Boolean
+        do {
+            context.clear()
+            context.putAll(resolved)
+            changed = false
+            result.forEach { (key, raw) ->
+                val next = resolveValue(raw, context)
+                if (!intelligentUiSameValue(resolved[key], next)) {
+                    resolved[key] = next
+                    changed = true
+                }
+            }
+            passes += 1
+        } while (changed && passes < 4)
+    }
+    return resolved
 }
 
 internal class IntelligentUiRuntimeState(
@@ -472,7 +491,7 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     }
     if (nodes.isEmpty()) return
-    val defaults = remember(documentKey) { intelligentUiDefaults(document, nodes) }
+    val defaults = remember(documentKey, toolRecords) { intelligentUiDefaults(document, nodes, toolRecords) }
     /* Keep the state object independent of the streaming document key. Web parity:
        patches may add missing defaults, but controls the user already touched are
        not reset merely because the model is still refining the surface. */
