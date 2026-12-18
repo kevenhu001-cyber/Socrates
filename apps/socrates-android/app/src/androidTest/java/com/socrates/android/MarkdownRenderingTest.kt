@@ -1156,6 +1156,22 @@ ${'$'}badges
         }
     }
 
+    @Test fun accordionBlankSpaceAfterTrailingLinkStillTogglesSection() {
+        val source = """{"id":"root","type":"accordion","items":[{"title":"打开 [链接](https://example.test)","content":"链接旁展开内容","defaultOpen":false}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("链接", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("链接", substring = true).performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("链接旁展开内容", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun intelligentProgressShowsReadoutAndUselessButtonsDisappear() {
         val source = """{"id":"root","type":"panel","title":"动作"}
 {"id":"progress","type":"progress","parent":"root","label":"完成度","value":25,"max":200}

@@ -147,6 +147,10 @@ private class IntelligentInlineTextView(context: Context) : TextView(context) {
         val y = event.y - totalPaddingTop + scrollY
         if (y < 0 || y >= textLayout.height) return false
         val line = textLayout.getLineForVertical(y.toInt())
+        /* getOffsetForHorizontal clamps blank space after the final glyph to the
+           text end. Reject it before span lookup, or a trailing link owns the
+           whole remaining width of a row-level control. */
+        if (x < textLayout.getLineLeft(line) || x > textLayout.getLineRight(line)) return false
         val offset = textLayout.getOffsetForHorizontal(line, x).coerceIn(0, content.length)
         return content.getSpans(offset, offset, ClickableSpan::class.java).isNotEmpty()
     }
