@@ -152,8 +152,17 @@ private fun IntelligentInlineRichText(
     ) { createNativeMarkdownMarkwon(context, density, textPx) }
     val normalized = MarkdownSource.normalize(text)
     val renderKey = textPx to normalized
-    var rendered by remember(markwon, renderKey) { mutableStateOf<android.text.Spanned?>(null) }
+    var rendered by remember(markwon, renderKey) {
+        // Plain inline labels are small enough to typeset during composition. Keeping them
+        // synchronous avoids a blank first accessibility/frame pass; only formulas continue
+        // through the background pre-typesetting path below.
+        mutableStateOf(
+            if ("$$" in normalized) null
+            else markwon.render(markwon.parse(normalized)),
+        )
+    }
     LaunchedEffect(markwon, renderKey) {
+        if (rendered != null) return@LaunchedEffect
         // Parse and pre-typeset off the main thread. In particular, a formula in a
         // caption/field is already cached or compiled before the first painted frame,
         // matching the streaming markdown renderer's no-placeholder contract.
