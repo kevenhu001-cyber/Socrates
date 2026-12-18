@@ -67,6 +67,11 @@ describe('findZeros', () => {
     assert.deepEqual(findZeros(f('sqrt(abs(x))+1e-13'), -1, 1), []);
     assert.deepEqual(findZeros(f('heaviside(x)'), 0, 1), []);
     assert.deepEqual(findZeros(f('sign(x)+2'), 0, 1), []);
+    assert.deepEqual(findZeros(f('ceil(x)+2'), 0, 1), []);
+    assert.deepEqual(findZeros(f('floor(x)+2'), 0, 1), []);
+    assert.deepEqual(findZeros(f('round(x)+2'), 0, 1), []);
+    assert.deepEqual(findZeros(f('(x>0)+2'), 0, 1), []);
+    assert.deepEqual(findZeros(f('if(x>0,1,0)+2'), 0, 1), []);
     let nestedMin = 'abs(x)';
     for (let depth = 0; depth < 24; depth++) nestedMin = `min(${nestedMin},abs(x))`;
     assert.deepEqual(findZeros(f(nestedMin), -1, 1), [0]);

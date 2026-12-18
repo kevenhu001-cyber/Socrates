@@ -134,7 +134,12 @@ export function parseFunctionExpression(source) {
         if (operator === '==') return a === b ? 1 : 0;
         return a !== b ? 1 : 0;
       },
-      { type: 'unknown' },
+      {
+        type: 'compare',
+        operator: operator,
+        left: left.socratesAst,
+        right: right.socratesAst,
+      },
     );
   }
   function comparison() {
@@ -160,7 +165,12 @@ export function parseFunctionExpression(source) {
       function (x) {
         return condition(x) ? yes(x) : no(x);
       },
-      { type: 'unknown' },
+      {
+        type: 'conditional',
+        condition: condition.socratesAst,
+        yes: yes.socratesAst,
+        no: no.socratesAst,
+      },
     );
   }
   function term() {

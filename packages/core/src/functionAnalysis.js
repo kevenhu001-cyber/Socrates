@@ -149,6 +149,46 @@ function intervalPower(base, exponent, exponentNode) {
   return power > 0 ? outwardInterval(low, high) : outwardInterval(high, low);
 }
 
+function intervalUnion(left, right) {
+  if (left.empty) return right;
+  if (right.empty) return left;
+  return outwardInterval(Math.min(left.lo, right.lo), Math.max(left.hi, right.hi));
+}
+
+function intervalComparison(left, right, operator) {
+  if (left.empty || right.empty) return EMPTY_INTERVAL;
+  var yes = false,
+    no = false;
+  if (operator === '<') {
+    yes = left.hi < right.lo;
+    no = left.lo >= right.hi;
+  } else if (operator === '<=') {
+    yes = left.hi <= right.lo;
+    no = left.lo > right.hi;
+  } else if (operator === '>') {
+    yes = left.lo > right.hi;
+    no = left.hi <= right.lo;
+  } else if (operator === '>=') {
+    yes = left.lo >= right.hi;
+    no = left.hi < right.lo;
+  } else if (operator === '==') {
+    yes = left.lo === left.hi && right.lo === right.hi && left.lo === right.lo;
+    no = left.hi < right.lo || right.hi < left.lo;
+  } else {
+    yes = left.hi < right.lo || right.hi < left.lo;
+    no = left.lo === left.hi && right.lo === right.hi && left.lo === right.lo;
+  }
+  if (yes) return pointInterval(1);
+  if (no) return pointInterval(0);
+  return outwardInterval(0, 1);
+}
+
+function intervalConditional(condition, yes, no) {
+  if (!condition.empty && condition.lo > 0 && condition.hi > 0) return yes;
+  if (!condition.empty && condition.lo < 0 && condition.hi < 0) return yes;
+  return intervalUnion(yes, no);
+}
+
 function intervalCall(name, args, xInterval) {
   if (
     !args.length ||
@@ -199,6 +239,20 @@ function intervalCall(name, args, xInterval) {
     if (first.lo >= 0) return pointInterval(1);
     return outwardInterval(0, 1);
   }
+  if (name === 'floor' || name === 'ceil' || name === 'round') {
+    if (first.empty) return first;
+    var stepTransform = name === 'floor' ? Math.floor : name === 'ceil' ? Math.ceil : Math.round;
+    var stepLow = stepTransform(first.lo),
+      stepHigh = stepTransform(first.hi);
+    if (!Number.isFinite(stepLow) || !Number.isFinite(stepHigh)) return REAL_INTERVAL;
+    return outwardInterval(stepLow, stepHigh);
+  }
+  if (name === 'if' && args.length === 3)
+    return intervalConditional(
+      first,
+      intervalEvaluate(args[1], xInterval),
+      intervalEvaluate(args[2], xInterval),
+    );
   if (name === 'pow' && args.length === 2)
     return intervalPower(first, intervalEvaluate(args[1], xInterval), args[1]);
   if ((name === 'min' || name === 'max') && args.length >= 2) {
@@ -241,6 +295,18 @@ function intervalEvaluate(node, xInterval) {
     if (node.operator === '^') return intervalPower(left, right, node.right);
     return intervalBinary(left, right, node.operator);
   }
+  if (node.type === 'compare')
+    return intervalComparison(
+      intervalEvaluate(node.left, xInterval),
+      intervalEvaluate(node.right, xInterval),
+      node.operator,
+    );
+  if (node.type === 'conditional')
+    return intervalConditional(
+      intervalEvaluate(node.condition, xInterval),
+      intervalEvaluate(node.yes, xInterval),
+      intervalEvaluate(node.no, xInterval),
+    );
   if (node.type === 'call') return intervalCall(node.name, node.args || [], xInterval);
   return REAL_INTERVAL;
 }
