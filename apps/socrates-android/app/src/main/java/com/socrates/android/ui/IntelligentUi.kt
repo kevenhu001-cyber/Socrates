@@ -732,14 +732,14 @@ private fun IntelligentBadge(node: JSONObject, state: MutableMap<String, Any?>) 
 private fun IntelligentSocratesSlider(node: JSONObject, state: MutableMap<String, Any?>) {
     val bind = node.optString("bind")
     val min = resolveNumber(node.opt("min"), state) ?: 0.0
-    val max = resolveNumber(node.opt("max"), state) ?: 100.0
+    val max = maxOf(min, resolveNumber(node.opt("max"), state) ?: 100.0)
     val step = resolveNumber(node.opt("step"), state) ?: 1.0
     val initial = resolveNumber(node.opt("value"), state) ?: min
-    val current = (state[bind] as? Number)?.toDouble() ?: initial
+    val current = (resolveNumber(state[bind], state) ?: initial).coerceIn(min, max)
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(resolveText(node.opt("label"), state), Modifier.weight(1f), color = SocratesDesign.Ink)
-            val readout = resolveText(node.opt("displayValue"), state).ifBlank { formatScalar(state[bind] ?: current) }
+            val readout = resolveText(node.opt("displayValue"), state).ifBlank { formatScalar(current) }
             Text(readout, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
         }
         SocratesSlider(

@@ -842,6 +842,21 @@ $$
         }
     }
 
+    @Test fun invertedSliderRangeFallsBackToMinimumWithoutCrashing() {
+        val source = """{"id":"root","type":"panel","title":"滑杆"}
+{"id":"slider","type":"slider","parent":"root","label":"增益","bind":"gain","min":10,"max":5}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("intelligent-slider").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("10").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("intelligent-slider").assertIsDisplayed()
+    }
+
     @Test fun checkedToggleStartsOnAndReturningPublishesNoWidgetEdit() {
         val source = """{"id":"root","type":"panel","title":"开关"}
 {"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled","checked":true}""".trimIndent()
