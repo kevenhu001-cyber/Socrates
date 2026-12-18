@@ -4370,6 +4370,10 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     ],
     presets: [{ label: 'Use gain three', values: { gain: 3 } }],
   };
+  const fallbackParabola = {
+    ...parabola,
+    views: parabola.views.filter((view) => view.kind !== 'controls'),
+  };
   const physicsNode = {
     id: 'physics-node',
     type: 'physics',
@@ -4531,6 +4535,10 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   expect(await demoTime.getAttribute('aria-valuenow')).toBe(manuallyPausedTime);
   await pinnedSession.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(pinnedSession).toBeVisible();
+  await pinnedSession.getByRole('slider', { name: 'Time', exact: true }).press('Home');
+  await expect(demoTime).toHaveAttribute('aria-valuenow', '0');
+  await expect(pinnedSession).toBeVisible();
+  await pinnedSession.getByRole('button', { name: 'Play', exact: true }).click();
   await page.screenshot({
     path: testInfo.outputPath('simulation-pip-light.png'),
     animations: 'disabled',
@@ -4594,6 +4602,22 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   const mobilePinBounds = await pinnedSession.boundingBox();
   expect(mobilePinBounds!.width).toBeLessThanOrEqual(370);
   expect(mobilePinBounds!.height).toBeLessThan(500);
+
+  /* A growing multiline draft owns the bottom of a short phone screen; PiP
+     measures the live footer instead of overlapping the text being written. */
+  await page.setViewportSize({ width: 390, height: 600 });
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await followUp.fill(
+    Array.from({ length: 9 }, (_, index) => `Draft line ${index + 1}`).join('\n'),
+  );
+  await expect
+    .poll(async () => {
+      const pin = await pinnedSession.boundingBox();
+      const footer = await page.locator('[data-chat-footer]').boundingBox();
+      return pin && footer ? pin.y + pin.height <= footer.y + 1 : false;
+    })
+    .toBe(true);
+  await followUp.fill('');
   await page.screenshot({
     path: testInfo.outputPath('simulation-pip-phone-dark.png'),
     animations: 'disabled',
@@ -4618,7 +4642,10 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
                 id: 'shared-sim',
                 name: 'render_intelligent_ui',
                 status: 'completed',
-                input: { version: 1, nodes: [physicsNode, demoNode, pendulumNode] },
+                input: {
+                  version: 1,
+                  nodes: [physicsNode, { ...demoNode, program: fallbackParabola }, pendulumNode],
+                },
               },
               {
                 id: 'shared-edit',
@@ -4664,6 +4691,23 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
       .getByText('Measured value', { exact: true })
       .locator('xpath=following-sibling::*[1]'),
   ).toHaveText('2');
+
+  /* Shared transcripts scroll the window rather than the chat viewport. PiP
+     follows that scroll in both directions, including the slow return across
+     the header inset where an intersection notification alone is incomplete. */
+  await sharedDemo.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.evaluate(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+  });
+  await expect(pinnedSession).toBeVisible();
+  await expect(pinnedSession.getByRole('slider', { name: 'Gain', exact: true })).toBeHidden();
+  await page.evaluate(async () => {
+    for (let y = window.scrollY; y > 0; y -= 48) {
+      window.scrollTo({ top: Math.max(0, y - 48), behavior: 'instant' });
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+  await expect(pinnedSession).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath('simulation-share-phone.png'),

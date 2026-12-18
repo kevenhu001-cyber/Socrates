@@ -9,6 +9,7 @@ type PinFrame = {
   left: number;
   width: number;
   height: number;
+  maxHeight: number;
 };
 
 /* PiP is a single shared display layer. If two sessions are live at once the
@@ -42,6 +43,17 @@ function topInset(host: HTMLElement) {
   }
   const topbar = parseFloat(window.getComputedStyle(host).getPropertyValue('--sc-topbar-height'));
   return (Number.isFinite(topbar) ? topbar : 56) + 8;
+}
+
+function heightLimit(host: HTMLElement, top: number) {
+  const viewport = host.closest('[data-chat-viewport]');
+  const footer = viewport?.querySelector<HTMLElement>('[data-chat-footer]');
+  const bottom =
+    footer?.getBoundingClientRect().top ??
+    viewport?.getBoundingClientRect().bottom ??
+    window.innerHeight;
+  const rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  return Math.min(27 * rem, Math.max(0, bottom - top - 8));
 }
 
 /* A live session keeps one React subtree mounted while it changes display
@@ -134,11 +146,13 @@ export function LiveSessionPin({
       const rect = frame.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       if (!claimPinOwner(sessionId)) return;
+      const top = topInset(host);
       setPinFrame({
-        top: topInset(host),
+        top,
         left: rect.left,
         width: rect.width,
         height: rect.height,
+        maxHeight: heightLimit(host, top),
       });
       setPinnedTracked(true);
     };
@@ -155,6 +169,7 @@ export function LiveSessionPin({
     };
     const scrollRoot = host.closest('[data-chat-viewport]');
     scrollRoot?.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
     pinOwnerListeners.set(sessionId, update);
     update();
@@ -162,6 +177,7 @@ export function LiveSessionPin({
       pinOwnerListeners.delete(sessionId);
       observer.disconnect();
       scrollRoot?.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
       if (animationFrame) window.cancelAnimationFrame(animationFrame);
       updateRef.current = () => {};
@@ -175,17 +191,28 @@ export function LiveSessionPin({
       const hostElement = hostRef.current;
       const rect = hostElement?.getBoundingClientRect();
       if (!hostElement || !rect || rect.width <= 0) return;
+      const top = topInset(hostElement);
       setPinFrame((current) =>
         current
-          ? { ...current, top: topInset(hostElement), left: rect.left, width: rect.width }
+          ? {
+              ...current,
+              top,
+              left: rect.left,
+              width: rect.width,
+              maxHeight: heightLimit(hostElement, top),
+            }
           : current,
       );
     };
     updateFrame();
     const host = hostRef.current;
+    const footer = host
+      ?.closest('[data-chat-viewport]')
+      ?.querySelector<HTMLElement>('[data-chat-footer]');
     const resizeObserver =
       host && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateFrame) : null;
     if (host) resizeObserver?.observe(host);
+    if (footer) resizeObserver?.observe(footer);
     window.addEventListener('resize', updateFrame);
     return () => {
       resizeObserver?.disconnect();
@@ -204,7 +231,12 @@ export function LiveSessionPin({
         className={`${styles.liveSessionFrame}${pinned ? ` ${styles.liveSessionPinned}` : ''}`}
         style={
           pinned && pinFrame
-            ? { top: pinFrame.top, left: pinFrame.left, width: pinFrame.width }
+            ? {
+                top: pinFrame.top,
+                left: pinFrame.left,
+                width: pinFrame.width,
+                maxHeight: pinFrame.maxHeight,
+              }
             : undefined
         }
         data-live-session-pinned={pinned || undefined}

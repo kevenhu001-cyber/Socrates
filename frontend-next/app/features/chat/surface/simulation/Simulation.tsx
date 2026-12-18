@@ -77,6 +77,7 @@ function SimulationCard({
   const [values, setValues] = useState<Record<string, number>>({});
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [sessionStarted, setSessionStarted] = useState(false);
   const [playbackRun, setPlaybackRun] = useState(0);
   const [pipPinned, setPipPinned] = useState(false);
   const [error, setError] = useState('');
@@ -157,6 +158,7 @@ function SimulationCard({
         if (reply.id === undefined || matches) {
           setError(reply.detail || fallback());
           setPlaying(false);
+          setSessionStarted(false);
         }
         if (reply.id !== undefined) pump(client, current);
         return;
@@ -178,6 +180,7 @@ function SimulationCard({
           }),
       );
       setPlaying(false);
+      setSessionStarted(false);
       connection.current = null;
       worker.terminate();
     };
@@ -224,8 +227,10 @@ function SimulationCard({
   }, [playing, duration]);
 
   useEffect(() => {
-    if (playing && duration > 0 && time >= duration) setPlaying(false);
-  }, [playing, duration, time]);
+    if (!(duration > 0) || time < duration) return;
+    if (playing) setPlaying(false);
+    if (sessionStarted) setSessionStarted(false);
+  }, [playing, sessionStarted, duration, time]);
 
   const readOnly = useContext(TranscriptReadOnlyContext);
   const comparisonControls = useRef<HTMLDivElement>(null);
@@ -241,13 +246,13 @@ function SimulationCard({
      a parameter edit is still in flight the values on screen are newer. */
   const controlsStale = appliedValues !== values;
   const sessionTitle = title || ready?.title || t({ en: 'Simulation', zh: '模拟' });
-  /* PiP models a live playback session, not the transient playing boolean:
-     pausing keeps the session available, while reset, completion and runtime
-     failure end it. */
+  /* PiP models a live playback session, not the transient playing boolean or
+     clock position: pausing and seeking back to zero keep it available, while
+     reset, completion and runtime failure end it. */
   const liveSessionActive =
-    duration > 0 && !expanded && time < duration && (playing || time > 0) && !error;
+    duration > 0 && !expanded && time < duration && sessionStarted && !error;
   const simulationChanged =
-    playing ||
+    sessionStarted ||
     time !== 0 ||
     parameters.some((parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]));
 
@@ -330,6 +335,7 @@ function SimulationCard({
                 onClick={() => {
                   if (!preset.values) return;
                   setPlaying(false);
+                  setSessionStarted(false);
                   setTime(0);
                   setValues((previous) => ({ ...previous, ...preset.values }));
                 }}
@@ -475,7 +481,10 @@ function SimulationCard({
                         aria-pressed={playing}
                         disabled={!frame || connection.current === null || Boolean(error)}
                         onClick={() => {
-                          if (!playing) setPlaybackRun((run) => run + 1);
+                          if (!playing) {
+                            setPlaybackRun((run) => run + 1);
+                            setSessionStarted(true);
+                          }
                           if (time >= duration) setTime(0);
                           setPlaying(!playing);
                         }}
@@ -493,6 +502,7 @@ function SimulationCard({
                         setValues({ ...defaults.current });
                         setTime(0);
                         setPlaying(false);
+                        setSessionStarted(false);
                       }}
                     >
                       {t({ en: 'Reset', zh: '重置' })}
@@ -525,7 +535,11 @@ function SimulationCard({
                   </>
                 ) : (
                   <>
-                    {!hasControlsView ? parameterBlock() : null}
+                    {!hasControlsView ? (
+                      <div className={styles.simulationViewSlot} hidden={pinned}>
+                        {parameterBlock()}
+                      </div>
+                    ) : null}
                     {viewNodes(frame.views, pinned)}
                     {warnings.length > 0 && (
                       <Text size="xs" c="dimmed" role="note">
