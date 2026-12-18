@@ -63,6 +63,8 @@ describe('findZeros', () => {
     assert.deepEqual(findZeros(f('abs(x-1)^0.1+0.01'), 0, 3), []);
     assert.deepEqual(findZeros(f('x^2+1e-8'), -1, 1), []);
     assert.deepEqual(findZeros(f('sqrt(2-x)+1e-10'), 0, 2), []);
+    assert.deepEqual(findZeros(f('(sin(pi*x))^0.75'), 0, 1), [0, 1]);
+    assert.deepEqual(findZeros(f('sqrt(abs(x))+1e-13'), -1, 1), []);
   });
 });
 
@@ -134,7 +136,9 @@ describe('derivative', () => {
   it('matches analytic slopes', () => {
     assert.ok(Math.abs((derivative(f('x^2'), 1) as number) - 2) < 1e-6);
     assert.ok(Math.abs((derivative(f('sin(x)'), 0) as number) - 1) < 1e-8);
-    assert.ok(Math.abs((derivative(f('sin(1000*x)'), 0.37) as number) - 1000 * Math.cos(370)) < 1e-2);
+    assert.ok(
+      Math.abs((derivative(f('sin(1000*x)'), 0.37) as number) - 1000 * Math.cos(370)) < 1e-2,
+    );
   });
 
   it('does not mistake floating-point cancellation on a line for a corner', () => {

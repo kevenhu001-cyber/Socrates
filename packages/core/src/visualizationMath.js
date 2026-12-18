@@ -62,6 +62,13 @@ export function parseFunctionExpression(source) {
   };
   /* Exact arities where the count is fixed; min/max take two or more. */
   var arity = { if: 3, pow: 2, atan2: 2, mod: 2 };
+  /* Numerical analysis needs expression structure to distinguish cancellation
+     residue from a positive offset. Keep it as non-enumerable metadata so the
+     evaluator contract and ordinary sampling behavior are unchanged. */
+  function attachAst(evaluator, ast) {
+    Object.defineProperty(evaluator, 'socratesAst', { value: ast });
+    return evaluator;
+  }
   function peek() {
     return input[index] || '';
   }
@@ -76,25 +83,33 @@ export function parseFunctionExpression(source) {
     throw new Error(message + ' at character ' + (index + 1));
   }
   function binary(left, right, operator) {
+    var evaluator;
     if (operator === '+')
-      return function (x) {
+      evaluator = function (x) {
         return left(x) + right(x);
       };
-    if (operator === '-')
-      return function (x) {
+    else if (operator === '-')
+      evaluator = function (x) {
         return left(x) - right(x);
       };
-    if (operator === '*')
-      return function (x) {
+    else if (operator === '*')
+      evaluator = function (x) {
         return left(x) * right(x);
       };
-    if (operator === '/')
-      return function (x) {
+    else if (operator === '/')
+      evaluator = function (x) {
         return left(x) / right(x);
       };
-    return function (x) {
-      return Math.pow(left(x), right(x));
-    };
+    else
+      evaluator = function (x) {
+        return Math.pow(left(x), right(x));
+      };
+    return attachAst(evaluator, {
+      type: 'binary',
+      operator: operator,
+      left: left.socratesAst,
+      right: right.socratesAst,
+    });
   }
   function expression() {
     var left = term();
@@ -108,16 +123,19 @@ export function parseFunctionExpression(source) {
   /* Piecewise teaching functions need comparisons (1/0) and the ternary
      branch, layered below additive precedence in the usual order. */
   function compare(left, right, operator) {
-    return function (x) {
-      var a = left(x),
-        b = right(x);
-      if (operator === '<') return a < b ? 1 : 0;
-      if (operator === '>') return a > b ? 1 : 0;
-      if (operator === '<=') return a <= b ? 1 : 0;
-      if (operator === '>=') return a >= b ? 1 : 0;
-      if (operator === '==') return a === b ? 1 : 0;
-      return a !== b ? 1 : 0;
-    };
+    return attachAst(
+      function (x) {
+        var a = left(x),
+          b = right(x);
+        if (operator === '<') return a < b ? 1 : 0;
+        if (operator === '>') return a > b ? 1 : 0;
+        if (operator === '<=') return a <= b ? 1 : 0;
+        if (operator === '>=') return a >= b ? 1 : 0;
+        if (operator === '==') return a === b ? 1 : 0;
+        return a !== b ? 1 : 0;
+      },
+      { type: 'unknown' },
+    );
   }
   function comparison() {
     var left = expression();
@@ -138,9 +156,12 @@ export function parseFunctionExpression(source) {
     var yes = conditional();
     if (!consume(':')) fail('Expected : in conditional');
     var no = conditional();
-    return function (x) {
-      return condition(x) ? yes(x) : no(x);
-    };
+    return attachAst(
+      function (x) {
+        return condition(x) ? yes(x) : no(x);
+      },
+      { type: 'unknown' },
+    );
   }
   function term() {
     var left = unary();
@@ -163,9 +184,12 @@ export function parseFunctionExpression(source) {
     if (consume('+')) return unary();
     if (consume('-')) {
       var value = unary();
-      return function (x) {
-        return -value(x);
-      };
+      return attachAst(
+        function (x) {
+          return -value(x);
+        },
+        { type: 'negate', argument: value.socratesAst },
+      );
     }
     return power();
   }
@@ -179,26 +203,38 @@ export function parseFunctionExpression(source) {
     if (number) {
       index += number[0].length;
       var numeric = Number(number[0]);
-      return function () {
-        return numeric;
-      };
+      return attachAst(
+        function () {
+          return numeric;
+        },
+        { type: 'constant', value: numeric },
+      );
     }
     var identifier = input.slice(index).match(/^[A-Za-z][A-Za-z0-9_]*/);
     if (!identifier) fail('Expected a number, x, constant, or function');
     var name = identifier[0].toLowerCase();
     index += identifier[0].length;
     if (name === 'x')
-      return function (x) {
-        return x;
-      };
+      return attachAst(
+        function (x) {
+          return x;
+        },
+        { type: 'x' },
+      );
     if (name === 'pi')
-      return function () {
-        return Math.PI;
-      };
+      return attachAst(
+        function () {
+          return Math.PI;
+        },
+        { type: 'constant', value: Math.PI },
+      );
     if (name === 'e')
-      return function () {
-        return Math.E;
-      };
+      return attachAst(
+        function () {
+          return Math.E;
+        },
+        { type: 'constant', value: Math.E },
+      );
     if (!functions[name] && !variadic[name]) fail('Unsupported function ' + name);
     if (!consume('(')) fail('Expected ( after ' + name);
     if (variadic[name]) {
@@ -209,20 +245,32 @@ export function parseFunctionExpression(source) {
         fail(name + ' takes exactly ' + arity[name] + ' arguments');
       if ((name === 'min' || name === 'max') && args.length < 2)
         fail(name + ' takes at least 2 arguments');
-      return function (x) {
-        return variadic[name].apply(
-          null,
-          args.map(function (arg) {
-            return arg(x);
+      return attachAst(
+        function (x) {
+          return variadic[name].apply(
+            null,
+            args.map(function (arg) {
+              return arg(x);
+            }),
+          );
+        },
+        {
+          type: 'call',
+          name: name,
+          args: args.map(function (arg) {
+            return arg.socratesAst;
           }),
-        );
-      };
+        },
+      );
     }
     var argument = conditional();
     if (!consume(')')) fail('Expected ) after ' + name);
-    return function (x) {
-      return functions[name](argument(x));
-    };
+    return attachAst(
+      function (x) {
+        return functions[name](argument(x));
+      },
+      { type: 'call', name: name, args: [argument.socratesAst] },
+    );
   }
   var evaluator = conditional();
   if (index !== input.length) fail('Unexpected token ' + peek());

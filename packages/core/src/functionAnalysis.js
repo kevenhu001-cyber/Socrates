@@ -30,26 +30,221 @@ function nextRepresentable(x, direction) {
   return representableView.getFloat64(0, false);
 }
 
-
 /* Estimate how much |f| can move when x changes by one representable step.
    Fractional-power cusps amplify subtraction residue far beyond the strict
-   zero floor, while smooth tails such as exp(-x^2) barely move. Cap the
-   amplification: when evaluation conditioning is so poor that the noise is
-   macroscopic, marking a positive minimum as zero is worse than omitting a
-   highly uncertain root. */
-function localTouchFloor(f, x, minimum, scale, zeroFloor) {
+   zero floor, while smooth tails such as exp(-x^2) barely move. Positive
+   offsets can show the same black-box residue, so admission is gated by the
+   expression-interval certificate below rather than by a noise ceiling. */
+function localTouchFloor(f, x, minimum, zeroFloor) {
   if (minimum === null) return zeroFloor;
-  var before = evaluate(f, nextRepresentable(x, -1)),
-    after = evaluate(f, nextRepresentable(x, 1));
-  /* A one-sided non-finite neighbour is a domain boundary, not cancellation
-     noise: sqrt(2-x) really falls steeply to its endpoint, so a positive
-     endpoint offset must not be absorbed into the zero tolerance. */
-  if (before === null || after === null) return zeroFloor;
+  /* One side may be outside the mathematical domain at an endpoint. Use any
+     finite side for conditioning; positive offsets are still rejected by the
+     interval certificate rather than by suppressing residue admission. Very
+     flat fractional powers can map several distinct adjacent x values to the
+     same y, so inspect the same eight-step representable neighbourhood used
+     to select the minimum instead of only the immediate neighbours. */
   var noise = 0;
-  if (before !== null) noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
-  if (after !== null) noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
-  var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
-  return Math.max(zeroFloor, noiseFloor);
+  for (var direction = -1; direction <= 1; direction += 2) {
+    var neighbour = x;
+    for (var step = 0; step < 8; step++) {
+      neighbour = nextRepresentable(neighbour, direction);
+      var value = evaluate(f, neighbour);
+      if (value !== null) noise = Math.max(noise, Math.abs(Math.abs(value) - Math.abs(minimum)));
+    }
+  }
+  return Math.max(zeroFloor, noise * 4);
+}
+
+/* Conservative interval evaluation over the parsed expression tree. It is
+   only a negative certificate: unsupported or widened operations return the
+   whole real line and fall back to numerical evidence, but an arithmetic
+   interval that stays strictly positive proves that no amount of floating-
+   point residue is a root. That separates sqrt(abs(x))+1e-13 from a true
+   touching cusp without hard-coding either expression shape. */
+var REAL_INTERVAL = { lo: -Infinity, hi: Infinity, empty: false };
+var EMPTY_INTERVAL = { lo: Infinity, hi: -Infinity, empty: true };
+
+function outwardValue(value, direction) {
+  for (var step = 0; step < 4; step++) value = nextRepresentable(value, direction);
+  return value;
+}
+
+function outwardInterval(lo, hi) {
+  if (Number.isNaN(lo) || Number.isNaN(hi)) return REAL_INTERVAL;
+  return {
+    lo: Number.isFinite(lo) ? outwardValue(lo, -1) : lo,
+    hi: Number.isFinite(hi) ? outwardValue(hi, 1) : hi,
+    empty: false,
+  };
+}
+
+function pointInterval(value) {
+  return outwardInterval(value, value);
+}
+
+function intervalIntersection(value, lo, hi) {
+  if (value.empty) return EMPTY_INTERVAL;
+  var low = Math.max(value.lo, lo),
+    high = Math.min(value.hi, hi);
+  if (low > high) return EMPTY_INTERVAL;
+  return { lo: low, hi: high, empty: false };
+}
+
+function intervalBinary(left, right, operator) {
+  if (left.empty || right.empty) return EMPTY_INTERVAL;
+  if (operator === '+') return outwardInterval(left.lo + right.lo, left.hi + right.hi);
+  if (operator === '-') return outwardInterval(left.lo - right.hi, left.hi - right.lo);
+  if (operator === '*') {
+    var products = [left.lo * right.lo, left.lo * right.hi, left.hi * right.lo, left.hi * right.hi];
+    if (products.some(Number.isNaN)) return REAL_INTERVAL;
+    return outwardInterval(Math.min.apply(null, products), Math.max.apply(null, products));
+  }
+  if (operator === '/') {
+    if (right.lo <= 0 && right.hi >= 0) return REAL_INTERVAL;
+    var quotients = [
+      left.lo / right.lo,
+      left.lo / right.hi,
+      left.hi / right.lo,
+      left.hi / right.hi,
+    ];
+    if (quotients.some(Number.isNaN)) return REAL_INTERVAL;
+    return outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients));
+  }
+  return intervalPower(left, right, null);
+}
+
+function intervalPower(base, exponent, exponentNode) {
+  if (base.empty || exponent.empty) return EMPTY_INTERVAL;
+  var power = null;
+  if (exponentNode && exponentNode.type === 'constant') power = exponentNode.value;
+  else if (exponent.lo === exponent.hi) power = exponent.lo;
+  if (power === null || !Number.isFinite(power)) return REAL_INTERVAL;
+  if (power === 0) return pointInterval(1);
+  if (Number.isInteger(power)) {
+    if (power < 0) {
+      if (base.lo <= 0 && base.hi >= 0) return REAL_INTERVAL;
+      var positive = intervalPower(base, { lo: -power, hi: -power, empty: false });
+      if (positive.empty) return positive;
+      var quotients = [1 / positive.lo, 1 / positive.hi];
+      if (quotients.some(Number.isNaN)) return REAL_INTERVAL;
+      return outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients));
+    }
+    if (power % 2) return outwardInterval(Math.pow(base.lo, power), Math.pow(base.hi, power));
+    var lowMagnitude =
+      base.lo <= 0 && base.hi >= 0 ? 0 : Math.min(Math.abs(base.lo), Math.abs(base.hi));
+    var highMagnitude = Math.max(Math.abs(base.lo), Math.abs(base.hi));
+    return outwardInterval(Math.pow(lowMagnitude, power), Math.pow(highMagnitude, power));
+  }
+  /* Non-integral powers are finite only on the non-negative subdomain. The
+     negative part is absent rather than evidence either way. */
+  var domain = intervalIntersection(base, 0, Infinity);
+  if (domain.empty) return EMPTY_INTERVAL;
+  if (power < 0 && domain.lo === 0) return REAL_INTERVAL;
+  var low = Math.pow(domain.lo, power),
+    high = Math.pow(domain.hi, power);
+  if (Number.isNaN(low) || Number.isNaN(high)) return REAL_INTERVAL;
+  return power > 0 ? outwardInterval(low, high) : outwardInterval(high, low);
+}
+
+function intervalCall(name, args, xInterval) {
+  if (
+    !args.length ||
+    args.some(function (arg) {
+      return !arg;
+    })
+  )
+    return REAL_INTERVAL;
+  var first = intervalEvaluate(args[0], xInterval);
+  if (name === 'abs') {
+    if (first.empty) return first;
+    if (first.hi < 0) return outwardInterval(Math.abs(first.hi), Math.abs(first.lo));
+    if (first.lo > 0) return outwardInterval(Math.abs(first.lo), Math.abs(first.hi));
+    return outwardInterval(0, Math.max(Math.abs(first.lo), Math.abs(first.hi)));
+  }
+  if (name === 'sqrt') {
+    var sqrtDomain = intervalIntersection(first, 0, Infinity);
+    if (sqrtDomain.empty) return sqrtDomain;
+    return outwardInterval(Math.sqrt(sqrtDomain.lo), Math.sqrt(sqrtDomain.hi));
+  }
+  if (name === 'exp') {
+    if (first.empty) return first;
+    return outwardInterval(Math.exp(first.lo), Math.exp(first.hi));
+  }
+  if (name === 'ln' || name === 'log' || name === 'log2') {
+    var logDomain = intervalIntersection(first, 0, Infinity);
+    if (logDomain.empty) return logDomain;
+    if (logDomain.lo === 0) return REAL_INTERVAL;
+    var transform = name === 'ln' ? Math.log : name === 'log2' ? Math.log2 : Math.log10;
+    var low = transform(logDomain.lo),
+      high = transform(logDomain.hi);
+    if (!Number.isFinite(low) || !Number.isFinite(high)) return REAL_INTERVAL;
+    return outwardInterval(low, high);
+  }
+  if (name === 'sin' || name === 'cos') {
+    if (first.empty) return first;
+    return outwardInterval(-1, 1);
+  }
+  if (name === 'pow' && args.length === 2)
+    return intervalPower(first, intervalEvaluate(args[1], xInterval), args[1]);
+  if ((name === 'min' || name === 'max') && args.length >= 2) {
+    var values = args.map(function (arg) {
+      return intervalEvaluate(arg, xInterval);
+    });
+    if (
+      values.some(function (value) {
+        return value.empty;
+      })
+    )
+      return EMPTY_INTERVAL;
+    var lows = values.map(function (value) {
+        return value.lo;
+      }),
+      highs = values.map(function (value) {
+        return value.hi;
+      });
+    return name === 'min'
+      ? outwardInterval(Math.min.apply(null, lows), Math.min.apply(null, highs))
+      : outwardInterval(Math.max.apply(null, lows), Math.max.apply(null, highs));
+  }
+  return REAL_INTERVAL;
+}
+
+function intervalEvaluate(node, xInterval) {
+  if (!node) return REAL_INTERVAL;
+  if (node.type === 'constant') return pointInterval(node.value);
+  if (node.type === 'x') return outwardInterval(xInterval.lo, xInterval.hi);
+  if (node.type === 'negate') {
+    var argument = intervalEvaluate(node.argument, xInterval);
+    if (argument.empty) return argument;
+    return outwardInterval(-argument.hi, -argument.lo);
+  }
+  if (node.type === 'binary') {
+    var left = intervalEvaluate(node.left, xInterval),
+      right = intervalEvaluate(node.right, xInterval);
+    if (node.operator === '^') return intervalPower(left, right, node.right);
+    return intervalBinary(left, right, node.operator);
+  }
+  if (node.type === 'call') return intervalCall(node.name, node.args || [], xInterval);
+  return REAL_INTERVAL;
+}
+
+function intervalMayIncludeZero(f, lo, hi) {
+  if (!f || !f.socratesAst) return true;
+  try {
+    var low = Math.min(lo, hi),
+      high = Math.max(lo, hi);
+    var value = intervalEvaluate(f.socratesAst, { lo: low, hi: high });
+    if (value.empty) return false;
+    return value.lo <= 0 && value.hi >= 0;
+  } catch (_) {
+    return true;
+  }
+}
+
+function endpointMayIncludeZero(f, x, direction) {
+  var edge = x;
+  for (var step = 0; step < 4; step++) edge = nextRepresentable(edge, direction);
+  return intervalMayIncludeZero(f, Math.min(x, edge), Math.max(x, edge));
 }
 
 /* Central difference with a relative step. Extrema use this even across a
@@ -165,8 +360,14 @@ export function findZeros(f, a, b) {
   for (i = 0; i < grid.length; i++) if (grid[i][1] === 0) push(grid[i][0]);
   for (const endpointIndex of [0, grid.length - 1]) {
     const endpoint = grid[endpointIndex];
-    const endpointFloor = localTouchFloor(f, endpoint[0], endpoint[1], scale, zeroFloor);
-    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= endpointFloor) push(endpoint[0]);
+    const endpointFloor = localTouchFloor(f, endpoint[0], endpoint[1], zeroFloor);
+    const inward = endpointIndex === 0 ? 1 : -1;
+    if (
+      endpoint[1] !== null &&
+      Math.abs(endpoint[1]) <= endpointFloor &&
+      endpointMayIncludeZero(f, endpoint[0], inward)
+    )
+      push(endpoint[0]);
   }
 
   for (i = 0; i < grid.length - 1; i++) {
@@ -236,12 +437,12 @@ export function findZeros(f, a, b) {
         minimum = rightValue;
       }
     }
-    /* Tangential admission uses the same local noise estimate as endpoints:
-       abs(x*x-2)^0.75 genuinely touches zero but carries cancellation
-       residue, while abs(x-1)^0.1+0.01 is a positive cusp and must not be
-       invented as a root. */
-    var touchFloor = localTouchFloor(f, x, minimum, scale, zeroFloor);
-    if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
+    /* Tangential admission pairs local cancellation noise with the interval
+       certificate: irrational cusp roots can carry large residue, while a
+       positive offset with the same black-box residue is rejected. */
+    var touchFloor = localTouchFloor(f, x, minimum, zeroFloor);
+    if (minimum !== null && Math.abs(minimum) <= touchFloor && intervalMayIncludeZero(f, lo, hi))
+      push(x);
   }
 
   zeros.sort(function (left, right) {
