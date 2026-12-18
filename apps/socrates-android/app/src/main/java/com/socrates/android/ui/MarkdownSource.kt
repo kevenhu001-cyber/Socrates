@@ -69,7 +69,7 @@ internal object MarkdownSource {
             val start = cuts[index]
             val end = cuts[index + 1]
             while (codeIndex < analysis.code.size && analysis.code[codeIndex].end <= start) codeIndex++
-            if (analysis.code.getOrNull(codeIndex)?.let { start >= it.start && start < it.end } == true) {
+            if (!forceInlineMath && analysis.code.getOrNull(codeIndex)?.let { start >= it.start && start < it.end } == true) {
                 out.append(source, start, end)
                 continue
             }

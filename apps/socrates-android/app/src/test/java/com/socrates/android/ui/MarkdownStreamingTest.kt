@@ -103,6 +103,10 @@ class MarkdownStreamingTest {
         assertEquals(s("§§x^2 + y§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2 +\n\n    y\n§§ explained")))
     }
 
+    @Test fun leadingIndentedCodeDoesNotHideFollowingInlineMath() {
+        assertEquals(s("    §x§\n\nafter §§y§§"), MarkdownSource.normalizeInline(s("    §x§\n\nafter §y§")))
+    }
+
     @Test fun inlineNormalizationLeavesFencedCodeOpaque() {
         val source = s("before\n~~~\n§x§\n~~~\nafter")
         assertEquals(source, MarkdownSource.normalizeInline(source))
