@@ -26,8 +26,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+internal fun newClientMessageId(): String = "msg-${UUID.randomUUID()}"
+
 data class ChatMessage(
-    val id: String = UUID.randomUUID().toString(), val role: String, val content: String,
+    val id: String = newClientMessageId(), val role: String, val content: String,
     val reasoning: String = "", val createdAt: String? = null,
     val imageDataUrl: String? = null, val attachmentName: String? = null,
     val wire: JSONObject? = null,
@@ -37,6 +39,8 @@ data class ChatSession(
     val mode: String = "chat", val phase: String = "chat", val kind: String = "chat",
     val messages: List<ChatMessage> = emptyList(), val createdAt: String? = null, val updatedAt: String? = null,
     val wire: JSONObject? = null,
+    /** Local draft shells are bound to a project/assistant but must not use a session draft key. */
+    val persisted: Boolean = false,
 )
 data class SessionPage(val sessions: List<ChatSession>, val nextCursor: String?)
 data class UploadedFile(val id: String, val name: String, val mimeType: String, val size: Long)
@@ -287,7 +291,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         return parseSession(body)
     }
 
-    fun streamChat(sessionId: String, messages: List<ChatMessage>, onDelta: (String) -> Unit, onReasoning: (String) -> Unit = {}, onActivity: (ChatActivity) -> Unit = {}, onDone: (Throwable?) -> Unit = {}, context: JSONObject? = null, onRawDelta: (String) -> Unit = {}): ChatStream {
+    fun streamChat(sessionId: String?, messages: List<ChatMessage>, onDelta: (String) -> Unit, onReasoning: (String) -> Unit = {}, onActivity: (ChatActivity) -> Unit = {}, onDone: (Throwable?) -> Unit = {}, context: JSONObject? = null, onRawDelta: (String) -> Unit = {}): ChatStream {
         val wireMessages = JSONArray()
         context?.optString("_systemPrompt")?.takeIf { it.isNotBlank() }?.let {
             wireMessages.put(JSONObject().put("role", "system").put("content", it))
@@ -297,13 +301,21 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
                 if (msg.reasoning.isNotBlank()) put("reasoning_content", msg.reasoning)
             })
         }
-        val payload = JSONObject().put("sessionId", sessionId).put("mode", if (context?.optString("mode") == "tutor") "tutor" else "chat").put("messages", wireMessages).apply {
+        val ephemeral = context?.optBoolean("ephemeral") == true
+        val durableSessionId = sessionId?.takeUnless { ephemeral }
+        val payload = JSONObject().put("mode", if (context?.optString("mode") == "tutor") "tutor" else "chat").put("messages", wireMessages).apply {
+            if (durableSessionId != null) put("sessionId", durableSessionId)
             put("clientTimeZone", java.time.ZoneId.systemDefault().id)
             SessionActions.addReasoningEffort(this, context?.optString("reasoning_effort")?.takeIf { it.isNotBlank() })
-            listOf("projectId", "assistantId").forEach { key -> (context?.opt(key) as? String)?.takeIf { it.isNotBlank() }?.let { put(key, it) } }
-            context?.optJSONObject("clientTurn")?.let { put("clientTurn", JSONObject(it.toString())) }
+            if (ephemeral) {
+                put("ephemeral", true)
+            } else {
+                listOf("projectId", "assistantId").forEach { key -> (context?.opt(key) as? String)?.takeIf { it.isNotBlank() }?.let { put(key, it) } }
+                context?.optJSONObject("clientTurn")?.let { put("clientTurn", JSONObject(it.toString())) }
+            }
         }
-        val request = authorizedRequest("POST", "/chat/stream?sessionId=${encode(sessionId)}", payload.toString().toRequestBody(JSON_MEDIA)).header("Accept", "text/event-stream").build()
+        val query = durableSessionId?.let { "?sessionId=${encode(it)}" }.orEmpty()
+        val request = authorizedRequest("POST", "/chat/stream$query", payload.toString().toRequestBody(JSON_MEDIA)).header("Accept", "text/event-stream").build()
         val handle = ChatStream { cancelStream() }
         val cancelGeneration = streamCancelGeneration.get()
         val clientTurnId = context?.optJSONObject("clientTurn")?.optString("id")?.takeIf(String::isNotBlank)
@@ -336,9 +348,9 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             }
         } catch (error: Throwable) {
             if (!handle.isCancelled && streamCancelGeneration.get() == cancelGeneration) {
-                failure = if (boundTurnId != null || clientTurnId != null) {
+                failure = if (durableSessionId != null && (boundTurnId != null || clientTurnId != null)) {
                     try {
-                        recoverDurableTurn(boundTurnId, clientTurnId, sessionId, visibleEmitted, reasoningEmitted, trackedDelta, onReasoning, onActivity, cancelGeneration)
+                        recoverDurableTurn(boundTurnId, clientTurnId, durableSessionId, visibleEmitted, reasoningEmitted, trackedDelta, onReasoning, onActivity, cancelGeneration)
                         null
                     } catch (recoveryError: Throwable) {
                         android.util.Log.w("SocratesApi", "Durable turn recovery failed", recoveryError)
@@ -679,7 +691,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     private fun parseSession(json: JSONObject): ChatSession {
         val array = json.optJSONArray("messages") ?: JSONArray()
         val messages = (0 until array.length()).map { i -> ChatWire.hydrateMessage(array.optJSONObject(i) ?: JSONObject()) }
-        return ChatSession(id = json.optString("id"), title = json.optString("title"), topic = json.optString("topic"), mode = json.optString("mode", "chat"), phase = json.optString("phase", "chat"), kind = json.optString("kind", "chat"), messages = messages, createdAt = json.optString("createdAt").takeIf { it.isNotBlank() && it != "null" }, updatedAt = json.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }, wire = JSONObject(json.toString()))
+        return ChatSession(id = json.optString("id"), title = json.optString("title"), topic = json.optString("topic"), mode = json.optString("mode", "chat"), phase = json.optString("phase", "chat"), kind = json.optString("kind", "chat"), messages = messages, createdAt = json.optString("createdAt").takeIf { it.isNotBlank() && it != "null" }, updatedAt = json.optString("updatedAt").takeIf { it.isNotBlank() && it != "null" }, wire = JSONObject(json.toString()), persisted = true)
     }
     private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
     private fun encodePath(value: String) = Uri.encode(value)

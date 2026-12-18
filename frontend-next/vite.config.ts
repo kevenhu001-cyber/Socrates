@@ -143,6 +143,21 @@ function treeShakeSdkIcons(): Plugin {
   };
 }
 
+/* These Mantine modules are always part of the document shell through
+   root.tsx. Rolldown otherwise emits a cascade of tiny static chunks for
+   Box/style props, color-scheme context and the four layout primitives;
+   grouping only this fixed shell set reduces request and compression
+   overhead without pulling lazy Mantine surfaces into the first load. */
+const mantineShellModules = [
+  'node_modules/@mantine/core/esm/core/Box/',
+  'node_modules/@mantine/core/esm/core/MantineProvider/',
+  'node_modules/@mantine/core/esm/core/utils/units-converters/',
+  'node_modules/@mantine/core/esm/components/Center/',
+  'node_modules/@mantine/core/esm/components/Group/',
+  'node_modules/@mantine/core/esm/components/Stack/',
+  'node_modules/@mantine/core/esm/components/Text/',
+];
+
 export default defineConfig({
   plugins: [
     localApiStub(),
@@ -208,6 +223,7 @@ export default defineConfig({
           if (id.includes('node_modules/katex/')) return 'katex';
           // Cache the DOCX engine separately from React; keep optional decoders lazy.
           if (id.includes('node_modules/@docx-editor.dev/core/dist/chunk-')) return 'docx-core';
+          if (mantineShellModules.some((part) => id.includes(part))) return 'mantine-shell';
           /* Rolldown otherwise emits one network chunk for each of these
              two dozen–byte shared utilities. Keep them independent of the
              Mantine component chunks so lazy Mantine surfaces stay lazy. */

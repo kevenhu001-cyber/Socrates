@@ -198,6 +198,10 @@ export const INTELLIGENT_UI_TOOL = {
                 description: 'Callout or progress emphasis.',
               },
               delta: { description: 'Metric change, literal or expression.' },
+              highlight: {
+                type: 'boolean',
+                description: 'Reserve true for the single key metric in a surface.',
+              },
               trend: {
                 type: 'string',
                 enum: ['up', 'down', 'flat'],

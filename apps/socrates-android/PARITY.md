@@ -4,6 +4,15 @@
 
 本轮对照仓库 HEAD：`8c8e0059b9c18f721ae2cbacd6e68b00cb0166b9`；已执行 `git fetch origin --prune` 并快进到该提交，开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 抽屉/安全区、三轮 UI 审计与前端组件 token 对齐涉及的界面接线、相关测试与本说明，不改 Web/后端/Expo，不部署、不提交或推送；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
+## 本轮：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
+
+- 对照 `frontend-next/app/lib/mathText.ts`、`theme.css` 与 `features/chat/chat.module.css`，不复制 Web CSS 或 React 组件；原生侧只对齐语义 token、排版、composer 单行/多行行为和透明度优先的动效。用户气泡改为 Web 中性灰（浅色 `#F3F3F3`、深色 `#303030`），bubble/dialog/composer 圆角收敛为 20/20/28dp，正文 16sp、1.5 行高，链接继承正文色并保留下划线，引用 rail 3dp。
+- 新增公式键控的 `NativeLatexPlugin`：同一规范化 TeX、行内/块级、字号和颜色共享后台编译与 24 MiB 位图 LRU；流式重解析命中缓存时同步安装结果，重复公式使用独立 drawable 包装，非法 TeX 以有界、淡色等宽源码位图收尾，不再永久停留在占位状态。后台帧准备会预编译刚闭合的公式，块公式居中时不横向拉伸位图。
+- `MarkdownSource` 扩展 Web 已支持的常见宏与 align/equation/gather/multline 环境修复，并处理 `\label`、`\nonumber`、`\tag` 等常见 KaTeX 容错输入。未完成显式公式不再展示大段 TeX 原文；对齐 Web 的隐藏尾部契约，只保留轻量“公式生成中”状态，闭合后直接显示排版结果。
+- 流式 Markdown 稳定块在内容指纹一致时保留原生 Spanned 对象，避免每次 32ms tick 重置已完成公式所在 TextView；附件/调度实现细节不参与语义指纹。assistant 文本段按正文偏移、工具段按工具 id 组成 key；普通流式文字和列表不再重放入场动画，只有真正新出现的工具/表格做透明度过渡。同时修复流式 `activity` 跨线程读取与文本快照不一致的问题。
+- composer 对齐 Web hidden-mirror 契约：焦点本身不切换布局，单行草稿保持附件、输入、推理强度、语音/发送同一行；真实换行或软换行后才采用多行在上、控制在下的布局。对话无 workspace tabs 时顶栏显示居中标题，菜单不再重复标题。侧栏搜索 Done 明确收起键盘。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过；API 35 模拟器执行完整 `MarkdownRenderingTest`，以及 `NativeUiTest`、`NavigationLayoutUiTest`、`ChatFlowIntegrationTest`、`TranscriptFollowUiTest`、`CustomControlsUiTest`、`NativeReadingColorsUiTest`、`NativeReadingTypographyUiTest`、`FeatureDirectoryUiTest` 定向回归，均通过。已人工检查浅色/深色单行 composer 与浅色多行展开截图；仍不是生产帐号、真实模型或低端正机的性能验收。
+
 ## 原生品牌、图标和过渡（2026-12-07）
 
 - 启动图标沿用 生产 Web `frontend-next/public/logo.png` 的金色三条与炭灰底；同一个前景向量用于自适应桌面图标、Android 13+ 主题图标遮罩及系统开屏。使用 AndroidX SplashScreen，正常启动等首帧、不等网络；启用系统动画时按 Web 的 150ms 快速动效淡出。

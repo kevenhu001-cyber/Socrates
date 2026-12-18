@@ -25,6 +25,7 @@ import {
   TraceDescription,
 } from '../app/ui/ai/Trace';
 import { FigureCard, FigureStatus } from '../app/features/chat/viz/FigureCard';
+import { ExpandableSurface } from '../app/features/chat/surface/ExpandableSurface';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
 export default meta;
@@ -195,6 +196,20 @@ export const Figures: Story = {
       <FigureCard title="Loading figure">
         <FigureStatus>Rendering…</FigureStatus>
       </FigureCard>
+    </Stack>
+  ),
+};
+
+export const InteractiveSurfaceExpansion: Story = {
+  render: () => (
+    <Stack maw="32rem">
+      <ExpandableSurface label="Interactive result">
+        <FigureCard title="Study hours" caption="Controls and charts keep their state when expanded.">
+          <div style={{ height: 140, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+            Interactive figure stage
+          </div>
+        </FigureCard>
+      </ExpandableSurface>
     </Stack>
   ),
 };

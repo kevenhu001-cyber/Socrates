@@ -145,6 +145,7 @@ export interface IntelligentUiNode {
   tone?: unknown;
   trend?: unknown;
   delta?: unknown;
+  highlight?: unknown;
   checked?: unknown;
   caption?: unknown;
   src?: unknown;
