@@ -45,6 +45,18 @@ class InternalProtocolMarkupTest {
         assertEquals(source, InternalProtocolMarkup.sanitize(source))
     }
 
+    @Test fun cppInitializerIsNotMistakenForAControlMarker() {
+        val source = "```cpp\nstd::string{\"hello\"}\n```"
+        assertEquals(emptyList<InternalProtocolMarkup.Event>(), InternalProtocolMarkup.events(source))
+        assertEquals(source, InternalProtocolMarkup.sanitize(source))
+    }
+
+    @Test fun bareMarkerDoesNotConsumeFollowingAnswerText() {
+        val source = "::browser-complete 然后继续回答。"
+        assertEquals("然后继续回答。", InternalProtocolMarkup.sanitize(source))
+        assertEquals("然后继续回答。", InternalProtocolMarkup.sanitize(source, streaming = true))
+    }
+
     @Test fun escapedQuotesDoNotEndPayloadEarly() {
         val event = InternalProtocolMarkup.events("::browser-complete{title=\"a \\\"quoted\\\" page\"}").single()
         assertEquals("查看了页面 · a \"quoted\" page", event.label)

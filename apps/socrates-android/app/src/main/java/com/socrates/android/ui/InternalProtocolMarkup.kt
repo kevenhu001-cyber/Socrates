@@ -56,6 +56,9 @@ internal object InternalProtocolMarkup {
         while (cursor < source.length && source[cursor].isWhitespace() && source[cursor] != '\n' && source[cursor] != '\r') cursor++
 
         if (cursor < source.length && source[cursor] == '{') {
+            // C++ and other languages use `::` before ordinary type names. Protocol sentinels are
+            // action-state names such as browser-complete or file-read, so a hyphen is required.
+            if ('-' !in name) return null
             val close = closingBrace(source, cursor)
             if (close >= 0) {
                 val payload = source.substring(cursor + 1, close)
@@ -69,9 +72,9 @@ internal object InternalProtocolMarkup {
         }
 
         if (!isBareControlName(name) || !bareBoundary(source, start)) return null
-        var end = cursor
-        while (end < source.length && !source[end].isWhitespace()) end++
-        return Marker(name, humanLabel(name, ""), end)
+        // A bare sentinel is complete at its own name. Horizontal whitespace after it may be
+        // discarded as a separator, but the following answer word is user-visible prose.
+        return Marker(name, humanLabel(name, ""), cursor)
     }
 
     private fun closingBrace(source: String, open: Int): Int {
