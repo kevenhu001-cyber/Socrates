@@ -527,6 +527,26 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun declarativeExpressionsResolveBoundedToolReferences() {
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("output", JSONObject()
+                .put("answer", 42)
+                .put("rows", JSONArray().put(JSONObject().put("name", "第一")).put(JSONObject().put("name", "第二"))))
+        val state = IntelligentUiRuntimeState(emptyList(), emptySet(), emptyMap(), listOf(call))
+
+        val byId = intelligentUiResolveValueForTest(JSONObject().put("tool", "call-1").put("path", "output.answer"), state)
+        val byIndex = intelligentUiResolveValueForTest(JSONObject().put("tool", 0).put("path", "output.rows.1.name"), state)
+        val forbidden = intelligentUiResolveValueForTest(JSONObject().put("tool", "call-1").put("path", "output.constructor"), state)
+        val missing = intelligentUiResolveValueForTest(JSONObject().put("tool", "missing").put("path", "output.answer"), state)
+
+        assertEquals(42, byId)
+        assertEquals("第二", byIndex)
+        assertNull(forbidden)
+        assertNull(missing)
+    }
+
+    @Test
     fun widgetContextInstructionIsHiddenJustInTimeAndBounded() {
         AndroidWidgetContext.clear()
         try {

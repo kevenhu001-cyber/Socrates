@@ -67,14 +67,19 @@ internal fun intelligentUiInputNodes(call: JSONObject): List<JSONObject> {
 /** Native renderer for the public render_intelligent_ui node contract.
  * Interactive controls share one local state map; unsupported advanced surfaces
  * degrade to readable content instead of disappearing. */
+internal fun intelligentUiToolRecords(wire: JSONObject?): List<JSONObject> {
+    val calls = wire?.optJSONArray("toolCalls") ?: return emptyList()
+    return (0 until calls.length()).mapNotNull { calls.optJSONObject(it) }
+}
+
 @Composable
-internal fun IntelligentUiSurface(source: String, onPrompt: (String) -> Unit = {}) {
+internal fun IntelligentUiSurface(source: String, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val document = remember(source) { parseIntelligentUiDocument(source) }
     if (document == null) {
         NativeCodeLike(source.ifBlank { "无法解析交互内容" })
         return
     }
-    IntelligentUiDocument(document, onPrompt)
+    IntelligentUiDocument(document, onPrompt, toolRecords)
 }
 
 internal fun parseIntelligentUiDocument(source: String): JSONObject? {
@@ -136,12 +141,14 @@ internal class IntelligentUiRuntimeState(
     nodes: List<JSONObject>,
     implicitKeys: Set<String>,
     defaults: Map<String, Any?> = emptyMap(),
+    initialToolRecords: List<JSONObject> = emptyList(),
 ) : MutableMap<String, Any?> by mutableStateMapOf() {
     private var nodes = nodes
     private var defaults = defaults
     private val implicitKeys = implicitKeys.toMutableSet()
     private val selfReferenceDefaults = mutableMapOf<String, Any?>()
     val touchedKeys = mutableSetOf<String>()
+    var toolRecords by mutableStateOf(initialToolRecords)
 
     fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>, defaults: Map<String, Any?>) {
         this.nodes = nodes
@@ -458,7 +465,7 @@ private val intelligentUiNonPanelTypes = setOf(
 )
 
 @Composable
-internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> Unit = {}) {
+internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val documentKey = document.toString()
     val nodes = remember(documentKey) {
         val array = document.optJSONArray("nodes") ?: JSONArray()
@@ -470,12 +477,13 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
        patches may add missing defaults, but controls the user already touched are
        not reset merely because the model is still refining the surface. */
     val state = remember {
-        IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+        IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults, toolRecords).apply {
             putAll(defaults)
             syncImplicitDefaults()
         }
     }
-    LaunchedEffect(documentKey) {
+    LaunchedEffect(documentKey, toolRecords) {
+        state.toolRecords = toolRecords
         state.updateContract(nodes, defaults.implicitKeys, defaults)
         mergeMissingIntelligentUiState(state, defaults)
         state.syncImplicitDefaults()
@@ -1072,6 +1080,38 @@ private fun intelligentUiExpressionArgs(value: JSONObject): JSONArray? {
     }
 }
 
+private fun intelligentUiReadPath(root: Any?, path: String): Any? {
+    if (path.isBlank()) return root
+    var current = root
+    for (part in path.split('.')) {
+        if (part in intelligentUiForbiddenKeys) return null
+        current = when (val value = current) {
+            is JSONArray -> {
+                val numeric = part.toDoubleOrNull() ?: return null
+                val index = numeric.toInt()
+                if (numeric % 1.0 != 0.0 || index < 0 || index >= value.length()) return null
+                value.opt(index)
+            }
+            is JSONObject -> if (value.has(part)) value.opt(part) else return null
+            else -> return null
+        }
+    }
+    return current
+}
+
+private fun intelligentUiToolValue(reference: JSONObject, state: Map<String, Any?>): Any? {
+    val records = (state as? IntelligentUiRuntimeState)?.toolRecords.orEmpty()
+    val tool = when (val selector = reference.opt("tool")) {
+        is Number -> {
+            val index = selector.toInt()
+            if (selector.toDouble() % 1.0 != 0.0 || index < 0) null else records.getOrNull(index)
+        }
+        is String -> records.firstOrNull { it.optString("id") == selector }
+        else -> null
+    } ?: return null
+    return intelligentUiReadPath(tool, (reference.opt("path") as? String).orEmpty())
+}
+
 private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     if (value is JSONArray) {
         val copy = JSONArray()
@@ -1084,6 +1124,7 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     if (!stateKey.isNullOrBlank() && keys.size <= 2) {
         return if (intelligentUiSafeStateKey(stateKey)) state[stateKey] else null
     }
+    if (value.has("tool")) return intelligentUiToolValue(value, state)
     val op = value.opt("op") as? String
     if (!op.isNullOrBlank()) {
         val args = intelligentUiExpressionArgs(value) ?: JSONArray()
@@ -1144,7 +1185,7 @@ internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any
 internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = jsonSafeExpressionValue(when (value) {
     is JSONObject -> {
         val keys = value.keys().asSequence().toList()
-        if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank()) {
+        if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank() || value.has("tool")) {
             resolveValue(value, state)
         } else {
             val copy = JSONObject()

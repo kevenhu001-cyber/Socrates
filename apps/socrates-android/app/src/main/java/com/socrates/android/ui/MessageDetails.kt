@@ -80,7 +80,7 @@ internal fun completedToolCount(wire: JSONObject?): Int {
 }
 
 @Composable
-fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}) {
+fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     // Match frontend-next: only live surfaces/visualizations open by default. Generic
     // artifacts stay behind the activity row so one tool result cannot push the answer
     // and public reasoning summary off a phone screen.
@@ -175,7 +175,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 val inputNodes = if (surfaceNodes.isNotEmpty()) surfaceNodes else if (name == "render_intelligent_ui") intelligentUiInputNodes(call) else emptyList()
                 if (inputNodes.isNotEmpty()) {
                     val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
-                    IntelligentUiDocument(document, onPrompt)
+                    IntelligentUiDocument(document, onPrompt, toolRecords)
                 }
                 val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
                     ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }

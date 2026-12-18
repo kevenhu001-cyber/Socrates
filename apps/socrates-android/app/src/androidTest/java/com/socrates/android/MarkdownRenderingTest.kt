@@ -33,9 +33,12 @@ import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.MarkdownTables
 import com.socrates.android.ui.NativeMarkdownBlock
 import com.socrates.android.ui.NativeMarkdown
+import com.socrates.android.ui.ToolActivityCard
 import com.socrates.android.ui.createNativeMarkdownMarkwon
 import com.socrates.android.ui.parseIntelligentUiDocument
 import com.socrates.android.ui.renderMarkdownBlocks
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -789,6 +792,27 @@ $$
             composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
         } finally {
             AndroidWidgetContext.clear()
+        }
+    }
+
+    @Test fun intelligentSurfaceResolvesToolRecordReferences() {
+        val output = JSONObject().put("answer", "来自工具结果")
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("name", "render_intelligent_ui")
+            .put("status", "completed")
+            .put("output", output)
+        val nodes = listOf(
+            JSONObject().put("id", "root").put("type", "text")
+                .put("text", JSONObject().put("tool", "call-1").put("path", "output.answer")),
+        )
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { ToolActivityCard(call, nodes, toolRecords = listOf(call)) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("来自工具结果", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
