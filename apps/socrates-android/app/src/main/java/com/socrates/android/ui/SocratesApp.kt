@@ -1268,7 +1268,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
                     ReferenceIcon(ReferenceGlyph.Plus, "聊天工具", Modifier.size(22.dp),
                         tint = if (ready) SocratesDesign.ChatInk else SocratesDesign.Faint)
                 }
-                if (compactConversation) Box(Modifier.size(0.dp)) else Box {
+                Box {
                     ReasoningControl(ui.reasoningEffort, enabled = ready, expanded = reasoningOpen,
                         onExpanded = onReasoning, onSelect = onEffort)
                 }
