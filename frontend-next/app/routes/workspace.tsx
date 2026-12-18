@@ -92,6 +92,7 @@ import {
   RestoreIcon,
   ScheduledIcon,
   SearchIcon,
+  FilterIcon,
   SecurityIcon,
   SidebarIcon,
   SignInIcon,
@@ -1726,7 +1727,7 @@ function RecentConversations({
                   selected={filterOpen}
                   onClick={filterOpen ? closeFilter : filter.open}
                 >
-                  <SearchIcon size={18} />
+                  <FilterIcon size={18} />
                 </SdkButton>
               </ActionHint>
             )}
@@ -1753,7 +1754,7 @@ function RecentConversations({
               closeFilter();
             }
           }}
-          placeholder={t({ en: 'Filter chats', zh: '筛选对话' })}
+          placeholder={filterLabel}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       )}
