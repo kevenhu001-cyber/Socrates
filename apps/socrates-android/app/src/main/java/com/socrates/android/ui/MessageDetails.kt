@@ -84,10 +84,8 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     // Match frontend-next: only live surfaces/visualizations open by default. Generic
     // artifacts stay behind the activity row so one tool result cannot push the answer
     // and public reasoning summary off a phone screen.
-    val defaultOpen = remember(call.toString()) {
-        surfaceNodes.isNotEmpty() || toolOutputs(call).any { it.optString("kind") == "visualization" }
-    }
-    var expanded by remember(call.optString("id")) { mutableStateOf(defaultOpen) }
+    val hasRichSurface = surfaceNodes.isNotEmpty() || toolOutputs(call).any { it.optString("kind") == "visualization" }
+    var expanded by remember(call.optString("id"), hasRichSurface) { mutableStateOf(hasRichSurface) }
     val phase = toolActivityPhase(call)
     val failed = phase in setOf("failed", "error", "timed_out")
     val state = when {

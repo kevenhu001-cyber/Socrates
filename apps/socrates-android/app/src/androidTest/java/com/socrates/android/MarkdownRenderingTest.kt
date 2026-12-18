@@ -40,7 +40,6 @@ import com.socrates.android.ui.ToolActivityCard
 import com.socrates.android.ui.createNativeMarkdownMarkwon
 import com.socrates.android.ui.parseIntelligentUiDocument
 import com.socrates.android.ui.renderMarkdownBlocks
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -890,6 +889,43 @@ $$
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("关闭").fetchSemanticsNodes().isEmpty()
         }
+    }
+
+
+    @Test fun arrivingImageSearchGalleryAutoOpensTheToolCard() {
+        val callState = mutableStateOf(JSONObject().put("id", "img-live").put("name", "image_search").put("status", "running"))
+        val surfaceState = mutableStateOf(listOf<JSONObject>())
+        val gallery = JSONObject("""{"id":"images","type":"image-gallery","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"到来的图片"}]}""")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalIntelligentImageLoader provides { _: String ->
+                        Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+                    }) {
+                        ToolActivityCard(callState.value, surfaceState.value)
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("检索图片", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().size)
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { surfaceState.value = listOf(gallery) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("检索图片", substring = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().isEmpty()
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            callState.value = JSONObject(callState.value.toString()).put("status", "completed")
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().size)
     }
 
     @Test fun intelligentUiStepsRenderBothTitleAndWorkedBody() {
