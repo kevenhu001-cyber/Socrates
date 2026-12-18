@@ -3318,8 +3318,11 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await expect(vector.getByRole('button')).toHaveCount(0);
   await expect(vector.getByRole('radiogroup')).toHaveCount(0);
   await vector.frameLocator('iframe').locator('circle').click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: 'Copy source' })).toBeVisible();
+  const copySource = page.getByRole('menuitem', { name: 'Copy source' });
+  await expect(copySource).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath('figures-desktop.png'),
     animations: 'disabled',
@@ -3334,14 +3337,18 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await expect(diagram.getByRole('button')).toHaveCount(0);
   const stage = diagram.locator('[aria-keyshortcuts="Shift+F10"]');
   await stage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
+  const showSource = page.getByRole('menuitem', { name: 'Source', exact: true });
+  await expect(showSource).toBeFocused();
+  await showSource.click();
   const source = diagram.locator('pre');
   await expect(source).toContainText('flowchart LR');
   await expect(source).toHaveCSS('animation-name', 'none');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(stage).toBeFocused();
   await stage.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Preview', exact: true }).click();
+  const showPreview = page.getByRole('menuitem', { name: 'Preview', exact: true });
+  await expect(showPreview).toBeFocused();
+  await showPreview.click();
   const previewSvg = diagram.locator('[data-mermaid] svg');
   await expect(previewSvg).toBeVisible();
   await expect(previewSvg.getByText('Input', { exact: true })).toBeVisible();
@@ -3375,7 +3382,7 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
     animations: 'disabled',
   });
   await stage.press('Shift+F10');
-  await expect(page.getByRole('menuitem', { name: 'Preview', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
   await expect(page.getByRole('menuitem', { name: 'Expand', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(stage).toBeFocused();

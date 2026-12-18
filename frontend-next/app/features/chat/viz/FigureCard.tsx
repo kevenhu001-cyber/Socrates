@@ -1,5 +1,5 @@
 import { Menu, Text } from '@mantine/core';
-import { useState, type ReactNode, type Ref } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -23,6 +23,18 @@ export function FigureStatus({
       {children}
     </output>
   );
+}
+
+/* Menu's focus trap can lose the race when a sandboxed iframe keeps focus after
+   opening its context menu. Poll briefly and put keyboard focus on a real item;
+   otherwise Escape is delivered inside the iframe and the menu stays open. */
+function focusFirstMenuItem(getDropdown: () => HTMLElement | null, frames = 20) {
+  const item = getDropdown()?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
+  if (item) {
+    item.focus({ preventScroll: true });
+    if (document.activeElement === item) return;
+  }
+  if (frames) window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1));
 }
 
 function visibleFigureCenter(stage: HTMLDivElement) {
@@ -55,6 +67,7 @@ export function FigureCard({
   children: ReactNode;
 }>) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const stage = (
     <div
       ref={stageRef}
@@ -127,19 +140,20 @@ export function FigureCard({
           <RichText inline text={title} />
         </Text>
       )}
-      {/* The virtual anchor is outside the key event path. Let Menu handle
-        Escape without treating the opening shortcut as an outside click. */}
+      {/* The virtual anchor is outside the key event path. Keep outside clicks
+        mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
       {actions ? (
         <Menu
           withinPortal
           opened={menuOpen}
           onChange={setMenuOpen}
+          onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
           withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
-          <Menu.Dropdown>{actions}</Menu.Dropdown>
+          <Menu.Dropdown ref={dropdownRef}>{actions}</Menu.Dropdown>
         </Menu>
       ) : (
         stage
