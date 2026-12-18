@@ -187,9 +187,11 @@ function intervalCall(name, args, xInterval) {
   if (name === 'pow' && args.length === 2)
     return intervalPower(first, intervalEvaluate(args[1], xInterval), args[1]);
   if ((name === 'min' || name === 'max') && args.length >= 2) {
-    var values = args.map(function (arg) {
-      return intervalEvaluate(arg, xInterval);
-    });
+    var values = [first].concat(
+      args.slice(1).map(function (arg) {
+        return intervalEvaluate(arg, xInterval);
+      }),
+    );
     if (
       values.some(function (value) {
         return value.empty;
