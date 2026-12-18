@@ -216,12 +216,17 @@ internal fun IntelligentInlineRichText(
                 view.tag = null
             }
             if (enableLinks) {
+                /* LinkMovementMethod already consumes touches that land on a link. Marking
+                   the whole TextView clickable would also consume bold/math/plain fragments,
+                   blocking the surrounding accordion/step/choice control. */
                 view.movementMethod = LinkMovementMethod.getInstance()
                 view.linksClickable = true
-                view.isClickable = true
-                view.isLongClickable = true
+                view.isClickable = false
+                view.isLongClickable = false
+                view.isFocusable = false
             } else {
                 view.movementMethod = null
+                view.linksClickable = false
                 view.isClickable = false
                 view.isLongClickable = false
                 view.isFocusable = false

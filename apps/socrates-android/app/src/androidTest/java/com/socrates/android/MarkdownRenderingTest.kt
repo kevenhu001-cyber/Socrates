@@ -20,6 +20,8 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -1108,6 +1110,23 @@ $$
         }
         assertEquals(0, composeRule.onAllNodesWithText("${'$'}x^2${'$'}", substring = true).fetchSemanticsNodes().size)
         assertTrue(renderedViews().any { it.text?.contains("来源") == true && it.movementMethod != null })
+    }
+
+    @Test fun richAccordionTitleTapStillTogglesSection() {
+        val source = """{"id":"root","type":"accordion","items":[{"title":"**加粗标题**","content":"展开后的解释","defaultOpen":false}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("加粗标题", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("展开后的解释", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("加粗标题", substring = true).performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("展开后的解释", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test fun intelligentProgressShowsReadoutAndUselessButtonsDisappear() {
