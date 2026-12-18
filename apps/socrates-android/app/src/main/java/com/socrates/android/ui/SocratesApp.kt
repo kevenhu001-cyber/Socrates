@@ -663,7 +663,7 @@ internal fun ChatHeader(
             if (session == null) CircleAction("新建对话", onNew, enabled = !recording) {
                 ReferenceIcon(ReferenceGlyph.NewChat, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
             }
-            else CircleAction("语音输入", onVoice, enabled = !recording) {
+            else if (!work) CircleAction("语音输入", onVoice, enabled = !recording) {
                 ReferenceIcon(ReferenceGlyph.VoiceWave, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
             }
             Box {
