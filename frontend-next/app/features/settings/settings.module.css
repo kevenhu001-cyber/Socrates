@@ -35,17 +35,15 @@
 .search {
   --input-soft-background-color: color-mix(in srgb, var(--sc-text) 5%, transparent);
   --input-soft-border-color-focus: var(--sc-focus);
-  color: var(--sc-dimmed);
+  --input-placeholder-text-color: var(--sc-placeholder);
 }
 .search input {
   min-inline-size: 0;
-  color: var(--sc-text);
 }
 .search input::-webkit-search-cancel-button {
   display: none;
 }
 .search .clearSearch {
-  border-radius: var(--sc-radius-pill);
   margin-inline-end: calc(-1 * var(--sc-sp-2));
 }
 .category {

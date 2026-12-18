@@ -274,6 +274,7 @@ export default function SettingsPage() {
                 <IconButton
                   compact
                   className={styles.clearSearch}
+                  radius="var(--sc-radius-pill)"
                   aria-label={clearLabel}
                   onClick={clearSearch}
                 >
