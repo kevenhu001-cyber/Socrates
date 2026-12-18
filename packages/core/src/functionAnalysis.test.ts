@@ -62,6 +62,7 @@ describe('findZeros', () => {
     assert.deepEqual(findZeros(f('abs(x*x-2)^0.75'), 0, Math.SQRT2), [Math.SQRT2]);
     assert.deepEqual(findZeros(f('abs(x-1)^0.1+0.01'), 0, 3), []);
     assert.deepEqual(findZeros(f('x^2+1e-8'), -1, 1), []);
+    assert.deepEqual(findZeros(f('sqrt(2-x)+1e-10'), 0, 2), []);
   });
 });
 

@@ -41,6 +41,10 @@ function localTouchFloor(f, x, minimum, scale, zeroFloor) {
   if (minimum === null) return zeroFloor;
   var before = evaluate(f, nextRepresentable(x, -1)),
     after = evaluate(f, nextRepresentable(x, 1));
+  /* A one-sided non-finite neighbour is a domain boundary, not cancellation
+     noise: sqrt(2-x) really falls steeply to its endpoint, so a positive
+     endpoint offset must not be absorbed into the zero tolerance. */
+  if (before === null || after === null) return zeroFloor;
   var noise = 0;
   if (before !== null) noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
   if (after !== null) noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
