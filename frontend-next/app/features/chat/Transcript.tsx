@@ -129,6 +129,7 @@ import {
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
 import { BrandLoading } from '../../ui/BrandMark';
+import { Skeleton } from '../../ui/Skeleton';
 import styles from './chat.module.css';
 
 const turnAction = {
@@ -189,7 +190,9 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={role === 'assistant' ? <Skeleton className={styles.proseSkeleton} /> : null}
+    >
       <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
     </Suspense>
   );
@@ -651,6 +654,8 @@ function ResponseSources({
       width={320}
       offset={8}
       floatingStrategy="fixed"
+      // Dismiss after the click so closing a neighboring row cannot move this target mid-press.
+      clickOutsideEvents={['click']}
       middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
     >
       <Popover.Target>
