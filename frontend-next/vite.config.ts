@@ -224,14 +224,20 @@ export default defineConfig({
             { name: 'katex', test: 'node_modules/katex/' },
             // Keep the optional DOCX engine cacheable and within the per-file budget.
             { name: 'docx-core', test: 'node_modules/@docx-editor.dev/core/dist/chunk-' },
-            { name: 'mantine-shell', test: (id) => mantineShellModules.some((part) => id.includes(part)) },
             {
-              // Capture Vite's shared dynamic-import helper before DOCX can claim it.
-              // Otherwise even plain chat imports the whole editor just for this helper.
+              // These modules are already imported by the root layout. Keep them
+              // together with the preload helper so optional DOCX never claims it.
+              name: 'mantine-shell',
+              priority: 110,
+              test: (id) =>
+                id === '\0vite/preload-helper.js' ||
+                mantineShellModules.some((part) => id.includes(part)) ||
+                /\/app\/lib\/(appQueryClient|display|language|markdownScrollbars)\.ts$/.test(id),
+            },
+            {
               name: 'shared-motion-utils',
               priority: 100,
               test: (id) =>
-                id === '\0vite/preload-helper.js' ||
                 id.includes('/app/lib/motionPreference.ts') ||
                 id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
                 id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
