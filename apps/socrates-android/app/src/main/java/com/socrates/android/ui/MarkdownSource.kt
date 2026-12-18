@@ -422,7 +422,7 @@ internal object MarkdownSource {
 
     private fun appendMath(out: StringBuilder, body: String, display: Boolean) {
         if (display) out.append("\n\n$$\n").append(body.trim()).append("\n$$\n\n")
-        else out.append("$$").append(body).append("$$")
+        else out.append("$$").append(body.replace('\r', ' ').replace('\n', ' ').trim()).append("$$")
     }
 
     private fun findCloser(source: String, start: Int, marker: String): Int {

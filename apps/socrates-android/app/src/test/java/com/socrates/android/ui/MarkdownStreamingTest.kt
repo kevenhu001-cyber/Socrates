@@ -104,6 +104,10 @@ class MarkdownStreamingTest {
         assertEquals(s("Compare §§x^2§§ and §§x^3§§"), result)
     }
 
+    @Test fun inlineNormalizationFlattensMultilineExplicitMath() {
+        assertEquals(s("§§x^2§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2\n§§ explained")))
+    }
+
     @Test fun odataLinkDollarParametersStayLiteral() {
         val source = s("[x](https://example.test/Items?§filter=x&§select=y)")
         assertEquals(source, MarkdownSource.normalize(source))
