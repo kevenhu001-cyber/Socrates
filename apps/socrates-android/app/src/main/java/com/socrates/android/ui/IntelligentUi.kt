@@ -149,8 +149,10 @@ internal class IntelligentUiRuntimeState(
         this.implicitKeys += implicitKeys
     }
 
+    private fun nodeFor(key: String): JSONObject? = nodes.firstOrNull { it.optString("bind") == key }
+
     private fun implicitNode(key: String): JSONObject? =
-        if (key in implicitKeys) nodes.firstOrNull { it.optString("bind") == key } else null
+        if (key in implicitKeys) nodeFor(key) else null
 
     fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
 
@@ -158,7 +160,7 @@ internal class IntelligentUiRuntimeState(
         val implicit = liveImplicitDefault(key)
         val hasDefault = implicit != null || defaults.containsKey(key)
         val default = implicit ?: defaults[key]
-        if (hasDefault && intelligentUiSameValue(this[key], default)) touchedKeys.remove(key)
+        if (hasDefault && intelligentUiSameControlValue(nodeFor(key), this[key], default)) touchedKeys.remove(key)
         else touchedKeys += key
     }
 
@@ -246,7 +248,7 @@ private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, A
 internal fun intelligentUiHasChanges(nodes: List<JSONObject>, state: Map<String, Any?>, defaults: Map<String, Any?>): Boolean =
     nodes.any { node ->
         val bind = node.optString("bind")
-        bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameValue(state[bind], intelligentUiEffectiveDefault(node, state, defaults))
+        bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))
     }
 
 private val intelligentUiNumericCell = Regex("^-?\\d[\\d.,]*%?$")
@@ -267,12 +269,16 @@ internal fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: St
 
 private fun intelligentUiSameValue(first: Any?, second: Any?): Boolean {
     if (first == second) return true
-    if (first !is Number || second !is Number) return false
-    if (first.toDouble() == second.toDouble()) return true
+    return first is Number && second is Number && first.toDouble() == second.toDouble()
+}
+
+private fun intelligentUiSameControlValue(node: JSONObject?, first: Any?, second: Any?): Boolean {
+    if (intelligentUiSameValue(first, second)) return true
+    if (node?.optString("type")?.lowercase() != "slider" || first !is Number || second !is Number) return false
     /* Slider gestures are Float-based. A decimal default such as 0.3 comes
        back as the nearest Float bits, not the exact Double literal; compare
        at the precision the control can actually emit instead of reporting a
-       phantom edit. */
+       phantom edit. Semantic values such as choice options remain exact. */
     val firstFloat = first.toFloat()
     val secondFloat = second.toFloat()
     return java.lang.Float.isFinite(firstFloat) && java.lang.Float.isFinite(secondFloat) && firstFloat == secondFloat
@@ -332,7 +338,7 @@ internal fun intelligentUiWidgetDetails(
     var omitted = 0
     nodes.forEach { node ->
         val bind = node.optString("bind")
-        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameValue(state[bind], intelligentUiEffectiveDefault(node, state, defaults))) return@forEach
+        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))) return@forEach
         seen += bind
         if (parts.size >= 6) {
             omitted++

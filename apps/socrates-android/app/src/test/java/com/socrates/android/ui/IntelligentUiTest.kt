@@ -243,6 +243,30 @@ class IntelligentUiTest {
         assertTrue(!state.touchedKeys.contains("gain"))
     }
 
+
+    @Test
+    fun distinctNumericChoicesDoNotCollapseAtSliderPrecision() {
+        val floatRounded = 0.3f.toDouble()
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("label", "精度")
+                .put("value", 0.3)
+                .put("options", JSONArray()
+                    .put(JSONObject().put("label", "标准").put("value", 0.3))
+                    .put(JSONObject().put("label", "微调").put("value", floatRounded))),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertTrue(0.3 != floatRounded)
+        setIntelligentUiBoundValue(state, "mode", floatRounded)
+
+        assertTrue(intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("精度"))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
