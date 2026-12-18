@@ -97,6 +97,19 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun explicitNullChartValuesRemainZeroedPoints() {
+        val points = JSONArray()
+            .put(JSONObject().put("label", "甲").put("value", JSONObject.NULL))
+            .put(JSONObject().put("label", "乙"))
+
+        val payload = intelligentUiPointPayload(points, emptyMap())
+
+        assertEquals(listOf("甲"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
+        val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
+        assertEquals(listOf(0.0), (0 until data.length()).map { data.getDouble(it) })
+    }
+
+    @Test
     fun mirroredTogglesUseTheFirstImplicitDefaultAsTheirSharedBaseline() {
         val nodes = listOf(
             JSONObject().put("id", "first").put("type", "toggle").put("bind", "enabled").put("checked", false),

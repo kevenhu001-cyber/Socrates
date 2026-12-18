@@ -1090,7 +1090,8 @@ internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any
     val data = JSONArray()
     for (index in 0 until minOf(points.length(), 50)) {
         val point = points.optJSONObject(index) ?: continue
-        val value = resolveNumber(point.opt("value"), state) ?: continue
+        val rawValue = point.opt("value")
+        val value = if (rawValue == JSONObject.NULL) 0.0 else resolveNumber(rawValue, state) ?: continue
         categories.put(resolveText(point.opt("label"), state).ifBlank { (index + 1).toString() })
         data.put(value)
     }
