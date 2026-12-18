@@ -446,7 +446,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         onModeStarter = startMode, onClearMode = { vm.setComposerDirective(null) })
                 }
             }
-            SocratesSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = 24.dp, start = 12.dp, end = 12.dp))
+            SocratesSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = 88.dp, start = 12.dp, end = 12.dp))
         }
     }
     if (attachmentMenu) AttachmentSheet(onDismiss = { attachmentMenu = false }, onCamera = {
