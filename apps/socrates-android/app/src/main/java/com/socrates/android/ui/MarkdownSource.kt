@@ -83,10 +83,27 @@ internal object MarkdownSource {
 
     private val bareUrlStart = Regex("https?://", RegexOption.IGNORE_CASE)
 
+    private fun matchingCloseBrackets(source: String): IntArray {
+        val close = IntArray(source.length) { -1 }
+        val openings = ArrayDeque<Int>()
+        var cursor = 0
+        while (cursor < source.length) {
+            if (source[cursor] == '\\' && cursor + 1 < source.length) {
+                cursor += 2
+                continue
+            }
+            if (source[cursor] == '[') openings.addLast(cursor)
+            else if (source[cursor] == ']' && openings.isNotEmpty()) close[openings.removeLast()] = cursor
+            cursor++
+        }
+        return close
+    }
+
     /** Inline link destinations/titles are link syntax, not prose. Query parameters such as
      * `$filter` and `$select` must stay literal even when their text resembles a formula. */
     private fun markdownLinkContentMask(source: String): BooleanArray {
         val mask = BooleanArray(source.length)
+        val closeBrackets = matchingCloseBrackets(source)
         bareUrlStart.findAll(source).forEach { match ->
             var end = match.range.last + 1
             while (end < source.length && !source[end].isWhitespace() && source[end] != '<' && source[end] != '"' && source[end] != '`') end++
@@ -95,7 +112,7 @@ internal object MarkdownSource {
         var cursor = 0
         while (cursor < source.length) {
             if (source[cursor] == '[') {
-                inlineLinkContentRange(source, cursor)?.let { range ->
+                inlineLinkContentRange(source, cursor, closeBrackets)?.let { range ->
                     range.forEach { mask[it] = true }
                     cursor = range.last
                 }
@@ -105,26 +122,11 @@ internal object MarkdownSource {
         return mask
     }
 
-    private fun inlineLinkContentRange(source: String, start: Int): IntRange? {
-        var cursor = start + 1
-        var brackets = 1
-        while (cursor < source.length) {
-            if (source[cursor] == '\\' && cursor + 1 < source.length) {
-                cursor += 2
-                continue
-            }
-            when (source[cursor]) {
-                '[' -> brackets++
-                ']' -> {
-                    brackets--
-                    if (brackets == 0) break
-                }
-            }
-            cursor++
-        }
-        if (brackets != 0 || cursor + 1 >= source.length || source[cursor + 1] != '(') return null
-        val contentStart = cursor + 2
-        cursor = contentStart
+    private fun inlineLinkContentRange(source: String, start: Int, closeBrackets: IntArray): IntRange? {
+        val close = closeBrackets.getOrElse(start) { -1 }
+        if (close < 0 || close + 1 >= source.length || source[close + 1] != '(') return null
+        val contentStart = close + 2
+        var cursor = contentStart
         var parentheses = 0
         var angle = false
         var quote = 0.toChar()
