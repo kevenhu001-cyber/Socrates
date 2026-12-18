@@ -952,16 +952,7 @@ private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String,
     var payload = substituteExpressions(node.opt("payload"), state)
     if (payload == null || payload == JSONObject.NULL) {
         val points = node.optJSONArray("points")
-        if (points != null) {
-            val categories = JSONArray()
-            val data = JSONArray()
-            for (index in 0 until points.length()) {
-                val point = points.optJSONObject(index) ?: continue
-                categories.put(resolveText(point.opt("label"), state))
-                data.put(resolveNumber(point.opt("value"), state) ?: 0.0)
-            }
-            payload = JSONObject().put("categories", categories).put("series", JSONArray().put(JSONObject().put("name", resolveText(node.opt("label"), state).ifBlank { "值" }).put("data", data)))
-        }
+        if (points != null) payload = intelligentUiPointPayload(points, state)
     }
     val spec = JSONObject()
         .put("version", 1)
@@ -1093,6 +1084,20 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
 
 private fun jsonSafeExpressionValue(value: Any?): Any? =
     if (value is Number && !java.lang.Double.isFinite(value.toDouble())) JSONObject.NULL else value
+
+internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any?>): JSONObject {
+    val categories = JSONArray()
+    val data = JSONArray()
+    for (index in 0 until minOf(points.length(), 50)) {
+        val point = points.optJSONObject(index) ?: continue
+        val value = resolveNumber(point.opt("value"), state) ?: continue
+        categories.put(resolveText(point.opt("label"), state).ifBlank { (index + 1).toString() })
+        data.put(value)
+    }
+    val series = JSONArray()
+    if (data.length() > 0) series.put(JSONObject().put("data", data))
+    return JSONObject().put("categories", categories).put("series", series)
+}
 
 internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = jsonSafeExpressionValue(when (value) {
     is JSONObject -> {
