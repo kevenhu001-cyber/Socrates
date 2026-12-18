@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { Button } from '../react/ui/v3/button';
 import { mountOwnedRoot } from '../react/lib/boot/ownedRoot';
@@ -44,6 +44,15 @@ function pump(client: Client, next: Input) {
   } satisfies SimulationRequest);
 }
 
+function steppedValueWithEndpoint(raw: number, min: number, max: number, step: number): number {
+  const clamped = Math.min(max, Math.max(min, raw));
+  const snapped = Math.min(
+    max,
+    Math.max(min, Number((min + Math.round((clamped - min) / step) * step).toPrecision(12))),
+  );
+  return Math.abs(max - clamped) < Math.abs(snapped - clamped) ? max : snapped;
+}
+
 function Slider({
   label,
   readout,
@@ -52,6 +61,7 @@ function Slider({
   step,
   value,
   marks,
+  snapToMax = false,
   onChange,
 }: {
   label: string;
@@ -61,8 +71,35 @@ function Slider({
   step: number;
   value: number;
   marks?: Array<{ value: number; label: string }>;
+  snapToMax?: boolean;
   onChange: (value: number) => void;
 }) {
+  const range = max - min;
+  /* Native range inputs quantize max away whenever it is not an exact step
+     multiple. A fine exact divisor keeps pointer input continuous; the change
+     handler then snaps to the logical increment or the final endpoint. */
+  const inputStep = snapToMax && range > 0 ? range / 1000 : step;
+  const keyboardStep = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (!snapToMax) return;
+    const keys: Record<string, number | 'min' | 'max'> = {
+      ArrowRight: step,
+      ArrowUp: step,
+      ArrowLeft: -step,
+      ArrowDown: -step,
+      Home: 'min',
+      End: 'max',
+    };
+    const action = keys[event.key];
+    if (action === undefined) return;
+    event.preventDefault();
+    const next =
+      action === 'min'
+        ? min
+        : action === 'max'
+          ? max
+          : Math.min(max, Math.max(min, value + action));
+    onChange(next);
+  };
   return (
     <label className="sim-slider">
       <span className="sim-slider-head">
@@ -73,9 +110,13 @@ function Slider({
         type="range"
         min={min}
         max={max}
-        step={step}
+        step={inputStep}
         value={value}
-        onChange={(event) => onChange(Number(event.currentTarget.value))}
+        onKeyDown={keyboardStep}
+        onChange={(event) => {
+          const next = Number(event.currentTarget.value);
+          onChange(snapToMax ? steppedValueWithEndpoint(next, min, max, step) : next);
+        }}
       />
       {marks?.length ? (
         <span className="sim-slider-marks" aria-hidden="true">
@@ -502,6 +543,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 min={0}
                 max={duration}
                 step={Math.min(0.1, duration)}
+                snapToMax
                 value={Math.min(time, duration)}
                 onChange={(next) => {
                   setPlaying(false);
