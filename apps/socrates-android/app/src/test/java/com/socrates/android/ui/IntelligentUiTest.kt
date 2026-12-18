@@ -197,6 +197,31 @@ class IntelligentUiTest {
         assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("步骤"))
     }
 
+
+    @Test
+    fun untouchedStepsDoNotBecomeEditsWhenAPatchMakesCurrentSelfReferential() {
+        fun steps(current: Any?) = JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+            .put("current", current)
+        val initialNodes = listOf(steps(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+        val patchedNodes = listOf(steps(JSONObject().put("state", "step")))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(2.0, (state["step"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+
+        setIntelligentUiBoundValue(state, "step", 3.0)
+        assertTrue(intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
