@@ -5,6 +5,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
+  type DataMessagePartProps,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -73,7 +74,14 @@ import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
-import { isSearchTool, messageId, stepKey, toolId, type StoredMessage } from './messages';
+import {
+  isSearchTool,
+  messageId,
+  stepKey,
+  toolId,
+  type StoredMessage,
+  type TurnObservationPart,
+} from './messages';
 import { activityRuns, webActivityKind } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { PreviewConversationFile } from './conversationFiles';
@@ -821,8 +829,23 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   return resultView;
 }
 
+
+type TurnActivityProps = Pick<
+  DataMessagePartProps<TurnObservationPart['data']>,
+  'id' | 'data'
+>;
+
+function TurnActivity({ data }: Readonly<TurnActivityProps>) {
+  const summary = data.summary?.trim();
+  /* Internal timing beats stay quiet after the turn settles, but a public
+     turn summary is part of the answer provenance and must remain visible. */
+  if (!summary) return null;
+  return <div className={activityStyles.publicSummary}>{summary}</div>;
+}
+
 const parts = {
   Text: MarkdownPart,
+  data: { by_name: { 'turn-activity': TurnActivity } },
   tools: { Fallback: ToolRow },
 };
 
