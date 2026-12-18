@@ -276,6 +276,46 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+
+    @Test fun rejectedInteractiveSimulationRoutesRepairPromptToNativeComposer() {
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "interactive_simulation")
+            .put("title", "危险模拟")
+            .put("payload", JSONObject().put("source", "<meta http-equiv=\"refresh\" content=\"0\"><div>demo</div>"))
+        val payload = JSONObject().put("kind", "visualization").put("spec", spec)
+        var repairPrompt = ""
+        compose.setContent {
+            MaterialTheme {
+                RichResultView(payload, "interactive_simulation", onRepairPrompt = { repairPrompt = it })
+            }
+        }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        val console = java.lang.StringBuilder()
+        compose.runOnUiThread {
+            webView.webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    synchronized(console) { console.append(message.message()).append('|') }
+                    return false
+                }
+            }
+        }
+        val fallbackAppeared = runCatching {
+            compose.waitUntil(10_000) {
+                evaluateJavascript(webView, "Boolean(document.querySelector('[data-viz-fallback=fix]'))")?.contains("true") == true
+            }
+        }.isSuccess
+        if (!fallbackAppeared) {
+            val dom = evaluateJavascript(webView, "document.documentElement.outerHTML").orEmpty()
+            throw AssertionError("fallback repair button missing; console=" + synchronized(console) { console.toString() }.take(1200) + "; dom=" + dom.take(2400))
+        }
+        evaluateJavascript(webView, "document.querySelector('[data-viz-fallback=fix]').click();'clicked'")
+        compose.waitUntil(5_000) { repairPrompt.isNotBlank() }
+        assertTrue(repairPrompt.contains("interactive_simulation"))
+        assertTrue(repairPrompt.contains("危险模拟"))
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()

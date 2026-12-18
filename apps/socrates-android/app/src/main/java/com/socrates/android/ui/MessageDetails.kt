@@ -186,7 +186,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 val outputs = toolOutputs(call)
                 outputs.forEachIndexed { index, output ->
                     when (output.optString("kind")) {
-                        "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template")) }
+                        "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
                         "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
                         "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
                             val stderr = output.optString("stream") == "stderr"
@@ -337,12 +337,13 @@ private data class RendererPresentation(
     val heightCss: Int = 0,
 )
 
-private data class RenderRequest(val encoded: String, val updateKey: String?)
+private data class RenderRequest(val encoded: String, val updateKey: String?, val retry: Int)
 
 @Composable
 internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false, onLongPress: (() -> Unit)? = null,
     onShowSource: (() -> Unit)? = null, onRepair: (() -> Unit)? = null,
-    onLongPressAt: ((Offset) -> Unit)? = null, hostedKey: String? = null) {
+    onLongPressAt: ((Offset) -> Unit)? = null, hostedKey: String? = null,
+    onRepairPrompt: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val encoded = remember(payload.toString(), dark) {
@@ -354,7 +355,8 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
         payload.optString("kind") == "visualization" -> "visualization/$dark"
         else -> null
     }
-    val renderRequest = remember(encoded, updateKey) { RenderRequest(encoded, updateKey) }
+    var renderRetry by remember { mutableStateOf(0) }
+    val renderRequest = remember(encoded, updateKey, renderRetry) { RenderRequest(encoded, updateKey, renderRetry) }
     val rendererHost = LocalIntelligentRendererHost.current
     val hostedEntry = remember(rendererHost, hostedKey) {
         if (rendererHost != null && !hostedKey.isNullOrBlank()) rendererHost.entry(context, hostedKey) else null
@@ -363,10 +365,11 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
         mutableStateOf(hostedEntry?.let { RendererPresentation(it.ready, it.error, it.heightCss) } ?: RendererPresentation())
     }
     val renderToken = remember(hostedEntry) { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val latestRepairPrompt = rememberUpdatedState(onRepairPrompt)
     val webView = hostedEntry?.webView ?: remember(context) {
-        createRestrictedResultWebView(context) { height, error, token ->
+        createRestrictedResultWebView(context, onReady = { height, error, token ->
             if (token == renderToken.get()) presentation.value = RendererPresentation(true, error, height)
-        }
+        }, onRepairPrompt = { prompt -> latestRepairPrompt.value?.invoke(prompt) })
     }
     if (hostedEntry != null) {
         SideEffect {
@@ -374,11 +377,12 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                 val expected = renderToken.get() ?: (webView.tag as? RenderRequest)?.encoded
                 if (token == expected) presentation.value = RendererPresentation(true, error, height)
             }
+            hostedEntry.repairListener = onRepairPrompt
             if (hostedEntry.ready && hostedEntry.token == renderRequest.encoded && !presentation.value.ready) {
                 presentation.value = RendererPresentation(true, hostedEntry.error, hostedEntry.heightCss)
             }
         }
-        DisposableEffect(hostedEntry) { onDispose { hostedEntry.listener = null } }
+        DisposableEffect(hostedEntry) { onDispose { hostedEntry.listener = null; hostedEntry.repairListener = null } }
     }
     DisposableEffect(webView, hostedEntry) {
         onDispose {
@@ -390,7 +394,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
     LaunchedEffect(webView, expanded) {
         webView.evaluateJavascript("document.documentElement.dataset.androidExpanded=$expanded", null)
     }
-    LaunchedEffect(encoded) {
+    LaunchedEffect(encoded, renderRetry) {
         kotlinx.coroutines.delay(10_000)
         if (!presentation.value.ready) presentation.value = RendererPresentation(true, "timeout", 0)
     }
@@ -430,7 +434,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                     }
                     val current = view.tag as? RenderRequest
                     hostedEntry?.expectedToken = renderRequest.encoded
-                    if (current?.encoded != renderRequest.encoded) {
+                    if (current != renderRequest) {
                         fun loadFresh() {
                             presentation.value = RendererPresentation()
                             hostedEntry?.reset()
@@ -440,7 +444,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                             view.tag = renderRequest
                         }
                         renderToken.set(renderRequest.encoded)
-                        if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
+                        if (current?.retry == renderRequest.retry && presentation.value.ready && current.updateKey != null && current.updateKey == renderRequest.updateKey) {
                             presentation.value = presentation.value.copy(error = "")
                             view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})") { result ->
                                 if (result != "true" && view.tag == renderRequest) loadFresh()
@@ -460,6 +464,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                 Text("这个可视化无法渲染。", color = SocratesDesign.Muted, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SocratesTextButton(onClick = { renderRetry += 1 }) { Text("重试") }
                     if (onShowSource != null) SocratesTextButton(onShowSource) { Text("查看源码") }
                     if (onRepair != null) SocratesTextButton(onRepair) { Text("让 AI 修复") }
                 }
@@ -491,7 +496,7 @@ private fun RichResultPending(modifier: Modifier = Modifier) {
     }
 }
 
-internal fun createRestrictedResultWebView(context: android.content.Context, onReady: (height: Int, error: String, token: String) -> Unit = { _, _, _ -> }): WebView {
+internal fun createRestrictedResultWebView(context: android.content.Context, onReady: (height: Int, error: String, token: String) -> Unit = { _, _, _ -> }, onRepairPrompt: (String) -> Unit = {}): WebView {
     val loader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
         .build()
@@ -514,6 +519,12 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
             @JavascriptInterface
             fun ready(height: Double, error: String?, token: String?) {
                 owner.post { onReady(height.toInt().coerceAtLeast(0), error.orEmpty(), token.orEmpty()) }
+            }
+
+            @JavascriptInterface
+            fun repair(prompt: String?) {
+                val text = prompt.orEmpty().take(4_000)
+                if (text.isNotBlank()) owner.post { onRepairPrompt(text) }
             }
         }, "SocratesAndroidRender")
         webViewClient = object : WebViewClient() {

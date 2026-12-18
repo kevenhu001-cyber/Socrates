@@ -14,6 +14,7 @@ internal class IntelligentRendererHost {
     fun destroy() {
         entries.values.forEach { entry ->
             entry.listener = null
+            entry.repairListener = null
             entry.webView.stopLoading()
             entry.webView.loadUrl("about:blank")
             entry.webView.destroy()
@@ -23,6 +24,7 @@ internal class IntelligentRendererHost {
 
     class Entry(context: android.content.Context) {
         var listener: ((height: Int, error: String, token: String) -> Unit)? = null
+        var repairListener: ((String) -> Unit)? = null
         var ready = false
             private set
         var error = ""
@@ -33,14 +35,14 @@ internal class IntelligentRendererHost {
             private set
         var expectedToken: String? = null
 
-        val webView: WebView = createRestrictedResultWebView(context) { height, nextError, nextToken ->
+        val webView: WebView = createRestrictedResultWebView(context, onReady = { height, nextError, nextToken ->
             if (nextToken != expectedToken) return@createRestrictedResultWebView
             ready = true
             error = nextError
             heightCss = height
             token = nextToken
             listener?.invoke(height, nextError, nextToken)
-        }
+        }, onRepairPrompt = { prompt -> repairListener?.invoke(prompt) })
 
         fun reset() {
             ready = false

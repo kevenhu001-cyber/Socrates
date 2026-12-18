@@ -25,9 +25,12 @@ export interface ExtensionSpec {
    ```viz blocks already rely on. `svg_illustration` stays
    script-free: it is static art and gains nothing from executing. */
 function containsUnsafeMarkup(src: string, allowScripts: boolean): boolean {
+  /* Keep the same frame containment contract as frontend-next: meta refresh
+     could navigate the sandbox, while foreignObject smuggles an HTML subtree
+     into nominally static SVG art. `<metadata>` remains allowed. */
   const tagBan = allowScripts
-    ? /<(?:iframe|object|embed|form)\b/i
-    : /<(?:script|iframe|object|embed|form)\b/i;
+    ? /<(?:iframe|object|embed|form|meta)\b/i
+    : /<(?:script|iframe|object|embed|form|meta|foreignObject)\b/i;
   return (
     tagBan.test(src) ||
     (!allowScripts && /\son\w+\s*=/i.test(src)) ||
@@ -207,10 +210,18 @@ export function dispatchExtensionRepair(
   errMsg: unknown,
 ): void {
   if (!card || typeof card.dispatchEvent !== 'function') return;
+  const prompt = extensionRepairPrompt(spec, errMsg);
+  /* The Android embedding is a single restricted WebView rather than the web
+     transcript's DOM tree, so a bubbling tool-retry event has no native
+     listener there. The narrow bridge hands the same editable repair prompt
+     to the composer; sandboxed extension frames cannot reach this object. */
+  (
+    window as unknown as { SocratesAndroidRender?: { repair?: (value: string) => void } }
+  ).SocratesAndroidRender?.repair?.(prompt);
   card.dispatchEvent(
     new CustomEvent('tool-retry', {
       bubbles: true,
-      detail: { tool: 'render_intelligent_ui', prompt: extensionRepairPrompt(spec, errMsg) },
+      detail: { tool: 'render_intelligent_ui', prompt },
     }),
   );
 }

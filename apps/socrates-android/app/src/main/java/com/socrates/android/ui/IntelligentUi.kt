@@ -624,7 +624,7 @@ private fun IntelligentUiNodeView(
         "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, viewState, onPrompt) }
         "visualization", "chart" -> {
             val title = resolveText(node.opt("title") ?: node.opt("caption"), state).ifBlank { "图表" }
-            ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded) }
+            ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded, onPrompt) }
         }
         "learning" -> IntelligentLearning(node, state)
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
@@ -945,7 +945,7 @@ private fun IntelligentTabs(
 }
 
 @Composable
-private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false) {
+private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false, onPrompt: (String) -> Unit = {}) {
     val template = node.optString("template").ifBlank { node.optString("kind") }.ifBlank { "bar" }
     var payload = substituteExpressions(node.opt("payload"), state)
     if (payload == null || payload == JSONObject.NULL) {
@@ -973,6 +973,11 @@ private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String,
         template,
         expanded = expanded,
         hostedKey = "visualization:" + node.optString("id").ifBlank { template },
+        onRepairPrompt = onPrompt,
+        onRepair = {
+            val subject = resolveText(node.opt("title"), state).ifBlank { template }.replace(Regex("\\s+"), " ").take(80)
+            onPrompt("修复当前对话中的可视化卡片「$subject」（$template）。它渲染失败；请用该模板所需的完整有效数据重新生成，并尽量保留原有意图。")
+        },
     )
 }
 
