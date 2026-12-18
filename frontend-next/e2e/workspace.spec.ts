@@ -3658,6 +3658,31 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         text: 'Details state copy',
       },
       {
+        id: 'nested-views',
+        type: 'tabs',
+        parent: 'views',
+        tab: 'details',
+        label: 'Nested views',
+        tabs: [
+          { id: 'summary', label: 'Summary' },
+          { id: 'assumptions', label: 'Assumptions' },
+        ],
+      },
+      {
+        id: 'nested-summary-copy',
+        type: 'text',
+        parent: 'nested-views',
+        tab: 'summary',
+        text: 'Nested summary copy',
+      },
+      {
+        id: 'nested-assumptions-copy',
+        type: 'text',
+        parent: 'nested-views',
+        tab: 'assumptions',
+        text: 'Nested assumptions copy',
+      },
+      {
         id: 'curve',
         type: 'visualization',
         parent: 'panel',
@@ -3798,6 +3823,14 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await detailsTab.click();
   await expect(detailsTab).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Details state copy', { exact: true })).toBeVisible();
+  const assumptionsTab = page.getByRole('tab', { name: 'Assumptions', exact: true });
+  await assumptionsTab.click();
+  await expect(assumptionsTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Nested assumptions copy', { exact: true })).toBeVisible();
+  const overviewTab = page.getByRole('tab', { name: 'Overview', exact: true });
+  await overviewTab.click();
+  await expect(overviewTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
   await chooseMediumEffort(page);
   const composer = page.getByRole('textbox');
@@ -3809,7 +3842,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   expect(widgetContext?.content).toContain('Function explorer');
   expect(widgetContext?.content).toContain('Frequency: 2');
-  expect(widgetContext?.content).toContain('Explorer views: Details');
+  expect(widgetContext?.content).toContain('Explorer views: Overview');
+  expect(widgetContext?.content).not.toContain('Nested views: Assumptions');
 
   /* The same fences in a public share render read-only: local controls still
      work, but prompt actions and mistake-book writes must not fire. */

@@ -132,8 +132,68 @@ function tabViewStateKey(id: string) {
   return `tab:${id}`;
 }
 
+type StateResolution = { state: IntelligentUiState; tools: ReadonlyArray<unknown> };
+
+function tabIds(node: IntelligentUiNode): string[] {
+  if (!Array.isArray(node.tabs)) return [];
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const rawTab of node.tabs.slice(0, 8)) {
+    if (!isRecord(rawTab)) continue;
+    const id = typeof rawTab.id === 'string' ? rawTab.id.trim() : '';
+    if (!isSafeIntelligentUiStateKey(id) || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function selectedTabId(
+  node: IntelligentUiNode,
+  resolution: StateResolution,
+  viewState: IntelligentUiState,
+) {
+  const ids = tabIds(node);
+  if (!ids.length) return '';
+  const bind =
+    typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
+  const candidate = bind
+    ? asText(resolution.state[bind])
+    : asText(viewState[tabViewStateKey(node.id)]);
+  return ids.includes(candidate) ? candidate : ids[0];
+}
+
+/* Unbound tab navigation is a report of what the reader is looking at, not a
+   durable document value. Once a nested group leaves the active tab path (or
+   a `when` boundary hides it), its stored selection must leave the context too. */
+function visibleInCurrentView(
+  node: IntelligentUiNode,
+  nodesById: ReadonlyMap<string, IntelligentUiNode>,
+  resolution: StateResolution,
+  viewState: IntelligentUiState,
+) {
+  let current: IntelligentUiNode | undefined = node;
+  const seen = new Set<string>();
+  while (current) {
+    if (seen.has(current.id)) return false;
+    seen.add(current.id);
+    if ('when' in current && !resolveIntelligentUiValue(current.when, resolution)) return false;
+    const parentId = typeof current.parent === 'string' ? current.parent : '';
+    if (!parentId) return true;
+    const parent = nodesById.get(parentId);
+    if (!parent) return false;
+    if (parent.type === 'tabs') {
+      const tab = typeof current.tab === 'string' ? current.tab : '';
+      if (tab && tab !== selectedTabId(parent, resolution, viewState)) return false;
+    }
+    current = parent;
+  }
+  return true;
+}
+
 function widgetDetails(
   nodes: ReadonlyArray<IntelligentUiNode>,
+  nodesById: ReadonlyMap<string, IntelligentUiNode>,
   state: IntelligentUiState,
   defaults: IntelligentUiState,
   tools: ReadonlyArray<unknown>,
@@ -150,7 +210,12 @@ function widgetDetails(
     if (bind && bind in state && !Object.is(state[bind], defaults[bind])) {
       key = bind;
       current = state[bind];
-    } else if (!bind && node.type === 'tabs' && tabViewStateKey(node.id) in viewState) {
+    } else if (
+      !bind &&
+      node.type === 'tabs' &&
+      tabViewStateKey(node.id) in viewState &&
+      visibleInCurrentView(node, nodesById, resolution, viewState)
+    ) {
       key = tabViewStateKey(node.id);
       current = viewState[key];
     } else {
@@ -1375,13 +1440,10 @@ function Surface({
     setSeenDefaults(defaults);
     setState((previous) => mergeDefaults(previous, defaults));
   }
-  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools, viewState), [
-    nodes,
-    state,
-    defaults,
-    tools,
-    viewState,
-  ]);
+  const details = useMemo(
+    () => widgetDetails(nodes, nodesById, state, defaults, tools, viewState),
+    [nodes, nodesById, state, defaults, tools, viewState],
+  );
   const documentTitle = useMemo(() => {
     if (title) return title;
     const titled = nodes.find((node) => !node.parent && node.title);
