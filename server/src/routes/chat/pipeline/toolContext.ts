@@ -22,7 +22,6 @@ import { canonicalToolExampleJson } from '../../../services/tools/toolCorrection
 import { createToolTurnPolicy } from '../../../services/tools/toolTurnPolicy.js';
 import {
   buildConnectorCatalog,
-  addDeferredCoreTools,
   createConnectorActivation,
   splitInitialToolNames,
   type ConnectorActivation,
@@ -127,12 +126,9 @@ async function loadConnectorSnapshots(userId?: string): Promise<{
   return { connectorConnectionsByProvider, projectConnectorConnectionsByProvider };
 }
 
-/* Intent prewarm is an optimization, not an authorization gate: a tool that
- * is not prewarmed remains discoverable through search_connectors. Artifact
- * verbs still require an object, while a narrow structural-STEM topic list
- * prewarms the visual-first renderer for circuit/geometry/science explanations.
- * Generic prose such as "解释这个图表" or "项目为什么慢" must not load the
- * visualization or workspace toolset. */
+/* Deterministic intent hints choose prompt examples and schema breadth only.
+ * Every native core tool is attached to the provider on every hop; these
+ * heuristics never gate whether a capability can be called. */
 const DEFINITION_QUESTION = /(?:什么是|是什么意思|是什么|what\s+is|what\s+does|meaning\s+of)/i;
 
 const VISUAL_VERB =
@@ -341,34 +337,9 @@ const CHART_USAGE =
 const AC_ANALYSIS =
   /三相|线电压|相电压|线电流|相电流|星三角|谐振|频率响应|角频率|幅频特性|\b(?:rlc|three[- ]phase|phasor|frequency response|angular frequency)\b/i;
 
-const DOCUMENT_VERB =
-  /(?:写|生成|创建|制定|整理|输出|起草|做|列|给我|make|create|write|draft|generate|build|give)/i;
-const DOCUMENT_NOUN = /(?:计划|方案|需求文档|文档|规格|spec|plan|document|proposal)/i;
-
-const SITE_VERB = /(?:创建|制作|搭建|生成|建|做|写|build|create|make|generate|code)/i;
-const SITE_NOUN = /(?:站点|网站|网页|website|web\s*page|html|site)/i;
-const SCHEDULE_INTENT =
-  /(?:定时任务|安排.{0,12}任务|提醒我|到时提醒|每(?:天|日|周|星期|月|小时)|\bschedul(?:e|ed|ing)\b|\bremind me\b|\b(?:daily|weekly|monthly|hourly)\b)/i;
-
-const PAPER_VERB = /(?:找|搜索|查找|检索|查|阅读|读|推荐|search|find|look\s+up|read|recommend)/i;
-const PAPER_NOUN = /(?:论文|文献|paper|literature|arxiv)/i;
-
-const IMAGE_VERB = /(?:找|搜索|查找|搜|来|给我|展示|show|find|search|look\s+for)/i;
 const IMAGE_NOUN = /(?:图片|照片|图像|image|photo|picture)/i;
 
-/**
- * No classifier model call: prewarm clearly relevant capabilities, defer
- * the rest to the existing schema discovery path. Unknown intents retain
- * access to every enabled tool through discovery. Environment opt-out.
- */
-export function selectDeferredCoreTools(body: unknown, _mode: string): Set<string> {
-  return prewarmPlan(body).deferred;
-}
-
 function prewarmPlan(body: unknown) {
-  if (process.env.CHAT_DEFER_CORE_TOOLS === '0') {
-    return { deferred: new Set<string>(), chartTemplate: undefined };
-  }
   const messages = requestMessages(body);
   const users = messages.filter((m) => m.role === 'user');
   const latest = users.at(-1);
@@ -442,24 +413,11 @@ function prewarmPlan(body: unknown) {
   }
   const prior =
     users.length > 1 && text.length < 80 ? userRequest(users.at(-2)).slice(0, 3000) : '';
-  const intent = [raw, prior, assistantContext].filter(Boolean).join('\n');
   const refersBack =
     /^(?:好的?|继续|可以|确认|生成|修改|再来|yes|ok|continue|go ahead|do it)[。！.!\s]*$/i;
   const visualIntent = refersBack.test(text.trim())
     ? [text, prior, assistantContext].filter(Boolean).join('\n')
     : text;
-  const deferred = new Set([
-    TOOL_NAMES.codeInterpreter,
-    TOOL_NAMES.renderIntelligentUi,
-    TOOL_NAMES.getUiContract,
-    TOOL_NAMES.patchIntelligentUi,
-    TOOL_NAMES.imageSearch,
-    TOOL_NAMES.createDocument,
-    TOOL_NAMES.createSite,
-    TOOL_NAMES.scheduleTask,
-    CONNECTOR_TOOL_NAMES.ARXIV,
-  ]);
-  const enable = (...names: string[]) => names.forEach((name) => deferred.delete(name));
   /* A short follow-up inherits the prior topic for intent matching, but a
      definitional prior ("what is …") must not turn "continue" into a
      workspace request. */
@@ -476,9 +434,6 @@ function prewarmPlan(body: unknown) {
         text,
       )) ||
     (attached && /展示.{0,16}趋势|可视化|趋势图|show (?:the )?trend/i.test(text));
-  /* Tutor mode used to prewarm the whole visualization stack for every
-   * turn. Most tutor turns are prose explanations; discovery still exposes
-   * the visual tools when a chart is actually requested. */
   const directive =
     /(?:^|[，,。.!?？;；]\s*)(?:(?:please|can you|could you)\s+)?(?:draw|plot|graph|visuali[sz]e)\b/i.test(
       text,
@@ -495,50 +450,15 @@ function prewarmPlan(body: unknown) {
     (VISUAL_VERB.test(visualIntent) &&
       (VISUAL_NOUN.test(visualIntent) || (!definitional && INTERACTIVE_NOUN.test(visualIntent)))) ||
     VISUAL_STRUCTURE_TOPIC.test(visualIntent);
-  if (!skipVisual && shouldRender) {
-    enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.patchIntelligentUi);
-    /* The identified simple slider-function path uses the compact chart
-       contract; get_ui_contract stays deferred-discovery only here. */
-    if (!sliderFunction) enable(TOOL_NAMES.getUiContract);
-  }
-  // Mentioning Python, CSV or numerical methods is not itself an execution
-  // request. Prewarm only for clear run/process/export intent; deferred tool
-  // discovery remains available for less common tasks.
-  const needsCodeExecution =
-    /(?:用\s*python.{0,24}(?:运行|执行|计算|分析|绘制|处理|仿真)|(?:运行|执行).{0,16}python(?:代码|脚本)?|(?:^|[，。；！？\n])\s*(?:请\s*|帮我\s*)?(?:运行|执行)\s*(?:这段|上述|以下|我的)?\s*(?:代码|脚本|程序)(?=\s*(?:$|[\n，。；！？,.!?：:]|并|然后|并且))|python.{0,24}(?:run|execute|calculate|analyze|plot|process|simulate)|(?:run|execute|perform|calculate|analyze|process|plot).{0,30}(?:python|numpy|pandas|scipy|matplotlib|dataset|csv|excel|spreadsheet|simulation|monte carlo)|(?:分析|处理|清洗|统计|绘制).{0,20}(?:这份|这些|给定|上传|提供的)?(?:数据|csv|excel|表格)|(?:运行|执行|进行|完成|帮我做|帮我进行|做一下|做一个|perform|do|run).{0,16}(?:数据分析|数据处理|数据清洗|数据统计|数值模拟|数值仿真|数值积分|蒙特卡洛|批量计算|data analysis|data processing|numerical simulation|numerical integration|monte carlo|batch calculation)|(?:导出|转换).{0,20}(?:csv|excel|数据|文件|表格)|\b(?:import\s+(?:numpy|pandas|scipy|matplotlib)|from\s+(?:numpy|pandas|scipy|matplotlib)\b|run (?:this )?(?:code|script|simulation)|execute (?:this )?(?:code|script|simulation)|export (?:this )?(?:data|file|table|csv)|convert (?:this )?file)\b)/i.test(
-      intent,
-    );
-  const inlineVisual = !skipVisual && shouldRender;
-  const alsoComputes =
-    attached ||
-    /计算|执行.{0,12}(?:脚本|代码|程序)|数值|仿真|拟合|清洗|统计|导出.{0,12}(?:csv|数据|表格)|\b(?:calculate|compute|numerical|fit|simulate|run|execute|preprocess|statistics|export (?:csv|data))\b/i.test(
-      text,
-    );
-  if (fileExport || (needsCodeExecution && (!inlineVisual || alsoComputes))) {
-    enable(TOOL_NAMES.codeInterpreter);
-  }
-  const wantsImage =
-    (IMAGE_VERB.test(visualIntent) && IMAGE_NOUN.test(visualIntent)) ||
-    /(?:配图|附图|插入(?:网络|网上)?图片|网上.{0,12}(?:图片|照片)|(?:include|add|embed) (?:some |web |real )?(?:images|photos))/i.test(
-      visualIntent,
-    );
-  const functionGraph =
-    chartTemplate === 'function' && /图像/.test(text) && !/图片|照片|网上/.test(text);
-  if (!omit.images && !functionGraph && wantsImage) enable(TOOL_NAMES.imageSearch);
-  if (DOCUMENT_VERB.test(intent) && DOCUMENT_NOUN.test(intent)) enable(TOOL_NAMES.createDocument);
-  if (SITE_VERB.test(intent) && SITE_NOUN.test(intent)) enable(TOOL_NAMES.createSite);
-  if (!definitional && SCHEDULE_INTENT.test(intent)) enable(TOOL_NAMES.scheduleTask);
-  if (PAPER_VERB.test(intent) && PAPER_NOUN.test(intent)) enable(CONNECTOR_TOOL_NAMES.ARXIV);
+  const template =
+    skipVisual || !shouldRender || complex
+      ? undefined
+      : (replacement?.[0] ?? requestedChart(text, data));
   return {
-    deferred,
-    acAnalysis: AC_ANALYSIS.test(text) && (!DEFINITION_QUESTION.test(text) || !!chartTemplate),
-    compactChart:
-      !complex && (Boolean(chartTemplate) || (data.measured && (directive || presentsData))),
-    chartTemplate: deferred.has(TOOL_NAMES.renderIntelligentUi) ? undefined : chartTemplate,
-    sliderFunction:
-      sliderFunction &&
-      chartTemplate === 'function' &&
-      !deferred.has(TOOL_NAMES.renderIntelligentUi),
+    acAnalysis: AC_ANALYSIS.test(text) && (!DEFINITION_QUESTION.test(text) || !!template),
+    compactChart: !complex,
+    chartTemplate: template,
+    sliderFunction: sliderFunction && template === 'function',
   };
 }
 
@@ -579,16 +499,9 @@ export async function createStreamToolContext(
     await loadConnectorSnapshots(req.userId);
 
   /* The catalog and the registry are derived from the same connection
-     snapshots. The registry still knows every connected tool so an activated
-     tool can execute; the first hop only offers the core tools plus the two
-     discovery tools. */
-  const {
-    deferred: deferredCore,
-    chartTemplate,
-    compactChart,
-    acAnalysis,
-    sliderFunction,
-  } = prewarmPlan(req.body);
+     snapshots. Every enabled core tool is attached on every hop; only the
+     connected-app catalog stays behind search_connectors / get_connector_spec. */
+  const { chartTemplate, compactChart, acAnalysis, sliderFunction } = prewarmPlan(req.body);
   let connectorCatalog = buildConnectorCatalog({
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
@@ -614,18 +527,14 @@ export async function createStreamToolContext(
     mode,
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
-    connectorDiscoveryEnabled: connectorCatalog.entries.length > 0 || deferredCore.size > 0,
+    connectorDiscoveryEnabled: connectorCatalog.entries.length > 0,
     unavailableTools,
   });
-  const renderTool =
-    compactChart && !deferredCore.has(TOOL_NAMES.renderIntelligentUi)
-      ? CHART_PROVIDER_TOOL
-      : INTELLIGENT_UI_PROVIDER_TOOL;
+  const renderTool = compactChart ? CHART_PROVIDER_TOOL : INTELLIGENT_UI_PROVIDER_TOOL;
   const validationDefs = toolRegistry.definitions as RuntimeToolDefinition[];
   const toolDefs: RuntimeToolDefinition[] = validationDefs.map((definition) =>
     definition.function?.name === TOOL_NAMES.renderIntelligentUi ? renderTool : definition,
   );
-  connectorCatalog = addDeferredCoreTools(connectorCatalog, toolDefs, deferredCore);
 
   /* derive the prompt appendix from the same
    * definitions sent in the request. This keeps the injected system

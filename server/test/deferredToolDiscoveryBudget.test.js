@@ -1,9 +1,9 @@
 // @ts-check
 /*
- * Deferred-tool discovery is a three-step contract: search, read the spec,
- * then call the activated tool. Instant mode must still leave that third
- * step callable; otherwise the model does exactly what the discovery prompt
- * says and the turn closes before the activated schema is ever supplied.
+ * Native core tools are always attached to the model; connected-app actions
+ * stay in a searchable catalog. `search_connectors` activates its matches so
+ * the next hop supplies their schemas, and a direct core call never needs a
+ * discovery hop first.
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { runToolLoop } from '../src/routes/chat/pipeline/toolLoop.js';
 import { createToolLoopState } from '../src/routes/chat/pipeline/turnState.js';
 import { createToolTurnPolicy } from '../src/services/tools/toolTurnPolicy.js';
 import {
-  addDeferredCoreTools,
   buildConnectorCatalog,
   createConnectorActivation,
   splitInitialToolNames,
@@ -21,6 +20,7 @@ import {
   GET_CONNECTOR_SPEC_TOOL,
   SEARCH_CONNECTORS_TOOL,
 } from '../src/services/integrations/connectorDiscovery.js';
+import { GITHUB_TOOL } from '../src/services/integrations/connectorTools.js';
 import { INTELLIGENT_UI_PROVIDER_TOOL } from '../src/services/intelligentUi.js';
 import { TOOL_NAMES } from '../src/services/tools/toolNames.js';
 import { createChatTiming } from '../src/lib/chatTiming.js';
@@ -66,13 +66,16 @@ const toolFrame = (id, name, args) =>
     ],
   }) + 'data: [DONE]\n\n';
 
-function createDeferredToolContext() {
-  const toolDefs = [SEARCH_CONNECTORS_TOOL, GET_CONNECTOR_SPEC_TOOL, INTELLIGENT_UI_PROVIDER_TOOL];
+function createToolContext(withGithub = false) {
+  const toolDefs = [
+    SEARCH_CONNECTORS_TOOL,
+    GET_CONNECTOR_SPEC_TOOL,
+    INTELLIGENT_UI_PROVIDER_TOOL,
+    ...(withGithub ? [GITHUB_TOOL] : []),
+  ];
   const toolNames = toolDefs.map((definition) => definition.function.name);
-  const connectorCatalog = addDeferredCoreTools(
-    buildConnectorCatalog({}),
-    toolDefs,
-    new Set([TOOL_NAMES.renderIntelligentUi]),
+  const connectorCatalog = buildConnectorCatalog(
+    withGithub ? { connectorConnectionsByProvider: { github: {} } } : {},
   );
   const schemas = new Map(
     toolDefs.map((definition) => [definition.function.name, definition.function.parameters]),
@@ -111,11 +114,78 @@ function createDeferredToolContext() {
   };
 }
 
+/**
+ * @param {string[]} replies
+ * @param {ReturnType<typeof createToolContext>} context
+ */
+async function runTurn(replies, context) {
+  process.env.CHAT_TOOL_SUMMARY = '0';
+  /** @type {Record<string, any>[]} */
+  const bodies = [];
+  globalThis.fetch = async (
+    /** @type {string | URL | Request} */ _url,
+    /** @type {{ body?: unknown } | undefined} */ options,
+  ) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    return new Response(replies[Math.min(bodies.length - 1, replies.length - 1)]);
+  };
+  const state = createToolLoopState();
+  const content = [];
+  const outcome = await runToolLoop({
+    req: /** @type {any} */ ({ userId: 'user-test', body: {} }),
+    emitter: /** @type {any} */ ({
+      content: (/** @type {string} */ chunk) => content.push(chunk),
+      reasoning: () => {},
+      event: () => {},
+      toolCallDelta: () => {},
+      fatal: () => {},
+    }),
+    timing: createChatTiming(),
+    watchdog: createTurnWatchdog(turnWatchdogLimits()),
+    abortController: new AbortController(),
+    turnId: null,
+    sessionIdFromQuery: null,
+    projectIdFromBody: null,
+    provider: /** @type {any} */ ({
+      url: 'https://llm.example.test/v1',
+      keyPlaintext: 'test-only',
+      model: 'test-model',
+    }),
+    finalMessages: /** @type {any} */ ([{ role: 'user', content: '生成' }]),
+    safeExtraBody: undefined,
+    mode: 'chat',
+    temperature: 0.3,
+    maxTokens: undefined,
+    reasoning_effort: 'none',
+    responseSpeed: 'standard',
+    toolCtxPromise: /** @type {any} */ (Promise.resolve(context)),
+    turnEvents: /** @type {any} */ ({
+      generation: () => {},
+      reasoning: () => {},
+      toolArguments: () => {},
+      registerSources: () => {},
+      patchUi: () => {},
+      citeSources: () => ({ ok: true }),
+    }),
+    activity: /** @type {any} */ ({
+      thinking: () => {},
+      tool: () => {},
+      synthesizing: () => {},
+      publicSummary: () => {},
+    }),
+    state,
+    promptTokens: 4,
+    reportTtfb: () => {},
+    checkpointTurn: () => {},
+    clearTurnTimer: () => {},
+  });
+  return { outcome, bodies, state, content };
+}
+
 test(
-  'instant mode offers a deferred tool after search and spec discovery',
+  'core tools are attached on the first hop and run without discovery',
   { timeout: 5000 },
   async () => {
-    process.env.CHAT_TOOL_SUMMARY = '0';
     const visualArgs = {
       nodes: [
         {
@@ -126,93 +196,53 @@ test(
       ],
     };
     const replies = [
-      toolFrame('search-1', TOOL_NAMES.searchConnectors, { query: 'visualization chart' }),
-      toolFrame('spec-1', TOOL_NAMES.getConnectorSpec, { tool: TOOL_NAMES.renderIntelligentUi }),
       toolFrame('render-1', TOOL_NAMES.renderIntelligentUi, visualArgs),
       stopFrame('Done.'),
     ];
-    /** @type {Record<string, any>[]} */
-    const bodies = [];
-    globalThis.fetch = async (
-      /** @type {string | URL | Request} */ _url,
-      /** @type {{ body?: unknown } | undefined} */ options,
-    ) => {
-      bodies.push(JSON.parse(String(options?.body)));
-      return new Response(replies[Math.min(bodies.length - 1, replies.length - 1)]);
-    };
-
-    const state = createToolLoopState();
-    const content = [];
-    const outcome = await runToolLoop({
-      req: /** @type {any} */ ({ userId: 'user-test', body: {} }),
-      emitter: /** @type {any} */ ({
-        content: (/** @type {string} */ chunk) => content.push(chunk),
-        reasoning: () => {},
-        event: () => {},
-        toolCallDelta: () => {},
-        fatal: () => {},
-      }),
-      timing: createChatTiming(),
-      watchdog: createTurnWatchdog(turnWatchdogLimits()),
-      abortController: new AbortController(),
-      turnId: null,
-      sessionIdFromQuery: null,
-      projectIdFromBody: null,
-      provider: /** @type {any} */ ({
-        url: 'https://llm.example.test/v1',
-        keyPlaintext: 'test-only',
-        model: 'test-model',
-      }),
-      finalMessages: /** @type {any} */ ([{ role: 'user', content: '生成' }]),
-      safeExtraBody: undefined,
-      mode: 'chat',
-      temperature: 0.3,
-      maxTokens: undefined,
-      reasoning_effort: 'none',
-      responseSpeed: 'standard',
-      toolCtxPromise: /** @type {any} */ (Promise.resolve(createDeferredToolContext())),
-      turnEvents: /** @type {any} */ ({
-        generation: () => {},
-        reasoning: () => {},
-        toolArguments: () => {},
-        registerSources: () => {},
-        patchUi: () => {},
-        citeSources: () => ({ ok: true }),
-      }),
-      activity: /** @type {any} */ ({
-        thinking: () => {},
-        tool: () => {},
-        synthesizing: () => {},
-        publicSummary: () => {},
-      }),
-      state,
-      promptTokens: 4,
-      reportTtfb: () => {},
-      checkpointTurn: () => {},
-      clearTurnTimer: () => {},
-    });
-
-    const hasRenderTool = (/** @type {Record<string, any> | undefined} */ body) =>
-      Boolean(
-        body?.tools?.some(
-          (/** @type {any} */ tool) => tool.function?.name === TOOL_NAMES.renderIntelligentUi,
-        ),
-      );
+    const { outcome, bodies, state, content } = await runTurn(replies, createToolContext());
+    const hasTool = (
+      /** @type {Record<string, any> | undefined} */ body,
+      /** @type {string} */ name,
+    ) => Boolean(body?.tools?.some((/** @type {any} */ tool) => tool.function?.name === name));
     assert.equal(outcome, undefined);
-    assert.equal(bodies.length, 4, 'search, spec, activated render call, then the prose hop');
-    assert.equal(hasRenderTool(bodies[0]), false, 'the render schema starts deferred');
-    assert.equal(hasRenderTool(bodies[1]), false, 'the spec has not activated it yet');
-    assert.equal(
-      hasRenderTool(bodies[2]),
-      true,
-      'the activated schema is supplied on the next hop',
-    );
+    assert.equal(bodies.length, 2, 'render call then prose hop');
+    assert.equal(hasTool(bodies[0], TOOL_NAMES.renderIntelligentUi), true);
     assert.deepEqual(
       state.executedToolCalls.map((call) => call.name),
-      [TOOL_NAMES.searchConnectors, TOOL_NAMES.getConnectorSpec, TOOL_NAMES.renderIntelligentUi],
+      [TOOL_NAMES.renderIntelligentUi],
     );
     assert.equal(state.executedToolCalls.at(-1)?.status, 'completed');
     assert.equal(state.fullText, 'Done.');
     assert.equal(content.join(''), 'Done.');
+  },
+);
+
+test(
+  'search_connectors activates a connected-app tool for the next hop',
+  { timeout: 5000 },
+  async () => {
+    const context = createToolContext(true);
+    const replies = [
+      toolFrame('search-1', TOOL_NAMES.searchConnectors, { query: 'github repositories' }),
+      stopFrame('Found the repositories.'),
+    ];
+    const { outcome, bodies, state } = await runTurn(replies, context);
+    const hasTool = (
+      /** @type {Record<string, any> | undefined} */ body,
+      /** @type {string} */ name,
+    ) => Boolean(body?.tools?.some((/** @type {any} */ tool) => tool.function?.name === name));
+    assert.equal(outcome, undefined);
+    assert.equal(hasTool(bodies[0], 'github_list_repos'), false, 'connected action starts hidden');
+    assert.equal(
+      hasTool(bodies[1], 'github_list_repos'),
+      true,
+      'search activates the match for the next hop',
+    );
+    assert.equal(context.connectorActivation.has('github_list_repos'), true);
+    assert.deepEqual(
+      state.executedToolCalls.map((call) => call.name),
+      [TOOL_NAMES.searchConnectors],
+    );
+    assert.equal(state.fullText, 'Found the repositories.');
   },
 );

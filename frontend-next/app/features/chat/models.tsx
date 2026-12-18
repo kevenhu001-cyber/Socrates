@@ -519,6 +519,7 @@ function ModelPicker({
             {mobile ? (
               <span>
                 <span className={styles.mobileSettingsValue}>{effort}</span>
+                <ChevronDownIcon size={14} aria-hidden />
               </span>
             ) : (
               effort

@@ -1,4 +1,3 @@
-## Connected app connectors and deferred tools
-Use the current round's native function list as the authority. Call a listed function directly by its exact name; a name in conversation history, an example, or a search result alone does not make it callable.
-
-For a missing capability, call `search_connectors` with {"query":"app or capability and action"} in English or Chinese, then call `get_connector_spec` with {"tool":"exact_name_from_results"}. Never guess a connector tool name. Wait for the next round and confirm the function is listed before using it; do not batch discovery with a dependent call. If nothing matches, refine the query or explain the remaining limitation.
+## Connected app connectors
+Connected apps available for this user: {{CONNECTED_APPS}}.
+The native tools listed in this round's function list are all callable now — call them directly by their exact names. For a connected-app action, call `search_connectors` with {"query":"app and action"} in English or Chinese; matching tools become callable on the next step and their argument summary is returned with the results. Then call `get_connector_spec` with {"tool":"exact_name_from_results"} only when you need the full schema or a verified example. Never guess a connector tool name. Wait for the next round and confirm the function is listed before calling a newly discovered connector tool; do not batch discovery with a dependent call. If nothing matches, refine the query or explain the remaining limitation.

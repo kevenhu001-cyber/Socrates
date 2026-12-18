@@ -77,3 +77,10 @@ export function toolMark(name: string) {
   const [service, subservice] = key.split('_');
   return connectorMark(service) || connectorMark(service + (subservice ?? ''));
 }
+
+export function toolMarkIsMono(name: string) {
+  const key = name.toLowerCase().replace(/^oc_?/, '');
+  const [service, subservice] = key.split('_');
+  const resolved = connectorMark(service) ? service : service + (subservice ?? '');
+  return monochromeMarks.has(markKey(resolved));
+}

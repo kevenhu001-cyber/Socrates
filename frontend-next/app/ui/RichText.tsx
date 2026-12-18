@@ -79,6 +79,9 @@ const inlineTags = [
   'mstyle',
 ];
 const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
+/* Anchors stay out of the default inline allowlist because that renderer also
+   sits inside control labels; prose lines that are not controls opt in. */
+const inlineLinkTags = [...inlineTags, 'a'];
 
 /**
  * Shared Markdown/GFM/KaTeX text for model- and tool-authored copy outside
@@ -88,12 +91,14 @@ const inlineComponents: Components = { p: ({ children }) => <>{children}</> };
 export const RichText = memo(function RichText({
   text,
   inline = false,
+  links = false,
   className,
   skeletonClassName,
   components,
 }: Readonly<{
   text: string;
   inline?: boolean;
+  links?: boolean;
   className?: string;
   skeletonClassName?: string;
   components?: Components;
@@ -111,7 +116,7 @@ export const RichText = memo(function RichText({
       remarkPlugins={mathReady ? mathRemarkPlugins : plainRemarkPlugins}
       rehypePlugins={mathReady && katex ? katex : noRehypePlugins}
       components={inline ? inlineComponents : components}
-      allowedElements={inline ? inlineTags : undefined}
+      allowedElements={inline ? (links ? inlineLinkTags : inlineTags) : undefined}
       unwrapDisallowed
     >
       {mathReady ? mathText(source) : text}

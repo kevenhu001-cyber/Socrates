@@ -54,7 +54,7 @@ export function createToolRegistry({
   mode?: string;
   connectorConnectionsByProvider?: Record<string, unknown>;
   projectConnectorConnectionsByProvider?: Record<string, unknown>;
-  /** Offer search_connectors/get_connector_spec when at least one connector is connected. */
+  /** Offer search_connectors/get_connector_spec when at least one connected app has actions. */
   connectorDiscoveryEnabled?: boolean;
   /** Tools that failed too often for this user in the last few minutes
    *  (`services/tools/toolHealth.ts`). Hidden here rather than in the turn
@@ -182,11 +182,11 @@ export function createToolRegistry({
       sessionSerial: 'durable-writes',
     },
 
-    /* Connected-app discovery. The model sees these two small tools instead
-       of every connected connector; get_connector_spec activates one tool
-       for the next hop. Pure because discovery has no external side effect;
-       sessionSerial keeps two discovery calls from racing the activation
-       set. */
+    /* Connected-app discovery. Core native tools are always attached, while
+       connected-app actions stay behind these two small tools; searching or
+       reading a spec activates matches for the next hop. Pure because
+       discovery has no external side effect; sessionSerial keeps two
+       discovery calls from racing the activation set. */
     {
       modelDefinition: SEARCH_CONNECTORS_TOOL,
       enabled: Boolean(connectorDiscoveryEnabled),
