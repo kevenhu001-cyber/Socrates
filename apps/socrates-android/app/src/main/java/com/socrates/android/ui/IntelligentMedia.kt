@@ -44,7 +44,6 @@ import com.socrates.android.data.ApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import kotlin.math.roundToInt
 import java.net.URL
 
 internal typealias IntelligentImageLoader = suspend (String) -> Bitmap?
@@ -392,7 +391,7 @@ internal fun IntelligentImageGalleryNode(node: JSONObject, state: MutableMap<Str
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (label.isNotBlank()) IntelligentInlineRichText(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
         val requestedColumns = resolveText(node.opt("columns"), state).toDoubleOrNull()
-            ?.takeIf { it.isFinite() }?.roundToInt() ?: if (images.size == 1) 1 else 2
+            ?.takeIf { it.isFinite() }?.let(::intelligentUiRoundHalfUp) ?: if (images.size == 1) 1 else 2
         val columns = requestedColumns.coerceIn(1, 4)
         images.chunked(columns).forEachIndexed { rowIndex, rowImages ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

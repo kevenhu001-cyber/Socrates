@@ -1108,6 +1108,47 @@ $$
         assertEquals(0, composeRule.onAllNodesWithText("无动作").fetchSemanticsNodes().size)
     }
 
+    @Test fun intelligentPanelGroupsHeaderMetricsAndFooterActions() {
+        val source = """{"id":"root","type":"panel","title":"学习面板","description":"实时概览"}
+{"id":"badge","type":"badge","parent":"root","label":"Q=5"}
+{"id":"m1","type":"metric","parent":"root","label":"准确率","value":"90%"}
+{"id":"m2","type":"metric","parent":"root","label":"样本","value":"12"}
+{"id":"explanation","type":"text","parent":"root","text":"解释正文"}
+{"id":"action","type":"button","parent":"root","label":"继续分析","action":{"type":"prompt","prompt":"继续"}}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("继续分析").fetchSemanticsNodes().isNotEmpty()
+        }
+        val titleBounds = composeRule.onNodeWithText("学习面板").fetchSemanticsNode().boundsInRoot
+        val badgeBounds = composeRule.onNodeWithText("Q=5").fetchSemanticsNode().boundsInRoot
+        assertTrue(badgeBounds.left > titleBounds.left)
+        assertTrue(badgeBounds.top < composeRule.onNodeWithText("准确率").fetchSemanticsNode().boundsInRoot.top)
+        val firstMetricTop = composeRule.onNodeWithText("准确率").fetchSemanticsNode().boundsInRoot.top
+        val secondMetricTop = composeRule.onNodeWithText("样本").fetchSemanticsNode().boundsInRoot.top
+        assertEquals(firstMetricTop.toDouble(), secondMetricTop.toDouble(), 1.0)
+        val explanationBottom = composeRule.onNodeWithText("解释正文").fetchSemanticsNode().boundsInRoot.bottom
+        val actionTop = composeRule.onNodeWithText("继续分析").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(actionTop >= explanationBottom)
+    }
+
+    @Test fun intelligentCalloutRendersNestedChildren() {
+        val source = """{"id":"root","type":"panel","title":"容器"}
+{"id":"callout","type":"callout","parent":"root","title":"提示","text":"先看这里"}
+{"id":"nested","type":"text","parent":"callout","text":"嵌套内容"}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("嵌套内容").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun blankIntelligentTableCellsKeepTheirColumnSlot() {
         val source = """{"id":"root","type":"panel","title":"表格"}
 {"id":"table","type":"table","parent":"root","columns":[{"key":"a","label":"甲列"},{"key":"b","label":"乙列"}],"rows":[{"a":"","b":"右侧值"}]}""".trimIndent()
