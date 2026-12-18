@@ -120,6 +120,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   const [appliedValues, setAppliedValues] = useState<Record<string, number> | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const defaults = useRef<Record<string, number>>({});
+  const comparisonControls = useRef<HTMLDivElement>(null);
   const connection = useRef<Client | null>(null);
   const workerRun = useRef(0);
   const latest = useRef<Input>({ values: {}, time: 0 });
@@ -399,7 +400,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
         {ready?.caption && <div className="sim-caption">{ready.caption}</div>}
         <div className="sim-comparison">
           <SimulationView view={plot} comparison />
-          <div className="sim-comparison-controls">
+          <div className="sim-comparison-controls" ref={comparisonControls}>
             <SimulationView view={metrics} />
             {parameterBlock()}
             <div className="sim-actions">
@@ -419,7 +420,13 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 variant="ghost"
                 size="sm"
                 disabled={!changed}
-                onClick={() => setValues({ ...defaults.current })}
+                onClick={(event) => {
+                  setValues({ ...defaults.current });
+                  if (event.detail === 0)
+                    comparisonControls.current
+                      ?.querySelector<HTMLElement>('input[type="range"]')
+                      ?.focus({ preventScroll: true });
+                }}
               >
                 重置
               </Button>
