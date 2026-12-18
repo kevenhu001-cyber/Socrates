@@ -27,7 +27,41 @@ export function parseFunctionExpression(source) {
     floor: Math.floor,
     ceil: Math.ceil,
     round: Math.round,
+    sign: Math.sign,
+    heaviside: function (x) {
+      return x >= 0 ? 1 : 0;
+    },
+    arcsin: Math.asin,
+    arccos: Math.acos,
+    arctan: Math.atan,
+    cot: function (x) {
+      return 1 / Math.tan(x);
+    },
+    sec: function (x) {
+      return 1 / Math.cos(x);
+    },
+    csc: function (x) {
+      return 1 / Math.sin(x);
+    },
+    log2: Math.log2,
   };
+  /* Variadic and lazy-shape teaching functions. min/max take two or more
+     arguments; if(condition, yes, no) selects piecewise branches. Numeric
+     NaN propagation makes eager branch evaluation harmless here. */
+  var variadic = {
+    min: Math.min,
+    max: Math.max,
+    if: function (condition, yes, no) {
+      return condition ? yes : no;
+    },
+    pow: Math.pow,
+    atan2: Math.atan2,
+    mod: function (a, b) {
+      return a % b;
+    },
+  };
+  /* Exact arities where the count is fixed; min/max take two or more. */
+  var arity = { if: 3, pow: 2, atan2: 2, mod: 2 };
   function peek() {
     return input[index] || '';
   }
@@ -71,6 +105,43 @@ export function parseFunctionExpression(source) {
     }
     return left;
   }
+  /* Piecewise teaching functions need comparisons (1/0) and the ternary
+     branch, layered below additive precedence in the usual order. */
+  function compare(left, right, operator) {
+    return function (x) {
+      var a = left(x),
+        b = right(x);
+      if (operator === '<') return a < b ? 1 : 0;
+      if (operator === '>') return a > b ? 1 : 0;
+      if (operator === '<=') return a <= b ? 1 : 0;
+      if (operator === '>=') return a >= b ? 1 : 0;
+      if (operator === '==') return a === b ? 1 : 0;
+      return a !== b ? 1 : 0;
+    };
+  }
+  function comparison() {
+    var left = expression();
+    var operator = null;
+    if (input.slice(index, index + 2) === '<=') operator = '<=';
+    else if (input.slice(index, index + 2) === '>=') operator = '>=';
+    else if (input.slice(index, index + 2) === '==') operator = '==';
+    else if (input.slice(index, index + 2) === '!=') operator = '!=';
+    else if (peek() === '<') operator = '<';
+    else if (peek() === '>') operator = '>';
+    if (!operator) return left;
+    index += operator.length;
+    return compare(left, expression(), operator);
+  }
+  function conditional() {
+    var condition = comparison();
+    if (!consume('?')) return condition;
+    var yes = conditional();
+    if (!consume(':')) fail('Expected : in conditional');
+    var no = conditional();
+    return function (x) {
+      return condition(x) ? yes(x) : no(x);
+    };
+  }
   function term() {
     var left = unary();
     while (peek() === '*' || peek() === '/') {
@@ -100,7 +171,7 @@ export function parseFunctionExpression(source) {
   }
   function atom() {
     if (consume('(')) {
-      var nested = expression();
+      var nested = conditional();
       if (!consume(')')) fail('Expected )');
       return nested;
     }
@@ -128,15 +199,32 @@ export function parseFunctionExpression(source) {
       return function () {
         return Math.E;
       };
-    if (!functions[name]) fail('Unsupported function ' + name);
+    if (!functions[name] && !variadic[name]) fail('Unsupported function ' + name);
     if (!consume('(')) fail('Expected ( after ' + name);
-    var argument = expression();
+    if (variadic[name]) {
+      var args = [conditional()];
+      while (consume(',')) args.push(conditional());
+      if (!consume(')')) fail('Expected ) after ' + name);
+      if (arity[name] && args.length !== arity[name])
+        fail(name + ' takes exactly ' + arity[name] + ' arguments');
+      if ((name === 'min' || name === 'max') && args.length < 2)
+        fail(name + ' takes at least 2 arguments');
+      return function (x) {
+        return variadic[name].apply(
+          null,
+          args.map(function (arg) {
+            return arg(x);
+          }),
+        );
+      };
+    }
+    var argument = conditional();
     if (!consume(')')) fail('Expected ) after ' + name);
     return function (x) {
       return functions[name](argument(x));
     };
   }
-  var evaluator = expression();
+  var evaluator = conditional();
   if (index !== input.length) fail('Unexpected token ' + peek());
   return evaluator;
 }

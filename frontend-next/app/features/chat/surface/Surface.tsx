@@ -36,7 +36,7 @@ import {
   type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
-import { bindFunctionExpression } from '@socrates/core/visualizationNormalize';
+import { bindFunctionExpression, bindingKey } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
@@ -455,8 +455,11 @@ function resolvePayloadValue(
        value is parenthesised so `-2` under an exponent and `2{a}x` stay
        correct, and unknown keys keep their braces. */
     if (formula) return bindFunctionExpression(value, context.state);
+    /* The contract documents {state:key} alongside bare {key}; strip the
+       prefix through the shared binder rule so prose labels never leak the
+       literal braces the formula path already resolves. */
     return value.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key: string) =>
-      expressionReplacement(context.state[key], whole),
+      expressionReplacement(context.state[bindingKey(context.state, key)], whole),
     );
   }
   return value;

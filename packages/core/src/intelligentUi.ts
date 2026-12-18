@@ -478,6 +478,16 @@ export function resolveIntelligentUiValue(
 ): unknown {
   if (!isRecord(value)) {
     if (Array.isArray(value)) return value.map((item) => resolveIntelligentUiValue(item, context));
+    /* A whole-string "{key}" / "{state:key}" placeholder is the string form
+       of a state reference — the model writes it in metric and badge values
+       because the contract shorthands the object form the same way. Only an
+       exact match resolves: prose and LaTeX (\\frac{a}{b}) never match the
+       whole string, and unknown keys keep their literal braces. */
+    if (typeof value === 'string') {
+      const placeholder = /^\{(state:)?([A-Za-z0-9._]+)\}$/.exec(value);
+      if (placeholder && Object.hasOwn(context.state, placeholder[2]))
+        return context.state[placeholder[2]];
+    }
     return value;
   }
 

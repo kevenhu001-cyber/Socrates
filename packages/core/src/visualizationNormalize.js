@@ -908,7 +908,7 @@ export function normalizeFunctionExpression(source) {
  * leading coefficient (`2{a}x`) cannot corrupt precedence; unknown or
  * non-scalar keys keep their literal braces so the template never freezes.
  */
-function bindingKey(state, key) {
+export function bindingKey(state, key) {
   return !Object.hasOwn(state, key) && key.startsWith('state:') ? key.slice(6) : key;
 }
 

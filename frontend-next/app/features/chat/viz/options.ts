@@ -1,6 +1,13 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
 import { isLightColor, toRgba } from '@mantine/core';
 import { numericLineAxis } from '@socrates/core/visualizationNormalize';
+import {
+  derivative,
+  findExtrema,
+  findIntersections,
+  findZeros,
+  integrate,
+} from '@socrates/core/functionAnalysis';
 import { sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
 import type { Point, SampledView } from '../surface/simulation/protocol';
@@ -80,10 +87,132 @@ function chartValueFormatter(payload: VizSpec['payload']) {
     typeof value === 'number' && Number.isFinite(value) ? format.format(value) : '-';
 }
 
+type AnalysisMark = Record<string, unknown>;
+
+/* Compact teaching-label numbers: 4 significant digits without trailing
+   noise, language-neutral because the marks are pure mathematics. */
+function analysisNumber(value: number): string {
+  /* Bisection lands within 1e-12 of a clean root — a teaching label must
+     read (0, -2), not (4.663e-12, -2). */
+  if (Math.abs(value) < 1e-9) return '0';
+  return String(Number(value.toPrecision(4)));
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/* Numerical analysis of the sampled curves: zeros, extrema, intersections,
+   tangent lines and integral areas, all computed from the exact evaluators
+   the sampler already built — so a bound slider re-renders the marks with
+   the curve, never against a stale formula. Results use the annotation
+   vocabulary (plus the internal 'segment' kind for tangent lines), which
+   keeps every mark inside the existing markPoint/markLine/markArea paint
+   channels. */
+function computeAnalysisMarks(
+  seriesList: NormalizedFunctionSeries[],
+  raw: unknown,
+): AnalysisMark[] {
+  if (!raw || typeof raw !== 'object' || !seriesList.length) return [];
+  const request = raw as Record<string, unknown>;
+  const marks: AnalysisMark[] = [];
+  const first = seriesList[0];
+
+  if (request.zeros === true)
+    for (const item of seriesList)
+      for (const x of findZeros(item.evaluator, item.domain[0], item.domain[1]))
+        marks.push({
+          kind: 'point',
+          x,
+          y: item.evaluator(x) || 0,
+          label: `x≈${analysisNumber(x)}`,
+          color: 'highlight',
+        });
+
+  if (request.extrema === true)
+    for (const item of seriesList)
+      for (const ex of findExtrema(item.evaluator, item.domain[0], item.domain[1]))
+        marks.push({
+          kind: 'point',
+          x: ex.x,
+          y: ex.y,
+          label: `(${analysisNumber(ex.x)}, ${analysisNumber(ex.y)})`,
+          color: 'success',
+        });
+
+  if (request.intersections === true)
+    for (let i = 0; i < seriesList.length; i++)
+      for (let j = i + 1; j < seriesList.length; j++) {
+        const a = seriesList[i],
+          b = seriesList[j];
+        const lo = Math.max(a.domain[0], b.domain[0]);
+        const hi = Math.min(a.domain[1], b.domain[1]);
+        if (!(lo < hi)) continue;
+        for (const point of findIntersections(a.evaluator, b.evaluator, lo, hi))
+          marks.push({
+            kind: 'point',
+            x: point.x,
+            y: point.y,
+            label: `(${analysisNumber(point.x)}, ${analysisNumber(point.y)})`,
+            color: 'danger',
+          });
+      }
+
+  if (Array.isArray(request.tangents))
+    for (const entry of request.tangents.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as Record<string, unknown>;
+      const x0 = finiteNumber(record.x);
+      if (x0 === null) continue;
+      const item = first;
+      const y0 = item.evaluator(x0);
+      const slope = derivative(item.evaluator, x0);
+      if (!Number.isFinite(y0) || slope === null) continue;
+      /* The segment spans the curve's own domain so the line reads as the
+         tangent without outrunning the plot. */
+      const x1 = item.domain[0],
+        x2 = item.domain[1];
+      const label =
+        typeof record.label === 'string' ? (record.label as string) : `k≈${analysisNumber(slope)}`;
+      marks.push({
+        kind: 'segment',
+        x1,
+        y1: y0 + slope * (x1 - x0),
+        x2,
+        y2: y0 + slope * (x2 - x0),
+        label,
+        color: 'secondary',
+      });
+      marks.push({ kind: 'point', x: x0, y: y0, color: 'secondary' });
+    }
+
+  if (Array.isArray(request.integrals))
+    for (const entry of request.integrals.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as Record<string, unknown>;
+      const from = finiteNumber(record.from);
+      const to = finiteNumber(record.to);
+      if (from === null || to === null || !(from < to)) continue;
+      const item = first;
+      /* Clip to where the curve actually exists — an authored bound outside
+         the domain must not silently zero the integral. */
+      const lo = Math.max(from, item.domain[0]);
+      const hi = Math.min(to, item.domain[1]);
+      if (!(lo < hi)) continue;
+      const value = integrate(item.evaluator, lo, hi);
+      if (value === null) continue; // improper across a pole — no honest band
+      const label = typeof record.label === 'string' ? record.label : `∫≈${analysisNumber(value)}`;
+      marks.push({ kind: 'band', x1: lo, x2: hi, label, color: 'primary' });
+    }
+
+  return marks;
+}
+
 export function normalizeFunction(spec: VizSpec): {
   series: NormalizedFunctionSeries[];
   xExtent: [number, number];
   yExtent: [number, number];
+  analysisMarks: AnalysisMark[];
 } {
   const payload = spec.payload || {};
   let minY = Infinity,
@@ -135,7 +264,12 @@ export function normalizeFunction(spec: VizSpec): {
   });
   const yExtent: [number, number] =
     Number.isFinite(minY) && Number.isFinite(maxY) ? [minY, maxY] : [-1, 1];
-  return { series: series, xExtent: [minX, maxX], yExtent: yExtent };
+  return {
+    series: series,
+    xExtent: [minX, maxX],
+    yExtent: yExtent,
+    analysisMarks: computeAnalysisMarks(series, payload.analysis),
+  };
 }
 
 export type FunctionPlot = ReturnType<typeof normalizeFunction>;
@@ -231,7 +365,12 @@ function functionChartOption(
   const normalized = prepared ?? normalizeFunction(spec);
   if (!normalized.series.length)
     throw new Error('No finite function values were produced for the requested domain.');
-  const annotations = chartAnnotations(spec, colors, fontFamily);
+  const authored = Array.isArray(spec.payload.annotations) ? spec.payload.annotations : [];
+  const annotations = annotationMarks(
+    [...authored, ...normalized.analysisMarks],
+    colors,
+    fontFamily,
+  );
   /* Fit the axis to the measured extent exactly; only a collapsed extent
      (every sample at one x) gets a symmetric pad so a span still exists. */
   const xPad =
@@ -825,10 +964,13 @@ function annotationColor(raw: unknown, colors: VizColors): string {
 }
 
 function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string): ChartOption {
-  const raw = spec.payload.annotations;
+  return annotationMarks(spec.payload.annotations, colors, fontFamily);
+}
+
+function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): ChartOption {
   if (!Array.isArray(raw)) return {};
   const points: ChartOption[] = [];
-  const lines: ChartOption[] = [];
+  const lines: Array<ChartOption | ChartOption[]> = [];
   const areas: Array<Array<ChartOption>> = [];
   const finite = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -881,11 +1023,54 @@ function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string):
           : { show: false },
         emphasis: { disabled: true },
       });
+    } else if (note.kind === 'segment') {
+      /* Free-slope line segment (computed tangents): two coordinate pairs
+         in ECharts' markLine data form. Internal — the authored annotation
+         contract only covers axis lines. */
+      const x1 = finite(note.x1);
+      const y1 = finite(note.y1);
+      const x2 = finite(note.x2);
+      const y2 = finite(note.y2);
+      if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
+      lines.push([
+        {
+          coord: [x1, y1],
+          symbol: 'none',
+          lineStyle: { color, type: 'dashed', width: 1.5 },
+          label: labelText
+            ? {
+                show: true,
+                formatter: labelText,
+                color,
+                fontFamily,
+                fontSize: 11,
+                position: 'insideEndTop',
+              }
+            : { show: false },
+        },
+        { coord: [x2, y2], symbol: 'none' },
+      ]);
     } else if (note.kind === 'band') {
       const x1 = finite(note.x1);
       const x2 = finite(note.x2);
       if (x1 == null || x2 == null) continue;
-      areas.push([{ xAxis: x1, itemStyle: { color, opacity: 0.12 } }, { xAxis: x2 }]);
+      areas.push([
+        {
+          xAxis: x1,
+          itemStyle: { color, opacity: 0.12 },
+          label: labelText
+            ? {
+                show: true,
+                formatter: labelText,
+                color,
+                fontFamily,
+                fontSize: 11,
+                position: 'insideTop',
+              }
+            : { show: false },
+        },
+        { xAxis: x2 },
+      ]);
     }
   }
   const out: ChartOption = {};

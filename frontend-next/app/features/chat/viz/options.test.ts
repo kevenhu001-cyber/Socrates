@@ -278,3 +278,126 @@ describe('demonstrationPlotOption stems', () => {
     expect((yAxis.axisLabel as Option).hideOverlap).toBe(true);
   });
 });
+
+describe('function analysis rendering', () => {
+  const analysisOption = (payload: Record<string, unknown>) =>
+    optionForChart(spec('function', payload), palette(), false);
+
+  it('marks zeros and extrema numerically on the first series', () => {
+    const option = analysisOption({
+      functions: [{ expression: 'x^2-2', domain: [-2, 2.5] }],
+      analysis: { zeros: true, extrema: true },
+    });
+    const first = axes(option).series[0];
+    const points = ((first.markPoint as Option).data as Option[]) ?? [];
+    /* Zeros at ±√2 and the minimum at (0, -2) all arrive as points. */
+    const labels = points.map((p) => String((p.label as Option)?.formatter ?? ''));
+    expect(labels.some((l) => l.includes('1.414'))).toBe(true);
+    expect(labels.some((l) => l.includes('-1.414'))).toBe(true);
+    expect(labels.some((l) => l.includes('(0, -2)'))).toBe(true);
+    const coords = points.map((p) => p.coord as number[]);
+    const root = coords.find((c) => Math.abs(c[0] - Math.SQRT2) < 1e-6);
+    expect(root).toBeTruthy();
+    expect(Math.abs((root as number[])[1])).toBeLessThan(1e-6);
+  });
+
+  it('never marks a pole as a zero', () => {
+    const option = analysisOption({
+      functions: [{ expression: '1/x', domain: [-1, 1] }],
+      analysis: { zeros: true, extrema: true },
+    });
+    const first = axes(option).series[0];
+    expect(((first.markPoint as Option) ?? {}).data ?? []).toEqual([]);
+  });
+
+  it('marks intersections of two curves', () => {
+    const option = analysisOption({
+      functions: [
+        { expression: 'x', domain: [-1, 2] },
+        { expression: 'x^2', domain: [-1, 2] },
+      ],
+      analysis: { intersections: true },
+    });
+    const points = (axes(option).series[0].markPoint as Option)?.data as Option[];
+    const xs = points.map((p) => (p.coord as number[])[0]).sort((a, b) => a - b);
+    expect(xs.length).toBe(2);
+    expect(Math.abs(xs[0])).toBeLessThan(1e-6);
+    expect(Math.abs(xs[1] - 1)).toBeLessThan(1e-6);
+  });
+
+  it('draws tangents as dashed segments with the slope label', () => {
+    const option = analysisOption({
+      functions: [{ expression: 'x^2', domain: [-2, 2] }],
+      analysis: { tangents: [{ x: 1 }] },
+    });
+    const first = axes(option).series[0];
+    const segments = ((first.markLine as Option).data as unknown[]) ?? [];
+    const pair = segments.find((entry) => Array.isArray(entry)) as Option[];
+    expect(pair).toBeTruthy();
+    /* Tangent of x^2 at x=1: slope 2 through (1,1) — endpoints at ±2. */
+    const [start, end] = pair;
+    const [sx, sy] = start.coord as number[];
+    const [ex, ey] = end.coord as number[];
+    expect(sx).toBe(-2);
+    expect(ex).toBe(2);
+    expect(Math.abs(sy - -5)).toBeLessThan(1e-4); // 1 + 2*(-2-1)
+    expect(Math.abs(ey - 3)).toBeLessThan(1e-4); // 1 + 2*(2-1)
+    expect(String((start.label as Option)?.formatter ?? '')).toContain('k≈2');
+    /* The touch point is marked too. */
+    const points = (first.markPoint as Option).data as Option[];
+    expect(points.some((p) => Math.abs((p.coord as number[])[0] - 1) < 1e-9)).toBe(true);
+  });
+
+  it('shades integrals with the computed value', () => {
+    const option = analysisOption({
+      functions: [{ expression: 'x^2', domain: [-2, 2] }],
+      analysis: { integrals: [{ from: 0, to: 1 }] },
+    });
+    const areas = (axes(option).series[0].markArea as Option)?.data as Array<[Option, Option]>;
+    expect(areas?.length).toBe(1);
+    const [start, end] = areas[0];
+    expect(start.xAxis).toBe(0);
+    expect(end.xAxis).toBe(1);
+    expect(String((start.label as Option)?.formatter ?? '')).toContain('0.3333');
+  });
+
+  it('recomputes against the bound expression, not the template', () => {
+    /* The surface substitutes slider state before render; analysis must
+       follow the substituted curve. With a=2 the parabola 2x²-8 has zeros
+       at ±2 — a stale-formula computation would miss them. */
+    const option = analysisOption({
+      functions: [{ expression: '2*x^2-8', domain: [-3, 3] }],
+      analysis: { zeros: true },
+    });
+    const points = (axes(option).series[0].markPoint as Option).data as Option[];
+    const xs = points.map((p) => Math.abs((p.coord as number[])[0]));
+    expect(xs.every((x) => Math.abs(x - 2) < 1e-6)).toBe(true);
+  });
+
+  it('stays silent when analysis is absent or malformed', () => {
+    /* The series carries empty mark collections even with nothing to show:
+       they clear stale callouts when a bound panel re-renders. */
+    const plain = analysisOption({ functions: [{ expression: 'x^2', domain: [-2, 2] }] });
+    expect((axes(plain).series[0].markPoint as Option)?.data ?? []).toEqual([]);
+    const junk = analysisOption({
+      functions: [{ expression: 'x^2', domain: [-2, 2] }],
+      analysis: { zeros: 'yes', tangents: [{ x: 'oops' }], integrals: 'nope' },
+    });
+    expect((axes(junk).series[0].markPoint as Option)?.data ?? []).toEqual([]);
+    expect((axes(junk).series[0].markArea as Option)?.data ?? []).toEqual([]);
+  });
+
+  it('keeps authored annotations alongside computed marks', () => {
+    const option = analysisOption({
+      functions: [{ expression: 'x^2', domain: [-2, 2] }],
+      annotations: [{ kind: 'line', axis: 'x', value: 0.5, label: 'authored' }],
+      analysis: { zeros: true },
+    });
+    const first = axes(option).series[0];
+    expect((first.markPoint as Option).data).toBeTruthy();
+    const lines = (first.markLine as Option).data as unknown[];
+    expect(lines.some((entry) => !Array.isArray(entry) && (entry as Option).xAxis === 0.5)).toBe(
+      true,
+    );
+  });
+});

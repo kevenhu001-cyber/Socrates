@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { sampleFunction } from './visualizationMath.js';
+import { parseFunctionExpression, sampleFunction } from './visualizationMath.js';
 
 const finite = (p: [number, number | null]) => p[1] !== null;
 
@@ -142,5 +142,55 @@ describe('adaptive sampleFunction', () => {
       Number.isFinite(sample.extent[0]) && Number.isFinite(sample.extent[1]),
       String(sample.extent),
     );
+  });
+});
+
+describe('piecewise expression support', () => {
+  it('parses ternary, comparisons and variadic functions correctly', () => {
+    const cases: Array<[string, number, number]> = [
+      ['x > 0 ? x : -x', 1, 1],
+      ['x > 0 ? x : -x', -2, 2],
+      ['min(x, 2)', 3, 2],
+      ['max(0, x)', -1, 0],
+      ['sign(x - 1) + 1', 2, 2],
+      ['heaviside(x)', -0.5, 0],
+      ['heaviside(x)', 0.5, 1],
+      ['if(x > 1, x^2, 0)', 2, 4],
+      ['if(x > 1, x^2, 0)', 0, 0],
+      ['x >= 1 ? 10 : 5', 2, 10],
+      ['min(max(x, 0), 1)', 5, 1],
+      ['min(max(x, 0), 1)', 0.5, 0.5],
+      ['(x < 0 ? -1 : 1) * x', -3, 3],
+    ];
+    for (const [expr, x, want] of cases)
+      assert.ok(
+        Math.abs(parseFunctionExpression(expr)(x) - want) < 1e-9,
+        `${expr} at ${x}: got ${parseFunctionExpression(expr)(x)}, want ${want}`,
+      );
+  });
+
+  it('keeps unary minus precedence and rejects malformed piecewise syntax', () => {
+    assert.equal(parseFunctionExpression('-x^2')(2), -4);
+    for (const bad of ['x ? 1', 'min(x)', 'if(x, 1)', 'x >', 'x > 0 ? 1'])
+      assert.throws(() => parseFunctionExpression(bad), undefined, bad);
+  });
+
+  it('samples a triangular pulse with its peak intact', () => {
+    const sample = sampleFunction('abs(x) < 1 ? 1 - abs(x) : 0', [-2, 2], 400);
+    const finitePts = sample.measurements.filter((p): p is [number, number] => p[1] !== null);
+    const peak = Math.max(...finitePts.map((p) => p[1]));
+    assert.ok(Math.abs(peak - 1) < 0.02, `peak ${peak}`);
+    const edges = finitePts.filter((p) => Math.abs(p[0]) > 1.5);
+    assert.ok(
+      edges.every((p) => Math.abs(p[1]) < 1e-9),
+      'pulse tails must be zero',
+    );
+  });
+
+  it('square wave sign(sin(x)) only takes values ±1', () => {
+    const sample = sampleFunction('sign(sin(x))', [-3.2, 3.2], 400);
+    const values = sample.measurements.filter((p) => p[1] !== null).map((p) => p[1] as number);
+    assert.ok(values.length > 100);
+    assert.ok(values.every((v) => Math.abs(Math.abs(v) - 1) < 1e-9));
   });
 });

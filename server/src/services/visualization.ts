@@ -81,6 +81,32 @@ const functionPayload = z
     xLabel: z.string().max(80).optional(),
     yLabel: z.string().max(80).optional(),
     description: z.string().max(800).optional(),
+    analysis: z
+      .object({
+        zeros: z.boolean().optional(),
+        extrema: z.boolean().optional(),
+        intersections: z.boolean().optional(),
+        tangents: z
+          .array(
+            z.object({
+              x: z.union([finiteNumber, z.string().min(1).max(60)]),
+              label: z.string().max(80).optional(),
+            }),
+          )
+          .max(8)
+          .optional(),
+        integrals: z
+          .array(
+            z.object({
+              from: z.union([finiteNumber, z.string().min(1).max(60)]),
+              to: z.union([finiteNumber, z.string().min(1).max(60)]),
+              label: z.string().max(80).optional(),
+            }),
+          )
+          .max(8)
+          .optional(),
+      })
+      .optional(),
   })
   .passthrough();
 
@@ -328,7 +354,7 @@ const COMMON_NUMERIC_PAYLOAD = {
 export const VISUALIZATION_TEMPLATE_CONTRACTS = {
   function: {
     guidance:
-      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, and named functions such as sin(x), ln(x), sqrt(x); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max. In a bound panel, an expression may embed {key} placeholders (e.g. "sin(x*{k})") that live slider/choice state substitutes at render; keep domain literal numbers. Optional payload.annotations draw teaching callouts on the first curve: [{kind:"point",x,y,label?,color?}, {kind:"line",axis:"x"|"y",value,label?,color?}, {kind:"band",x1,x2,color?}] with color a palette role (primary, secondary, comparison, highlight, baseline, success, danger). Annotation numbers may be literals, {state:key} / {op,args} expressions, or "{key}" placeholder strings.',
+      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, comparisons (< > <= >= == != returning 1/0) and the ternary branch for piecewise curves (x > 0 ? x^2 : 0), plus named functions such as sin(x), ln(x), sqrt(x), sign(x), heaviside(x), min(a,b,...), max(a,b,...) and if(cond,yes,no); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max. In a bound panel, an expression may embed {key} placeholders (e.g. "sin(x*{k})") that live slider/choice state substitutes at render; keep domain literal numbers. Optional payload.annotations draw teaching callouts on the first curve: [{kind:"point",x,y,label?,color?}, {kind:"line",axis:"x"|"y",value,label?,color?}, {kind:"band",x1,x2,color?}] with color a palette role (primary, secondary, comparison, highlight, baseline, success, danger). Annotation numbers may be literals, {state:key} / {op,args} expressions, or "{key}" placeholder strings. Optional payload.analysis computes and marks features numerically at render: {zeros:true,extrema:true,intersections:true,tangents:[{x,label?}],integrals:[{from,to,label?}]} — zeros/extrema/intersections are found automatically; tangents draw the tangent line at x; integrals shade the area and report the value. Use analysis instead of hand-computed annotations whenever the features depend on bound slider state.',
     payload: {
       functions: [{ expression: 'sin(x)', label: '$\\sin(x)$', domain: [-6.28, 6.28] }],
       xLabel: '$x$',
@@ -719,6 +745,11 @@ export function validateVisualizationSpec(
         );
       }
     });
+    if (functionData.analysis?.intersections && functionData.functions.length < 2)
+      addIssue(
+        'payload.analysis.intersections',
+        'intersections need at least two functions in payload.functions.',
+      );
   }
 
   const checkHasValues = (series: Array<{ data: Array<number | null> }>, path: string) => {

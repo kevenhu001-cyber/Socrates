@@ -22,6 +22,7 @@ export declare function normalizeFunctionExpression(source: unknown): string;
  * Numeric substitutions are parenthesised; unknown or non-scalar keys keep
  * their literal braces.
  */
+export declare function bindingKey(state: Record<string, unknown>, key: string): string;
 export declare function bindFunctionExpression(
   source: string,
   state: Readonly<Record<string, unknown>>,
