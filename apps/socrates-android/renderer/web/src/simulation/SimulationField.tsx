@@ -92,9 +92,9 @@ function SpatialField({
         {frame.faces.map((face) => (
           <polygon key={face.key} points={face.points} fill={face.fill} fillOpacity={0.88} />
         ))}
-        <path d={frame.wire || undefined} stroke="var(--ui-accent)" strokeWidth={1} fill="none" />
-        <path d={frame.curve || undefined} stroke="var(--ui-accent)" strokeWidth={2} fill="none" />
-        <path d={frame.arrows || undefined} stroke="var(--ui-success)" strokeWidth={1.4} fill="none" />
+        <path d={frame.wire || undefined} stroke="var(--sim-blue)" strokeWidth={1} fill="none" />
+        <path d={frame.curve || undefined} stroke="var(--sim-blue)" strokeWidth={2} fill="none" />
+        <path d={frame.arrows || undefined} stroke="var(--sim-green)" strokeWidth={1.4} fill="none" />
       </svg>
       <div className="sim-row sim-spread">
         {sample.isoLevel != null && (
