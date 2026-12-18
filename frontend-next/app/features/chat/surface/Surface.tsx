@@ -128,11 +128,16 @@ function controlValueText(
   return suffix && text ? `${text} ${suffix}` : text;
 }
 
+function tabViewStateKey(id: string) {
+  return `tab:${id}`;
+}
+
 function widgetDetails(
   nodes: ReadonlyArray<IntelligentUiNode>,
   state: IntelligentUiState,
   defaults: IntelligentUiState,
   tools: ReadonlyArray<unknown>,
+  viewState: IntelligentUiState,
 ) {
   const resolution = { state, tools };
   const seen = new Set<string>();
@@ -140,16 +145,26 @@ function widgetDetails(
   let omitted = 0;
   for (const node of nodes) {
     const bind = typeof node.bind === 'string' ? node.bind : '';
-    if (!bind || seen.has(bind) || !(bind in state) || Object.is(state[bind], defaults[bind]))
+    let key: string;
+    let current: unknown;
+    if (bind && bind in state && !Object.is(state[bind], defaults[bind])) {
+      key = bind;
+      current = state[bind];
+    } else if (!bind && node.type === 'tabs' && tabViewStateKey(node.id) in viewState) {
+      key = tabViewStateKey(node.id);
+      current = viewState[key];
+    } else {
       continue;
-    seen.add(bind);
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
     if (parts.length >= 6) {
       omitted += 1;
       continue;
     }
     const label =
-      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || bind;
-    const value = controlValueText(node, state[bind], resolution);
+      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || key;
+    const value = controlValueText(node, current, resolution);
     if (value) parts.push(`${label}: ${value}`);
   }
   if (omitted) parts.push(`+${omitted} more changed controls`);
@@ -559,18 +574,19 @@ function TabsNode({
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const tabs = normalizedTabs(node, context);
-  const [localTab, setLocalTab] = useState(() => tabs[0]?.id || '');
   if (!tabs.length) return null;
   const bind =
     typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
-  const candidate = bind ? asText(context.state[bind]) : localTab;
+  const candidate = bind
+    ? asText(context.state[bind])
+    : asText(context.viewState[tabViewStateKey(node.id)]);
   const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
   const kids = context.children.get(node.id) || [];
   const panelId = `surface-tabpanel-${node.id}`;
   const activeTabId = `surface-tab-${node.id}-${active}`;
   const selectTab = (id: string) => {
     if (bind) setBoundValue(context, bind, id);
-    else setLocalTab(id);
+    else context.setViewState(tabViewStateKey(node.id), id);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = tabs.length - 1;
@@ -1353,16 +1369,18 @@ function Surface({
   const children = useMemo(() => childMap(nodes), [nodes]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const [state, setState] = useState<IntelligentUiState>(defaults);
+  const [viewState, setViewState] = useState<IntelligentUiState>({});
   const [seenDefaults, setSeenDefaults] = useState(defaults);
   if (seenDefaults !== defaults) {
     setSeenDefaults(defaults);
     setState((previous) => mergeDefaults(previous, defaults));
   }
-  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools), [
+  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools, viewState), [
     nodes,
     state,
     defaults,
     tools,
+    viewState,
   ]);
   const documentTitle = useMemo(() => {
     if (title) return title;
@@ -1412,7 +1430,20 @@ function Surface({
             <Node
               key={node.id}
               node={node}
-              context={{ state, setState, children, nodesById, tools, readOnly, expanded }}
+              context={{
+                state,
+                setState,
+                viewState,
+                setViewState: (key, value) =>
+                  setViewState((previous) =>
+                    Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                  ),
+                children,
+                nodesById,
+                tools,
+                readOnly,
+                expanded,
+              }}
             />
           ))}
         </Stack>

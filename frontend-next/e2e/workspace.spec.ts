@@ -3634,6 +3634,30 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
         label: 'Frequency',
       },
       {
+        id: 'views',
+        type: 'tabs',
+        parent: 'panel',
+        label: 'Explorer views',
+        tabs: [
+          { id: 'overview', label: 'Overview' },
+          { id: 'details', label: 'Details' },
+        ],
+      },
+      {
+        id: 'overview-copy',
+        type: 'text',
+        parent: 'views',
+        tab: 'overview',
+        text: 'Overview state copy',
+      },
+      {
+        id: 'details-copy',
+        type: 'text',
+        parent: 'views',
+        tab: 'details',
+        text: 'Details state copy',
+      },
+      {
         id: 'curve',
         type: 'visualization',
         parent: 'panel',
@@ -3770,6 +3794,11 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(page.getByText('Second section body')).not.toBeVisible();
   await expect(second).toBeFocused();
 
+  const detailsTab = page.getByRole('tab', { name: 'Details', exact: true });
+  await detailsTab.click();
+  await expect(detailsTab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Details state copy', { exact: true })).toBeVisible();
+
   await chooseMediumEffort(page);
   const composer = page.getByRole('textbox');
   await composer.fill('What did I change?');
@@ -3780,6 +3809,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   );
   expect(widgetContext?.content).toContain('Function explorer');
   expect(widgetContext?.content).toContain('Frequency: 2');
+  expect(widgetContext?.content).toContain('Explorer views: Details');
 
   /* The same fences in a public share render read-only: local controls still
      work, but prompt actions and mistake-book writes must not fire. */
@@ -4594,6 +4624,20 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(
     page.getByText('Sibling note survives the broken simulation.', { exact: true }),
   ).toBeVisible();
+
+  /* A broken simulation is a recoverable workflow, not a dead end: local retry
+     re-runs the worker and the AI handoff enters the composer as an editable draft. */
+  const recoveryDraft = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(brokenCard.getByText('This simulation could not be rendered.')).toBeVisible();
+  await brokenCard.screenshot({
+    path: testInfo.outputPath('simulation-recovery-light.png'),
+    animations: 'disabled',
+  });
+  await brokenCard.getByRole('button', { name: 'Fix with AI', exact: true }).click();
+  await expect(recoveryDraft).toHaveValue(/Repair the interactive simulation "Simulation"/);
+  await recoveryDraft.fill('');
+  await brokenCard.getByRole('button', { name: 'Retry simulation', exact: true }).click();
+  await expect(brokenCard.getByText('This simulation could not be rendered.')).toBeVisible();
 
   /* With two live sessions contending for the shared PiP slot, synchronous
      suspension must not hand the slot back and forth forever. Both clocks
