@@ -30,8 +30,11 @@ export function figureData(
   spec: VizSpec,
   fallback: { category: string; value: string; series: string },
 ): FigureData | null {
+  /* The payload types describe validated specs, but this table also renders
+     loosely-typed historical and bound payloads — every collection access is
+     guarded so a malformed row degrades to an empty table instead of a crash. */
   const { payload, template } = spec;
-  if (template === 'function' && payload.functions?.length) {
+  if (template === 'function' && Array.isArray(payload.functions) && payload.functions.length) {
     const rows = payload.functions.flatMap((entry) => {
       try {
         const sampled = sampleFunction(entry.expression, entry.domain, 160);
@@ -44,45 +47,64 @@ export function figureData(
       ? { headings: [fallback.series, payload.xLabel || 'x', payload.yLabel || 'y'], rows }
       : null;
   }
-  if (template === 'heatmap' && payload.values?.length) {
-    const values = payload.values;
+  if (
+    template === 'heatmap' &&
+    Array.isArray(payload.values) &&
+    payload.values.length
+  ) {
+    const values = payload.values.filter((row) => Array.isArray(row));
+    if (!values.length) return null;
+    const width = values[0]?.length ?? 0;
     return {
       headings: [
         payload.yLabel || fallback.category,
-        ...Array.from(
-          { length: values[0].length },
-          (_, index) => cell(payload.xCategories?.[index]) || String(index + 1),
+        ...Array.from({ length: width }, (_, index) =>
+          cell(Array.isArray(payload.xCategories) ? payload.xCategories[index] : undefined) ||
+          String(index + 1),
         ),
       ],
       rows: values.map((row, index) => [
-        cell(payload.yCategories?.[index]) || String(index + 1),
+        cell(Array.isArray(payload.yCategories) ? payload.yCategories[index] : undefined) ||
+          String(index + 1),
         ...row.map(cell),
       ]),
     };
   }
-  if (template === 'radar' && payload.indicators?.length && payload.series?.length) {
+  if (
+    template === 'radar' &&
+    Array.isArray(payload.indicators) &&
+    payload.indicators.length &&
+    Array.isArray(payload.series) &&
+    payload.series.length
+  ) {
+    const radarSeries = payload.series.filter(
+      (entry) => entry && Array.isArray(entry.data),
+    );
+    if (!radarSeries.length) return null;
     return {
       headings: [
         payload.xLabel || fallback.category,
-        ...payload.series.map((entry, index) => entry.name || `${fallback.series} ${index + 1}`),
+        ...radarSeries.map((entry, index) => entry.name || `${fallback.series} ${index + 1}`),
       ],
       rows: payload.indicators.map((indicator, index) => [
-        cell(indicator.name),
-        ...payload.series!.map((entry) => cell(entry.data[index])),
+        cell(indicator?.name),
+        ...radarSeries.map((entry) => cell(entry.data[index])),
       ]),
     };
   }
-  if (template === 'geometry' && payload.shapes?.length) {
+  if (template === 'geometry' && Array.isArray(payload.shapes) && payload.shapes.length) {
     return {
       headings: ['Shape', 'Label', 'Coordinates'],
       rows: payload.shapes.map((shape) => [
-        cell(shape.type),
-        cell(shape.label),
-        cell(JSON.stringify(shapeCoordinates(shape))),
+        cell(shape?.type),
+        cell(shape?.label),
+        cell(shape ? JSON.stringify(shapeCoordinates(shape)) : ''),
       ]),
     };
   }
-  const series = payload.series?.filter((entry) => Array.isArray(entry.data)) ?? [];
+  const series = Array.isArray(payload.series)
+    ? payload.series.filter((entry) => entry && Array.isArray(entry.data))
+    : [];
   if (template === 'scatter' && series.length) {
     return {
       headings: [fallback.series, payload.xLabel || 'x', payload.yLabel || 'y'],
@@ -97,6 +119,8 @@ export function figureData(
   }
   if (series.length) {
     const length = Math.max(...series.map((entry) => entry.data.length));
+    const indicators = Array.isArray(payload.indicators) ? payload.indicators : [];
+    const categories = Array.isArray(payload.categories) ? payload.categories : [];
     return {
       headings: [
         payload.xLabel || fallback.category,
@@ -107,21 +131,21 @@ export function figureData(
         ),
       ],
       rows: Array.from({ length }, (_, index) => [
-        cell(payload.categories?.[index] ?? payload.indicators?.[index]?.name) || String(index + 1),
+        cell(categories[index] ?? indicators[index]?.name) || String(index + 1),
         ...series.map((entry) => cell(entry.data[index])),
       ]),
     };
   }
-  if (payload.items?.length) {
-    const detail = payload.items.some((item) => item.detail);
+  if (Array.isArray(payload.items) && payload.items.length) {
+    const detail = payload.items.some((item) => item?.detail);
     return {
       headings: detail
         ? [fallback.category, fallback.value, fallback.series]
         : [fallback.category, fallback.value],
       rows: payload.items.map((item) =>
         detail
-          ? [cell(item.label), cell(item.value), cell(item.detail)]
-          : [cell(item.label), cell(item.value) || cell(item.detail)],
+          ? [cell(item?.label), cell(item?.value), cell(item?.detail)]
+          : [cell(item?.label), cell(item?.value) || cell(item?.detail)],
       ),
     };
   }
