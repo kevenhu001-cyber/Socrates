@@ -707,11 +707,11 @@ class IntelligentUiTest {
 
     @Test
     fun savedIntelligentUiPatchesAreReappliedInOrder() {
-        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui")
+        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui").put("status", "completed")
             .put("input", JSONObject().put("nodes", JSONArray()
                 .put(JSONObject().put("id", "root").put("type", "panel").put("title", "旧标题"))
                 .put(JSONObject().put("id", "gone").put("type", "text").put("parent", "root").put("text", "移除"))))
-        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui")
+        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui").put("status", "completed")
             .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 0)
                 .put("operations", JSONArray()
                     .put(JSONObject().put("op", "patch").put("nodeId", "root").put("props", JSONObject().put("title", "新标题")))
@@ -728,9 +728,9 @@ class IntelligentUiTest {
 
     @Test
     fun staleSavedIntelligentUiPatchDoesNotCorruptTheBaseSurface() {
-        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui")
+        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui").put("status", "completed")
             .put("input", JSONObject().put("nodes", JSONArray().put(JSONObject().put("id", "root").put("type", "panel").put("title", "原始"))))
-        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui")
+        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui").put("status", "completed")
             .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 4)
                 .put("operations", JSONArray().put(JSONObject().put("op", "patch").put("nodeId", "root").put("props", JSONObject().put("title", "错误")))))
         val wire = JSONObject().put("toolCalls", JSONArray().put(render).put(patch))
@@ -740,7 +740,7 @@ class IntelligentUiTest {
 
     @Test
     fun savedImageSearchResultsAreIndexedAsAGallerySurface() {
-        val call = JSONObject().put("id", "img-1").put("name", "image_search")
+        val call = JSONObject().put("id", "img-1").put("name", "image_search").put("status", "completed")
             .put("results", JSONArray().put(JSONObject()
                 .put("url", "/api/v2/intelligent-ui/image?url=https%3A%2F%2Fupload.wikimedia.org%2Fx.png")
                 .put("title", "示例图像")))
@@ -758,6 +758,26 @@ class IntelligentUiTest {
         val call = JSONObject().put("argumentsText", input)
 
         assertEquals(listOf("text"), intelligentUiInputNodes(call).map { it.optString("id") })
+    }
+
+
+    @Test
+    fun rejectedSavedIntelligentUiPatchDoesNotDisplaceTheAcceptedCorrection() {
+        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui").put("status", "completed")
+            .put("input", JSONObject().put("nodes", JSONArray().put(JSONObject().put("id", "root").put("type", "panel").put("title", "原始"))))
+        val rejected = JSONObject().put("id", "patch-rejected").put("name", "patch_intelligent_ui").put("status", "failed")
+            .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 0)
+                .put("operations", JSONArray().put(JSONObject().put("op", "add")
+                    .put("node", JSONObject().put("id", "bad key").put("type", "text").put("text", "服务器拒绝")))))
+        val accepted = JSONObject().put("id", "patch-accepted").put("name", "patch_intelligent_ui").put("status", "completed")
+            .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 0)
+                .put("operations", JSONArray().put(JSONObject().put("op", "patch").put("nodeId", "root").put("props", JSONObject().put("title", "修正")))))
+        val wire = JSONObject().put("toolCalls", JSONArray().put(render).put(rejected).put(accepted))
+
+        val nodes = intelligentUiSurfaceMap(wire).getValue("render-1")
+
+        assertEquals("修正", nodes.first { it.optString("id") == "root" }.optString("title"))
+        assertTrue(nodes.none { it.optString("id") == "bad key" })
     }
 
 

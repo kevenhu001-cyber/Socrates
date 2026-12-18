@@ -42,6 +42,26 @@ import kotlin.math.round
 import kotlin.math.sqrt
 
 
+
+private val intelligentUiSuccessfulPhases = setOf("completed", "succeeded", "done", "success")
+private val intelligentUiFailedPhases = setOf("failed", "error", "cancelled", "stopped", "aborted", "timeout")
+
+internal fun intelligentUiToolCallCompleted(call: JSONObject): Boolean {
+    if (call.optBoolean("ok") == false && call.has("ok")) return false
+    if (call.optBoolean("isError") == true) return false
+    val phases = listOfNotNull(
+        call.optJSONObject("_run")?.optString("phase"),
+        call.optString("progressPhase").takeIf(String::isNotBlank),
+        call.optString("status").takeIf(String::isNotBlank),
+    ).map { it.lowercase() }
+    if (phases.any { it in intelligentUiFailedPhases }) return false
+    if (phases.isNotEmpty()) return phases.first() in intelligentUiSuccessfulPhases
+    return (call.has("ok") && call.optBoolean("ok")) ||
+        call.opt("output")?.takeUnless { it == JSONObject.NULL } != null ||
+        call.opt("result")?.takeUnless { it == JSONObject.NULL } != null ||
+        (call.optJSONArray("outputs")?.length() ?: 0) > 0
+}
+
 private data class RecoveredIntelligentUiSurface(val nodes: List<JSONObject>, val revision: Int)
 
 internal fun intelligentUiSurfaceMap(wire: JSONObject?): Map<String, List<JSONObject>> {
@@ -74,10 +94,12 @@ internal fun intelligentUiSurfaceMap(wire: JSONObject?): Map<String, List<JSONOb
             if (id.isBlank()) continue
             when (call.optString("name")) {
                 "render_intelligent_ui" -> {
+                    if (!intelligentUiToolCallCompleted(call)) continue
                     val nodes = intelligentUiInputNodes(call)
                     if (nodes.isNotEmpty()) recovered[id] = RecoveredIntelligentUiSurface(nodes, 0)
                 }
                 "patch_intelligent_ui" -> {
+                    if (!intelligentUiToolCallCompleted(call)) continue
                     val input = intelligentUiPatchInput(call) ?: continue
                     val surfaceId = input.optString("surfaceId")
                     val base = recovered[surfaceId] ?: continue
@@ -87,6 +109,7 @@ internal fun intelligentUiSurfaceMap(wire: JSONObject?): Map<String, List<JSONOb
                     recovered[surfaceId] = RecoveredIntelligentUiSurface(patched, base.revision + 1)
                 }
                 "image_search" -> {
+                    if (!intelligentUiToolCallCompleted(call)) continue
                     val gallery = intelligentUiImageSearchNodes(call)
                     if (gallery.isNotEmpty()) derived[id] = gallery
                 }
