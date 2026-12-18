@@ -15,6 +15,7 @@ internal class IntelligentRendererHost {
         entries.values.forEach { entry ->
             entry.listener = null
             entry.repairListener = null
+            clearRestrictedWidgetContext(entry.webView)
             entry.webView.stopLoading()
             entry.webView.loadUrl("about:blank")
             entry.webView.destroy()
@@ -45,6 +46,7 @@ internal class IntelligentRendererHost {
         }, onRepairPrompt = { prompt -> repairListener?.invoke(prompt) })
 
         fun reset() {
+            clearRestrictedWidgetContext(webView)
             ready = false
             error = ""
             heightCss = 0

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.socrates.android.ui.AndroidWidgetContext
 import com.socrates.android.ui.IntelligentUiDocument
 import com.socrates.android.ui.RichResultView
 import org.json.JSONObject
@@ -691,6 +692,216 @@ class RendererFigureTest {
             "right arrow moved backward after hiding the selected radar profile in $radarAfterSelectedHide",
             radarAfterSelectedHide.contains("three") && radarAfterSelectedHide.contains("speed: 5") && radarAfterSelectedHide.contains("power: 6"),
         )
+    }
+
+    @Test fun intelligentPhysicsSimulationRendersControlsPlotAndMetrics() {
+        val node = JSONObject()
+            .put("id", "sim-1")
+            .put("type", "physics")
+            .put("scene", "projectile")
+            .put("parameters", JSONObject())
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)
+        assertNotNull(webView)
+        webView!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.querySelectorAll('.sim-slider input[type=range]').length >= 3 && document.querySelector('.sim-plot-stage canvas') != null && document.body.innerText.includes('Range')")?.contains("true") == true
+        }
+        val diagnostic = evaluateJavascript(webView, "document.body.innerText")
+        assertTrue("simulation did not render expected controls/views: " + diagnostic?.take(1000), diagnostic?.contains("Launch speed") == true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    @Test fun simulationControlChangesPublishLiveWidgetContext() {
+        AndroidWidgetContext.clear()
+        try {
+            val node = JSONObject()
+                .put("id", "sim-live")
+                .put("type", "physics")
+                .put("scene", "projectile")
+                .put("parameters", JSONObject())
+            val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+            compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+            compose.waitForIdle()
+            val webView = findWebView(compose.activity.window.decorView)!!
+            compose.waitUntil(15_000) {
+                evaluateJavascript(webView, "document.querySelectorAll('.sim-slider input[type=range]').length >= 3")?.contains("true") == true
+            }
+            evaluateJavascript(webView, """
+                (function(){
+                  var input = document.querySelector('.sim-parameters input[type=range]');
+                  var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+                  setter.call(input, '50');
+                  input.dispatchEvent(new Event('input', { bubbles: true }));
+                  return input.value;
+                })()
+            """.trimIndent())
+            compose.waitUntil(10_000) {
+                AndroidWidgetContext.instruction().contains("Launch speed: 50")
+            }
+            evaluateJavascript(webView, """
+                Array.from(document.querySelectorAll('button')).find(function(button){
+                  return button.textContent && button.textContent.trim() === '播放';
+                }).click(); 'played'
+            """.trimIndent())
+            compose.waitUntil(10_000) {
+                AndroidWidgetContext.instruction().contains("playback: playing")
+            }
+            compose.waitUntil(10_000) {
+                Regex("playback: playing at 0\\.[1-9]").containsMatchIn(AndroidWidgetContext.instruction())
+            }
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
+
+    @Test fun invalidSimulationShowsRecoveryAndRepairUsesTheSourceBaseline() {
+        val repaired = java.util.concurrent.atomic.AtomicReference<String>()
+        val node = JSONObject()
+            .put("id", "broken-sim")
+            .put("type", "demonstration")
+            .put("title", "坏掉的演示")
+            .put("program", JSONObject.NULL)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document, onPrompt = { repaired.set(it) }) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.body.innerText.includes('无法渲染此模拟')")?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            Array.from(document.querySelectorAll('button')).find(function(button){
+              return button.textContent && button.textContent.trim() === '让 AI 修复';
+            }).click(); 'repair-clicked'
+        """.trimIndent())
+        compose.waitUntil(10_000) { repaired.get()?.contains("坏掉的演示") == true }
+        assertTrue(repaired.get()?.contains("失败的模拟源 JSON") == true)
+    }
+
+    @Test fun expandingSimulationKeepsWorkerStateAndParameterEdits() {
+        val node = JSONObject()
+            .put("id", "sim-expand")
+            .put("type", "physics")
+            .put("scene", "projectile")
+            .put("parameters", JSONObject())
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.querySelectorAll('.sim-parameters input[type=range]').length >= 3")?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var input = document.querySelector('.sim-parameters input[type=range]');
+              var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              setter.call(input, '50');
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              return input.value;
+            })()
+        """.trimIndent())
+        compose.waitUntil(5_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-parameters input[type=range]').value")?.contains("50") == true
+        }
+        compose.onNodeWithContentDescription("展开交互演示").performClick()
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-parameters input[type=range]')?.value")?.contains("50") == true &&
+                evaluateJavascript(webView, "document.documentElement.dataset.androidExpanded")?.contains("true") == true
+        }
+        compose.onNodeWithContentDescription("关闭交互演示").performClick()
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-parameters input[type=range]')?.value")?.contains("50") == true &&
+                evaluateJavascript(webView, "document.documentElement.dataset.androidExpanded")?.contains("false") == true
+        }
+    }
+
+    @Test fun comparisonSimulationExplainsParameterDifferences() {
+        val prompted = java.util.concurrent.atomic.AtomicReference<String>()
+        val program = JSONObject()
+            .put("version", 1)
+            .put("parameters", org.json.JSONArray().put(JSONObject()
+                .put("id", "q").put("label", "品质因数 Q").put("value", 10).put("min", 2).put("max", 20).put("step", 0.5)))
+            .put("views", org.json.JSONArray()
+                .put(JSONObject()
+                    .put("kind", "plot")
+                    .put("x", org.json.JSONArray().put(0).put(1))
+                    .put("y", org.json.JSONArray().put(0).put(1))
+                    .put("curves", org.json.JSONArray()
+                        .put(JSONObject().put("label", "初始").put("expression", "0.5").put("dashed", true))
+                        .put(JSONObject().put("label", "当前").put("expression", "q/20"))))
+                .put(JSONObject()
+                    .put("kind", "metrics")
+                    .put("values", org.json.JSONArray().put(JSONObject().put("label", "当前带宽").put("expression", "q").put("unit", "Hz"))))
+                .put(JSONObject().put("kind", "controls")))
+        val node = JSONObject().put("id", "comparison-sim").put("type", "demonstration").put("program", program)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document, onPrompt = { prompted.set(it) }) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-comparison') != null && document.querySelector('.sim-parameters input[type=range]') != null")?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var input = document.querySelector('.sim-parameters input[type=range]');
+              var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              setter.call(input, '20');
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              return input.value;
+            })()
+        """.trimIndent())
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var button = Array.from(document.querySelectorAll('button')).find(function(candidate){
+                    return candidate.textContent && candidate.textContent.trim() === '解释差异';
+                  });
+                  return button && !button.disabled;
+                })()
+            """.trimIndent())?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            Array.from(document.querySelectorAll('button')).find(function(button){
+              return button.textContent && button.textContent.trim() === '解释差异';
+            }).click(); 'explain-clicked'
+        """.trimIndent())
+        compose.waitUntil(10_000) { prompted.get()?.contains("品质因数 Q") == true }
+        assertTrue(prompted.get()?.contains("10") == true)
+        assertTrue(prompted.get()?.contains("20") == true)
+        assertTrue(prompted.get()?.contains("当前带宽") == true)
+    }
+
+    @Test fun intelligentPhysicsSimulationPaintsFieldCanvas() {
+        val node = JSONObject()
+            .put("id", "sim-field")
+            .put("type", "physics")
+            .put("scene", "rayleigh")
+            .put("separation", 1.5)
+            .put("wavelength", 600)
+            .put("aperture", 150)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-parameters input[type=range]')?.value")?.contains("1.5") == true
+        }
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var canvas = document.querySelector('.sim-field-canvas');
+                  if (!canvas || !canvas.width || !canvas.height) return false;
+                  var data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+                  for (var index = 0; index < data.length; index += 4) {
+                    if (data[index] || data[index + 1] || data[index + 2]) return true;
+                  }
+                  return false;
+                })()
+            """.trimIndent())?.contains("true") == true
+        }
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
     private fun evaluateJavascript(webView: WebView, script: String): String? {
