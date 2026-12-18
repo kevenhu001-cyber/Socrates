@@ -108,6 +108,10 @@ class MarkdownStreamingTest {
         assertEquals(s("§§x^2§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2\n§§ explained")))
     }
 
+    @Test fun inlineFlatteningPreservesTexCommentBoundary() {
+        assertEquals(s("§§x^2 + y§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2 % comment\n+ y\n§§ explained")))
+    }
+
     @Test fun formulaAfterMarkdownLinkStillNormalizes() {
         assertEquals(s("[x](https://example.test)§§x^2§§"), MarkdownSource.normalizeInline(s("[x](https://example.test)§x^2§")))
     }

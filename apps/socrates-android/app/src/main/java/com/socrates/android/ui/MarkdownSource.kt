@@ -44,7 +44,7 @@ internal object MarkdownSource {
 
     fun normalize(source: String): String = preview(source, streaming = false).markdown
 
-    fun normalizeInline(source: String): String = preview(source, streaming = false, forceInlineMath = true).markdown
+    fun normalizeInline(source: String): String = previewProse(source, streaming = false, mathPipeReplacement = null, forceInlineMath = true).markdown
 
     fun preview(source: String, streaming: Boolean, mathPipeReplacement: String? = null, forceInlineMath: Boolean = false): Preview {
         val analysis = MarkdownCodeRegions.analyze(source)
@@ -179,6 +179,43 @@ internal object MarkdownSource {
         return null
     }
 
+    private fun texEscaped(source: String, at: Int): Boolean {
+        var cursor = at - 1
+        var slashes = 0
+        while (cursor >= 0 && source[cursor] == '\\') {
+            slashes++
+            cursor--
+        }
+        return slashes % 2 == 1
+    }
+
+    private fun flattenInlineMathBody(body: String): String {
+        val out = StringBuilder(body.length)
+        var comment = false
+        var index = 0
+        while (index < body.length) {
+            val char = body[index]
+            if (comment) {
+                if (char == '\n' || char == '\r') {
+                    comment = false
+                    if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
+                }
+                index++
+                continue
+            }
+            if (char == '%' && !texEscaped(body, index)) {
+                comment = true
+                index++
+                continue
+            }
+            if (char == '\n' || char == '\r') {
+                if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
+            } else out.append(char)
+            index++
+        }
+        return out.toString().trim()
+    }
+
     private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false): Preview {
         val out = StringBuilder(source.length)
         val linkContent = markdownLinkContentMask(source)
@@ -188,7 +225,7 @@ internal object MarkdownSource {
             var adapted = if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement)
             val openingAtLineStart = out.substring(out.lastIndexOf("\n") + 1).isBlank()
             if (!displayBlock && openingAtLineStart && ('\n' in adapted || '\r' in adapted)) {
-                adapted = adapted.replace('\r', ' ').replace('\n', ' ').trim()
+                adapted = flattenInlineMathBody(adapted)
             }
             appendMath(out, adapted, displayBlock)
         }
