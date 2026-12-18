@@ -836,14 +836,16 @@ type TurnActivityProps = Pick<
 >;
 
 function TurnActivity({ data }: Readonly<TurnActivityProps>) {
-  const hasToolEvidence = useAuiState((state) =>
+  const running = useAuiState((state) => state.message.status?.type === 'running');
+  const hasToolActivity = useAuiState((state) =>
     state.message.content.some((part) => part.type === 'tool-call'),
   );
+  const sourceEvidence = useOrderedResponsePages().length > 0;
   const summary = data.summary?.trim();
-  /* Internal timing beats stay quiet after the turn settles. A public summary
-     is the only provenance for a no-tool answer, while completed tools and
-     their sources already carry that evidence in the streamlined transcript. */
-  if (!summary || hasToolEvidence) return null;
+  /* Internal timing beats stay quiet after the turn settles. Live work and
+     successful sources already carry web evidence; without them the public
+     summary is the only trustworthy account of a failed, empty or non-web turn. */
+  if (!summary || (hasToolActivity && (running || sourceEvidence))) return null;
   return <div className={activityStyles.publicSummary}>{summary}</div>;
 }
 
