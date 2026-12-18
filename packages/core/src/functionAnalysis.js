@@ -209,6 +209,13 @@ export function findZeros(f, a, b) {
        representable neighbours and use the true local floating-point minimum;
        exact roots such as sqrt(abs(x-0.1)) otherwise disappear one or two
        ulps away from their representable zero. */
+    if (lo < 0 && hi > 0) {
+      var originValue = evaluate(f, 0);
+      if (originValue !== null && (minimum === null || Math.abs(originValue) < Math.abs(minimum))) {
+        x = 0;
+        minimum = originValue;
+      }
+    }
     var scanLeft = x,
       scanRight = x;
     for (var neighbour = 0; neighbour < 8; neighbour++) {
