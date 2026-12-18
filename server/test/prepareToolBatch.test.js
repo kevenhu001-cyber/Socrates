@@ -49,6 +49,30 @@ test('batch canonicalizes aliases, rejects duplicates and auto-activates discove
   assert.equal(ctx.toolPolicy.snapshot().callsUsed, 2);
 });
 
+test('fuzzy connector names cannot auto-activate discovery-gated tools', () => {
+  const ctx = makeContext();
+  const [prepared] = prepareToolBatch(
+    [call('one', 'web_fetc', { url: 'https://example.com/' })],
+    ctx,
+    ['web_search'],
+  );
+  assert.equal(ctx.connectorActivation.has('web_fetch'), false);
+  assert.equal(prepared.toolName, 'web_fetch');
+  assert.equal(prepared.rejection.code, 'tool_not_available');
+  assert.equal(prepared.registeredArgumentsHash, null);
+});
+
+test('normalized connector names still auto-activate', () => {
+  const ctx = makeContext();
+  const [prepared] = prepareToolBatch(
+    [call('one', 'WEB_FETCH', { url: 'https://example.com/' })],
+    ctx,
+    ['web_search'],
+  );
+  assert.equal(ctx.connectorActivation.has('web_fetch'), true);
+  assert.equal(prepared.rejection, null);
+});
+
 test('fuzzy resolution cannot authorize an effectful tool', () => {
   const ctx = makeContext();
   const [prepared] = prepareToolBatch([call('one', 'code_interprete', { code: 'print(1)' })], ctx, [

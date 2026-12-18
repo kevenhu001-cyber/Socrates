@@ -73,9 +73,16 @@ export function prepareToolBatch(
     }
     const registryEntry = resolved.name ? toolRegistry.get(resolved.name) : null;
     /* Connected-app actions stay out of the first-hop schema list, but a
-       model that names one exactly can still use it: activate it for this hop
-       and the next instead of spending a round trip on a rejection. */
-    if (resolved.name && registryEntry?.enabled && connectorCatalog.byTool.has(resolved.name)) {
+       model that names one deterministically can still use it: activate it
+       for this hop and the next instead of spending a round trip on a
+       rejection. A fuzzy guess must not bypass discovery — it only earns
+       the correction path like any other unresolved call. */
+    if (
+      resolved.name &&
+      resolved.match !== 'fuzzy' &&
+      registryEntry?.enabled &&
+      connectorCatalog.byTool.has(resolved.name)
+    ) {
       connectorActivation.activate(resolved.name);
       active.add(resolved.name);
     }

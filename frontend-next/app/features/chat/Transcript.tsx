@@ -221,11 +221,11 @@ function markdownToolResult(text: string) {
   return MATH_HINT.test(text) || TOOL_MARKDOWN_HINT.test(text);
 }
 
-function InlineToolText({ text }: Readonly<{ text: string }>) {
+function InlineToolText({ text, links = false }: Readonly<{ text: string; links?: boolean }>) {
   if (!markdownToolResult(text)) return <>{text}</>;
   return (
     <Suspense fallback={text}>
-      <RichBlock inline text={text} />
+      <RichBlock inline links={links} text={text} />
     </Suspense>
   );
 }
@@ -359,7 +359,7 @@ function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
         id={id}
         state={state}
         thought
-        title={<InlineToolText text={summaryText} />}
+        title={<InlineToolText links text={summaryText} />}
         status={state === 'error' || state === 'stopped' ? toolCaption(state, t) : undefined}
       />
     );
