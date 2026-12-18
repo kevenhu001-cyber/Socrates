@@ -60,7 +60,7 @@ const EMPTY_THREAD_MESSAGES: never[] = [];
 
 function chatSheetText(value: string) {
   return value
-    .replace(/```(?:openui|intelligent-ui|ui|visualization)\b[\s\S]*?(?:```|$)/gi, '')
+    .replace(/```(?:openui|intelligent-ui|socrates-ui|sui|ui|visualization|svg)\b[\s\S]*?(?:```|$)/gi, '')
     .trim();
 }
 
@@ -102,6 +102,13 @@ function ExpandedChatSheet({
   }, [closeRef, onClose]);
   return (
     <div className={styles.surfaceChat} data-surface-chat-sheet>
+      <button
+        type="button"
+        className={styles.surfaceChatBackdrop}
+        tabIndex={-1}
+        aria-label={t({ en: 'Dismiss conversation', zh: '收起对话' })}
+        onClick={onClose}
+      />
       <section
         className={styles.surfaceChatPanel}
         role="dialog"
@@ -143,7 +150,9 @@ function ExpandedChatSheet({
   );
 }
 
-function ExpandedResponse() {
+function ExpandedResponse({
+  fallbackFocusRef,
+}: Readonly<{ fallbackFocusRef: RefObject<HTMLButtonElement | null> }>) {
   const t = useLanguage();
   const baseline = useRef<{ id: string; running: boolean } | null>(null);
   const responseButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -195,7 +204,8 @@ function ExpandedResponse() {
     if (chatOpen || !restoreResponseFocus.current) return;
     restoreResponseFocus.current = false;
     if (responseButtonRef.current) focusWhenReady(responseButtonRef.current);
-  }, [chatOpen]);
+    else if (fallbackFocusRef.current) focusWhenReady(fallbackFocusRef.current);
+  }, [chatOpen, fallbackFocusRef]);
   const showPreview = Boolean(
     responseId &&
       responseId !== dismissedResponseId &&
@@ -345,7 +355,7 @@ export function ExpandableSurface({
         <div className={styles.surfaceBody}>
           {typeof children === 'function' ? children(expanded) : children}
         </div>
-        {expanded && <ExpandedResponse />}
+        {expanded && <ExpandedResponse fallbackFocusRef={expandButtonRef} />}
       </section>
     </div>
   );
