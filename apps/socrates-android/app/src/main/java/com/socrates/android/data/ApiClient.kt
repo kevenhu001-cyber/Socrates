@@ -296,6 +296,9 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         context?.optString("_systemPrompt")?.takeIf { it.isNotBlank() }?.let {
             wireMessages.put(JSONObject().put("role", "system").put("content", it))
         }
+        context?.optString("_widgetContext")?.takeIf { it.isNotBlank() }?.let {
+            wireMessages.put(JSONObject().put("role", "system").put("content", it))
+        }
         messages.takeLast(60).forEach { msg ->
             if (msg.role in setOf("user", "assistant", "system")) wireMessages.put(ChatWire.providerMessage(msg).apply {
                 if (msg.reasoning.isNotBlank()) put("reasoning_content", msg.reasoning)

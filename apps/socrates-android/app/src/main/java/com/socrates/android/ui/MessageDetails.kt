@@ -342,23 +342,54 @@ private data class RenderRequest(val encoded: String, val updateKey: String?)
 @Composable
 internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false, onLongPress: (() -> Unit)? = null,
     onShowSource: (() -> Unit)? = null, onRepair: (() -> Unit)? = null,
-    onLongPressAt: ((Offset) -> Unit)? = null) {
+    onLongPressAt: ((Offset) -> Unit)? = null, hostedKey: String? = null) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val encoded = remember(payload.toString(), dark) {
         val themed = JSONObject(payload.toString()).put("dark", dark)
         android.util.Base64.encodeToString(themed.toString().toByteArray(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP)
     }
-    val updateKey = if (payload.optString("kind") == "figure" && payload.optString("language").lowercase() == "svg") "figure/svg/$dark" else null
+    val updateKey = when {
+        payload.optString("kind") == "figure" && payload.optString("language").lowercase() == "svg" -> "figure/svg/$dark"
+        payload.optString("kind") == "visualization" -> "visualization/$dark"
+        else -> null
+    }
     val renderRequest = remember(encoded, updateKey) { RenderRequest(encoded, updateKey) }
-    val presentation = remember { mutableStateOf(RendererPresentation()) }
-    val renderToken = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
-    val webView = remember(context) {
+    val rendererHost = LocalIntelligentRendererHost.current
+    val hostedEntry = remember(rendererHost, hostedKey) {
+        if (rendererHost != null && !hostedKey.isNullOrBlank()) rendererHost.entry(context, hostedKey) else null
+    }
+    val presentation = remember(hostedEntry) {
+        mutableStateOf(hostedEntry?.let { RendererPresentation(it.ready, it.error, it.heightCss) } ?: RendererPresentation())
+    }
+    val renderToken = remember(hostedEntry) { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val webView = hostedEntry?.webView ?: remember(context) {
         createRestrictedResultWebView(context) { height, error, token ->
             if (token == renderToken.get()) presentation.value = RendererPresentation(true, error, height)
         }
     }
-    DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy() } }
+    if (hostedEntry != null) {
+        SideEffect {
+            hostedEntry.listener = { height, error, token ->
+                val expected = renderToken.get() ?: (webView.tag as? RenderRequest)?.encoded
+                if (token == expected) presentation.value = RendererPresentation(true, error, height)
+            }
+            if (hostedEntry.ready && hostedEntry.token == renderRequest.encoded && !presentation.value.ready) {
+                presentation.value = RendererPresentation(true, hostedEntry.error, hostedEntry.heightCss)
+            }
+        }
+        DisposableEffect(hostedEntry) { onDispose { hostedEntry.listener = null } }
+    }
+    DisposableEffect(webView, hostedEntry) {
+        onDispose {
+            if (hostedEntry == null) {
+                webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy()
+            }
+        }
+    }
+    LaunchedEffect(webView, expanded) {
+        webView.evaluateJavascript("document.documentElement.dataset.androidExpanded=$expanded", null)
+    }
     LaunchedEffect(encoded) {
         kotlinx.coroutines.delay(10_000)
         if (!presentation.value.ready) presentation.value = RendererPresentation(true, "timeout", 0)
@@ -376,43 +407,52 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
     val reveal by animateFloatAsState(if (presentation.value.ready) 1f else 0f, SocratesMotion.enter(), label = "rich result reveal")
     val pressPoint = remember { floatArrayOf(0f, 0f) }
     Box(Modifier.fillMaxWidth().height(height)) {
-        AndroidView(
-            factory = { webView },
-            modifier = Modifier.fillMaxSize().testTag("socrates-rich-result").graphicsLayer {
-                alpha = .45f + reveal * .55f
-                translationY = (1f - reveal) * 2.dp.toPx()
-            },
-            update = { view ->
-                view.setOnTouchListener { _, event ->
-                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
-                        pressPoint[0] = event.x; pressPoint[1] = event.y
+        key(webView) {
+            AndroidView(
+                factory = { webView },
+                modifier = Modifier.fillMaxSize().testTag("socrates-rich-result").graphicsLayer {
+                    alpha = reveal
+                    translationY = (1f - reveal) * 2.dp.toPx()
+                },
+                update = { view ->
+                    view.setOnTouchListener { _, event ->
+                        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                            pressPoint[0] = event.x; pressPoint[1] = event.y
+                        }
+                        false
                     }
-                    false
-                }
-                view.setOnLongClickListener {
-                    when {
-                        onLongPressAt != null -> { onLongPressAt(Offset(pressPoint[0], pressPoint[1])); true }
-                        onLongPress != null -> { onLongPress(); true }
-                        else -> false
+                    view.setOnLongClickListener {
+                        when {
+                            onLongPressAt != null -> { onLongPressAt(Offset(pressPoint[0], pressPoint[1])); true }
+                            onLongPress != null -> { onLongPress(); true }
+                            else -> false
+                        }
                     }
-                }
-                val current = view.tag as? RenderRequest
-                if (current?.encoded != renderRequest.encoded) {
-                    renderToken.set(renderRequest.encoded)
-                    if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
-                        presentation.value = presentation.value.copy(error = "")
-                        view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})", null)
-                        view.tag = renderRequest
-                    } else {
-                        presentation.value = RendererPresentation()
-                        val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
-                            .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
-                        view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
-                        view.tag = renderRequest
+                    val current = view.tag as? RenderRequest
+                    hostedEntry?.expectedToken = renderRequest.encoded
+                    if (current?.encoded != renderRequest.encoded) {
+                        fun loadFresh() {
+                            presentation.value = RendererPresentation()
+                            hostedEntry?.reset()
+                            val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
+                                .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
+                            view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
+                            view.tag = renderRequest
+                        }
+                        renderToken.set(renderRequest.encoded)
+                        if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
+                            presentation.value = presentation.value.copy(error = "")
+                            view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})") { result ->
+                                if (result != "true" && view.tag == renderRequest) loadFresh()
+                            }
+                            view.tag = renderRequest
+                        } else {
+                            loadFresh()
+                        }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
         if (!presentation.value.ready) RichResultPending(Modifier.matchParentSize())
         if (presentation.value.ready && presentation.value.error.isNotBlank()) {
             Column(Modifier.matchParentSize().background(SocratesDesign.CardSurface).padding(16.dp),

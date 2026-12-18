@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.socrates.android.ui.IntelligentUiDocument
 import com.socrates.android.ui.RichResultView
 import org.json.JSONObject
 import org.junit.Assert.assertNotNull
@@ -65,6 +66,224 @@ class RendererFigureTest {
         assertTrue("expected compact measured SVG height, initial=$initialHeight final=${webView.height}", webView.height < initialHeight * 9 / 10)
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
+    @Test fun visualizationPayloadUpdatesInPlaceWithoutReloadingTheRenderer() {
+        val value = mutableStateOf(1.0)
+        fun payload(): JSONObject {
+            val series = org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(value.value)))
+            val spec = JSONObject()
+                .put("version", 1)
+                .put("template", "bar")
+                .put("title", "动态图表")
+                .put("payload", JSONObject().put("categories", org.json.JSONArray().put("A")).put("series", series))
+            return JSONObject().put("kind", "visualization").put("spec", spec)
+        }
+        compose.setContent { MaterialTheme { RichResultView(payload(), "bar") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        evaluateJavascript(webView, """
+            window.updateResult = 'pending';
+            window.androidReloadMarker = 'alive';
+            (function(){
+              var card = document.querySelector('.visualization-card');
+              var original = card && card._visualizationUpdate;
+              if (original) card._visualizationUpdate = function(next) {
+                window.updateResult = original.call(card, next);
+                return window.updateResult;
+              };
+            })();
+            'installed'
+        """.trimIndent())
+        compose.runOnIdle { value.value = 3.0 }
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "String(window.updateResult)")?.contains("true") == true
+        }
+        val marker = evaluateJavascript(webView, "String(window.androidReloadMarker)")
+        assertTrue(marker?.contains("alive") == true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+
+    @Test fun visualizationWithoutAnUpdaterFallsBackToFreshRenderForLaterPayloads() {
+        val barMode = mutableStateOf(false)
+        fun payload(): JSONObject {
+            val spec = if (!barMode.value) {
+                JSONObject().put("version", 1).put("template", "whiteboard").put("title", "白板")
+            } else {
+                val series = org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(1)))
+                JSONObject()
+                    .put("version", 1)
+                    .put("template", "bar")
+                    .put("title", "动态图表")
+                    .put("payload", JSONObject().put("categories", org.json.JSONArray().put("A")).put("series", series))
+            }
+            return JSONObject().put("kind", "visualization").put("spec", spec)
+        }
+        compose.setContent { MaterialTheme { RichResultView(payload(), "visualization") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.body.innerText.includes('whiteboard')")?.contains("true") == true
+        }
+        evaluateJavascript(webView, "window.fallbackMarker = 'alive'; 'installed'")
+
+        compose.runOnIdle { barMode.value = true }
+
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        val marker = evaluateJavascript(webView, "String(window.fallbackMarker)")
+        assertTrue("fallback renderer was reused instead of reloaded; marker=$marker", marker?.contains("alive") != true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    @Test fun expandingAnIntelligentVisualizationKeepsTheSameRendererAlive() {
+        val chartPayload = JSONObject()
+            .put("categories", org.json.JSONArray().put("A"))
+            .put("series", org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(1))))
+        val chart = JSONObject()
+            .put("id", "chart")
+            .put("type", "visualization")
+            .put("parent", "root")
+            .put("title", "动态图表")
+            .put("template", "bar")
+            .put("payload", chartPayload)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray()
+            .put(JSONObject().put("id", "root").put("type", "panel").put("title", "动态面板"))
+            .put(chart))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("正在渲染", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        fun stageHeight() = evaluateJavascript(webView, "String(document.querySelector('.visualization-stage')?.getBoundingClientRect().height || 0)")
+            ?.replace("\"", "")?.toFloatOrNull() ?: 0f
+        val inlineStageHeight = stageHeight()
+        evaluateJavascript(webView, "window.androidExpandMarker = 'alive'; 'installed'")
+        compose.onNodeWithContentDescription("展开动态图表").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("关闭动态图表").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { stageHeight() > inlineStageHeight + 100f }
+        val expandedMarker = evaluateJavascript(webView, "String(window.androidExpandMarker)")
+        assertTrue("renderer was recreated instead of moved; marker=$expandedMarker", expandedMarker?.contains("alive") == true)
+        compose.onNodeWithContentDescription("关闭动态图表").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("展开动态图表").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { stageHeight() < inlineStageHeight + 100f }
+        val restoredMarker = evaluateJavascript(webView, "String(window.androidExpandMarker)")
+        assertTrue("renderer did not move back inline; marker=$restoredMarker", restoredMarker?.contains("alive") == true)
+    }
+
+
+    @Test fun switchingTabsWithDifferentChartsReplacesTheHostedRenderer() {
+        fun chart(id: String, tab: String, title: String): JSONObject {
+            val payload = JSONObject()
+                .put("categories", org.json.JSONArray().put("A"))
+                .put("series", org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(1))))
+            return JSONObject()
+                .put("id", id)
+                .put("type", "visualization")
+                .put("parent", "tabs")
+                .put("tab", tab)
+                .put("title", title)
+                .put("template", "bar")
+                .put("payload", payload)
+        }
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray()
+            .put(JSONObject().put("id", "root").put("type", "panel").put("title", "图表选项"))
+            .put(JSONObject().put("id", "tabs").put("type", "tabs").put("parent", "root").put("tabs", org.json.JSONArray()
+                .put(JSONObject().put("id", "first").put("label", "第一图"))
+                .put(JSONObject().put("id", "second").put("label", "第二图"))))
+            .put(chart("first-chart", "first", "第一幅图"))
+            .put(chart("second-chart", "second", "第二幅图")))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val firstWebView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(firstWebView, "document.body.innerText.includes('第一幅图')")?.contains("true") == true
+        }
+        evaluateJavascript(firstWebView, "window.firstChartMarker = 'alive'; 'installed'")
+
+        compose.onNodeWithText("第二图").performClick()
+
+        compose.waitUntil(10_000) {
+            val current = findWebView(compose.activity.window.decorView)
+            current != null && current !== firstWebView &&
+                evaluateJavascript(current, "document.body.innerText.includes('第二幅图')")?.contains("true") == true
+        }
+        val current = findWebView(compose.activity.window.decorView)!!
+        val marker = evaluateJavascript(current, "String(window.firstChartMarker)")
+        assertTrue("tab switch reused the first chart WebView; marker=$marker", marker?.contains("alive") != true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    @Test fun tallMermaidFlowchartSizesItsStageToTheIntrinsicSvg() {
+        val nodes = org.json.JSONArray()
+        val edges = org.json.JSONArray()
+        for (index in 1..10) {
+            nodes.put(JSONObject().put("id", "n$index").put("label", if (index == 10) "最终节点" else "步骤 $index"))
+            if (index > 1) edges.put(JSONObject().put("from", "n${index - 1}").put("to", "n$index"))
+        }
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "flowchart")
+            .put("title", "高流程图")
+            .put("payload", JSONObject().put("nodes", nodes).put("edges", edges))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "flowchart") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, "document.body.innerText.includes('最终节点')")?.contains("true") == true
+        }
+        compose.waitUntil(4_000) {
+            evaluateJavascript(webView, "document.querySelector('.visualization-stage')?.dataset.contentSized")?.contains("true") == true
+        }
+        val geometry = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var svg=stage && stage.querySelector('svg');
+              if(!stage||!svg)return 'missing';
+              var texts=Array.prototype.slice.call(svg.querySelectorAll('text'));
+              var last=texts.find(function(t){return t.textContent.indexOf('最终节点')>=0});
+              if(!last)return 'missing-last';
+              var sr=stage.getBoundingClientRect();
+              var lr=last.getBoundingClientRect();
+              return JSON.stringify({stage:sr.height,svg:svg.getBoundingClientRect().height,visible:lr.bottom<=sr.bottom+1&&lr.top>=sr.top-1});
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("unexpected mermaid geometry: $geometry", geometry.contains("\\\"visible\\\":true"))
+        val stageHeight = evaluateJavascript(webView, "String(document.querySelector('.visualization-stage')?.getBoundingClientRect().height || 0)")
+            ?.replace("\"", "")?.toFloatOrNull() ?: 0f
+        assertTrue("tall flowchart stage did not grow: $geometry", stageHeight > 280f)
+        evaluateJavascript(webView, "document.documentElement.dataset.androidExpanded='true'; 'expanded'")
+        val fullscreenGeometry = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var svg=stage && stage.querySelector('svg');
+              if(!stage||!svg)return 'missing';
+              var texts=Array.prototype.slice.call(svg.querySelectorAll('text'));
+              var last=texts.find(function(t){return t.textContent.indexOf('最终节点')>=0});
+              var sr=stage.getBoundingClientRect();
+              var lr=last.getBoundingClientRect();
+              return JSON.stringify({height:sr.height,visible:lr.bottom<=sr.bottom+1&&lr.top>=sr.top-1});
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("fullscreen still clips the tall flowchart: $fullscreenGeometry", fullscreenGeometry.contains("\\\"visible\\\":true"))
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    private fun evaluateJavascript(webView: WebView, script: String): String? {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicReference<String?>()
+        compose.runOnUiThread { webView.evaluateJavascript(script) { value -> result.set(value); latch.countDown() } }
+        latch.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        return result.get()
+    }
+
     @Test fun streamedSvgUpdatesInPlaceAndRemeasures() {
         val source = mutableStateOf("<svg viewBox=\"0 0 100 20\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"100\" height=\"20\" fill=\"#eef\"/>")
         compose.setContent {

@@ -346,6 +346,18 @@ async function mountMermaid(
     if (disposed || mine !== generation) return;
     // dom-html: vendor — Mermaid returns a complete <svg> document
     stage.innerHTML = svg;
+    /* Mermaid emits a fixed pixel height even when `useMaxWidth` makes the
+       width responsive. Removing that height lets the viewBox determine the
+       intrinsic height; the stage is marked content-sized in CSS so tall
+       flowcharts are not clipped by the fixed chart viewport. */
+    const renderedSvg = stage.querySelector('svg');
+    if (renderedSvg) {
+      stage.dataset.contentSized = 'true';
+      renderedSvg.removeAttribute('height');
+      renderedSvg.style.height = 'auto';
+      renderedSvg.style.maxHeight = 'none';
+      renderedSvg.style.display = 'block';
+    }
     // Mermaid escapes its #NN; label syntax once more in SVG text mode.
     // Restore text nodes only: assigning HTML would reinterpret user labels.
     for (const label of stage.querySelectorAll('text')) {
@@ -373,6 +385,7 @@ async function mountMermaid(
     cleanup() {
       disposed = true;
       stopWatchingTheme?.();
+      delete stage.dataset.contentSized;
       stage.replaceChildren();
     },
   };

@@ -50,4 +50,360 @@ class IntelligentUiTest {
 
         assertEquals(2, document?.optJSONArray("nodes")?.length())
     }
+
+    @Test
+    fun patchDefaultsMergeWithoutResettingExistingControlState() {
+        val nodes = listOf(
+            JSONObject().put("id", "root").put("type", "panel"),
+            JSONObject().put("id", "level").put("type", "slider").put("parent", "root").put("bind", "level").put("value", 10),
+        )
+        val document = JSONObject().put("nodes", JSONArray(nodes))
+        val defaults = intelligentUiDefaults(document, nodes)
+        val state = defaults.toMutableMap()
+        state["level"] = 7.5
+
+        mergeMissingIntelligentUiState(state, defaults + mapOf("added" to true))
+
+        assertEquals(7.5, state["level"])
+        assertEquals(true, state["added"])
+    }
+
+
+    @Test
+    fun untouchedSliderFollowsLiveMinimumUntilUserOverridesIt() {
+        val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(10)
+            .put(0))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", dynamicMinimum).put("max", 20),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        setIntelligentUiBoundValue(state, "gain", 12.0)
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        resetIntelligentUiState(state, defaults)
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
+
+
+    @Test
+    fun untouchedSliderFollowsAnIndependentMinimumSelectedByAConditionalBranch() {
+        val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(10)
+            .put(JSONObject().put("state", "gain")))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", dynamicMinimum).put("max", 20),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+    }
+
+    @Test
+    fun explicitControlEditsSurvivePatchesThatRemoveTheExplicitDefault() {
+        fun slider(explicitValue: Any?): JSONObject {
+            val node = JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20)
+            if (explicitValue != null) node.put("value", explicitValue)
+            return node
+        }
+        val initialNodes = listOf(slider(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "gain", 5.0)
+
+        val patchedNodes = listOf(slider(null))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(5.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
+
+
+    @Test
+    fun returningAnExplicitControlToDefaultLetsLaterImplicitDefaultsMoveAgain() {
+        fun slider(explicitValue: Any?): JSONObject {
+            val node = JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20)
+            if (explicitValue != null) node.put("value", explicitValue)
+            return node
+        }
+        val initialNodes = listOf(slider(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "gain", 5.0)
+        setIntelligentUiBoundValue(state, "gain", 2.0)
+
+        val patchedNodes = listOf(slider(null))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
+    @Test
+    fun selfReferentialStepsCurrentDoesNotTurnSelectionsIntoDefaults() {
+        val nodes = listOf(
+            JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+                .put("current", JSONObject().put("state", "step")),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+
+        assertTrue(intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("步骤"))
+    }
+
+
+    @Test
+    fun untouchedStepsDoNotBecomeEditsWhenAPatchMakesCurrentSelfReferential() {
+        fun steps(current: Any?) = JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+            .put("current", current)
+        val initialNodes = listOf(steps(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+        val patchedNodes = listOf(steps(JSONObject().put("state", "step")))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(2.0, (state["step"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+
+        setIntelligentUiBoundValue(state, "step", 3.0)
+        assertTrue(intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+    }
+
+
+
+    @Test
+    fun selfReferentialStepInteractionsUseTheRetainedAutomaticStepAsBaseline() {
+        fun steps(current: Any?) = JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+            .put("current", current)
+        val initialNodes = listOf(steps(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+        val patchedNodes = listOf(steps(JSONObject().put("state", "step")))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(!state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 0.0)
+        assertTrue(intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(!state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 0.0)
+        resetIntelligentUiState(state, patchedDefaults)
+        assertEquals(2.0, (state["step"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+    }
+
+    @Test
+    fun floatRoundedDecimalSliderDefaultsAreNotReportedAsEdits() {
+        val nodes = listOf(
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain")
+                .put("min", 0).put("max", 1).put("step", 0.1).put("value", 0.3),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+        val emittedBySlider = 0.3f.toDouble()
+
+        setIntelligentUiBoundValue(state, "gain", emittedBySlider)
+
+        assertTrue(emittedBySlider != 0.3)
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(!state.touchedKeys.contains("gain"))
+    }
+
+
+    @Test
+    fun distinctNumericChoicesDoNotCollapseAtSliderPrecision() {
+        val floatRounded = 0.3f.toDouble()
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("label", "精度")
+                .put("value", 0.3)
+                .put("options", JSONArray()
+                    .put(JSONObject().put("label", "标准").put("value", 0.3))
+                    .put(JSONObject().put("label", "微调").put("value", floatRounded))),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertTrue(0.3 != floatRounded)
+        setIntelligentUiBoundValue(state, "mode", floatRounded)
+
+        assertTrue(intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("精度"))
+    }
+
+    @Test
+    fun unsafeStateKeysAreRejectedFromDefaults() {
+        val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
+        val nodes = listOf(
+            JSONObject().put("id", "bad").put("type", "slider").put("bind", "constructor").put("value", 2),
+            JSONObject().put("id", "good").put("type", "slider").put("bind", "level").put("value", 3),
+        )
+
+        val defaults = intelligentUiDefaults(document, nodes)
+
+        assertTrue(!defaults.containsKey("__proto__"))
+        assertTrue(!defaults.containsKey("constructor"))
+        assertEquals(1, defaults["safe"])
+        assertEquals(3, defaults["level"])
+    }
+
+    @Test
+    fun resetRestoresDefaultsAndRemovesPatchOnlyState() {
+        val defaults = mapOf<String, Any?>("level" to 1.0, "mode" to "standard")
+        val state = mutableMapOf<String, Any?>("level" to 2.0, "mode" to "advanced", "extra" to true)
+
+        resetIntelligentUiState(state, defaults)
+
+        assertEquals(1.0, state["level"])
+        assertEquals("standard", state["mode"])
+        assertTrue(!state.containsKey("extra"))
+    }
+
+    @Test
+    fun widgetDetailsDescribeOnlyChangedControlsWithReadableLabels() {
+        val options = JSONArray()
+            .put(JSONObject().put("value", "standard").put("label", "标准"))
+            .put(JSONObject().put("value", "advanced").put("label", "高级"))
+        val nodes = listOf(
+            JSONObject().put("id", "choice").put("type", "choice").put("label", "难度").put("bind", "difficulty").put("value", "standard").put("options", options),
+            JSONObject().put("id", "slider").put("type", "slider").put("label", " scale ").put("bind", "scale").put("value", 0),
+        )
+        val defaults = intelligentUiDefaults(JSONObject().put("nodes", JSONArray(nodes)), nodes)
+        val state = defaults.toMutableMap()
+
+        state["difficulty"] = "advanced"
+        state["scale"] = 0.0
+
+        assertEquals("难度: 高级", intelligentUiWidgetDetails(nodes, state, defaults))
+    }
+
+    @Test
+    fun visualizationPayloadStateReferencesResolveToScalarsAndPlaceholders() {
+        val payload = JSONObject()
+            .put("threshold", JSONObject().put("state", "level"))
+            .put("expression", "sin(x*{level})")
+            .put("nested", JSONObject().put("value", JSONObject().put("op", "mul").put("args", JSONArray().put(2).put(3))))
+
+        val resolved = substituteExpressions(payload, mapOf<String, Any?>("level" to 4)) as JSONObject
+
+        assertEquals(4, resolved.opt("threshold"))
+        assertEquals("sin(x*4)", resolved.optString("expression"))
+        assertEquals(6.0, (resolved.optJSONObject("nested")!!.opt("value") as Number).toDouble(), 0.0)
+    }
+
+
+    @Test
+    fun implicitControlDefaultsAreNotReportedAsEdits() {
+        val tabs = JSONArray().put(JSONObject().put("id", "overview").put("label", "概览"))
+        val nodes = listOf(
+            JSONObject().put("id", "toggle").put("type", "toggle").put("label", "开关").put("bind", "enabled"),
+            JSONObject().put("id", "slider").put("type", "slider").put("label", "范围").put("bind", "scale").put("min", 2),
+            JSONObject().put("id", "tabs").put("type", "tabs").put("bind", "tab").put("tabs", tabs),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject().put("nodes", JSONArray(nodes)), nodes)
+
+        assertEquals(false, defaults["enabled"])
+        assertEquals(2.0, (defaults["scale"] as Number).toDouble(), 0.0)
+        assertEquals("overview", defaults["tab"])
+        assertEquals("", intelligentUiWidgetDetails(nodes, defaults.toMutableMap(), defaults))
+    }
+
+    @Test
+    fun nonFiniteExpressionResultsBecomeJsonNullInsideNestedPayloads() {
+        val negativePower = JSONObject().put("op", "pow").put("args", JSONArray().put(-2).put(0.5))
+        val payload = JSONObject().put("annotations", JSONArray().put(JSONObject().put("x", negativePower)))
+
+        val resolved = substituteExpressions(payload, emptyMap()) as JSONObject
+
+        assertEquals(JSONObject.NULL, resolved.optJSONArray("annotations")!!.optJSONObject(0)!!.opt("x"))
+    }
+
+    @Test
+    fun widgetContextInstructionIsHiddenJustInTimeAndBounded() {
+        AndroidWidgetContext.clear()
+        try {
+            AndroidWidgetContext.publish("one", "RLC comparison", "Quality factor Q: 10 → 7.5")
+            val instruction = AndroidWidgetContext.instruction()
+            assertTrue(instruction.contains("[Live interactive UI state]"))
+            assertTrue(instruction.contains("RLC comparison"))
+            assertTrue(instruction.contains("Quality factor Q: 10 → 7.5"))
+
+            AndroidWidgetContext.publish("one", "RLC comparison", "")
+            assertEquals("", AndroidWidgetContext.instruction())
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
 }
