@@ -3375,6 +3375,7 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
     animations: 'disabled',
   });
   await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Preview', exact: true })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Expand', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(stage).toBeFocused();

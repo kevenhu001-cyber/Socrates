@@ -1,5 +1,5 @@
 import { Menu, Text } from '@mantine/core';
-import type { ReactNode, Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -54,6 +54,7 @@ export function FigureCard({
   stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const stage = (
     <div
       ref={stageRef}
@@ -80,6 +81,14 @@ export function FigureCard({
                   });
                   return;
                 }
+              }
+              if (event.key === 'Escape' && menuOpen) {
+                /* Context menus can open while focus is still on the stage:
+                   the portal dropdown only sees Escape after focus enters it. */
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false);
+                return;
               }
               if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
               event.preventDefault();
@@ -123,6 +132,8 @@ export function FigureCard({
       {actions ? (
         <Menu
           withinPortal
+          opened={menuOpen}
+          onChange={setMenuOpen}
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
           withInitialFocusPlaceholder={false}
