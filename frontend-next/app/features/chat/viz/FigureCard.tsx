@@ -1,6 +1,6 @@
 import { Menu, Text } from '@mantine/core';
 import { useMergedRef } from '@mantine/hooks';
-import { Component, useRef, useState, type ReactNode, type Ref } from 'react';
+import { Component, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -28,14 +28,22 @@ export function FigureStatus({
 
 /* Menu's focus trap can lose the race when a sandboxed iframe keeps focus after
    opening its context menu. Poll briefly and put keyboard focus on a real item;
-   otherwise Escape is delivered inside the iframe and the menu stays open. */
-function focusFirstMenuItem(getDropdown: () => HTMLElement | null, frames = 20) {
+   otherwise Escape is delivered inside the iframe and the menu stays open. The
+   polling generation must die with the menu, or a late frame can pull focus back
+   into the closing dropdown after its action already restored the figure stage. */
+function focusFirstMenuItem(
+  getDropdown: () => HTMLElement | null,
+  frames = 20,
+  cancelled: () => boolean = () => false,
+) {
+  if (cancelled()) return;
   const item = getDropdown()?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
   if (item) {
     item.focus({ preventScroll: true });
     if (document.activeElement === item) return;
   }
-  if (frames) window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1));
+  if (frames)
+    window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1, cancelled));
 }
 
 function visibleFigureCenter(stage: HTMLDivElement) {
@@ -87,8 +95,21 @@ export function FigureCard({
 }>) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const restoreStageFocus = useRef<HTMLElement | null>(null);
+  const menuFocusRun = useRef(0);
+  const menuWasOpen = useRef(menuOpen);
   const localStageRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (menuWasOpen.current && !menuOpen) menuFocusRun.current += 1;
+    menuWasOpen.current = menuOpen;
+  }, [menuOpen]);
   const mergedStageRef = useMergedRef(localStageRef, stageRef);
+  const noteActivatedItem = (target: EventTarget | null) => {
+    const element = target instanceof HTMLElement ? target : null;
+    const item = element?.closest<HTMLElement>('[data-menu-item]');
+    if (item && !item.matches(':disabled,[aria-disabled="true"]'))
+      restoreStageFocus.current = item;
+  };
   const stage = (
     <div
       ref={mergedStageRef}
@@ -168,24 +189,41 @@ export function FigureCard({
           withinPortal
           opened={menuOpen}
           onChange={setMenuOpen}
-          onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
+          onOpen={() => {
+            const run = ++menuFocusRun.current;
+            focusFirstMenuItem(
+              () => dropdownRef.current,
+              20,
+              () => run !== menuFocusRun.current,
+            );
+          }}
           onClose={() => {
+            menuFocusRun.current += 1;
+            const activatedItem = restoreStageFocus.current;
+            restoreStageFocus.current = null;
             const menuFocus = dropdownRef.current?.contains(document.activeElement)
               ? document.activeElement
               : null;
-            if (!menuFocus) return;
+            if (!activatedItem && !menuFocus) return;
             window.requestAnimationFrame(() => {
               const active = document.activeElement;
-              if (active === menuFocus || active === document.body)
+              if (active === menuFocus || active === document.body || active === activatedItem)
                 localStageRef.current?.focus({ preventScroll: true });
             });
           }}
           position="bottom-start"
+          returnFocus={false}
           clickOutsideEvents={['mousedown', 'touchstart']}
           withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
-          <Menu.Dropdown ref={dropdownRef}>{actions}</Menu.Dropdown>
+          <Menu.Dropdown
+            ref={dropdownRef}
+            onPointerDownCapture={(event) => noteActivatedItem(event.target)}
+            onClickCapture={(event) => noteActivatedItem(event.target)}
+          >
+            {actions}
+          </Menu.Dropdown>
         </Menu>
       ) : (
         stage

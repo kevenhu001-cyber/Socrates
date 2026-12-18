@@ -4126,6 +4126,51 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   expect(wasSent()).toBe(false);
 });
 
+test('OpenUI repair drafts use the latest state after a runtime failure', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const program = [
+    'root = Col([Input($date, "Date"), Slider($scale, 1, 4, 1, "Repair scale"), Metric("Scale", $scale), Button("Break date", @Set($date, "bad")), Text(@FormatDate($date))])',
+    '$date = "2026-01-02"',
+    '$scale = 1',
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'OpenUI repair state',
+        messages: [
+          {
+            id: 'openui-runtime-reply',
+            role: 'assistant',
+            rawText: ['A widget with a recoverable runtime failure.', '', '```openui', program, '```'].join('\n'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+
+  const slider = page.getByRole('slider', { name: 'Repair scale' });
+  await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  await page.getByRole('button', { name: 'Break date' }).click();
+  await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '3');
+  await page.getByRole('button', { name: 'Fix with AI', exact: true }).click();
+  const draft = await page.getByRole('textbox', { name: 'Follow up' }).inputValue();
+  expect(draft).toContain('Repair the interactive OpenUI result');
+  expect(draft).toContain('Current interactive state:');
+  expect(draft).toContain('$scale: 3');
+  expect(draft).toContain('$date: bad');
+  expect(draft).not.toContain('$scale: 2');
+  expect(errors).toEqual([]);
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({
   page,
 }, testInfo) => {
@@ -4206,6 +4251,8 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(
     page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true }),
   ).toBeVisible();
+  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('openui-recovery-desktop.png') });
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
@@ -4327,6 +4374,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   expect(liveOpenUiContext?.content).toContain('Interactive OpenUI result');
   expect(liveOpenUiContext?.content).toContain('$scale: 2');
   expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
+  expect(liveOpenUiContext?.content).toContain('rendering failed: Unknown function');
   const sentBeforeAction = wasSent();
   await chartStage.press('Shift+F10');
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
@@ -4353,6 +4401,18 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await badSource.locator('summary').click();
   await expect(badSource).toHaveAttribute('open', '');
   await expect(badSource.locator('pre')).toContainText('@NoSuchFunction(12)');
+  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('openui-recovery-mobile.png') });
+
+  const repairButton = page.getByRole('button', { name: 'Fix with AI', exact: true });
+  await expect(repairButton).toBeVisible();
+  await repairButton.click();
+  const repairDraft = await followUp.inputValue();
+  expect(repairDraft).toContain('Explain the chart.');
+  expect(repairDraft).toContain('Repair the interactive OpenUI result');
+  expect(repairDraft).toContain('Failed OpenUI source:');
+  expect(repairDraft).toContain('@NoSuchFunction(12)');
+  await followUp.fill('');
 
   const userBlock = page.locator('[data-author="user"]');
   await expect(userBlock.locator('pre')).toHaveCount(1);
