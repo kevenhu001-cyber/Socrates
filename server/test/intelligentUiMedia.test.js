@@ -15,6 +15,7 @@ import {
   searchUiImages,
   getUiImage,
   getMapPlanet,
+  getMapTile,
   getMapGlyph,
   lookupUiPlaces,
   lookupUiRoute,
@@ -254,7 +255,39 @@ test('maps rewrite tile URLs, validate glyph ranges, and preserve geographic coo
   await assert.rejects(getMapGlyph('Noto Sans Regular', '1-256.pbf'));
 });
 
-test('HTTP endpoints require auth, validate before network access, and return bounded binary content', async () => {
+
+test('image thumbnail pending fetches are isolated from map asset capacity', async (t) => {
+  const pending = [];
+  t.mock.method(
+    globalThis,
+    'fetch',
+    (url) =>
+      new Promise((resolve) => {
+        pending.push({ url: String(url), resolve });
+      }),
+  );
+  const images = Array.from({ length: 24 }, (_, index) =>
+    getUiImage(`https://ts1.mm.bing.net/th?id=OIP.isolation-${index}`),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(pending.length, 24);
+
+  let tileRejection = null;
+  const tile = getMapTile('release', '1', '0', '0.pbf');
+  tile.catch((error) => {
+    tileRejection = error;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(tileRejection, null);
+  assert.equal(pending.length, 25);
+
+  for (const request of pending)
+    request.resolve(new Response('x', { headers: { 'content-type': 'image/png' } }));
+  assert.equal((await tile).type, 'application/x-protobuf');
+  await Promise.all(images);
+});
+
+test('HTTP endpoints guard search auth while allowing bounded public image thumbnails', async () => {
   let calls = 0;
   const services = await import('../src/services/intelligentUiMedia.js');
   const app = express();
@@ -303,16 +336,13 @@ test('HTTP endpoints require auth, validate before network access, and return bo
     assert.equal(unavailable.headers.get('cache-control'), 'no-store');
     const image = await localGet(
       `${server.url}/api/intelligent-ui/image?url=${encodeURIComponent('https://ts1.mm.bing.net/th?id=OIP.fixture')}`,
-      { headers },
     );
     assert.equal(image.headers.get('content-type'), 'image/png');
     assert.equal(image.headers.get('x-content-type-options'), 'nosniff');
     assert.equal((await image.arrayBuffer()).byteLength, 4);
     assert.equal(
       (
-        await localGet(`${server.url}/api/intelligent-ui/image?url=http://localhost/private`, {
-          headers,
-        })
+        await localGet(`${server.url}/api/intelligent-ui/image?url=http://localhost/private`)
       ).status,
       400,
     );

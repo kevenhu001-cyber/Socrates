@@ -128,6 +128,7 @@ export function createRemoteCache<T>(
   capacity: number,
   weight: (value: T) => number = () => 1,
   maxWeight = capacity,
+  maxPending = 48,
 ) {
   const entries = new Map<string, { at: number; value: T; size: number }>();
   const pending = new Map<string, Promise<T>>();
@@ -145,7 +146,7 @@ export function createRemoteCache<T>(
     }
     const running = pending.get(key);
     if (running) return running;
-    if (pending.size >= 48) throw new ApiError(503, 'UI_REMOTE_BUSY', 'Please try again shortly');
+    if (pending.size >= maxPending) throw new ApiError(503, 'UI_REMOTE_BUSY', 'Please try again shortly');
     const work = Promise.resolve()
       .then(read)
       .then((value) => {

@@ -51,7 +51,12 @@ import type {
   ToolCallDelta,
   ToolResult,
 } from './types.js';
-import { hasVisibleAnswer, type ExecutedToolCall, type ToolLoopState } from './turnState.js';
+import {
+  hasVisibleAnswer,
+  imageSearchResultsForRecord,
+  type ExecutedToolCall,
+  type ToolLoopState,
+} from './turnState.js';
 
 export interface ToolLoopInput {
   req: ChatStreamPipelineContext['req'];
@@ -744,6 +749,11 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                   : [];
               })
             : [];
+        const imageResults =
+          prepCall.toolName === TOOL_NAMES.imageSearch
+            ? imageSearchResultsForRecord(execution?.results)
+            : [];
+        const persistedResults = sourcePages.length ? sourcePages : imageResults;
         executedToolCalls.push({
           id: prepCall.call.id,
           name: prepCall.toolName,
@@ -755,7 +765,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
           ...(toolSummaries.has(prepCall.call.id)
             ? { summary: toolSummaries.get(prepCall.call.id) }
             : {}),
-          ...(sourcePages.length ? { results: sourcePages } : {}),
+          ...(persistedResults.length ? { results: persistedResults } : {}),
           output: displayOutputs.get(prepCall.call.id) ?? (toolMsg?.content || null),
           status: execution?.status,
           errorCode: execution?.errorCode,
