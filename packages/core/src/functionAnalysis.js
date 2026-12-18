@@ -35,16 +35,19 @@ function nextRepresentable(x, direction) {
    zero floor, while smooth tails such as exp(-x^2) barely move. Positive
    offsets can show the same black-box residue, so admission is gated by the
    expression-interval certificate below rather than by a noise ceiling. */
-function localTouchFloor(f, x, minimum, zeroFloor) {
+function localTouchFloor(f, x, minimum, zeroFloor, inwardDirection) {
   if (minimum === null) return zeroFloor;
-  /* One side may be outside the mathematical domain at an endpoint. Use any
-     finite side for conditioning; positive offsets are still rejected by the
-     interval certificate rather than by suppressing residue admission. Very
-     flat fractional powers can map several distinct adjacent x values to the
-     same y, so inspect the same eight-step representable neighbourhood used
-     to select the minimum instead of only the immediate neighbours. */
+  /* One side may be outside the mathematical domain at an endpoint. Endpoint
+     noise is measured only inside the plotted interval: a jump just off-plot
+     is not evaluation residue and must not make every plotted value look like
+     zero. Interior candidates still inspect both sides. Very flat fractional
+     powers can map several distinct adjacent x values to the same y, so use
+     the same eight-step representable neighbourhood used to select the
+     minimum instead of only the immediate neighbours. */
   var noise = 0;
-  for (var direction = -1; direction <= 1; direction += 2) {
+  var directions = inwardDirection ? [inwardDirection] : [-1, 1];
+  for (var directionIndex = 0; directionIndex < directions.length; directionIndex++) {
+    var direction = directions[directionIndex];
     var neighbour = x;
     for (var step = 0; step < 8; step++) {
       neighbour = nextRepresentable(neighbour, direction);
@@ -183,6 +186,18 @@ function intervalCall(name, args, xInterval) {
   if (name === 'sin' || name === 'cos') {
     if (first.empty) return first;
     return outwardInterval(-1, 1);
+  }
+  if (name === 'sign') {
+    if (first.empty) return first;
+    var lowest = first.lo < 0 ? -1 : first.lo <= 0 && first.hi >= 0 ? 0 : 1;
+    var highest = first.hi > 0 ? 1 : first.lo <= 0 && first.hi >= 0 ? 0 : -1;
+    return outwardInterval(lowest, highest);
+  }
+  if (name === 'heaviside') {
+    if (first.empty) return first;
+    if (first.hi < 0) return pointInterval(0);
+    if (first.lo >= 0) return pointInterval(1);
+    return outwardInterval(0, 1);
   }
   if (name === 'pow' && args.length === 2)
     return intervalPower(first, intervalEvaluate(args[1], xInterval), args[1]);
@@ -362,8 +377,8 @@ export function findZeros(f, a, b) {
   for (i = 0; i < grid.length; i++) if (grid[i][1] === 0) push(grid[i][0]);
   for (const endpointIndex of [0, grid.length - 1]) {
     const endpoint = grid[endpointIndex];
-    const endpointFloor = localTouchFloor(f, endpoint[0], endpoint[1], zeroFloor);
     const inward = endpointIndex === 0 ? 1 : -1;
+    const endpointFloor = localTouchFloor(f, endpoint[0], endpoint[1], zeroFloor, inward);
     if (
       endpoint[1] !== null &&
       Math.abs(endpoint[1]) <= endpointFloor &&
