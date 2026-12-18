@@ -1,5 +1,6 @@
 import { Menu, Text } from '@mantine/core';
-import type { ReactNode, Ref } from 'react';
+import { useMergedRef } from '@mantine/hooks';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -23,6 +24,18 @@ export function FigureStatus({
       {children}
     </output>
   );
+}
+
+/* Menu's focus trap can lose the race when a sandboxed iframe keeps focus after
+   opening its context menu. Poll briefly and put keyboard focus on a real item;
+   otherwise Escape is delivered inside the iframe and the menu stays open. */
+function focusFirstMenuItem(getDropdown: () => HTMLElement | null, frames = 20) {
+  const item = getDropdown()?.querySelector<HTMLElement>('[data-menu-item]:not(:disabled)');
+  if (item) {
+    item.focus({ preventScroll: true });
+    if (document.activeElement === item) return;
+  }
+  if (frames) window.requestAnimationFrame(() => focusFirstMenuItem(getDropdown, frames - 1));
 }
 
 function visibleFigureCenter(stage: HTMLDivElement) {
@@ -54,9 +67,13 @@ export function FigureCard({
   stageRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }>) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const localStageRef = useRef<HTMLDivElement | null>(null);
+  const mergedStageRef = useMergedRef(localStageRef, stageRef);
   const stage = (
     <div
-      ref={stageRef}
+      ref={mergedStageRef}
       className={styles.figureStage}
       tabIndex={actions ? 0 : undefined}
       role={actions ? 'group' : undefined}
@@ -80,6 +97,14 @@ export function FigureCard({
                   });
                   return;
                 }
+              }
+              if (event.key === 'Escape' && menuOpen) {
+                /* Context menus can open while focus is still on the stage:
+                   the portal dropdown only sees Escape after focus enters it. */
+                event.preventDefault();
+                event.stopPropagation();
+                setMenuOpen(false);
+                return;
               }
               if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
               event.preventDefault();
@@ -118,17 +143,31 @@ export function FigureCard({
           <RichText inline text={title} />
         </Text>
       )}
-      {/* The virtual anchor is outside the key event path. Let Menu handle
-        Escape without treating the opening shortcut as an outside click. */}
+      {/* The virtual anchor is outside the key event path. Keep outside clicks
+        mouse/touch-only; keyboard dismissal is owned by the stage or dropdown. */}
       {actions ? (
         <Menu
           withinPortal
+          opened={menuOpen}
+          onChange={setMenuOpen}
+          onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
+          onClose={() => {
+            const menuFocus = dropdownRef.current?.contains(document.activeElement)
+              ? document.activeElement
+              : null;
+            if (!menuFocus) return;
+            window.requestAnimationFrame(() => {
+              const active = document.activeElement;
+              if (active === menuFocus || active === document.body)
+                localStageRef.current?.focus({ preventScroll: true });
+            });
+          }}
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
           withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
-          <Menu.Dropdown>{actions}</Menu.Dropdown>
+          <Menu.Dropdown ref={dropdownRef}>{actions}</Menu.Dropdown>
         </Menu>
       ) : (
         stage

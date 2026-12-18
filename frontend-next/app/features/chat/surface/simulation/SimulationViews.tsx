@@ -50,10 +50,12 @@ function PlotView({
   view,
   comparison,
   expanded,
+  compact,
 }: {
   view: Extract<SampledView, { kind: 'plot' }>;
   comparison?: boolean;
   expanded?: boolean;
+  compact?: boolean;
 }) {
   const t = useLanguage();
   const wide = useMediaQuery('(min-width: 48em)');
@@ -81,7 +83,7 @@ function PlotView({
           {view.label}
         </Text>
       )}
-      <ChartStage spec={spec} height={expanded && wide ? 340 : 220} />
+      <ChartStage spec={spec} height={compact ? 150 : expanded && wide ? 340 : 220} />
       {view.partial && (
         <Text size="xs" c="dimmed">
           {t({ en: 'Some chart elements could not be drawn.', zh: '部分图表元素无法绘制。' })}
@@ -91,7 +93,13 @@ function PlotView({
   );
 }
 
-function SceneFigure({ view }: { view: Extract<SampledView, { kind: 'scene' }> }) {
+function SceneFigure({
+  view,
+  compact,
+}: {
+  view: Extract<SampledView, { kind: 'scene' }>;
+  compact?: boolean;
+}) {
   const t = useLanguage();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [x0, x1] = view.x;
@@ -194,7 +202,7 @@ function SceneFigure({ view }: { view: Extract<SampledView, { kind: 'scene' }> }
         style={{
           display: 'block',
           width: '100%',
-          height: 'auto',
+          height: compact ? 'clamp(8.5rem, 24dvw, 11rem)' : 'auto',
           aspectRatio: `${width} / ${height}`,
           maxHeight: 420,
         }}
@@ -249,19 +257,21 @@ export function SimulationView({
   view,
   comparison,
   expanded,
+  compact,
 }: {
   view: SampledView;
   comparison?: boolean;
   expanded?: boolean;
+  compact?: boolean;
 }) {
   const t = useLanguage();
   switch (view.kind) {
     case 'note':
       return <NoteView view={view} />;
     case 'plot':
-      return <PlotView view={view} comparison={comparison} expanded={expanded} />;
+      return <PlotView view={view} comparison={comparison} expanded={expanded} compact={compact} />;
     case 'scene':
-      return <SceneFigure view={view} />;
+      return <SceneFigure view={view} compact={compact} />;
     case 'field':
       return (
         <Suspense

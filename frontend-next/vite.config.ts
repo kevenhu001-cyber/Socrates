@@ -219,23 +219,26 @@ export default defineConfig({
         /* rehype-katex (chat/exam markdown) and the viz math pass both import
            KaTeX; without an explicit home the route split duplicated the
            ~260 kB parser into one chunk per route graph. */
-        manualChunks(id) {
-          if (id.includes('node_modules/katex/')) return 'katex';
-          // Cache the DOCX engine separately from React; keep optional decoders lazy.
-          if (id.includes('node_modules/@docx-editor.dev/core/dist/chunk-')) return 'docx-core';
-          if (mantineShellModules.some((part) => id.includes(part))) return 'mantine-shell';
-          /* Rolldown otherwise emits one network chunk for each of these
-             two dozen–byte shared utilities. Keep them independent of the
-             Mantine component chunks so lazy Mantine surfaces stay lazy. */
-          if (
-            id.includes('/app/lib/motionPreference.ts') ||
-            id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
-            id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
-            id.includes('node_modules/@mantine/hooks/esm/use-isomorphic-effect/') ||
-            id.includes('node_modules/react-merge-refs/')
-          )
-            return 'shared-motion-utils';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            { name: 'katex', test: 'node_modules/katex/' },
+            // Keep the optional DOCX engine cacheable and within the per-file budget.
+            { name: 'docx-core', test: 'node_modules/@docx-editor.dev/core/dist/chunk-' },
+            { name: 'mantine-shell', test: (id) => mantineShellModules.some((part) => id.includes(part)) },
+            {
+              // Capture Vite's shared dynamic-import helper before DOCX can claim it.
+              // Otherwise even plain chat imports the whole editor just for this helper.
+              name: 'shared-motion-utils',
+              priority: 100,
+              test: (id) =>
+                id === '\0vite/preload-helper.js' ||
+                id.includes('/app/lib/motionPreference.ts') ||
+                id.includes('node_modules/@mantine/core/esm/core/utils/noop/') ||
+                id.includes('node_modules/@mantine/hooks/esm/use-merged-ref/') ||
+                id.includes('node_modules/@mantine/hooks/esm/use-isomorphic-effect/') ||
+                id.includes('node_modules/react-merge-refs/'),
+            },
+          ],
         },
       },
     },
