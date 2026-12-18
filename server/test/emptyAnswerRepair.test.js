@@ -197,6 +197,31 @@ test('repeated or truncated DSML stops after one repair and cannot enable tools'
   assert.equal(state.executedToolCalls.length, 0);
 });
 
+test('marker-only synthesis after a native lookup recovers once without rerunning the tool', async () => {
+  const call = {
+    index: 0,
+    id: 'native-lookup',
+    type: 'function',
+    function: {
+      name: 'get_ui_contract',
+      arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }),
+    },
+  };
+  const native =
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const { bodies, emitter, state } = await runTurn(
+    [stopFrame(leaked), native, stopFrame(leaked), stopFrame('Recovered answer.')],
+    true,
+  );
+  assert.equal(bodies.length, 4);
+  assert.equal(bodies[3].tools, undefined);
+  assert.match(String(bodies[3].messages.at(-1).content), /reader-facing answer/);
+  assert.deepEqual(emitter.contentCalls, ['Recovered answer.']);
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.equal(state.executedToolCalls[0].id, 'native-lookup');
+});
+
 test('Markdown examples, SVG source and comparisons remain ordinary content', async () => {
   const text = 'x < y, <svg></svg>\n```xml\n' + leaked + '\n```\n`' + leaked + '` <';
   const { bodies, state } = await runTurn([stopFrame(text)]);
