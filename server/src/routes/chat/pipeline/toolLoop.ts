@@ -520,7 +520,8 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         return 'failed';
       }
 
-      if (abortController.signal.aborted) break;
+      // Provider output suppression is terminal, not an empty answer to repair.
+      if (abortController.signal.aborted || iterFinishReason === 'content_filter') break;
       const reasoningForNextHop = iterReasoningDetails?.length
         ? { reasoning_details: iterReasoningDetails }
         : iterReasoning

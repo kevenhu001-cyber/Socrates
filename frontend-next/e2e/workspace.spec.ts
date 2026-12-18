@@ -3901,10 +3901,14 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect(expandedBox?.width).toBeGreaterThan(340);
   expect(expandedBox?.height).toBeGreaterThan(640);
   const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
-  for (let index = 0; index < 12; index += 1) {
-    if (await expandedComposer.evaluate((node) => node === document.activeElement)) break;
+  const expandedTools = page.getByRole('button', { name: 'Tools and attachments' });
+  for (let index = 0; index < 24; index += 1) {
+    if (await expandedTools.evaluate((node) => node === document.activeElement)) break;
+    expect(await expandedSurface.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
     await page.keyboard.press('Tab');
   }
+  await expect(expandedTools).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(expandedComposer).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(expandedSurface).toHaveCount(0);
@@ -3947,7 +3951,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(page.getByText('Nested assumptions copy', { exact: true })).not.toBeVisible();
 
   await chooseMediumEffort(page);
-  const composer = page.getByRole('textbox');
+  const composer = page.getByRole('textbox', { name: 'Follow up' });
   await composer.fill('What did I change?');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('The slope is')).toBeVisible();
