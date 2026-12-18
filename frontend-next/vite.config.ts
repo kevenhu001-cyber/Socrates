@@ -192,6 +192,9 @@ export default defineConfig({
       'katex',
     ],
     alias: [
+      // Bundle JSZip from its package entry so Office ZIP and TIFF can share Pako
+      // instead of including the second copy in JSZip's prebuilt browser bundle.
+      { find: /^jszip$/, replacement: fileURLToPath(import.meta.resolve('jszip')) },
       { find: '@socrates/core', replacement: resolve(import.meta.dirname, '../packages/core/src') },
       // Plate's per-function default imports can reuse Mermaid's ESM utilities.
       { find: /^lodash\//, replacement: 'lodash-es/' },
@@ -222,6 +225,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'katex', test: 'node_modules/katex/' },
+            // Reuse the same compression module in the lazy Office readers and writers.
+            { name: 'office-compression', priority: 20, test: 'node_modules/fflate/' },
             // Keep the optional DOCX engine cacheable and within the per-file budget.
             { name: 'docx-core', test: 'node_modules/@docx-editor.dev/core/dist/chunk-' },
             {
