@@ -342,7 +342,7 @@ private data class RenderRequest(val encoded: String, val updateKey: String?)
 @Composable
 internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false, onLongPress: (() -> Unit)? = null,
     onShowSource: (() -> Unit)? = null, onRepair: (() -> Unit)? = null,
-    onLongPressAt: ((Offset) -> Unit)? = null) {
+    onLongPressAt: ((Offset) -> Unit)? = null, hostedKey: String? = null) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val encoded = remember(payload.toString(), dark) {
@@ -355,14 +355,41 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
         else -> null
     }
     val renderRequest = remember(encoded, updateKey) { RenderRequest(encoded, updateKey) }
-    val presentation = remember { mutableStateOf(RendererPresentation()) }
-    val renderToken = remember { java.util.concurrent.atomic.AtomicReference<String?>(null) }
-    val webView = remember(context) {
+    val rendererHost = LocalIntelligentRendererHost.current
+    val hostedEntry = remember(rendererHost, hostedKey) {
+        if (rendererHost != null && !hostedKey.isNullOrBlank()) rendererHost.entry(context, hostedKey) else null
+    }
+    val presentation = remember(hostedEntry) {
+        mutableStateOf(hostedEntry?.let { RendererPresentation(it.ready, it.error, it.heightCss) } ?: RendererPresentation())
+    }
+    val renderToken = remember(hostedEntry) { java.util.concurrent.atomic.AtomicReference<String?>(null) }
+    val webView = hostedEntry?.webView ?: remember(context) {
         createRestrictedResultWebView(context) { height, error, token ->
             if (token == renderToken.get()) presentation.value = RendererPresentation(true, error, height)
         }
     }
-    DisposableEffect(webView) { onDispose { webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy() } }
+    if (hostedEntry != null) {
+        SideEffect {
+            hostedEntry.listener = { height, error, token ->
+                val expected = renderToken.get() ?: (webView.tag as? RenderRequest)?.encoded
+                if (token == expected) presentation.value = RendererPresentation(true, error, height)
+            }
+            if (hostedEntry.ready && hostedEntry.token == renderRequest.encoded && !presentation.value.ready) {
+                presentation.value = RendererPresentation(true, hostedEntry.error, hostedEntry.heightCss)
+            }
+        }
+        DisposableEffect(hostedEntry) { onDispose { hostedEntry.listener = null } }
+    }
+    DisposableEffect(webView, hostedEntry) {
+        onDispose {
+            if (hostedEntry == null) {
+                webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy()
+            }
+        }
+    }
+    LaunchedEffect(webView, expanded) {
+        webView.evaluateJavascript("document.documentElement.dataset.androidExpanded=$expanded", null)
+    }
     LaunchedEffect(encoded) {
         kotlinx.coroutines.delay(10_000)
         if (!presentation.value.ready) presentation.value = RendererPresentation(true, "timeout", 0)
@@ -383,7 +410,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
         AndroidView(
             factory = { webView },
             modifier = Modifier.fillMaxSize().testTag("socrates-rich-result").graphicsLayer {
-                alpha = .45f + reveal * .55f
+                alpha = reveal
                 translationY = (1f - reveal) * 2.dp.toPx()
             },
             update = { view ->
@@ -401,9 +428,11 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                     }
                 }
                 val current = view.tag as? RenderRequest
+                hostedEntry?.expectedToken = renderRequest.encoded
                 if (current?.encoded != renderRequest.encoded) {
                     fun loadFresh() {
                         presentation.value = RendererPresentation()
+                        hostedEntry?.reset()
                         val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
                             .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
                         view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)

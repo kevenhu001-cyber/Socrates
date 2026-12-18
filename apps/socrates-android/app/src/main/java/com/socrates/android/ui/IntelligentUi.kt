@@ -5,7 +5,10 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -14,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +26,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -271,6 +278,78 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
     }
 }
 
+/** Move the same interactive subtree between its inline transcript position and
+ * a full-screen reader. Compose can recreate content across Dialog windows, so the
+ * expansion host owns expensive renderers and local disclosure state explicitly. */
+@Composable
+private fun ExpandableIntelligentNode(
+    title: String,
+    content: @Composable (expanded: Boolean) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var inlineHeight by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
+    val currentContent = rememberUpdatedState(content)
+    val movableContent = remember {
+        movableContentOf { expandedContent: Boolean -> currentContent.value(expandedContent) }
+    }
+    val rendererHost = remember { IntelligentRendererHost() }
+    DisposableEffect(rendererHost) { onDispose { rendererHost.destroy() } }
+    CompositionLocalProvider(LocalIntelligentRendererHost provides rendererHost) {
+        Box(Modifier.fillMaxWidth().onSizeChanged { size ->
+            if (!expanded) inlineHeight = with(density) { size.height.toDp() }
+        }) {
+            if (!expanded) {
+                movableContent(false)
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(4.dp)
+                        .clip(CircleShape)
+                        .background(SocratesDesign.FloatSurface.copy(alpha = .88f), CircleShape),
+                ) {
+                    SocratesIconButton(onClick = { expanded = true }) {
+                        ReferenceIcon(ReferenceGlyph.Expand, "展开$title", Modifier.size(18.dp), SocratesDesign.Muted)
+                    }
+                }
+            } else {
+                Row(
+                    Modifier.fillMaxWidth().height(inlineHeight.coerceAtLeast(72.dp))
+                        .background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp))
+                        .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("$title 已在全屏视图中打开", color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (expanded) Dialog(
+            onDismissRequest = { expanded = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            SyncDialogSystemBars()
+            NativeSurfaceEntrance(Modifier.fillMaxSize(), background = SocratesDesign.Page, initialScale = .98f) {
+                Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
+                    Box(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                    ) {
+                        movableContent(true)
+                    }
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(10.dp)
+                            .clip(CircleShape)
+                            .background(SocratesDesign.FloatSurface.copy(alpha = .92f), CircleShape),
+                    ) {
+                        SocratesIconButton(onClick = { expanded = false }) {
+                            ReferenceIcon(ReferenceGlyph.Close, "关闭$title", Modifier.size(20.dp), SocratesDesign.Ink)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun IntelligentUiNodeView(
     node: JSONObject,
@@ -296,11 +375,14 @@ private fun IntelligentUiNodeView(
         "choice" -> IntelligentChoice(node, state)
         "toggle" -> IntelligentToggle(node, state)
         "button" -> IntelligentButton(node, state, onPrompt)
-        "table" -> IntelligentTable(node, state)
+        "table" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "表格" }) { IntelligentTable(node, state) }
         "steps" -> IntelligentSteps(node, state)
         "accordion" -> IntelligentAccordion(node, state)
-        "tabs" -> IntelligentTabs(node, childNodes, children, state, onPrompt)
-        "visualization", "chart" -> IntelligentVisualization(node, state)
+        "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, onPrompt) }
+        "visualization", "chart" -> {
+            val title = resolveText(node.opt("title") ?: node.opt("caption"), state).ifBlank { "图表" }
+            ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded) }
+        }
         "learning" -> IntelligentLearning(node, state)
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
         "physics", "demonstration" -> UnsupportedSurfaceCard("动态演示在此设备上暂以说明形式显示", node.toString(2))
@@ -589,7 +671,12 @@ private fun IntelligentTabs(
     val tabs = node.optJSONArray("tabs") ?: return
     val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
     val first = tabs.optJSONObject(0)?.optString("id").orEmpty()
-    var localTab by remember(node.optString("id")) { mutableStateOf("") }
+    val rendererHost = LocalIntelligentRendererHost.current
+    val localKey = "tabs:" + node.optString("id")
+    var rememberedTab by remember(node.optString("id")) { mutableStateOf("") }
+    val localTab = if (rendererHost != null && rendererHost.localValues.containsKey(localKey)) {
+        rendererHost.localValues[localKey] as? String ?: ""
+    } else rememberedTab
     val candidate = if (bind.isNotBlank()) state[bind] as? String else localTab
     val selected = (0 until tabs.length()).mapNotNull { tabs.optJSONObject(it)?.optString("id") }
         .firstOrNull { it == candidate } ?: first
@@ -599,7 +686,9 @@ private fun IntelligentTabs(
                 val tab = tabs.optJSONObject(index) ?: continue
                 val id = tab.optString("id")
                 SocratesFilterChip(selected = selected == id, onClick = {
-                    if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, id) else localTab = id
+                    if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, id)
+                    else if (rendererHost != null) rendererHost.localValues[localKey] = id
+                    else rememberedTab = id
                 }, label = {
                     Text(resolveText(tab.opt("label") ?: id, state))
                 })
@@ -612,7 +701,7 @@ private fun IntelligentTabs(
 }
 
 @Composable
-private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>) {
+private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false) {
     val template = node.optString("template").ifBlank { node.optString("kind") }.ifBlank { "bar" }
     var payload = substituteExpressions(node.opt("payload"), state)
     if (payload == null || payload == JSONObject.NULL) {
@@ -625,16 +714,22 @@ private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String,
                 categories.put(resolveText(point.opt("label"), state))
                 data.put(resolveNumber(point.opt("value"), state) ?: 0.0)
             }
-            payload = JSONObject().put("categories", categories).put("series", JSONArray().put(JSONObject().put("name", node.optString("label").ifBlank { "值" }).put("data", data)))
+            payload = JSONObject().put("categories", categories).put("series", JSONArray().put(JSONObject().put("name", resolveText(node.opt("label"), state).ifBlank { "值" }).put("data", data)))
         }
     }
     val spec = JSONObject()
         .put("version", 1)
         .put("template", template)
-        .put("title", substituteString(node.optString("title"), state))
-        .put("accessibilitySummary", substituteString(node.optString("accessibilitySummary"), state))
+        .put("title", resolveText(node.opt("title"), state))
+        .put("caption", resolveText(node.opt("caption"), state))
+        .put("accessibilitySummary", resolveText(node.opt("accessibilitySummary"), state))
         .put("payload", payload ?: JSONObject())
-    RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), template)
+    RichResultView(
+        JSONObject().put("kind", "visualization").put("spec", spec),
+        template,
+        expanded = expanded,
+        hostedKey = "visualization:" + node.optString("id").ifBlank { template },
+    )
 }
 
 @Composable

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.socrates.android.ui.IntelligentUiDocument
 import com.socrates.android.ui.RichResultView
 import org.json.JSONObject
 import org.junit.Assert.assertNotNull
@@ -102,6 +103,45 @@ class RendererFigureTest {
         val marker = evaluateJavascript(webView, "String(window.androidReloadMarker)")
         assertTrue(marker?.contains("alive") == true)
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
+    @Test fun expandingAnIntelligentVisualizationKeepsTheSameRendererAlive() {
+        val chartPayload = JSONObject()
+            .put("categories", org.json.JSONArray().put("A"))
+            .put("series", org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(1))))
+        val chart = JSONObject()
+            .put("id", "chart")
+            .put("type", "visualization")
+            .put("parent", "root")
+            .put("title", "动态图表")
+            .put("template", "bar")
+            .put("payload", chartPayload)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray()
+            .put(JSONObject().put("id", "root").put("type", "panel").put("title", "动态面板"))
+            .put(chart))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("正在渲染", substring = true).fetchSemanticsNodes().isEmpty()
+        }
+        fun stageHeight() = evaluateJavascript(webView, "String(document.querySelector('.visualization-stage')?.getBoundingClientRect().height || 0)")
+            ?.replace("\"", "")?.toFloatOrNull() ?: 0f
+        val inlineStageHeight = stageHeight()
+        evaluateJavascript(webView, "window.androidExpandMarker = 'alive'; 'installed'")
+        compose.onNodeWithContentDescription("展开动态图表").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("关闭动态图表").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { stageHeight() > inlineStageHeight + 100f }
+        val expandedMarker = evaluateJavascript(webView, "String(window.androidExpandMarker)")
+        assertTrue("renderer was recreated instead of moved; marker=$expandedMarker", expandedMarker?.contains("alive") == true)
+        compose.onNodeWithContentDescription("关闭动态图表").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("展开动态图表").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { stageHeight() < inlineStageHeight + 100f }
+        val restoredMarker = evaluateJavascript(webView, "String(window.androidExpandMarker)")
+        assertTrue("renderer did not move back inline; marker=$restoredMarker", restoredMarker?.contains("alive") == true)
     }
 
     private fun evaluateJavascript(webView: WebView, script: String): String? {

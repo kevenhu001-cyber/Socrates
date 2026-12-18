@@ -12,10 +12,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -804,6 +807,17 @@ $$
             composeRule.onAllNodesWithText("第二内容").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
+        composeRule.onNodeWithContentDescription("展开选项卡").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("关闭选项卡").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("第二内容").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("关闭选项卡").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("展开选项卡").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("第二内容").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
     }
 
