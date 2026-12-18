@@ -8,6 +8,7 @@ import { IMAGE_SEARCH_TOOL } from '../src/services/webSearch.js';
 import { createToolRegistry } from '../src/services/tools/toolCapabilityCatalog.js';
 import { validateIntelligentUi } from '@socrates/core/intelligentUiValidation';
 import { normalizeIntelligentUiArgs } from '../src/services/intelligentUiNormalize.js';
+import { imageSearchResultsForRecord } from '../src/routes/chat/pipeline/turnState.js';
 
 test('image_search tool schema is well-formed', () => {
   assert.equal(IMAGE_SEARCH_TOOL.type, 'function');
@@ -67,6 +68,31 @@ test('image search emits bounded proxied previews with original attribution, not
   assert.equal(events[0].data.phase, 'searching');
   assert.doesNotMatch(result.output, /api\/v2|thumb/);
   assert.match(result.output, /displayed inline/);
+});
+
+
+test('saved image search records keep only bounded proxied gallery metadata', () => {
+  const results = imageSearchResultsForRecord([
+    {
+      url: '/api/v2/intelligent-ui/image?url=thumb',
+      title: 'Fixture photo',
+      sourceUrl: 'https://catalog.example/item',
+      author: 'Archive',
+      license: 'CC BY',
+      ignored: 'not persisted',
+    },
+    { url: 'https://direct.example/thumb.png', title: 'Direct URL is not persisted' },
+  ]);
+
+  assert.deepEqual(results, [
+    {
+      url: '/api/v2/intelligent-ui/image?url=thumb',
+      title: 'Fixture photo',
+      sourceUrl: 'https://catalog.example/item',
+      author: 'Archive',
+      license: 'CC BY',
+    },
+  ]);
 });
 
 test('image search distinguishes upstream failure from an empty answer', async () => {
