@@ -241,11 +241,9 @@ export async function streamChatCompletion(
           }
           if (!isRecord(choice)) return 'continue';
           /* content_filter is terminal output suppression — a later
-             finish_reason must never reopen it, and deltas after the filter
-             frame stay suppressed. The frame carrying the finish_reason
-             itself still counts: providers send the refusal text and the
-             filter marker together, and dropping it would end the turn
-             with no visible answer. */
+             finish_reason must never reopen it, and the frame carrying the
+             marker is suppressed too. Refusal text in that frame is provider-
+             controlled output the filter contract says not to expose. */
           const alreadyFiltered = finishReason === 'content_filter';
           if (
             !alreadyFiltered &&
@@ -263,7 +261,7 @@ export async function streamChatCompletion(
               ? message
               : undefined;
           const delta = isRecord(choice.delta) ? choice.delta : snapshot;
-          if (!isRecord(delta) || alreadyFiltered) return 'continue';
+          if (!isRecord(delta) || finishReason === 'content_filter') return 'continue';
           const content =
             typeof delta.content === 'string' ? delta.content : visibleTypedText(delta.content);
           /* A snapshot may repeat reasoning the deltas already emitted —
