@@ -12,6 +12,14 @@ class LoginLayoutContractTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui"),
     ).first { it.isDirectory }
     private fun source(name: String) = File(sourceDirectory, name).readText()
+    private fun dataSource(name: String): String {
+        val directory = listOf(
+            File("src/main/java/com/socrates/android/data"),
+            File("app/src/main/java/com/socrates/android/data"),
+            File("apps/socrates-android/app/src/main/java/com/socrates/android/data"),
+        ).first { it.isDirectory }
+        return File(directory, name).readText()
+    }
 
     @Test fun loginDefaultsToANativeEmailFirstFlow() {
         val login = source("LoginScreen.kt")
@@ -50,7 +58,7 @@ class LoginLayoutContractTest {
         val app = source("SocratesApp.kt")
         val viewModel = source("ChatViewModel.kt")
         listOf(
-            "使用浏览器登录状态",
+            "使用浏览器继续",
             "auth-browser-option",
             "startBrowserHandoff()",
             "BrowserLoginHandoff.productionBase(baseUrl)",
@@ -75,6 +83,15 @@ class LoginLayoutContractTest {
         ).forEach { assertTrue("Missing browser-login contract: $it", browserLogin.contains(it)) }
         assertFalse(browserLogin.contains("CookieManager"))
         assertFalse(browserLogin.contains("code_verifier="))
+    }
+
+    @Test fun authenticationUsesTheSameConfiguredConnectionAsChat() {
+        val auth = source("AuthViewModel.kt")
+        val api = dataSource("ApiClient.kt")
+        assertTrue(auth.contains("getSharedPreferences(\"socrates_native_settings\", 0)"))
+        assertTrue(auth.contains("connectionPreferences.getString(\"baseUrl\", ApiClient.DEFAULT_BASE_URL)"))
+        assertTrue(api.contains("userConfigured ?: legacyEncrypted ?: initialBaseUrl"))
+        assertTrue(api.contains("putString(BASE_URL_KEY, baseUrl).putString(TOKEN_KEY"))
     }
 
     @Test fun credentialDraftsAreNotWrittenToInstanceState() {

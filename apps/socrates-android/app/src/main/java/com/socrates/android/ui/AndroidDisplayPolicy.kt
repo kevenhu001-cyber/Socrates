@@ -4,7 +4,7 @@ internal object VisibleChatText {
     const val MAX_SHARE_CHARS = 64 * 1024
 
     fun body(role: String, content: String): String =
-        if (role == "user") content.substringBefore("\n\n<资料") else content
+        if (role == "user") content.substringBefore("\n\n<资料") else InternalProtocolMarkup.sanitize(content)
 
     /** OS shares must agree with what the user sees. Explicit file export is a separate action. */
     fun share(rows: Sequence<Pair<String, String>>): String? {

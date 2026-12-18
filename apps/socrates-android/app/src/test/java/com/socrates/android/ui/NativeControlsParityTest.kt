@@ -19,11 +19,11 @@ class NativeControlsParityTest {
     @Test fun paletteAndTypographyFollowCurrentFrontendNeutralTokens() {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
-        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFFCFCFC", "0x260D0D0D").forEach {
+        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFF4F4F4", "0x260D0D0D").forEach {
             assertTrue("Missing frontend-next-aligned token $it", controls.contains(it))
         }
         assertTrue(theme.contains("background = SocratesDesign.Page"))
-        assertTrue(theme.contains("bodyMedium = nativeType(14, 21)"))
+        assertTrue(theme.contains("bodyMedium = nativeType(14, 20)"))
     }
 
     @Test fun controlsKeepTouchTargetsAndExposeFocusDisabledAndSelectionSemantics() {
@@ -51,7 +51,7 @@ class NativeControlsParityTest {
             "var PillSelected = Color(0x1F0D0D0D)",
             "var LineSubtle = Color(0x0D0D0D0D)",
             "var LineStrong = Color(0x260D0D0D)",
-            "var Placeholder = Color(0xFF5D5D5D)",
+            "var Placeholder = Color(0xFF8F8F8F)",
             "var Avatar = Color(0xFF0F7F6B)",
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
@@ -66,13 +66,15 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF4AA2EA)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFF303030); OnUserBubble = Color(0xFFFFFFFF)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFE3EDFF); OnUserBubble = Color(0xFF0D0D0D)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFF0C2434); OnUserBubble = Color(0xFFECECEC)"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
         val controls = uiSource("SocratesControls.kt")
         assertTrue(controls.contains("shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius)"))
+        assertTrue(controls.contains("containerColor ?: SocratesDesign.Ink"))
+        assertTrue(controls.contains("if (containerColor == null) SocratesDesign.Page else SocratesDesign.OnAccent"))
         assertTrue(controls.contains("background(if (selected) SocratesDesign.PillSelected"))
         assertTrue(controls.contains("ProvideTextStyle(MaterialTheme.typography.bodyMedium)"))
         assertTrue(controls.contains("widthIn(max = 400.dp)"))
@@ -98,7 +100,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
         assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
-        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnUserBubble"))
+        assertTrue(app.contains("lineHeight = 28.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("val compactConversation = !recording && !draftWraps"))
@@ -125,7 +127,8 @@ class NativeControlsParityTest {
     @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
-        assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew"))
+        assertTrue(app.contains("containerColor = SocratesDesign.Ink, contentColor = SocratesDesign.Page"))
+        assertFalse(app.contains("shadow(8.dp, CircleShape"))
         assertTrue(app.contains("item(key = \"phone-directory\")"))
         assertTrue(app.contains("ReferenceGlyph.Home"))
         assertTrue(app.contains("Text(\"新建\""))
@@ -153,7 +156,7 @@ class NativeControlsParityTest {
         assertTrue(motion.contains("const val DockMillis = 340"))
         assertTrue(motion.contains("CubicBezierEasing(.4f, 0f, .2f, 1f)"))
         assertTrue(app.contains("animateColorAsState(") && app.contains("composer focus border"))
-        assertTrue(app.contains("animateDpAsState(") && app.contains("composer focus shadow"))
+        assertFalse(app.contains("composer focus shadow"))
         assertTrue(app.contains("AnimatedContent(action"))
         assertTrue(app.contains("if (compactConversation) input.placeRelative(attach.width"))
         assertFalse(app.contains("val expansion = remember"))

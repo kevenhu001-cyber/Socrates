@@ -49,6 +49,40 @@ class AssistantTurnLayoutTest {
         }
     }
 
+    @Test fun adjacentSameKindWebCallsCollapseIntoOneRun() {
+        val wire = JSONObject().put("toolCalls", JSONArray()
+            .put(JSONObject().put("id", "s1").put("name", "web_search").put("textOffset", 0))
+            .put(JSONObject().put("id", "s2").put("name", "arxiv_search").put("textOffset", 0))
+            .put(JSONObject().put("id", "c1").put("name", "code_interpreter").put("textOffset", 0)))
+        val rows = AssistantTurnLayout.build("answer", wire)
+        assertEquals(3, rows.size)
+        val group = rows[0] as AssistantTurnSegment.ToolGroup
+        assertEquals("search", group.kind)
+        assertEquals(listOf("s1", "s2"), group.calls.map { it.optString("id") })
+        assertEquals("c1", (rows[1] as AssistantTurnSegment.Tool).call.optString("id"))
+    }
+
+    @Test fun differentWebKindsAndVisibleTextKeepRunsSeparate() {
+        val wire = JSONObject().put("toolCalls", JSONArray()
+            .put(JSONObject().put("id", "s1").put("name", "web_search").put("textOffset", 0))
+            .put(JSONObject().put("id", "r1").put("name", "web_fetch").put("textOffset", 0))
+            .put(JSONObject().put("id", "s2").put("name", "web_search").put("textOffset", 4)))
+        val rows = AssistantTurnLayout.build("answer", wire)
+        assertEquals("s1", (rows[0] as AssistantTurnSegment.Tool).call.optString("id"))
+        assertEquals("r1", (rows[1] as AssistantTurnSegment.Tool).call.optString("id"))
+        assertEquals("s2", (rows[3] as AssistantTurnSegment.Tool).call.optString("id"))
+    }
+
+    @Test fun legacyProtocolMarkerBecomesNativeActivitySegmentInsteadOfProse() {
+        val rows = AssistantTurnLayout.build("前面\n::browser-complete{title=\"查看了 Socrates 登录界面\"}\n后面", null)
+        assertEquals(3, rows.size)
+        assertEquals("前面\n", (rows[0] as AssistantTurnSegment.Text).value)
+        val activity = rows[1] as AssistantTurnSegment.LegacyActivity
+        assertEquals("browser-complete", activity.name)
+        assertEquals("查看了 Socrates 登录界面", activity.label)
+        assertEquals("后面", (rows[2] as AssistantTurnSegment.Text).value)
+    }
+
     @Test fun stoppedAndEmptyTurnsHaveNoLiveTail() {
         val rows = AssistantTurnLayout.build("answer", null)
         assertEquals(true, AssistantTurnLayout.isLiveTextTail(rows, 0, true))

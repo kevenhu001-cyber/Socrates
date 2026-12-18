@@ -10,13 +10,14 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerOffersWorkOnHomeAndKeepsThreadActions() {
+    @Test fun headerKeepsHomeQuietAndOnlyShowsWorkTabsInWorkspace() {
         val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
-        assertTrue(header.contains("val showWorkspaceTabs = work || !hasMessages"))
+        assertTrue(header.contains("val showWorkspaceTabs = work"))
         assertTrue(header.contains("ChatWorkspaceTabs(work"))
         assertTrue(header.contains("session?.title?.takeIf"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
         assertTrue(header.contains("CircleAction(\"新建对话\", onNew"))
+        assertTrue(header.contains("CircleAction(\"语音输入\", onVoice"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
     }
 

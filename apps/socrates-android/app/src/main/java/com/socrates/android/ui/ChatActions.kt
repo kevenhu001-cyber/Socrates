@@ -176,7 +176,7 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
                     exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .97f, animationSpec = SocratesMotion.exit())) {
                     var details by remember { mutableStateOf(active < 0) }
                     val shape = RoundedCornerShape(SocratesDesign.MenuRadius)
-                    Column(Modifier.padding(8.dp).width(255.dp).shadow(9.dp, shape).clip(shape)
+                    Column(Modifier.padding(8.dp).width(255.dp).shadow(4.dp, shape).clip(shape)
                         .background(if (dark) Color(0xFF2A2A2C) else SocratesDesign.FloatSurface)
                         .border(1.dp, SocratesDesign.Line, shape)
                         .animateContentSize(SocratesMotion.enter(180))

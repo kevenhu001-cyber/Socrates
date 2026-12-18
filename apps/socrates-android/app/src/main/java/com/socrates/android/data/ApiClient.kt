@@ -143,6 +143,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         private const val BASE_URL_KEY = "base_url"
     }
     private val appContext = context.applicationContext
+    private val connectionPreferences = appContext.getSharedPreferences("socrates_native_settings", 0)
     private val prefs: SharedPreferences by lazy {
         val key = MasterKey.Builder(appContext).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(appContext, PREFS_NAME, key,
@@ -153,11 +154,16 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     private val http = streamHttp.newBuilder().readTimeout(30, TimeUnit.SECONDS).build()
     @Volatile private var activeStream: okhttp3.Call? = null
     private val streamCancelGeneration = AtomicLong(0)
-    @Volatile var baseUrl: String = validateBaseUrl(prefs.getString(BASE_URL_KEY, initialBaseUrl) ?: initialBaseUrl)
+    private fun configuredBaseUrl(initialBaseUrl: String): String {
+        val userConfigured = connectionPreferences.getString("baseUrl", null)
+        val legacyEncrypted = prefs.getString(BASE_URL_KEY, null)
+        return validateBaseUrl(userConfigured ?: legacyEncrypted ?: initialBaseUrl)
+    }
+    @Volatile var baseUrl: String = configuredBaseUrl(initialBaseUrl)
         set(value) {
             val valid = validateBaseUrl(value)
             if (valid != field) synchronized(this) {
-                if (valid != field) { authGeneration++; cancelActiveStream(); prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); field = valid }
+                if (valid != field) { authGeneration++; cancelActiveStream(); prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); connectionPreferences.edit().putString("baseUrl", valid).apply(); field = valid }
             }
         }
     val isLoggedIn: Boolean get() = try { tokens().optString("accessToken").isNotBlank() } catch (_: Exception) { false }
@@ -168,8 +174,7 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         }
     } catch (_: Exception) { JSONObject() }
     private fun saveTokens(json: JSONObject, newSession: Boolean = false) = synchronized(AUTH_SCOPE_LOCK) {
-        if (prefs.getString(BASE_URL_KEY, baseUrl) != baseUrl) throw ApiException(409, "连接已改变，请重新登录。")
-        prefs.edit().putString(TOKEN_KEY, JSONObject(json.toString()).put("_server", baseUrl).toString()).apply()
+        prefs.edit().putString(BASE_URL_KEY, baseUrl).putString(TOKEN_KEY, JSONObject(json.toString()).put("_server", baseUrl).toString()).apply()
         if (newSession) authSessionEpoch.incrementAndGet()
     }
     private fun clearTokens() = synchronized(AUTH_SCOPE_LOCK) { prefs.edit().remove(TOKEN_KEY).apply(); authSessionEpoch.incrementAndGet(); Unit }
@@ -546,6 +551,35 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
                     output.write(buffer, 0, count)
                 }
                 require(total > 0) { "图片内容为空" }
+                return output.toByteArray()
+            }
+        }
+    }
+
+    /** Authenticated backend favicon proxy. The proxy validates and pins the remote
+     * origin server-side; Android only ever names a public origin and never follows
+     * arbitrary model-supplied image URLs with credentials. */
+    fun downloadFavicon(siteUrl: String, maxBytes: Int = 96 * 1024): ByteArray {
+        require(maxBytes in 1..(256 * 1024))
+        val uri = Uri.parse(siteUrl)
+        require(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() && uri.userInfo == null) { "无效的网站地址" }
+        val target = url("/favicons").toHttpUrl().newBuilder().addQueryParameter("url", siteUrl).build()
+        execute(authorizedRequest("GET", "/favicons").url(target).header("Accept", "image/*").build()).use { response ->
+            if (!response.isSuccessful) throw apiException(response.code, response.body?.string().orEmpty())
+            val body = response.body ?: throw IOException("网站图标内容为空")
+            if (body.contentLength() > maxBytes) throw IOException("网站图标超过大小上限")
+            body.byteStream().use { input ->
+                val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 16 * 1024))
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= maxBytes) { "网站图标超过大小上限" }
+                    output.write(buffer, 0, count)
+                }
+                require(total > 0) { "网站图标内容为空" }
                 return output.toByteArray()
             }
         }

@@ -35,11 +35,11 @@ private val NativeTypography = Typography(
     titleLarge = nativeType(19, 27, FontWeight.SemiBold),
     titleMedium = nativeType(17, 25, FontWeight.Medium),
     titleSmall = nativeType(16, 23, FontWeight.Medium),
-    bodyLarge = nativeType(16, 24),
-    bodyMedium = nativeType(14, 21),
-    bodySmall = nativeType(12, 18),
-    labelLarge = nativeType(15, 22, FontWeight.Medium),
-    labelMedium = nativeType(13, 19, FontWeight.Medium),
+    bodyLarge = nativeType(16, 28),
+    bodyMedium = nativeType(14, 20),
+    bodySmall = nativeType(12, 16),
+    labelLarge = nativeType(14, 20, FontWeight.Medium),
+    labelMedium = nativeType(13, 18, FontWeight.Medium),
     labelSmall = nativeType(11, 16, FontWeight.Medium),
 )
 

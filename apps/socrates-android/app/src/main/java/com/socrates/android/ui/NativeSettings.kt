@@ -179,7 +179,7 @@ internal fun NativeSettingsDialog(
                 if (page == SettingsPage.Index) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
                         paint.page.copy(alpha = 0f), paint.page.copy(alpha = .9f), paint.page,
-                    ))).padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 12.dp)) {
+                    ))).padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 32.dp)) {
                         DirectorySearch(query, {
                             query = it
                             searchScroll.requestScrollToItem(0)
@@ -345,11 +345,7 @@ private fun accountInitials(name: String): String =
 
 @Composable
 private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
-    val color = when {
-        row.destructive -> paint.danger
-        row.highlighted -> if (isSystemInDarkTheme()) SocratesDesign.Link else SocratesDesign.Accent
-        else -> paint.ink
-    }
+    val color = if (row.destructive) paint.danger else paint.ink
     val action = row.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     val minHeight = if (row.subtitle == null) 54.dp else 70.dp
     Row(Modifier.fillMaxWidth().heightIn(min = minHeight).then(action).padding(horizontal = 16.dp, vertical = 10.dp),

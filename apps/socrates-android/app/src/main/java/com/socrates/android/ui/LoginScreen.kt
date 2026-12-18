@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -168,13 +169,15 @@ fun AuthFlowSheet(
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(onDone = { submitEmail() }),
+                                        shape = RoundedCornerShape(14.dp),
+                                        minHeight = 52.dp,
                                     )
                                     Spacer(Modifier.height(16.dp))
                                     AuthPrimaryButton("继续", authState.busy, email.isNotBlank(), Modifier.fillMaxWidth().testTag("auth-continue")) { submitEmail() }
-                                    Spacer(Modifier.height(24.dp))
-                                    AuthDivider("或")
-                                    Spacer(Modifier.height(16.dp))
                                     if (browserAvailable) {
+                                        Spacer(Modifier.height(24.dp))
+                                        AuthDivider("或")
+                                        Spacer(Modifier.height(16.dp))
                                         SocratesOutlinedButton(
                                             onClick = { startBrowserHandoff() },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("auth-browser-option"),
@@ -182,19 +185,20 @@ fun AuthFlowSheet(
                                         ) {
                                             ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(19.dp), tint = SocratesDesign.Muted)
                                             Spacer(Modifier.width(10.dp))
-                                            Text("使用浏览器登录状态", textAlign = TextAlign.Center)
+                                            Text("使用浏览器继续", textAlign = TextAlign.Center)
                                         }
                                         Spacer(Modifier.height(12.dp))
                                         Text(
-                                            "仅在复用网页已登录状态时打开安全浏览器交接；密码和验证码也可以直接在本页完成。",
+                                            "安全打开系统浏览器，复用已登录的 Socrates 网页状态。",
                                             Modifier.fillMaxWidth(),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = SocratesDesign.Muted,
                                             textAlign = TextAlign.Center,
                                         )
                                     } else {
+                                        Spacer(Modifier.height(16.dp))
                                         Text(
-                                            "当前连接为自定义服务器，可直接使用邮箱登录；浏览器登录状态仅在生产服务器可用。",
+                                            "自定义服务器仅支持邮箱登录。",
                                             Modifier.fillMaxWidth().testTag("auth-browser-unavailable"),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = SocratesDesign.Muted,
@@ -411,7 +415,7 @@ private fun AuthIntro(title: String, subtitle: String) {
         Text(
             title,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, lineHeight = 38.sp),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
             fontWeight = FontWeight.SemiBold,
             color = SocratesDesign.Ink,
             textAlign = TextAlign.Center,
@@ -436,7 +440,7 @@ private fun AuthFeedback(error: String?, message: String?) {
                 .semantics { liveRegion = LiveRegionMode.Assertive },
             style = MaterialTheme.typography.bodyMedium,
             color = SocratesDesign.Danger,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     } else if (message != null) {
         Text(
@@ -445,7 +449,7 @@ private fun AuthFeedback(error: String?, message: String?) {
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             color = SocratesDesign.Link,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     }
 }
@@ -463,10 +467,12 @@ private fun AuthPrimaryButton(
         modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled && !busy,
         shape = CircleShape,
+        containerColor = SocratesDesign.Ink,
+        contentColor = SocratesDesign.Page,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (busy) {
-            SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.OnAccent)
+            SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.Page)
             Spacer(Modifier.width(10.dp))
         }
         Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -503,6 +509,8 @@ private fun AuthPasswordField(
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+        shape = RoundedCornerShape(14.dp),
+        minHeight = 52.dp,
         trailingIcon = {
             SocratesIconButton(onClick = { visible = !visible }, enabled = enabled) {
                 ReferenceIcon(
