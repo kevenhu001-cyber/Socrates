@@ -622,7 +622,8 @@ class RendererFigureTest {
                     .put(JSONObject().put("name", "power")))
                 .put("series", org.json.JSONArray()
                     .put(JSONObject().put("name", "Series 1").put("data", org.json.JSONArray().put(1).put(2)))
-                    .put(JSONObject().put("name", "two").put("data", org.json.JSONArray().put(3).put(4)))))
+                    .put(JSONObject().put("name", "two").put("data", org.json.JSONArray().put(3).put(4)))
+                    .put(JSONObject().put("name", "three").put("data", org.json.JSONArray().put(5).put(6)))))
         compose.runOnIdle { specState.value = radarSpec }
         compose.waitUntil(8_000) {
             evaluateJavascript(webView, "document.querySelector('.visualization-card h3')?.textContent")?.contains("雷达") == true
@@ -661,6 +662,20 @@ class RendererFigureTest {
         assertTrue(
             "visible radar profile lost after hiding Series 1 in $radarAfterLegendHide",
             radarAfterLegendHide.contains("two") && radarAfterLegendHide.contains("speed: 3") && radarAfterLegendHide.contains("power: 4"),
+        )
+        val radarAfterSelectedHide = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var chart=window.echarts.getInstanceByDom(stage);
+              chart.dispatchAction({type:'legendToggleSelect',name:'Series 1'});
+              chart.dispatchAction({type:'legendToggleSelect',name:'two'});
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue(
+            "right arrow moved backward after hiding the selected radar profile in $radarAfterSelectedHide",
+            radarAfterSelectedHide.contains("three") && radarAfterSelectedHide.contains("speed: 5") && radarAfterSelectedHide.contains("power: 6"),
         )
     }
 

@@ -75,9 +75,9 @@ export function nextNavSelection(
   spec: VizSpec,
   hidden?: HiddenChartItems,
 ): NavSelection | null {
-  const valids = series.map((entry, i) => {
+  const baseValids = series.map((entry, i) => navigableIndices(spec, i, entry?.data));
+  const valids = baseValids.map((indices, i) => {
     if (hidden?.series.has(i)) return [];
-    const indices = navigableIndices(spec, i, entry?.data);
     const hiddenPoints = hidden?.points.get(i);
     return hiddenPoints ? indices.filter((index) => !hiddenPoints.has(index)) : indices;
   });
@@ -85,7 +85,7 @@ export function nextNavSelection(
   if (firstNonEmpty < 0) return null;
   let si =
     prior && prior.series >= 0 && prior.series < series.length ? prior.series : firstNonEmpty;
-  const priorOrdinal = prior ? (valids[prior.series]?.indexOf(prior.point) ?? -1) : -1;
+  const priorOrdinal = prior ? (baseValids[prior.series]?.indexOf(prior.point) ?? -1) : -1;
   if (prior && (key === 'ArrowUp' || key === 'ArrowDown')) {
     const step = key === 'ArrowDown' ? 1 : -1;
     let candidate = si + step;
@@ -96,6 +96,15 @@ export function nextNavSelection(
   if (!valids[si].length) si = firstNonEmpty;
   const list = valids[si];
   let ordinal = prior && prior.series === si ? list.indexOf(prior.point) : -1;
+  let insertionOnly = false;
+  if (ordinal < 0 && prior && prior.series === si) {
+    /* The selected datum may itself have been filtered out. Its position in
+       the sorted rendered-data indices still tells us which visible datum
+       follows it; restarting at zero would make ArrowRight jump backwards. */
+    ordinal = 0;
+    while (ordinal < list.length && list[ordinal] < prior.point) ordinal++;
+    insertionOnly = true;
+  }
   if (ordinal < 0) {
     if (prior && prior.series !== si && priorOrdinal >= 0) {
       ordinal = Math.min(list.length - 1, Math.max(0, priorOrdinal));
@@ -104,7 +113,8 @@ export function nextNavSelection(
   }
   if (ordinal < 0) ordinal = key === 'End' ? list.length - 1 : 0;
   else {
-    if (key === 'ArrowRight') ordinal = Math.min(list.length - 1, ordinal + 1);
+    if (key === 'ArrowRight')
+      ordinal = Math.min(list.length - 1, ordinal + (insertionOnly ? 0 : 1));
     else if (key === 'ArrowLeft') ordinal = Math.max(0, ordinal - 1);
     else if (key === 'Home') ordinal = 0;
     else if (key === 'End') ordinal = list.length - 1;
