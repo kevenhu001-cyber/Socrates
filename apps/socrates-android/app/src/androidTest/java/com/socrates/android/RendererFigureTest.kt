@@ -571,6 +571,16 @@ class RendererFigureTest {
             })();
         """.trimIndent()).orEmpty()
         assertTrue("hidden series was still announced in $hiddenSkipped", hiddenSkipped.contains("two · 1 / 3") && hiddenSkipped.contains("revenue: 20"))
+        evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              window.echarts.getInstanceByDom(stage).resize();
+              return 'resized';
+            })();
+        """.trimIndent())
+        compose.waitUntil(3_000) {
+            evaluateJavascript(webView, "document.querySelector('.visualization-stage').getAttribute('role')")?.contains("application") == true
+        }
     }
 
     @Test fun heatmapAndRadarKeyboardSelectionsNameDimensions() {

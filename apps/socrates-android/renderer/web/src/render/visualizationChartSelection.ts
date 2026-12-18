@@ -208,6 +208,16 @@ export function installChartSelection(
   stage.tabIndex = 0;
   stage.setAttribute('role', 'application');
   stage.setAttribute('aria-describedby', instructions.id);
+  /* ECharts' aria module writes role="img" whenever it renders or resizes.
+     Keep the interactive role authoritative without fighting every individual
+     chart update path. */
+  const restoreInteractiveRole = () => {
+    if (!disposed && stage.getAttribute('role') !== 'application')
+      stage.setAttribute('role', 'application');
+  };
+  const roleObserver =
+    typeof MutationObserver === 'undefined' ? null : new MutationObserver(restoreInteractiveRole);
+  roleObserver?.observe(stage, { attributes: true, attributeFilter: ['role'] });
 
   function announce(text: string) {
     announcement.textContent = text;
@@ -314,6 +324,7 @@ export function installChartSelection(
     },
     dispose() {
       disposed = true;
+      roleObserver?.disconnect();
       stage.removeEventListener('keydown', onKeyDown);
       chart.getZr().off('click', onTap);
       stage.removeAttribute('role');
