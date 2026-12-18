@@ -3386,6 +3386,16 @@ test('document and Mermaid figures keep utilities off the reading surface', asyn
   await expect(page.getByRole('menuitem', { name: 'Expand', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(stage).toBeFocused();
+
+  /* Pointer dismissal transfers focus to the clicked composer instead of
+     letting the menu's keyboard focus restoration steal it back. */
+  await stage.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Source', exact: true })).toBeFocused();
+  const followUp = page.getByRole('textbox', { name: 'Follow up' });
+  await followUp.click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.keyboard.type('Draft focus check');
+  await expect(followUp).toHaveValue('Draft focus check');
   await page.evaluate(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -4584,6 +4594,31 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(
     page.getByText('Sibling note survives the broken simulation.', { exact: true }),
   ).toBeVisible();
+
+  /* With two live sessions contending for the shared PiP slot, synchronous
+     suspension must not hand the slot back and forth forever. Both clocks
+     pause instead of overflowing the stack while the composer keeps focus. */
+  await physicsCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await scrollTranscript(Number.MAX_SAFE_INTEGER);
+  await expect(pinnedSession).toBeVisible();
+  const physicsTimeBeforeSuspend = await timeSlider.getAttribute('aria-valuenow');
+  await expect
+    .poll(async () => timeSlider.getAttribute('aria-valuenow'))
+    .not.toBe(physicsTimeBeforeSuspend);
+  const crowdedDraft = page.getByRole('textbox', { name: 'Follow up' });
+  await crowdedDraft.fill(
+    Array.from({ length: 9 }, (_, index) => `Crowded draft line ${index + 1}`).join('\n'),
+  );
+  await page.setViewportSize({ width: 390, height: 390 });
+  await expect(pinnedSession).toHaveCount(0);
+  await expect(crowdedDraft).toBeFocused();
+  const suspendedPhysicsTime = await timeSlider.getAttribute('aria-valuenow');
+  const suspendedDemoTime = await demoTime.getAttribute('aria-valuenow');
+  await page.waitForTimeout(300);
+  expect(await timeSlider.getAttribute('aria-valuenow')).toBe(suspendedPhysicsTime);
+  expect(await demoTime.getAttribute('aria-valuenow')).toBe(suspendedDemoTime);
+  await crowdedDraft.fill('');
 
   /* The share API omits private runtime data. Completed tool records restore
      the same interactive cards, including the latest accepted edit. */

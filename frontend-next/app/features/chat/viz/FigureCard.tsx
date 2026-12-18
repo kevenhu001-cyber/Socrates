@@ -152,10 +152,15 @@ export function FigureCard({
           onChange={setMenuOpen}
           onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
           onClose={() => {
-            if (!dropdownRef.current?.contains(document.activeElement)) return;
-            window.requestAnimationFrame(() =>
-              localStageRef.current?.focus({ preventScroll: true }),
-            );
+            const menuFocus = dropdownRef.current?.contains(document.activeElement)
+              ? document.activeElement
+              : null;
+            if (!menuFocus) return;
+            window.requestAnimationFrame(() => {
+              const active = document.activeElement;
+              if (active === menuFocus || active === document.body)
+                localStageRef.current?.focus({ preventScroll: true });
+            });
           }}
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}

@@ -94,6 +94,7 @@ export function LiveSessionPin({
   const onDismissRef = useRef(onDismiss);
   const [pinned, setPinned] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const dismissedRef = useRef(false);
   const [pinFrame, setPinFrame] = useState<PinFrame | null>(null);
 
   useEffect(() => {
@@ -109,35 +110,43 @@ export function LiveSessionPin({
     [sessionId],
   );
 
+  /* Dismissal must be synchronous across the shared-owner callback path:
+     React state commits too late to stop a waiting session from handing the
+     slot straight back during the same release notification. */
+  const setDismissedTracked = useCallback((next: boolean) => {
+    dismissedRef.current = next;
+    setDismissed(next);
+  }, []);
+
   const dismiss = useCallback(() => {
-    setDismissed(true);
+    setDismissedTracked(true);
     setPinnedTracked(false);
     onDismissRef.current?.();
     window.requestAnimationFrame(() => {
       frameRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
     });
-  }, [setPinnedTracked]);
+  }, [setPinnedTracked, setDismissedTracked]);
 
   /* When a growing composer leaves less room than the floating controls need,
      suspend rather than clip them into unreachable pixels. Suspension pauses
      through the same path as unpinning, but does not steal composer focus. */
   const suspend = useCallback(() => {
-    setDismissed(true);
+    setDismissedTracked(true);
     setPinnedTracked(false);
     setPinFrame(null);
     onDismissRef.current?.();
-  }, [setPinnedTracked]);
+  }, [setPinnedTracked, setDismissedTracked]);
 
   useEffect(() => {
-    setDismissed(false);
-  }, [session]);
+    setDismissedTracked(false);
+  }, [session, setDismissedTracked]);
 
   useEffect(() => {
     if (active) return;
-    setDismissed(false);
+    setDismissedTracked(false);
     setPinnedTracked(false);
     setPinFrame(null);
-  }, [active, setPinnedTracked]);
+  }, [active, setPinnedTracked, setDismissedTracked]);
 
   useEffect(() => {
     onPinnedChange?.(pinned);
@@ -155,6 +164,7 @@ export function LiveSessionPin({
     const sentinel = sentinelRef.current;
     if (!host || !frame || !sentinel || typeof IntersectionObserver === 'undefined') return;
     const update = () => {
+      if (dismissedRef.current) return;
       const inlineVisible = sentinel.getBoundingClientRect().bottom > topInset(host);
       if (pinnedRef.current) {
         if (inlineVisible) setPinnedTracked(false);
