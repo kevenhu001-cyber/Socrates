@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -28,7 +29,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.socrates.android.ui.AndroidWidgetContext
+import android.graphics.Bitmap
 import com.socrates.android.ui.IntelligentUiDocument
+import com.socrates.android.ui.LocalIntelligentImageLoader
 import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.MarkdownTables
 import com.socrates.android.ui.NativeMarkdownBlock
@@ -851,6 +854,43 @@ $$
         AndroidWidgetContext.clear()
     }
 
+
+
+    @Test fun intelligentUiMediaNodesRenderImagesFieldsAndEntityActions() {
+        val source = """{"id":"root","type":"panel","title":"媒体"}
+{"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明"}
+{"id":"entity","type":"entity","parent":"root","title":"居里夫人","subtitle":"物理学家","description":"两获诺贝尔奖","image":"https://images.example.test/marie.png","fields":[{"label":"领域","value":"放射化学"}],"actionLabel":"继续了解","action":{"type":"prompt","prompt":"继续介绍居里夫人"}}
+{"id":"gallery","type":"image-gallery","parent":"root","label":"图片集","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"第一说明"},{"src":"https://images.example.test/two.png","alt":"第二张","caption":"第二说明","sourceUrl":"https://example.test/source"}]}""".trimIndent()
+        var prompted = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalIntelligentImageLoader provides { _: String ->
+                        Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+                    }) {
+                        IntelligentUiDocument(parseIntelligentUiDocument(source)!!, onPrompt = { prompted = it })
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("居里夫人").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("第一说明").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("图示说明").assertIsDisplayed()
+        composeRule.onNodeWithText("放射化学").assertIsDisplayed()
+        composeRule.onNodeWithText("继续了解").performClick()
+        composeRule.waitForIdle()
+        assertEquals("继续介绍居里夫人", prompted)
+        composeRule.onNodeWithContentDescription("第一张").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("关闭").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("关闭").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("关闭").fetchSemanticsNodes().isEmpty()
+        }
+    }
 
     @Test fun intelligentUiStepsRenderBothTitleAndWorkedBody() {
         val source = """{"id":"root","type":"panel","title":"推导"}

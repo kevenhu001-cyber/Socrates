@@ -108,6 +108,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
         "write", "write_file", "edit", "edit_file" -> "编辑文件" to ReferenceGlyph.Document
         "workspace_agent" -> "执行工作区任务" to ReferenceGlyph.Plugin
         "render_intelligent_ui" -> "生成交互内容" to ReferenceGlyph.Document
+        "image_search" -> "检索图片" to ReferenceGlyph.Image
         else -> "调用工具" to ReferenceGlyph.Plugin
     }
     val target = listOf("query", "url", "file_path", "path").firstNotNullOfOrNull { key ->
@@ -172,7 +173,12 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 Column {
                 Spacer(Modifier.height(6.dp))
                 if (name.isNotBlank()) DetailValue("工具", name)
-                val inputNodes = if (surfaceNodes.isNotEmpty()) surfaceNodes else if (name == "render_intelligent_ui") intelligentUiInputNodes(call) else emptyList()
+                val inputNodes = when {
+                    surfaceNodes.isNotEmpty() -> surfaceNodes
+                    name == "render_intelligent_ui" -> intelligentUiInputNodes(call)
+                    name == "image_search" -> intelligentUiImageSearchNodes(call)
+                    else -> emptyList()
+                }
                 if (inputNodes.isNotEmpty()) {
                     val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
                     IntelligentUiDocument(document, onPrompt, toolRecords)
@@ -195,7 +201,7 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                         else -> ToolOutputValue("结果 ${index + 1}", output.optString("raw").ifBlank { output.toString(2) })
                     }
                 }
-                call.optJSONArray("results")?.takeIf { it.length() > 0 }?.let { DetailValue("补充结果", displayJson(it)) }
+                call.optJSONArray("results")?.takeIf { it.length() > 0 && (name != "image_search" || inputNodes.isEmpty()) }?.let { DetailValue("补充结果", displayJson(it)) }
                 call.optJSONArray("attachments")?.let { attachments ->
                     for (index in 0 until minOf(attachments.length(), 20)) {
                         val attachment = attachments.optJSONObject(index)

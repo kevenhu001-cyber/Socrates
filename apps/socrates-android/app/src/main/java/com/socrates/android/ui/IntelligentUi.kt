@@ -42,24 +42,134 @@ import kotlin.math.round
 import kotlin.math.sqrt
 
 
+private data class RecoveredIntelligentUiSurface(val nodes: List<JSONObject>, val revision: Int)
+
 internal fun intelligentUiSurfaceMap(wire: JSONObject?): Map<String, List<JSONObject>> {
-    val runtime = wire?.optJSONObject("turnRuntime") ?: return emptyMap()
-    val surfaces = runtime.optJSONArray("uiSurfaces") ?: return emptyMap()
+    if (wire == null) return emptyMap()
     val result = linkedMapOf<String, List<JSONObject>>()
-    for (index in 0 until surfaces.length()) {
-        val surface = surfaces.optJSONObject(index) ?: continue
-        val id = surface.optString("toolCallId")
-        val phase = surface.optString("phase")
-        if (id.isBlank() || phase !in setOf("committed", "streaming")) continue
-        val nodes = surface.optJSONArray("nodes") ?: continue
-        val list = (0 until nodes.length()).mapNotNull { nodes.optJSONObject(it) }
-        if (list.isNotEmpty()) result[id] = list
+    val runtimeIds = mutableSetOf<String>()
+    val surfaces = wire.optJSONObject("turnRuntime")?.optJSONArray("uiSurfaces")
+    if (surfaces != null) {
+        for (index in 0 until surfaces.length()) {
+            val surface = surfaces.optJSONObject(index) ?: continue
+            val id = surface.optString("toolCallId")
+            val phase = surface.optString("phase")
+            if (id.isBlank() || phase !in setOf("committed", "streaming")) continue
+            runtimeIds += id
+            val nodes = surface.optJSONArray("nodes") ?: continue
+            val list = (0 until nodes.length()).mapNotNull { nodes.optJSONObject(it) }
+            if (list.isNotEmpty()) result[id] = list
+        }
     }
+
+    // Saved/shares transcripts do not carry turnRuntime. Rebuild completed surfaces from
+    // the immutable tool records, including ordered patch transactions and image_search galleries.
+    val recovered = linkedMapOf<String, RecoveredIntelligentUiSurface>()
+    val derived = linkedMapOf<String, List<JSONObject>>()
+    val calls = wire.optJSONArray("toolCalls")
+    if (calls != null) {
+        for (index in 0 until calls.length()) {
+            val call = calls.optJSONObject(index) ?: continue
+            val id = call.optString("id")
+            if (id.isBlank()) continue
+            when (call.optString("name")) {
+                "render_intelligent_ui" -> {
+                    val nodes = intelligentUiInputNodes(call)
+                    if (nodes.isNotEmpty()) recovered[id] = RecoveredIntelligentUiSurface(nodes, 0)
+                }
+                "patch_intelligent_ui" -> {
+                    val input = intelligentUiPatchInput(call) ?: continue
+                    val surfaceId = input.optString("surfaceId")
+                    val base = recovered[surfaceId] ?: continue
+                    if (input.optInt("revision", -1) != base.revision) continue
+                    val operations = input.optJSONArray("operations") ?: continue
+                    val patched = applyIntelligentUiPatch(base.nodes, operations) ?: continue
+                    recovered[surfaceId] = RecoveredIntelligentUiSurface(patched, base.revision + 1)
+                }
+                "image_search" -> {
+                    val gallery = intelligentUiImageSearchNodes(call)
+                    if (gallery.isNotEmpty()) derived[id] = gallery
+                }
+            }
+        }
+    }
+    for ((id, surface) in recovered) if (!runtimeIds.contains(id)) result[id] = surface.nodes
+    for ((id, nodes) in derived) if (!runtimeIds.contains(id)) result[id] = nodes
     return result
 }
 
+private fun intelligentUiPatchInput(call: JSONObject): JSONObject? {
+    return intelligentUiJsonInput(call)?.takeIf {
+        it.optString("surfaceId").isNotBlank() && it.optJSONArray("operations") != null
+    }
+}
+
+/** Transactional subset of the shared web patch contract; malformed operations leave the saved surface unchanged. */
+internal fun applyIntelligentUiPatch(nodes: List<JSONObject>, operations: JSONArray): List<JSONObject>? {
+    if (operations.length() !in 1..40 || operations.toString().length > 60_000) return null
+    var next = nodes.toList()
+    for (index in 0 until operations.length()) {
+        val operation = operations.optJSONObject(index) ?: return null
+        when (operation.optString("op")) {
+            "add" -> {
+                val node = operation.optJSONObject("node") ?: return null
+                val id = node.optString("id")
+                if (id.isBlank() || next.any { it.optString("id") == id }) return null
+                next = next + JSONObject(node.toString())
+            }
+            "patch" -> {
+                val id = operation.optString("nodeId")
+                val props = operation.optJSONObject("props") ?: return null
+                if (id.isBlank() || next.none { it.optString("id") == id }) return null
+                val keys = props.keys().asSequence().toList()
+                if (keys.any { it in setOf("id", "type", "parent", "__proto__", "prototype", "constructor") }) return null
+                next = next.map { node ->
+                    if (node.optString("id") != id) node else {
+                        val copy = JSONObject(node.toString())
+                        for (key in keys) copy.put(key, props.opt(key))
+                        copy
+                    }
+                }
+            }
+            "remove" -> {
+                val id = operation.optString("nodeId")
+                if (id.isBlank() || next.none { it.optString("id") == id }) return null
+                val removed = mutableSetOf(id)
+                var changed = true
+                while (changed) {
+                    changed = false
+                    for (node in next) {
+                        val nodeId = node.optString("id")
+                        if (nodeId !in removed && node.optString("parent") in removed) {
+                            removed += nodeId
+                            changed = true
+                        }
+                    }
+                }
+                next = next.filter { it.optString("id") !in removed }
+            }
+            else -> return null
+        }
+    }
+    val ids = next.map { it.optString("id") }
+    if (ids.any { it.isBlank() } || ids.size != ids.toSet().size) return null
+    return next
+}
+
+private fun intelligentUiJsonInput(call: JSONObject): JSONObject? {
+    fun parse(value: Any?): JSONObject? = when {
+        value is JSONObject -> value
+        value is String && value.length <= 64_000 -> runCatching { JSONObject(value) }.getOrNull()
+        else -> null
+    }
+    val direct = parse(call.opt("input") ?: call.opt("args"))
+    val raw = parse(direct?.opt("__raw"))
+    val arguments = parse(call.opt("argumentsText"))
+    return listOf(raw, direct, arguments).firstOrNull { it?.optJSONArray("nodes") != null || it?.optJSONArray("operations") != null }
+}
+
 internal fun intelligentUiInputNodes(call: JSONObject): List<JSONObject> {
-    val input = call.optJSONObject("input") ?: call.optJSONObject("args") ?: return emptyList()
+    val input = intelligentUiJsonInput(call) ?: return emptyList()
     val nodes = input.optJSONArray("nodes") ?: return emptyList()
     return (0 until nodes.length()).mapNotNull { nodes.optJSONObject(it) }
 }
@@ -653,7 +763,7 @@ private fun ExpandableIntelligentNode(
 }
 
 @Composable
-private fun IntelligentUiNodeView(
+internal fun IntelligentUiNodeView(
     node: JSONObject,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
@@ -682,6 +792,9 @@ private fun IntelligentUiNodeView(
         "steps" -> IntelligentSteps(node, state)
         "accordion" -> IntelligentAccordion(node, state)
         "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, viewState, onPrompt) }
+        "image" -> IntelligentImageNode(node, state)
+        "entity" -> IntelligentEntityNode(node, childNodes, children, state, viewState, onPrompt)
+        "image-gallery" -> IntelligentImageGalleryNode(node, state)
         "visualization", "chart" -> {
             val title = resolveText(node.opt("title") ?: node.opt("caption"), state).ifBlank { "图表" }
             ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded, onPrompt) }
@@ -854,19 +967,29 @@ private fun IntelligentButton(node: JSONObject, state: MutableMap<String, Any?>,
     val action = node.optJSONObject("action")
     val label = resolveText(node.opt("label"), state).ifBlank { "继续" }
     SocratesButton(onClick = {
-        when (action?.optString("type")) {
-            "set" -> action.optString("key").takeIf(String::isNotBlank)?.let { setIntelligentUiBoundValue(state, it, resolveValue(action.opt("value"), state)) }
-            "increment" -> action.optString("key").takeIf(String::isNotBlank)?.let {
-                val amount = resolveNumber(action.opt("amount"), state) ?: 1.0
-                setIntelligentUiBoundValue(state, it, ((state[it] as? Number)?.toDouble() ?: 0.0) + amount)
-            }
-            "prompt" -> resolveText(action.opt("prompt"), state).trim().takeIf(String::isNotBlank)?.let(onPrompt)
-            "open_url" -> intelligentUiSafeExternalUrl(resolveText(action.opt("url"), state))?.let {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-            }
-        }
+        executeIntelligentUiAction(action, state, onPrompt, context)
     }, modifier = Modifier.fillMaxWidth().testTag("intelligent-button")) {
         Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+
+internal fun executeIntelligentUiAction(
+    action: JSONObject?,
+    state: MutableMap<String, Any?>,
+    onPrompt: (String) -> Unit,
+    context: android.content.Context,
+) {
+    when (action?.optString("type")) {
+        "set" -> action.optString("key").takeIf(String::isNotBlank)?.let { setIntelligentUiBoundValue(state, it, resolveValue(action.opt("value"), state)) }
+        "increment" -> action.optString("key").takeIf(String::isNotBlank)?.let {
+            val amount = resolveNumber(action.opt("amount"), state) ?: 1.0
+            setIntelligentUiBoundValue(state, it, ((state[it] as? Number)?.toDouble() ?: 0.0) + amount)
+        }
+        "prompt" -> resolveText(action.opt("prompt"), state).trim().takeIf(String::isNotBlank)?.let(onPrompt)
+        "open_url" -> intelligentUiSafeExternalUrl(resolveText(action.opt("url"), state))?.let {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
+        }
     }
 }
 
@@ -1084,7 +1207,7 @@ private fun NativeCodeLike(source: String) {
     Text(source, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 10, overflow = TextOverflow.Ellipsis)
 }
 
-private fun resolveText(value: Any?, state: Map<String, Any?>): String {
+internal fun resolveText(value: Any?, state: Map<String, Any?>): String {
     if (value == null || value == JSONObject.NULL) return ""
     return when (val resolved = resolveValue(value, state)) {
         null, JSONObject.NULL -> ""
@@ -1271,13 +1394,13 @@ private fun substituteString(value: String, state: Map<String, Any?>): String {
     }
 }
 
-private fun intelligentUiSafeExternalUrl(raw: String): String? {
-    if (raw.isBlank()) return null
-    val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
-    val scheme = uri.scheme?.lowercase()
-    if (scheme != "https" && scheme != "http") return null
-    if (!uri.userInfo.isNullOrEmpty()) return null
-    return raw
+internal fun intelligentUiSafeExternalUrl(raw: String): String? {
+    val value = raw.trim()
+    if (value.isEmpty() || value.length > 2048 || value.any { it.isISOControl() || it.isWhitespace() }) return null
+    return runCatching {
+        val url = java.net.URL(value)
+        if ((url.protocol != "https" && url.protocol != "http") || url.host.isBlank() || url.userInfo != null) null else url.toString()
+    }.getOrNull()
 }
 
 private fun truthy(value: Any?): Boolean = when (value) {

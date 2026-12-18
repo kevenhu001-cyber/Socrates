@@ -669,4 +669,96 @@ class IntelligentUiTest {
             AndroidWidgetContext.clear()
         }
     }
+    @Test
+    fun intelligentUiImageUrlsStayCredentialFreeAndServerScoped() {
+        assertEquals(
+            "/api/v2/intelligent-ui/image?url=https%3A%2F%2Fupload.wikimedia.org%2Fx.png",
+            normalizeIntelligentUiImageUrl("/api/v2/intelligent-ui/image?url=https%3A%2F%2Fupload.wikimedia.org%2Fx.png"),
+        )
+        assertEquals("https://images.example.test/a.png", normalizeIntelligentUiImageUrl(" https://images.example.test/a.png "))
+        assertEquals("http://images.example.test/a.png", normalizeIntelligentUiImageUrl("http://images.example.test/a.png"))
+        assertEquals(null, normalizeIntelligentUiImageUrl("https://user@example.test/a.png"))
+        assertEquals(null, normalizeIntelligentUiImageUrl("https://example.test/a b.png"))
+        assertEquals(null, normalizeIntelligentUiImageUrl("/api/v2/intelligent-ui/places?q=x"))
+    }
+
+
+    @Test
+    fun imageSearchResultsBecomeABoundedProxyGallery() {
+        val call = JSONObject().put("results", JSONArray()
+            .put(JSONObject()
+                .put("url", "/api/v2/intelligent-ui/image?url=https%3A%2F%2Fupload.wikimedia.org%2Fx.png")
+                .put("title", "示例图像")
+                .put("author", "摄影师")
+                .put("license", "CC BY")
+                .put("sourceUrl", "https://example.test/source"))
+            .put(JSONObject().put("url", "https://direct.example.test/bypass.png").put("title", "不能直接加载")))
+
+        val nodes = intelligentUiImageSearchNodes(call)
+
+        assertEquals(1, nodes.size)
+        assertEquals("image-gallery", nodes[0].optString("type"))
+        val images = nodes[0].optJSONArray("images")!!
+        assertEquals(1, images.length())
+        assertEquals("示例图像 · 摄影师 · CC BY", images.getJSONObject(0).optString("caption"))
+        assertEquals("https://example.test/source", images.getJSONObject(0).optString("sourceUrl"))
+    }
+
+
+    @Test
+    fun savedIntelligentUiPatchesAreReappliedInOrder() {
+        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui")
+            .put("input", JSONObject().put("nodes", JSONArray()
+                .put(JSONObject().put("id", "root").put("type", "panel").put("title", "旧标题"))
+                .put(JSONObject().put("id", "gone").put("type", "text").put("parent", "root").put("text", "移除"))))
+        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui")
+            .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 0)
+                .put("operations", JSONArray()
+                    .put(JSONObject().put("op", "patch").put("nodeId", "root").put("props", JSONObject().put("title", "新标题")))
+                    .put(JSONObject().put("op", "add").put("node", JSONObject().put("id", "added").put("type", "text").put("parent", "root").put("text", "新增")))
+                    .put(JSONObject().put("op", "remove").put("nodeId", "gone"))))
+        val wire = JSONObject().put("toolCalls", JSONArray().put(render).put(patch))
+
+        val nodes = intelligentUiSurfaceMap(wire).getValue("render-1")
+
+        assertEquals("新标题", nodes.first { it.optString("id") == "root" }.optString("title"))
+        assertTrue(nodes.any { it.optString("id") == "added" })
+        assertTrue(nodes.none { it.optString("id") == "gone" })
+    }
+
+    @Test
+    fun staleSavedIntelligentUiPatchDoesNotCorruptTheBaseSurface() {
+        val render = JSONObject().put("id", "render-1").put("name", "render_intelligent_ui")
+            .put("input", JSONObject().put("nodes", JSONArray().put(JSONObject().put("id", "root").put("type", "panel").put("title", "原始"))))
+        val patch = JSONObject().put("id", "patch-1").put("name", "patch_intelligent_ui")
+            .put("input", JSONObject().put("surfaceId", "render-1").put("revision", 4)
+                .put("operations", JSONArray().put(JSONObject().put("op", "patch").put("nodeId", "root").put("props", JSONObject().put("title", "错误")))))
+        val wire = JSONObject().put("toolCalls", JSONArray().put(render).put(patch))
+
+        assertEquals("原始", intelligentUiSurfaceMap(wire).getValue("render-1")[0].optString("title"))
+    }
+
+    @Test
+    fun savedImageSearchResultsAreIndexedAsAGallerySurface() {
+        val call = JSONObject().put("id", "img-1").put("name", "image_search")
+            .put("results", JSONArray().put(JSONObject()
+                .put("url", "/api/v2/intelligent-ui/image?url=https%3A%2F%2Fupload.wikimedia.org%2Fx.png")
+                .put("title", "示例图像")))
+        val wire = JSONObject().put("toolCalls", JSONArray().put(call))
+
+        val nodes = intelligentUiSurfaceMap(wire).getValue("img-1")
+
+        assertEquals("image-gallery", nodes[0].optString("type"))
+    }
+
+
+    @Test
+    fun serializedToolInputNodesAreRecovered() {
+        val input = JSONObject().put("nodes", JSONArray().put(JSONObject().put("id", "text").put("type", "text"))).toString()
+        val call = JSONObject().put("argumentsText", input)
+
+        assertEquals(listOf("text"), intelligentUiInputNodes(call).map { it.optString("id") })
+    }
+
+
 }
