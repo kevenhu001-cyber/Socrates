@@ -4126,6 +4126,51 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   expect(wasSent()).toBe(false);
 });
 
+test('OpenUI repair drafts use the latest state after a runtime failure', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const program = [
+    'root = Col([Input($date, "Date"), Slider($scale, 1, 4, 1, "Repair scale"), Metric("Scale", $scale), Button("Break date", @Set($date, "bad")), Text(@FormatDate($date))])',
+    '$date = "2026-01-02"',
+    '$scale = 1',
+  ].join('\n');
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'OpenUI repair state',
+        messages: [
+          {
+            id: 'openui-runtime-reply',
+            role: 'assistant',
+            rawText: ['A widget with a recoverable runtime failure.', '', '```openui', program, '```'].join('\n'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+
+  const slider = page.getByRole('slider', { name: 'Repair scale' });
+  await expect(slider).toHaveAttribute('aria-valuenow', '1');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  await page.getByRole('button', { name: 'Break date' }).click();
+  await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '3');
+  await page.getByRole('button', { name: 'Fix with AI', exact: true }).click();
+  const draft = await page.getByRole('textbox', { name: 'Follow up' }).inputValue();
+  expect(draft).toContain('Repair the interactive OpenUI result');
+  expect(draft).toContain('Current interactive state:');
+  expect(draft).toContain('$scale: 3');
+  expect(draft).toContain('$date: bad');
+  expect(draft).not.toContain('$scale: 2');
+  expect(errors).toEqual([]);
+});
+
 test('OpenUI renders shared figure cards and keeps actions local in public shares', async ({
   page,
 }, testInfo) => {

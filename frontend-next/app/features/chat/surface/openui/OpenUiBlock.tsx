@@ -99,14 +99,14 @@ function errorDetails(errors: readonly OpenUIError[]) {
 function OpenUiFallback({
   source,
   issues = [],
-  state,
+  getState,
   kind = 'program',
   publishFailure = true,
   onRetry,
 }: Readonly<{
   source: string;
   issues?: readonly string[];
-  state?: unknown;
+  getState?: () => unknown;
   kind?: 'program' | 'render';
   publishFailure?: boolean;
   onRetry?: () => void;
@@ -139,10 +139,11 @@ function OpenUiFallback({
     const diagnosticText = diagnostics.length
       ? `\n\n${t({ en: 'Renderer diagnostics:', zh: '渲染器诊断：' })}\n${diagnostics.map((item) => `- ${item}`).join('\n')}`
       : '';
+    const currentState = getState?.();
     dispatchPrompt(
       t({
-        en: `Repair the interactive OpenUI result in this conversation. The renderer failed${reason ? `: ${reason}` : ''}. Use the failed OpenUI source below as the baseline, regenerate a complete declarative render_intelligent_ui document containing a corrected openui node, preserve the intended data, controls, state bindings and layout, and keep the essential explanation in prose.\n\nFailed OpenUI source:\n${source}${diagnosticText}${promptState(state, t)}`,
-        zh: `修复当前对话中的交互 OpenUI 结果。渲染器执行失败${reason ? `：${reason}` : ''}。以下失败的 OpenUI 源码是修复基线；请重新生成完整、声明式的 render_intelligent_ui 文档，其中包含修正后的 openui 节点，保留原有数据、控件、状态绑定和布局，并在正文中保留关键解释。\n\n失败的 OpenUI 源码：\n${source}${diagnosticText}${promptState(state, t)}`,
+        en: `Repair the interactive OpenUI result in this conversation. The renderer failed${reason ? `: ${reason}` : ''}. Use the failed OpenUI source below as the baseline, regenerate a complete declarative render_intelligent_ui document containing a corrected openui node, preserve the intended data, controls, state bindings and layout, and keep the essential explanation in prose.\n\nFailed OpenUI source:\n${source}${diagnosticText}${promptState(currentState, t)}`,
+        zh: `修复当前对话中的交互 OpenUI 结果。渲染器执行失败${reason ? `：${reason}` : ''}。以下失败的 OpenUI 源码是修复基线；请重新生成完整、声明式的 render_intelligent_ui 文档，其中包含修正后的 openui 节点，保留原有数据、控件、状态绑定和布局，并在正文中保留关键解释。\n\n失败的 OpenUI 源码：\n${source}${diagnosticText}${promptState(currentState, t)}`,
       }),
     );
   };
@@ -251,7 +252,7 @@ function Program({ source, expandable }: { source: string; expandable: boolean }
         <OpenUiFallback
           source={source}
           issues={errorDetails(errors)}
-          state={latestState.current}
+          getState={() => latestState.current}
           kind="render"
           publishFailure={false}
           onRetry={retryRenderer}
