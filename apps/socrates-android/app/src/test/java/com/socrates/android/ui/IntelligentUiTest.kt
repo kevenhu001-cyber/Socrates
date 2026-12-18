@@ -3,6 +3,8 @@ package com.socrates.android.ui
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -497,6 +499,31 @@ class IntelligentUiTest {
         val resolved = substituteExpressions(payload, emptyMap()) as JSONObject
 
         assertEquals(JSONObject.NULL, resolved.optJSONArray("annotations")!!.optJSONObject(0)!!.opt("x"))
+    }
+
+    @Test
+    fun declarativeExpressionsFollowJavaScriptOperandSemantics() {
+        fun expression(op: String, vararg args: Any?) = JSONObject()
+            .put("op", op)
+            .put("args", JSONArray().apply { args.forEach { put(it) } })
+
+        assertNull(intelligentUiResolveValueForTest(expression("sub", "invalid", 3), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("div", 6, "invalid"), emptyMap()))
+        assertFalse(intelligentUiResolveValueForTest(expression("gt", "invalid", 0), emptyMap()) as Boolean)
+        assertEquals(0.0, (intelligentUiResolveValueForTest(expression("mul", JSONObject.NULL, 5), emptyMap()) as Number).toDouble(), 0.0)
+        assertEquals(13.0, (intelligentUiResolveValueForTest(expression("round", 12.5), emptyMap()) as Number).toDouble(), 0.0)
+        assertEquals("yes", intelligentUiResolveValueForTest(expression("if", " ", "yes", "no"), emptyMap()))
+        assertEquals(true, intelligentUiResolveValueForTest(expression("eq", 1, 1.0), emptyMap()))
+        assertEquals(false, intelligentUiResolveValueForTest(expression("eq", 1, "1"), emptyMap()))
+    }
+
+    @Test
+    fun declarativeExpressionsRejectUnsafeStateKeysAndAcceptItemWrappedArgs() {
+        val unsafe = intelligentUiResolveValueForTest(JSONObject().put("state", "constructor"), mapOf<String, Any?>("constructor" to "leak"))
+        assertNull(unsafe)
+
+        val wrapped = JSONObject().put("op", "add").put("args", JSONObject().put("item", JSONArray().put(2).put(3)))
+        assertEquals(5.0, (intelligentUiResolveValueForTest(wrapped, emptyMap()) as Number).toDouble(), 0.0)
     }
 
     @Test

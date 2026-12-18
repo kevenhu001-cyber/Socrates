@@ -1035,52 +1035,93 @@ private fun resolveText(value: Any?, state: Map<String, Any?>): String {
     }
 }
 
-private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? {
-    return when (val resolved = resolveValue(value, state)) {
-        is Number -> resolved.toDouble().takeIf { it.isFinite() }
-        is String -> resolved.toDoubleOrNull()?.takeIf { it.isFinite() }
-        is Boolean -> if (resolved) 1.0 else 0.0
-        else -> null
+private fun intelligentUiFiniteNumber(value: Any?): Double? = when (value) {
+    null -> null
+    JSONObject.NULL -> 0.0
+    is Number -> value.toDouble().takeIf { it.isFinite() }
+    is Boolean -> if (value) 1.0 else 0.0
+    is String -> {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) 0.0 else trimmed.toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+    else -> null
+}
+
+private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? =
+    intelligentUiFiniteNumber(resolveValue(value, state))
+
+private fun intelligentUiStrictEquals(first: Any?, second: Any?): Boolean {
+    if (first is Number && second is Number) return first.toDouble() == second.toDouble()
+    if ((first is JSONObject || first is JSONArray) && second != null) return first === second
+    if ((second is JSONObject || second is JSONArray) && first != null) return first === second
+    if ((first == null) != (second == null)) return false
+    if ((first == JSONObject.NULL) != (second == JSONObject.NULL)) return false
+    return first == second
+}
+
+private fun intelligentUiExpressionArgs(value: JSONObject): JSONArray? {
+    val raw = value.opt("args") ?: return null
+    if (raw is JSONArray) return raw
+    if (raw !is JSONObject) return null
+    val keys = raw.keys().asSequence().toList()
+    if (keys.size != 1 || keys[0] !in setOf("item", "items")) return null
+    return when (val inner = raw.opt(keys[0])) {
+        is JSONArray -> inner
+        null, JSONObject.NULL -> JSONArray()
+        else -> JSONArray().put(inner)
     }
 }
 
 private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
+    if (value is JSONArray) {
+        val copy = JSONArray()
+        for (index in 0 until value.length()) copy.put(resolveValue(value.opt(index), state))
+        return copy
+    }
     if (value !is JSONObject) return value
-    value.optString("state").takeIf(String::isNotBlank)?.let { return state[it] }
-    val op = value.optString("op")
-    if (op.isNotBlank()) {
-        val args = value.optJSONArray("args") ?: JSONArray()
+    val keys = value.keys().asSequence().toList()
+    val stateKey = value.opt("state") as? String
+    if (!stateKey.isNullOrBlank() && keys.size <= 2) {
+        return if (intelligentUiSafeStateKey(stateKey)) state[stateKey] else null
+    }
+    val op = value.opt("op") as? String
+    if (!op.isNullOrBlank()) {
+        val args = intelligentUiExpressionArgs(value) ?: JSONArray()
         val values = (0 until args.length()).map { resolveValue(args.opt(it), state) }
-        val numbers = values.mapNotNull { (it as? Number)?.toDouble() ?: (it as? String)?.toDoubleOrNull() }
+        val firstNumber = intelligentUiFiniteNumber(values.getOrNull(0))
+        val secondNumber = intelligentUiFiniteNumber(values.getOrNull(1))
+        val pair = if (firstNumber != null && secondNumber != null) firstNumber to secondNumber else null
         return when (op) {
-            "add" -> numbers.sum()
-            "sub" -> numbers.firstOrNull()?.minus(numbers.getOrElse(1) { 0.0 })
-            "mul" -> numbers.fold(1.0) { a, b -> a * b }
-            "div" -> if (numbers.size >= 2 && numbers[1] != 0.0) numbers[0] / numbers[1] else null
-            "round" -> numbers.firstOrNull()?.let(::round)
-            "floor" -> numbers.firstOrNull()?.let(::floor)
-            "ceil" -> numbers.firstOrNull()?.let(::ceil)
-            "min" -> numbers.minOrNull()
-            "max" -> numbers.maxOrNull()
-            "sqrt" -> numbers.firstOrNull()?.takeIf { it >= 0 }?.let(::sqrt)
-            "abs" -> numbers.firstOrNull()?.let(::abs)
-            "pow" -> if (numbers.size >= 2) numbers[0].pow(numbers[1]) else null
-            "eq" -> values.getOrNull(0) == values.getOrNull(1)
-            "neq" -> values.getOrNull(0) != values.getOrNull(1)
-            "gt" -> numbers.size >= 2 && numbers[0] > numbers[1]
-            "gte" -> numbers.size >= 2 && numbers[0] >= numbers[1]
-            "lt" -> numbers.size >= 2 && numbers[0] < numbers[1]
-            "lte" -> numbers.size >= 2 && numbers[0] <= numbers[1]
-            "and" -> values.all { it as? Boolean == true }
-            "or" -> values.any { it as? Boolean == true }
-            "not" -> values.firstOrNull() as? Boolean != true
-            "if" -> if (values.getOrNull(0) as? Boolean == true) values.getOrNull(1) else values.getOrNull(2)
+            "add" -> values.fold(0.0) { sum, item -> sum + (intelligentUiFiniteNumber(item) ?: 0.0) }
+            "sub" -> pair?.let { it.first - it.second }
+            "mul" -> values.fold(1.0) { product, item -> product * (intelligentUiFiniteNumber(item) ?: 1.0) }
+            "div" -> pair?.takeIf { it.second != 0.0 }?.let { it.first / it.second }
+            "round" -> firstNumber?.let { floor(it + 0.5) }
+            "floor" -> firstNumber?.let(::floor)
+            "ceil" -> firstNumber?.let(::ceil)
+            "min" -> values.mapNotNull(::intelligentUiFiniteNumber).minOrNull()
+            "max" -> values.mapNotNull(::intelligentUiFiniteNumber).maxOrNull()
+            "sqrt" -> firstNumber?.takeIf { it >= 0 }?.let(::sqrt)
+            "abs" -> firstNumber?.let(::abs)
+            "pow" -> pair?.let { it.first.pow(it.second) }
+            "eq" -> intelligentUiStrictEquals(values.getOrNull(0), values.getOrNull(1))
+            "neq" -> !intelligentUiStrictEquals(values.getOrNull(0), values.getOrNull(1))
+            "gt" -> pair?.let { it.first > it.second } == true
+            "gte" -> pair?.let { it.first >= it.second } == true
+            "lt" -> pair?.let { it.first < it.second } == true
+            "lte" -> pair?.let { it.first <= it.second } == true
+            "and" -> values.all(::truthy)
+            "or" -> values.any(::truthy)
+            "not" -> !truthy(values.getOrNull(0))
+            "if" -> if (truthy(values.getOrNull(0))) values.getOrNull(1) else values.getOrNull(2)
             "concat" -> values.joinToString("") { formatScalar(it) }
             else -> null
         }
     }
     return value
 }
+
+internal fun intelligentUiResolveValueForTest(value: Any?, state: Map<String, Any?>): Any? = resolveValue(value, state)
 
 private fun jsonSafeExpressionValue(value: Any?): Any? =
     if (value is Number && !java.lang.Double.isFinite(value.toDouble())) JSONObject.NULL else value
@@ -1139,8 +1180,8 @@ private fun intelligentUiSafeExternalUrl(raw: String): String? {
 private fun truthy(value: Any?): Boolean = when (value) {
     null, JSONObject.NULL -> false
     is Boolean -> value
-    is Number -> value.toDouble() != 0.0
-    is String -> value.isNotBlank()
+    is Number -> value.toDouble().let { it != 0.0 && !it.isNaN() }
+    is String -> value.isNotEmpty()
     else -> true
 }
 
