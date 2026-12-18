@@ -1030,6 +1030,25 @@ class RendererFigureTest {
                 })()
             """.trimIndent())?.contains("true") == true
         }
+        evaluateJavascript(webView, """
+            (function(){
+              var input = Array.from(document.querySelectorAll('.sim-slider input[type=range]')).find(function(candidate){
+                return candidate.max === '0.65';
+              });
+              input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+              return true;
+            })()
+        """.trimIndent())
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var input = Array.from(document.querySelectorAll('.sim-slider input[type=range]')).find(function(candidate){
+                    return candidate.max === '0.65';
+                  });
+                  return input && input.value === '0.6';
+                })()
+            """.trimIndent())?.contains("true") == true
+        }
     }
 
     private fun evaluateJavascript(webView: WebView, script: String): String? {

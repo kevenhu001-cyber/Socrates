@@ -46,10 +46,9 @@ function pump(client: Client, next: Input) {
 
 function steppedValueWithEndpoint(raw: number, min: number, max: number, step: number): number {
   const clamped = Math.min(max, Math.max(min, raw));
-  const snapped = Math.min(
-    max,
-    Math.max(min, Number((min + Math.round((clamped - min) / step) * step).toPrecision(12))),
-  );
+  const ratio = (clamped - min) / step;
+  const nearestStep = Math.floor(ratio + 0.5 + 1e-9);
+  const snapped = Math.min(max, Math.max(min, Number((min + nearestStep * step).toPrecision(12))));
   return Math.abs(max - clamped) < Math.abs(snapped - clamped) ? max : snapped;
 }
 
@@ -75,11 +74,11 @@ function Slider({
   onChange: (value: number) => void;
 }) {
   const range = max - min;
-  /* Native range inputs quantize max away whenever it is not an exact step
-     multiple. A fine exact divisor keeps pointer input continuous; the change
-     handler then snaps to the logical increment or the final endpoint. */
-  const endpointDivisions = range > 0 ? Math.max(1000, Math.ceil(range / (step / 10))) : 1000;
-  const inputStep = snapToMax && range > 0 ? range / endpointDivisions : step;
+  /* Native stepped range inputs quantize both max and controlled logical
+     stops away whenever max is not an exact step multiple. `any` keeps the
+     endpoint and controlled stops representable; the handlers below supply
+     the logical increments. */
+  const inputStep = snapToMax && range > 0 ? 'any' : step;
   const keyboardStep = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!snapToMax) return;
     const keys: Record<string, number | 'min' | 'max'> = {
@@ -104,7 +103,7 @@ function Slider({
         ? min
         : scaled === 'max'
           ? max
-          : Math.min(max, Math.max(min, value + scaled));
+          : steppedValueWithEndpoint(value + scaled, min, max, step);
     onChange(next);
   };
   return (
