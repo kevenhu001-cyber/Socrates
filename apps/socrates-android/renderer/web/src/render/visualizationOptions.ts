@@ -80,6 +80,39 @@ function finiteNumber(value: unknown): number | null {
   return null;
 }
 
+function clipSegmentToBounds(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  xRange: [number, number],
+  yRange: [number, number],
+): [number, number, number, number] | null {
+  /* Liang–Barsky clipping. ECharts marker segments are not reliable when an
+     endpoint lies outside the grid; keep only the visible tangent portion. */
+  let enter = 0,
+    leave = 1;
+  const dx = x2 - x1,
+    dy = y2 - y1;
+  const tests: Array<[number, number]> = [
+    [-dx, x1 - xRange[0]],
+    [dx, xRange[1] - x1],
+    [-dy, y1 - yRange[0]],
+    [dy, yRange[1] - y1],
+  ];
+  for (const [p, q] of tests) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const ratio = q / p;
+    if (p < 0) enter = Math.max(enter, ratio);
+    else leave = Math.min(leave, ratio);
+    if (enter > leave) return null;
+  }
+  return [x1 + enter * dx, y1 + enter * dy, x1 + leave * dx, y1 + leave * dy];
+}
+
 /* Numerical analysis uses the exact evaluators the sampler built, so a
    bound slider re-renders zeros/extrema/tangents/integrals with the curve
    instead of against a stale copied formula. */
@@ -132,6 +165,13 @@ function computeAnalysisMarks(
           });
       }
 
+  const finiteY = seriesList.flatMap((item) =>
+    item.data.flatMap((point) => (Number.isFinite(point[1]) ? [point[1]] : [])),
+  );
+  const yRange: [number, number] | null = finiteY.length
+    ? [Math.min.apply(null, finiteY), Math.max.apply(null, finiteY)]
+    : null;
+
   if (Array.isArray(request.tangents))
     for (const entry of request.tangents.slice(0, 8)) {
       if (!entry || typeof entry !== 'object') continue;
@@ -144,17 +184,28 @@ function computeAnalysisMarks(
       if (!Number.isFinite(y0) || slope === null) continue;
       const x1 = item.domain[0],
         x2 = item.domain[1];
+      const clipped = yRange
+        ? clipSegmentToBounds(
+            x1,
+            y0 + slope * (x1 - x0),
+            x2,
+            y0 + slope * (x2 - x0),
+            item.domain,
+            yRange,
+          )
+        : null;
       const label =
         typeof record.label === 'string' ? record.label : `k≈${analysisNumber(slope)}`;
-      marks.push({
-        kind: 'segment',
-        x1,
-        y1: y0 + slope * (x1 - x0),
-        x2,
-        y2: y0 + slope * (x2 - x0),
-        label,
-        color: 'secondary',
-      });
+      if (clipped)
+        marks.push({
+          kind: 'segment',
+          x1: clipped[0],
+          y1: clipped[1],
+          x2: clipped[2],
+          y2: clipped[3],
+          label,
+          color: 'secondary',
+        });
       marks.push({ kind: 'point', x: x0, y: y0, color: 'secondary' });
     }
 
