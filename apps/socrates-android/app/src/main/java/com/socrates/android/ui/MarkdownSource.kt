@@ -44,16 +44,18 @@ internal object MarkdownSource {
 
     fun normalize(source: String): String = preview(source, streaming = false).markdown
 
-    fun normalizeInline(source: String): String = previewProse(source, streaming = false, mathPipeReplacement = null, forceInlineMath = true).markdown
+    fun normalizeInline(source: String): String = preview(source, streaming = false, forceInlineMath = true).markdown
 
     fun preview(source: String, streaming: Boolean, mathPipeReplacement: String? = null, forceInlineMath: Boolean = false): Preview {
         val analysis = MarkdownCodeRegions.analyze(source)
         val boundaries = sortedSetOf(0, source.length)
         analysis.code.forEach { boundaries += it.start; boundaries += it.end }
-        var previousOwner: org.commonmark.node.Node? = null
-        analysis.lines.forEach { line ->
-            if (line.owner !== previousOwner) boundaries += line.start
-            previousOwner = line.owner
+        if (!forceInlineMath) {
+            var previousOwner: org.commonmark.node.Node? = null
+            analysis.lines.forEach { line ->
+                if (line.owner !== previousOwner) boundaries += line.start
+                previousOwner = line.owner
+            }
         }
         val out = StringBuilder(source.length)
         var pending: String? = null
@@ -70,7 +72,7 @@ internal object MarkdownSource {
             }
             while (lineIndex < analysis.lines.size && analysis.lines[lineIndex].end <= start) lineIndex++
             val text = source.substring(start, end)
-            val container = if (analysis.lines.getOrNull(lineIndex)?.owner != null)
+            val container = if (!forceInlineMath && analysis.lines.getOrNull(lineIndex)?.owner != null)
                 MarkdownContainerMath(text, start, analysis.lines, analysis.openings, analysis.explicitParagraphs) else null
             // Neither math nor code spans may borrow a closer across code/container ownership.
             val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath)

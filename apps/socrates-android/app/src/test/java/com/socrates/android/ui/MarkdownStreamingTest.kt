@@ -99,6 +99,16 @@ class MarkdownStreamingTest {
         assertEquals("", result.markdown)
         assertEquals(source, result.pendingMath)
     }
+    @Test fun inlineNormalizationLeavesFencedCodeOpaque() {
+        val source = s("before\n~~~\n§x§\n~~~\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun inlineNormalizationLeavesIndentedCodeOpaque() {
+        val source = s("before\n\n    §x§\n\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
     @Test fun inlineNormalizationKeepsInlineDoubleDollarMathInLine() {
         val result = MarkdownSource.normalizeInline(s("Compare §§x^2§§ and \\(x^3\\)"))
         assertEquals(s("Compare §§x^2§§ and §§x^3§§"), result)
