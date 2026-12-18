@@ -1,4 +1,5 @@
 import { Menu, Text } from '@mantine/core';
+import { useMergedRef } from '@mantine/hooks';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
@@ -68,9 +69,11 @@ export function FigureCard({
 }>) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const localStageRef = useRef<HTMLDivElement | null>(null);
+  const mergedStageRef = useMergedRef(localStageRef, stageRef);
   const stage = (
     <div
-      ref={stageRef}
+      ref={mergedStageRef}
       className={styles.figureStage}
       tabIndex={actions ? 0 : undefined}
       role={actions ? 'group' : undefined}
@@ -148,6 +151,12 @@ export function FigureCard({
           opened={menuOpen}
           onChange={setMenuOpen}
           onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
+          onClose={() => {
+            if (!dropdownRef.current?.contains(document.activeElement)) return;
+            window.requestAnimationFrame(() =>
+              localStageRef.current?.focus({ preventScroll: true }),
+            );
+          }}
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
           withInitialFocusPlaceholder={false}

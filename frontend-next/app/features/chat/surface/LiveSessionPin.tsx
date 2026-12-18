@@ -45,7 +45,7 @@ function topInset(host: HTMLElement) {
   return (Number.isFinite(topbar) ? topbar : 56) + 8;
 }
 
-function heightLimit(host: HTMLElement, top: number) {
+function heightBudget(host: HTMLElement, top: number) {
   const viewport = host.closest('[data-chat-viewport]');
   const footer = viewport?.querySelector<HTMLElement>('[data-chat-footer]');
   const bottom =
@@ -53,7 +53,10 @@ function heightLimit(host: HTMLElement, top: number) {
     viewport?.getBoundingClientRect().bottom ??
     window.innerHeight;
   const rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
-  return Math.min(27 * rem, Math.max(0, bottom - top - 8));
+  return {
+    maxHeight: Math.min(27 * rem, Math.max(0, bottom - top - 8)),
+    minHeight: 7 * rem,
+  };
 }
 
 /* A live session keeps one React subtree mounted while it changes display
@@ -88,9 +91,14 @@ export function LiveSessionPin({
   const pinnedRef = useRef(false);
   const pinWhenRef = useRef(pinWhen);
   const updateRef = useRef<() => void>(() => {});
+  const onDismissRef = useRef(onDismiss);
   const [pinned, setPinned] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [pinFrame, setPinFrame] = useState<PinFrame | null>(null);
+
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
 
   const setPinnedTracked = useCallback(
     (next: boolean) => {
@@ -104,11 +112,21 @@ export function LiveSessionPin({
   const dismiss = useCallback(() => {
     setDismissed(true);
     setPinnedTracked(false);
-    onDismiss?.();
+    onDismissRef.current?.();
     window.requestAnimationFrame(() => {
       frameRef.current?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
     });
-  }, [onDismiss, setPinnedTracked]);
+  }, [setPinnedTracked]);
+
+  /* When a growing composer leaves less room than the floating controls need,
+     suspend rather than clip them into unreachable pixels. Suspension pauses
+     through the same path as unpinning, but does not steal composer focus. */
+  const suspend = useCallback(() => {
+    setDismissed(true);
+    setPinnedTracked(false);
+    setPinFrame(null);
+    onDismissRef.current?.();
+  }, [setPinnedTracked]);
 
   useEffect(() => {
     setDismissed(false);
@@ -147,12 +165,17 @@ export function LiveSessionPin({
       if (rect.width <= 0 || rect.height <= 0) return;
       if (!claimPinOwner(sessionId)) return;
       const top = topInset(host);
+      const budget = heightBudget(host, top);
+      if (budget.maxHeight < budget.minHeight) {
+        suspend();
+        return;
+      }
       setPinFrame({
         top,
         left: rect.left,
         width: rect.width,
         height: rect.height,
-        maxHeight: heightLimit(host, top),
+        maxHeight: budget.maxHeight,
       });
       setPinnedTracked(true);
     };
@@ -183,7 +206,7 @@ export function LiveSessionPin({
       updateRef.current = () => {};
       releasePinOwner(sessionId);
     };
-  }, [active, dismissed, sessionId, setPinnedTracked]);
+  }, [active, dismissed, sessionId, setPinnedTracked, suspend]);
 
   useEffect(() => {
     if (!pinned) return;
@@ -192,6 +215,11 @@ export function LiveSessionPin({
       const rect = hostElement?.getBoundingClientRect();
       if (!hostElement || !rect || rect.width <= 0) return;
       const top = topInset(hostElement);
+      const budget = heightBudget(hostElement, top);
+      if (budget.maxHeight < budget.minHeight) {
+        suspend();
+        return;
+      }
       setPinFrame((current) =>
         current
           ? {
@@ -199,7 +227,7 @@ export function LiveSessionPin({
               top,
               left: rect.left,
               width: rect.width,
-              maxHeight: heightLimit(hostElement, top),
+              maxHeight: budget.maxHeight,
             }
           : current,
       );
@@ -218,7 +246,7 @@ export function LiveSessionPin({
       resizeObserver?.disconnect();
       window.removeEventListener('resize', updateFrame);
     };
-  }, [pinned]);
+  }, [pinned, suspend]);
 
   return (
     <div

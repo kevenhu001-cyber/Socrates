@@ -4614,10 +4614,30 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     .poll(async () => {
       const pin = await pinnedSession.boundingBox();
       const footer = await page.locator('[data-chat-footer]').boundingBox();
-      return pin && footer ? pin.y + pin.height <= footer.y + 1 : false;
+      const pause = await pinnedSession
+        .getByRole('button', { name: 'Pause', exact: true })
+        .boundingBox();
+      const unpinBox = await unpin.boundingBox();
+      return pin && footer && pause && unpinBox
+        ? pin.y + pin.height <= footer.y + 1 &&
+            pause.y + pause.height <= pin.y + pin.height &&
+            unpinBox.y + unpinBox.height <= pin.y + pin.height
+        : false;
     })
     .toBe(true);
+
+  /* Below the minimum usable floating-control height the session suspends
+     instead of clipping Pause/Unpin or stealing focus from the draft. */
+  await page.setViewportSize({ width: 390, height: 390 });
+  await expect(pinnedSession).toHaveCount(0);
+  await expect(followUp).toBeFocused();
+  const restartedPlay = demoCard.getByRole('button', { name: 'Play', exact: true });
+  await expect(restartedPlay).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 390, height: 600 });
   await followUp.fill('');
+  await restartedPlay.click();
+  await scrollTranscript(Number.MAX_SAFE_INTEGER);
+  await expect(pinnedSession).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('simulation-pip-phone-dark.png'),
     animations: 'disabled',
