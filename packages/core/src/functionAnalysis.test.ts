@@ -119,6 +119,11 @@ describe('derivative', () => {
     assert.ok(Math.abs((derivative(f('sin(1000*x)'), 0.37) as number) - 1000 * Math.cos(370)) < 1e-2);
   });
 
+  it('does not mistake floating-point cancellation on a line for a corner', () => {
+    const slope = derivative(f('3*x+2'), 1) as number;
+    assert.ok(Math.abs(slope - 3) < 1e-8, String(slope));
+  });
+
   it('rejects corners instead of averaging opposite one-sided slopes', () => {
     assert.equal(derivative(f('abs(x)'), 0), null);
     assert.equal(derivative(f('abs(x)+x'), 0), null);

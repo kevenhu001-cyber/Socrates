@@ -32,6 +32,7 @@ function differencePair(f, x, h, centre) {
     right: (plus - centre) / h,
     left: (centre - minus) / h,
     central: (plus - minus) / (2 * h),
+    magnitude: Math.max(Math.abs(plus), Math.abs(minus)),
   };
 }
 
@@ -54,7 +55,12 @@ export function derivative(f, x) {
     Math.abs(fine.right),
     Math.abs(fine.left),
   );
-  var significant = fineGap > 32 * Number.EPSILON * scale;
+  /* Subtracting nearly equal sampled values amplifies cancellation by
+     1/h. That noise is not evidence of a corner: a straight line can show
+     a one-sided gap of a few 1e-10 purely because its values are O(1). */
+  var valueScale = Math.max(1, Math.abs(centre), coarse.magnitude, fine.magnitude);
+  var cancellationFloor = (64 * Number.EPSILON * valueScale) / (h / 4);
+  var significant = fineGap > Math.max(32 * Number.EPSILON * scale, cancellationFloor);
   if (significant && fineGap > coarseGap * 0.45) return null;
   return fine.central;
 }
