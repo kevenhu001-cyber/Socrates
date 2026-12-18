@@ -2,6 +2,7 @@ import { Box, Group, Slider, Text, type SliderProps } from '@mantine/core';
 import { useLanguage } from '../../../lib/language';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
+import { formatSliderValue, sliderPrecision } from './simulation/valueFormat';
 
 export default function SurfaceSlider({
   label,
@@ -23,7 +24,7 @@ export default function SurfaceSlider({
   marks?: SliderProps['marks'];
 }>) {
   const t = useLanguage();
-  const tick = (entry: number) => String(Math.round(entry * 100) / 100);
+  const tick = (entry: number) => formatSliderValue(entry, step);
   return (
     <Box className={styles.surfaceControl}>
       <Group justify="space-between" gap={8} align="baseline">
@@ -39,16 +40,24 @@ export default function SurfaceSlider({
         max={max}
         step={step}
         value={value}
+        precision={sliderPrecision(min, max, step)}
         radius="xl"
         label={null}
         marks={
           marks ?? [
-            { value: min, label: tick(min) },
+            {
+              value: min,
+              label: <span className={styles.sliderMarkStart}>{tick(min)}</span>,
+            },
             { value: min + (max - min) / 2, label: tick(min + (max - min) / 2) },
-            { value: max, label: tick(max) },
+            {
+              value: max,
+              label: <span className={styles.sliderMarkEnd}>{tick(max)}</span>,
+            },
           ]
         }
         thumbLabel={label || t({ en: 'Value', zh: '数值' })}
+        thumbValueText={readout}
         onChange={onChange}
       />
     </Box>

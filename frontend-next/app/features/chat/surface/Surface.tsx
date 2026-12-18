@@ -36,6 +36,7 @@ import {
   type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
+import { bindFunctionExpression } from '@socrates/core/visualizationNormalize';
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
@@ -120,8 +121,7 @@ function controlValueText(
   }
   if (node.type === 'steps' && typeof value === 'number' && Array.isArray(node.items)) {
     const item = node.items.filter(isRecord)[Math.max(0, Math.round(value))];
-    if (item)
-      return contextText(resolveIntelligentUiValue(item.title ?? item.label, resolution));
+    if (item) return contextText(resolveIntelligentUiValue(item.title ?? item.label, resolution));
   }
   const suffix = contextText(resolveIntelligentUiValue(node.suffix, resolution), 16);
   const text = contextText(value);
@@ -412,8 +412,29 @@ function expressionReplacement(bound: unknown, whole: string) {
   }
 }
 
-function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
-  if (Array.isArray(value)) return value.map((item) => resolvePayloadValue(item, context));
+/* Field names whose strings are parsed as math, not prose. Only these get
+   the negative-number parenthesisation — a label like "a={a}" must keep the
+   bare "-2" a reader expects. */
+const FORMULA_FIELDS = new Set([
+  'expression',
+  'expressions',
+  'expr',
+  'formula',
+  'equation',
+  'eq',
+  'fn',
+  'f',
+  'functions',
+]);
+
+function resolvePayloadValue(
+  value: unknown,
+  context: RenderContext,
+  formula = false,
+  formulaFields: ReadonlySet<string> | null = null,
+): unknown {
+  if (Array.isArray(value))
+    return value.map((item) => resolvePayloadValue(item, context, formula, formulaFields));
   if (isRecord(value)) {
     const keys = Object.keys(value);
     const isReference =
@@ -421,14 +442,22 @@ function resolvePayloadValue(value: unknown, context: RenderContext): unknown {
     if (isReference) return resolve(value, context);
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value))
-      out[key] = resolvePayloadValue(entry, context);
+      out[key] = resolvePayloadValue(
+        entry,
+        context,
+        formulaFields?.has(key) ?? false,
+        formulaFields,
+      );
     return out;
   }
   if (typeof value === 'string' && value.includes('{')) {
-    return value.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key: string) => {
-      const bound = context.state[key];
-      return expressionReplacement(bound, whole);
-    });
+    /* Formula fields substitute through the shared binder: every numeric
+       value is parenthesised so `-2` under an exponent and `2{a}x` stay
+       correct, and unknown keys keep their braces. */
+    if (formula) return bindFunctionExpression(value, context.state);
+    return value.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key: string) =>
+      expressionReplacement(context.state[key], whole),
+    );
   }
   return value;
 }
@@ -452,6 +481,7 @@ function visualizationPayload(
   rawPayload: Record<string, unknown> | null,
   points: readonly unknown[] | null,
   context: RenderContext,
+  formulaTemplate = false,
 ) {
   if (points) {
     const entries = pointEntries(points, context);
@@ -461,7 +491,12 @@ function visualizationPayload(
     };
   }
   if (!rawPayload) return null;
-  const resolved = resolvePayloadValue(rawPayload, context);
+  const resolved = resolvePayloadValue(
+    rawPayload,
+    context,
+    false,
+    formulaTemplate ? FORMULA_FIELDS : null,
+  );
   return isRecord(resolved) ? resolved : null;
 }
 
@@ -493,8 +528,8 @@ function VisualizationNode({
   const points = shorthand && Array.isArray(node.points) ? node.points : null;
   /* Resolve both old points and structured data into the same engine contract. */
   const payload = useMemo(
-    () => visualizationPayload(rawPayload, points, context),
-    [rawPayload, points, context],
+    () => visualizationPayload(rawPayload, points, context, template === 'function'),
+    [rawPayload, points, context, template],
   );
   if (!template || !payload) return null;
   /* A figure nested in a panel that already carries the same title would
@@ -1363,7 +1398,9 @@ function SurfaceFallback({
   return (
     <div className={styles.surfaceError}>
       <div className={styles.surfaceErrorCopy} role="alert">
-        <strong>{t({ en: 'This interactive result could not be displayed.', zh: '该交互结果无法显示。' })}</strong>
+        <strong>
+          {t({ en: 'This interactive result could not be displayed.', zh: '该交互结果无法显示。' })}
+        </strong>
         <span>
           {t({
             en: 'The conversation is intact. Retry the local renderer, or ask AI to repair the component.',
@@ -1514,11 +1551,13 @@ function Surface({
   );
 }
 
-function SurfaceWithBoundary(props: Readonly<{
-  source: string;
-  title?: string;
-  tools?: ReadonlyArray<unknown>;
-}>) {
+function SurfaceWithBoundary(
+  props: Readonly<{
+    source: string;
+    title?: string;
+    tools?: ReadonlyArray<unknown>;
+  }>,
+) {
   return (
     <SurfaceErrorBoundary
       resetKey={props.source}

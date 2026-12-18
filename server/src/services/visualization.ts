@@ -6,6 +6,9 @@ import {
   MAX_VISUALIZATION_POINTS,
   VISUALIZATION_ITEM_LIMITS,
   VISUALIZATION_TEMPLATES as SHARED_VISUALIZATION_TEMPLATES,
+  bindFunctionExpression,
+  hasUninitializedBinding,
+  normalizeFunctionExpression,
   normalizeVisualizationSpec,
   numericLineAxis,
 } from '@socrates/core/visualizationNormalize';
@@ -622,8 +625,11 @@ function compactIssues(error: z.ZodError, prefix = '') {
  * accepted spec is exactly what the client renders, so a call the server
  * accepts can never paint an empty chart.
  */
-export function validateVisualizationSpec(input: unknown) {
-  const { spec: normalized, warnings } = normalizeVisualizationSpec(input);
+export function validateVisualizationSpec(
+  input: unknown,
+  bindings?: Readonly<Record<string, unknown>>,
+) {
+  const { spec: normalized, warnings } = normalizeVisualizationSpec(input, bindings);
   const parsed = envelope.safeParse(normalized);
   const rawTemplate =
     normalized && typeof normalized === 'object' && !Array.isArray(normalized)
@@ -673,10 +679,32 @@ export function validateVisualizationSpec(input: unknown) {
       }
       try {
         /* A bound panel embeds {key} placeholders in the expression; the
-           client substitutes live slider state at render. Validate the
-           shape with a neutral stand-in instead of rejecting the widget. */
-        const evaluable = fn.expression.replace(/\{[A-Za-z0-9._:-]+\}/g, '1');
-        parseFunctionExpression(evaluable);
+           client substitutes live slider state at render. When the real
+           state is known, validate the actually-bound formula — a neutral
+           stand-in like `1` both rejected the valid `1/({a}-1)` at a=3 and
+           would accept the division-by-zero `1/({a}-3)` there. A missing
+           binding stays braced and fails to parse instead of silently
+           sampling the stand-in. */
+        if (bindings && hasUninitializedBinding(fn.expression, bindings)) {
+          addIssue(
+            `payload.functions.${index}.expression`,
+            'A bound slider needs an initial numeric value in the root state or slider.value.',
+          );
+          return;
+        }
+        const bound = bindings
+          ? bindFunctionExpression(fn.expression, bindings)
+          : fn.expression.replace(/\{[A-Za-z0-9._:-]+\}/g, '1');
+        if (bound.length > 300) throw new Error('bound expression exceeds 300 characters');
+        let evaluable = bound;
+        try {
+          parseFunctionExpression(evaluable);
+        } catch {
+          /* Only fall back to the hand-written-syntax rewriter when the
+             bound expression does not already parse — explicit syntax is
+             preserved verbatim. */
+          evaluable = normalizeFunctionExpression(bound);
+        }
         const sample = sampleFunction(evaluable, fn.domain, 760);
         if (!sample.points.some((point) => Number.isFinite(point[1]))) {
           addIssue(
@@ -729,7 +757,10 @@ export function validateVisualizationSpec(input: unknown) {
       } else {
         chartData.series.forEach((series, index) => {
           if (series.data.length !== x.length)
-            addIssue('payload.series.' + index + '.data', 'provide one value per x coordinate; use null for missing measurements.');
+            addIssue(
+              'payload.series.' + index + '.data',
+              'provide one value per x coordinate; use null for missing measurements.',
+            );
         });
       }
     } else if (Array.isArray(chartData.categories)) {

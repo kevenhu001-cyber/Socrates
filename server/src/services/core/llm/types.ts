@@ -8,6 +8,10 @@ export const DEFAULT_MAX_TOKENS = Math.max(
   Number.parseInt(process.env.LLM_DEFAULT_MAX_TOKENS || '8192', 10) || 8192,
 );
 
+export type TurnCompatibility = Set<
+  'stream_options' | 'temperature' | 'service_tier' | 'auto_choice'
+>;
+
 export interface ChatCompletionRequestOptions {
   apiBase: string;
   apiKey: string;
@@ -25,6 +29,10 @@ export interface ChatCompletionRequestOptions {
   extra_body?: Record<string, unknown>;
   /** Per-provider override for the "no thinking" encoding. */
   instantEncoding?: string | null;
+  /** Server-only: optional fields already rejected once this turn — later
+     model calls skip them instead of paying another failed round trip.
+     Never persisted or accepted from the client. */
+  turnCompatibility?: TurnCompatibility;
   tools?: Array<{ type: 'function'; function: { name: string; [key: string]: unknown } }>;
   tool_choice?: unknown;
   onPreferenceFallback?: (detail: {

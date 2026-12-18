@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   MAX_VISUALIZATION_POINTS,
+  bindFunctionExpression,
   coerceNumber,
   normalizeFunctionExpression,
   normalizeVisualizationSpec,
   visualizationTableRows,
 } from './visualizationNormalize.js';
-import { parseFunctionExpression } from './visualizationMath.js';
+import { parseFunctionExpression, sampleFunction } from './visualizationMath.js';
 
 type Payload = Record<string, unknown>;
 const spec = (template: string, payload: unknown, extra: Payload = {}) => ({
@@ -36,7 +37,12 @@ const AUDIT_CASES: Array<{
     payload: {
       categories: ['甲', '乙', '丙'],
       series: [
-        { data: [{ name: '丙', value: 3 }, { name: '甲', value: 0 }] },
+        {
+          data: [
+            { name: '丙', value: 3 },
+            { name: '甲', value: 0 },
+          ],
+        },
         { data: { 乙: 2, 甲: 1, 丙: 3 } },
       ],
     },
@@ -52,12 +58,18 @@ const AUDIT_CASES: Array<{
     payload: {
       columns: ['甲', '乙', '丙'],
       rows: ['A', 'B'],
-      matrix: [[1, 0, 5], [0, 1, 7]],
+      matrix: [
+        [1, 0, 5],
+        [0, 1, 7],
+      ],
     },
     expected: {
       xCategories: ['甲', '乙', '丙'],
       yCategories: ['A', 'B'],
-      values: [[1, 0, 5], [0, 1, 7]],
+      values: [
+        [1, 0, 5],
+        [0, 1, 7],
+      ],
     },
   },
   {
@@ -577,5 +589,85 @@ describe('visualizationTableRows', () => {
   it('returns [] when there is nothing tabular', () => {
     assert.deepEqual(visualizationTableRows(spec('svg_illustration', { source: '<svg/>' })), []);
     assert.deepEqual(visualizationTableRows(null), []);
+  });
+});
+
+describe('default function domains', () => {
+  it('mirrors sqrt(-x) onto the negative axis', () => {
+    const sample = sampleFunction('sqrt(-x)', undefined, 121);
+    assert.equal(sample.domain[0], -10);
+    assert.equal(sample.domain[1], 0);
+    const first = sample.points[0];
+    const last = sample.points[sample.points.length - 1];
+    assert.equal(first[0], -10);
+    assert.ok(Number.isFinite(first[1]));
+    assert.equal(last[0], 0);
+    assert.ok(Number.isFinite(last[1]));
+  });
+  it('keeps the symmetric default for shifted arguments like ln(x+5)', () => {
+    const sample = sampleFunction('ln(x+5)', undefined, 121);
+    assert.deepEqual(sample.domain, [-10, 10]);
+    assert.ok(sample.points.some((point) => point[0] < 0 && Number.isFinite(point[1])));
+  });
+  it('never overrides an explicit domain', () => {
+    const sample = sampleFunction('sqrt(-x)', [1, 2], 121);
+    assert.deepEqual(sample.domain, [1, 2]);
+    assert.ok(sample.points.every((point) => point[1] === null));
+  });
+  it('keeps the bare ln(x) domain unchanged', () => {
+    const sample = sampleFunction('ln(x)', undefined, 121);
+    assert.deepEqual(sample.domain, [0, 10]);
+    const last = sample.points[sample.points.length - 1];
+    assert.ok(Number.isFinite(last[1]));
+  });
+});
+
+describe('bindFunctionExpression', () => {
+  it('groups every numeric substitution, including negatives and leading coefficients', () => {
+    assert.equal(bindFunctionExpression('2{a}x', { a: 3 }), '2(3)x');
+    assert.equal(bindFunctionExpression('{a}^2+x', { a: -2 }), '(-2)^2+x');
+    assert.equal(bindFunctionExpression('1/({a}-1)+x', { a: 3 }), '1/((3)-1)+x');
+  });
+
+  it('resolves the state: prefix, but a literal state:a key wins over a', () => {
+    assert.equal(bindFunctionExpression('{state:a}^2', { a: -2 }), '(-2)^2');
+    assert.equal(bindFunctionExpression('{state:a}^2', { 'state:a': 5, a: -2 }), '(5)^2');
+    assert.equal(bindFunctionExpression('{state:missing}^2', { a: -2 }), '{state:missing}^2');
+  });
+
+  it('keeps an equal-endpoint domain for the semantic validator to reject', () => {
+    const payload = payloadOf(
+      spec('function', { functions: { items: ['x', 'x^2'] }, domain: [2, 2] }),
+    );
+    for (const fn of payload.functions as Array<{ domain: number[] }>) {
+      assert.deepEqual(fn.domain, [2, 2]);
+    }
+  });
+
+  it('leaves unknown and non-scalar keys braced so the template stays live', () => {
+    assert.equal(bindFunctionExpression('{m}^2+x', { a: 3 }), '{m}^2+x');
+    assert.equal(bindFunctionExpression('{a}+x', { a: { nested: 1 } }), '{a}+x');
+    assert.equal(bindFunctionExpression('{a}+x', { a: '' }), '{a}+x');
+  });
+
+  it('bound expressions evaluate through the same pipeline as the server validation', () => {
+    const bound = bindFunctionExpression('{a}x^2', { a: 3 });
+    let evaluable = bound;
+    try {
+      parseFunctionExpression(evaluable);
+    } catch {
+      evaluable = normalizeFunctionExpression(bound);
+    }
+    assert.equal(evaluable, '(3)*x^2');
+    const { spec } = normalizeVisualizationSpec(
+      {
+        version: 1,
+        template: 'function',
+        payload: { functions: [{ expression: '{a}x^2' }] },
+      },
+      { a: 3 },
+    );
+    const normalized = spec as { payload?: { functions?: Array<{ expression?: string }> } };
+    assert.equal(normalized.payload?.functions?.[0]?.expression, '{a}x^2');
   });
 });

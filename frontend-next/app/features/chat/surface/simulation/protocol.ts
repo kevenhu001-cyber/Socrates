@@ -1,4 +1,5 @@
 import type {
+  DemonstrationCurve,
   DemonstrationObject,
   DemonstrationField,
   DemonstrationParameter,
@@ -24,7 +25,7 @@ export type SimulationRequest =
 export type Curve = {
   label?: string;
   color?: string;
-  interpolation?: 'linear' | 'step' | 'points';
+  interpolation?: DemonstrationCurve['interpolation'];
   dashed?: boolean;
   points: Point[];
 };

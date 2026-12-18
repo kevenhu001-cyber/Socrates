@@ -10,6 +10,11 @@ import {
 } from '../src/services/visualization.js';
 import { inspectOpenUiProgram } from '../src/services/openUiProgram.js';
 import { validateIntelligentUi } from '../src/services/intelligentUi.js';
+import {
+  initialStateForNodes,
+  normalizeIntelligentUiArgs,
+} from '../src/services/intelligentUiNormalize.js';
+import { intelligentUiFeedback } from '../src/services/intelligentUiFeedback.js';
 import { executeIntelligentUi } from '../src/routes/chat/pipeline/executors/intelligentUi.js';
 import {
   looksTruncatedToolArguments,
@@ -385,10 +390,13 @@ test('line tools preserve explicitly measured horizontal distances and paired se
   const labels = render({ categories: [2020, 2022, 2030], series: [{ data: [2, 3, 4] }] });
   assert.equal(labels.ok, true);
   assert.equal(labels.visualizations[0].payload.xAxisType, undefined);
-  const area = render({
-    xAxis: { type: 'value', data: ['1e-3', '4e-3', '0'] },
-    y: [8, 9, null],
-  }, 'area');
+  const area = render(
+    {
+      xAxis: { type: 'value', data: ['1e-3', '4e-3', '0'] },
+      y: [8, 9, null],
+    },
+    'area',
+  );
   assert.equal(area.ok, true, area.error);
   assert.deepEqual(area.visualizations[0].payload.categories, [0, 0.001, 0.004]);
   assert.deepEqual(area.visualizations[0].payload.series[0].data, [null, 8, 9]);
@@ -401,4 +409,205 @@ test('line tools preserve explicitly measured horizontal distances and paired se
     assert.equal(bad.ok, false);
     assert.match(bad.error, expected);
   }
+});
+
+test('native bound state validates the real formula and keeps the template literal', () => {
+  const nodes = (expression, state = { a: 3, t: 2 }) => [
+    { id: 'p', type: 'panel', state },
+    {
+      id: 'v',
+      type: 'visualization',
+      parent: 'p',
+      template: 'function',
+      payload: { functions: [{ expression, domain: [0, 0.5] }] },
+    },
+  ];
+  for (const expression of ['1/({a}-1)+x', '{a}x^2', 'sin({a}x)', 'sqrt({a}-2+x)', '{t}^2']) {
+    const result = validateIntelligentUi({ nodes: nodes(expression) });
+    assert.equal(result.ok, true, `${expression}: ${result.error ?? ''}`);
+    /* The stored expression must keep the {key} template — the surface binds
+       live slider state at render; freezing the sampled value would break
+       the widget. */
+    assert.equal(result.visualizations[0].payload.functions[0].expression, expression);
+  }
+  /* Negative bindings are parenthesised: -2^2 would misread as -(2^2). */
+  const negative = validateIntelligentUi({ nodes: nodes('sqrt({a}^2-1)+x', { a: -2 }) });
+  assert.equal(negative.ok, true, negative.error);
+  /* The old `1` stand-in accepted `1/({a}-3)+x` at a=3 — a real
+     division-by-zero. The actually-bound value must reject it, while a=1
+     still makes the valid `1/({a}-1)` template fail there. */
+  const divisionByZero = validateIntelligentUi({ nodes: nodes('1/({a}-3)+x') });
+  assert.equal(divisionByZero.ok, false);
+  const stillInvalid = validateIntelligentUi({ nodes: nodes('1/({a}-1)+x', { a: 1 }) });
+  assert.equal(stillInvalid.ok, false);
+  const badSyntax = validateIntelligentUi({ nodes: nodes('1/({a}-1)+x)') });
+  assert.equal(badSyntax.ok, false);
+  /* A placeholder with no binding stays braced and unparseable — never
+     silently sampled as the neutral `1`. */
+  const unbound = validateIntelligentUi({ nodes: nodes('{missing}^2+x') });
+  assert.equal(unbound.ok, false);
+});
+
+test('node-level function aliases collect into the payload without mutating input', () => {
+  const input = {
+    nodes: [
+      { type: 'panel', id: 'p' },
+      { id: 's', parent: 'p', type: 'slider', bind: 'a', min: '-3', max: 3, value: '-2' },
+      {
+        id: 'v',
+        parent: 'p',
+        type: 'visualization',
+        template: 'function',
+        formula: 'sqrt({state:a}^2-1)+x',
+        domain: ['0', '2*pi'],
+        xLabel: 'x (rad)',
+      },
+    ],
+  };
+  const saved = structuredClone(input);
+  const normalized = normalizeIntelligentUiArgs(input);
+  assert.deepEqual(input, saved);
+  assert.deepEqual(normalizeIntelligentUiArgs(normalized), normalized);
+  assert.deepEqual(initialStateForNodes(normalized.nodes), { a: -2 });
+  const result = validateIntelligentUi(normalized);
+  assert.ok(result.ok, result.error);
+  const payload = result.visualizations[0].payload;
+  assert.equal(payload.xLabel, 'x (rad)');
+  assert.deepEqual(payload.functions[0].domain, [0, 2 * Math.PI]);
+  assert.equal(payload.functions[0].expression, input.nodes[2].formula);
+});
+
+test('function field aliases and payload authority are preserved end to end', () => {
+  const panel = { type: 'panel', id: 'p' };
+  /* A node-level string functions field and domain collect into payload. */
+  const direct = validateIntelligentUi({
+    nodes: [
+      panel,
+      {
+        id: 'v',
+        parent: 'p',
+        type: 'visualization',
+        template: 'function',
+        functions: 'x^2',
+        domain: [0, 1],
+      },
+    ],
+  });
+  assert.ok(direct.ok, direct.error);
+  assert.equal(direct.visualizations[0].payload.functions[0].expression, 'x^2');
+  assert.deepEqual(direct.visualizations[0].payload.functions[0].domain, [0, 1]);
+  /* A canonical payload beats node-level aliases in the same group. */
+  const canonical = validateIntelligentUi({
+    nodes: [
+      panel,
+      {
+        id: 'v',
+        parent: 'p',
+        type: 'visualization',
+        template: 'function',
+        expression: 'x^3',
+        domain: [9, 9],
+        payload: { functions: ['sin(x)'], xRange: [1, 2] },
+      },
+    ],
+  });
+  assert.ok(canonical.ok, canonical.error);
+  assert.equal(canonical.visualizations[0].payload.functions[0].expression, 'sin(x)');
+  assert.deepEqual(canonical.visualizations[0].payload.functions[0].domain, [1, 2]);
+  /* Chart shorthand with an inline function source becomes a visualization. */
+  const shorthand = validateIntelligentUi({
+    nodes: [
+      panel,
+      {
+        id: 'v',
+        parent: 'p',
+        type: 'chart',
+        chartType: 'function',
+        expression: 'x^2',
+        domain: [0, 1],
+      },
+    ],
+  });
+  assert.ok(shorthand.ok, shorthand.error);
+  assert.equal(shorthand.visualizations[0].payload.functions[0].expression, 'x^2');
+});
+
+test('function domains and slider defaults share one honest contract', async () => {
+  const panel = { type: 'panel', id: 'p' };
+  const viz = (expression, domain, extra = {}) => ({
+    id: 'v',
+    parent: 'p',
+    type: 'visualization',
+    template: 'function',
+    expression,
+    domain,
+    ...extra,
+  });
+  /* sqrt(x) over a fully negative domain has no finite values: the user-facing
+     feedback must name the empty range, not a malformed interval. */
+  const empty = validateIntelligentUi({ nodes: [panel, viz('sqrt(x)', [-4, -1])] });
+  assert.equal(empty.ok, false);
+  const feedback = intelligentUiFeedback(empty.error, empty.failure);
+  assert.match(feedback.userMessage, /无有效数值/);
+  /* An equal-endpoint domain survives normalization so the semantic check
+     rejects it with a real path instead of silently deleting it. */
+  const collapsed = validateIntelligentUi({ nodes: [panel, viz('x^2', [1, 1])] });
+  assert.equal(collapsed.ok, false);
+  assert.ok(collapsed.failure.issues.some((issue) => issue.path.endsWith('.domain')));
+  /* A bound slider without a value or root state keeps the placeholder
+     unbound — the formula then fails validation rather than guessing 1. */
+  const unbound = validateIntelligentUi({
+    nodes: [
+      panel,
+      { id: 's', parent: 'p', type: 'slider', bind: 'a', min: -3, max: 3 },
+      viz('{a}x^2', [0, 1]),
+    ],
+  });
+  assert.equal(unbound.ok, false);
+  /* Authoritative root state wins over a slider hint, even out of range. */
+  const rooted = validateIntelligentUi({
+    nodes: [
+      { type: 'panel', id: 'p', state: { a: 1 } },
+      { id: 's', parent: 'p', type: 'slider', bind: 'a', min: -3, max: 3, value: 999 },
+      viz('{a}x^2', [0, 1]),
+    ],
+  });
+  assert.ok(rooted.ok, rooted.error);
+  /* But an out-of-range root value is named at the binding itself. */
+  const outOfRange = validateIntelligentUi({
+    nodes: [
+      { type: 'panel', id: 'p', state: { a: 999 } },
+      { id: 's', parent: 'p', type: 'slider', bind: 'a', min: -3, max: 3 },
+      viz('{a}x^2', [0, 1]),
+    ],
+  });
+  assert.equal(outOfRange.ok, false);
+  assert.ok(outOfRange.failure.issues.some((issue) => issue.path === 'nodes.s.bind'));
+  /* Dangerous keys are still never admitted through the slider fallback. */
+  const normalized = normalizeIntelligentUiArgs({
+    nodes: [
+      { type: 'panel', id: 'p' },
+      { id: 's', parent: 'p', type: 'slider', bind: '__proto__', value: 1 },
+    ],
+  });
+  assert.deepEqual(initialStateForNodes(normalized.nodes), {});
+});
+
+test('declared but uninitialized slider names cannot be silently rewritten as x', () => {
+  for (const expression of ['{t}^2', '{state:t}^2', '{theta}^2', '{r}^2', '{z}^2']) {
+    const slider = {
+      id: 's',
+      type: 'slider',
+      bind: expression.match(/(?:state:)?(\w+)\}/)[1],
+    };
+    const plot = { id: 'v', type: 'visualization', template: 'function', expression };
+    const result = validateIntelligentUi({ nodes: [slider, plot] });
+    assert.equal(result.ok, false, expression);
+    assert.match(result.error, /bound slider/);
+    assert.match(intelligentUiFeedback(result.error, result.failure).userMessage, /滑块缺少初始值/);
+    const initialized = validateIntelligentUi({ nodes: [{ ...slider, value: 0 }, plot] });
+    assert.ok(initialized.ok, initialized.error);
+    assert.equal(initialized.visualizations[0].payload.functions[0].expression, expression);
+  }
+  assert.equal(validateIntelligentUi({ template: 'function', expression: 't^2' }).ok, true);
 });

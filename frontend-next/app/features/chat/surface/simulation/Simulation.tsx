@@ -18,7 +18,7 @@ import type {
   SimulationRequest,
 } from './protocol';
 import { simulationContextDetails } from './contextDetails';
-import { changeDigits, formatValue } from './valueFormat';
+import { changeDigits, formatMetricValue, formatSliderValue, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 import { LiveSessionPin } from '../LiveSessionPin';
 
@@ -166,8 +166,17 @@ function SimulationCard({
       }
       if (sent && matches) {
         setFrame(reply.frame);
+        /* The worker clamps time to a shorter duration; mirror that clamped
+           time locally so the next request is not an identical duplicate. */
+        if (reply.frame.time !== sent.time) {
+          client.sent = { ...sent, time: reply.frame.time };
+          setTime(reply.frame.time);
+        }
         setAppliedValues(sent.values);
         setError('');
+        /* The matched reply is the newest input: pumping here would resend
+           the stale `current` before the state update lands. */
+        return;
       }
       pump(client, current);
     };
@@ -222,7 +231,7 @@ function SimulationCard({
         client.sent.time !== latest.current.time
       )
         return;
-      setTime((current) => Number(Math.min(duration, current + 0.1).toFixed(6)));
+      setTime((current) => Math.min(duration, Number((current + 0.1).toFixed(6))));
     }, 100);
     return () => window.clearInterval(timer);
   }, [playing, duration]);
@@ -255,7 +264,9 @@ function SimulationCard({
   const simulationChanged =
     sessionStarted ||
     time !== 0 ||
-    parameters.some((parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]));
+    parameters.some(
+      (parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]),
+    );
 
   const retrySimulation = () => {
     workerRun.current += 1;
@@ -320,7 +331,7 @@ function SimulationCard({
               <SurfaceSlider
                 key={parameter.id}
                 label={parameter.label || parameter.id}
-                readout={`${formatValue(value)}${parameter.unit ? ` ${parameter.unit}` : ''}`}
+                readout={`${formatSliderValue(value, step)}${parameter.unit ? ` ${parameter.unit}` : ''}`}
                 min={parameter.min}
                 max={parameter.max}
                 step={step}
@@ -331,7 +342,7 @@ function SimulationCard({
                   parameter.value < parameter.max - span * 0.15
                     ? [parameter.min, parameter.value, parameter.max].map((entry) => ({
                         value: entry,
-                        label: formatValue(entry),
+                        label: formatSliderValue(entry, step),
                       }))
                     : undefined
                 }
@@ -380,11 +391,15 @@ function SimulationCard({
     const explain = () => {
       if (!Number.isFinite(current) || !Number.isFinite(parameter.value)) return;
       const clip = (value: unknown, length = 80) =>
-        String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
+        String(value ?? '')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, length);
       const parameterLabel = clip(parameter.label || parameter.id, 48) || parameter.id;
       const unit = parameter.unit ? ` ${clip(parameter.unit, 12)}` : '';
       const digits = changeDigits(parameter.value, current);
-      const beforeText = digits == null ? String(parameter.value) : formatValue(parameter.value, digits);
+      const beforeText =
+        digits == null ? String(parameter.value) : formatValue(parameter.value, digits);
       const currentText = digits == null ? String(current) : formatValue(current, digits);
       const change = `${parameterLabel}: ${beforeText}${unit} → ${currentText}${unit}`;
       const readouts = metrics.items
@@ -392,7 +407,7 @@ function SimulationCard({
           if (item.value == null || !Number.isFinite(item.value)) return [];
           const label = clip(item.label, 42);
           const itemUnit = item.unit ? ` ${clip(item.unit, 12)}` : '';
-          const value = `${formatValue(item.value, item.digits ?? 2)}${itemUnit}`;
+          const value = `${formatMetricValue(item.value, item.digits)}${itemUnit}`;
           return [label ? `${label}: ${value}` : value];
         })
         .slice(0, 6)
@@ -423,7 +438,12 @@ function SimulationCard({
                   type="button"
                   color="primary"
                   size="md"
-                  disabled={!changed || controlsStale || plot.partial || metrics.items.some((item) => item.value == null)}
+                  disabled={
+                    !changed ||
+                    controlsStale ||
+                    plot.partial ||
+                    metrics.items.some((item) => item.value == null)
+                  }
                   onClick={explain}
                 >
                   {t({ en: 'Explain the difference', zh: '解释差异' })}
@@ -438,7 +458,9 @@ function SimulationCard({
                 onClick={(event) => {
                   setValues(defaults.current);
                   if (event.detail === 0)
-                    comparisonControls.current?.querySelector<HTMLElement>('[role="slider"]')?.focus({ preventScroll: true });
+                    comparisonControls.current
+                      ?.querySelector<HTMLElement>('[role="slider"]')
+                      ?.focus({ preventScroll: true });
                 }}
               >
                 {t({ en: 'Reset', zh: '重置' })}
@@ -561,7 +583,11 @@ function SimulationCard({
                   {duration > 0 && (
                     <SurfaceSlider
                       label={t({ en: 'Time', zh: '时间' })}
-                      readout={`${time.toFixed(2)} s`}
+                      readout={`${
+                        time !== 0 && Number(time.toFixed(2)) === 0
+                          ? String(Number(time.toPrecision(4)))
+                          : time.toFixed(2)
+                      } s`}
                       min={0}
                       max={duration}
                       step={Math.min(0.1, duration)}

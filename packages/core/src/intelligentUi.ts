@@ -418,17 +418,7 @@ export function stripIntelligentUiBlocks(text: string): string {
     .trim();
 }
 
-export function initialStateForNodes(nodes: ReadonlyArray<IntelligentUiNode>): IntelligentUiState {
-  const state: IntelligentUiState = {};
-  for (const node of nodes) {
-    if (!node.parent && node.state) {
-      for (const [key, value] of Object.entries(node.state)) {
-        if (!(key in state) && isSafeIntelligentUiStateKey(key)) state[key] = value;
-      }
-    }
-  }
-  return state;
-}
+export { initialStateForNodes } from './intelligentUiNormalize.js';
 
 function readPath(root: unknown, path: string): unknown {
   if (!path) return root;

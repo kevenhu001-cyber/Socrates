@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { TRANSIENT_RETRYABLE_STATUS } from './llm/retry.js';
 import {
   assertThinkingModeSupported,
   instantEncodingFor,
@@ -170,6 +171,9 @@ export function providerHeaders(apiKey: string, stream: boolean): Record<string,
  * An unknown 400 is terminal: blind compatibility attempts multiply traffic
  * and can break the assistant/tool-result protocol. */
 export function permitsCompatibilityFallback(body: string, reason: string): boolean {
+  /* A nested tool-schema field named temperature/priority is not the
+     top-level toggle — never strip body fields over a schema diagnostic. */
+  if (/\btools(?:\[\d+\]|\.\d+)\.|\bfunction\.parameters\b/i.test(body)) return false;
   if (
     /context.{0,30}(?:exceed|length|limit)|requires? adaptive|thinking.{0,30}(?:disabled|not supported)|invalid.{0,20}(?:api.?key|messages)|reasoning_content.{0,40}(?:missing|required)/i.test(
       body,
@@ -184,6 +188,15 @@ export function permitsCompatibilityFallback(body: string, reason: string): bool
       )
     );
   }
+  /* A rejected tool_choice or tool-schema diagnostic must not masquerade
+     as a generic "tools unsupported" fallback — tools stay. */
+  if (
+    reason === 'provider-400-with-tools' &&
+    /tool[_ -]?choice|tools?\s*(?:\[|\.\d)|tool_calls?|tool_call_id|tool (?:schema|parameters)|function\.parameters/i.test(
+      body,
+    )
+  )
+    return false;
   const field =
     reason === 'provider-400-without-priority'
       ? 'service_tier|priority'
@@ -204,7 +217,19 @@ export function permitsCompatibilityFallback(body: string, reason: string): bool
   );
 }
 
-export function providerPayloadFailure(payload: unknown): { status: number; body: string } | null {
+/**
+ * Classify an error embedded in an HTTP-200 body (or an SSE frame).
+ * `terminal: true` means the request must NOT be replayed: the failure is
+ * deterministic (auth, spent balance, unknown shape) or the payload already
+ * delivered output, so a retry would duplicate work or bill. A diagnosed
+ * invalid-request 400 is also non-terminal — it feeds the compatibility
+ * variant selection, never an ordinary transient retry. Only an explicitly
+ * transient report — a rate-limit code/type, or a real HTTP status in the
+ * transient set — may be retried; a default-mapped 502 is terminal.
+ */
+export function providerPayloadFailure(
+  payload: unknown,
+): { status: number; body: string; terminal?: boolean } | null {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   const p = payload as Record<string, unknown>;
   const baseResp =
@@ -221,27 +246,57 @@ export function providerPayloadFailure(payload: unknown): { status: number; body
   const message = String(
     error?.message || p.error || baseResp?.status_msg || p.message || 'Upstream error',
   );
-  const type = String(error?.type || error?.code || '');
+  /* Type and code are both meaningful — a `rate_limit_error` wrapper around
+     an `insufficient_quota` code must still read as a spent balance. */
+  const type = [error?.type, error?.code].filter((v) => typeof v === 'string').join(' ');
+  /* A payload that already reported usage, choices or tool calls alongside
+     its error produced output — replaying would double-bill it. */
+  const producedOutput =
+    Boolean(p.usage && typeof p.usage === 'object') ||
+    (Array.isArray(p.choices) && p.choices.length > 0) ||
+    Boolean(p.tool_calls);
+  /* Real HTTP codes can hide in nested fields as well as the envelope. */
+  const httpStatus = [Number(error?.status), Number(p.status), code].find(
+    (n) => Number.isFinite(n) && n >= 400 && n <= 599,
+  );
+  /* A spent balance is terminal even when the message text alone is vague
+     or mentions rate limits — the explicit type/code wins. rpm/tpm
+     exhaustion inside `quota_exceeded_error` stays temporary. */
+  const permanentQuota =
+    /insufficient[_ ](?:quota|balance)/i.test(type) || isPermanentQuotaError(message);
   const status =
-    [1002, 1039, 1045, 2045, 2046, 2062].includes(code) || /rate.limit|quota/i.test(type)
-      ? 429
-      : code === 1004 || /auth|invalid.api.key/i.test(type)
-        ? 401
-        : code === 1008
-          ? 402
-          : code === 2013 || /invalid.request|bad.request/i.test(type)
-            ? 400
-            : Number(p.status) >= 400 && Number(p.status) <= 599
-              ? Number(p.status)
-              : 502;
-  return { status, body: message };
+    code === 1004 || /auth|invalid.api.key/i.test(type)
+      ? 401
+      : code === 1008
+        ? 402
+        : code === 2013 || /invalid.request|bad.request/i.test(type)
+          ? 400
+          : httpStatus !== undefined && !TRANSIENT_RETRYABLE_STATUS.has(httpStatus)
+            ? httpStatus
+            : [1002, 1039, 1045, 2045, 2046, 2062].includes(code) || /rate.limit|quota/i.test(type)
+              ? 429
+              : (httpStatus ?? 502);
+  const explicitTransient =
+    (status === 429 && !permanentQuota) ||
+    (httpStatus !== undefined && httpStatus === status && TRANSIENT_RETRYABLE_STATUS.has(status));
+  /* The typed insufficient_quota must surface as quota_exhausted even when
+     the human message is vague — LlmProviderError re-derives the reason
+     from this body, so keep a safe internal marker on it. */
+  const body = permanentQuota ? 'insufficient_quota' : message;
+  return {
+    status,
+    body,
+    terminal: producedOutput || permanentQuota || (status !== 400 && !explicitTransient),
+  };
 }
 
 export function isPermanentQuotaError(body: string): boolean {
+  // Explicit balance codes outrank a generic rate_limit_error wrapper.
+  if (/\binsufficient_(?:quota|balance)\b/i.test(body)) return true;
   // "quota_exceeded_error: rpm exhausted" is a temporary rate limit, not a
   // spent balance. Classify the actual provider message, not just its type.
   return (
-    /insufficient_quota|insufficient[_ ]balance|credit balance|payment required|billing|monthly.{0,25}(?:quota|limit)|daily.{0,25}(?:quota|limit)|(?:quota|credits?) (?:exhausted|exceeded)/i.test(
+    /insufficient[_ ]balance|credit balance|payment required|billing|monthly.{0,25}(?:quota|limit)|daily.{0,25}(?:quota|limit)|(?:quota|credits?) (?:exhausted|exceeded)/i.test(
       body,
     ) && !/rpm|tpm|per.minute|rate.limit/i.test(body)
   );

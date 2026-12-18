@@ -145,6 +145,22 @@ paths:
                     properties:
                       avgResponseMs: { type: [number, 'null'] }
                       successRate: { type: [number, 'null'] }
+                  llm:
+                    type: object
+                    description: Cumulative per-process model calls and upstream POST attempts, not chat turns.
+                    properties:
+                      calls:
+                        type: object
+                        description: Counts by mode|outcome|path.
+                        additionalProperties: { type: integer, minimum: 0 }
+                      attempts:
+                        type: object
+                        description: Counts by mode|kind.
+                        additionalProperties: { type: integer, minimum: 0 }
+                  visualizations:
+                    type: object
+                    description: Visualization validations by tool|outcome|stage|template.
+                    additionalProperties: { type: integer, minimum: 0 }
         '401':
           description: Missing or malformed Bearer credential
         '403':

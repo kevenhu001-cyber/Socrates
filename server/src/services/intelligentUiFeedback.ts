@@ -97,10 +97,11 @@ function userMessageFor(failure: IntelligentUiFailure): string {
       if (first?.stage === 'semantic') {
         if (first.template === 'function') {
           const issueMsg = (first.issues?.[0] as unknown as { message?: string })?.message || '';
-          if (issueMsg.includes('domain'))
-            return '「function」函数定义域区间不合法（需为递增区间 [min, max]），已请模型修正。';
+          if (issueMsg.includes('bound slider')) return '函数引用的滑块缺少初始值，已请模型补充。';
           if (issueMsg.includes('no finite values'))
             return '「function」函数在选定定义域内无有效数值，已请模型调整定义域或表达式。';
+          if (issueMsg.includes('domain'))
+            return '「function」函数定义域区间不合法（需为递增区间 [min, max]），已请模型修正。';
           return '「function」函数表达式格式不符合规范（需为纯数学表达式并以 x 为自变量），已附上正确示例请模型修正。';
         }
         if (first.template === 'histogram') {
@@ -208,6 +209,7 @@ export function intelligentUiFeedback(
       'Required per view: plot needs x, y and 1–6 curves; field needs x, y and expression; trajectory needs x, y, horizontal, vertical and program.dynamics; scene needs x, y and 1-32 objects (body: center/radius; block: center/width/height; rod/spring/vector: from/to); metrics needs 1–6 values. At most one controls, two field views and twelve curves total. Fix every field named in the error in one corrected call; do not switch node type or drop the program.',
       'A minimal valid node: {"id":"demo","type":"demonstration","title":"Demo","program":{"version":1,"parameters":[{"id":"a","label":"A","value":1,"min":0,"max":2,"step":0.1}],"definitions":{"f":"a*x"},"views":[{"kind":"controls"},{"kind":"plot","x":[0,1],"y":[0,2],"curves":[{"expression":"f","label":"a·x"}]}]}}',
       'A valid trajectory node: {"id":"phase","type":"demonstration","title":"Phase portrait","program":{"version":1,"parameters":[{"id":"k","label":"Damping","value":0.2,"min":0,"max":1}],"dynamics":{"initial":{"q":1,"p":0},"derivatives":{"q":"p","p":"-k*p-q"},"duration":10,"step":0.01},"views":[{"kind":"trajectory","x":[-1.5,1.5],"y":[-1.5,1.5],"horizontal":"q","vertical":"p"}]}}',
+      'The program is executed before delivery: divergence, nonfinite initial states, singular mass matrices and oscillations sampled too coarsely are rejected with the failing part named. Oscillating or decaying systems need negative restoring/damping signs (p\'=-k*q, not +k*q); size step so one oscillation period spans at least 20 steps; for fast decay or stiff dynamics use method:"rk45" or "sdirk2" with rtol/atol instead of a tiny fixed step.',
     );
   }
   if (failure.stage === 'learning') {

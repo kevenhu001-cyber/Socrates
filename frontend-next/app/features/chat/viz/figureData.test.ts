@@ -52,4 +52,26 @@ describe('figureData', () => {
       rows: [['Start', '1', 'First event']],
     });
   });
+
+  it('shows real measured rows on both sides of a function gap', () => {
+    const data = figureData(
+      spec('function', {
+        functions: [{ expression: '1/x', domain: [-1, 1] }],
+      }),
+      labels,
+    );
+    expect(data?.rows).toHaveLength(160);
+    const numeric = data!.rows
+      .filter((row) => row[1] !== '' && row[2] !== '')
+      .map((row) => ({ x: Number(row[1]), y: Number(row[2]) }))
+      .filter((row) => Number.isFinite(row.x) && Number.isFinite(row.y));
+    const xLeft = Math.max(...numeric.filter((r) => r.x < 0).map((r) => r.x));
+    const xRight = Math.min(...numeric.filter((r) => r.x > 0).map((r) => r.x));
+    /* The pole is at x=0: both neighbouring samples are real measurements
+       with large opposite-sign magnitudes, not renderer artefacts. */
+    expect(xLeft).toBeLessThan(0);
+    expect(xRight).toBeGreaterThan(0);
+    expect(numeric.find((r) => r.x === xLeft)!.y).toBeLessThan(-100);
+    expect(numeric.find((r) => r.x === xRight)!.y).toBeGreaterThan(100);
+  });
 });

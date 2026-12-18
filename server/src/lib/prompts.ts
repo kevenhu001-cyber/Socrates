@@ -190,6 +190,10 @@ export function getVisualizationPrompt() {
   return loadPrompt(VISUALIZATION_PROMPT_PATH);
 }
 
+export function getFunctionSliderPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/function-slider.md'));
+}
+
 /* Lazy prompt contracts served through get_ui_contract({kind:"prompt"}).
  * One `## <name>` section per contract in prompts/contracts.md; the index
  * is derived from the headings so new sections need no schema change. */
@@ -262,7 +266,9 @@ export async function getLearningModePrompt(mode: LearningModeId): Promise<strin
   const { shared, modes } = parseLearningModeSections(raw);
   const own = modes[mode];
   if (!own) {
-    console.warn(`[prompts] learning-modes.md has no "## mode: ${mode}" section; turn runs without mode behavior`);
+    console.warn(
+      `[prompts] learning-modes.md has no "## mode: ${mode}" section; turn runs without mode behavior`,
+    );
     return null;
   }
   return [own, shared].filter(Boolean).join('\n\n');

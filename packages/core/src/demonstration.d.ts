@@ -390,6 +390,12 @@ export function validateDemonstration(
   input: unknown,
 ): { ok: true } | { ok: false; error: string; path?: string; issues?: DemonstrationIssue[] };
 export function normalizeDemonstrationProgram(input: unknown): unknown;
+/** Runtime smoke validation: compiles and integrates with default parameters,
+    catching failures static validation cannot see (nonfinite initial states,
+    singular mass matrices, divergent or undersampled dynamics). */
+export function probeDemonstrationRuntime(
+  program: unknown,
+): { ok: true } | { ok: false; path: string; message: string };
 export function normalizeDemonstrationExpression<T>(source: T): T;
 export function normalizeDemonstrationIdentifier<T>(value: T): T;
 export function isDemonstrationBudgetError(error: unknown): boolean;

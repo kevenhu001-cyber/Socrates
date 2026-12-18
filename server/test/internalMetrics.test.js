@@ -58,13 +58,18 @@ test('valid bearer credential returns process/request/SSE metrics identically vi
   assert.deepEqual(Object.keys(body).sort(), [
     'activeSseConnections',
     'connectorSearches',
+    'llm',
     'process',
     'requests',
     'tools',
     'uptimeSeconds',
+    'visualizations',
   ]);
   assert.equal(typeof body.tools, 'object');
   assert.equal(typeof body.connectorSearches, 'object');
+  assert.deepEqual(body.llm, { calls: {}, attempts: {} });
+  assert.deepEqual(aliasBody.llm, body.llm);
+  assert.deepEqual(aliasBody.visualizations, body.visualizations);
   assert.equal(typeof body.process.pid, 'number');
   assert.equal(typeof body.process.memory.heapUsedBytes, 'number');
   assert.equal(

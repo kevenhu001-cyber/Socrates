@@ -11,3 +11,20 @@ export function reasoningText(delta: unknown): string {
   if (typeof raw === 'string') return raw;
   return isRecord(raw) && typeof raw.text === 'string' ? raw.text : '';
 }
+
+/** Some Chat Completions gateways return an array of typed output blocks.
+ * Accept only the documented visible text part, never a thinking block,
+ * refusal, attachment, or opaque metadata. */
+export function visibleTypedText(content: unknown): string {
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) =>
+      isRecord(part) &&
+      part.type === 'text' &&
+      part.thought !== true &&
+      typeof part.text === 'string'
+        ? part.text
+        : '',
+    )
+    .join('');
+}

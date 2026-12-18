@@ -11,6 +11,7 @@ import {
   normalizeIntelligentUiArgs as coreNormalizeArgs,
   normalizeIntelligentUiPatchArgs as coreNormalizePatchArgs,
 } from '@socrates/core/intelligentUiNormalize';
+export { initialStateForNodes } from '@socrates/core/intelligentUiNormalize';
 import { normalizeDemonstrationProgram as normalizeCoreDemonstrationProgram } from '@socrates/core/demonstration';
 
 export { asArray, numberLike };

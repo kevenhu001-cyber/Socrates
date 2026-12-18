@@ -38,7 +38,13 @@ export function figureData(
     const rows = payload.functions.flatMap((entry) => {
       try {
         const sampled = sampleFunction(entry.expression, entry.domain, 160);
-        return sampled.points.map(([x, y]) => [entry.label || entry.expression, cell(x), cell(y)]);
+        /* The table shows the honest uniform measurements, never the
+           renderer's adaptive gap/break artifacts. */
+        return sampled.measurements.map(([x, y]) => [
+          entry.label || entry.expression,
+          cell(x),
+          cell(y),
+        ]);
       } catch {
         return [];
       }
@@ -47,20 +53,18 @@ export function figureData(
       ? { headings: [fallback.series, payload.xLabel || 'x', payload.yLabel || 'y'], rows }
       : null;
   }
-  if (
-    template === 'heatmap' &&
-    Array.isArray(payload.values) &&
-    payload.values.length
-  ) {
+  if (template === 'heatmap' && Array.isArray(payload.values) && payload.values.length) {
     const values = payload.values.filter((row) => Array.isArray(row));
     if (!values.length) return null;
     const width = values[0]?.length ?? 0;
     return {
       headings: [
         payload.yLabel || fallback.category,
-        ...Array.from({ length: width }, (_, index) =>
-          cell(Array.isArray(payload.xCategories) ? payload.xCategories[index] : undefined) ||
-          String(index + 1),
+        ...Array.from(
+          { length: width },
+          (_, index) =>
+            cell(Array.isArray(payload.xCategories) ? payload.xCategories[index] : undefined) ||
+            String(index + 1),
         ),
       ],
       rows: values.map((row, index) => [
@@ -77,9 +81,7 @@ export function figureData(
     Array.isArray(payload.series) &&
     payload.series.length
   ) {
-    const radarSeries = payload.series.filter(
-      (entry) => entry && Array.isArray(entry.data),
-    );
+    const radarSeries = payload.series.filter((entry) => entry && Array.isArray(entry.data));
     if (!radarSeries.length) return null;
     return {
       headings: [

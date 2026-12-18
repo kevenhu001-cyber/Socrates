@@ -84,7 +84,12 @@ function PlotView({
           {view.label}
         </Text>
       )}
-      <ChartStage spec={spec} height={compact ? 150 : expanded && wide ? 340 : 220} />
+      <ChartStage
+        spec={spec}
+        height={compact ? 150 : expanded && wide ? 340 : 220}
+        keyboard={!compact}
+        selectionReadout={!compact}
+      />
       {view.partial && (
         <Text size="xs" c="dimmed">
           {t({ en: 'Some chart elements could not be drawn.', zh: '部分图表元素无法绘制。' })}

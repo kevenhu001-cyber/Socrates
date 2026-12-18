@@ -84,6 +84,8 @@ sudo nginx -t && sudo nginx -s reload
 
 已有可确认接口为 `GET /api/health`：`server/src/app.ts` 执行 DB `SELECT 1`，返回 `ok`、DB 状态、进程 uptime 与 pubsub 状态，失败为 HTTP 503；本机 `scripts/restart-server.sh` 使用 `http://127.0.0.1:3037/api/health`。发布脚本另做公网探测。日志可从 `sudo journalctl -u socrates-api.service --since '30 min ago' --no-pager` 与 `sudo systemctl status socrates-api.service --no-pager` 查看。`server/src/services/util/statusMonitor.ts` 每 30 秒探测组件、将状态变化存入 Postgres，并尝试向已确认的 status 邮件订阅者发送故障/恢复通知；这是代码能力，不证明 SMTP、订阅者、投递成功或有人接收已核验。应用另有 opt-in OpenTelemetry，只有设置 `OTEL_EXPORTER_OTLP_ENDPOINT` 才启用，仓库不能证明 collector/backend 已配置。内部指标 `GET /api/_internal/metrics`（同样支持 `/api/v2/_internal/metrics`）已实现，默认返回 404；只有显式配置至少 32 字节的高熵 `INTERNAL_METRICS_TOKEN` 后启用，抓取须发送专用 `Authorization: Bearer ...`。返回进程 uptime/内存、滚动请求指标和活跃 SSE 数，不是 Prometheus exposition 格式；抓取自身不计入业务请求采样。该能力仅在本地测试，生产部署、token/collector 与告警配置仍未核验；不要把凭据放到客户端或公共站点。`/api/health` 不是完整用户体验监控。
 
+内部指标中的 `llm.calls` 按 `stream|buffered` 两种模式、结果、路径三段计数（例如 `stream|output|compatibility`），一次模型调用只计一次，不等于一次用户对话。路径为 `initial`、`retry`、`compatibility` 或 `mixed`；`output` 指有正文或具名工具调用，不代表工具执行成功。`empty`、`filtered`、`cancelled` 单列，其余结果为错误分类。`llm.attempts` 按模式和实际发起的请求类型（`initial`、`retry`、`compatibility`）计数。`visualizations` 按工具、校验结果、阶段和模板计数。以上均为进程启动以来的累计值，缺失键表示零；观察时间窗口应取同一进程两次采样的差值，重启后重建基线。统计不包含模型名、地址、用户标识或请求正文。
+
 建议先实现并演练下列监控，再对外承诺目标：
 
 | 指标/目标（建议、未验证） | 建议初始目标/检查 |
