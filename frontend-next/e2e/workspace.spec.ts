@@ -4206,6 +4206,8 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(
     page.locator('[data-openui]').getByText('Embedded OpenUI node', { exact: true }),
   ).toBeVisible();
+  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('openui-recovery-desktop.png') });
   const curve = block.getByRole('region', { name: 'OpenUI sine curve' });
   await expect(curve.locator('[role="img"] svg')).toBeVisible();
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
@@ -4327,6 +4329,7 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   expect(liveOpenUiContext?.content).toContain('Interactive OpenUI result');
   expect(liveOpenUiContext?.content).toContain('$scale: 2');
   expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
+  expect(liveOpenUiContext?.content).toContain('rendering failed: Unknown function');
   const sentBeforeAction = wasSent();
   await chartStage.press('Shift+F10');
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
@@ -4353,6 +4356,18 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await badSource.locator('summary').click();
   await expect(badSource).toHaveAttribute('open', '');
   await expect(badSource.locator('pre')).toContainText('@NoSuchFunction(12)');
+  await page.getByText('This OpenUI result could not be rendered.').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('openui-recovery-mobile.png') });
+
+  const repairButton = page.getByRole('button', { name: 'Fix with AI', exact: true });
+  await expect(repairButton).toBeVisible();
+  await repairButton.click();
+  const repairDraft = await followUp.inputValue();
+  expect(repairDraft).toContain('Explain the chart.');
+  expect(repairDraft).toContain('Repair the interactive OpenUI result');
+  expect(repairDraft).toContain('Failed OpenUI source:');
+  expect(repairDraft).toContain('@NoSuchFunction(12)');
+  await followUp.fill('');
 
   const userBlock = page.locator('[data-author="user"]');
   await expect(userBlock.locator('pre')).toHaveCount(1);
