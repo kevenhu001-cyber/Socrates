@@ -530,6 +530,7 @@ class RendererFigureTest {
         }
         val one = JSONObject().put("name", "one").put("data", values(10, null, 30))
         val two = JSONObject().put("name", "two").put("data", values(20, 40, 50))
+        val three = JSONObject().put("name", "three").put("data", values(60, 70, 80))
         val spec = JSONObject()
             .put("version", 1)
             .put("template", "line")
@@ -539,7 +540,7 @@ class RendererFigureTest {
                 .put("categories", values(1, 2, 3))
                 .put("xLabel", "days")
                 .put("yLabel", "revenue")
-                .put("series", org.json.JSONArray().put(one).put(two)))
+                .put("series", org.json.JSONArray().put(one).put(two).put(three)))
         compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "line") } }
         compose.waitForIdle()
         val webView = findWebView(compose.activity.window.decorView)!!
@@ -566,7 +567,7 @@ class RendererFigureTest {
               var stage=document.querySelector('.visualization-stage');
               var chart=window.echarts.getInstanceByDom(stage);
               chart.dispatchAction({type:'legendToggleSelect',name:'one'});
-              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
               return document.querySelector('.chart-selection-live').textContent;
             })();
         """.trimIndent()).orEmpty()

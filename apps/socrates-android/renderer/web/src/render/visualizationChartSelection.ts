@@ -85,7 +85,6 @@ export function nextNavSelection(
   if (firstNonEmpty < 0) return null;
   let si =
     prior && prior.series >= 0 && prior.series < series.length ? prior.series : firstNonEmpty;
-  if (!valids[si].length) si = firstNonEmpty;
   const priorOrdinal = prior ? (valids[prior.series]?.indexOf(prior.point) ?? -1) : -1;
   if (prior && (key === 'ArrowUp' || key === 'ArrowDown')) {
     const step = key === 'ArrowDown' ? 1 : -1;
@@ -94,6 +93,7 @@ export function nextNavSelection(
       candidate += step;
     if (candidate >= 0 && candidate < series.length) si = candidate;
   }
+  if (!valids[si].length) si = firstNonEmpty;
   const list = valids[si];
   let ordinal = prior && prior.series === si ? list.indexOf(prior.point) : -1;
   if (ordinal < 0) {
