@@ -251,6 +251,11 @@ class IntelligentUiTest {
         setIntelligentUiBoundValue(state, "step", 2.0)
         assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
         assertTrue(!state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 0.0)
+        resetIntelligentUiState(state, patchedDefaults)
+        assertEquals(2.0, (state["step"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
     }
 
     @Test

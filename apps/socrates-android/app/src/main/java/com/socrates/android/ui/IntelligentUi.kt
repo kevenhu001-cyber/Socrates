@@ -201,7 +201,9 @@ internal class IntelligentUiRuntimeState(
 
     fun resetTouched() {
         touchedKeys.clear()
-        selfReferenceDefaults.clear()
+        selfReferenceDefaults.forEach { (key, value) ->
+            if (selfReferentialNode(key) != null) this[key] = value
+        }
         syncImplicitDefaults()
     }
 }
