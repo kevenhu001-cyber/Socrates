@@ -112,16 +112,12 @@ retains its compact navigation. Preserve the route and return keyboard focus to 
 when coming back from a settings detail page.
 
 The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
-keyboard and leave the message body as the main reading surface: tools and reasoning expand inline.
-Message-level outline is a block-level navigation row, separate from the inline tool activity.
-Tool activity is a borderless muted disclosure row whose result sits flush in the column — code in
-one soft sheet and output as plain mono text, while answer-level source links gather in the unified
-Sources popover. Adjacent reasoning and web-evidence steps fold into one compact
-`Work details` audit after completion; artifact-producing tools remain at their prose
-boundary. Answer-level evidence is a compact count-labelled `Sources` popover in the
-settled action row, bounded to a short internally scrolling list without a filter field.
-While a lookup is still live, its row counts unique sites when collapsed and lists
-distinct page URLs when expanded.
+keyboard and leave the message body as the main reading surface. One live status line
+tracks the current action and clears when it finishes. The outline stays above the answer.
+Figures and other results retain their original paragraph positions. Successful search and
+page-read links share the bounded Sources popover in the settled action row. Static SVGs
+fit the reading column without expand or zoom controls. The drawing frame measures
+labels at their displayed size and typesets mathematical labels with KaTeX.
 Standalone charts, simulations, illustrations and fenced HTML/SVG/plot documents share one quiet
 frame (`--sc-panel`, no visible hairline, `--sc-radius-figure`, `--sc-figure-gutter`), with a
 muted medium title and its caption on the dimmed rung below a hairline. Mermaid and other flow
@@ -147,7 +143,7 @@ subset (`scripts/build-frontend-cjk-subset.py`) as the self-hosted fallback for 
 | Sharing | Conversation links, shared chat and exam readers, and published artifact links (`/a/:token`) with HTML/SVG/Mermaid/Markdown rendering and a source fallback; the Library artifact menu publishes or revokes a read-only link | Artifact links are unlisted only; there is no public artifact directory or private-link reader. |
 | Learning | Exam generation/saved answers, shared grading, tutor learning-mode selection, conversational evidence-based diagnosis, AI-maintained concept definitions and relationships, interactive knowledge-network map with node-level practice, quiz/flashcard/practice/example/proof/derivation cards, automatic persistence of incorrect tutor quiz answers, selectable exercise center with redo/favorites/deletion, cross-session review/resolution, knowledge-boundary confidence and notes | Local progress snapshots exist; cross-device snapshot history and the classroom workflow remain gaps. |
 | Workspaces and files | Projects, scheduled tasks with direct form creation, plugin connectors, library uploads, image/video/audio/text previews and a lazy PDF.js viewer with page and zoom controls, local DOCX/PPTX/XLSX rendering engines (legacy `.doc`/`.ppt`/`.xls` still fall back to server-extracted text) | Custom plugin flows and directory-history parity need review. |
-| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; code runs keep their code sheet, console output and stored execution files preview/download through the shared library viewer (generated markup renders static and script-free) | Approval UI is not ported. |
+| Tool output | Dedicated visualization and interactive-surface renderers, learning cards, citations/source chips, code and generic tool activity; committed surfaces restore from saved turns; execution files support preview and download through the shared library viewer (generated markup renders static and script-free) | Approval UI is not ported. |
 | Settings | Account, models, personalization, memory, notifications, data and permissions | Restore settings-search shortcuts to preset providers and review permissions with a live test account. |
 
 ### Visualization parity
@@ -195,7 +191,7 @@ implementation. Code-execution markup previews are static.
 
 ### Tool rows, sources and approval
 
-Tool rows use the turn's text offsets. They land between Markdown blocks, never inside a
+Tool results use the turn's text offsets. They land between Markdown blocks, never inside a
 code fence, table or equation. Older tools without offsets remain before the answer. Source chips
 belong to paragraphs with server-verified quote ranges; a model's numeric markers never invent a
 link. The public reader receives those associations only for URLs already present in its shared

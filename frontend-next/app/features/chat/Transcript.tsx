@@ -5,7 +5,6 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
-  type DataMessagePartProps,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -32,7 +31,6 @@ import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
-  AlertIcon,
   ArrowDownIcon,
   ArrowUpRightIcon,
   BranchIcon,
@@ -61,16 +59,8 @@ import {
   ResearchIcon,
   type UiIcon,
 } from '../../ui/icons';
-import {
-  clipText,
-  formatDurationMs,
-  sourceCardsOf,
-  sumDurations,
-  toolTargetOf,
-  type SourceCardView,
-} from '@socrates/core/toolCardModel';
+import { sourceCardsOf, type SourceCardView } from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
-import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
@@ -83,38 +73,14 @@ import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
-import {
-  isSearchTool,
-  messageId,
-  stepKey,
-  toolId,
-  type StoredMessage,
-  type TurnObservationPart,
-} from './messages';
-import { activityRuns, webActivityKind, webRun } from './activityRuns';
-import {
-  quietActivityDetailItems,
-  quietThoughtKey,
-  quietToolKey,
-  type QuietActivityCluster,
-} from './quietActivity';
+import { isSearchTool, messageId, stepKey, toolId, type StoredMessage } from './messages';
+import { activityRuns, webActivityKind } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
-import type { ExecutionResult } from './executionResult';
 import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
-import {
-  Trace,
-  TraceCollapsible,
-  TraceCollapsibleContent,
-  TraceCollapsibleTrigger,
-  TraceDescription,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-  type TraceLineStatus,
-} from '../../ui/ai/Trace';
+import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../../ui/ai/Trace';
 import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
 import {
@@ -157,8 +123,6 @@ function TurnActionButton({
 const Markdown = lazy(() => import('./Markdown'));
 const ScaffoldText = lazy(() => import('./ScaffoldText'));
 const WritingCard = lazy(() => import('./WritingCard'));
-const RichBlock = lazy(() => import('./RichBlock'));
-const CodeBlock = lazy(() => import('../../ui/ai/CodeBlock'));
 const Surface = lazy(() => import('./surface/Surface'));
 const Visualization = lazy(() => import('./viz/Visualization'));
 const VizCard = lazy(() => import('./VizCard'));
@@ -196,253 +160,6 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
 }
 
 type ActivityState = 'running' | 'done' | 'error' | 'stopped' | 'unreturned';
-
-const InlineActivityContext = createContext<{
-  runs: ReturnType<typeof activityRuns>;
-  promotedSourceKeys?: ReadonlySet<string>;
-  waitingFor?: string;
-  inspections?: ReadonlyMap<string, boolean>;
-}>({ runs: new Map() });
-
-/* Quiet work (reasoning plus web evidence lookup) is one living process while
-   it runs and one compact audit trail once the answer arrives. Artifact tools
-   never enter this index: their output must remain at its own prose boundary. */
-const QuietActivityContext = createContext<Map<string, QuietActivityCluster> | null>(null);
-const ActivityInspectionContext = createContext<
-  ((key: string, open: boolean | undefined, hasFocus?: boolean) => void) | null
->(null);
-
-/* Connector results and model-written tool summaries often carry Markdown
-   (headings, bullets, links or math) inside one plain string. Console output
-   stays preformatted; only clear prose markup takes the rich path. */
-const TOOL_MARKDOWN_HINT =
-  /(?:^|\n)\s{0,3}(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s)|\[[^\]\n]+\]\([^)\n]+\)|\|[^\n]+\||(?:\*\*|__|~~|\x60)/;
-function markdownToolResult(text: string) {
-  return MATH_HINT.test(text) || TOOL_MARKDOWN_HINT.test(text);
-}
-
-function InlineToolText({ text, links = false }: Readonly<{ text: string; links?: boolean }>) {
-  if (!markdownToolResult(text)) return <>{text}</>;
-  return (
-    <Suspense fallback={text}>
-      <RichBlock inline links={links} text={text} />
-    </Suspense>
-  );
-}
-
-/** Trace reports the work a line stands for; a finished or stopped row says so in its title. */
-function lineStatus(state: ActivityState): TraceLineStatus | undefined {
-  if (state === 'running') return 'running';
-  if (state === 'error') return 'error';
-  return state === 'unreturned' ? 'pending' : undefined;
-}
-
-/** The same Trace line for a status, a summary and a tool. Only real details
- * add a trigger, so unfinished work doesn't expose an empty disclosure. */
-function ActivityRow({
-  id,
-  state = 'done',
-  icon,
-  title,
-  target,
-  status,
-  detail,
-  quiet = false,
-  thought = false,
-  below,
-  inspectionKey,
-}: Readonly<{
-  id?: string;
-  state?: ActivityState;
-  icon?: ReactNode;
-  title: ReactNode;
-  target?: string;
-  status?: string;
-  detail?: ReactNode;
-  quiet?: boolean;
-  thought?: boolean;
-  below?: ReactNode;
-  inspectionKey?: string;
-}>) {
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const inspection = useContext(ActivityInspectionContext);
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    if (!inspectionKey) return;
-    const row = trigger.current?.closest('[data-activity-id]');
-    inspection?.(inspectionKey, next, row?.contains(document.activeElement) ?? false);
-  };
-  const line = (
-    <>
-      {icon ? <TraceIcon>{icon}</TraceIcon> : null}
-      <TraceTitle className={activityStyles.title}>
-        <span className={activityStyles.label}>{title}</span>
-        {target && (
-          <TraceDescription className={activityStyles.target} title={target}>
-            {target}
-          </TraceDescription>
-        )}
-      </TraceTitle>
-      {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
-    </>
-  );
-  const trace = (
-    <Trace
-      className={activityStyles.entry}
-      data-status={state}
-      data-activity-id={id}
-      data-quiet-cluster={quiet || undefined}
-      data-thought={thought || undefined}
-    >
-      {detail ? (
-        <TraceCollapsible
-          open={open}
-          onOpenChange={changeOpen}
-          onBlur={(event) => {
-            if (inspectionKey && !event.currentTarget.contains(event.relatedTarget))
-              inspection?.(inspectionKey, undefined);
-          }}
-          onKeyDown={(event) => {
-            if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
-            event.stopPropagation();
-            changeOpen(false);
-            trigger.current?.focus({ preventScroll: true });
-            trigger.current?.scrollIntoView({ block: 'nearest' });
-          }}
-        >
-          <TraceCollapsibleTrigger ref={trigger}>
-            <TraceLine status={lineStatus(state)}>{line}</TraceLine>
-          </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className={activityStyles.details}>
-            <div className={activityStyles.detailFlow}>{detail}</div>
-          </TraceCollapsibleContent>
-        </TraceCollapsible>
-      ) : (
-        <TraceLine status={lineStatus(state)}>{line}</TraceLine>
-      )}
-    </Trace>
-  );
-  return below ? (
-    <>
-      {trace}
-      {below}
-    </>
-  ) : (
-    trace
-  );
-}
-
-function reasoningState(data: TurnObservationPart['data']): ActivityState {
-  return data.phase === 'failed'
-    ? 'error'
-    : data.phase === 'stopped' || data.phase === 'running'
-      ? data.phase
-      : 'done';
-}
-
-type ReasoningActivityProps = Pick<
-  DataMessagePartProps<TurnObservationPart['data']>,
-  'id' | 'data'
->;
-
-function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
-  const t = useLanguage();
-  const { durationMs, summary, kind } = data;
-  const state = reasoningState(data);
-  const summaryText = summary?.trim();
-  /* Summarized thought steps read as quiet text lines in the answer flow,
-     without an icon or disclosure chrome. */
-  if (kind !== 'synthesis' && summaryText) {
-    return (
-      <ActivityRow
-        id={id}
-        state={state}
-        thought
-        title={<InlineToolText links text={summaryText} />}
-        status={state === 'error' || state === 'stopped' ? toolCaption(state, t) : undefined}
-      />
-    );
-  }
-  let label: string;
-  if (kind === 'synthesis') {
-    label =
-      state === 'running'
-        ? t({ en: 'Preparing the response', zh: '正在整理回复' })
-        : t({ en: 'Preparing the response', zh: '整理回复' });
-  } else {
-    label =
-      state === 'running'
-        ? t({ en: 'Thinking', zh: '正在思考' })
-        : t({ en: 'Thoughts', zh: '思考' });
-    const duration = elapsedLabel(durationMs, t);
-    if (state === 'done' && duration)
-      label = t({ en: `Thought for ${duration}`, zh: `思考了 ${duration}` });
-  }
-  return (
-    <ActivityRow
-      id={id}
-      inspectionKey={typeof id === 'string' ? quietThoughtKey(id) : undefined}
-      state={state}
-      title={label}
-      icon={
-        <BulbIcon
-          size={16}
-          className={state === 'running' ? styles.toolGlyphRunning : undefined}
-          aria-hidden
-        />
-      }
-      status={state === 'running' || state === 'done' ? undefined : toolCaption(state, t)}
-      detail={
-        summary && (
-          <div className={styles.reasoningBody}>
-            <Suspense fallback={null}>
-              <RichBlock text={summary} />
-            </Suspense>
-          </div>
-        )
-      }
-    />
-  );
-}
-
-function Reasoning(props: Readonly<ReasoningActivityProps>) {
-  const clusters = useContext(QuietActivityContext);
-  const key = typeof props.id === 'string' ? quietThoughtKey(props.id) : '';
-  const cluster = key ? clusters?.get(key) : undefined;
-  if (cluster) return <QuietActivityClusterEntry cluster={cluster} ownerKey={key} />;
-  return <ReasoningRow {...props} />;
-}
-
-const toolNames = {
-  github_list_repos: { en: 'Search GitHub repositories', zh: '搜索 GitHub 仓库' },
-  notion_search_pages: { en: 'Search Notion pages', zh: '搜索 Notion 页面' },
-  zotero_search: { en: 'Search Zotero library', zh: '检索 Zotero 文献库' },
-  search_connectors: { en: 'Find available tools', zh: '查找可用工具' },
-  get_connector_spec: { en: 'Read tool instructions', zh: '读取工具说明' },
-  get_ui_contract: { en: 'Read component requirements', zh: '读取组件规范' },
-  read_tool_result: { en: 'Read previous result', zh: '读取先前结果' },
-  create_site: { en: 'Create website', zh: '创建网站' },
-  schedule_task: { en: 'Schedule task', zh: '设置定时任务' },
-  start_deep_research: { en: 'Deep research', zh: '深度调研' },
-  save_memory: { en: 'Save memory', zh: '保存记忆' },
-  image_search: { en: 'Search images', zh: '搜索图片' },
-  gitee_list_repos: { en: 'Search Gitee repositories', zh: '搜索 Gitee 仓库' },
-  web_search: { en: 'Web search', zh: '搜索网页' },
-  web_fetch: { en: 'Read page', zh: '阅读网页' },
-  read_attachment: { en: 'Read file', zh: '读取文件' },
-  code_interpreter: { en: 'Run code', zh: '运行代码' },
-  create_document: { en: 'Draft document', zh: '创建文档' },
-  arxiv_search: { en: 'Search arXiv', zh: '搜索 arXiv' },
-  render_intelligent_ui: { en: 'Create interactive view', zh: '创建交互视图' },
-  patch_intelligent_ui: { en: 'Update interactive view', zh: '更新交互视图' },
-  render_visualization: { en: 'Visualization', zh: '可视化' },
-  update_knowledge_map: { en: 'Updating knowledge network', zh: '更新知识网络' },
-} as const;
-
-function knownTool(name: string) {
-  return Object.hasOwn(toolNames, name) ? toolNames[name as keyof typeof toolNames] : undefined;
-}
 
 /** Older rows kept the argument snapshot as `{ __raw: "<json>" }` instead of
  *  a parsed object. The legacy client reads the same field, so a rejected
@@ -496,14 +213,6 @@ function uniquePages(sources: SourceCardView[]): LinkedSource[] {
     seen.add(page);
     return true;
   });
-}
-
-function unpromotedPages(
-  sources: readonly LinkedSource[],
-  promotedSourceKeys: ReadonlySet<string> | undefined,
-) {
-  if (!promotedSourceKeys) return [...sources];
-  return sources.filter((source) => !promotedSourceKeys.has(sourcePageKey(source.url)));
 }
 
 type SearchResultItem = { url?: unknown; title?: unknown };
@@ -682,23 +391,6 @@ function ResponseSources({
   );
 }
 
-function prettyArgs(args: unknown, argsText: string | undefined) {
-  /* A row that only kept the raw argument text shows that text, not the
-     escaped string wrapped around it. */
-  if (args && typeof args === 'object' && Object.keys(args).length === 1) {
-    const raw = (args as Record<string, unknown>).__raw;
-    if (typeof raw === 'string' && raw.trim()) return raw;
-  }
-  if (args && typeof args === 'object' && Object.keys(args).length > 0) {
-    try {
-      return JSON.stringify(args, null, 2);
-    } catch {
-      // empty-catch: intentional — a cyclic or otherwise unserialisable preview falls back to raw text.
-    }
-  }
-  return argsText && argsText !== '{}' ? argsText : '';
-}
-
 function ToolCardSkeleton({
   label,
   chart = false,
@@ -723,9 +415,8 @@ function ToolCardSkeleton({
   );
 }
 
-type ToolTrace = { phase?: string; startedAt?: number; endedAt?: number; durationMs?: number };
+type ToolTrace = { phase?: string };
 const ToolTraceContext = createContext(new Map<string, ToolTrace>());
-const toolActivityId = (toolCallId: string) => 'activity:tool:' + toolCallId;
 
 function toolTraceIndex(messages?: StoredMessage[]) {
   const steps = new Map<string, ToolTrace>();
@@ -735,31 +426,16 @@ function toolTraceIndex(messages?: StoredMessage[]) {
     for (const call of message.toolCalls ?? []) {
       const record = inputOf(call);
       if (!record) continue;
-      const phase =
-        record.status === 'cancelled' || record.status === 'stopped' ? 'stopped' : undefined;
-      const durationMs = typeof record.durationMs === 'number' ? record.durationMs : undefined;
-      if (phase || durationMs != null) steps.set(stepKey(id, toolId(call)), { phase, durationMs });
+      if (record.status === 'cancelled' || record.status === 'stopped')
+        steps.set(stepKey(id, toolId(call)), { phase: 'stopped' });
     }
     for (const entry of message.turnRuntime?.activities ?? []) {
       if (entry.kind !== 'tool' || !entry.toolCallId) continue;
-      const { startedAt, endedAt } = entry;
       const key = stepKey(id, entry.toolCallId);
-      const previous = steps.get(key);
-      const durationMs =
-        startedAt != null && endedAt != null && endedAt > startedAt
-          ? endedAt - startedAt
-          : previous?.durationMs;
-      steps.set(key, { phase: previous?.phase ?? entry.phase, startedAt, endedAt, durationMs });
+      if (!steps.has(key)) steps.set(key, { phase: entry.phase });
     }
   }
   return steps;
-}
-
-function Tool(props: ToolCallMessagePartProps) {
-  const kind = webActivityKind(props.toolName);
-  if (kind === 'search') return <SearchActivity toolCallId={props.toolCallId} />;
-  if (kind === 'read') return <ReadActivity toolCallId={props.toolCallId} />;
-  return <ToolRow {...props} />;
 }
 
 type Translate = ReturnType<typeof useLanguage>;
@@ -793,6 +469,18 @@ function toolVisualization({
 // The active verb already communicates progress. Avoid a second "Running"
 // label for these steps, especially alongside a file name on narrow screens.
 const RUNNING_TITLES = {
+  notion_search_pages: { en: 'Searching Notion', zh: '正在搜索 Notion' },
+  zotero_search: { en: 'Searching Zotero', zh: '正在检索 Zotero 文献' },
+  read_tool_result: { en: 'Reviewing the result', zh: '正在核对结果' },
+  schedule_task: { en: 'Scheduling a task', zh: '正在设置定时任务' },
+  save_memory: { en: 'Saving memory', zh: '正在保存记忆' },
+  web_search: { en: 'Searching the web', zh: '正在搜索网页' },
+  arxiv_search: { en: 'Searching arXiv', zh: '正在检索论文' },
+  get_ui_contract: { en: 'Preparing the layout', zh: '正在准备图文布局' },
+  search_connectors: { en: 'Finding connected apps', zh: '正在查找可用应用' },
+  get_connector_spec: { en: 'Preparing the app', zh: '正在准备应用' },
+  create_document: { en: 'Drafting a document', zh: '正在撰写文档' },
+  create_site: { en: 'Building a website', zh: '正在创建网站' },
   github_list_repos: { en: 'Searching GitHub', zh: '正在搜索 GitHub' },
   gitee_list_repos: { en: 'Searching Gitee', zh: '正在搜索 Gitee' },
   render_visualization: { en: 'Drawing the figure', zh: '正在绘制图形' },
@@ -805,56 +493,6 @@ const RUNNING_TITLES = {
   update_knowledge_map: { en: 'Updating knowledge network', zh: '正在更新知识网络' },
 } as const;
 
-const DONE_TITLES = {
-  github_list_repos: { en: 'Searched GitHub', zh: '已搜索 GitHub' },
-  gitee_list_repos: { en: 'Searched Gitee', zh: '已搜索 Gitee' },
-  render_visualization: { en: 'Drew the figure', zh: '已绘制图形' },
-  code_interpreter: { en: 'Ran code', zh: '已运行代码' },
-  read_attachment: { en: 'Read file', zh: '已读取文件' },
-  save_memory: { en: 'Memory saved', zh: '已保存记忆' },
-  schedule_task: { en: 'Task scheduled', zh: '已设置定时任务' },
-  create_document: { en: 'Document drafted', zh: '已起草文档' },
-  image_search: { en: 'Image search', zh: '已搜索图片' },
-  render_intelligent_ui: { en: 'Created interactive view', zh: '已创建交互视图' },
-  patch_intelligent_ui: { en: 'Updated interactive view', zh: '已更新交互视图' },
-  get_ui_contract: { en: 'Component requirements loaded', zh: '已读取组件规范' },
-  web_fetch: { en: 'Read page', zh: '已阅读网页' },
-} as const;
-
-function toolTitle({
-  state,
-  descriptiveName,
-  toolName,
-  t,
-}: Readonly<{
-  state?: ActivityState;
-  descriptiveName: { en: string; zh: string } | undefined;
-  toolName: string;
-  t: Translate;
-}>) {
-  if (state === 'done' && Object.hasOwn(DONE_TITLES, toolName)) {
-    return t(DONE_TITLES[toolName as keyof typeof DONE_TITLES]);
-  }
-  if (toolName === 'update_knowledge_map') {
-    if (state === 'error')
-      return t({ en: 'Knowledge network update failed', zh: '知识网络更新失败' });
-    if (state === 'stopped')
-      return t({ en: 'Knowledge network update stopped', zh: '已停止更新知识网络' });
-    if (state === 'done') return t({ en: 'Knowledge network updated', zh: '知识网络已更新' });
-    return t({ en: 'Knowledge network update', zh: '更新知识网络' });
-  }
-  if (descriptiveName) return t(descriptiveName);
-  if (
-    !toolName ||
-    toolName === 'Tool' ||
-    toolName === 'unknown_tool' ||
-    Object.hasOwn(Object.prototype, toolName)
-  ) {
-    return t({ en: 'Tool request', zh: '工具请求' });
-  }
-  return toolLabel(toolName);
-}
-
 function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Glyph: UiIcon } {
   if (toolName === 'start_deep_research') return { Glyph: ResearchIcon };
   if (web) return { Glyph: GlobeIcon };
@@ -864,14 +502,6 @@ function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Gl
   if (/file|directory|attachment/.test(toolName)) return { Glyph: ProjectsIcon };
   if (/read|library/.test(toolName)) return { Glyph: LibraryIcon };
   return { Glyph: WrenchIcon };
-}
-
-function toolCaption(state: ActivityState, t: Translate) {
-  if (state === 'error') return t({ en: 'Failed', zh: '失败' });
-  if (state === 'stopped') return t({ en: 'Stopped', zh: '已停止' });
-  if (state === 'unreturned') return t({ en: 'No result', zh: '未返回结果' });
-  if (state === 'running') return t({ en: 'Running', zh: '执行中' });
-  return '';
 }
 
 function toolState(
@@ -888,482 +518,114 @@ function toolState(
   return 'unreturned';
 }
 
-function elapsedLabel(ms: number | undefined, t: Translate) {
-  if (!ms || ms < 1000) return '';
-  const time = formatDurationMs(ms);
-  return t({ en: time, zh: time.replace('m', ' 分').replace('s', ' 秒') });
-}
-
-/** `12.4k` for compact char counts in a tool summary. */
-function compactChars(n: number) {
-  return n >= 10_000
-    ? `${Math.round(n / 1000)}k`
-    : n >= 1000
-      ? `${(n / 1000).toFixed(1)}k`
-      : String(n);
-}
-
-/** schedule_task's result output is a JSON string {id,title,frequency,…}. */
-function scheduledTaskTarget(result: unknown) {
-  const output =
-    result && typeof result === 'object' ? (result as { output?: unknown }).output : null;
-  if (typeof output !== 'string' || !output) return '';
-  try {
-    const parsed = JSON.parse(output) as { title?: unknown; frequency?: unknown };
-    const title = typeof parsed?.title === 'string' ? clipText(parsed.title, 32) : '';
-    const frequency = typeof parsed?.frequency === 'string' ? parsed.frequency : '';
-    return [title, frequency].filter(Boolean).join(' · ');
-  } catch {
-    return '';
-  }
-}
-
-// Adjacent requests may run concurrently. Show their wall-clock span, not a
-// sum or the duration of the entire answer. No complete ranges, no estimate.
-function searchDuration(steps: (ToolTrace | undefined)[]) {
-  if (steps.length === 1) return steps[0]?.durationMs;
-  let start = Infinity;
-  let end = -Infinity;
-  for (const step of steps) {
-    if (step?.startedAt == null || step.endedAt == null || step.endedAt < step.startedAt) return;
-    start = Math.min(start, step.startedAt);
-    end = Math.max(end, step.endedAt);
-  }
-  return end - start;
-}
-
-/** Web errors are inputs to recovery, not conversation history. A user-requested stop is not an error. */
-function visibleWebState(state: ActivityState) {
-  return state === 'done' || state === 'running' || state === 'stopped';
-}
-
-function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
+// The transcript owns a single status line. Calls can overlap or finish out of
+// order, so prefer the newest still-running call, never the last saved receipt.
+function LiveActivity() {
   const t = useLanguage();
+  const { id, content, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
-  const { id, status } = useAuiState((state) => state.message);
-  const { runs, promotedSourceKeys, waitingFor, inspections } = useContext(InlineActivityContext);
-  const alreadyReading = inspections?.get(quietToolKey(toolCallId));
-  const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
-
-  const run = webRun(runs, toolCallId, 'search');
-  if (!run.length) return null;
-  if (cluster) {
-    return <QuietActivityClusterEntry cluster={cluster} ownerKey={quietToolKey(toolCallId)} />;
-  }
-  const searches = run
-    .map((part) => {
-      const timing = steps.get(stepKey(id, part.toolCallId));
-      const input = inputOf(part.args);
-      return {
-        id: part.toolCallId,
-        timing,
-        sources: searchSources(part.result),
-        query:
-          toolInputPreview(part.toolName, input) ||
-          toolTargetOf(part.toolName, input) ||
-          t(part.toolName === 'arxiv_search' ? toolNames.arxiv_search : toolNames.web_search),
-        state: toolState(part.result, part.isError, timing, status),
-      };
-    })
-    .filter(({ state }) => visibleWebState(state));
-  // A retry can arrive after the failed attempt. Keep the same trigger and
-  // focus until the next part arrives, without surfacing server diagnostics.
-  const waiting = !searches.length && run.at(-1)?.toolCallId === waitingFor;
-  if (!searches.length && !waiting) return null;
-
-  const pages = uniquePages(
-    searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
-  );
-  const siteMap = new Map<string, LinkedSource>();
-  for (const page of pages) if (!siteMap.has(page.host)) siteMap.set(page.host, page);
-  const sites = [...siteMap.values()];
-  const siteCount = sites.length;
-  const visiblePages = unpromotedPages(pages, alreadyReading ? undefined : promotedSourceKeys);
-  const pending = waiting || searches.some(({ state }) => state === 'running');
-  const stopped = !pending && searches.every(({ state }) => state === 'stopped');
-  const state = pending ? 'running' : stopped ? 'stopped' : 'done';
-  const searched = siteCount
-    ? t({
-        en: `Searched ${siteCount} ${siteCount === 1 ? 'website' : 'websites'}`,
-        zh: `已搜索 ${siteCount} 个网站`,
-      })
-    : t({ en: 'Web search', zh: '网页搜索' });
-  const searching = siteCount
-    ? t({
-        en: `Searching ${siteCount} ${siteCount === 1 ? 'website' : 'websites'}`,
-        zh: `正在搜索 ${siteCount} 个网站`,
-      })
-    : t({ en: 'Searching the web', zh: '正在搜索网页' });
-  const title = waiting
-    ? t({ en: 'Waiting for results', zh: '正在等待结果' })
-    : pending
-      ? searching
-      : stopped
-        ? t({ en: 'Search stopped', zh: '搜索已停止' })
-        : searched;
-  const chips =
-    pending && sites.length > 0 ? (
-      <div className={activityStyles.sourceChips}>
-        {sites.slice(0, 6).map((site) => (
-          <a
-            key={site.host}
-            href={site.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={activityStyles.sourceChip}
-            title={site.title}
-          >
-            <SiteMark source={site} />
-            <span>{site.host}</span>
-          </a>
-        ))}
-      </div>
-    ) : undefined;
-  return (
-    <ActivityRow
-      id={toolActivityId(toolCallId)}
-      inspectionKey={quietToolKey(toolCallId)}
-      state={state}
-      title={title}
-      below={chips}
-      icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} />}
-      detail={
-        !stopped && (
-          <div className={styles.searchStep}>
-            {waiting && (
-              <TraceLine>{t({ en: 'No pages returned yet.', zh: '暂未返回网页。' })}</TraceLine>
-            )}
-            {visiblePages.length > 0 && <SourceList sources={visiblePages} />}
-            {searches
-              .filter(
-                (search) =>
-                  search.state === 'running' ||
-                  (((!alreadyReading && promotedSourceKeys) || !pages.length) && search.state === 'done'),
-              )
-              .map((search) => (
-                <TraceLine key={search.id}>
-                  <TraceTitle>{search.query}</TraceTitle>
-                </TraceLine>
-              ))}
-          </div>
-        )
-      }
-    />
-  );
-}
-
-function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
-  const t = useLanguage();
-  const { id, status } = useAuiState((state) => state.message);
-  const steps = useContext(ToolTraceContext);
-  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-  const { runs, promotedSourceKeys, waitingFor, inspections } = useContext(InlineActivityContext);
-  const alreadyReading = inspections?.get(quietToolKey(toolCallId));
-  const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
-  const run = webRun(runs, toolCallId, 'read');
-  if (!run.length) return null;
-  if (cluster) {
-    return <QuietActivityClusterEntry cluster={cluster} ownerKey={quietToolKey(toolCallId)} />;
-  }
-
-  const pages = new Map<string, LinkedSource>();
-  const visibleStates: ActivityState[] = [];
-  for (const part of run) {
-    const record = inputOf(records.find((entry) => toolId(entry) === part.toolCallId));
-    const state = toolState(
-      part.result,
-      part.isError,
-      steps.get(stepKey(id, part.toolCallId)),
-      status,
-    );
-    if (!visibleWebState(state)) continue;
-    visibleStates.push(state);
-    if (state !== 'done') continue;
-    const input = inputOf(part.args);
-    const fallbackUrls = Array.isArray(input?.urls) ? input.urls : [input?.url];
-    const savedPages = Array.isArray(record?.pages) ? record.pages : record?.results;
-    const metadata =
-      Array.isArray(savedPages) && savedPages.length
-        ? savedPages.map(inputOf)
-        : typeof record?.url === 'string' && state === 'done'
-          ? [record]
-          : fallbackUrls.map((url) => ({ url, title: undefined, ok: undefined }));
-    for (const page of metadata) {
-      // Reuse the search source projection for safe links and theme-aware favicons.
-      const [source] = searchSources(page && page.ok !== false ? [page] : []);
-      if (!source) continue;
-      const key = new URL(source.url);
-      key.hash = '';
-      pages.set(key.href, source);
-    }
-  }
-  const waiting = !visibleStates.length && run.at(-1)?.toolCallId === waitingFor;
-  if (!visibleStates.length && !waiting) return null;
-  const sources = [...pages.values()];
-  const visibleSources = unpromotedPages(sources, alreadyReading ? undefined : promotedSourceKeys);
-  const pending = waiting || visibleStates.includes('running');
-  const stopped = !pending && visibleStates.every((state) => state === 'stopped');
-  const count = sources.length;
-  const title = waiting
-    ? t({ en: 'Waiting for results', zh: '正在等待结果' })
-    : pending
-      ? t({ en: 'Reading pages', zh: '正在阅读网页' })
-      : stopped
-        ? t({ en: 'Reading stopped', zh: '已停止阅读' })
-        : count
-          ? t({
-              en: `Read ${count} ${count === 1 ? 'page' : 'pages'}`,
-              zh: `已阅读 ${count} 个网页`,
-            })
-          : t({ en: 'Read pages', zh: '阅读网页' });
-  return (
-    <ActivityRow
-      id={toolActivityId(toolCallId)}
-      inspectionKey={quietToolKey(toolCallId)}
-      state={pending ? 'running' : stopped ? 'stopped' : 'done'}
-      title={title}
-      icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
-      detail={visibleSources.length > 0 && <SourceList sources={visibleSources} />}
-    />
-  );
-}
-
-function QuietActivityClusterEntry({
-  cluster,
-  ownerKey,
-}: Readonly<{ cluster: QuietActivityCluster; ownerKey: string }>) {
-  if (ownerKey !== cluster.firstKey) return null;
-  return <QuietActivityClusterView cluster={cluster} />;
-}
-
-/* The collapsed row names the current act while work is live. Once the answer
-   owns the reading surface, the same row becomes a durable time-and-evidence
-   audit instead of a row of implementation fragments. */
-function QuietActivityClusterView({ cluster }: Readonly<{ cluster: QuietActivityCluster }>) {
-  const t = useLanguage();
-  const steps = useContext(ToolTraceContext);
-  const { id, status } = useAuiState((state) => state.message);
-  const { runs } = useContext(InlineActivityContext);
-  const metrics = cluster.items.map((item) => {
-    if (item.kind === 'thought' && item.part.type === 'data') {
-      const data = item.part.data as TurnObservationPart['data'];
-      return { item, state: reasoningState(data), durationMs: data.durationMs };
-    }
-    if (item.part.type !== 'tool-call') {
-      return { item, state: 'unreturned' as ActivityState, durationMs: undefined };
-    }
-    const kind = item.kind === 'read' ? 'read' : 'search';
-    const run = webRun(runs, item.part.toolCallId, kind);
-    const entries = run.map((part) => {
-      const timing = steps.get(stepKey(id, part.toolCallId));
-      return {
-        timing,
-        state: toolState(part.result, part.isError, timing, status),
-      };
-    });
-    const visible = entries.filter(({ state }) => visibleWebState(state));
-    const pending = visible.some(({ state }) => state === 'running');
-    const stopped = visible.length > 0 && visible.every(({ state }) => state === 'stopped');
-    return {
-      item,
-      state: visible.length
-        ? pending
-          ? ('running' as ActivityState)
-          : stopped
-            ? ('stopped' as ActivityState)
-            : ('done' as ActivityState)
-        : null,
-      durationMs: searchDuration(entries.map(({ timing }) => timing)),
-    };
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  const records = useContext(MessageToolRecordsContext).get(id);
+  const current = [...content].reverse().find((part) => {
+    if (part.type !== 'tool-call') return false;
+    const key = stepKey(id, part.toolCallId);
+    if (surfaces.has(key) && !previews.has(key)) return false;
+    return toolState(part.result, part.isError, steps.get(key), status) === 'running';
   });
-  const visibleMetrics = metrics.filter((metric) => metric.state !== null);
-  if (!visibleMetrics.length) return null;
-  const running = visibleMetrics.find(({ state }) => state === 'running');
-  const state: ActivityState = running
-    ? 'running'
-    : visibleMetrics.some(({ state }) => state === 'error')
-      ? 'error'
-      : visibleMetrics.every(({ state }) => state === 'stopped')
-        ? 'stopped'
-        : 'done';
-  const totalMs = sumDurations(metrics.map(({ durationMs }) => durationMs)) ?? undefined;
-  const elapsed = elapsedLabel(totalMs, t);
-  const detailItems = quietActivityDetailItems(cluster.items);
-  const kinds = new Set(metrics.map(({ item }) => item.kind));
-  const onlyKind = kinds.size === 1 ? metrics[0]?.item.kind : undefined;
-  let title: string;
-  if (state === 'running') {
-    if (running?.item.kind === 'search') {
-      title = t({ en: 'Searching the web', zh: '正在搜索网页' });
-    } else if (running?.item.kind === 'read') {
-      title = t({ en: 'Reading pages', zh: '正在阅读网页' });
-    } else if (
-      running?.item.part.type === 'data' &&
-      (running.item.part.data as TurnObservationPart['data']).kind === 'synthesis'
+  const tail = content.at(-1);
+  const thinking =
+    tail?.type === 'data' &&
+    tail.name === 'turn-activity' &&
+    inputOf(tail.data)?.phase === 'running';
+  if (current?.type !== 'tool-call' && !thinking) return null;
+  const tool = current?.type === 'tool-call' ? current : undefined;
+  const name = tool?.toolName ?? '';
+  const input = inputOf(tool?.args);
+  const visual =
+    name === 'get_ui_contract' ||
+    name === 'render_intelligent_ui' ||
+    name === 'patch_intelligent_ui' ||
+    name === 'render_visualization';
+  const { Glyph } = glyphForTool(name, name === 'web_fetch', visual);
+  const mark = tool && toolMark(name);
+  const label = Object.hasOwn(RUNNING_TITLES, name)
+    ? RUNNING_TITLES[name as keyof typeof RUNNING_TITLES]
+    : undefined;
+  let title = !tool
+    ? t({ en: 'Thinking', zh: '正在思考' })
+    : label
+      ? t(label)
+      : t({ en: 'Working', zh: '正在处理' });
+  let target = '';
+  if (name === 'render_intelligent_ui') {
+    if (
+      input?.drawing ||
+      (Array.isArray(input?.nodes) &&
+        input.nodes.some((node) => inputOf(node)?.template === 'svg_illustration'))
     ) {
-      title = t({ en: 'Preparing the response', zh: '正在整理回复' });
-    } else {
-      title = t({ en: 'Thinking', zh: '正在思考' });
+      title = t({ en: 'Drawing the diagram', zh: '正在绘制示意图' });
+    } else if (input?.exercise) {
+      title = t({ en: 'Preparing exercise', zh: '正在准备习题' });
     }
-  } else if (state === 'error') {
-    title = t({ en: 'Work interrupted', zh: '工作中断' });
-  } else if (state === 'stopped') {
-    title = t({ en: 'Work stopped', zh: '工作已停止' });
-  } else if (elapsed) {
-    title = t({ en: `Worked for ${elapsed}`, zh: `工作了 ${elapsed}` });
-  } else {
-    title = t({ en: 'Work details', zh: '工作过程' });
+  } else if (name === 'code_interpreter') {
+    const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
+    if (progress?.phase === 'queued')
+      title = t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
+    if (progress?.phase === 'completed')
+      title = t({ en: 'Collecting results', zh: '正在整理计算结果' });
+  } else if (name === 'web_fetch') {
+    const count = Array.isArray(input?.urls) ? input.urls.length : 1;
+    title =
+      count > 1
+        ? t({ en: `Reading ${count} pages`, zh: `正在阅读 ${count} 个网页` })
+        : t({ en: 'Reading a page', zh: '正在阅读网页' });
+    if (typeof input?.url === 'string') target = searchSources([{ url: input.url }])[0]?.host ?? '';
+  } else if (tool && isSearchTool(name)) {
+    const run = activityRuns(content).get(tool.toolCallId);
+    const sites = new Set(
+      run?.parts.flatMap((part) =>
+        part.isError ? [] : searchSources(part.result).map((page) => page.host),
+      ),
+    );
+    if (sites.size)
+      target = t({
+        en: sites.size === 1 ? '1 site found' : `${sites.size} sites found`,
+        zh: `已找到 ${sites.size} 个网站`,
+      });
   }
   return (
-    <ActivityRow
-      quiet
-      id={`activity:quiet:${cluster.firstKey}`}
-      state={state}
-      title={title}
-      icon={
-        onlyKind === 'thought' ? (
-          <BulbIcon
-            size={16}
-            className={state === 'running' ? styles.toolGlyphRunning : undefined}
-            aria-hidden
-          />
-        ) : onlyKind === 'search' || onlyKind === 'read' ? (
-          <ToolSummaryIcon
-            isError={false}
-            running={state === 'running'}
-            Glyph={onlyKind === 'search' ? SearchIcon : GlobeIcon}
-          />
-        ) : (
-          <SearchIcon
-            size={16}
-            className={state === 'running' ? styles.toolGlyphRunning : undefined}
-            aria-hidden
-          />
-        )
-      }
-      status={state === 'done' || state === 'running' ? undefined : toolCaption(state, t)}
-      detail={
-        <div className={activityStyles.clusterSteps}>
-          <QuietActivityContext.Provider value={null}>
-            {detailItems.map((item) => {
-              if (item.kind === 'thought' && item.part.type === 'data') {
-                const partId = typeof item.part.id === 'string' ? item.part.id : item.key;
-                return (
-                  <Reasoning
-                    key={item.key}
-                    id={partId}
-                    data={item.part.data as TurnObservationPart['data']}
-                  />
-                );
-              }
-              if (item.part.type !== 'tool-call') return null;
-              return item.kind === 'read' ? (
-                <ReadActivity key={item.key} toolCallId={item.part.toolCallId} />
-              ) : (
-                <SearchActivity key={item.key} toolCallId={item.part.toolCallId} />
-              );
-            })}
-          </QuietActivityContext.Provider>
-        </div>
-      }
-    />
+    <Trace
+      className={activityStyles.entry}
+      data-status="running"
+      data-activity-id="current"
+      role="status"
+      aria-atomic="true"
+    >
+      <TraceLine status="running">
+        <TraceIcon>
+          {!tool ? (
+            <BulbIcon size={16} className={styles.toolGlyphRunning} />
+          ) : mark ? (
+            <img
+              className={styles.toolMark}
+              data-mono={toolMarkIsMono(name) || undefined}
+              src={mark}
+              alt=""
+              width={16}
+              height={16}
+            />
+          ) : (
+            <Glyph size={16} className={styles.toolGlyphRunning} />
+          )}
+        </TraceIcon>
+        <TraceTitle key={title} className={activityStyles.title}>
+          {title}
+        </TraceTitle>
+        {target && <TraceDescription className={activityStyles.target}>{target}</TraceDescription>}
+      </TraceLine>
+    </Trace>
   );
-}
-
-/** The drill-down a single call exposes inside its row — a rejection
- *  explanation, the discovery matches, or the input/output blocks. Shared by
- *  the standalone row and the run-group steps so folding calls into one
- *  segment never costs the audit trail the row used to carry. */
-function toolDetailView({
-  toolName,
-  args,
-  argsText,
-  input,
-  result,
-  state,
-  record,
-  detailsSuppressed,
-  t,
-}: Readonly<{
-  toolName: string;
-  args: unknown;
-  argsText?: string;
-  input: Record<string, JsonValue> | undefined;
-  result: unknown;
-  state: ActivityState;
-  record: Record<string, JsonValue> | undefined;
-  detailsSuppressed?: boolean;
-  t: Translate;
-}>): ReactNode {
-  const executionTool = toolName === 'code_interpreter';
-  const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
-  const spec = toolName === 'get_connector_spec';
-  const discovery = toolName === 'search_connectors';
-  const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
-  const rejection = state === 'error' && rejectionNote(record, t);
-  const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
-  const hasInput = Boolean(
-    (input && Object.keys(input).length) || (argsText?.trim() && argsText !== '{}'),
-  );
-  const hasOutput = execution
-    ? Boolean(execution.text || execution.message)
-    : result != null && result !== '';
-  const note =
-    rejection ||
-    (toolName === 'image_search' && state === 'error'
-      ? t({ en: 'Image search is unavailable.', zh: '暂时无法搜索图片。' })
-      : state === 'error' && !hasOutput && typeof record?.userMessage === 'string'
-        ? record.userMessage
-        : '');
-  if (note)
-    return (
-      <>
-        <Text size="sm">{note}</Text>
-        {unknown && toolName !== 'unknown_tool' && (
-          <Text size="xs" c="dimmed" className={activityStyles.outcome}>
-            {t({ en: 'Requested name', zh: '请求的工具名' })} · {toolName}
-          </Text>
-        )}
-      </>
-    );
-  if (matches?.length)
-    return (
-      <ul className={activityStyles.matches}>
-        {matches.map((name) => {
-          const { Glyph } = glyphForTool(
-            name,
-            false,
-            name === 'render_intelligent_ui' || name === 'patch_intelligent_ui',
-          );
-          return (
-            <li key={name}>
-              <Glyph size={16} aria-hidden />
-              {toolTitle({ descriptiveName: knownTool(name), toolName: name, t })}
-            </li>
-          );
-        })}
-      </ul>
-    );
-  const hasDetails =
-    toolName !== 'start_deep_research' &&
-    (knowledgeMapUpdate ||
-      (!detailsSuppressed && Boolean(hasOutput || (hasInput && executionTool))));
-  if (hasDetails && !spec && !discovery) {
-    return (
-      <ToolDetails
-        args={args}
-        argsText={argsText}
-        input={input}
-        result={result}
-        execution={execution}
-        state={state}
-        knowledgeMapUpdate={knowledgeMapUpdate}
-        executionTool={executionTool}
-      />
-    );
-  }
-  return null;
 }
 
 const surfaceSources = new WeakMap<unknown[], string>();
@@ -1387,65 +649,6 @@ function StreamingToolPreview({
         </Suspense>
       </TranscriptReadOnlyContext.Provider>
     </div>
-  );
-}
-
-function ToolSummaryIcon({
-  isError,
-  running,
-  markUrl,
-  markMono,
-  Glyph,
-}: Readonly<{
-  isError: boolean | undefined;
-  running: boolean;
-  markUrl?: string;
-  markMono?: boolean;
-  Glyph: UiIcon;
-}>) {
-  if (isError) return <AlertIcon size={18} aria-hidden />;
-  if (markUrl)
-    return (
-      <img
-        className={styles.toolMark}
-        data-mono={markMono || undefined}
-        src={markUrl}
-        alt=""
-        width={20}
-        height={20}
-      />
-    );
-  return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
-}
-
-function KnowledgeMapNote({ state }: Readonly<{ state: ActivityState }>) {
-  const t = useLanguage();
-  let text: string;
-  if (state === 'error' || state === 'stopped') {
-    text = t({
-      en: 'The knowledge network was not updated. The conversation is still available.',
-      zh: '知识网络未能更新，对话内容仍然保留。',
-    });
-  } else if (state === 'unreturned') {
-    text = t({
-      en: 'No update was confirmed. The conversation is still available.',
-      zh: '未确认知识网络已更新，对话内容仍然保留。',
-    });
-  } else if (state === 'running') {
-    text = t({
-      en: 'Saving concepts, evidence and relationships from this Tutor session.',
-      zh: '正在保存本次导师对话中的概念、依据与关系。',
-    });
-  } else {
-    text = t({
-      en: 'Concepts, evidence and relationships were saved for this Tutor session.',
-      zh: '本次导师对话中的概念、依据与关系已保存到知识网络。',
-    });
-  }
-  return (
-    <Text size="sm" c="dimmed">
-      {text}
-    </Text>
   );
 }
 
@@ -1494,155 +697,20 @@ function ToolVisualDetails({
   );
 }
 
-function ToolDetails({
-  args,
-  argsText,
-  input,
-  result,
-  execution,
-  state,
-  knowledgeMapUpdate,
-  executionTool,
-}: Readonly<{
-  args: unknown;
-  argsText?: string;
-  input?: Record<string, JsonValue>;
-  result: unknown;
-  execution?: ExecutionResult;
-  state: ActivityState;
-  knowledgeMapUpdate: boolean;
-  executionTool: boolean;
-}>) {
-  const t = useLanguage();
-  if (knowledgeMapUpdate) return <KnowledgeMapNote state={state} />;
-  const code = executionTool ? input?.code : undefined;
-  const hasCode = typeof code === 'string' && Boolean(code);
-  const inputText = hasCode ? code : executionTool ? prettyArgs(input ?? args, argsText) : '';
-  const language = hasCode
-    ? typeof input?.language === 'string'
-      ? input.language
-      : 'python'
-    : 'json';
-  const output =
-    execution?.text ??
-    (result == null ? '' : typeof result === 'string' ? result : JSON.stringify(result, null, 2));
-  const error = state === 'error' && !execution;
-  if (
-    !executionTool &&
-    typeof result === 'string' &&
-    result.length <= 20_000 &&
-    !/^\s*[[{]/.test(result)
-  ) {
-    if (!markdownToolResult(result))
-      return (
-        <Text size="sm" className={activityStyles.outcome}>
-          {result}
-        </Text>
-      );
-    return (
-      <div className={activityStyles.outcome}>
-        <Suspense fallback={null}>
-          <RichBlock text={result} />
-        </Suspense>
-      </div>
-    );
-  }
-  return (
-    <Suspense fallback={null}>
-      {inputText && (
-        <CodeBlock
-          code={inputText}
-          language={language}
-          label={hasCode ? t({ en: 'Code', zh: '代码' }) : t({ en: 'Input', zh: '输入' })}
-        />
-      )}
-      {execution?.message && (
-        <Text size="sm" c="dimmed">
-          {execution.message}
-        </Text>
-      )}
-      {output && (
-        <div className={executionTool ? activityStyles.console : undefined}>
-          <CodeBlock
-            code={output}
-            language={typeof result === 'object' && !execution ? 'json' : undefined}
-            label={error ? t({ en: 'Error', zh: '错误' }) : t({ en: 'Output', zh: '输出' })}
-          />
-        </div>
-      )}
-    </Suspense>
-  );
-}
-
-function rejectionNote(record: Record<string, JsonValue> | undefined, t: Translate) {
-  const code = record?.errorCode || record?.error;
-  switch (code) {
-    case 'unknown_tool':
-    case 'unknown_connector_tool':
-      return t({
-        en: 'No available tool matched this name. Nothing ran.',
-        zh: '没有匹配此名称的可用工具，本次请求未执行。',
-      });
-    case 'tool_not_available':
-      return record?.retryable
-        ? t({
-            en: 'This tool needs its instructions loaded first.',
-            zh: '需要先读取工具说明，才能执行这一步。',
-          })
-        : t({ en: 'This tool is unavailable for this request.', zh: '当前请求无法使用此工具。' });
-    case 'arguments_schema_failed':
-    case 'arguments_parse_failed':
-    case 'arguments_too_large':
-      return t({
-        en: 'The input did not meet the tool requirements. Nothing ran.',
-        zh: '输入不符合工具要求，本次请求未执行。',
-      });
-    case 'duplicate_tool_call':
-      return t({
-        en: 'This request was already made. The duplicate was skipped.',
-        zh: '已跳过重复请求。',
-      });
-    default:
-      return '';
-  }
-}
-
-// Older sessions only carry the discovery executor's text. Project names
-// from its numbered header lines without rendering model-facing instructions.
-function discoveryMatches(result: unknown) {
-  if (typeof result !== 'string') return;
-  if (result.startsWith('No connector matched ')) return [];
-  if (!result.startsWith('Matching connector tools (')) return;
-  const names = Array.from(result.matchAll(/^\d+\. ([\w-]+) \(/gm), (match) => match[1]!);
-  return names.length ? names : undefined;
-}
-
-function ToolRow({
-  toolName,
-  toolCallId,
-  args,
-  argsText,
-  result,
-  isError,
-}: ToolCallMessagePartProps) {
+function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessagePartProps) {
   const t = useLanguage();
   const queryClient = useQueryClient();
-  const { id, status } = useAuiState((state) => state.message);
+  const { id, status, content } = useAuiState((state) => state.message);
   const key = stepKey(id, toolCallId);
   const nodes = useContext(SurfaceIndexContext).get(key);
   const ownsConversation = Boolean(useContext(MessageActionsContext));
   const streamingSurface = useContext(StreamingSurfaceContext).has(key);
   const timing = useContext(ToolTraceContext).get(key);
   const toolRecords = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-  const executionTool = toolName === 'code_interpreter';
-  const execution = executionTool ? (result as ExecutionResult | undefined) : undefined;
   const input = inputOf(args);
   const imageSearch = toolName === 'image_search';
   const visualTool =
     imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
-  // An edit changes the original card in place. Its success receipt contains
-  // internal surface/node IDs, not another result to render or expand.
-  const surfaceUpdate = toolName === 'patch_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
   // In older completed turns the visualization arguments were the entire
   // result. Do not treat a missing return value as an interrupted drawing.
@@ -1680,7 +748,7 @@ function ToolRow({
       ? siteArtifact(result)
       : null;
 
-  // Keep the result immediately after its status, at the original paragraph break.
+  // Results retain their own paragraph boundaries when the status changes.
   let resultView: ReactNode = null;
   if (imageSearch && state === 'done' && !nodes?.length) {
     resultView = (
@@ -1725,121 +793,37 @@ function ToolRow({
     );
   }
 
-  const knowledgeMapUpdate = toolName === 'update_knowledge_map';
-  const record =
-    state === 'error' || state === 'done' || toolName === 'read_attachment'
-      ? inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId))
-      : undefined;
-  const rejection = state === 'error' && rejectionNote(record, t);
-  const spec = toolName === 'get_connector_spec';
-  const discovery = toolName === 'search_connectors';
-  const matches = discovery && state === 'done' ? discoveryMatches(result) : undefined;
-  const unknown = (record?.errorCode ?? record?.error) === 'unknown_tool';
-  let title: ReactNode = toolTitle({ state, descriptiveName: knownTool(toolName), toolName, t });
-  const activeVerb = running && Object.hasOwn(RUNNING_TITLES, toolName);
-  if (activeVerb) title = t(RUNNING_TITLES[toolName as keyof typeof RUNNING_TITLES]);
-  else if (researchStart && state === 'done')
-    title = t({ en: 'Deep research started', zh: '深度调研已启动' });
-  else if (unknown) title = t({ en: 'Tool not found', zh: '未找到对应工具' });
-  /* The model writes the settled caption itself — a `tool_summary` patch
-     carries what the call actually did (not its request). Deterministic
-     titles below are the fallback until it lands or if it never does. */
-  else if (state === 'done' && typeof record?.summary === 'string' && record.summary.trim()) {
-    title = <InlineToolText text={record.summary.trim()} />;
-  } else if (matches) {
-    title = matches.length
-      ? t({
-          en: `Found ${matches.length} tool${matches.length === 1 ? '' : 's'}`,
-          zh: `找到 ${matches.length} 个工具`,
-        })
-      : t({ en: 'No matching tools', zh: '未找到匹配的工具' });
-  } else if (spec && state === 'done')
-    title = t({ en: 'Tool instructions loaded', zh: '已读取工具说明' });
-  const fileCount = execution?.artifacts.length ?? 0;
-  let target = '';
-  if (researchStart && typeof input?.query === 'string') {
-    target = input.query.split('\n')[0]!.trim();
-  } else if (toolName === 'read_attachment' && typeof record?.fileName === 'string') {
-    /* The record carries what actually happened: which file, whether the
-       call was a search or a page read, and how much text came back. */
-    target = record.fileName;
-    if (state === 'done') {
-      const query = typeof record.searchQuery === 'string' ? record.searchQuery.trim() : '';
-      const hits = typeof record.searchHits === 'number' ? record.searchHits : 0;
-      const got = typeof record.returnedChars === 'number' ? record.returnedChars : 0;
-      const total = typeof record.totalChars === 'number' ? record.totalChars : 0;
-      if (query) {
-        target += t({
-          en: ` · "${clipText(query, 24)}" · ${hits} hit${hits === 1 ? '' : 's'}`,
-          zh: ` · “${clipText(query, 24)}” · ${hits} 处命中`,
-        });
-      } else if (total) {
-        target += t({
-          en: ` · ${compactChars(got)} of ${compactChars(total)} chars`,
-          zh: ` · ${compactChars(got)}/${compactChars(total)} 字`,
-        });
-      }
+  // A code-only answer can have stdout as its sole deliverable. Never show
+  // the program, diagnostics or connector payloads as a completion receipt.
+  const standalone =
+    (state === 'error' || toolName === 'code_interpreter') &&
+    status?.type === 'complete' &&
+    !content.some((part) => part.type === 'text' && part.text.trim()) &&
+    [...content].filter((part) => part.type === 'tool-call').at(-1)?.toolCallId === toolCallId;
+  if (standalone && !resultView) {
+    if (state === 'error')
+      return (
+        <Text size="sm" c="dimmed">
+          {t({ en: 'No result was returned.', zh: '没有返回结果。' })}
+        </Text>
+      );
+    if (toolName === 'code_interpreter' && state === 'done') {
+      const record = inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId));
+      const output = record?.output;
+      if (
+        typeof output === 'string' &&
+        output.trim() &&
+        !(Array.isArray(record?.artifacts) && record.artifacts.length)
+      )
+        return <pre className={styles.vizFallback}>{output}</pre>;
     }
-  } else if (spec && typeof input?.tool === 'string') {
-    target = toolTitle({ descriptiveName: knownTool(input.tool), toolName: input.tool, t });
-  } else if (executionTool) {
-    if (fileCount)
-      target = t({
-        en: `${fileCount} file${fileCount === 1 ? '' : 's'}`,
-        zh: `${fileCount} 个文件`,
-      });
-    else if (running) target = toolInputPreview(toolName, input);
-  } else if (toolName === 'schedule_task' && state === 'done') {
-    target = scheduledTaskTarget(result);
-  } else if (imageSearch && state === 'done' && nodes?.length) {
-    target = t({
-      en: `${nodes.length} image${nodes.length === 1 ? '' : 's'}`,
-      zh: `${nodes.length} 张图片`,
-    });
-  } else if (!unknown && !surfaceUpdate && (!visualTool || imageSearch) && !knowledgeMapUpdate) {
-    const preview = toolInputPreview(toolName, input);
-    target = toolTargetOf(toolName, input) || (preview.startsWith('{') ? '' : preview);
   }
-  const caption = rejection ? t({ en: 'Skipped', zh: '未执行' }) : toolCaption(state, t);
-  const detail = toolDetailView({
-    toolName,
-    args,
-    argsText,
-    input,
-    result,
-    state,
-    record,
-    detailsSuppressed: Boolean(resultView) || (surfaceUpdate && state === 'done'),
-    t,
-  });
-  return (
-    <>
-      <ActivityRow
-        id={toolActivityId(toolCallId)}
-        state={state}
-        title={title}
-        target={target}
-        status={activeVerb ? undefined : caption}
-        icon={
-          <ToolSummaryIcon
-            isError={state === 'error'}
-            running={running}
-            markUrl={toolMark(toolName)}
-            markMono={toolMarkIsMono(toolName)}
-            {...glyphForTool(toolName, toolName === 'web_fetch', visualTool || surfaceUpdate)}
-          />
-        }
-        detail={detail}
-      />
-      {resultView}
-    </>
-  );
+  return resultView;
 }
 
 const parts = {
   Text: MarkdownPart,
-  data: { by_name: { 'turn-activity': Reasoning } },
-  tools: { Fallback: Tool },
+  tools: { Fallback: ToolRow },
 };
 
 type MessageRating = 'up' | 'down' | 'none';
@@ -1939,8 +923,8 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       {!readOnly && retryUnsafe && (
         <Text size="sm" c="dimmed">
           {t({
-            en: 'Review the tool activity before asking a follow-up.',
-            zh: '请先查看工具活动，再继续追问。',
+            en: 'An action may have completed. Check the result before trying again.',
+            zh: '操作可能已生效，请确认结果后再试。',
           })}
         </Text>
       )}
@@ -2445,49 +1429,46 @@ function formatDividerTime(value: Date, locale: string, yesterday: string): stri
 function useOrderedResponsePages() {
   const { content, status, id, metadata } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
   return useMemo(() => {
-    const hasAnswer =
-      status?.type !== 'running' &&
-      content.some((part) => part.type === 'text' && part.text.trim());
-    if (!hasAnswer) return [];
+    if (status?.type === 'running') return [];
+    const byId = new Map(records.map((entry) => [toolId(entry), inputOf(entry)]));
     const pages = uniquePages(
       content.flatMap((part) => {
-        if (part.type !== 'tool-call' || !isSearchTool(part.toolName)) return [];
+        if (part.type !== 'tool-call' || !webActivityKind(part.toolName)) return [];
+        const record = byId.get(part.toolCallId);
         const timing = steps.get(stepKey(id, part.toolCallId));
-        return toolState(part.result, part.isError, timing, status) === 'done'
-          ? searchSources(part.result)
-          : [];
+        if (toolState(part.result, part.isError, timing, status) !== 'done') return [];
+        if (isSearchTool(part.toolName)) return searchSources(part.result);
+        const input = inputOf(part.args);
+        const saved = Array.isArray(record?.pages) ? record.pages : record?.results;
+        const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+        const metadata = Array.isArray(saved)
+          ? saved.filter((page) => inputOf(page)?.ok !== false)
+          : record?.url
+            ? [record]
+            : urls.map((url) => ({ url }));
+        return searchSources(metadata);
       }),
     );
     return prioritizeCitedSources(pages, metadata?.custom);
-  }, [content, id, metadata?.custom, status, steps]);
+  }, [content, id, metadata?.custom, status, steps, records]);
 }
 
-// Keep each operation at its original message boundary throughout streaming,
-// completion and replay. Completed reasoning/web-evidence bursts fold into one
-// quiet audit; artifact tools and prose boundaries stay exactly where they happened.
-function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[] }>) {
+function AssistantParts() {
   const { content, status } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
   const partsRoot = useRef<HTMLDivElement>(null);
-  const runs = useMemo(() => activityRuns(content), [content]);
-  const tail = content.at(-1);
-  const waitingFor = running && tail?.type === 'tool-call' ? tail.toolCallId : undefined;
-  const hasAnswer = !running && content.some((part) => part.type === 'text' && part.text.trim());
   const outlineCandidate =
-    hasAnswer && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
-  const promotedSourceKeys = orderedPages.length
-    ? new Set(orderedPages.map((source) => sourcePageKey(source.url)))
-    : undefined;
+    !running && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
   return (
-    <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor }}>
-      <QuietActivityContext.Provider value={null}>
-        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-        <div ref={partsRoot} className={activityStyles.parts}>
-          <MessagePrimitive.Parts components={parts} />
-        </div>
-      </QuietActivityContext.Provider>
-    </InlineActivityContext.Provider>
+    <>
+      {outlineCandidate && <AnswerOutline parts={partsRoot} />}
+      <div ref={partsRoot} className={activityStyles.parts}>
+        <MessagePrimitive.Parts components={parts} />
+        {running && <LiveActivity />}
+      </div>
+    </>
   );
 }
 
@@ -2530,6 +1511,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     return typeof value === 'string' && value ? value : null;
   });
   const responsePages = useOrderedResponsePages();
+  const [sharedOrigin, setSharedOrigin] = useState<SourcesOrigin>(null);
   return (
     <TurnFilesProvider id={id}>
       <MessagePrimitive.Root
@@ -2561,7 +1543,7 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
             className={role === 'user' ? styles.userMessage : styles.assistantMessage}
           >
             {role === 'assistant' ? (
-              <AssistantParts key={id} orderedPages={responsePages} />
+              <AssistantParts key={id} />
             ) : (
               <MessagePrimitive.Parts components={parts} />
             )}
@@ -2612,6 +1594,13 @@ function MessageBody({ readOnly }: Readonly<{ readOnly?: boolean }>) {
           /^research-[0-9a-f-]{36}$/i.test(id) && <ResearchReportActions text={text} />}
         {role === 'assistant' && <MessageFiles id={id} html={Boolean(html)} />}
         {role === 'assistant' && <TurnRecovery readOnly={readOnly} />}
+        {readOnly && role === 'assistant' && responsePages.length > 0 && (
+          <ResponseSources
+            pages={responsePages}
+            origin={sharedOrigin}
+            setOrigin={setSharedOrigin}
+          />
+        )}
         {!readOnly && (
           <MessageActions
             text={text}

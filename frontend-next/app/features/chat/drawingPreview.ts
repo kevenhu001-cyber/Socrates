@@ -1,4 +1,4 @@
-// Only inert illustrations can use the full image as a zoom target.
+// Only inert illustrations can use the scriptless inline drawing frame.
 // Sanitization and resource checks still belong to the renderer.
 export function isStaticDrawing(source: unknown): source is string {
   return (
