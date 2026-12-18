@@ -296,6 +296,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
   acAnalysis = false,
   sliderFunction = false,
+  connectedServices: readonly string[] = [],
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
@@ -316,7 +317,12 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   }
   if (nameSet.has('search_connectors') && nameSet.has('get_connector_spec')) {
     const discovery = (await getToolDiscoveryPrompt())?.trim();
-    if (discovery) blocks.push(discovery);
+    if (discovery) {
+      const services = connectedServices.length
+        ? connectedServices.map((service) => `\`${service}\``).join(', ')
+        : 'none';
+      blocks.push(discovery.replace('{{CONNECTED_APPS}}', () => services));
+    }
   }
   if (nameSet.has('render_intelligent_ui')) {
     const visual = (await getVisualizationPrompt())?.trim();

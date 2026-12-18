@@ -9,6 +9,7 @@ function makeContext() {
     ['web_search', { enabled: true, pure: true }],
     ['code_interpreter', { enabled: true, pure: false }],
     ['web_fetch', { enabled: true, pure: true }],
+    ['save_memory', { enabled: true, pure: false }],
   ]);
   return {
     toolRegistry: entries,
@@ -24,13 +25,14 @@ function call(id, name, args) {
   return { id, type: 'function', function: { name, arguments: JSON.stringify(args) } };
 }
 
-test('batch canonicalizes aliases and rejects duplicate and unactivated calls', () => {
+test('batch canonicalizes aliases, rejects duplicates and auto-activates discovered connectors', () => {
   const ctx = makeContext();
   const prepared = prepareToolBatch(
     [
       call('one', 'search', { query: 'weather' }),
       call('two', 'web_search', { query: 'weather' }),
       call('three', 'web_fetch', { url: 'https://example.com/' }),
+      call('four', 'save_memory', { text: 'fact' }),
     ],
     ctx,
     ['web_search'],
@@ -39,9 +41,12 @@ test('batch canonicalizes aliases and rejects duplicate and unactivated calls', 
   assert.equal(prepared[0].rejection, null);
   assert.ok(prepared[0].registeredArgumentsHash);
   assert.equal(prepared[1].rejection.code, 'duplicate_tool_call');
-  assert.equal(prepared[2].rejection.code, 'tool_not_available');
-  assert.equal(prepared[2].rejection.retryable, true);
-  assert.equal(ctx.toolPolicy.snapshot().callsUsed, 1);
+  assert.equal(prepared[2].rejection, null);
+  assert.ok(prepared[2].registeredArgumentsHash);
+  assert.equal(ctx.connectorActivation.has('web_fetch'), true);
+  assert.equal(prepared[3].rejection.code, 'tool_not_available');
+  assert.equal(prepared[3].rejection.retryable, false);
+  assert.equal(ctx.toolPolicy.snapshot().callsUsed, 2);
 });
 
 test('fuzzy resolution cannot authorize an effectful tool', () => {

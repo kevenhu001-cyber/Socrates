@@ -106,25 +106,28 @@
   }
 }
 
-/* Radix supplies the measured height and keeps the DOM mounted for exit. */
+/* Radix supplies the measured height and keeps the DOM mounted for exit.
+   Emphasized easing settles the disclosure without a hard stop. */
 @media (prefers-reduced-motion: no-preference) {
   .content[data-state='open'] {
-    animation: traceOpen var(--sc-motion-fast) var(--sc-ease-out);
+    animation: traceOpen var(--sc-motion-standard) var(--sc-ease-emphasized);
   }
   .content[data-state='closed']:not([hidden]) {
-    animation: traceClose var(--sc-motion-fast) var(--sc-ease-out);
+    animation: traceClose var(--sc-motion-fast) var(--sc-ease-in);
   }
 }
 @keyframes traceOpen {
   from {
     block-size: 0;
     overflow: hidden;
-    opacity: 0.3;
+    opacity: 0;
+    translate: 0 -2px;
   }
   to {
     block-size: var(--radix-collapsible-content-height);
     overflow: hidden;
     opacity: 1;
+    translate: 0 0;
   }
 }
 @keyframes traceClose {

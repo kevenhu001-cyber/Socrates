@@ -321,6 +321,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         toolCtx.chartTemplate,
         toolCtx.acAnalysis,
         toolCtx.sliderFunction,
+        toolCtx.connectorCatalog.services,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
