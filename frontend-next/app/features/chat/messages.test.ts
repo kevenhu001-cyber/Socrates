@@ -61,6 +61,25 @@ describe('toThreadMessage reasoning', () => {
     ]);
   });
 
+  it('keeps the completion summary when reasoning intervals exist', () => {
+    const message = toThreadMessage({
+      id: 'assistant-timed-summary',
+      role: 'assistant',
+      rawText: 'Done.',
+      summary: 'Analysis complete',
+      turnRuntime: {
+        activities: [{ kind: 'reasoning', phase: 'done', startedAt: 0, endedAt: 2000 }],
+      },
+    });
+
+    expect(message.content).toContainEqual({
+      type: 'data',
+      name: 'turn-activity',
+      id: 'activity:reasoning',
+      data: { kind: 'reasoning', phase: 'done', summary: 'Analysis complete' },
+    });
+  });
+
   it('merges consecutive thought intervals into one row', () => {
     const message = toThreadMessage({
       id: 'assistant-thinking',

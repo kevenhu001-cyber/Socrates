@@ -414,23 +414,24 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
       entry.kind === 'reasoning' || (entry.kind === 'reasoning_summary' && entry.text?.trim()),
   );
 
-  if (!knownReasoning) {
-    const summary = message.summary?.trim();
-    if (summary || (!visibleTools.size && message.reasoningContent?.trim())) {
-      initial.push({
-        type: 'data',
-        name: 'turn-activity',
-        id: 'activity:reasoning',
-        data: {
-          kind: 'reasoning',
-          phase:
-            settled === 'running' && (visibleTools.size || textOf(message).trim())
-              ? 'done'
-              : settled,
-          summary,
-        },
-      });
-    }
+  const completionSummary = message.summary?.trim();
+  if (
+    completionSummary ||
+    (!knownReasoning && !visibleTools.size && message.reasoningContent?.trim())
+  ) {
+    initial.push({
+      type: 'data',
+      name: 'turn-activity',
+      id: 'activity:reasoning',
+      data: {
+        kind: 'reasoning',
+        phase:
+          settled === 'running' && (visibleTools.size || textOf(message).trim())
+            ? 'done'
+            : settled,
+        summary: completionSummary,
+      },
+    });
   }
 
   /* Consecutive thought intervals are one stage of work. Without this a turn

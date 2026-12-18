@@ -1,4 +1,13 @@
 /* One live region follows the answer, with room for a changing action and host. */
+.publicSummary {
+  max-inline-size: 68ch;
+  margin-block: 0 var(--sc-sp-2);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  overflow-wrap: anywhere;
+}
+
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
   gap: var(--sc-sp-1-5);

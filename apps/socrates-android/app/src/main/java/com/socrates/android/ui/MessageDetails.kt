@@ -345,6 +345,20 @@ private data class RenderRequest(val encoded: String, val updateKey: String?, va
 
 internal class RestrictedResultWebView(context: android.content.Context) : WebView(context) {
     val repairNonce: String = List(2) { java.util.UUID.randomUUID().toString().replace("-", "") }.joinToString("")
+    val widgetContextIds = linkedSetOf<String>()
+    var renderEpoch = 0
+        private set
+
+    fun nextRenderEpoch(): Int {
+        renderEpoch += 1
+        return renderEpoch
+    }
+}
+
+internal fun clearRestrictedWidgetContext(webView: WebView) {
+    val restricted = webView as? RestrictedResultWebView ?: return
+    restricted.widgetContextIds.forEach(AndroidWidgetContext::unpublish)
+    restricted.widgetContextIds.clear()
 }
 
 @Composable
@@ -395,6 +409,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
     DisposableEffect(webView, hostedEntry) {
         onDispose {
             if (hostedEntry == null) {
+                clearRestrictedWidgetContext(webView)
                 webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy()
             }
         }
@@ -445,11 +460,14 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                     if (current != renderRequest) {
                         fun loadFresh() {
                             presentation.value = RendererPresentation()
+                            clearRestrictedWidgetContext(view)
                             hostedEntry?.reset()
                             val repairNonce = (view as? RestrictedResultWebView)?.repairNonce.orEmpty()
+                            val renderEpoch = (view as? RestrictedResultWebView)?.nextRenderEpoch() ?: 0
                             val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
                                 .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
                                 .replace("data-repair-nonce=\"\"", "data-repair-nonce=\"$repairNonce\"")
+                                .replace("data-render-epoch=\"\"", "data-render-epoch=\"$renderEpoch\"")
                             view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
                             view.tag = renderRequest
                         }
@@ -537,6 +555,25 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
                 owner.post {
                     if (!nonce.isNullOrBlank() && nonce == (owner as? RestrictedResultWebView)?.repairNonce && text.isNotBlank()) {
                         onRepairPrompt(text)
+                    }
+                }
+            }
+
+            @JavascriptInterface
+            fun widget(nonce: String?, id: String?, title: String?, details: String?, epoch: String?) {
+                owner.post {
+                    val restricted = owner as? RestrictedResultWebView ?: return@post
+                    if (nonce.isNullOrBlank() || nonce != restricted.repairNonce) return@post
+                    if (epoch?.toIntOrNull() != restricted.renderEpoch) return@post
+                    val key = id.orEmpty().take(120)
+                    if (key.isBlank()) return@post
+                    val text = details.orEmpty().take(1_000)
+                    if (text.isBlank()) {
+                        AndroidWidgetContext.unpublish(key)
+                        restricted.widgetContextIds.remove(key)
+                    } else {
+                        AndroidWidgetContext.publish(key, title.orEmpty().take(160), text)
+                        restricted.widgetContextIds.add(key)
                     }
                 }
             }
