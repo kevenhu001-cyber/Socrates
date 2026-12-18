@@ -387,7 +387,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  await expect(page.getByText('Applied the power rule.')).toBeVisible();
+  // Completed replies no longer repeat transient activity beneath the answer.
+  await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
