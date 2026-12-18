@@ -70,7 +70,14 @@ function analysisNumber(value: number): string {
 }
 
 function finiteNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  /* Surface substitution turns a bare "{k}" coordinate into its formatted
+     scalar string; numeric annotation coordinates still count as numbers. */
+  if (typeof value === 'string' && value.trim()) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
 }
 
 /* Numerical analysis uses the exact evaluators the sampler built, so a
@@ -306,8 +313,7 @@ function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): C
   const points: ChartOption[] = [];
   const lines: Array<ChartOption | ChartOption[]> = [];
   const areas: Array<Array<ChartOption>> = [];
-  const finite = (value: unknown): number | null =>
-    typeof value === 'number' && Number.isFinite(value) ? value : null;
+  const finite = finiteNumber;
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const note = item as Record<string, unknown>;
