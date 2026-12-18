@@ -53,6 +53,9 @@ internal object MarkdownSource {
         val inlineCode = if (!forceInlineMath) null else BooleanArray(source.length).also { mask ->
             analysis.code.forEach { region -> for (offset in region.start until region.end) mask[offset] = true }
         }
+        val inlineFence = if (!forceInlineMath) null else BooleanArray(source.length).also { mask ->
+            analysis.code.forEach { region -> if (region.fenced) for (offset in region.start until region.end) mask[offset] = true }
+        }
         if (!forceInlineMath) {
             var previousOwner: org.commonmark.node.Node? = null
             analysis.lines.forEach { line ->
@@ -77,8 +80,8 @@ internal object MarkdownSource {
             val text = source.substring(start, end)
             val container = if (!forceInlineMath && analysis.lines.getOrNull(lineIndex)?.owner != null)
                 MarkdownContainerMath(text, start, analysis.lines, analysis.openings, analysis.explicitParagraphs) else null
-            // Neither math nor code spans may borrow a closer across code/container ownership.
-            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath, inlineCode?.copyOfRange(start, end))
+            // Block mode hard-cuts code/container ownership. Inline mode masks code instead: fences hard-cut closers, while indentation can remain layout inside explicit math.
+            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath, inlineCode?.copyOfRange(start, end), inlineFence?.copyOfRange(start, end))
             out.append(result.markdown)
             pending = result.pendingMath
         }
@@ -224,7 +227,7 @@ internal object MarkdownSource {
         return out.toString().trim()
     }
 
-    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false, opaqueCode: BooleanArray? = null): Preview {
+    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false, opaqueCode: BooleanArray? = null, opaqueFence: BooleanArray? = null): Preview {
         val out = StringBuilder(source.length)
         val linkContent = markdownLinkContentMask(source)
         fun math(body: String, display: Boolean) {
@@ -250,14 +253,25 @@ internal object MarkdownSource {
             val length = end - start
             lastRun.put(length, start)?.let { nextTicks[start] = it }
         }
+        val nextFence = opaqueFence?.let { mask ->
+            IntArray(source.length + 1) { source.length }.also { next ->
+                var fence = source.length
+                for (index in source.length - 1 downTo 0) {
+                    if (mask[index]) fence = index
+                    next[index] = fence
+                }
+            }
+        }
         // Once a closer is absent from a suffix, it is also absent from every later suffix.
         val missingClosers = mutableSetOf<String>()
-        fun closer(start: Int, marker: String): Int {
-            if (marker in missingClosers) return -1
-            val end = findCloser(source, start, marker)
-            if (end < 0) missingClosers += marker
+        fun closer(start: Int, marker: String, limit: Int = source.length): Int {
+            val key = marker + '\u0000' + limit
+            if (key in missingClosers) return -1
+            val end = findCloser(source, start, marker, limit)
+            if (end < 0) missingClosers += key
             return end
         }
+        fun explicitCloser(start: Int, marker: String): Int = closer(start, marker, nextFence?.get(start) ?: source.length)
         var i = 0
         while (i < source.length) {
             if (linkContent[i] || opaqueCode?.get(i) == true) {
@@ -285,7 +299,7 @@ internal object MarkdownSource {
             }
             if (source.startsWith("\\(", i) || source.startsWith("\\[", i)) {
                 val display = source[i + 1] == '['
-                val end = closer(i + 2, if (display) "\\]" else "\\)")
+                val end = explicitCloser(i + 2, if (display) "\\]" else "\\)")
                 if (end >= 0) {
                     val body = source.substring(i + 2, end)
                     if (body.isNotBlank()) {
@@ -309,7 +323,7 @@ internal object MarkdownSource {
                 continue
             }
             if (source.startsWith("$$", i)) {
-                val end = closer(i + 2, "$$")
+                val end = explicitCloser(i + 2, "$$")
                 if (container != null && !forceInlineMath) {
                     val stop = if (end >= 0) end + 2 else source.length
                     if (end >= 0 && !forceInlineMath) out.append(container.display(i, stop, source.substring(i + 2, end), mathPipeReplacement))
@@ -486,9 +500,9 @@ internal object MarkdownSource {
         else out.append("$$").append(body).append("$$")
     }
 
-    private fun findCloser(source: String, start: Int, marker: String): Int {
+    private fun findCloser(source: String, start: Int, marker: String, limit: Int = source.length): Int {
         var i = start
-        while (i < source.length) {
+        while (i < limit) {
             if (source.startsWith(marker, i)) return i
             if (source[i] == '\\' && i + 1 < source.length) i += 2 else i++
         }

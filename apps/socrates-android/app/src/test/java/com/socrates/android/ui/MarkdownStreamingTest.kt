@@ -107,6 +107,11 @@ class MarkdownStreamingTest {
         assertEquals(s("    §x§\n\nafter §§y§§"), MarkdownSource.normalizeInline(s("    §x§\n\nafter §y§")))
     }
 
+    @Test fun proseMathDoesNotBorrowCloserInsideFencedCode() {
+        val source = s("§§\nx\n~~~\n§§ inside\n~~~\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
     @Test fun inlineNormalizationLeavesFencedCodeOpaque() {
         val source = s("before\n~~~\n§x§\n~~~\nafter")
         assertEquals(source, MarkdownSource.normalizeInline(source))

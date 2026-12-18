@@ -91,7 +91,7 @@ class MarkdownCodeRegionsTest {
         for (eol in listOf("\n", "\r\n", "\r")) {
             val source = s("中文🙂$eol$eol> ~~~tex$eol> §x§  $eol> ~~~$eol")
             val analysis = MarkdownCodeRegions.analyze(source)
-            assertEquals(listOf(MarkdownCodeRegions.Region(source.indexOf('>'), source.length)), analysis.code)
+            assertEquals(listOf(MarkdownCodeRegions.Region(source.indexOf('>'), source.length, fenced = true)), analysis.code)
             assertCodePreserved(source)
         }
     }
