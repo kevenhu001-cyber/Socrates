@@ -30,6 +30,24 @@ function nextRepresentable(x, direction) {
   return representableView.getFloat64(0, false);
 }
 
+
+/* Estimate how much |f| can move when x changes by one representable step.
+   Fractional-power cusps amplify subtraction residue far beyond the strict
+   zero floor, while smooth tails such as exp(-x^2) barely move. Cap the
+   amplification: when evaluation conditioning is so poor that the noise is
+   macroscopic, marking a positive minimum as zero is worse than omitting a
+   highly uncertain root. */
+function localTouchFloor(f, x, minimum, scale, zeroFloor) {
+  if (minimum === null) return zeroFloor;
+  var before = evaluate(f, nextRepresentable(x, -1)),
+    after = evaluate(f, nextRepresentable(x, 1));
+  var noise = 0;
+  if (before !== null) noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
+  if (after !== null) noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
+  var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
+  return Math.max(zeroFloor, noiseFloor);
+}
+
 /* Central difference with a relative step. Extrema use this even across a
    corner: abs(x) has a minimum although no derivative exists there. */
 function centralDifference(f, x) {
@@ -143,7 +161,8 @@ export function findZeros(f, a, b) {
   for (i = 0; i < grid.length; i++) if (grid[i][1] === 0) push(grid[i][0]);
   for (const endpointIndex of [0, grid.length - 1]) {
     const endpoint = grid[endpointIndex];
-    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= zeroFloor) push(endpoint[0]);
+    const endpointFloor = localTouchFloor(f, endpoint[0], endpoint[1], scale, zeroFloor);
+    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= endpointFloor) push(endpoint[0]);
   }
 
   for (i = 0; i < grid.length - 1; i++) {
@@ -206,25 +225,11 @@ export function findZeros(f, a, b) {
         minimum = rightValue;
       }
     }
-    /* A cusp such as abs(x*x-2)^0.75 reaches its root exactly, but the
-       subtraction inside it loses a few ulps and the fractional power
-       magnifies that input residue. Moving one input ulp estimates that
-       noise, but fractional powers can amplify it to a macroscopic value.
-       Treating all of that as roundoff would turn abs(x-1)^0.1+0.01 into a
-       false root, so cap the cusp allowance at a small fraction of the
-       plotted output scale; highly ill-conditioned roots are better left
-       unmarked than invented at positive minima. */
-    var beforeX = nextRepresentable(x, -1),
-      afterX = nextRepresentable(x, 1);
-    var before = evaluate(f, beforeX),
-      after = evaluate(f, afterX);
-    var noise = 0;
-    if (minimum !== null && before !== null)
-      noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
-    if (minimum !== null && after !== null)
-      noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
-    var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
-    var touchFloor = Math.max(zeroFloor, noiseFloor);
+    /* Tangential admission uses the same local noise estimate as endpoints:
+       abs(x*x-2)^0.75 genuinely touches zero but carries cancellation
+       residue, while abs(x-1)^0.1+0.01 is a positive cusp and must not be
+       invented as a root. */
+    var touchFloor = localTouchFloor(f, x, minimum, scale, zeroFloor);
     if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
   }
 
