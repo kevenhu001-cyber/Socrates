@@ -21,6 +21,7 @@ import {
 } from '../../../services/core/usageTracker.js';
 import { setChatTurnStatus } from '../../../services/core/chatTurns.js';
 import { streamChatCompletion } from '../../../services/core/llm/stream.js';
+import type { TurnCompatibility } from '../../../services/core/llm/types.js';
 import { annotateSpan, withSpan } from '../../../lib/telemetry.js';
 import type { ChatTiming } from '../../../lib/chatTiming.js';
 import type { createTurnWatchdog } from '../../../lib/turnWatchdog.js';
@@ -284,6 +285,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     let emptyAnswerRepairs = 0;
     let markupRepairHop = -1;
     const usedToolCallIds = new Set<string>();
+    /* One set per turn: a field a provider already rejected once is skipped
+       by later hops instead of paying the same failed round trip again. */
+    const turnCompatibility: TurnCompatibility = new Set();
     let citationSealed = false;
     let citationRetryText = '';
 
@@ -316,6 +320,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         req.body?.clientTimeZone,
         toolCtx.chartTemplate,
         toolCtx.acAnalysis,
+        toolCtx.sliderFunction,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
@@ -381,6 +386,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
               userId: req.userId,
               cacheSessionId: sessionIdFromQuery ?? undefined,
               usedToolCallIds,
+              turnCompatibility,
               /* the operator's own statement
                * about their endpoint wins over the registry's host heuristic. */
               instantEncoding: provider.instantEncoding ?? null,
@@ -732,7 +738,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                   url: item?.url,
                   title: item?.title,
                 });
-                return source && source.kind !== 'pdf-page' ? [{ url: source.url, title: source.title }] : [];
+                return source && source.kind !== 'pdf-page'
+                  ? [{ url: source.url, title: source.title }]
+                  : [];
               })
             : [];
         executedToolCalls.push({

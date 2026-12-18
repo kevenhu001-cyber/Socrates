@@ -214,6 +214,55 @@ export function recordHttpMetrics(
   });
 }
 
+/* One model call can require several POSTs; neither is a count of chat turns.
+   Keep the two denominators separate and never label by endpoint or model. */
+const providerCalls = meter.createCounter('socrates.llm.calls', {
+  description: 'Completed model calls by mode, outcome and recovery path.',
+});
+const providerAttempts = meter.createCounter('socrates.llm.attempts', {
+  description: 'Provider POST attempts by mode and attempt kind.',
+});
+const callTally = new Map<string, number>();
+const attemptTally = new Map<string, number>();
+
+export type ProviderReply = 'output' | 'empty' | 'filtered';
+export type ProviderOutcome =
+  | ProviderReply
+  | 'cancelled'
+  | 'quota'
+  | 'rate_limit'
+  | 'auth'
+  | 'rejected'
+  | 'upstream'
+  | 'transport'
+  | 'response'
+  | 'local';
+
+export function observeProviderCall(stream: boolean) {
+  const mode = stream ? 'stream' : 'buffered';
+  let retried = false;
+  let adapted = false;
+  return {
+    attempt(kind: 'initial' | 'retry' | 'compatibility') {
+      if (kind === 'retry') retried = true;
+      if (kind === 'compatibility') adapted = true;
+      const key = `${mode}|${kind}`;
+      attemptTally.set(key, (attemptTally.get(key) ?? 0) + 1);
+      providerAttempts.add(1, { 'llm.mode': mode, 'llm.attempt': kind });
+    },
+    finish(outcome: ProviderOutcome) {
+      const path = adapted ? (retried ? 'mixed' : 'compatibility') : retried ? 'retry' : 'initial';
+      const key = `${mode}|${outcome}|${path}`;
+      callTally.set(key, (callTally.get(key) ?? 0) + 1);
+      providerCalls.add(1, { 'llm.mode': mode, 'llm.outcome': outcome, 'llm.path': path });
+    },
+  };
+}
+
+export function providerTallySnapshot() {
+  return { calls: Object.fromEntries(callTally), attempts: Object.fromEntries(attemptTally) };
+}
+
 /* ── Visual tool validation ────────────────────────────────────────────
    One counter for render_intelligent_ui outcomes, so
    a dashboard can show rejection rate by stage and template. Labels are

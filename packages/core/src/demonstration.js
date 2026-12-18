@@ -9,6 +9,7 @@ export { evaluateDemonstrationExpression } from './simulation/expression/evaluat
 export { isDemonstrationBudgetError } from './simulation/foundation.js';
 export { normalizeDemonstrationProgram } from './simulation/compiler/normalize.js';
 export { validateDemonstration } from './simulation/compiler/validate.js';
+export { probeDemonstrationRuntime } from './simulation/compiler/probe.js';
 export {
   createDemonstrationRuntime,
   compileDemonstrationRuntime,

@@ -97,47 +97,48 @@ function samplePlot(
       color: (view as DemonstrationTrajectory).color,
     },
   ];
-  const curves: Curve[] = source
-    .filter((curve) => curve.interpolation !== 'stem')
-    .map((curve) => {
-      const count = Math.min(160, curve.samples ?? 121);
-      const points: Point[] = [];
-      const history = plot?.history;
-      const lo = history ? Math.max(0, x[0]) : x[0];
-      const hi = history ? Math.min(time, x[1]) : x[1];
-      if (hi >= lo && (xScale !== 'log' || lo > 0)) {
-        for (let i = 0; i < count; i++) {
-          const f = i / (count - 1);
-          const u =
-            xScale === 'log'
-              ? Math.exp(Math.log(lo) + f * (Math.log(hi) - Math.log(lo)))
-              : lo + f * (hi - lo);
-          const t = history ? u : !plot ? time * f : time;
-          const px = plot ? u : read(rt, (view as DemonstrationTrajectory).horizontal, t);
-          if (px == null || Math.abs(px) > 1e9) {
-            /* A trajectory gap keeps the last known x so the trace does not
-               jump back to the axis origin between invalid samples. */
-            if (!plot) {
-              const previous = points.at(-1);
-              if (previous) points.push([previous[0], null]);
-            }
-            continue;
+  const curves: Curve[] = source.map((curve) => {
+    const count = Math.min(2049, curve.samples ?? 121);
+    const points: Point[] = [];
+    const history = plot?.history;
+    const lo = history ? Math.max(0, x[0]) : x[0];
+    const hi = history ? Math.min(time, x[1]) : x[1];
+    /* A history or trajectory at t = 0 has one real observation; emit that
+       single point instead of 121 identical samples. */
+    const n = (history && hi === lo) || (!plot && time === 0) ? 1 : count;
+    if (hi >= lo && (xScale !== 'log' || lo > 0)) {
+      for (let i = 0; i < n; i++) {
+        const f = n === 1 ? 0 : i / (n - 1);
+        const u =
+          xScale === 'log'
+            ? Math.exp(Math.log(lo) + f * (Math.log(hi) - Math.log(lo)))
+            : lo + f * (hi - lo);
+        const t = history ? u : !plot ? time * f : time;
+        const px = plot ? u : read(rt, (view as DemonstrationTrajectory).horizontal, t);
+        if (px == null || Math.abs(px) > 1e9) {
+          /* A trajectory gap keeps the last known x so the trace does not
+             jump back to the axis origin between invalid samples. */
+          if (!plot) {
+            const previous = points.at(-1);
+            if (previous) points.push([previous[0], null]);
           }
-          const py = read(rt, curve.expression, t, px, sliceY);
-          points.push([
-            px,
-            py == null || Math.abs(py) > 1e9 || (yScale === 'log' && py <= 0) ? null : py,
-          ]);
+          continue;
         }
+        const py = read(rt, curve.expression, t, px, sliceY);
+        points.push([
+          px,
+          py == null || Math.abs(py) > 1e9 || (yScale === 'log' && py <= 0) ? null : py,
+        ]);
       }
-      return {
-        label: curve.label,
-        color: curve.color,
-        dashed: curve.dashed,
-        interpolation: curve.interpolation === 'stem' ? undefined : curve.interpolation,
-        points,
-      };
-    });
+    }
+    return {
+      label: curve.label,
+      color: curve.color,
+      dashed: curve.dashed,
+      interpolation: curve.interpolation,
+      points,
+    };
+  });
   const markers = (plot?.markers ?? []).flatMap(({ x: mx, y: my, label, color }) => {
     const px = read(rt, mx, time);
     const py = read(rt, my, time);
@@ -159,7 +160,9 @@ function samplePlot(
     yScale,
     curves,
     markers,
-    partial: curves.length !== source.length,
+    partial:
+      markers.length !== (plot?.markers?.length ?? 0) ||
+      curves.some((curve) => curve.points.length > 0 && curve.points.every(([, v]) => v === null)),
   };
 }
 

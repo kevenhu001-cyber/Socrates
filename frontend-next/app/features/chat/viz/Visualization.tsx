@@ -29,7 +29,9 @@ import { useLanguage } from '../../../lib/language';
 import styles from '../chat.module.css';
 import { truncateLabel } from './labels';
 import { mermaidText } from './mermaidText';
-import { chartDurations, optionForChart } from './options';
+import { chartDurations, normalizeFunction, optionForChart } from './options';
+import { FunctionReadout } from './FunctionReadout';
+import { navigableIndices, nextNavSelection, type NavSelection } from './chartSelection';
 import { chartPalette, vizVars } from './themeColors';
 import { asVisualizationSpec, type VizSpec, type VizShape } from './spec';
 import {
@@ -137,8 +139,6 @@ function Chart({
   );
 }
 
-type ChartSelection = { series: number; point: number };
-
 const EXPLORATION_KEYS = new Set([
   'ArrowLeft',
   'ArrowRight',
@@ -148,26 +148,6 @@ const EXPLORATION_KEYS = new Set([
   'End',
   'Escape',
 ]);
-
-function clampIndex(value: number, length: number) {
-  return Math.max(0, Math.min(length - 1, value));
-}
-
-function nextSeriesIndex(key: string, prior: ChartSelection | null, count: number) {
-  let series = prior?.series ?? 0;
-  if (prior && key === 'ArrowDown') series += 1;
-  if (prior && key === 'ArrowUp') series -= 1;
-  return clampIndex(series, count);
-}
-
-function nextPointIndex(key: string, prior: ChartSelection | null, count: number) {
-  if (key === 'Home') return 0;
-  if (key === 'End') return count - 1;
-  let point = prior?.point ?? 0;
-  if (prior && key === 'ArrowRight') point += 1;
-  if (prior && key === 'ArrowLeft') point -= 1;
-  return clampIndex(point, count);
-}
 
 function printableValue(result: unknown) {
   if (typeof result === 'string') return result;
@@ -179,11 +159,28 @@ function printableValue(result: unknown) {
 
 function chartPointAnnouncement(
   entry: { name?: string; data?: unknown[] },
-  selection: ChartSelection,
+  selection: NavSelection,
   spec: VizSpec,
-  length: number,
 ) {
   const raw = entry.data?.[selection.point];
+  const seriesName = printableValue(entry.name);
+  const ordinal = `${selection.ordinal + 1} / ${selection.count}`;
+  /* Cartesian [x, y] rows read with their authored axis names. */
+  if (
+    Array.isArray(raw) &&
+    (spec.template === 'function' || spec.template === 'demonstrationPlot')
+  ) {
+    const xLabel = printableValue(spec.payload.xLabel) || 'x';
+    const yLabel = printableValue(spec.payload.yLabel) || 'y';
+    return [
+      seriesName,
+      ordinal,
+      `${xLabel}: ${printableValue(raw[0])}`,
+      `${yLabel}: ${printableValue(raw[1])}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   const item =
     raw && typeof raw === 'object' && !Array.isArray(raw)
       ? (raw as { name?: unknown; value?: unknown })
@@ -193,8 +190,7 @@ function chartPointAnnouncement(
     spec.payload.categories?.[selection.point] ??
     spec.payload.indicators?.[selection.point]?.name;
   const value = item?.value ?? raw;
-  const seriesName = printableValue(entry.name);
-  const categoryLabel = printableValue(category) || `${selection.point + 1} / ${length}`;
+  const categoryLabel = printableValue(category) || ordinal;
   const valueLabel = Array.isArray(value)
     ? value.map(printableValue).filter(Boolean).join(', ')
     : printableValue(value);
@@ -210,11 +206,14 @@ export function ChartStage({
   height,
   onFailure,
   keyboard = false,
+  selectionReadout = false,
 }: Readonly<{
   spec: VizSpec;
   height?: number;
   onFailure?: () => void;
   keyboard?: boolean;
+  /** Show the selection announcement as a visible row under the chart. */
+  selectionReadout?: boolean;
 }>) {
   const t = useLanguage();
   const instructionsId = useId();
@@ -230,6 +229,17 @@ export function ChartStage({
   const series = useRef<Array<{ name?: string; data?: unknown[] }>>([]);
   const selected = useRef<{ series: number; point: number } | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  /* The function plot is normalized once per spec and shared by the option
+     builder and the evaluate readout — a malformed spec surfaces as the
+     stage error, not a second throw outside the paint guard. */
+  const functionPlot = useMemo(() => {
+    if (spec.template !== 'function') return undefined;
+    try {
+      return normalizeFunction(spec);
+    } catch {
+      return null;
+    }
+  }, [spec]);
 
   useEffect(() => {
     const element = host.current;
@@ -266,13 +276,29 @@ export function ChartStage({
          function figure they merge series+legend and skip animation so the
          svg root, camera and zoom survive each update. */
       const isSimulation = spec.template === 'demonstrationPlot';
+      if (spec.template === 'function' && functionPlot === null)
+        throw new Error('Invalid function plot');
       const option = optionForChart(
         spec,
         chartPalette(dark),
         painted.current && !staticMotion && !isSimulation,
         chartDurations(),
+        spec.template === 'function' ? (functionPlot ?? undefined) : undefined,
       );
       series.current = Array.isArray(option.series) ? option.series : [];
+      /* Any fresh option install invalidates the highlighted point — same
+         index may now carry a different value. Clear it silently rather
+         than announce a stale read; playback must not spam the region. */
+      if (selected.current) {
+        chart.dispatchAction({
+          type: 'downplay',
+          seriesIndex: selected.current.series,
+          dataIndex: selected.current.point,
+        });
+        chart.dispatchAction({ type: 'hideTip' });
+        selected.current = null;
+        setAnnouncement('');
+      }
       const updateSeries = painted.current && (spec.template === 'function' || isSimulation);
       chart.setOption(
         option,
@@ -285,11 +311,47 @@ export function ChartStage({
       painted.current = false;
       setPhase('error');
     }
-  }, [chart, dark, spec, staticMotion]);
+  }, [chart, dark, functionPlot, spec, staticMotion]);
 
   useEffect(() => {
     if (phase === 'error') onFailure?.();
   }, [onFailure, phase]);
+
+  /* Single path for selecting or clearing a highlighted point, used by both
+     keyboard navigation and plot taps. */
+  const applySelection = useCallback(
+    (selection: NavSelection | null) => {
+      if (!chart || chart.isDisposed()) return;
+      const prior = selected.current;
+      if (prior)
+        chart.dispatchAction({
+          type: 'downplay',
+          seriesIndex: prior.series,
+          dataIndex: prior.point,
+        });
+      if (!selection) {
+        selected.current = null;
+        setAnnouncement('');
+        chart.dispatchAction({ type: 'hideTip' });
+        return;
+      }
+      const entry = series.current[selection.series];
+      if (!entry) return;
+      selected.current = { series: selection.series, point: selection.point };
+      chart.dispatchAction({
+        type: 'highlight',
+        seriesIndex: selection.series,
+        dataIndex: selection.point,
+      });
+      chart.dispatchAction({
+        type: 'showTip',
+        seriesIndex: selection.series,
+        dataIndex: selection.point,
+      });
+      setAnnouncement(chartPointAnnouncement(entry, selection, spec));
+    },
+    [chart, spec],
+  );
 
   const explore = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!chart || chart.isDisposed() || !series.current.some((entry) => entry.data?.length)) return;
@@ -299,24 +361,60 @@ export function ChartStage({
     if (key === 'Escape' && !prior) return;
     event.preventDefault();
     event.stopPropagation();
-    if (prior)
-      chart.dispatchAction({ type: 'downplay', seriesIndex: prior.series, dataIndex: prior.point });
     if (key === 'Escape') {
-      selected.current = null;
-      setAnnouncement('');
-      chart.dispatchAction({ type: 'hideTip' });
+      applySelection(null);
       return;
     }
-    const index = nextSeriesIndex(key, prior, series.current.length);
-    const entry = series.current[index];
-    const length = entry?.data?.length ?? 0;
-    if (!entry || !length) return;
-    const selection = { series: index, point: nextPointIndex(key, prior, length) };
-    selected.current = selection;
-    chart.dispatchAction({ type: 'highlight', seriesIndex: index, dataIndex: selection.point });
-    chart.dispatchAction({ type: 'showTip', seriesIndex: index, dataIndex: selection.point });
-    setAnnouncement(chartPointAnnouncement(entry, selection, spec, length));
+    /* Navigation runs over real points only — gap separators and stem
+       baseline vertices are drawing artefacts that never get selected. */
+    applySelection(nextNavSelection(key, prior, series.current, spec));
   };
+
+  /* Tap-to-inspect on simulation plots: pick the nearest real navigable
+     sample in screen pixels; a second tap on the same point clears. */
+  useEffect(() => {
+    if (
+      !chart ||
+      chart.isDisposed() ||
+      !selectionReadout ||
+      spec.template !== 'demonstrationPlot' ||
+      phase !== 'ready'
+    )
+      return;
+    const tap = (event: { offsetX: number; offsetY: number }) => {
+      if (!chart.containPixel({ gridIndex: 0 }, [event.offsetX, event.offsetY])) return;
+      let best: NavSelection | null = null;
+      let bestDistance = Infinity;
+      series.current.forEach((entry, seriesIndex) => {
+        const valids = navigableIndices(spec, seriesIndex, entry.data);
+        valids.forEach((pointIndex, ordinal) => {
+          const raw = entry.data?.[pointIndex];
+          if (!Array.isArray(raw)) return;
+          const x = Number(raw[0]);
+          const y = Number(raw[1]);
+          if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+          const pixel = chart.convertToPixel({ gridIndex: 0 }, [x, y]);
+          if (!Array.isArray(pixel) || !chart.containPixel({ gridIndex: 0 }, pixel)) return;
+          const distance = (pixel[0] - event.offsetX) ** 2 + (pixel[1] - event.offsetY) ** 2;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = { series: seriesIndex, point: pointIndex, ordinal, count: valids.length };
+          }
+        });
+      });
+      if (!best) return;
+      const hit: NavSelection = best;
+      const prior = selected.current;
+      applySelection(
+        prior && prior.series === hit.series && prior.point === hit.point ? null : hit,
+      );
+    };
+    const zr = chart.getZr();
+    zr.on('click', tap);
+    return () => {
+      zr.off('click', tap);
+    };
+  }, [applySelection, chart, phase, selectionReadout, spec]);
 
   return (
     <div className={styles.chartViewport}>
@@ -340,7 +438,19 @@ export function ChartStage({
           })}
         </VisuallyHidden>
       )}
-      {keyboard && <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>}
+      {keyboard &&
+        (selectionReadout ? (
+          announcement ? (
+            <div className={styles.chartSelectionReadout} aria-live="polite">
+              {announcement}
+            </div>
+          ) : null
+        ) : (
+          <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
+        ))}
+      {phase === 'ready' && spec.template === 'function' && chart && functionPlot && (
+        <FunctionReadout chart={chart} dark={dark} normalized={functionPlot} />
+      )}
       {phase === 'loading' && (
         <FigureStatus className={styles.chartStageStatus}>
           {t({ en: 'Drawing chart…', zh: '正在绘制图表…' })}
@@ -428,12 +538,7 @@ function standaloneSvgSource(source: string) {
    inheritance. Bake the transcript's ink/muted/line/accent as --viz-* custom
    properties: a free-form widget that paints with them sits on the card in
    either scheme instead of bringing its own white page. */
-function sandboxDocument(
-  source: string,
-  template: string,
-  title: string,
-  dark: boolean,
-) {
+function sandboxDocument(source: string, template: string, title: string, dark: boolean) {
   const allowScripts = template === 'interactive_simulation';
   if (!extensionIsSafe(source, allowScripts)) return '';
   const svg = template === 'svg_illustration' ? standaloneSvgSource(source) : '';

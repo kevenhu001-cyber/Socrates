@@ -101,6 +101,8 @@ async function runTurn(replies, visual = false, body = {}) {
     bodies.push(JSON.parse(String(options?.body)));
     const body = replies[Math.min(bodies.length - 1, replies.length - 1)];
     if (body === 'reject-choice') return new Response('unsupported tool_choice', { status: 400 });
+    if (body === 'reject-usage')
+      return new Response('unknown field stream_options', { status: 400 });
     return new Response(body);
   };
   const emitter = createEmitter();
@@ -263,6 +265,36 @@ test('a progress sentence before discovery cannot mask an empty final hop', asyn
   assert.equal(bodies[2].tools, undefined);
   assert.equal(state.executedToolCalls.length, 1);
   assert.match(state.fullText, /Here is the result/);
+});
+
+test("a visualization follow-up reuses only this turn's accepted compatibility settings", async () => {
+  const call = {
+    index: 0,
+    id: 'ui-1',
+    type: 'function',
+    function: {
+      name: 'get_ui_contract',
+      arguments: JSON.stringify({ kind: 'visualization', template: 'function' }),
+    },
+  };
+  const native =
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const { bodies, state, emitter } = await runTurn(
+    ['reject-usage', native, stopFrame('Result.')],
+    true,
+  );
+  assert.equal(bodies.length, 3);
+  assert.equal(bodies[0].stream_options.include_usage, true);
+  for (const body of bodies.slice(1)) {
+    assert.equal(body.stream_options, undefined);
+    assert.equal(body.tools[0].function.name, 'get_ui_contract');
+    assert.equal(body.turnCompatibility, undefined);
+  }
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.deepEqual(emitter.contentCalls, ['Result.']);
+  const fresh = await runTurn([stopFrame('Fresh.')], true);
+  assert.equal(fresh.bodies[0].stream_options.include_usage, true);
 });
 
 test('explicit search requests retain native tools after a tool_choice rejection', async () => {

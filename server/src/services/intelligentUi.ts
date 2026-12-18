@@ -6,7 +6,8 @@ import {
 import { PHYSICS_MODELS } from '@socrates/core/physicsModelRegistry';
 import { VISUALIZATION_TEMPLATES, validateVisualizationSpec } from './visualization.js';
 import { validateIntelligentUi as validateEnvelope } from '@socrates/core/intelligentUiValidation';
-import { normalizeIntelligentUiArgs } from './intelligentUiNormalize.js';
+import { probeDemonstrationRuntime } from '@socrates/core/demonstration';
+import { initialStateForNodes, normalizeIntelligentUiArgs } from './intelligentUiNormalize.js';
 import { inspectOpenUiProgram } from './openUiProgram.js';
 import type { IntelligentUiFailure } from './intelligentUiFeedback.js';
 import { TOOL_NAMES } from './tools/toolNames.js';
@@ -267,10 +268,7 @@ export const INTELLIGENT_UI_TOOL = {
 };
 
 /** Compact request schema only; never use this for argument repair. */
-function providerTool<T>(
-  program: T,
-  description = INTELLIGENT_UI_TOOL.function.description,
-) {
+function providerTool<T>(program: T, description = INTELLIGENT_UI_TOOL.function.description) {
   const { parameters } = INTELLIGENT_UI_TOOL.function;
   const { nodes } = parameters.properties;
   return {
@@ -373,16 +371,46 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
   }
   const visualizations: Array<Record<string, unknown>> = [];
   const warnings: string[] = [];
-  for (const node of (
+  /* Native panel state binds {key} formula placeholders at render — validate
+     the actually-bound expression, not a neutral stand-in. */
+  const nodes = (
     document as {
       nodes: Array<{
         id: string;
         type: string;
+        bind?: string;
+        parent?: unknown;
+        state?: unknown;
+        value?: unknown;
         source?: string;
         action?: { type?: string; key?: string; prompt?: unknown; url?: unknown };
       }>;
     }
-  ).nodes) {
+  ).nodes;
+  const initialState = initialStateForNodes(nodes);
+  // A declared slider without an initial value is NOT a free math variable.
+  // Keep it recognizable through normalization so `{t}` cannot become x.
+  for (const node of nodes) {
+    if (node.type === 'slider' && node.bind && !(node.bind in initialState))
+      initialState[node.bind] = undefined;
+  }
+  for (const node of nodes) {
+    if (node.type === 'demonstration') {
+      /* Static validation cannot see failures that only appear when the
+         equations are evaluated: nonfinite initial states, singular mass
+         matrices, divergent or undersampled dynamics. Probe the exact
+         runtime the browser compiles so the model can fix them here. */
+      const probe = probeDemonstrationRuntime((node as { program?: unknown }).program);
+      if (!probe.ok) {
+        const issues = [{ path: `nodes.${node.id}.${probe.path}`, message: probe.message }];
+        return fail(
+          `Demonstration node "${node.id}": ${issues[0].path}: ${probe.message}`,
+          'demonstration',
+          node.id,
+          { componentType: 'demonstration', issues },
+        );
+      }
+    }
     if (node.type === 'button' || node.action) {
       const action = node.action;
       if (!action || !['set', 'increment', 'prompt', 'open_url'].includes(action.type || ''))
@@ -421,7 +449,7 @@ export function validateIntelligentUi(value: unknown): IntelligentUiValidation {
             : undefined,
         payload: vizNode.payload,
       };
-      const validation = validateVisualizationSpec(spec);
+      const validation = validateVisualizationSpec(spec, initialState);
       if (!validation.ok) {
         const issues = validation.issues.map((issue) => ({
           path: `nodes.${node.id}.${issue.path}`,

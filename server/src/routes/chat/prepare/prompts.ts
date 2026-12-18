@@ -26,6 +26,7 @@ import {
   getWebSearchRoutingPrompt,
   getAcAnalysisPrompt,
   getVisualizationPrompt,
+  getFunctionSliderPrompt,
 } from '../../../lib/prompts.js';
 import {
   classifyClientSystemMessages,
@@ -294,6 +295,7 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   clientTimeZone?: unknown,
   chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
   acAnalysis = false,
+  sliderFunction = false,
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
@@ -319,15 +321,23 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
   if (nameSet.has('render_intelligent_ui')) {
     const visual = (await getVisualizationPrompt())?.trim();
     if (visual) {
-      const example = chartTemplate
-        ? JSON.stringify({
-            nodes: [{
-              type: 'visualization',
-              template: chartTemplate,
-              payload: VISUALIZATION_TEMPLATE_CONTRACTS[chartTemplate].payload,
-            }],
-          })
-        : '';
+      const sliderExample =
+        sliderFunction && chartTemplate === 'function'
+          ? (await getFunctionSliderPrompt())?.trim()
+          : '';
+      const example =
+        sliderExample ||
+        (chartTemplate
+          ? JSON.stringify({
+              nodes: [
+                {
+                  type: 'visualization',
+                  template: chartTemplate,
+                  payload: VISUALIZATION_TEMPLATE_CONTRACTS[chartTemplate].payload,
+                },
+              ],
+            })
+          : '');
       blocks.push(
         visual
           .replace('{{MAX_VISUALIZATION_POINTS}}', String(MAX_VISUALIZATION_POINTS))

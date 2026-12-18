@@ -13,8 +13,50 @@ import { normalizeDemonstrationProgram } from './simulation/compiler/normalize.j
 
 const ITEM_KEYS = new Set(['item', 'items']);
 
+const FUNCTION_SOURCES = [
+  'functions',
+  'expression',
+  'expr',
+  'formula',
+  'equation',
+  'eq',
+  'expressions',
+  'series',
+];
+const FUNCTION_DOMAINS = ['domain', 'xRange', 'x_range', 'xDomain'];
+
 function isRecord(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Keep each explicit payload group authoritative, even when the node uses a different alias.
+function collectFunctionFields(node) {
+  const source = node.payload === undefined ? node.data : node.payload;
+  if (source !== undefined && !isRecord(source)) return;
+  const payload = { ...source };
+  for (const keys of [
+    FUNCTION_SOURCES,
+    FUNCTION_DOMAINS,
+    ['xLabel'],
+    ['yLabel'],
+    ['xAxis'],
+    ['yAxis'],
+    ['annotations'],
+  ]) {
+    if (keys.some((key) => Object.hasOwn(payload, key))) continue;
+    for (const key of keys) {
+      if (!Object.hasOwn(node, key)) continue;
+      payload[key] = node[key];
+      delete node[key];
+    }
+  }
+  if (
+    isRecord(payload.functions) &&
+    Object.keys(payload.functions).length === 1 &&
+    ('item' in payload.functions || 'items' in payload.functions)
+  )
+    payload.functions = asArray(payload.functions);
+  if (Object.keys(payload).length) node.payload = payload;
 }
 
 /** `{item: X}` / `{items: [...]}` -> an array; arrays are normalized item-wise. */
@@ -87,18 +129,30 @@ export function normalizeIntelligentUiNode(raw) {
     }
   }
 
+  const template =
+    node.type === 'chart' || node.type === 'visualization'
+      ? [node.template, node.kind, node.chartType, node.chart].find(
+          (name) => typeof name === 'string',
+        )
+      : undefined;
+
   // Structured chart payloads use the same validation and renderer as
   // visualization nodes. Keep the separate chart type for bound point lists.
-  if (node.type === 'chart' && (node.payload !== undefined || isRecord(node.data))) {
+  if (
+    node.type === 'chart' &&
+    (node.payload !== undefined ||
+      isRecord(node.data) ||
+      (template !== undefined &&
+        normalizeVisualizationTemplate(template) === 'function' &&
+        FUNCTION_SOURCES.some((key) => Object.hasOwn(node, key))))
+  ) {
     node.type = 'visualization';
   }
 
   if (node.type === 'visualization') {
     if (!Object.hasOwn(node, 'id')) node.id = 'vis_' + Math.random().toString(36).slice(2, 8);
-    const template = [node.template, node.kind, node.chartType, node.chart].find(
-      (name) => typeof name === 'string',
-    );
     node.template = normalizeVisualizationTemplate(template ?? 'bar');
+    if (node.template === 'function') collectFunctionFields(node);
     if (node.payload === undefined) {
       if (isRecord(node.data)) node.payload = node.data;
       else if (isRecord(node.series) || Array.isArray(node.series))
@@ -247,4 +301,34 @@ export function normalizeIntelligentUiPatchArgs(value) {
       return next;
     }),
   };
+}
+
+/** Safe state keys must not shadow prototypes or exceed id bounds. */
+const SAFE_STATE_KEY = /^[A-Za-z0-9._:-]{1,80}$/;
+const FORBIDDEN_STATE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Initial panel state for a node list: first root node wins per key, and
+ * inherited or dangerous keys are never admitted. DOM-free so both the
+ * client surface and the server validator share it.
+ */
+export function initialStateForNodes(nodes) {
+  const state = {};
+  if (!Array.isArray(nodes)) return state;
+  for (const node of nodes) {
+    if (!node || typeof node !== 'object' || node.parent || !isRecord(node.state)) continue;
+    for (const [key, value] of Object.entries(node.state)) {
+      if (!(key in state) && SAFE_STATE_KEY.test(key) && !FORBIDDEN_STATE_KEYS.has(key))
+        state[key] = value;
+    }
+  }
+  // A literal slider value is a fallback only. Never synthesize a value from min or step.
+  for (const node of nodes) {
+    if (node?.type !== 'slider' || typeof node.bind !== 'string') continue;
+    const key = node.bind;
+    if (key in state || !SAFE_STATE_KEY.test(key) || FORBIDDEN_STATE_KEYS.has(key)) continue;
+    const value = numberLike(node.value);
+    if (Number.isFinite(value)) state[key] = value;
+  }
+  return state;
 }

@@ -17,6 +17,21 @@ export declare function coerceNumber(value: unknown): number | null | undefined;
 /** Rewrite hand-written expressions (`y = 2x²`, `3sin(x)`) to the parser's syntax. */
 export declare function normalizeFunctionExpression(source: unknown): string;
 
+/**
+ * Substitute `{key}` placeholders in a formula with live panel state values.
+ * Numeric substitutions are parenthesised; unknown or non-scalar keys keep
+ * their literal braces.
+ */
+export declare function bindingKey(state: Record<string, unknown>, key: string): string;
+export declare function bindFunctionExpression(
+  source: string,
+  state: Readonly<Record<string, unknown>>,
+): string;
+export declare function hasUninitializedBinding(
+  source: string,
+  state: Readonly<Record<string, unknown>>,
+): boolean;
+
 export interface NormalizedVisualization {
   /** The canonical spec; a non-object input is returned unchanged. */
   spec: unknown;
@@ -24,8 +39,12 @@ export interface NormalizedVisualization {
   warnings: string[];
 }
 
-/** Normalize an untrusted visualization spec without mutating it. Never throws. */
-export declare function normalizeVisualizationSpec(input: unknown): NormalizedVisualization;
+/** Normalize an untrusted visualization spec without mutating it. Never throws.
+ * `bindings` (live panel state) keeps `{key}` formula templates templated. */
+export declare function normalizeVisualizationSpec(
+  input: unknown,
+  bindings?: Readonly<Record<string, unknown>>,
+): NormalizedVisualization;
 
 /** Finite, strictly increasing x coordinates on a declared line/area value axis. */
 export declare function numericLineAxis(

@@ -5,7 +5,11 @@ import {
 import { normalizeLearningUiNode, learningUiIssues } from './learningUi.js';
 import { validateDemonstration } from './simulation/compiler/validate.js';
 import { physicsParametersError } from './physicsModelRegistry.js';
-import { normalizeIntelligentUiArgs } from './intelligentUiNormalize.js';
+import {
+  initialStateForNodes,
+  normalizeIntelligentUiArgs,
+  numberLike,
+} from './intelligentUiNormalize.js';
 import { VISUALIZATION_TEMPLATES } from './visualizationTemplates.js';
 
 const TYPES = [
@@ -79,6 +83,7 @@ export function validateIntelligentUi(value) {
   if (JSON.stringify(spec.nodes).length > 60000)
     return { ok: false, error: 'UI document too large', kind: 'document' };
   const nodes = spec.nodes;
+  const defaults = initialStateForNodes(nodes);
   const ids = new Set();
   for (const node of nodes) {
     const id =
@@ -118,6 +123,32 @@ export function validateIntelligentUi(value) {
       path: `nodes.${id}.${issue.path}`,
       message: issue.message,
     }));
+    if (node.type === 'slider' && !controlIssues.length) {
+      const key = node.bind;
+      const initial = numberLike(defaults[key]);
+      const min = node.min ?? 0,
+        max = node.max ?? 100;
+      if (
+        Object.hasOwn(defaults, key) &&
+        (!Number.isFinite(initial) ||
+          (typeof min === 'number' && initial < min) ||
+          (typeof max === 'number' && initial > max))
+      ) {
+        controlIssues.push({
+          path: `nodes.${id}.bind`,
+          message: 'Initialize the bound state with a finite number in the slider range',
+        });
+      } else if (
+        !Object.hasOwn(defaults, key) &&
+        node.value !== undefined &&
+        (node.value === null || typeof node.value !== 'object' || Array.isArray(node.value))
+      ) {
+        controlIssues.push({
+          path: `nodes.${id}.value`,
+          message: 'Expected a finite slider initial value',
+        });
+      }
+    }
     if (controlIssues.length)
       return {
         ok: false,

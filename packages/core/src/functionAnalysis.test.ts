@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseFunctionExpression } from './visualizationMath.js';
+import {
+  derivative,
+  findExtrema,
+  findIntersections,
+  findZeros,
+  integrate,
+} from './functionAnalysis.js';
+
+const f = (source: string) => parseFunctionExpression(source);
+
+describe('findZeros', () => {
+  it('refines sign-change roots to high precision', () => {
+    const zeros = findZeros(f('x^2-2'), 0, 2);
+    assert.equal(zeros.length, 1);
+    assert.ok(Math.abs(zeros[0] - Math.SQRT2) < 1e-8, String(zeros[0]));
+  });
+
+  it('finds all three roots of x^3-x', () => {
+    const zeros = findZeros(f('x^3-x'), -2, 2);
+    assert.equal(zeros.length, 3);
+    assert.ok(Math.abs(zeros[0] + 1) < 1e-8);
+    assert.ok(Math.abs(zeros[1]) < 1e-8);
+    assert.ok(Math.abs(zeros[2] - 1) < 1e-8);
+  });
+
+  it('never reports a pole as a zero', () => {
+    /* 1/x flips sign across the asymptote: the bisection bracket converges
+       on the pole, where |f| explodes instead of vanishing. */
+    assert.deepEqual(findZeros(f('1/x'), -1, 1), []);
+    assert.deepEqual(findZeros(f('1/(x-1)'), 0, 2), []);
+  });
+
+  it('skips non-finite regions without inventing zeros', () => {
+    assert.deepEqual(findZeros(f('ln(x)'), -5, 0.5), []);
+    const zeros = findZeros(f('ln(x)'), 0.5, 5);
+    assert.equal(zeros.length, 1);
+    assert.ok(Math.abs(zeros[0] - 1) < 1e-8);
+  });
+});
+
+describe('findExtrema', () => {
+  it('classifies minima and maxima by the derivative sweep direction', () => {
+    const min = findExtrema(f('x^2'), -2, 2);
+    assert.equal(min.length, 1);
+    assert.equal(min[0].kind, 'min');
+    assert.ok(Math.abs(min[0].x) < 1e-5);
+    const wave = findExtrema(f('sin(x)'), -3.2, 3.2);
+    assert.equal(wave.length, 2);
+    assert.equal(wave.find((e) => e.x > 0)?.kind, 'max');
+    assert.equal(wave.find((e) => e.x < 0)?.kind, 'min');
+    assert.ok(Math.abs(wave[0].y) < 1.000001 && Math.abs(Math.abs(wave[0].y) - 1) < 1e-4);
+  });
+
+  it('rejects poles disguised as extrema', () => {
+    /* 1/x^2 flips its derivative sign at the asymptote but has no extremum. */
+    assert.deepEqual(findExtrema(f('1/x^2'), -1, 1), []);
+  });
+
+  it('reports nothing for monotone and constant functions', () => {
+    assert.deepEqual(findExtrema(f('x+1'), -2, 2), []);
+    assert.deepEqual(findExtrema(f('exp(x)'), -2, 2), []);
+  });
+
+  it('locates extrema of piecewise-smooth curves', () => {
+    const tent = findExtrema(f('1 - abs(x)'), -2, 2);
+    assert.equal(tent.length, 1);
+    assert.equal(tent[0].kind, 'max');
+    assert.ok(Math.abs(tent[0].y - 1) < 1e-6);
+  });
+});
+
+describe('findIntersections', () => {
+  it('finds both crossings of x and x^2', () => {
+    const points = findIntersections(f('x'), f('x^2'), -1, 2);
+    assert.equal(points.length, 2);
+    assert.ok(Math.abs(points[0].x) < 1e-8);
+    assert.ok(Math.abs(points[1].x - 1) < 1e-8);
+    assert.ok(Math.abs(points[1].y - 1) < 1e-6);
+  });
+});
+
+describe('integrate', () => {
+  it('is exact for low-degree polynomials (Simpson)', () => {
+    assert.ok(Math.abs((integrate(f('x^2'), 0, 1) as number) - 1 / 3) < 1e-10);
+    assert.ok(Math.abs((integrate(f('x^3'), 0, 2) as number) - 4) < 1e-10);
+  });
+
+  it('converges for transcendental integrands', () => {
+    assert.ok(Math.abs((integrate(f('sin(x)'), 0, Math.PI) as number) - 2) < 1e-8);
+  });
+
+  it('returns null for improper integrals across poles', () => {
+    assert.equal(integrate(f('1/x'), -1, 1), null);
+  });
+});
+
+describe('derivative', () => {
+  it('matches analytic slopes', () => {
+    assert.ok(Math.abs((derivative(f('x^2'), 1) as number) - 2) < 1e-6);
+    assert.ok(Math.abs((derivative(f('sin(x)'), 0) as number) - 1) < 1e-8);
+  });
+});

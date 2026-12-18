@@ -1,9 +1,16 @@
 /* Theme-aware ECharts options derived from normalized visualization specs. */
 import { isLightColor, toRgba } from '@mantine/core';
 import { numericLineAxis } from '@socrates/core/visualizationNormalize';
-import { robustExtent, sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
+import {
+  derivative,
+  findExtrema,
+  findIntersections,
+  findZeros,
+  integrate,
+} from '@socrates/core/functionAnalysis';
+import { sampleFunction, type FunctionPoint } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './labels';
-import type { SampledView } from '../surface/simulation/protocol';
+import type { Point, SampledView } from '../surface/simulation/protocol';
 import type { VizSpec } from './spec';
 
 /** Concrete colours resolved from CSS variables at mount time. */
@@ -30,10 +37,17 @@ interface NormalizedFunctionSeries {
   name: string;
   role?: string;
   data: FunctionPoint[];
-  expression: string;
+  /** Bare `ln(x)`/`log(x)` — only these keep the automatic (1, 0) callout. */
+  bareLog: boolean;
+  domain: [number, number];
+  /** Authored domain, when the spec gave one — readout 'Outside domain' check. */
+  authoredDomain?: [number, number];
+  finiteCount: number;
+  /** Exact evaluator from the sampler — the readout evaluates entered x. */
+  evaluator: (x: number) => number;
 }
 
-function colorFor(role: string | undefined, index: number, colors: VizColors): string {
+export function colorFor(role: string | undefined, index: number, colors: VizColors): string {
   const byRole = role ? (colors as unknown as Record<string, string>)[role] : undefined;
   if (byRole) return byRole;
   return [colors.primary, colors.secondary, colors.comparison, colors.highlight, colors.baseline][
@@ -73,13 +87,136 @@ function chartValueFormatter(payload: VizSpec['payload']) {
     typeof value === 'number' && Number.isFinite(value) ? format.format(value) : '-';
 }
 
-function normalizeFunction(spec: VizSpec): {
+type AnalysisMark = Record<string, unknown>;
+
+/* Compact teaching-label numbers: 4 significant digits without trailing
+   noise, language-neutral because the marks are pure mathematics. */
+function analysisNumber(value: number): string {
+  /* Bisection lands within 1e-12 of a clean root — a teaching label must
+     read (0, -2), not (4.663e-12, -2). */
+  if (Math.abs(value) < 1e-9) return '0';
+  return String(Number(value.toPrecision(4)));
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+/* Numerical analysis of the sampled curves: zeros, extrema, intersections,
+   tangent lines and integral areas, all computed from the exact evaluators
+   the sampler already built — so a bound slider re-renders the marks with
+   the curve, never against a stale formula. Results use the annotation
+   vocabulary (plus the internal 'segment' kind for tangent lines), which
+   keeps every mark inside the existing markPoint/markLine/markArea paint
+   channels. */
+function computeAnalysisMarks(
+  seriesList: NormalizedFunctionSeries[],
+  raw: unknown,
+): AnalysisMark[] {
+  if (!raw || typeof raw !== 'object' || !seriesList.length) return [];
+  const request = raw as Record<string, unknown>;
+  const marks: AnalysisMark[] = [];
+  const first = seriesList[0];
+
+  if (request.zeros === true)
+    for (const item of seriesList)
+      for (const x of findZeros(item.evaluator, item.domain[0], item.domain[1]))
+        marks.push({
+          kind: 'point',
+          x,
+          y: item.evaluator(x) || 0,
+          label: `x≈${analysisNumber(x)}`,
+          color: 'highlight',
+        });
+
+  if (request.extrema === true)
+    for (const item of seriesList)
+      for (const ex of findExtrema(item.evaluator, item.domain[0], item.domain[1]))
+        marks.push({
+          kind: 'point',
+          x: ex.x,
+          y: ex.y,
+          label: `(${analysisNumber(ex.x)}, ${analysisNumber(ex.y)})`,
+          color: 'success',
+        });
+
+  if (request.intersections === true)
+    for (let i = 0; i < seriesList.length; i++)
+      for (let j = i + 1; j < seriesList.length; j++) {
+        const a = seriesList[i],
+          b = seriesList[j];
+        const lo = Math.max(a.domain[0], b.domain[0]);
+        const hi = Math.min(a.domain[1], b.domain[1]);
+        if (!(lo < hi)) continue;
+        for (const point of findIntersections(a.evaluator, b.evaluator, lo, hi))
+          marks.push({
+            kind: 'point',
+            x: point.x,
+            y: point.y,
+            label: `(${analysisNumber(point.x)}, ${analysisNumber(point.y)})`,
+            color: 'danger',
+          });
+      }
+
+  if (Array.isArray(request.tangents))
+    for (const entry of request.tangents.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as Record<string, unknown>;
+      const x0 = finiteNumber(record.x);
+      if (x0 === null) continue;
+      const item = first;
+      const y0 = item.evaluator(x0);
+      const slope = derivative(item.evaluator, x0);
+      if (!Number.isFinite(y0) || slope === null) continue;
+      /* The segment spans the curve's own domain so the line reads as the
+         tangent without outrunning the plot. */
+      const x1 = item.domain[0],
+        x2 = item.domain[1];
+      const label =
+        typeof record.label === 'string' ? (record.label as string) : `k≈${analysisNumber(slope)}`;
+      marks.push({
+        kind: 'segment',
+        x1,
+        y1: y0 + slope * (x1 - x0),
+        x2,
+        y2: y0 + slope * (x2 - x0),
+        label,
+        color: 'secondary',
+      });
+      marks.push({ kind: 'point', x: x0, y: y0, color: 'secondary' });
+    }
+
+  if (Array.isArray(request.integrals))
+    for (const entry of request.integrals.slice(0, 8)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const record = entry as Record<string, unknown>;
+      const from = finiteNumber(record.from);
+      const to = finiteNumber(record.to);
+      if (from === null || to === null || !(from < to)) continue;
+      const item = first;
+      /* Clip to where the curve actually exists — an authored bound outside
+         the domain must not silently zero the integral. */
+      const lo = Math.max(from, item.domain[0]);
+      const hi = Math.min(to, item.domain[1]);
+      if (!(lo < hi)) continue;
+      const value = integrate(item.evaluator, lo, hi);
+      if (value === null) continue; // improper across a pole — no honest band
+      const label = typeof record.label === 'string' ? record.label : `∫≈${analysisNumber(value)}`;
+      marks.push({ kind: 'band', x1: lo, x2: hi, label, color: 'primary' });
+    }
+
+  return marks;
+}
+
+export function normalizeFunction(spec: VizSpec): {
   series: NormalizedFunctionSeries[];
   xExtent: [number, number];
   yExtent: [number, number];
+  analysisMarks: AnalysisMark[];
 } {
   const payload = spec.payload || {};
-  let allValues: number[] = [];
+  let minY = Infinity,
+    maxY = -Infinity;
   let minX = Infinity,
     maxX = -Infinity;
   const rawFunctions = Array.isArray(payload.functions) ? payload.functions : [];
@@ -92,11 +229,12 @@ function normalizeFunction(spec: VizSpec): {
       return point && Number.isFinite(point[1]);
     });
     if (!finitePoints.length) return;
-    allValues = allValues.concat(
-      finitePoints.map(function (point) {
-        return point[1] as number;
-      }),
-    );
+    /* Union of each curve's own sampler extent: a pole on one series must
+       not crop a smooth peak on another, and vice versa. */
+    if (Array.isArray(sample.extent)) {
+      minY = Math.min(minY, sample.extent[0]);
+      maxY = Math.max(maxY, sample.extent[1]);
+    }
     /* Fit the x axis to where the curve actually exists, not to the requested
        domain. ln(x) sampled over a domain that crosses zero has no values at
        x <= 0, and keeping that empty left half showed the curve starting in
@@ -117,21 +255,40 @@ function normalizeFunction(spec: VizSpec): {
       name: fn.label || fn.expression,
       role: fn.role,
       data: sample.points,
-      expression: fn.expression,
+      bareLog: /^(?:ln|log)\(x\)$/i.test(fn.expression.replace(/\s/g, '')),
+      domain: sample.domain,
+      authoredDomain: fn.domain,
+      finiteCount: finitePoints.length,
+      evaluator: sample.evaluator,
     });
   });
-  const yExtent = robustExtent(allValues);
-  return { series: series, xExtent: [minX, maxX], yExtent: yExtent };
+  const yExtent: [number, number] =
+    Number.isFinite(minY) && Number.isFinite(maxY) ? [minY, maxY] : [-1, 1];
+  return {
+    series: series,
+    xExtent: [minX, maxX],
+    yExtent: yExtent,
+    analysisMarks: computeAnalysisMarks(series, payload.analysis),
+  };
 }
 
-/* A sampled curve produces arbitrary bounds (3.797, -1.7287). Rounding each
-   axis end outward to a half-decade keeps the extreme ticks readable and the
-   plot the same size; the data itself is untouched. */
-function niceBound(value: number, direction: 1 | -1): number {
-  if (!Number.isFinite(value) || value === 0) return direction > 0 ? 1 : -1;
-  const step = 10 ** Math.floor(Math.log10(Math.abs(value))) / 2;
-  const rounded = direction > 0 ? Math.ceil(value / step) * step : Math.floor(value / step) * step;
-  return Number(rounded.toPrecision(6));
+export type FunctionPlot = ReturnType<typeof normalizeFunction>;
+
+/* Tick precision follows the visible span, not the absolute coordinate: a
+   [1000, 1001] window needs decimals while [-10, 10] reads fine as integers. */
+function tickFormatter([lo, hi]: [number, number]) {
+  const digits = Math.min(15, Math.max(0, 1 - Math.floor(Math.log10(hi - lo))));
+  return (value: number): string => {
+    if (!Number.isFinite(value)) return '';
+    if (value === 0) return '0';
+    const magnitude = Math.abs(value);
+    if (magnitude >= 1e5 || magnitude < 1e-3)
+      return value
+        .toExponential(Math.min(14, Math.max(1, Math.floor(Math.log10(magnitude)) + digits)))
+        .replace('e+', 'e')
+        .replace(/\.?0+e/, 'e');
+    return String(Number(value.toFixed(Math.max(4, digits))));
+  };
 }
 
 /* A sampled curve produces arbitrary floats. Axis ticks read as numbers a
@@ -203,19 +360,43 @@ function functionChartOption(
   fontFamily: string,
   textStyle: ChartOption,
   tooltipBase: ChartOption,
+  prepared?: FunctionPlot,
 ): ChartOption {
-  const normalized = normalizeFunction(spec);
+  const normalized = prepared ?? normalizeFunction(spec);
   if (!normalized.series.length)
     throw new Error('No finite function values were produced for the requested domain.');
-  const hasLn = normalized.series.some((item) => /\b(?:ln|log)\s*\(/i.test(item.expression || ''));
-  const annotations = chartAnnotations(spec, colors, fontFamily);
+  const authored = Array.isArray(spec.payload.annotations) ? spec.payload.annotations : [];
+  const annotations = annotationMarks(
+    [...authored, ...normalized.analysisMarks],
+    colors,
+    fontFamily,
+  );
+  /* Fit the axis to the measured extent exactly; only a collapsed extent
+     (every sample at one x) gets a symmetric pad so a span still exists. */
+  const xPad =
+    normalized.xExtent[0] === normalized.xExtent[1]
+      ? Math.abs(normalized.xExtent[0]) * 0.05 || 1
+      : 0;
+  const xBounds: [number, number] = [normalized.xExtent[0] - xPad, normalized.xExtent[1] + xPad];
+  /* The automatic (1, 0) / x=0 callout goes only to the first qualifying
+     bare ln(x)/log(x) whose sampled domain touches zero — never to a shifted
+     log or an interval that stays positive. */
+  const bareIndex = normalized.series.findIndex(
+    (item) => item.bareLog && item.domain[0] <= 0 && item.domain[1] > 0,
+  );
+  /* The bare log keeps its x=0 asymptote inside the axis even though no
+     finite sample sits there. */
+  if (bareIndex >= 0) xBounds[0] = Math.min(0, xBounds[0]);
   return {
     backgroundColor: 'transparent',
     textStyle,
     color: normalized.series.map((item, index) => colorFor(item.role, index, colors)),
     tooltip: {
       trigger: 'axis',
-      valueFormatter: (value: number) => Number(value).toPrecision(5),
+      valueFormatter: (value: unknown) =>
+        typeof value === 'number' && Number.isFinite(value)
+          ? String(Number(value.toPrecision(5)))
+          : '-',
       ...tooltipBase,
     },
     legend: legendOptions(normalized.series, colors, fontFamily) ?? [],
@@ -234,11 +415,20 @@ function functionChartOption(
       name: spec.payload.xLabel || 'x',
       nameLocation: 'middle',
       nameGap: 26,
-      min: Math.min(0, normalized.xExtent[0]),
-      max: niceBound(normalized.xExtent[1], 1),
+      min: xBounds[0],
+      max: xBounds[1],
+      /* A handful of ticks keeps narrow domains readable at phone widths. */
+      splitNumber: 4,
       nameTextStyle: { color: colors.muted, fontFamily },
       axisLine: { lineStyle: { color: colors.line } },
-      axisLabel: { color: colors.muted, fontFamily, formatter: formatNumericTick },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        showMinLabel: true,
+        showMaxLabel: true,
+        hideOverlap: true,
+        formatter: tickFormatter(xBounds),
+      },
       /* Horizontal rules only: vertical gridlines turned the plot into
          graph paper competing with the curve. */
       splitLine: { show: false },
@@ -251,11 +441,18 @@ function functionChartOption(
          mid-axis over the grid. */
       nameLocation: 'end',
       nameGap: 12,
-      min: niceBound(normalized.yExtent[0], -1),
-      max: niceBound(normalized.yExtent[1], 1),
+      min: normalized.yExtent[0],
+      max: normalized.yExtent[1],
       nameTextStyle: { color: colors.muted, fontFamily, align: 'left' },
       axisLine: { lineStyle: { color: colors.line } },
-      axisLabel: { color: colors.muted, fontFamily, formatter: formatNumericTick },
+      axisLabel: {
+        color: colors.muted,
+        fontFamily,
+        hideOverlap: true,
+        showMinLabel: false,
+        showMaxLabel: false,
+        formatter: tickFormatter(normalized.yExtent),
+      },
       splitLine: { lineStyle: { color: colors.grid, type: 'dashed' } },
     },
     dataZoom: [{ type: 'inside', zoomOnMouseWheel: 'shift', moveOnMouseMove: true }],
@@ -268,7 +465,11 @@ function functionChartOption(
         type: 'line',
         name: item.name,
         data: item.data,
-        showSymbol: false,
+        /* One lone finite value would be an invisible zero-length line;
+           it earns a symbol so the point still shows. The size is also what
+           a keyboard-highlighted vertex draws, so keep it nonzero. */
+        showSymbol: item.finiteCount === 1,
+        symbolSize: 6,
         connectNulls: false,
         smooth: false,
         lineStyle: { width: 2, color: colorFor(item.role, index, colors) },
@@ -281,17 +482,19 @@ function functionChartOption(
          fight over the same corner of the plot. */
       if (index === 0 && Object.keys(annotations).length) {
         Object.assign(series, annotations);
-      } else if (index === 0 && hasLn) {
-        series.markPoint = {
-          symbolSize: 8,
-          data: [
-            {
-              coord: [1, 0],
-              name: '(1, 0)',
-              label: { formatter: '(1, 0)', color: colors.text, fontFamily },
-            },
-          ],
-        };
+      } else if (index === bareIndex && !Object.keys(annotations).length) {
+        const domain = item.domain;
+        if (domain[0] <= 1 && domain[1] >= 1)
+          series.markPoint = {
+            symbolSize: 8,
+            data: [
+              {
+                coord: [1, 0],
+                name: '(1, 0)',
+                label: { formatter: '(1, 0)', color: colors.text, fontFamily },
+              },
+            ],
+          };
         series.markLine = {
           silent: true,
           symbol: 'none',
@@ -640,7 +843,12 @@ function cartesianChartOption(
     backgroundColor: 'transparent',
     textStyle,
     color: seriesInput.map((item, index) => colorFor(item.role, index, colors)),
-    tooltip: { trigger: 'axis', ...(x && { axisPointer: { snap: true } }), valueFormatter, ...tooltipBase },
+    tooltip: {
+      trigger: 'axis',
+      ...(x && { axisPointer: { snap: true } }),
+      valueFormatter,
+      ...tooltipBase,
+    },
     legend: legendOptions(seriesInput, colors, fontFamily),
     grid: {
       left: 10,
@@ -649,40 +857,42 @@ function cartesianChartOption(
       bottom: payload.xLabel ? 30 : 10,
       containLabel: true,
     },
-    xAxis: x ? {
-      type: 'value',
-      scale: true,
-      name: payload.xLabel || '',
-      nameLocation: 'middle',
-      nameGap: 34,
-      nameTextStyle: { color: colors.muted, fontFamily },
-      axisLabel: { color: colors.muted, fontFamily, hideOverlap: true },
-      axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { show: false },
-    } : {
-      type: 'category',
-      data: categories,
-      name: payload.xLabel || '',
-      nameLocation: 'middle',
-      nameGap: axisLayout.rotate ? 58 : 34,
-      nameTextStyle: { color: colors.muted, fontFamily },
-      axisLabel: {
-        color: colors.muted,
-        fontFamily,
-        interval: 0,
-        rotate: axisLayout.rotate,
-        hideOverlap: true,
-        margin: 12,
-        formatter: (value: unknown) =>
-          formatCategoryLabel(value, {
+    xAxis: x
+      ? {
+          type: 'value',
+          scale: true,
+          name: payload.xLabel || '',
+          nameLocation: 'middle',
+          nameGap: 34,
+          nameTextStyle: { color: colors.muted, fontFamily },
+          axisLabel: { color: colors.muted, fontFamily, hideOverlap: true },
+          axisLine: { lineStyle: { color: colors.line } },
+          splitLine: { show: false },
+        }
+      : {
+          type: 'category',
+          data: categories,
+          name: payload.xLabel || '',
+          nameLocation: 'middle',
+          nameGap: axisLayout.rotate ? 58 : 34,
+          nameTextStyle: { color: colors.muted, fontFamily },
+          axisLabel: {
+            color: colors.muted,
+            fontFamily,
+            interval: 0,
             rotate: axisLayout.rotate,
-            maxChars: axisLayout.maxChars,
-            lineChars: axisLayout.lineChars,
-          }),
-      },
-      axisLine: { lineStyle: { color: colors.line } },
-      splitLine: { show: false, lineStyle: { color: colors.grid } },
-    },
+            hideOverlap: true,
+            margin: 12,
+            formatter: (value: unknown) =>
+              formatCategoryLabel(value, {
+                rotate: axisLayout.rotate,
+                maxChars: axisLayout.maxChars,
+                lineChars: axisLayout.lineChars,
+              }),
+          },
+          axisLine: { lineStyle: { color: colors.line } },
+          splitLine: { show: false, lineStyle: { color: colors.grid } },
+        },
     yAxis: {
       type: 'value',
       name: payload.yLabel || '',
@@ -754,10 +964,13 @@ function annotationColor(raw: unknown, colors: VizColors): string {
 }
 
 function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string): ChartOption {
-  const raw = spec.payload.annotations;
+  return annotationMarks(spec.payload.annotations, colors, fontFamily);
+}
+
+function annotationMarks(raw: unknown, colors: VizColors, fontFamily: string): ChartOption {
   if (!Array.isArray(raw)) return {};
   const points: ChartOption[] = [];
-  const lines: ChartOption[] = [];
+  const lines: Array<ChartOption | ChartOption[]> = [];
   const areas: Array<Array<ChartOption>> = [];
   const finite = (value: unknown): number | null =>
     typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -810,11 +1023,54 @@ function chartAnnotations(spec: VizSpec, colors: VizColors, fontFamily: string):
           : { show: false },
         emphasis: { disabled: true },
       });
+    } else if (note.kind === 'segment') {
+      /* Free-slope line segment (computed tangents): two coordinate pairs
+         in ECharts' markLine data form. Internal — the authored annotation
+         contract only covers axis lines. */
+      const x1 = finite(note.x1);
+      const y1 = finite(note.y1);
+      const x2 = finite(note.x2);
+      const y2 = finite(note.y2);
+      if (x1 == null || y1 == null || x2 == null || y2 == null) continue;
+      lines.push([
+        {
+          coord: [x1, y1],
+          symbol: 'none',
+          lineStyle: { color, type: 'dashed', width: 1.5 },
+          label: labelText
+            ? {
+                show: true,
+                formatter: labelText,
+                color,
+                fontFamily,
+                fontSize: 11,
+                position: 'insideEndTop',
+              }
+            : { show: false },
+        },
+        { coord: [x2, y2], symbol: 'none' },
+      ]);
     } else if (note.kind === 'band') {
       const x1 = finite(note.x1);
       const x2 = finite(note.x2);
       if (x1 == null || x2 == null) continue;
-      areas.push([{ xAxis: x1, itemStyle: { color, opacity: 0.12 } }, { xAxis: x2 }]);
+      areas.push([
+        {
+          xAxis: x1,
+          itemStyle: { color, opacity: 0.12 },
+          label: labelText
+            ? {
+                show: true,
+                formatter: labelText,
+                color,
+                fontFamily,
+                fontSize: 11,
+                position: 'insideTop',
+              }
+            : { show: false },
+        },
+        { xAxis: x2 },
+      ]);
     }
   }
   const out: ChartOption = {};
@@ -904,6 +1160,12 @@ function demonstrationPlotOption(
   // Markers annotate the data, not independently toggleable series.
   const comparison = spec.payload.comparison === true;
   const xAxis = base.xAxis as ChartOption;
+  const yAxis = base.yAxis as ChartOption;
+  /* Reuse the scatter item tooltip so stem tips read exactly like any other
+     sampled point; base/gap rows return nothing. */
+  const formatPoint = (
+    base.tooltip as { formatter: (p: { seriesName?: string; value: number[] }) => string }
+  ).formatter;
   return {
     ...base,
     ...(comparison && {
@@ -921,36 +1183,83 @@ function demonstrationPlotOption(
     xAxis: {
       ...xAxis,
       ...bounds(plot.xScale, plot.x),
-      ...(comparison && {
-        axisLabel: {
-          ...(xAxis.axisLabel as ChartOption),
+      axisLabel: {
+        ...(xAxis.axisLabel as ChartOption),
+        hideOverlap: true,
+        ...(comparison && {
           showMinLabel: false,
           showMaxLabel: false,
-          hideOverlap: true,
-        },
-      }),
+        }),
+      },
     },
-    yAxis: { ...(base.yAxis as ChartOption), ...bounds(plot.yScale, plot.y) },
+    yAxis: {
+      ...yAxis,
+      ...bounds(plot.yScale, plot.y),
+      axisLabel: { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
+    },
     color: plot.curves.map((curve, i) =>
       comparison && curve.color === 'muted' ? colors.muted : color(curve.color, i),
     ),
     series: [
-      ...plot.curves.map((curve, i) => ({
-        id: `curve-${i}`,
-        name: curveSeries[i]?.name ?? String(i + 1),
-        type: curve.interpolation === 'points' ? 'scatter' : 'line',
-        data: curve.points,
-        connectNulls: false,
-        showSymbol: curve.points.length <= 1,
-        symbolSize: 5,
-        step: curve.interpolation === 'step' ? 'end' : false,
-        lineStyle: {
-          type: curve.dashed ? 'dashed' : 'solid',
-          width: comparison && curve.dashed ? 1.5 : 2,
-        },
-        ...(comparison && { symbol: 'none' }),
-        emphasis: { disabled: true },
-      })),
+      ...plot.curves.map((curve, i) => {
+        const stem = curve.interpolation === 'stem';
+        /* Each stem is a [x, baseline] → [x, y] → gap triplet inside one line
+           series: a single ECharts path per curve, with a symbol only on the
+           tip. The baseline clamps to the visible y bounds (the lower bound
+           on a log axis) so stems rise from the axis floor. */
+        const baseline =
+          plot.yScale === 'log' ? plot.y[0] : Math.min(Math.max(0, plot.y[0]), plot.y[1]);
+        const data: Point[] = stem
+          ? curve.points.flatMap((point): Point[] => {
+              const py = point[1];
+              return py === null || py === undefined
+                ? []
+                : [
+                    [point[0], baseline],
+                    [point[0], py],
+                    [point[0], null],
+                  ];
+            })
+          : curve.points;
+        /* Dense stem fields merge into a solid bar; thin translucent strokes
+           plus smaller tips keep individual samples readable on phones
+           without resampling the data. */
+        const dense = stem && curve.points.length > 120;
+        return {
+          id: `curve-${i}`,
+          name: curveSeries[i]?.name ?? String(i + 1),
+          type: curve.interpolation === 'points' ? 'scatter' : 'line',
+          data,
+          connectNulls: false,
+          showSymbol: stem || curve.points.length <= 1,
+          symbol: 'circle',
+          symbolSize: stem
+            ? (_value: unknown, p: { dataIndex: number }) =>
+                p.dataIndex % 3 === 1 ? (dense ? 3 : 5) : 0
+            : 5,
+          step: curve.interpolation === 'step' ? 'end' : false,
+          lineStyle: {
+            type: curve.dashed ? 'dashed' : 'solid',
+            width: dense ? 0.75 : stem || (comparison && curve.dashed) ? 1.5 : 2,
+            ...(dense && { opacity: 0.65 }),
+          },
+          /* A stem's base/gap rows are drawing artefacts; the tooltip only
+             reports the real tip. */
+          ...(stem && {
+            tooltip: {
+              formatter: (params: { seriesName?: string; dataIndex: number; value: Point }) =>
+                params.dataIndex % 3 === 1 && Number.isFinite(params.value?.[1])
+                  ? formatPoint(params as { seriesName?: string; value: number[] })
+                  : '',
+            },
+          }),
+          ...(comparison &&
+            !stem &&
+            curve.interpolation !== 'points' &&
+            curve.points.length > 1 && { symbol: 'none' }),
+          emphasis: { disabled: true },
+        };
+      }),
       ...plot.markers.map((marker, i) => ({
         id: `marker-${i}`,
         name: marker.label || String(i + 1),
@@ -968,6 +1277,7 @@ export function optionForChart(
   colors: VizColors,
   animate: boolean,
   durations: ChartDurations = DEFAULT_CHART_DURATIONS,
+  prepared?: FunctionPlot,
 ): ChartOption {
   const chartType = spec.template === 'area' ? 'line' : spec.template;
   const fontFamily = VIZ_FONT_FAMILY;
@@ -975,7 +1285,7 @@ export function optionForChart(
   const tooltipBase = chartTooltipBase(colors, fontFamily);
   let baseOption: ChartOption;
   if (spec.template === 'function')
-    baseOption = functionChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
+    baseOption = functionChartOption(spec, colors, fontFamily, textStyle, tooltipBase, prepared);
   else if (['pie', 'donut', 'funnel'].includes(chartType))
     baseOption = shareChartOption(spec, colors, fontFamily, textStyle, tooltipBase);
   else if (chartType === 'heatmap')

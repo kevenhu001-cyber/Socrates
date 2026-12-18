@@ -327,10 +327,12 @@ function boxSummaryOf(value, stats) {
 export function numericLineAxis(template, payload) {
   const x = payload?.categories;
   return ['line', 'area'].includes(template) &&
-    payload?.xAxisType === 'value' && Array.isArray(x) && x.length &&
+    payload?.xAxisType === 'value' &&
+    Array.isArray(x) &&
+    x.length &&
     x.every((v, i) => Number.isFinite(v) && (i === 0 || v > x[i - 1]))
-      ? x
-      : null;
+    ? x
+    : null;
 }
 
 function normalizeCategoryPayload(template, payload, warnings) {
@@ -427,7 +429,8 @@ function normalizeCategoryPayload(template, payload, warnings) {
             next.data = [];
             return next;
           }
-          if (keys.length < categories.length) warnings.push('Missing named values are shown as gaps.');
+          if (keys.length < categories.length)
+            warnings.push('Missing named values are shown as gaps.');
           next.data = coerceNumbers(
             categories.map((key) => points.get(key) ?? null),
             stats,
@@ -448,7 +451,10 @@ function normalizeCategoryPayload(template, payload, warnings) {
     const x = payload.categories.map((value) => coerceNumber(value) ?? value);
     payload.categories = x;
     if (x.some((value) => !Number.isFinite(value)) || new Set(x).size !== x.length) return;
-    if (payload.series.some((entry) => !Array.isArray(entry?.data) || entry.data.length !== x.length)) return;
+    if (
+      payload.series.some((entry) => !Array.isArray(entry?.data) || entry.data.length !== x.length)
+    )
+      return;
     const order = x.map((_, index) => index).sort((a, b) => x[a] - x[b]);
     if (order.some((index, i) => index !== i)) {
       payload.categories = order.map((i) => x[i]);
@@ -635,7 +641,9 @@ function normalizeHeatmapPayload(payload, warnings) {
     const dense =
       raw === payload.matrix ||
       raw === payload.z ||
-      (raw === payload.values && payload.xCategories?.length === 3 && raw.length === payload.yCategories?.length);
+      (raw === payload.values &&
+        payload.xCategories?.length === 3 &&
+        raw.length === payload.yCategories?.length);
     if (dense && raw.every(Array.isArray)) {
       payload.values = raw;
     } else {
@@ -774,9 +782,10 @@ export function normalizeFunctionExpression(source) {
   const binding = text.match(/^[a-zA-Z]\s*\(\s*(f|ω|\\omega)\s*\)\s*=\s*/);
   if (binding && !/\bx\b/.test(text)) {
     const rhs = text.slice(binding[0].length);
-    text = binding[1] === 'f'
-      ? rhs.replace(/(^|[^a-zA-Z_])f(?![a-zA-Z_0-9])/g, '$1x')
-      : rhs.replace(/ω|\\omega\b/g, 'x');
+    text =
+      binding[1] === 'f'
+        ? rhs.replace(/(^|[^a-zA-Z_])f(?![a-zA-Z_0-9])/g, '$1x')
+        : rhs.replace(/ω|\\omega\b/g, 'x');
   }
 
   // Strip equation LHS, e.g. "y = ", "y(x) = ", "f(x) = ", "y_1(x) = ", "f1(t) = "
@@ -893,16 +902,46 @@ export function normalizeFunctionExpression(source) {
   return output;
 }
 
-function normalizeFunctionPayload(payload, warnings) {
+/**
+ * Substitute `{key}` placeholders in a formula with live panel state values.
+ * Numeric substitutions are parenthesised so `-2` under an exponent or a
+ * leading coefficient (`2{a}x`) cannot corrupt precedence; unknown or
+ * non-scalar keys keep their literal braces so the template never freezes.
+ */
+export function bindingKey(state, key) {
+  return !Object.hasOwn(state, key) && key.startsWith('state:') ? key.slice(6) : key;
+}
+
+/** A declared-but-valueless binding must not be sampled as a variable. */
+export function hasUninitializedBinding(source, state) {
+  for (const [, key] of source.matchAll(/\{([A-Za-z0-9._:-]+)\}/g)) {
+    const resolved = bindingKey(state, key);
+    if (Object.hasOwn(state, resolved) && state[resolved] === undefined) return true;
+  }
+  return false;
+}
+
+export function bindFunctionExpression(source, state) {
+  return source.replace(/\{([A-Za-z0-9._:-]+)\}/g, (whole, key) => {
+    key = bindingKey(state, key);
+    if (!Object.hasOwn(state, key)) return whole;
+    const value = state[key];
+    if (typeof value !== 'number' && typeof value !== 'string') return whole;
+    const text = String(value).trim();
+    if (!text || text.length > 300) return whole;
+    return Number.isFinite(Number(text)) ? '(' + text + ')' : text;
+  });
+}
+
+function normalizeFunctionPayload(payload, warnings, bindings) {
   if (typeof payload.functions === 'string') payload.functions = [payload.functions];
   if (
     isRecord(payload.functions) &&
     Object.keys(payload.functions).length === 1 &&
-    payload.functions.item !== undefined
+    (payload.functions.item !== undefined || payload.functions.items !== undefined)
   ) {
-    payload.functions = Array.isArray(payload.functions.item)
-      ? payload.functions.item
-      : [payload.functions.item];
+    const items = payload.functions.item ?? payload.functions.items;
+    payload.functions = Array.isArray(items) ? items : [items];
   }
   // A series of formula objects is the function-template equivalent of
   // functions. Never reinterpret sampled numeric chart data as expressions.
@@ -957,7 +996,8 @@ function normalizeFunctionPayload(payload, warnings) {
     if (!fn.expression)
       fn.expression = firstDefined(fn, ['expr', 'formula', 'equation', 'eq', 'fn', 'f']);
     if (!fn.label) fn.label = firstDefined(fn, ['name', 'title']);
-    if (!fn.domain) fn.domain = firstDefined(fn, ['xRange', 'range', 'x_range']) ?? sharedDomain;
+    if (fn.domain == null)
+      fn.domain = firstDefined(fn, ['xRange', 'range', 'x_range']) ?? sharedDomain;
     for (const key of [
       'expr',
       'formula',
@@ -996,11 +1036,19 @@ function normalizeFunctionPayload(payload, warnings) {
           warnings.push('Swapped a reversed function domain.');
         }
         fn.domain = domain;
-        if (domain[0] === domain[1]) delete fn.domain;
       }
     }
     if (typeof fn.expression === 'string') {
       const original = fn.expression;
+      /* A `{key}` that resolves against live state stays templated — the
+         runtime binds it at render; rewriting it now would freeze the
+         value into the stored spec. */
+      if (
+        bindings &&
+        (hasUninitializedBinding(original, bindings) ||
+          bindFunctionExpression(original, bindings) !== original)
+      )
+        return dropUndefined(fn);
       let valid = true;
       try {
         parseFunctionExpression(original);
@@ -1218,7 +1266,7 @@ function normalizeItems(template, payload, warnings) {
   }
 }
 
-export function normalizeVisualizationSpec(input) {
+export function normalizeVisualizationSpec(input, bindings) {
   const warnings = [];
   if (!isRecord(input)) return { spec: input, warnings };
   let normalized;
@@ -1230,7 +1278,7 @@ export function normalizeVisualizationSpec(input) {
   const template = normalized.template;
   const payload = normalized.payload;
   try {
-    if (template === 'function') normalizeFunctionPayload(payload, warnings);
+    if (template === 'function') normalizeFunctionPayload(payload, warnings, bindings);
     else if (template === 'scatter') normalizeScatterPayload(payload, warnings);
     else if (template === 'heatmap') normalizeHeatmapPayload(payload, warnings);
     else if (CATEGORY_TEMPLATES.includes(template))

@@ -555,7 +555,11 @@
 }
 /* The menu's selected row is a plain gray fill. Keyboard focus remains
    visible through that fill; it does not need a second boxed outline. */
-.toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):is(:focus, :focus-visible) {
+.toolsMenu
+  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):is(
+    :focus,
+    :focus-visible
+  ) {
   outline: none;
   box-shadow: none;
 }
@@ -1649,8 +1653,7 @@
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-.markdown
-  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
+.markdown :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling] {
   scrollbar-color: color-mix(in srgb, var(--sc-text) 16%, transparent) transparent;
 }
 /* Safari only learned scrollbar-color in 26.2; everywhere older the
@@ -1665,7 +1668,12 @@
   background: transparent;
 }
 .markdown
-  :is(pre, .tableScroll, :global(.katex-display), :global(.katex-html))[data-scrolling]::-webkit-scrollbar-thumb {
+  :is(
+    pre,
+    .tableScroll,
+    :global(.katex-display),
+    :global(.katex-html)
+  )[data-scrolling]::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--sc-text) 16%, transparent);
 }
 .markdown pre,
@@ -2521,8 +2529,7 @@
 }
 
 @media (forced-colors: none) {
-  :global([data-mantine-color-scheme='dark'])
-    .footer[data-empty] .composer:not([data-voice]) {
+  :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
     --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
     --sc-shadow-composer: none;
   }
@@ -2537,15 +2544,22 @@
   }
 }
 
-.footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating]) svg {
+.footer[data-empty]
+  .composer
+  :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])
+  svg {
   width: 18px;
   height: 18px;
 }
 
 @media (max-width: 47.999em) {
   /* Compact paint with the original 44px touch target and matching focus ring. */
-  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::before,
-  .footer[data-empty] .composer :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
+  .footer[data-empty]
+    .composer
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::before,
+  .footer[data-empty]
+    .composer
+    :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
     inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
   }
 }
@@ -2592,7 +2606,6 @@
     animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
-
 
 .virtualTranscript {
   position: relative;
@@ -2786,8 +2799,7 @@
   .transcript {
     padding-block-start: var(--sc-sp-3);
   }
-  :global([data-mantine-color-scheme='dark'])
-    .footer:not([data-empty]) {
+  :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-control);
     --sc-phone-editor-edge: var(--sc-phone-edge);
   }
@@ -3428,7 +3440,6 @@
   animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-
 .queueLabel {
   display: flex;
   align-items: baseline;
@@ -3482,8 +3493,7 @@
   max-block-size: min(
     27rem,
     calc(
-      100dvh - var(--chat-overlap, var(--sc-topbar-height)) - 6.5rem -
-        env(safe-area-inset-bottom)
+      100dvh - var(--chat-overlap, var(--sc-topbar-height)) - 6.5rem - env(safe-area-inset-bottom)
     )
   );
   overflow-y: auto;
@@ -3948,8 +3958,10 @@
 }
 
 .surfaceMetric {
+  min-inline-size: 0;
   padding: 0;
   background: transparent;
+  overflow-wrap: anywhere;
 }
 
 /* A model-authored badge is a label, not a button: hairline pill, secondary
@@ -4018,6 +4030,7 @@
 }
 
 .surfaceMetricLabel {
+  min-inline-size: 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   line-height: var(--sc-leading-snug);
@@ -4025,11 +4038,13 @@
 }
 
 .surfaceMetricValue {
+  min-inline-size: 0;
   font-size: var(--sc-fs-xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.01em;
   line-height: var(--sc-leading-tight);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* The one number the widget exists to show takes the first data step, the
@@ -4092,7 +4107,8 @@
   min-inline-size: 0;
 }
 
-.comparison :is(button[data-variant], .surfaceMetricLabel, .surfaceMetricValue, .surfaceControlLabel) {
+.comparison
+  :is(button[data-variant], .surfaceMetricLabel, .surfaceMetricValue, .surfaceControlLabel) {
   font-size: var(--sc-fs-base);
 }
 
@@ -4126,21 +4142,41 @@
 .comparison button[data-variant='solid']:not([data-disabled]) {
   --button-text-color: var(--sc-text);
   --button-background-color: var(--comparison-quiet-fill);
-  --button-background-color-hover: color-mix(in srgb, var(--button-background-color) 88%, var(--sc-text));
-  --button-background-color-active: color-mix(in srgb, var(--button-background-color) 78%, var(--sc-text));
+  --button-background-color-hover: color-mix(
+    in srgb,
+    var(--button-background-color) 88%,
+    var(--sc-text)
+  );
+  --button-background-color-active: color-mix(
+    in srgb,
+    var(--button-background-color) 78%,
+    var(--sc-text)
+  );
 }
 
 .comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
   --button-background-color: var(--comparison-primary-fill);
 }
 
-:global([data-mantine-color-scheme='dark']) .comparison button[data-variant='solid']:not([data-disabled]) {
+:global([data-mantine-color-scheme='dark'])
+  .comparison
+  button[data-variant='solid']:not([data-disabled]) {
   --button-background-color: var(--gray-400);
-  --button-background-color-hover: color-mix(in srgb, var(--button-background-color) 92%, var(--sc-text));
-  --button-background-color-active: color-mix(in srgb, var(--button-background-color) 82%, var(--gray-0));
+  --button-background-color-hover: color-mix(
+    in srgb,
+    var(--button-background-color) 92%,
+    var(--sc-text)
+  );
+  --button-background-color-active: color-mix(
+    in srgb,
+    var(--button-background-color) 82%,
+    var(--gray-0)
+  );
 }
 
-:global([data-mantine-color-scheme='dark']) .comparison button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
+:global([data-mantine-color-scheme='dark'])
+  .comparison
+  button[data-color='primary'][data-variant='solid']:not([data-disabled]) {
   --button-background-color: color-mix(in srgb, var(--gray-500), var(--gray-550) 38%);
 }
 
@@ -4190,7 +4226,8 @@
   }
 
   .comparison .surfaceMetricValue {
-    flex: none;
+    flex: 0 1 auto;
+    min-inline-size: 0;
     font-size: var(--sc-fs-xl);
     text-align: end;
   }
@@ -4209,15 +4246,19 @@
 }
 
 .surfaceControlLabel {
+  min-inline-size: 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-ui);
+  overflow-wrap: anywhere;
 }
 
 .surfaceControlValue {
+  min-inline-size: 0;
   color: var(--mantine-color-text);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-medium);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 /* Slider grammar: ink-filled track to the thumb, quiet rail beyond it, a
@@ -4253,6 +4294,18 @@
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
+}
+
+/* Edge tick labels are centred on the track end and would clip outside the
+   card; the inner span pulls the text back inside without moving the tick. */
+.sliderMarkStart {
+  display: inline-block;
+  transform: translateX(50%);
+}
+
+.sliderMarkEnd {
+  display: inline-block;
+  transform: translateX(-50%);
 }
 
 .surfaceSteps {
@@ -4679,7 +4732,10 @@
 }
 
 @media (hover: hover) {
-  :is(.surfaceLearnOption, .openUiChoiceCard):is([data-mark='idle'], [role='radio']:not([data-selected])):hover {
+  :is(.surfaceLearnOption, .openUiChoiceCard):is(
+      [data-mark='idle'],
+      [role='radio']:not([data-selected])
+    ):hover {
     --choice-fill: var(--sc-hover);
   }
 }
@@ -4839,6 +4895,97 @@
 .chartViewport {
   position: relative;
   min-width: 0;
+}
+
+/* Slim evaluate-at-x strip under function charts: hairline-separated from the
+   plot, values in tabular figures, and a stacked layout on phones. */
+.functionReadout {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2) var(--sc-sp-3);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--sc-line-soft);
+  margin-top: var(--sc-sp-1);
+  padding-top: var(--sc-sp-2);
+  min-width: 0;
+}
+.functionReadoutInput {
+  flex: 0 1 9rem;
+  min-width: 6.5rem;
+  input {
+    min-height: var(--sc-control-touch);
+    /* 16px minimum on touch: a smaller size triggers iOS focus zoom. */
+    font-size: var(--sc-fs-base);
+    font-variant-numeric: tabular-nums;
+  }
+}
+.functionReadoutEquals {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  padding-inline-start: var(--sc-sp-1);
+}
+.functionReadoutValues {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1) var(--sc-sp-3);
+  align-items: baseline;
+  min-width: 0;
+}
+.functionReadoutItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sc-sp-1-5);
+  min-width: 0;
+}
+.functionReadoutDot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: var(--sc-radius-circle);
+  align-self: center;
+  flex: 0 0 auto;
+}
+.functionReadoutName {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  overflow-wrap: anywhere;
+}
+.functionReadoutValue {
+  font-size: var(--sc-fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--sc-text);
+}
+.functionReadoutMuted {
+  font-size: var(--sc-fs-xs);
+  color: var(--sc-dimmed);
+}
+
+/* Exact-x markers drawn as siblings over the chart, never inside the
+   ECharts DOM. */
+.chartProbeDot {
+  position: absolute;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: var(--sc-radius-circle);
+  border: 2px solid var(--sc-canvas);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Keyboard point inspection readout for simulation charts. */
+.chartSelectionReadout {
+  font-size: var(--sc-fs-xs);
+  color: var(--sc-dimmed);
+  font-variant-numeric: tabular-nums;
+  padding-top: var(--sc-sp-1);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47.999em) {
+  .functionReadoutInput {
+    flex: 1 1 8rem;
+  }
 }
 
 .chartStageStatus {
@@ -5089,7 +5236,6 @@
   animation: global(sc-enter) var(--sc-motion-overlay) var(--sc-ease-out) both;
 }
 
-
 .slashItem {
   display: flex;
   flex-direction: column;
@@ -5301,12 +5447,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      105deg,
-      transparent 28%,
-      var(--sc-active) 50%,
-      transparent 72%
-    );
+    background: linear-gradient(105deg, transparent 28%, var(--sc-active) 50%, transparent 72%);
     transform: translateX(-105%);
     animation: global(sc-sweep) var(--sc-motion-pending-sweep) linear infinite;
     will-change: transform;

@@ -12,7 +12,10 @@ import { eq, and } from 'drizzle-orm';
 import { getDb } from '../../../db/index.js';
 import { connectorConnections, projectConnectorConnections } from '../../../db/schema/index.js';
 import { codeInterpreter } from '../../../services/codeInterpreter/index.js';
-import { CHART_PROVIDER_TOOL, INTELLIGENT_UI_PROVIDER_TOOL } from '../../../services/intelligentUi.js';
+import {
+  CHART_PROVIDER_TOOL,
+  INTELLIGENT_UI_PROVIDER_TOOL,
+} from '../../../services/intelligentUi.js';
 import { createToolRegistry } from '../../../services/tools/toolCapabilityCatalog.js';
 import { noteToolOutcome, recentlyUnavailableTools } from '../../../services/tools/toolHealth.js';
 import { canonicalToolExampleJson } from '../../../services/tools/toolCorrectionMessage.js';
@@ -46,6 +49,8 @@ interface RuntimeToolDefinition {
 export interface StreamToolContext {
   chartTemplate?: ReturnType<typeof requestedChart>;
   acAnalysis?: boolean;
+  /** A simple slider-driven function: compact contract + slider prompt. */
+  sliderFunction?: boolean;
   toolPolicy: ReturnType<typeof createToolTurnPolicy>;
   toolRegistry: ReturnType<typeof createToolRegistry>;
   toolDefs: RuntimeToolDefinition[];
@@ -150,11 +155,14 @@ const VISUAL_STRUCTURE_TOPIC =
 function userRequest(message: Record<string, unknown> | undefined) {
   return typeof message?.rawText === 'string'
     ? message.rawText
-    : contentText(message?.content).split('[Attached file:', 1)[0] ?? '';
+    : (contentText(message?.content).split('[Attached file:', 1)[0] ?? '');
 }
 
 const CHARTS = [
-  ['function', /函数图|函数曲线|函数绘图|(?:plot|graph)\s+(?:the\s+)?(?:function|y\s*=)|\bfunction (?:plot|graph)\b/i],
+  [
+    'function',
+    /函数图|函数曲线|函数绘图|(?:plot|graph)\s+(?:the\s+)?(?:function|y\s*=)|\bfunction (?:plot|graph)\b/i,
+  ],
   ['heatmap', /热力图|热图|\bheat\s?map\b/i],
   ['flowchart', /流程图|\bflow\s?chart\b/i],
   ['scatter', /散点图|\bscatter\s?plot\b/i],
@@ -180,9 +188,13 @@ function chartInput(text: string, attached: boolean) {
     attached ||
     /实测|测量|测得|表格|数据|\b(?:measurements?|measured|data|table|csv)\b/i.test(text);
   const response =
-    /频率响应|频响|幅频特性|相频特性|扫频|频率.{0,24}扫|\bfrequency (?:response|sweep)\b/i.test(text);
+    /频率响应|频响|幅频特性|相频特性|扫频|频率.{0,24}扫|\bfrequency (?:response|sweep)\b/i.test(
+      text,
+    );
   const equation =
-    /\b(?:y|[a-z]\s*\(\s*[xfω]\s*\))\s*=(?!=|\s*\[)|\b(?:sin|cos|tan|log|exp|sqrt|ln)\s*\(|\b[xt]\s*[\^²³]/i.test(text);
+    /\b(?:y|[a-z]\s*\(\s*[xfω]\s*\))\s*=(?!=|\s*\[)|\b(?:sin|cos|tan|log|exp|sqrt|ln)\s*\(|\b[xt]\s*[\^²³]/i.test(
+      text,
+    );
   const color = /色阶|深浅|颜色|色块|\bcolou?r\b/i.test(text);
   return { paired, matrix, namedValues, axes, measured, response, equation, color };
 }
@@ -203,7 +215,8 @@ function requestsChartDeliverable(text: string, shape: string) {
     return /^(?:$|[,.!?;:]|\b(?:of|for|with|using|based on|to|that|which|and)\b)/i.test(remainder);
   }
 
-  const chinese = /^(?:(?:请|麻烦你?|能否|可以|帮我)\s*){0,3}(?:给出|提供|输出)\s*([^。！？；\n]+)/.exec(text);
+  const chinese =
+    /^(?:(?:请|麻烦你?|能否|可以|帮我)\s*){0,3}(?:给出|提供|输出)\s*([^。！？；\n]+)/.exec(text);
   const object = chinese?.[1]?.trim();
   if (!object || /^(?:上述|上面|现有|已有|[这那](?:张|个)|如何|怎么)/.test(object)) return false;
   const chart = noun.exec(object);
@@ -217,6 +230,57 @@ function requestsChartDeliverable(text: string, shape: string) {
 
 // Evidence guides the example only. Keep full schema for mixed simulations.
 const COMPLEX_VISUAL = /交互|仿真|演示|动画|模拟|滑块|interactive|simulat|animat|slider/i;
+
+const SLIDER = /滑块|滑杆|滑条|\bsliders?\b/i;
+const SIMULATION = /仿真|演示|动画|模拟|\b(?:simulat\w*|animat\w*|ode|pde|physics)\b/i;
+
+// Negating a control does not negate the chart. Remove only the denied slider clause
+// from visual intent; keep the original request and other tool intents unchanged.
+function sliderIntent(text: string) {
+  if (!SLIDER.test(text)) return text;
+  const positive = text.replace(
+    /(?:无需|不必|不要|不用|不需要|别|不想|\b(?:no|not|don['’]t|without|avoid|skip)\b)(?:(?!但|而是|\bbut\b)[^，,;；。.!?？\n]){0,42}?(?:滑块|滑杆|滑条|\bsliders?\b)/gi,
+    ' ',
+  );
+  if (!SLIDER.test(positive)) return positive;
+  if (
+    DEFINITION_QUESTION.test(positive) ||
+    /^(?:请\s*)?(?:如何|怎么|解释|介绍|翻译|说明|为什么|how\b|why\b|explain\b|describe\b|translate\b)/i.test(
+      positive.trim(),
+    )
+  ) {
+    const delivery =
+      /(?:[，,;；。.!?？]|\b(?:and|then)\s+|并且?|同时)\s*(?:请|再|然后|并且?|and\s+)?\s*(?:画|绘制|生成|做个|添加|加个|draw\b|plot\b|make\b|create\b|add\b)/i.exec(
+        positive,
+      );
+    return delivery ? positive.slice(delivery.index) : '';
+  }
+  return positive;
+}
+
+/* An interactive ask routes to the renderer even without a chart noun, but
+ * a definition/how-to asks for prose. Negation scoping already happened in
+ * sliderIntent on the visual text. */
+function interactiveRequest(text: string) {
+  const positive = text.trim();
+  if (
+    DEFINITION_QUESTION.test(positive) ||
+    /^(?:请\s*)?(?:解释|介绍|如何|怎么|为什么|翻译|说明|explain\b|describe\b|how\b|why\b|translate\b)/i.test(
+      positive,
+    )
+  )
+    return false;
+  if (
+    SLIDER.test(positive) &&
+    /加|添|用|带|调|控制|拖动|设置|生成|提供|创建|做|\b(?:add|put|make|create|include|give|show|use|with|build|adjust|control|vary)\b/i.test(
+      positive,
+    )
+  )
+    return true;
+  return /^(?:(?:请|帮我|给我|麻烦你?)\s*){0,3}(?:交互式.{0,24}(?:仿真|模拟|动画)|(?:模拟|仿真)(?!退火).{0,24}(?:运动|单摆|摆动|自由落体|碰撞|振动|波动|电路|轨迹|抛体))|^(?:(?:please|(?:can|could|would) you)\s+){0,2}(?:simulate|animate)\b.{0,45}\b(?:pendulum|motion|orbit|collision|oscillator|projectile|wave|circuit|trajectory)\b/i.test(
+    positive.trim(),
+  );
+}
 function requestedChart(text: string, data: ReturnType<typeof chartInput>) {
   const named = CHARTS.find(([, pattern]) => pattern.test(text));
   if (named) return named[0];
@@ -227,7 +291,8 @@ function requestedChart(text: string, data: ReturnType<typeof chartInput>) {
   if (
     data.measured &&
     (data.response || data.paired || data.axes || /趋势|走势|随时间|\btrend\b|\btime\b/i.test(text))
-  ) return 'line';
+  )
+    return 'line';
   if (data.namedValues && data.measured) return 'bar';
 }
 
@@ -318,11 +383,19 @@ function prewarmPlan(body: unknown) {
       text = text.replaceAll(file.name, '');
     }
   }
+  text = sliderIntent(text);
   const data = chartInput(text, attached);
   const parts = text.split(/换成|改用|改成|转成|switch to|instead use/i);
   const replacement =
     parts.length > 1 ? CHARTS.find(([, re]) => re.test(parts.at(-1) ?? '')) : undefined;
-  const complex = COMPLEX_VISUAL.test(text);
+  const interactive = interactiveRequest(text);
+  const sliderFunction =
+    SLIDER.test(text) &&
+    !SIMULATION.test(text) &&
+    !data.measured &&
+    (data.equation || requestedChart(text, data) === 'function') &&
+    !CHARTS.some(([name, re]) => name !== 'function' && re.test(text));
+  const complex = !sliderFunction && (COMPLEX_VISUAL.test(text) || SLIDER.test(text));
   const chartTemplate = complex ? undefined : (replacement?.[0] ?? requestedChart(text, data));
   const omit = visualExclusions(text);
   // File and source delivery are separate from the rendered figure.
@@ -367,9 +440,11 @@ function prewarmPlan(body: unknown) {
       }
     }
   }
-  const prior = users.length > 1 && text.length < 80 ? userRequest(users.at(-2)).slice(0, 3000) : '';
+  const prior =
+    users.length > 1 && text.length < 80 ? userRequest(users.at(-2)).slice(0, 3000) : '';
   const intent = [raw, prior, assistantContext].filter(Boolean).join('\n');
-  const refersBack = /^(?:好的?|继续|可以|确认|生成|修改|再来|yes|ok|continue|go ahead|do it)[。！.!\s]*$/i;
+  const refersBack =
+    /^(?:好的?|继续|可以|确认|生成|修改|再来|yes|ok|continue|go ahead|do it)[。！.!\s]*$/i;
   const visualIntent = refersBack.test(text.trim())
     ? [text, prior, assistantContext].filter(Boolean).join('\n')
     : text;
@@ -393,26 +468,38 @@ function prewarmPlan(body: unknown) {
   const chartHasInputs = attached || data.paired || data.namedValues || data.equation;
   const explicitlyVisual =
     (chartTemplate && chartHasInputs && requestsChartDeliverable(text.trim(), chartTemplate)) ||
-    /可视化(?:一下|讲|解释|展示|分析|说|演示|这|以下)|^(?:请|帮我|用)?可视化|^(?:please )?(?:chart|diagram|graph)\s/i.test(text) ||
-    (chartTemplate && /^(?:请|帮我)?用|对比|比较|展示|转换|转成|以.{1,12}图|给我|show|compare|using|as a/i.test(text)) ||
+    /可视化(?:一下|讲|解释|展示|分析|说|演示|这|以下)|^(?:请|帮我|用)?可视化|^(?:please )?(?:chart|diagram|graph)\s/i.test(
+      text,
+    ) ||
+    (chartTemplate &&
+      /^(?:请|帮我)?用|对比|比较|展示|转换|转成|以.{1,12}图|给我|show|compare|using|as a/i.test(
+        text,
+      )) ||
     (attached && /展示.{0,16}趋势|可视化|趋势图|show (?:the )?trend/i.test(text));
   /* Tutor mode used to prewarm the whole visualization stack for every
    * turn. Most tutor turns are prose explanations; discovery still exposes
    * the visual tools when a chart is actually requested. */
   const directive =
-    /(?:^|[，,。.!?？;；]\s*)(?:(?:please|can you|could you)\s+)?(?:draw|plot|graph|visuali[sz]e)\b/i.test(text) ||
-    ((data.equation || data.measured) && /画|绘制|作图|可视化|\b(?:draw|plot|graph|visuali[sz]e)\b/i.test(text));
+    /(?:^|[，,。.!?？;；]\s*)(?:(?:please|can you|could you)\s+)?(?:draw|plot|graph|visuali[sz]e)\b/i.test(
+      text,
+    ) ||
+    ((data.equation || data.measured) &&
+      /画|绘制|作图|可视化|\b(?:draw|plot|graph|visuali[sz]e)\b/i.test(text));
   const presentsData =
     (data.paired && data.color) ||
     ((data.paired || data.axes || data.namedValues || chartTemplate) &&
       (VISUAL_VERB.test(text) || /做(?:一)?张|绘个|^(?:请)?用|\buse\b/i.test(text)));
   const shouldRender =
+    interactive ||
     (!DEFINITION_QUESTION.test(text) && (directive || presentsData || explicitlyVisual)) ||
     (VISUAL_VERB.test(visualIntent) &&
       (VISUAL_NOUN.test(visualIntent) || (!definitional && INTERACTIVE_NOUN.test(visualIntent)))) ||
     VISUAL_STRUCTURE_TOPIC.test(visualIntent);
   if (!skipVisual && shouldRender) {
-    enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.getUiContract, TOOL_NAMES.patchIntelligentUi);
+    enable(TOOL_NAMES.renderIntelligentUi, TOOL_NAMES.patchIntelligentUi);
+    /* The identified simple slider-function path uses the compact chart
+       contract; get_ui_contract stays deferred-discovery only here. */
+    if (!sliderFunction) enable(TOOL_NAMES.getUiContract);
   }
   // Mentioning Python, CSV or numerical methods is not itself an execution
   // request. Prewarm only for clear run/process/export intent; deferred tool
@@ -445,8 +532,13 @@ function prewarmPlan(body: unknown) {
   return {
     deferred,
     acAnalysis: AC_ANALYSIS.test(text) && (!DEFINITION_QUESTION.test(text) || !!chartTemplate),
-    compactChart: !complex && (Boolean(chartTemplate) || (data.measured && (directive || presentsData))),
+    compactChart:
+      !complex && (Boolean(chartTemplate) || (data.measured && (directive || presentsData))),
     chartTemplate: deferred.has(TOOL_NAMES.renderIntelligentUi) ? undefined : chartTemplate,
+    sliderFunction:
+      sliderFunction &&
+      chartTemplate === 'function' &&
+      !deferred.has(TOOL_NAMES.renderIntelligentUi),
   };
 }
 
@@ -490,7 +582,13 @@ export async function createStreamToolContext(
      snapshots. The registry still knows every connected tool so an activated
      tool can execute; the first hop only offers the core tools plus the two
      discovery tools. */
-  const { deferred: deferredCore, chartTemplate, compactChart, acAnalysis } = prewarmPlan(req.body);
+  const {
+    deferred: deferredCore,
+    chartTemplate,
+    compactChart,
+    acAnalysis,
+    sliderFunction,
+  } = prewarmPlan(req.body);
   let connectorCatalog = buildConnectorCatalog({
     connectorConnectionsByProvider,
     projectConnectorConnectionsByProvider,
@@ -569,6 +667,7 @@ export async function createStreamToolContext(
   return {
     chartTemplate,
     acAnalysis,
+    sliderFunction,
     toolPolicy,
     toolRegistry,
     toolDefs,

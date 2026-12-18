@@ -354,9 +354,8 @@ test('routine questions keep Python deferred while execution-heavy requests prew
 
 test('intent is the request, not a filename, an unrelated English word or a schema lookup', async () => {
   const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
-  const { executeIntelligentUi } = await import(
-    '../src/routes/chat/pipeline/executors/intelligentUi.js'
-  );
+  const { executeIntelligentUi } =
+    await import('../src/routes/chat/pipeline/executors/intelligentUi.js');
   const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
   const cases = [
     ['用热力图对比各班成绩', 'heatmap'],
@@ -382,7 +381,9 @@ test('intent is the request, not a filename, an unrelated English word or a sche
       undefined,
       context.chartTemplate,
     );
-    const sample = JSON.parse(system.content.split('\n').find((line) => line.startsWith('{"nodes":')));
+    const sample = JSON.parse(
+      system.content.split('\n').find((line) => line.startsWith('{"nodes":')),
+    );
     assert.equal(sample.nodes[0].template, template);
     const events = [];
     await executeIntelligentUi(
@@ -403,7 +404,9 @@ test('intent is the request, not a filename, an unrelated English word or a sche
   assert.equal(mixed.chartTemplate, undefined);
   assert.ok(mixed.initialToolNames.includes('render_intelligent_ui'));
   const visible = (message) =>
-    !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has('render_intelligent_ui');
+    !selectDeferredCoreTools({ messages: [{ role: 'user', ...message }] }, 'chat').has(
+      'render_intelligent_ui',
+    );
   assert.ok(visible({ content: '可视化讲讲氢原子理论' }));
   assert.ok(visible({ content: '理想串联 RLC，可视化展示频率响应' }));
   assert.ok(!visible({ content: '什么是频率响应？' }));
@@ -412,7 +415,11 @@ test('intent is the request, not a filename, an unrelated English word or a sche
     {
       body: {
         messages: [
-          { role: 'assistant', content: '上轮结果', turnRuntime: { uiSurfaces: [{ id: 'old', phase: 'committed' }] } },
+          {
+            role: 'assistant',
+            content: '上轮结果',
+            turnRuntime: { uiSurfaces: [{ id: 'old', phase: 'committed' }] },
+          },
           { role: 'user', content: '将上图曲线改成红色' },
         ],
       },
@@ -494,13 +501,16 @@ test('first offer distinguishes formulas, observed samples and requests for pros
   const matrix = await first('Visualize this matrix: [[1,2],[3,4]]');
   assert.ok(matrix.names.includes('render_intelligent_ui'));
   assert.ok(!matrix.hint.includes('"template":"line"'));
-  const followUp = selectDeferredCoreTools({
-    messages: [
-      { role: 'user', content: '画一张折线图' },
-      { role: 'assistant', content: '曲线已生成' },
-      { role: 'user', content: '谢谢' },
-    ],
-  }, 'chat');
+  const followUp = selectDeferredCoreTools(
+    {
+      messages: [
+        { role: 'user', content: '画一张折线图' },
+        { role: 'assistant', content: '曲线已生成' },
+        { role: 'user', content: '谢谢' },
+      ],
+    },
+    'chat',
+  );
   assert.ok(followUp.has('render_intelligent_ui'));
   const response = await first('理想串联 RLC，可视化展示电流频率响应，横轴为 Hz');
   assert.match(response.hint, /"template":"function"/);
@@ -508,4 +518,163 @@ test('first offer distinguishes formulas, observed samples and requests for pros
   const phasors = await first('不画图，三相负序时线电压和相电压谁超前？');
   assert.ok(!phasors.names.includes('render_intelligent_ui'));
   assert.match(phasors.hint, /phase order/);
+});
+
+test('a simple slider function uses the compact contract and a live-state example', async () => {
+  const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
+  const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
+  const { executeIntelligentUi } =
+    await import('../src/routes/chat/pipeline/executors/intelligentUi.js');
+  const { CHART_PROVIDER_TOOL, INTELLIGENT_UI_TOOL } =
+    await import('../src/services/intelligentUi.js');
+  for (const content of [
+    '给 y=ax² 加个滑块，调节 a',
+    '用滑块调节 a，观察 y=a*x^2',
+    'Make a slider for y = a*x^2',
+    '画 y=sin(a*x) 的函数图像，用滑块调整 a',
+    'Explain the curve and plot y = a*x^2 with a slider',
+    '解释一下 y=x^2，并画出带滑块的函数图',
+  ]) {
+    const ctx = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    assert.equal(ctx.sliderFunction, true, content);
+    assert.equal(ctx.chartTemplate, 'function', content);
+    const hop = planToolHop(ctx, 0, false);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+    for (const absent of [
+      'patch_intelligent_ui',
+      'image_search',
+      'code_interpreter',
+      'get_ui_contract',
+    ]) {
+      assert.ok(!hop.names.includes(absent), `${content} must not offer ${absent}`);
+    }
+    const render = ctx.initialToolDefs.find(
+      (def) => def.function?.name === 'render_intelligent_ui',
+    );
+    assert.equal(render, CHART_PROVIDER_TOOL, content);
+    assert.ok(ctx.connectorCatalog.byTool.has('get_ui_contract'), content);
+    assert.equal(
+      ctx.schemaForTool('render_intelligent_ui'),
+      INTELLIGENT_UI_TOOL.function.parameters,
+      content,
+    );
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      ctx.chartTemplate,
+      ctx.acAnalysis,
+      ctx.sliderFunction,
+    );
+    const line = system.content.split('\n').find((row) => row.startsWith('{"nodes":'));
+    assert.ok(line, `slider example missing for ${content}`);
+    const sample = JSON.parse(line);
+    const events = [];
+    await executeIntelligentUi(
+      sample,
+      { id: 'chart-0' },
+      { emitter: { event: (type, event) => events.push({ type, ...event }) } },
+    );
+    assert.equal(events[0].status, 'completed', events[0].error || content);
+    const panel = sample.nodes.find((node) => node.type === 'panel');
+    const slider = sample.nodes.find((node) => node.type === 'slider');
+    assert.ok(Object.hasOwn(panel.state, slider.bind), content);
+    const fn = events[0].visualizations[0].payload.functions[0];
+    assert.match(String(fn.expression), /\{a\}/, content);
+  }
+  /* Negating the control is not negating the chart: the renderer stays, the
+     function example applies, but the slider prompt stays off. */
+  for (const content of [
+    '画出 y=x^2，不要加滑块',
+    'Plot y=x^2 without a slider',
+    '不要滑块，画 y=sin(x)',
+  ]) {
+    const ctx = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    assert.equal(ctx.chartTemplate, 'function', content);
+    assert.equal(ctx.sliderFunction, false, content);
+    const hop = planToolHop(ctx, 0, false);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+  }
+  /* No renderer offered: no slider example may appear either. */
+  const plain = await createStreamToolContext(
+    { body: { messages: [{ role: 'user', content: 'What is a derivative?' }] } },
+    'chat',
+    'low',
+  );
+  const [system] = await appendToolRoutingHints(
+    [{ role: 'system', content: 'base' }],
+    planToolHop(plain, 0, false).names,
+    undefined,
+    plain.chartTemplate,
+    plain.acAnalysis,
+    plain.sliderFunction,
+  );
+  assert.ok(!system.content.includes('"bind":'));
+});
+
+test('simulations and slider questions still route to the full renderer or to prose', async () => {
+  const { planToolHop } = await import('../src/routes/chat/pipeline/toolHopPlan.js');
+  const { INTELLIGENT_UI_PROVIDER_TOOL } = await import('../src/services/intelligentUi.js');
+  const { appendToolRoutingHints } = await import('../src/routes/chat/prepare/prompts.js');
+  for (const content of [
+    '加一个滑块控制振幅',
+    'Add a slider to the graph',
+    '模拟单摆运动，可以调重力',
+    '交互式单摆仿真',
+    'Simulate a pendulum with a slider',
+    '做一个单摆仿真并画 y=sin(x)，加滑块',
+  ]) {
+    const ctx = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    assert.notEqual(ctx.sliderFunction, true, content);
+    const hop = planToolHop(ctx, 0, false);
+    assert.ok(hop.names.includes('render_intelligent_ui'), content);
+    assert.ok(hop.names.includes('get_ui_contract'), content);
+    const render = ctx.initialToolDefs.find(
+      (def) => def.function?.name === 'render_intelligent_ui',
+    );
+    assert.equal(render, INTELLIGENT_UI_PROVIDER_TOOL, content);
+    const [system] = await appendToolRoutingHints(
+      [{ role: 'system', content: 'base' }],
+      hop.names,
+      undefined,
+      ctx.chartTemplate,
+      ctx.acAnalysis,
+      ctx.sliderFunction,
+    );
+    assert.ok(
+      !system.content.split('\n').some((row) => row.startsWith('{"nodes":')),
+      `${content} must not get a static example`,
+    );
+  }
+  for (const content of [
+    '什么是仿真？',
+    '解释一下模拟退火算法',
+    'How do I add a slider to a graph?',
+    '如何制作滑块控制的函数图？',
+    'Translate “Make a slider for y=x^2”',
+    '不要加滑块，只用文字解释 y=x^2',
+    'Do not add a slider to y=x^2',
+    'What is a slider used for in a function plot?',
+    'Do not create a slider for y=x^2',
+  ]) {
+    const ctx = await createStreamToolContext(
+      { body: { messages: [{ role: 'user', content }] } },
+      'chat',
+      'low',
+    );
+    const hop = planToolHop(ctx, 0, false);
+    assert.ok(!hop.names.includes('render_intelligent_ui'), content);
+  }
 });

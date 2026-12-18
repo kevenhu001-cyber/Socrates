@@ -77,11 +77,28 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
     ...(hasTools ? { tools, ...(tool_choice ? { tool_choice } : {}) } : {}),
   };
 
+  /* A field rejected once earlier in this turn is omitted from the fresh
+     body instead of paying another failed round trip. Never touches
+     input/extra_body, tools or an explicit (non-'auto') tool choice — the
+     caller's intent is preserved. */
+  const remembered = opts.turnCompatibility;
+  if (remembered?.has('service_tier') && withTools.service_tier === 'priority')
+    delete withTools.service_tier;
+  if (remembered?.has('temperature')) delete withTools.temperature;
+  if (remembered?.has('stream_options')) delete withTools.stream_options;
+  if (remembered?.has('auto_choice') && withTools.tool_choice === 'auto')
+    delete withTools.tool_choice;
+  const speedApplied =
+    response_speed === 'fast' && withTools.service_tier === 'priority' ? 'fast' : 'standard';
+
   /* Some gateways advertise chat completions but reject the native tools
    * field. A single no-tools retry recovers a normal answer and avoids
    * presenting a raw provider 400 to the user. This is deliberately a
    * request-local fallback, so a temporary incompatibility cannot disable
-   * tools for every later conversation. */
+   * tools for every later conversation. Every compatibility variant
+   * derives from the current body and drops exactly the diagnosed field,
+   * so a chained fallback can never resurrect a field already stripped
+   * by an earlier rejection. */
   const variants: Array<{
     body: Record<string, unknown>;
     reason: string;
@@ -90,11 +107,9 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
     {
       body: withTools,
       reason: 'initial',
-      speedApplied:
-        response_speed === 'fast' && capability.supportsServiceTier ? 'fast' : 'standard',
+      speedApplied,
     },
   ];
-  let compatibilityBase = withTools;
   // Only drop cache hints on a diagnosed cache-field rejection. This keeps
   // the requested reasoning mode, tools, temperature and stream usage.
   if (Object.keys(cacheFields).length) {
@@ -103,36 +118,25 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
     variants.push({
       body: withoutCache,
       reason: 'provider-400-with-cache-options',
-      speedApplied: variants[0].speedApplied,
+      speedApplied,
     });
   }
 
-  /* Usage reporting is optional; native tools and explicit Instant semantics
-   * are not. Select a fallback only after a diagnosed unsupported field. */
-  const dropStreamOptions = (body: Record<string, unknown>) => {
-    if (!stream) return body;
-    const { stream_options: _streamOptions, ...rest } = body;
-    return rest;
-  };
-
-  /* Priority service is provider-specific. Its fallback is deliberately the
-     first compatibility variant so tools, reasoning_effort and extra_body
-     survive when a generic OpenAI-compatible gateway rejects service_tier. */
-  if (response_speed === 'fast' && capability.supportsServiceTier) {
-    const { service_tier: _serviceTier, ...withoutPriority } = compatibilityBase;
-    compatibilityBase = dropStreamOptions(withoutPriority);
+  // Each fallback preserves unrelated options and accounting hints.
+  if (speedApplied === 'fast') {
+    const { service_tier: _serviceTier, ...withoutPriority } = withTools;
     variants.push({
-      body: compatibilityBase,
+      body: withoutPriority,
       reason: 'provider-400-without-priority',
       speedApplied: 'standard',
     });
   }
-  if (stream) {
+  if (stream && 'stream_options' in withTools) {
+    const { stream_options: _streamOptions, ...withoutStreamOptions } = withTools;
     variants.push({
-      body: dropStreamOptions(withTools),
+      body: withoutStreamOptions,
       reason: 'provider-400-with-stream-options',
-      speedApplied:
-        response_speed === 'fast' && capability.supportsServiceTier ? 'fast' : 'standard',
+      speedApplied,
     });
   }
   // Temperature is a sampling hint, not a user-selected reasoning mode.
@@ -142,7 +146,7 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
     variants.push({
       body: withoutTemperature,
       reason: 'provider-400-with-temperature',
-      speedApplied: variants[0].speedApplied,
+      speedApplied,
     });
   }
   if (hasTools) {
@@ -152,32 +156,35 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
       variants.push({
         body: automatic,
         reason: 'provider-400-with-tool-choice',
-        speedApplied: variants[0].speedApplied,
+        speedApplied,
       });
     }
-    const { tools: _tools, tool_choice: _toolChoice, ...withoutTools } = compatibilityBase;
     // A tools-specific fallback must not contaminate reasoning/usage fallbacks.
+    const { tools: _tools, tool_choice: _toolChoice, ...withoutTools } = withTools;
     variants.push({
-      body: dropStreamOptions(withoutTools),
+      body: withoutTools,
       reason: 'provider-400-with-tools',
-      speedApplied: 'standard',
+      speedApplied,
     });
   }
   /* Optional reasoning fields are another common source of 400s on generic
    * gateways. Only try this stricter form after the previous compatibility
    * variant, never on a successful request. */
   if (reasoning_effort || extra_body) {
-    const { reasoning_effort: _effort, ...withoutReasoning } = compatibilityBase;
-    const withoutOptional = dropStreamOptions({
-      ...withoutReasoning,
-      ...(base.reasoning_effort === 'none' ? { reasoning_effort: 'none' } : {}),
-    });
+    const withoutOptional: Record<string, unknown> = { ...withTools };
+    if (base.reasoning_effort !== 'none' && !capability.defaultEffort)
+      delete withoutOptional.reasoning_effort;
     for (const key of Object.keys(extra_body || {})) {
       /* Instant is an explicit output mode, not an optional hint. A provider
          that rejects it must fail rather than silently resume thinking. The
          same holds for the keys the server itself set from the capability
          registry. */
       if (protectedKeySet.has(key)) continue;
+      if (
+        key === 'reasoning_effort' &&
+        (base.reasoning_effort === 'none' || capability.defaultEffort)
+      )
+        continue;
       if (
         key === 'chat_template_kwargs' &&
         (withoutOptional.chat_template_kwargs as { enable_thinking?: boolean } | undefined)
@@ -192,14 +199,10 @@ export function requestBodyVariants(opts: ChatCompletionRequestOptions, stream: 
         continue;
       delete withoutOptional[key];
     }
-    /* A model whose effort the server chose itself (not the caller) keeps
-       it: dropping it would silently move the model to the provider's own
-       default, which is a stronger — and more expensive — mode. */
-    if (capability.defaultEffort) withoutOptional.reasoning_effort = base.reasoning_effort;
     variants.push({
       body: withoutOptional,
       reason: 'provider-400-with-optional-fields',
-      speedApplied: 'standard',
+      speedApplied,
     });
   }
   return variants;
@@ -219,7 +222,14 @@ export function nextCompatibilityVariant(
       Object.entries(variants[index].body).filter(([key]) => key in current),
     );
     if (!Object.keys(current).some((key) => !(key in candidate))) continue;
-    variants[index] = { ...variants[index], body: candidate };
+    variants[index] = {
+      ...variants[index],
+      body: candidate,
+      /* A chained fallback keeps 'fast' only while the merged body still
+         carries the priority field — it can never reinstate it. */
+      speedApplied:
+        candidate.service_tier === 'priority' ? variants[currentIndex].speedApplied : 'standard',
+    };
     return index;
   }
   return -1;

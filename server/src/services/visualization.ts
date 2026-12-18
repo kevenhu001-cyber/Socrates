@@ -6,6 +6,9 @@ import {
   MAX_VISUALIZATION_POINTS,
   VISUALIZATION_ITEM_LIMITS,
   VISUALIZATION_TEMPLATES as SHARED_VISUALIZATION_TEMPLATES,
+  bindFunctionExpression,
+  hasUninitializedBinding,
+  normalizeFunctionExpression,
   normalizeVisualizationSpec,
   numericLineAxis,
 } from '@socrates/core/visualizationNormalize';
@@ -78,6 +81,32 @@ const functionPayload = z
     xLabel: z.string().max(80).optional(),
     yLabel: z.string().max(80).optional(),
     description: z.string().max(800).optional(),
+    analysis: z
+      .object({
+        zeros: z.boolean().optional(),
+        extrema: z.boolean().optional(),
+        intersections: z.boolean().optional(),
+        tangents: z
+          .array(
+            z.object({
+              x: z.union([finiteNumber, z.string().min(1).max(60)]),
+              label: z.string().max(80).optional(),
+            }),
+          )
+          .max(8)
+          .optional(),
+        integrals: z
+          .array(
+            z.object({
+              from: z.union([finiteNumber, z.string().min(1).max(60)]),
+              to: z.union([finiteNumber, z.string().min(1).max(60)]),
+              label: z.string().max(80).optional(),
+            }),
+          )
+          .max(8)
+          .optional(),
+      })
+      .optional(),
   })
   .passthrough();
 
@@ -325,7 +354,7 @@ const COMMON_NUMERIC_PAYLOAD = {
 export const VISUALIZATION_TEMPLATE_CONTRACTS = {
   function: {
     guidance:
-      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, and named functions such as sin(x), ln(x), sqrt(x); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max. In a bound panel, an expression may embed {key} placeholders (e.g. "sin(x*{k})") that live slider/choice state substitutes at render; keep domain literal numbers. Optional payload.annotations draw teaching callouts on the first curve: [{kind:"point",x,y,label?,color?}, {kind:"line",axis:"x"|"y",value,label?,color?}, {kind:"band",x1,x2,color?}] with color a palette role (primary, secondary, comparison, highlight, baseline, success, danger). Annotation numbers may be literals, {state:key} / {op,args} expressions, or "{key}" placeholder strings.',
+      'payload.functions is an array of {expression,label?,domain?}. Put related Cartesian curves in this one array. Send each right-hand side as an executable expression (x^2, not y = x^2) and write its display label in LaTeX. Expressions use x, pi, e, + - * / ^, parentheses, comparisons (< > <= >= == != returning 1/0) and the ternary branch for piecewise curves (x > 0 ? x^2 : 0), plus named functions such as sin(x), ln(x), sqrt(x), sign(x), heaviside(x), min(a,b,...), max(a,b,...) and if(cond,yes,no); prefer explicit multiplication (2*x) and always call functions with parentheses. domain, when supplied, is [min,max] with min < max. In a bound panel, an expression may embed {key} placeholders (e.g. "sin(x*{k})") that live slider/choice state substitutes at render; keep domain literal numbers. Optional payload.annotations draw teaching callouts on the first curve: [{kind:"point",x,y,label?,color?}, {kind:"line",axis:"x"|"y",value,label?,color?}, {kind:"band",x1,x2,color?}] with color a palette role (primary, secondary, comparison, highlight, baseline, success, danger). Annotation numbers may be literals, {state:key} / {op,args} expressions, or "{key}" placeholder strings. Optional payload.analysis computes and marks features numerically at render: {zeros:true,extrema:true,intersections:true,tangents:[{x,label?}],integrals:[{from,to,label?}]} — zeros/extrema/intersections are found automatically; tangents draw the tangent line at x; integrals shade the area and report the value. Use analysis instead of hand-computed annotations whenever the features depend on bound slider state.',
     payload: {
       functions: [{ expression: 'sin(x)', label: '$\\sin(x)$', domain: [-6.28, 6.28] }],
       xLabel: '$x$',
@@ -622,8 +651,11 @@ function compactIssues(error: z.ZodError, prefix = '') {
  * accepted spec is exactly what the client renders, so a call the server
  * accepts can never paint an empty chart.
  */
-export function validateVisualizationSpec(input: unknown) {
-  const { spec: normalized, warnings } = normalizeVisualizationSpec(input);
+export function validateVisualizationSpec(
+  input: unknown,
+  bindings?: Readonly<Record<string, unknown>>,
+) {
+  const { spec: normalized, warnings } = normalizeVisualizationSpec(input, bindings);
   const parsed = envelope.safeParse(normalized);
   const rawTemplate =
     normalized && typeof normalized === 'object' && !Array.isArray(normalized)
@@ -673,10 +705,32 @@ export function validateVisualizationSpec(input: unknown) {
       }
       try {
         /* A bound panel embeds {key} placeholders in the expression; the
-           client substitutes live slider state at render. Validate the
-           shape with a neutral stand-in instead of rejecting the widget. */
-        const evaluable = fn.expression.replace(/\{[A-Za-z0-9._:-]+\}/g, '1');
-        parseFunctionExpression(evaluable);
+           client substitutes live slider state at render. When the real
+           state is known, validate the actually-bound formula — a neutral
+           stand-in like `1` both rejected the valid `1/({a}-1)` at a=3 and
+           would accept the division-by-zero `1/({a}-3)` there. A missing
+           binding stays braced and fails to parse instead of silently
+           sampling the stand-in. */
+        if (bindings && hasUninitializedBinding(fn.expression, bindings)) {
+          addIssue(
+            `payload.functions.${index}.expression`,
+            'A bound slider needs an initial numeric value in the root state or slider.value.',
+          );
+          return;
+        }
+        const bound = bindings
+          ? bindFunctionExpression(fn.expression, bindings)
+          : fn.expression.replace(/\{[A-Za-z0-9._:-]+\}/g, '1');
+        if (bound.length > 300) throw new Error('bound expression exceeds 300 characters');
+        let evaluable = bound;
+        try {
+          parseFunctionExpression(evaluable);
+        } catch {
+          /* Only fall back to the hand-written-syntax rewriter when the
+             bound expression does not already parse — explicit syntax is
+             preserved verbatim. */
+          evaluable = normalizeFunctionExpression(bound);
+        }
         const sample = sampleFunction(evaluable, fn.domain, 760);
         if (!sample.points.some((point) => Number.isFinite(point[1]))) {
           addIssue(
@@ -691,6 +745,11 @@ export function validateVisualizationSpec(input: unknown) {
         );
       }
     });
+    if (functionData.analysis?.intersections && functionData.functions.length < 2)
+      addIssue(
+        'payload.analysis.intersections',
+        'intersections need at least two functions in payload.functions.',
+      );
   }
 
   const checkHasValues = (series: Array<{ data: Array<number | null> }>, path: string) => {
@@ -729,7 +788,10 @@ export function validateVisualizationSpec(input: unknown) {
       } else {
         chartData.series.forEach((series, index) => {
           if (series.data.length !== x.length)
-            addIssue('payload.series.' + index + '.data', 'provide one value per x coordinate; use null for missing measurements.');
+            addIssue(
+              'payload.series.' + index + '.data',
+              'provide one value per x coordinate; use null for missing measurements.',
+            );
         });
       }
     } else if (Array.isArray(chartData.categories)) {
