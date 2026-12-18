@@ -861,12 +861,24 @@ private fun IntelligentPanel(
         val badges = childNodes.filter { it.optString("type").lowercase() == "badge" }
         val buttons = childNodes.filter { it.optString("type").lowercase() == "button" }
         if (title.isNotBlank() || description.isNotBlank() || badges.isNotEmpty() || headerAction != null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                    if (description.isNotBlank()) IntelligentInlineRichText(description, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+            /* Web headers are flex-wrap rows. FlowRow keeps the Android-only reset action
+               reachable when several badges no longer fit beside the title. */
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (title.isNotBlank() || description.isNotBlank()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
+                        if (description.isNotBlank()) IntelligentInlineRichText(description, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
-                badges.forEach { badge -> Box(Modifier.padding(top = 2.dp)) { IntelligentUiNodeView(badge, children, state, viewState, onPrompt) } }
+                if (badges.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        badges.forEach { badge -> Box(Modifier.padding(top = 2.dp)) { IntelligentUiNodeView(badge, children, state, viewState, onPrompt) } }
+                    }
+                }
                 headerAction?.invoke()
             }
         }
