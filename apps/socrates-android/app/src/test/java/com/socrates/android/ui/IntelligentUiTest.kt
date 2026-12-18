@@ -223,6 +223,36 @@ class IntelligentUiTest {
     }
 
 
+
+    @Test
+    fun selfReferentialStepInteractionsUseTheRetainedAutomaticStepAsBaseline() {
+        fun steps(current: Any?) = JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+            .put("current", current)
+        val initialNodes = listOf(steps(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+        val patchedNodes = listOf(steps(JSONObject().put("state", "step")))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(!state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 0.0)
+        assertTrue(intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(state.touchedKeys.contains("step"))
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+        assertTrue(!intelligentUiHasChanges(patchedNodes, state, patchedDefaults))
+        assertTrue(!state.touchedKeys.contains("step"))
+    }
+
     @Test
     fun floatRoundedDecimalSliderDefaultsAreNotReportedAsEdits() {
         val nodes = listOf(

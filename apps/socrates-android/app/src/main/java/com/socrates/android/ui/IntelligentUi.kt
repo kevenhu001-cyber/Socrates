@@ -140,6 +140,7 @@ internal class IntelligentUiRuntimeState(
     private var nodes = nodes
     private var defaults = defaults
     private val implicitKeys = implicitKeys.toMutableSet()
+    private val selfReferenceDefaults = mutableMapOf<String, Any?>()
     val touchedKeys = mutableSetOf<String>()
 
     fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>, defaults: Map<String, Any?>) {
@@ -156,10 +157,29 @@ internal class IntelligentUiRuntimeState(
 
     fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
 
+    private fun selfReferentialNode(key: String): JSONObject? {
+        val node = nodeFor(key) ?: return null
+        val expression = intelligentUiImplicitDefaultExpression(node) ?: return null
+        return node.takeIf { intelligentUiValueReferencesState(expression, key, this) }
+    }
+
+    fun captureSelfReferenceDefault(key: String) {
+        if (key in touchedKeys || selfReferenceDefaults.containsKey(key)) return
+        selfReferentialNode(key) ?: return
+        selfReferenceDefaults[key] = this[key]
+    }
+
+    fun capturedSelfReferenceDefault(key: String): Any? =
+        if (selfReferentialNode(key) != null && selfReferenceDefaults.containsKey(key)) selfReferenceDefaults[key] else null
+
+    fun hasCapturedSelfReferenceDefault(key: String): Boolean =
+        selfReferentialNode(key) != null && selfReferenceDefaults.containsKey(key)
+
     fun markInteraction(key: String) {
         val implicit = liveImplicitDefault(key)
-        val hasDefault = implicit != null || defaults.containsKey(key)
-        val default = implicit ?: defaults[key]
+        val hasCapturedSelfReference = hasCapturedSelfReferenceDefault(key)
+        val hasDefault = hasCapturedSelfReference || implicit != null || defaults.containsKey(key)
+        val default = if (hasCapturedSelfReference) capturedSelfReferenceDefault(key) else implicit ?: defaults[key]
         if (hasDefault && intelligentUiSameControlValue(nodeFor(key), this[key], default)) touchedKeys.remove(key)
         else touchedKeys += key
     }
@@ -181,6 +201,7 @@ internal class IntelligentUiRuntimeState(
 
     fun resetTouched() {
         touchedKeys.clear()
+        selfReferenceDefaults.clear()
         syncImplicitDefaults()
     }
 }
@@ -217,6 +238,12 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
     else -> false
 }
 
+private fun intelligentUiImplicitDefaultExpression(node: JSONObject): Any? = when (node.optString("type").lowercase()) {
+    "slider" -> node.opt("min")
+    "steps" -> node.opt("current")
+    else -> null
+}
+
 private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     return when (node.optString("type").lowercase()) {
@@ -231,14 +258,11 @@ private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String
 private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     if (defaults is IntelligentUiDefaults && bind in defaults.implicitKeys) {
-        val defaultExpression = when (node.optString("type").lowercase()) {
-            "slider" -> node.opt("min")
-            "steps" -> node.opt("current")
-            else -> null
-        }
+        val defaultExpression = intelligentUiImplicitDefaultExpression(node)
         if (defaultExpression != null && intelligentUiValueReferencesState(defaultExpression, bind, state) &&
-            state is IntelligentUiRuntimeState && bind !in state.touchedKeys) {
-            return state[bind]
+            state is IntelligentUiRuntimeState) {
+            if (state.hasCapturedSelfReferenceDefault(bind)) return state.capturedSelfReferenceDefault(bind)
+            if (bind !in state.touchedKeys) return state[bind]
         }
         intelligentUiLiveImplicitDefault(node, state)?.let { return it }
     }
@@ -260,6 +284,7 @@ internal fun intelligentUiSafeStateKey(value: String): Boolean =
 
 internal fun setIntelligentUiBoundValue(state: MutableMap<String, Any?>, key: String, value: Any?) {
     if (!intelligentUiSafeStateKey(key)) return
+    (state as? IntelligentUiRuntimeState)?.captureSelfReferenceDefault(key)
     state[key] = value
     (state as? IntelligentUiRuntimeState)?.let {
         it.markInteraction(key)
