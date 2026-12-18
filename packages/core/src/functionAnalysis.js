@@ -184,8 +184,9 @@ function intervalComparison(left, right, operator) {
 }
 
 function intervalConditional(condition, yes, no) {
-  if (!condition.empty && condition.lo > 0 && condition.hi > 0) return yes;
-  if (!condition.empty && condition.lo < 0 && condition.hi < 0) return yes;
+  /* Interval arithmetic does not track inputs where the condition became
+     NaN; JavaScript treats those as false. Use the envelope of both branches
+     rather than letting a finite positive-looking condition hide that path. */
   return intervalUnion(yes, no);
 }
 
