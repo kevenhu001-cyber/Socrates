@@ -49,7 +49,10 @@ internal object MarkdownSource {
     fun preview(source: String, streaming: Boolean, mathPipeReplacement: String? = null, forceInlineMath: Boolean = false): Preview {
         val analysis = MarkdownCodeRegions.analyze(source)
         val boundaries = sortedSetOf(0, source.length)
-        analysis.code.forEach { boundaries += it.start; boundaries += it.end }
+        if (!forceInlineMath) analysis.code.forEach { boundaries += it.start; boundaries += it.end }
+        val inlineCode = if (!forceInlineMath) null else BooleanArray(source.length).also { mask ->
+            analysis.code.forEach { region -> for (offset in region.start until region.end) mask[offset] = true }
+        }
         if (!forceInlineMath) {
             var previousOwner: org.commonmark.node.Node? = null
             analysis.lines.forEach { line ->
@@ -75,7 +78,7 @@ internal object MarkdownSource {
             val container = if (!forceInlineMath && analysis.lines.getOrNull(lineIndex)?.owner != null)
                 MarkdownContainerMath(text, start, analysis.lines, analysis.openings, analysis.explicitParagraphs) else null
             // Neither math nor code spans may borrow a closer across code/container ownership.
-            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath)
+            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath, inlineCode?.copyOfRange(start, end))
             out.append(result.markdown)
             pending = result.pendingMath
         }
@@ -213,7 +216,7 @@ internal object MarkdownSource {
                 index++
                 continue
             }
-            if (char == '\n' || char == '\r') {
+            if (char.isWhitespace()) {
                 if (out.isNotEmpty() && out.last() != ' ') out.append(' ')
             } else out.append(char)
             index++
@@ -221,7 +224,7 @@ internal object MarkdownSource {
         return out.toString().trim()
     }
 
-    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false): Preview {
+    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false, opaqueCode: BooleanArray? = null): Preview {
         val out = StringBuilder(source.length)
         val linkContent = markdownLinkContentMask(source)
         fun math(body: String, display: Boolean) {
@@ -257,11 +260,11 @@ internal object MarkdownSource {
         }
         var i = 0
         while (i < source.length) {
-            if (linkContent[i]) {
+            if (linkContent[i] || opaqueCode?.get(i) == true) {
                 out.append(source[i++])
                 continue
             }
-            // Block code was isolated by CommonMark, before this inline/math-only scanner.
+            // Block code is either isolated by CommonMark or masked here for inline/math-only scanning.
             if (source[i] == '`') {
                 val end = nextTicks[i]
                 if (end != null) {
