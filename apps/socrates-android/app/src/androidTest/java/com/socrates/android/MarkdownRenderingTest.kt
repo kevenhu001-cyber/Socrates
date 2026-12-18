@@ -818,6 +818,29 @@ $$
         }
     }
 
+    @Test fun intelligentGridRootKeepsResetVisibleAfterControlEdit() {
+        val source = """{"id":"root","type":"grid","columns":2}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled"}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("intelligent-toggle").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("重置参数").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("重置参数").assertIsDisplayed()
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
+
     @Test fun unboundIntelligentUiTabsSwitchLocally() {
         val source = """{"id":"root","type":"panel","title":"视图"}
 {"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"第一"},{"id":"two","label":"第二"}]}

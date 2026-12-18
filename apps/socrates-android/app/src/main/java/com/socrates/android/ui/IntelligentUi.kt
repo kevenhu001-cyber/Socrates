@@ -646,9 +646,10 @@ internal fun intelligentUiDocumentTitle(nodes: List<JSONObject>, state: Map<Stri
     return intelligentUiContextText(titled.opt("title") ?: titled.opt("label"), state)
 }
 
-private val intelligentUiNonPanelTypes = setOf(
+private val intelligentUiHeaderlessRootTypes = setOf(
     "text", "metric", "progress", "divider", "callout", "badge", "slider", "choice", "toggle", "button",
     "table", "steps", "accordion", "tabs", "visualization", "chart", "learning", "openui", "physics", "demonstration",
+    "stack", "grid",
 )
 
 @Composable
@@ -696,7 +697,7 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
     val firstRootType = firstRoot?.optString("type")?.lowercase().orEmpty()
     val firstRootHostsReset = firstRoot != null &&
         (firstRootType == "panel" ||
-            (firstRootType !in intelligentUiNonPanelTypes && children[firstRoot.optString("id")].orEmpty().isNotEmpty()))
+            (firstRootType !in intelligentUiHeaderlessRootTypes && children[firstRoot.optString("id")].orEmpty().isNotEmpty()))
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp).testTag("intelligent-ui-surface"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
