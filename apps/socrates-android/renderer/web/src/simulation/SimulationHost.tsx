@@ -86,18 +86,24 @@ function Slider({
       ArrowUp: step,
       ArrowLeft: -step,
       ArrowDown: -step,
+      PageUp: step * 10,
+      PageDown: -step * 10,
       Home: 'min',
       End: 'max',
     };
     const action = keys[event.key];
     if (action === undefined) return;
     event.preventDefault();
+    const scaled =
+      typeof action === 'number' && event.shiftKey && event.key.startsWith('Arrow')
+        ? action * 10
+        : action;
     const next =
-      action === 'min'
+      scaled === 'min'
         ? min
-        : action === 'max'
+        : scaled === 'max'
           ? max
-          : Math.min(max, Math.max(min, value + action));
+          : Math.min(max, Math.max(min, value + scaled));
     onChange(next);
   };
   return (
