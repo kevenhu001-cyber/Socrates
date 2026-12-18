@@ -40,6 +40,7 @@ import {
   type CSSProperties,
   type Ref,
 } from 'react';
+import { PdfQuoteContext } from './pdfQuote';
 import { createPortal } from 'react-dom';
 import {
   Link,
@@ -531,6 +532,20 @@ function ConversationBody({
   const incognito = useIncognito((state) => state.on);
   const viewport = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const pdfAui = useAui();
+  const t = useLanguage();
+  const addPdfQuote = useCallback(({ title, page, text }: {
+    title: string; page: number; text: string;
+  }) => {
+    const composer = pdfAui.composer;
+    const draft = composer.getState().text;
+    const file = title.replace(/\s+/g, ' ').trim();
+    const label = t({ en: `PDF excerpt: ${file} · page ${page}`, zh: `PDF 引文：${file} · 第 ${page} 页` });
+    const quote = `${label}\n${text.split(/\r?\n/).map((line) => `> ${line}`).join('\n')}`;
+    const next = composerPromptInsertion(draft, quote);
+    if (next !== draft) composer.setText(next);
+    dock.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  }, [pdfAui, t]);
   const homeDockTop = useRef<number | null>(null);
   const isEmpty = useAuiState((state) => state.thread.isEmpty);
   const sessionId = conversation.activeSessionId ?? session?.id;
@@ -787,20 +802,22 @@ function ConversationBody({
                   </div>
                 )
               ) : (
-                <Transcript
-                  viewport={viewport}
-                  sessionId={sessionId}
-                  storedMessages={conversation.messages}
-                  freshIds={conversation.freshIds}
-                  variantInfo={conversation.variantInfo}
-                  onSwitchVariant={conversation.switchVariant}
-                  messageActions={messageActions}
-                  onPreview={openPreview}
-                  findOpen={findOpen}
-                  onFindClose={closeFind}
-                  hasEarlier={conversation.hasEarlier}
-                  loadAllEarlier={conversation.loadAllEarlier}
-                />
+                <PdfQuoteContext.Provider value={noModel ? undefined : addPdfQuote}>
+                  <Transcript
+                    viewport={viewport}
+                    sessionId={sessionId}
+                    storedMessages={conversation.messages}
+                    freshIds={conversation.freshIds}
+                    variantInfo={conversation.variantInfo}
+                    onSwitchVariant={conversation.switchVariant}
+                    messageActions={messageActions}
+                    onPreview={openPreview}
+                    findOpen={findOpen}
+                    onFindClose={closeFind}
+                    hasEarlier={conversation.hasEarlier}
+                    loadAllEarlier={conversation.loadAllEarlier}
+                  />
+                </PdfQuoteContext.Provider>
               )}
               {!incognito && sessionId && (
                 <ResearchTimeline

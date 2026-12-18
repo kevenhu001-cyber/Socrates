@@ -1,4 +1,5 @@
 .reader {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -62,6 +63,42 @@
   box-sizing: border-box;
   padding: var(--sc-sp-3);
 }
+.paper {
+  position: relative;
+  margin-inline: auto;
+}
+.selectionLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  text-align: initial;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  color-scheme: only light;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+}
+.selectionLayer[data-main-rotation='90'] {
+  transform: translateX(100%) rotate(90deg);
+}
+.selectionLayer[data-main-rotation='180'] {
+  transform: translate(100%, 100%) rotate(180deg);
+}
+.selectionLayer[data-main-rotation='270'] {
+  transform: translateY(100%) rotate(270deg);
+}
+.selectionLayer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+  font-size: calc(var(--total-scale-factor) * var(--min-font-size) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
 .sheet canvas {
   display: block;
   max-width: none;
@@ -110,4 +147,10 @@
     min-width: var(--sc-control-touch);
     min-height: var(--sc-control-touch);
   }
+}
+
+.selectionAction {
+  position: absolute;
+  inset-inline-end: var(--sc-sp-3);
+  inset-block-end: var(--sc-sp-3);
 }

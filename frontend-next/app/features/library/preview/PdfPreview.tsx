@@ -4,14 +4,17 @@ import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { useQueryClient } from '@tanstack/react-query';
 import { accountQuery } from '../../auth/session';
 import { ChevronLeftIcon, ChevronRightIcon, MinusIcon, PlusIcon } from '../../../ui/icons';
-import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { Translate } from '../types';
 import styles from './pdfPreview.module.css';
 
 const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
-type PdfProps = { url: string; revision?: string; t: Translate } & (
+type PdfSelection = { page: number; text: string };
+type PdfProps = { url: string; revision?: string; t: Translate;
+  onAskSelection?: (selection: PdfSelection) => void;
+} & (
   | { reference: string; onReturnToAnswer: () => void }
   | { reference?: undefined; onReturnToAnswer?: undefined }
 );
@@ -56,7 +59,7 @@ export function PdfPreview(props: PdfProps) {
 }
 
 function PdfReader({
-  url, revision, reference, t, onRetry, onReturnToAnswer,
+  url, revision, reference, t, onRetry, onReturnToAnswer, onAskSelection,
 }: PdfProps & { onRetry: () => void }) {
   const client = useQueryClient();
   const place = useRef<ReadingPlace | null>(null);
@@ -71,6 +74,8 @@ function PdfReader({
   const pageRangeId = useId();
   const [zoomIndex, setZoomIndex] = useState(2);
   const [paintedPage, setPaintedPage] = useState(0);
+  const [selectablePage, setSelectablePage] = useState(0);
+  const [selection, setSelection] = useState<PdfSelection | null>(null);
   const [accessiblePage, setAccessiblePage] = useState({ page: 0, text: '' });
   const zoom = zoomSteps[zoomIndex];
 
@@ -145,6 +150,7 @@ function PdfReader({
     if (!doc || !host || !viewport || width <= 24) return;
     let disposed = false;
     let render: RenderTask | undefined;
+    let textLayer: TextLayer | undefined;
     void (async () => {
       const pdfPage = await doc.getPage(page);
       if (disposed) return;
@@ -161,6 +167,7 @@ function PdfReader({
       );
       const pixels = pdfPage.getViewport({ scale: scale * density });
       const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
       canvas.width = Math.max(1, Math.ceil(pixels.width));
       canvas.height = Math.max(1, Math.ceil(pixels.height));
       canvas.style.width = box.width + 'px';
@@ -168,24 +175,48 @@ function PdfReader({
       render = pdfPage.render({ canvas, viewport: pixels });
       await render.promise;
       if (disposed) return;
-      host.replaceChildren(canvas);
+      const paper = document.createElement('div');
+      paper.className = styles.paper;
+      paper.style.width = box.width + 'px';
+      paper.style.height = box.height + 'px';
+      paper.append(canvas);
+      host.replaceChildren(paper);
+      setSelectablePage(0);
+      setSelection(null);
       const saved = place.current;
       if (saved?.page === page) {
         viewport.scrollTo(
-          canvas.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2,
-          canvas.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2,
+          paper.offsetLeft + saved.x * canvas.clientWidth - viewport.clientWidth / 2,
+          paper.offsetTop + saved.y * canvas.clientHeight - viewport.clientHeight / 2,
         );
       } else {
         viewport.scrollTo(0, 0);
       }
       place.current = { page, zoomIndex, ...centre(viewport, canvas) };
       setPaintedPage(page);
+
+      // A selectable layer must use CSS pixels, not the bitmap's DPR.
+      // Paint remains usable when PDF.js cannot extract text on this page.
+      void import('pdfjs-dist').then(async ({ TextLayer }) => {
+        if (disposed) return;
+        const container = document.createElement('div');
+        container.className = styles.selectionLayer;
+        container.style.setProperty('--total-scale-factor', String(box.scale * box.userUnit));
+        container.style.setProperty('--scale-round-x', '1px');
+        container.style.setProperty('--scale-round-y', '1px');
+        textLayer = new TextLayer({ container, viewport: box, textContentSource: pdfPage.streamTextContent() });
+        await textLayer.render();
+        if (disposed || textLayer.textDivs.length === 0) return;
+        paper.append(container);
+        setSelectablePage(page);
+      }).catch(() => undefined);
     })().catch(() => {
       if (!disposed) setError('load');
     });
     return () => {
       disposed = true;
       render?.cancel();
+      textLayer?.cancel();
     };
   }, [doc, page, width, zoom, zoomIndex]);
 
@@ -206,6 +237,24 @@ function PdfReader({
       active = false;
     };
   }, [doc, page]);
+
+  useEffect(() => {
+    if (!onAskSelection || selectablePage !== page) return;
+    const readSelection = () => {
+      const selection = document.getSelection();
+      const layer = sheet.current?.querySelector(`.${styles.selectionLayer}`);
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      if (!range || range.collapsed ||
+          !layer?.contains(range.startContainer) || !layer.contains(range.endContainer)) {
+        setSelection(null);
+        return;
+      }
+      const text = range.toString().trim();
+      setSelection(text && text.length <= 4_000 ? { page, text } : null);
+    };
+    document.addEventListener('selectionchange', readSelection);
+    return () => document.removeEventListener('selectionchange', readSelection);
+  }, [onAskSelection, page, selectablePage]);
 
   if (error && reference) {
     const unavailable = error === 'source-unavailable';
@@ -440,12 +489,25 @@ function PdfReader({
           ref={sheet}
           className={styles.sheet}
           style={{ visibility: busy ? 'hidden' : 'visible' }}
-          aria-hidden="true"
+          aria-hidden={busy || undefined}
         />
-        {!busy && accessiblePage.page === page && (
+        {!busy && selectablePage !== page && accessiblePage.page === page && (
           <div className={styles.srOnly}>{accessiblePage.text}</div>
         )}
       </div>
+      {onAskSelection && selection?.page === page && selectablePage === page && (
+        <div className={styles.selectionAction}>
+          <Button
+            color="secondary"
+            variant="solid"
+            size="md"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => onAskSelection(selection)}
+          >
+            {t({ en: 'Ask about selection', zh: '追问所选文字' })}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
