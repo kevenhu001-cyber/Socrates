@@ -1063,6 +1063,69 @@ $$
         }
     }
 
+    @Test fun intelligentControlLabelsRenderInlineMarkdownAndMath() {
+        val source = """{"id":"root","type":"panel","title":"控件"}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用 ${'$'}x^2${'$'}","bind":"enabled"}
+{"id":"badge","type":"badge","parent":"root","label":"**重点** [来源](https://example.test)"}
+{"id":"table","type":"table","parent":"root","columns":[{"key":"formula","label":"公式"}],"rows":[{"formula":"${'$'}x^2${'$'}"}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("重点", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            renderedViews().any { view ->
+                val spanned = view.text as? Spanned ?: return@any false
+                spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java)
+                    .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+            }
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("${'$'}x^2${'$'}", substring = true).fetchSemanticsNodes().size)
+        assertTrue(renderedViews().any { it.text?.contains("来源") == true && it.movementMethod != null })
+    }
+
+    @Test fun intelligentProgressShowsReadoutAndUselessButtonsDisappear() {
+        val source = """{"id":"root","type":"panel","title":"动作"}
+{"id":"progress","type":"progress","parent":"root","label":"完成度","value":25,"max":200}
+{"id":"noop","type":"button","parent":"root","label":"无动作"}
+{"id":"unlabeled","type":"button","parent":"root","action":{"type":"prompt","prompt":"继续"}}
+{"id":"valid","type":"button","parent":"root","label":"继续分析","action":{"type":"prompt","prompt":"继续"}}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("13%").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("继续分析").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithTag("intelligent-button").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("无动作").fetchSemanticsNodes().size)
+    }
+
+    @Test fun intelligentChoicesAndTabsUseOnlyBoundedValidEntries() {
+        val options = (1..9).joinToString(",") { """{"value":"o$it","label":"选$it"}""" }
+        val source = """{"id":"root","type":"panel","title":"边界"}
+{"id":"choice","type":"choice","parent":"root","label":"选择","bind":"choice","options":[$options]}
+{"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"有效"},{"id":"bad id","label":"无效"},{"id":"one","label":"重复"}]}
+{"id":"body","type":"text","parent":"tabs","tab":"one","text":"有效内容"}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("选8").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("有效内容").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("选9").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("无效").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("重复").fetchSemanticsNodes().size)
+    }
+
     private fun isLatexDrawableSpan(span: Any): Boolean {
         val name = span.javaClass.name
         return name.contains("JLatexMathSpan") || name.contains("AsyncDrawableSpan") ||

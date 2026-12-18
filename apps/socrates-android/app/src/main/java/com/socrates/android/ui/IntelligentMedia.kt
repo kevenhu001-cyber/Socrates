@@ -3,8 +3,10 @@ package com.socrates.android.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Typeface
+import android.text.method.LinkMovementMethod
 import android.util.LruCache
 import android.util.TypedValue
+import android.view.Gravity
 import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -12,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +34,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -131,18 +135,27 @@ private fun IntelligentImageBox(
 }
 
 
+private fun intelligentInlineMayHaveMarkup(text: String): Boolean =
+    text.contains("http://", ignoreCase = true) || text.contains("https://", ignoreCase = true) ||
+        text.any { it in "*_`$[]<>\\~&|" }
+
 @Composable
-private fun IntelligentInlineRichText(
+internal fun IntelligentInlineRichText(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = SocratesDesign.Ink,
-    style: TextStyle = MaterialTheme.typography.bodySmall,
+    style: TextStyle = LocalTextStyle.current,
     fontWeight: FontWeight? = null,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     enableLinks: Boolean = true,
+    textAlign: TextAlign = TextAlign.Start,
 ) {
     if (text.isBlank()) return
+    if (!intelligentInlineMayHaveMarkup(text)) {
+        Text(text, modifier, color = color, style = style, fontWeight = fontWeight, maxLines = maxLines, overflow = overflow, textAlign = textAlign)
+        return
+    }
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { style.fontSize.toPx() }
@@ -185,6 +198,11 @@ private fun IntelligentInlineRichText(
             view.setTextColor(argb)
             view.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx)
             view.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            view.gravity = when (textAlign) {
+                TextAlign.End, TextAlign.Right -> Gravity.END
+                TextAlign.Center -> Gravity.CENTER_HORIZONTAL
+                else -> Gravity.START
+            }
             view.setMaxLines(maxLines)
             view.ellipsize = if (overflow == TextOverflow.Ellipsis) android.text.TextUtils.TruncateAt.END else null
             val content = rendered
@@ -195,7 +213,12 @@ private fun IntelligentInlineRichText(
                 markwon.setParsedMarkdown(view, android.text.SpannedString(""))
                 view.tag = null
             }
-            if (!enableLinks) {
+            if (enableLinks) {
+                view.movementMethod = LinkMovementMethod.getInstance()
+                view.linksClickable = true
+                view.isClickable = true
+                view.isLongClickable = true
+            } else {
                 view.movementMethod = null
                 view.isClickable = false
                 view.isLongClickable = false
