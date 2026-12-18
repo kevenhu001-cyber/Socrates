@@ -169,7 +169,21 @@ export function findZeros(f, a, b) {
     }
     var x = (lo + hi) / 2,
       minimum = evaluate(f, x);
-    if (minimum !== null && Math.abs(minimum) <= zeroFloor) push(x);
+    /* A cusp such as abs(x*x-2)^0.75 reaches its root exactly, but the
+       subtraction inside it loses a few ulps and the fractional power
+       magnifies that input residue. Estimate the evaluation noise by moving
+       one input ulp; do not use the resulting floor for smooth near-misses,
+       whose one-ulp neighbourhood barely changes. */
+    var probe = Number.EPSILON * Math.max(1, Math.abs(x));
+    var before = evaluate(f, x - probe),
+      after = evaluate(f, x + probe);
+    var noise = 0;
+    if (minimum !== null && before !== null)
+      noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
+    if (minimum !== null && after !== null)
+      noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
+    var touchFloor = Math.max(zeroFloor, noise * 4);
+    if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
   }
 
   zeros.sort(function (left, right) {
