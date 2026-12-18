@@ -339,6 +339,10 @@ private data class RendererPresentation(
 
 private data class RenderRequest(val encoded: String, val updateKey: String?, val retry: Int)
 
+internal class RestrictedResultWebView(context: android.content.Context) : WebView(context) {
+    val repairNonce: String = List(2) { java.util.UUID.randomUUID().toString().replace("-", "") }.joinToString("")
+}
+
 @Composable
 internal fun RichResultView(payload: JSONObject, heightTemplate: String, expanded: Boolean = false, onLongPress: (() -> Unit)? = null,
     onShowSource: (() -> Unit)? = null, onRepair: (() -> Unit)? = null,
@@ -438,8 +442,10 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                         fun loadFresh() {
                             presentation.value = RendererPresentation()
                             hostedEntry?.reset()
+                            val repairNonce = (view as? RestrictedResultWebView)?.repairNonce.orEmpty()
                             val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
                                 .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
+                                .replace("data-repair-nonce=\"\"", "data-repair-nonce=\"$repairNonce\"")
                             view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
                             view.tag = renderRequest
                         }
@@ -504,7 +510,7 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
     fun localAsset(uri: Uri) = uri.scheme == "https" && uri.host == "appassets.androidplatform.net" && uri.path?.startsWith("/assets/") == true
     fun intercept(uri: Uri) = if (localAsset(uri)) loader.shouldInterceptRequest(uri) ?: blockedResponse() else blockedResponse()
 
-    return WebView(context).apply {
+    return RestrictedResultWebView(context).apply {
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
         settings.javaScriptEnabled = true
         settings.allowFileAccess = false
@@ -522,9 +528,13 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
             }
 
             @JavascriptInterface
-            fun repair(prompt: String?) {
+            fun repair(nonce: String?, prompt: String?) {
                 val text = prompt.orEmpty().take(4_000)
-                if (text.isNotBlank()) owner.post { onRepairPrompt(text) }
+                owner.post {
+                    if (!nonce.isNullOrBlank() && nonce == (owner as? RestrictedResultWebView)?.repairNonce && text.isNotBlank()) {
+                        onRepairPrompt(text)
+                    }
+                }
             }
         }, "SocratesAndroidRender")
         webViewClient = object : WebViewClient() {

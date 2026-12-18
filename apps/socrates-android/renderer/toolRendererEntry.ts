@@ -11,7 +11,10 @@ import { normalizeFunctionExpression } from '../../../packages/core/src/visualiz
 
 declare global {
   interface Window {
-    SocratesAndroidRender?: { ready: (height: number, error: string, token: string) => void };
+    SocratesAndroidRender?: {
+      ready: (height: number, error: string, token: string) => void;
+      repair?: (nonce: string, prompt: string) => void;
+    };
     SocratesAndroidUpdatePayload?: (encoded: string) => boolean;
   }
 }

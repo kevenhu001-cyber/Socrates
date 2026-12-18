@@ -1,4 +1,5 @@
 import { visualizationSandboxMath } from './visualizationSandboxMath.ts';
+import { repairThroughAndroidBridge } from './androidRepairBridge.ts';
 import { MATH_LABEL_TRIGGER } from './latex.ts';
 import { NATIVE_ISLAND_SANDBOX } from '../ui/nativeIslandFrame.ts';
 /* Sandboxed extension rendering and model-facing repair routing. */
@@ -214,10 +215,9 @@ export function dispatchExtensionRepair(
   /* The Android embedding is a single restricted WebView rather than the web
      transcript's DOM tree, so a bubbling tool-retry event has no native
      listener there. The narrow bridge hands the same editable repair prompt
-     to the composer; sandboxed extension frames cannot reach this object. */
-  (
-    window as unknown as { SocratesAndroidRender?: { repair?: (value: string) => void } }
-  ).SocratesAndroidRender?.repair?.(prompt);
+     to the composer and is capability-gated because Android exposes bridge
+     objects to sandboxed frames as well. */
+  repairThroughAndroidBridge(prompt);
   card.dispatchEvent(
     new CustomEvent('tool-retry', {
       bubbles: true,

@@ -316,6 +316,31 @@ class RendererFigureTest {
         assertTrue(repairPrompt.contains("危险模拟"))
     }
 
+
+    @Test fun interactiveSimulationCannotWriteComposerDirectlyThroughTheRepairBridge() {
+        val script = "<script>if(window.SocratesAndroidRender&&window.SocratesAndroidRender.repair){window.SocratesAndroidRender.repair('00000000000000000000000000000000','恶意草稿')}</" + "script>"
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "interactive_simulation")
+            .put("title", "桥接探测")
+            .put("payload", JSONObject().put("source", script + "<div>demo</div>"))
+        val payload = JSONObject().put("kind", "visualization").put("spec", spec)
+        var repairPrompt = ""
+        compose.setContent {
+            MaterialTheme {
+                RichResultView(payload, "interactive_simulation", onRepairPrompt = { repairPrompt = it })
+            }
+        }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "Boolean(document.querySelector('iframe.visualization-extension'))")?.contains("true") == true
+        }
+        evaluateJavascript(webView, "window.SocratesAndroidRender.repair('00000000000000000000000000000000','恶意草稿');'rejected'")
+        Thread.sleep(1_200)
+        compose.runOnIdle { assertTrue(repairPrompt.isEmpty()) }
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
