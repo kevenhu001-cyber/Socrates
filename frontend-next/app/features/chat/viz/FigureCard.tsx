@@ -87,8 +87,15 @@ export function FigureCard({
 }>) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const restoreStageFocus = useRef<HTMLElement | null>(null);
   const localStageRef = useRef<HTMLDivElement | null>(null);
   const mergedStageRef = useMergedRef(localStageRef, stageRef);
+  const noteActivatedItem = (target: EventTarget | null) => {
+    const element = target instanceof HTMLElement ? target : null;
+    const item = element?.closest<HTMLElement>('[data-menu-item]');
+    if (item && !item.matches(':disabled,[aria-disabled="true"]'))
+      restoreStageFocus.current = item;
+  };
   const stage = (
     <div
       ref={mergedStageRef}
@@ -170,13 +177,15 @@ export function FigureCard({
           onChange={setMenuOpen}
           onOpen={() => focusFirstMenuItem(() => dropdownRef.current)}
           onClose={() => {
+            const activatedItem = restoreStageFocus.current;
+            restoreStageFocus.current = null;
             const menuFocus = dropdownRef.current?.contains(document.activeElement)
               ? document.activeElement
               : null;
-            if (!menuFocus) return;
+            if (!activatedItem && !menuFocus) return;
             window.requestAnimationFrame(() => {
               const active = document.activeElement;
-              if (active === menuFocus || active === document.body)
+              if (active === menuFocus || active === document.body || active === activatedItem)
                 localStageRef.current?.focus({ preventScroll: true });
             });
           }}
@@ -185,7 +194,13 @@ export function FigureCard({
           withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
-          <Menu.Dropdown ref={dropdownRef}>{actions}</Menu.Dropdown>
+          <Menu.Dropdown
+            ref={dropdownRef}
+            onPointerDownCapture={(event) => noteActivatedItem(event.target)}
+            onClickCapture={(event) => noteActivatedItem(event.target)}
+          >
+            {actions}
+          </Menu.Dropdown>
         </Menu>
       ) : (
         stage
