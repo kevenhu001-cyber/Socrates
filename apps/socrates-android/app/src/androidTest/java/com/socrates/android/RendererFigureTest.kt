@@ -620,11 +620,19 @@ class RendererFigureTest {
                     .put(JSONObject().put("name", "speed"))
                     .put(JSONObject().put("name", "power")))
                 .put("series", org.json.JSONArray()
-                    .put(JSONObject().put("name", "one").put("data", org.json.JSONArray().put(1).put(2)))
+                    .put(JSONObject().put("name", "Series 1").put("data", org.json.JSONArray().put(1).put(2)))
                     .put(JSONObject().put("name", "two").put("data", org.json.JSONArray().put(3).put(4)))))
         compose.runOnIdle { specState.value = radarSpec }
         compose.waitUntil(8_000) {
             evaluateJavascript(webView, "document.querySelector('.visualization-card h3')?.textContent")?.contains("雷达") == true
+        }
+        compose.waitUntil(8_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var stage=document.querySelector('.visualization-stage');
+                  return Boolean(stage && document.querySelector('.chart-selection-live') && window.echarts && window.echarts.getInstanceByDom(stage));
+                })();
+            """.trimIndent())?.contains("true") == true
         }
         val radar = evaluateJavascript(webView, """
             (function(){
@@ -640,6 +648,19 @@ class RendererFigureTest {
             })();
         """.trimIndent()).orEmpty()
         assertTrue("radar indicator names missing in $radar", radar.contains("speed: 1") && radar.contains("power: 2"))
+        val radarAfterLegendHide = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var chart=window.echarts.getInstanceByDom(stage);
+              chart.dispatchAction({type:'legendToggleSelect',name:'Series 1'});
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue(
+            "visible radar profile lost after hiding Series 1 in $radarAfterLegendHide",
+            radarAfterLegendHide.contains("two") && radarAfterLegendHide.contains("speed: 3") && radarAfterLegendHide.contains("power: 4"),
+        )
     }
 
     private fun evaluateJavascript(webView: WebView, script: String): String? {

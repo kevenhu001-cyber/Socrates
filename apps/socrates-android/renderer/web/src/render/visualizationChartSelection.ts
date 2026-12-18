@@ -3,6 +3,11 @@ import type { VizSpec } from './visualizationSpec.ts';
 
 export type NavigableSeries = { name?: string; data?: unknown[] };
 
+export type HiddenChartItems = {
+  series: ReadonlySet<number>;
+  points: ReadonlyMap<number, ReadonlySet<number>>;
+};
+
 export type NavSelection = {
   series: number;
   point: number;
@@ -68,11 +73,14 @@ export function nextNavSelection(
   prior: { series: number; point: number } | null,
   series: ReadonlyArray<NavigableSeries>,
   spec: VizSpec,
-  hiddenSeries?: ReadonlySet<number>,
+  hidden?: HiddenChartItems,
 ): NavSelection | null {
-  const valids = series.map((entry, i) =>
-    hiddenSeries?.has(i) ? [] : navigableIndices(spec, i, entry?.data),
-  );
+  const valids = series.map((entry, i) => {
+    if (hidden?.series.has(i)) return [];
+    const indices = navigableIndices(spec, i, entry?.data);
+    const hiddenPoints = hidden?.points.get(i);
+    return hiddenPoints ? indices.filter((index) => !hiddenPoints.has(index)) : indices;
+  });
   const firstNonEmpty = valids.findIndex((list) => list.length > 0);
   if (firstNonEmpty < 0) return null;
   let si =
@@ -253,18 +261,39 @@ export function installChartSelection(
     announce(chartPointAnnouncement(entry, selection, spec));
   }
 
-  function hiddenSeriesIndexes(): Set<number> {
+  function hiddenChartItems(): HiddenChartItems {
     const withOption = chart as ChartInstance & {
       getOption?: () => { legend?: Array<{ selected?: Record<string, boolean> }> };
     };
     const selected = withOption.getOption?.().legend?.[0]?.selected;
-    const hidden = new Set<number>();
-    if (!selected) return hidden;
+    const hiddenSeries = new Set<number>();
+    const hiddenPoints = new Map<number, Set<number>>();
+    if (!selected) return { series: hiddenSeries, points: hiddenPoints };
+    const itemLegendChart = ['radar', 'pie', 'donut', 'funnel'].includes(spec.template);
     series.forEach((entry, index) => {
+      if (itemLegendChart) {
+        /* Radar and share charts put every category/profile inside one
+           ECharts series while the legend toggles individual named data
+           items. Never compare those item names with the synthetic series
+           fallback: hiding a profile literally named "Series 1" must not
+           make every sibling profile unreachable. */
+        entry.data?.forEach((point, pointIndex) => {
+          const item =
+            point && typeof point === 'object' && !Array.isArray(point)
+              ? (point as { name?: unknown })
+              : undefined;
+          const itemName = printableValue(item?.name);
+          if (itemName && selected[itemName] === false) {
+            if (!hiddenPoints.has(index)) hiddenPoints.set(index, new Set());
+            hiddenPoints.get(index)?.add(pointIndex);
+          }
+        });
+        return;
+      }
       const name = printableValue(entry.name) || `Series ${index + 1}`;
-      if (selected[name] === false) hidden.add(index);
+      if (selected[name] === false) hiddenSeries.add(index);
     });
-    return hidden;
+    return { series: hiddenSeries, points: hiddenPoints };
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -275,7 +304,7 @@ export function installChartSelection(
     event.preventDefault();
     event.stopPropagation();
     if (key === 'Escape') applySelection(null);
-    else applySelection(nextNavSelection(key, selected, series, spec, hiddenSeriesIndexes()));
+    else applySelection(nextNavSelection(key, selected, series, spec, hiddenChartItems()));
   };
   stage.addEventListener('keydown', onKeyDown);
 
@@ -289,9 +318,9 @@ export function installChartSelection(
       return;
     let best: NavSelection | null = null;
     let bestDistance = Infinity;
-    const hidden = hiddenSeriesIndexes();
+    const hidden = hiddenChartItems();
     series.forEach((entry, seriesIndex) => {
-      if (hidden.has(seriesIndex)) return;
+      if (hidden.series.has(seriesIndex)) return;
       const valids = navigableIndices(spec, seriesIndex, entry.data);
       valids.forEach((pointIndex, ordinal) => {
         const raw = entry.data?.[pointIndex];
