@@ -355,9 +355,8 @@ internal fun IntelligentImageGalleryNode(node: JSONObject, state: MutableMap<Str
     val label = resolveText(node.opt("label") ?: node.opt("title"), state)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (label.isNotBlank()) IntelligentInlineRichText(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
-        val requestedColumns = resolveText(node.opt("columns"), state).toDoubleOrNull()?.let {
-            it.roundToInt()
-        } ?: if (images.size == 1) 1 else 2
+        val requestedColumns = resolveText(node.opt("columns"), state).toDoubleOrNull()
+            ?.takeIf { it.isFinite() }?.roundToInt() ?: if (images.size == 1) 1 else 2
         val columns = requestedColumns.coerceIn(1, 4)
         images.chunked(columns).forEachIndexed { rowIndex, rowImages ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
