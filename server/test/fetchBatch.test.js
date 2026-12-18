@@ -530,7 +530,14 @@ describe('fetchBatch — response handling', () => {
       activeToolNames: [],
     });
     assert.equal(result.status, 'completed');
-    assert.equal((result.output.match(/\[next_offset: 8000\]/g) || []).length, 4);
+    assert.equal(
+      (
+        result.output.match(
+          /\[next_offset: 8000 — re-fetch this URL alone with offset to continue\]/g,
+        ) || []
+      ).length,
+      4,
+    );
     assert.match(result.output, /\[page 4\/4\]/);
     assert.ok(result.output.length < 60000);
     const emitted = events.find((e) => e.name === 'tool_result').payload;

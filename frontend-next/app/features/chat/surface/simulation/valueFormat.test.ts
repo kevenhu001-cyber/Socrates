@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeDigits, formatValue } from './valueFormat';
+import { changeDigits, formatMetricValue, formatValue } from './valueFormat';
 
 describe('valueFormat', () => {
   it('keeps ordinary values compact', () => {
@@ -18,5 +18,11 @@ describe('valueFormat', () => {
 
   it('falls back for changes smaller than fixed decimal precision', () => {
     expect(changeDigits(1e-15, 2e-15)).toBeNull();
+  });
+
+  it('keeps metric readouts compact and marks unavailable values', () => {
+    expect(formatMetricValue(1.23456, 2)).toBe('1.23');
+    expect(formatMetricValue(null)).toBe('—');
+    expect(formatMetricValue(Number.NaN)).toBe('—');
   });
 });

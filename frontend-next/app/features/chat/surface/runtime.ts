@@ -17,6 +17,11 @@ import {
 export interface RenderContext {
   state: IntelligentUiState;
   setState: (updater: (previous: IntelligentUiState) => IntelligentUiState) => void;
+  /* Local view navigation (for example an unbound selected tab) is not a
+     document value, but the renderer still tracks it so model context can
+     describe what the user is looking at. */
+  viewState: IntelligentUiState;
+  setViewState: (key: string, value: unknown) => void;
   children: Map<string, IntelligentUiNode[]>;
   nodesById: ReadonlyMap<string, IntelligentUiNode>;
   tools: ReadonlyArray<unknown>;
