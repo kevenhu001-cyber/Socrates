@@ -250,7 +250,11 @@ internal fun IntelligentInlineRichText(
             }
             view.isClickable = false
             view.isLongClickable = false
-            view.isFocusable = false
+            val hasLinks = enableLinks && (view.text as? Spanned)?.let { content ->
+                content.getSpans(0, content.length, ClickableSpan::class.java).isNotEmpty()
+            } == true
+            view.isFocusable = hasLinks
+            view.isFocusableInTouchMode = false
         },
         onRelease = { view -> markwon.setParsedMarkdown(view, android.text.SpannedString("")) },
     )

@@ -1136,7 +1136,7 @@ ${'$'}badges
             }
         }
         assertEquals(0, composeRule.onAllNodesWithText("${'$'}x^2${'$'}", substring = true).fetchSemanticsNodes().size)
-        assertTrue(renderedViews().any { it.text?.contains("来源") == true && it.movementMethod != null })
+        assertTrue(renderedViews().any { it.text?.contains("来源") == true && it.movementMethod != null && it.isFocusable })
     }
 
     @Test fun richAccordionTitleTapStillTogglesSection() {
