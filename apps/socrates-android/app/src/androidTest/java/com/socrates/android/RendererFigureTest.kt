@@ -105,6 +105,40 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+
+    @Test fun visualizationWithoutAnUpdaterFallsBackToFreshRenderForLaterPayloads() {
+        val barMode = mutableStateOf(false)
+        fun payload(): JSONObject {
+            val spec = if (!barMode.value) {
+                JSONObject().put("version", 1).put("template", "whiteboard").put("title", "白板")
+            } else {
+                val series = org.json.JSONArray().put(JSONObject().put("name", "值").put("data", org.json.JSONArray().put(1)))
+                JSONObject()
+                    .put("version", 1)
+                    .put("template", "bar")
+                    .put("title", "动态图表")
+                    .put("payload", JSONObject().put("categories", org.json.JSONArray().put("A")).put("series", series))
+            }
+            return JSONObject().put("kind", "visualization").put("spec", spec)
+        }
+        compose.setContent { MaterialTheme { RichResultView(payload(), "visualization") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.body.innerText.includes('whiteboard')")?.contains("true") == true
+        }
+        evaluateJavascript(webView, "window.fallbackMarker = 'alive'; 'installed'")
+
+        compose.runOnIdle { barMode.value = true }
+
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "typeof window.SocratesAndroidUpdatePayload")?.contains("function") == true
+        }
+        val marker = evaluateJavascript(webView, "String(window.fallbackMarker)")
+        assertTrue("fallback renderer was reused instead of reloaded; marker=$marker", marker?.contains("alive") != true)
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
     @Test fun expandingAnIntelligentVisualizationKeepsTheSameRendererAlive() {
         val chartPayload = JSONObject()
             .put("categories", org.json.JSONArray().put("A"))

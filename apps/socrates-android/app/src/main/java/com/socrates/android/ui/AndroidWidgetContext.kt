@@ -47,8 +47,3 @@ internal object AndroidWidgetContext {
         synchronized(lock) { entries.clear() }
     }
 }
-
-internal fun turnSystemPrompt(base: String?): String? {
-    val parts = listOfNotNull(base?.takeIf(String::isNotBlank), AndroidWidgetContext.instruction().takeIf(String::isNotBlank))
-    return parts.joinToString("\n\n").takeIf(String::isNotBlank)
-}

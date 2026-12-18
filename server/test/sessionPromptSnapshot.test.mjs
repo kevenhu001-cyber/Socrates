@@ -162,6 +162,24 @@ test('tutor role freezes but current lesson stage and web evidence stay outside 
   assert.equal(input[3].content, 'my answer');
 });
 
+test('live widget state is turn-only untrusted context, never part of the session prompt snapshot', () => {
+  const input = [
+    { role: 'system', content: '[Assistant mode instructions]\nStable persona' },
+    { role: 'system', content: '[Live interactive UI state]\n- Chart: Quality factor Q: 10 → 7.5' },
+    { role: 'user', content: 'use the current setting' },
+  ];
+
+  const split = splitPromptContext(input, 'chat');
+
+  assert.equal(split.initialization.length, 1);
+  assert.doesNotMatch(split.initialization[0].content, /Quality factor/);
+  assert.equal(split.turnInstructions.length, 1);
+  assert.match(split.turnInstructions[0], /<client_context_data scope="untrusted">/);
+  assert.match(split.turnInstructions[0], /\[Live interactive UI state\]/);
+  const assembled = appendTurnContext(split.conversation, split.turnInstructions, null);
+  assert.match(assembled[0].content, /Quality factor Q: 10 → 7.5/);
+});
+
 test('rolling summaries are retained as untrusted conversation, never frozen or discarded', () => {
   for (const summary of [
     '[Conversation summary of earlier messages]: previous facts',

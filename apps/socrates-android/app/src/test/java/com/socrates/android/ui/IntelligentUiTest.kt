@@ -128,6 +128,34 @@ class IntelligentUiTest {
         assertEquals(6.0, (resolved.optJSONObject("nested")!!.opt("value") as Number).toDouble(), 0.0)
     }
 
+
+    @Test
+    fun implicitControlDefaultsAreNotReportedAsEdits() {
+        val tabs = JSONArray().put(JSONObject().put("id", "overview").put("label", "概览"))
+        val nodes = listOf(
+            JSONObject().put("id", "toggle").put("type", "toggle").put("label", "开关").put("bind", "enabled"),
+            JSONObject().put("id", "slider").put("type", "slider").put("label", "范围").put("bind", "scale").put("min", 2),
+            JSONObject().put("id", "tabs").put("type", "tabs").put("bind", "tab").put("tabs", tabs),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject().put("nodes", JSONArray(nodes)), nodes)
+
+        assertEquals(false, defaults["enabled"])
+        assertEquals(2.0, (defaults["scale"] as Number).toDouble(), 0.0)
+        assertEquals("overview", defaults["tab"])
+        assertEquals("", intelligentUiWidgetDetails(nodes, defaults.toMutableMap(), defaults))
+    }
+
+    @Test
+    fun nonFiniteExpressionResultsBecomeJsonNullInsideNestedPayloads() {
+        val negativePower = JSONObject().put("op", "pow").put("args", JSONArray().put(-2).put(0.5))
+        val payload = JSONObject().put("annotations", JSONArray().put(JSONObject().put("x", negativePower)))
+
+        val resolved = substituteExpressions(payload, emptyMap()) as JSONObject
+
+        assertEquals(JSONObject.NULL, resolved.optJSONArray("annotations")!!.optJSONObject(0)!!.opt("x"))
+    }
+
     @Test
     fun widgetContextInstructionIsHiddenJustInTimeAndBounded() {
         AndroidWidgetContext.clear()
@@ -137,7 +165,6 @@ class IntelligentUiTest {
             assertTrue(instruction.contains("[Live interactive UI state]"))
             assertTrue(instruction.contains("RLC comparison"))
             assertTrue(instruction.contains("Quality factor Q: 10 → 7.5"))
-            assertTrue(turnSystemPrompt("基础指令")!!.startsWith("基础指令\n\n[Live interactive UI state]"))
 
             AndroidWidgetContext.publish("one", "RLC comparison", "")
             assertEquals("", AndroidWidgetContext.instruction())

@@ -112,6 +112,19 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         val bind = node.optString("bind")
         if (intelligentUiSafeStateKey(bind) && !result.containsKey(bind) && node.has("value")) result[bind] = node.opt("value")
     }
+    nodes.forEach { node ->
+        val bind = node.optString("bind")
+        if (!intelligentUiSafeStateKey(bind) || result.containsKey(bind)) return@forEach
+        when (node.optString("type").lowercase()) {
+            "toggle" -> result[bind] = false
+            "slider" -> result[bind] = resolveNumber(node.opt("min"), result) ?: 0.0
+            "tabs" -> {
+                val first = node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id").orEmpty()
+                if (first.isNotBlank()) result[bind] = first
+            }
+            "steps" -> result[bind] = resolveNumber(node.opt("current"), result) ?: 0.0
+        }
+    }
     return result
 }
 
@@ -628,7 +641,12 @@ private fun IntelligentSteps(node: JSONObject, state: MutableMap<String, Any?>) 
                 )
                 when (item) {
                     is JSONObject -> Column(Modifier.weight(1f)) {
-                        NativeMarkdown(resolveText(item.opt("title") ?: item.opt("content") ?: item.opt("text"), state), Modifier.fillMaxWidth())
+                        val title = resolveText(item.opt("title"), state)
+                        val body = resolveText(item.opt("content") ?: item.opt("text"), state)
+                        NativeMarkdown(if (title.isNotBlank()) title else body, Modifier.fillMaxWidth())
+                        if (title.isNotBlank() && body.isNotBlank() && body != title) {
+                            NativeMarkdown(body, Modifier.fillMaxWidth())
+                        }
                         val detail = resolveText(item.opt("description") ?: item.opt("detail"), state)
                         if (detail.isNotBlank()) Text(detail, color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
                     }
@@ -840,7 +858,10 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     return value
 }
 
-internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = when (value) {
+private fun jsonSafeExpressionValue(value: Any?): Any? =
+    if (value is Number && !java.lang.Double.isFinite(value.toDouble())) JSONObject.NULL else value
+
+internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = jsonSafeExpressionValue(when (value) {
     is JSONObject -> {
         val keys = value.keys().asSequence().toList()
         if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank()) {
@@ -858,7 +879,7 @@ internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? 
     }
     is String -> substituteString(value, state)
     else -> resolveValue(value, state)
-}
+})
 
 private fun substituteString(value: String, state: Map<String, Any?>): String {
     if (!value.contains('{')) return value

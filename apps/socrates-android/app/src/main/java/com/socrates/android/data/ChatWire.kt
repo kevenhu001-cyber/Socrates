@@ -6,6 +6,14 @@ import java.util.UUID
 
 /** Shared wire rules mirror server/routes/sessions.ts, not any sample conversation. */
 object ChatWire {
+
+    /** Identity used only for composition. Server hydration keeps the locally
+     * generated client id in wire metadata while replacing the row id with the
+     * database id, so keying transcript rows by the client id avoids remounting
+     * interactive content when streaming adopts the canonical DTO. */
+    fun renderKey(message: ChatMessage): String =
+        message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+
     fun hydrateMessage(m: JSONObject): ChatMessage {
         val attachment = m.optJSONArray("attachments")?.optJSONObject(0)
         val rawText = m.optString("rawText").takeUnless { m.isNull("rawText") || it.isBlank() }

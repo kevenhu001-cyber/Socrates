@@ -3,6 +3,7 @@ import type { ProviderMessage } from './providerMessageSchema.js';
 
 export const TURN_INSTRUCTIONS_MARKER = '[Current turn instructions]';
 export const MEMORY_CONTEXT_MARKER = '[Server context: saved-memories]';
+export const LIVE_WIDGET_STATE_MARKER = '[Live interactive UI state]';
 
 /** Tutor stage/quiz state is not a session-wide persona. New clients mark it
  * explicitly; old tutor clients' unmarked system blocks retain turn scope. */
@@ -32,7 +33,7 @@ export function splitPromptContext(
       continue;
     }
     const explicitTurn = text.startsWith(TURN_INSTRUCTIONS_MARKER);
-    if (text.startsWith('[Web research]')) {
+    if (text.startsWith('[Web research]') || text.startsWith(LIVE_WIDGET_STATE_MARKER)) {
       turnInstructions.push(
         `<client_context_data scope="untrusted">\n${escapePromptControlText(text)}\n</client_context_data>`,
       );

@@ -79,6 +79,32 @@ class ApiIntegrationTest {
         assertEquals("question", JSONObject(stream.body.readUtf8()).getJSONArray("messages").getJSONObject(0).getString("content"))
     }
 
+
+    @Test
+    fun widgetContextStreamsAsItsOwnSystemMessageAfterModeDirectives() {
+        server.enqueue(jsonResponse(tokenPair("access-widget", "refresh-widget")))
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/event-stream")
+            .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n"))
+        client.login("socrates@example.com", "secret")
+        server.takeRequest()
+
+        var completion: Throwable? = IllegalStateException("callback was not invoked")
+        val context = JSONObject()
+            .put("_systemPrompt", "[Assistant mode instructions]\nBe concise")
+            .put("_widgetContext", "[Live interactive UI state]\n- Chart: Q: 7.5")
+        client.streamChat("session-widget", listOf(ChatMessage(role = "user", content = "question")),
+            onDelta = {}, onDone = { completion = it }, context = context)
+
+        assertEquals(null, completion)
+        val stream = server.takeRequest()
+        val messages = JSONObject(stream.body.readUtf8()).getJSONArray("messages")
+        assertEquals("system", messages.getJSONObject(0).getString("role"))
+        assertEquals("[Assistant mode instructions]\nBe concise", messages.getJSONObject(0).getString("content"))
+        assertEquals("system", messages.getJSONObject(1).getString("role"))
+        assertEquals("[Live interactive UI state]\n- Chart: Q: 7.5", messages.getJSONObject(1).getString("content"))
+        assertEquals("user", messages.getJSONObject(2).getString("role"))
+    }
+
     @Test
     fun ephemeralStreamOmitsSessionProjectAndDurableTurnBinding() {
         server.enqueue(jsonResponse(tokenPair("access-ephemeral", "refresh-ephemeral")))

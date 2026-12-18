@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -819,6 +820,56 @@ $$
         }
         composeRule.onNodeWithText("第二内容").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
+    }
+
+
+    @Test fun intelligentUiStepsRenderBothTitleAndWorkedBody() {
+        val source = """{"id":"root","type":"panel","title":"推导"}
+{"id":"steps","type":"steps","parent":"root","items":[{"title":"代入数值","content":"把 x=2 代入原式，得到 **4**。"}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("代入数值", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("把 x=2 代入原式", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun returningImplicitControlDefaultsPublishesNoWidgetEdit() {
+        val source = """{"id":"root","type":"panel","title":"隐式默认"}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled"}
+{"id":"tabs","type":"tabs","parent":"root","bind":"tab","tabs":[{"id":"one","label":"第一"},{"id":"two","label":"第二"}]}
+{"id":"oneText","type":"text","parent":"tabs","tab":"one","text":"第一内容"}
+{"id":"twoText","type":"text","parent":"tabs","tab":"two","text":"第二内容"}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("启用").fetchSemanticsNodes().isNotEmpty()
+            }
+
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("启用: true") }
+            composeRule.onNodeWithText("重置参数").assertIsDisplayed()
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+            composeRule.onAllNodesWithText("重置参数").assertCountEquals(0)
+
+            composeRule.onNodeWithText("第二").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("第二") }
+            composeRule.onNodeWithText("重置参数").assertIsDisplayed()
+            composeRule.onNodeWithText("第一").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+            composeRule.onAllNodesWithText("重置参数").assertCountEquals(0)
+        } finally {
+            AndroidWidgetContext.clear()
+        }
     }
 
     private fun isLatexDrawableSpan(span: Any): Boolean {

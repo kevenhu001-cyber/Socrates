@@ -68,6 +68,15 @@ class ChatWireContractTest {
     }
 
     @Test
+    fun renderKeyStaysOnClientIdentityAcrossCanonicalHydration() {
+        val local = ChatMessage(id = "client-1", role = "assistant", content = "streaming")
+        val canonical = ChatWire.hydrateMessage(canonicalMessage())
+
+        assertEquals("client-1", ChatWire.renderKey(local))
+        assertEquals("client-1", ChatWire.renderKey(canonical))
+    }
+
+    @Test
     fun contentBuildsTextAndImagePartsFromTheSameAttachments() {
         val message = ChatMessage(
             role = "user",

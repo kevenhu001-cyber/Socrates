@@ -685,7 +685,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         val baseSystemPrompt = if (session.mode == "tutor") LearningModels.tutorSystemPrompt(session)
                             else ChatModePresets.systemPrompt(_state.value.composerDirective)
-                        turnSystemPrompt(baseSystemPrompt)?.let { put("_systemPrompt", it) }
+                        baseSystemPrompt?.let { put("_systemPrompt", it) }
+                        AndroidWidgetContext.instruction().takeIf { it.isNotBlank() }?.let { put("_widgetContext", it) }
                     }
                     if (!stopped && turnEpoch == epoch) api.streamChat(if (ephemeral) null else session.id, session.messages,
                         onDelta = { synchronized(lock) { textBuffer.append(it); revision++ } },

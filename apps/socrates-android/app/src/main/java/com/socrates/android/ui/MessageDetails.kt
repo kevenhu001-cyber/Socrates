@@ -442,7 +442,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                     if (presentation.value.ready && current?.updateKey != null && current.updateKey == renderRequest.updateKey) {
                         presentation.value = presentation.value.copy(error = "")
                         view.evaluateJavascript("window.SocratesAndroidUpdatePayload?.(${JSONObject.quote(renderRequest.encoded)})") { result ->
-                            if (result == "false" && view.tag == renderRequest) loadFresh()
+                            if (result != "true" && view.tag == renderRequest) loadFresh()
                         }
                         view.tag = renderRequest
                     } else {
