@@ -121,6 +121,15 @@ class MarkdownStreamingTest {
         assertEquals(source, MarkdownSource.normalize(source))
     }
 
+    @Test fun angleAutolinkParenthesesDoNotExposeDollarParameters() {
+        val source = s("<https://example.test/Items?(x))?§filter=a&§select=b>")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun formulaAfterAngleAutolinkStillNormalizes() {
+        assertEquals(s("<https://example.test>§§x^2§§"), MarkdownSource.normalizeInline(s("<https://example.test>§x^2§")))
+    }
+
     @Test fun bareOdataUrlDollarParametersStayLiteral() {
         val source = s("see https://example.test/Items?§filter=x&§select=y")
         assertEquals(source, MarkdownSource.normalize(source))

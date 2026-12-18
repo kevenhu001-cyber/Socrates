@@ -106,14 +106,17 @@ internal object MarkdownSource {
         val closeBrackets = matchingCloseBrackets(source)
         bareUrlStart.findAll(source).forEach { match ->
             var end = match.range.last + 1
+            val angleDelimited = match.range.first > 0 && source[match.range.first - 1] == '<'
             var parentheses = 0
             while (end < source.length) {
                 val char = source[end]
-                if (char.isWhitespace() || char == '<' || char == '"' || char == '`') break
-                if (char == '(') parentheses++
-                if (char == ')') {
-                    if (parentheses == 0) break
-                    parentheses--
+                if (char.isWhitespace() || char == '<' || char == '>' || char == '"' || char == '`') break
+                if (!angleDelimited) {
+                    if (char == '(') parentheses++
+                    if (char == ')') {
+                        if (parentheses == 0) break
+                        parentheses--
+                    }
                 }
                 end++
             }
