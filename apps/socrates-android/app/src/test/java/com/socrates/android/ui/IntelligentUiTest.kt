@@ -80,7 +80,7 @@ class IntelligentUiTest {
             JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", dynamicMinimum).put("max", 20),
         )
         val defaults = intelligentUiDefaults(JSONObject(), nodes)
-        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
             putAll(defaults)
             syncImplicitDefaults()
         }
@@ -112,7 +112,7 @@ class IntelligentUiTest {
         }
         val initialNodes = listOf(slider(2))
         val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
-        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys).apply {
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
             putAll(initialDefaults)
             syncImplicitDefaults()
         }
@@ -121,13 +121,40 @@ class IntelligentUiTest {
 
         val patchedNodes = listOf(slider(null))
         val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
-        state.updateContract(patchedNodes, patchedDefaults.implicitKeys)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
         mergeMissingIntelligentUiState(state, patchedDefaults)
         state.syncImplicitDefaults()
 
         assertEquals(5.0, (state["gain"] as Number).toDouble(), 0.0001)
     }
 
+
+
+    @Test
+    fun returningAnExplicitControlToDefaultLetsLaterImplicitDefaultsMoveAgain() {
+        fun slider(explicitValue: Any?): JSONObject {
+            val node = JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20)
+            if (explicitValue != null) node.put("value", explicitValue)
+            return node
+        }
+        val initialNodes = listOf(slider(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys, initialDefaults).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "gain", 5.0)
+        setIntelligentUiBoundValue(state, "gain", 2.0)
+
+        val patchedNodes = listOf(slider(null))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys, patchedDefaults)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(0.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
 
     @Test
     fun selfReferentialStepsCurrentDoesNotTurnSelectionsIntoDefaults() {
@@ -136,7 +163,7 @@ class IntelligentUiTest {
                 .put("current", JSONObject().put("state", "step")),
         )
         val defaults = intelligentUiDefaults(JSONObject(), nodes)
-        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
             putAll(defaults)
             syncImplicitDefaults()
         }

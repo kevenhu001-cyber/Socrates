@@ -135,13 +135,16 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
 internal class IntelligentUiRuntimeState(
     nodes: List<JSONObject>,
     implicitKeys: Set<String>,
+    defaults: Map<String, Any?> = emptyMap(),
 ) : MutableMap<String, Any?> by mutableStateMapOf() {
     private var nodes = nodes
+    private var defaults = defaults
     private val implicitKeys = implicitKeys.toMutableSet()
     val touchedKeys = mutableSetOf<String>()
 
-    fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>) {
+    fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>, defaults: Map<String, Any?>) {
         this.nodes = nodes
+        this.defaults = defaults
         this.implicitKeys.clear()
         this.implicitKeys += implicitKeys
     }
@@ -153,7 +156,9 @@ internal class IntelligentUiRuntimeState(
 
     fun markInteraction(key: String) {
         val implicit = liveImplicitDefault(key)
-        if (implicit != null && intelligentUiSameValue(this[key], implicit)) touchedKeys.remove(key)
+        val hasDefault = implicit != null || defaults.containsKey(key)
+        val default = implicit ?: defaults[key]
+        if (hasDefault && intelligentUiSameValue(this[key], default)) touchedKeys.remove(key)
         else touchedKeys += key
     }
 
@@ -335,13 +340,13 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
        patches may add missing defaults, but controls the user already touched are
        not reset merely because the model is still refining the surface. */
     val state = remember {
-        IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+        IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
             putAll(defaults)
             syncImplicitDefaults()
         }
     }
     LaunchedEffect(documentKey) {
-        state.updateContract(nodes, defaults.implicitKeys)
+        state.updateContract(nodes, defaults.implicitKeys, defaults)
         mergeMissingIntelligentUiState(state, defaults)
         state.syncImplicitDefaults()
     }
