@@ -234,7 +234,10 @@ function intervalCall(name, args, xInterval) {
     return outwardInterval(lowest, highest);
   }
   if (name === 'heaviside') {
-    if (first.empty) return first;
+    /* The teaching evaluator defines NaN as false for x >= 0, so unlike the
+       strictly real-valued elementary functions a wholly non-finite input
+       still produces the finite value zero. */
+    if (first.empty) return pointInterval(0);
     if (first.hi < 0) return pointInterval(0);
     if (first.lo >= 0) return pointInterval(1);
     return outwardInterval(0, 1);
