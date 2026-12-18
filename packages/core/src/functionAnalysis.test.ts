@@ -74,6 +74,11 @@ describe('findZeros', () => {
     assert.deepEqual(findZeros(f('(x>0)+2'), 0, 1), []);
     assert.deepEqual(findZeros(f('if(x>0,1,0)+2'), 0, 1), []);
     assert.deepEqual(findZeros(f('(x+1)^2+heaviside(sqrt(x))'), -2, -0.5), [-1]);
+    /* NaN operands follow JavaScript comparison semantics instead of making
+       the whole comparison undefined: ordering is false, inequality true. */
+    assert.deepEqual(findZeros(f('(x+sqrt(2))^2+(sqrt(x)<1)'), -2, -1), [-Math.SQRT2]);
+    assert.deepEqual(findZeros(f('(x+1.7)^2+(sqrt(2*x+3)>=0)'), -2, -1), [-1.7]);
+    assert.deepEqual(findZeros(f('(x+sqrt(2))^2+(sqrt(x)!=1)'), -2, -1), []);
     let nestedMin = 'abs(x)';
     for (let depth = 0; depth < 24; depth++) nestedMin = `min(${nestedMin},abs(x))`;
     assert.deepEqual(findZeros(f(nestedMin), -1, 1), [0]);

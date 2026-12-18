@@ -67,6 +67,11 @@ function localTouchFloor(f, x, minimum, zeroFloor, inwardDirection) {
 var REAL_INTERVAL = { lo: -Infinity, hi: Infinity, empty: false };
 var EMPTY_INTERVAL = { lo: Infinity, hi: -Infinity, empty: true };
 
+function withPartial(value, partial) {
+  if (!partial || value.partial) return value;
+  return { lo: value.lo, hi: value.hi, empty: value.empty, partial: true };
+}
+
 function outwardValue(value, direction) {
   for (var step = 0; step < 4; step++) value = nextRepresentable(value, direction);
   return value;
@@ -86,77 +91,110 @@ function pointInterval(value) {
 }
 
 function intervalIntersection(value, lo, hi) {
-  if (value.empty) return EMPTY_INTERVAL;
+  /* Domain clipping is not evidence that the discarded inputs vanished:
+     JavaScript comparisons and Heaviside still turn those NaN results into
+     finite values. Remember that some inputs took the invalid path. */
+  var partial = value.partial || value.lo < lo || value.hi > hi;
+  if (value.empty) return withPartial(EMPTY_INTERVAL, partial);
   var low = Math.max(value.lo, lo),
     high = Math.min(value.hi, hi);
-  if (low > high) return EMPTY_INTERVAL;
-  return { lo: low, hi: high, empty: false };
+  if (low > high) return withPartial(EMPTY_INTERVAL, partial);
+  return withPartial({ lo: low, hi: high, empty: false }, partial);
 }
 
 function intervalBinary(left, right, operator) {
-  if (left.empty || right.empty) return EMPTY_INTERVAL;
-  if (operator === '+') return outwardInterval(left.lo + right.lo, left.hi + right.hi);
-  if (operator === '-') return outwardInterval(left.lo - right.hi, left.hi - right.lo);
+  var partial = left.partial || right.partial;
+  if (left.empty || right.empty) return withPartial(EMPTY_INTERVAL, partial);
+  if (operator === '+')
+    return withPartial(outwardInterval(left.lo + right.lo, left.hi + right.hi), partial);
+  if (operator === '-')
+    return withPartial(outwardInterval(left.lo - right.hi, left.hi - right.lo), partial);
   if (operator === '*') {
     var products = [left.lo * right.lo, left.lo * right.hi, left.hi * right.lo, left.hi * right.hi];
-    if (products.some(Number.isNaN)) return REAL_INTERVAL;
-    return outwardInterval(Math.min.apply(null, products), Math.max.apply(null, products));
+    if (products.some(Number.isNaN)) return withPartial(REAL_INTERVAL, partial);
+    return withPartial(
+      outwardInterval(Math.min.apply(null, products), Math.max.apply(null, products)),
+      partial,
+    );
   }
   if (operator === '/') {
-    if (right.lo <= 0 && right.hi >= 0) return REAL_INTERVAL;
+    if (right.lo <= 0 && right.hi >= 0) return withPartial(REAL_INTERVAL, partial);
     var quotients = [
       left.lo / right.lo,
       left.lo / right.hi,
       left.hi / right.lo,
       left.hi / right.hi,
     ];
-    if (quotients.some(Number.isNaN)) return REAL_INTERVAL;
-    return outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients));
+    if (quotients.some(Number.isNaN)) return withPartial(REAL_INTERVAL, partial);
+    return withPartial(
+      outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients)),
+      partial,
+    );
   }
   return intervalPower(left, right, null);
 }
 
 function intervalPower(base, exponent, exponentNode) {
-  if (base.empty || exponent.empty) return EMPTY_INTERVAL;
+  var partial = base.partial || exponent.partial;
+  if (base.empty || exponent.empty) return withPartial(EMPTY_INTERVAL, partial);
   var power = null;
   if (exponentNode && exponentNode.type === 'constant') power = exponentNode.value;
   else if (exponent.lo === exponent.hi) power = exponent.lo;
-  if (power === null || !Number.isFinite(power)) return REAL_INTERVAL;
+  if (power === null || !Number.isFinite(power)) return withPartial(REAL_INTERVAL, partial);
   if (power === 0) return pointInterval(1);
   if (Number.isInteger(power)) {
     if (power < 0) {
-      if (base.lo <= 0 && base.hi >= 0) return REAL_INTERVAL;
+      if (base.lo <= 0 && base.hi >= 0) return withPartial(REAL_INTERVAL, partial);
       var positive = intervalPower(base, { lo: -power, hi: -power, empty: false });
       if (positive.empty) return positive;
       var quotients = [1 / positive.lo, 1 / positive.hi];
-      if (quotients.some(Number.isNaN)) return REAL_INTERVAL;
-      return outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients));
+      if (quotients.some(Number.isNaN)) return withPartial(REAL_INTERVAL, partial);
+      return withPartial(
+        outwardInterval(Math.min.apply(null, quotients), Math.max.apply(null, quotients)),
+        partial,
+      );
     }
-    if (power % 2) return outwardInterval(Math.pow(base.lo, power), Math.pow(base.hi, power));
+    if (power % 2)
+      return withPartial(
+        outwardInterval(Math.pow(base.lo, power), Math.pow(base.hi, power)),
+        partial,
+      );
     var lowMagnitude =
       base.lo <= 0 && base.hi >= 0 ? 0 : Math.min(Math.abs(base.lo), Math.abs(base.hi));
     var highMagnitude = Math.max(Math.abs(base.lo), Math.abs(base.hi));
-    return outwardInterval(Math.pow(lowMagnitude, power), Math.pow(highMagnitude, power));
+    return withPartial(
+      outwardInterval(Math.pow(lowMagnitude, power), Math.pow(highMagnitude, power)),
+      partial,
+    );
   }
   /* Non-integral powers are finite only on the non-negative subdomain. The
      negative part is absent rather than evidence either way. */
   var domain = intervalIntersection(base, 0, Infinity);
-  if (domain.empty) return EMPTY_INTERVAL;
-  if (power < 0 && domain.lo === 0) return REAL_INTERVAL;
+  partial = partial || domain.partial;
+  if (domain.empty) return withPartial(EMPTY_INTERVAL, partial);
+  if (power < 0 && domain.lo === 0) return withPartial(REAL_INTERVAL, partial);
   var low = Math.pow(domain.lo, power),
     high = Math.pow(domain.hi, power);
-  if (Number.isNaN(low) || Number.isNaN(high)) return REAL_INTERVAL;
-  return power > 0 ? outwardInterval(low, high) : outwardInterval(high, low);
+  if (Number.isNaN(low) || Number.isNaN(high)) return withPartial(REAL_INTERVAL, partial);
+  return withPartial(power > 0 ? outwardInterval(low, high) : outwardInterval(high, low), partial);
 }
 
 function intervalUnion(left, right) {
-  if (left.empty) return right;
-  if (right.empty) return left;
-  return outwardInterval(Math.min(left.lo, right.lo), Math.max(left.hi, right.hi));
+  var partial = left.partial || right.partial;
+  if (left.empty) return withPartial(right, partial);
+  if (right.empty) return withPartial(left, partial);
+  return withPartial(
+    outwardInterval(Math.min(left.lo, right.lo), Math.max(left.hi, right.hi)),
+    partial,
+  );
 }
 
 function intervalComparison(left, right, operator) {
-  if (left.empty || right.empty) return EMPTY_INTERVAL;
+  /* JavaScript comparisons never propagate NaN: every ordering/equality
+     test is false, while inequality is true. Domain clipping therefore does
+     not make the comparison empty; it adds that fixed invalid-input outcome. */
+  var invalidOutcome = operator === '!=' ? 1 : 0;
+  if (left.empty || right.empty) return pointInterval(invalidOutcome);
   var yes = false,
     no = false;
   if (operator === '<') {
@@ -178,9 +216,9 @@ function intervalComparison(left, right, operator) {
     yes = left.hi < right.lo || right.hi < left.lo;
     no = left.lo === left.hi && right.lo === right.hi && left.lo === right.lo;
   }
-  if (yes) return pointInterval(1);
-  if (no) return pointInterval(0);
-  return outwardInterval(0, 1);
+  var result = yes ? pointInterval(1) : no ? pointInterval(0) : outwardInterval(0, 1);
+  if (left.partial || right.partial) return intervalUnion(result, pointInterval(invalidOutcome));
+  return result;
 }
 
 function intervalConditional(condition, yes, no) {
@@ -201,55 +239,64 @@ function intervalCall(name, args, xInterval) {
   var first = intervalEvaluate(args[0], xInterval);
   if (name === 'abs') {
     if (first.empty) return first;
-    if (first.hi < 0) return outwardInterval(Math.abs(first.hi), Math.abs(first.lo));
-    if (first.lo > 0) return outwardInterval(Math.abs(first.lo), Math.abs(first.hi));
-    return outwardInterval(0, Math.max(Math.abs(first.lo), Math.abs(first.hi)));
+    var absolute =
+      first.hi < 0
+        ? outwardInterval(Math.abs(first.hi), Math.abs(first.lo))
+        : first.lo > 0
+          ? outwardInterval(Math.abs(first.lo), Math.abs(first.hi))
+          : outwardInterval(0, Math.max(Math.abs(first.lo), Math.abs(first.hi)));
+    return withPartial(absolute, first.partial);
   }
   if (name === 'sqrt') {
     var sqrtDomain = intervalIntersection(first, 0, Infinity);
     if (sqrtDomain.empty) return sqrtDomain;
-    return outwardInterval(Math.sqrt(sqrtDomain.lo), Math.sqrt(sqrtDomain.hi));
+    return withPartial(
+      outwardInterval(Math.sqrt(sqrtDomain.lo), Math.sqrt(sqrtDomain.hi)),
+      sqrtDomain.partial,
+    );
   }
   if (name === 'exp') {
     if (first.empty) return first;
-    return outwardInterval(Math.exp(first.lo), Math.exp(first.hi));
+    return withPartial(outwardInterval(Math.exp(first.lo), Math.exp(first.hi)), first.partial);
   }
   if (name === 'ln' || name === 'log' || name === 'log2') {
     var logDomain = intervalIntersection(first, 0, Infinity);
     if (logDomain.empty) return logDomain;
-    if (logDomain.lo === 0) return REAL_INTERVAL;
+    if (logDomain.lo === 0) return withPartial(REAL_INTERVAL, logDomain.partial);
     var transform = name === 'ln' ? Math.log : name === 'log2' ? Math.log2 : Math.log10;
     var low = transform(logDomain.lo),
       high = transform(logDomain.hi);
-    if (!Number.isFinite(low) || !Number.isFinite(high)) return REAL_INTERVAL;
-    return outwardInterval(low, high);
+    if (!Number.isFinite(low) || !Number.isFinite(high))
+      return withPartial(REAL_INTERVAL, logDomain.partial);
+    return withPartial(outwardInterval(low, high), logDomain.partial);
   }
   if (name === 'sin' || name === 'cos') {
     if (first.empty) return first;
-    return outwardInterval(-1, 1);
+    return withPartial(outwardInterval(-1, 1), first.partial);
   }
   if (name === 'sign') {
     if (first.empty) return first;
     var lowest = first.lo < 0 ? -1 : first.lo <= 0 && first.hi >= 0 ? 0 : 1;
     var highest = first.hi > 0 ? 1 : first.lo <= 0 && first.hi >= 0 ? 0 : -1;
-    return outwardInterval(lowest, highest);
+    return withPartial(outwardInterval(lowest, highest), first.partial);
   }
   if (name === 'heaviside') {
     /* The teaching evaluator defines NaN as false for x >= 0, so unlike the
        strictly real-valued elementary functions a wholly non-finite input
        still produces the finite value zero. */
     if (first.empty) return pointInterval(0);
-    if (first.hi < 0) return pointInterval(0);
-    if (first.lo >= 0) return pointInterval(1);
-    return outwardInterval(0, 1);
+    var step =
+      first.hi < 0 ? pointInterval(0) : first.lo >= 0 ? pointInterval(1) : outwardInterval(0, 1);
+    return first.partial ? intervalUnion(step, pointInterval(0)) : step;
   }
   if (name === 'floor' || name === 'ceil' || name === 'round') {
     if (first.empty) return first;
     var stepTransform = name === 'floor' ? Math.floor : name === 'ceil' ? Math.ceil : Math.round;
     var stepLow = stepTransform(first.lo),
       stepHigh = stepTransform(first.hi);
-    if (!Number.isFinite(stepLow) || !Number.isFinite(stepHigh)) return REAL_INTERVAL;
-    return outwardInterval(stepLow, stepHigh);
+    if (!Number.isFinite(stepLow) || !Number.isFinite(stepHigh))
+      return withPartial(REAL_INTERVAL, first.partial);
+    return withPartial(outwardInterval(stepLow, stepHigh), first.partial);
   }
   if (name === 'if' && args.length === 3)
     return intervalConditional(
@@ -270,16 +317,28 @@ function intervalCall(name, args, xInterval) {
         return value.empty;
       })
     )
-      return EMPTY_INTERVAL;
+      return withPartial(
+        EMPTY_INTERVAL,
+        values.some(function (value) {
+          return value.partial;
+        }),
+      );
     var lows = values.map(function (value) {
         return value.lo;
       }),
       highs = values.map(function (value) {
         return value.hi;
       });
-    return name === 'min'
-      ? outwardInterval(Math.min.apply(null, lows), Math.min.apply(null, highs))
-      : outwardInterval(Math.max.apply(null, lows), Math.max.apply(null, highs));
+    var extreme =
+      name === 'min'
+        ? outwardInterval(Math.min.apply(null, lows), Math.min.apply(null, highs))
+        : outwardInterval(Math.max.apply(null, lows), Math.max.apply(null, highs));
+    return withPartial(
+      extreme,
+      values.some(function (value) {
+        return value.partial;
+      }),
+    );
   }
   return REAL_INTERVAL;
 }
@@ -291,7 +350,7 @@ function intervalEvaluate(node, xInterval) {
   if (node.type === 'negate') {
     var argument = intervalEvaluate(node.argument, xInterval);
     if (argument.empty) return argument;
-    return outwardInterval(-argument.hi, -argument.lo);
+    return withPartial(outwardInterval(-argument.hi, -argument.lo), argument.partial);
   }
   if (node.type === 'binary') {
     var left = intervalEvaluate(node.left, xInterval),
