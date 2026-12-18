@@ -150,14 +150,15 @@ private fun IntelligentInlineRichText(
         context, density, textPx, NativeReadingColors.textPrimary,
         NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link,
     ) { createNativeMarkdownMarkwon(context, density, textPx) }
-    val renderKey = textPx to text
+    val normalized = MarkdownSource.normalize(text)
+    val renderKey = textPx to normalized
     var rendered by remember(markwon, renderKey) { mutableStateOf<android.text.Spanned?>(null) }
     LaunchedEffect(markwon, renderKey) {
         // Parse and pre-typeset off the main thread. In particular, a formula in a
         // caption/field is already cached or compiled before the first painted frame,
         // matching the streaming markdown renderer's no-placeholder contract.
         rendered = withContext(Dispatchers.Default) {
-            markwon.render(markwon.parse(text))
+            markwon.render(markwon.parse(normalized))
         }
     }
     val argb = color.toArgb()

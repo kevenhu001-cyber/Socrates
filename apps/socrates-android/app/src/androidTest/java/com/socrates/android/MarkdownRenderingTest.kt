@@ -857,7 +857,7 @@ $$
 
     @Test fun intelligentUiMediaNodesRenderImagesFieldsAndEntityActions() {
         val source = """{"id":"root","type":"panel","title":"媒体"}
-{"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明"}
+{"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明 ${'$'}x^2${'$'}"}
 {"id":"entity","type":"entity","parent":"root","title":"**居里夫人**","subtitle":"物理学家","description":"两获诺贝尔奖","image":"https://images.example.test/marie.png","fields":[{"label":"领域","value":"放射化学"}],"actionLabel":"继续 **了解**","action":{"type":"prompt","prompt":"继续介绍居里夫人"}}
 {"id":"gallery","type":"image-gallery","parent":"root","label":"图片集","columns":"NaN","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"第一 **说明**"},{"src":"https://images.example.test/two.png","alt":"第二张","caption":"第二说明","sourceUrl":"https://example.test/source"}]}""".trimIndent()
         var prompted = ""
@@ -876,7 +876,14 @@ $$
             composeRule.onAllNodesWithText("居里夫人").fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("第一 说明").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("图示说明").assertIsDisplayed()
+        composeRule.onNodeWithText("图示说明", substring = true).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            renderedViews().any { view ->
+                val spanned = view.text as? Spanned ?: return@any false
+                spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java)
+                    .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+            }
+        }
         val singleImage = composeRule.onNodeWithContentDescription("示意图").fetchSemanticsNode().boundsInRoot
         assertEquals((32f * composeRule.density.density).toDouble(), singleImage.width.toDouble(), 2.0)
         composeRule.onNodeWithText("放射化学").assertIsDisplayed()
