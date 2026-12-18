@@ -4,7 +4,15 @@ export interface ChartInstance {
   dispose(): void;
   isDisposed(): boolean;
   clear(): void;
-  on(name: string, callback: () => void): void;
+  on(name: string, callback: (event?: unknown) => void): void;
+  off(name: string, callback: (event?: unknown) => void): void;
+  getZr(): {
+    on(name: string, callback: (event: { offsetX: number; offsetY: number }) => void): void;
+    off(name: string, callback: (event: { offsetX: number; offsetY: number }) => void): void;
+  };
+  containPixel(finder: Record<string, unknown>, pixel: unknown[]): boolean;
+  convertFromPixel(finder: Record<string, unknown>, pixel: unknown[]): unknown;
+  convertToPixel(finder: Record<string, unknown>, value: unknown[]): unknown;
   dispatchAction(action: Record<string, unknown>): void;
   getDataURL(options: Record<string, unknown>): string;
 }

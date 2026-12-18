@@ -254,7 +254,7 @@ internal fun createNativeMarkdownMarkwon(context: android.content.Context, densi
 
 /** Native TextView spans, not a WebView. No HTML or JavaScript execution; bounded public HTTPS/data images only. */
 @Composable
-fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false, onPrompt: (String) -> Unit = {}) {
+fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boolean = false, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
@@ -294,7 +294,7 @@ fun NativeMarkdown(text: String, modifier: Modifier = Modifier, streaming: Boole
                     language in surfaceLanguages -> {
                         if (streaming && !part.closed) PendingFigurePanel(language)
                         else if (language == "openui") UnsupportedSurfacePanel(part.source)
-                        else IntelligentUiSurface(part.source, onPrompt)
+                        else IntelligentUiSurface(part.source, onPrompt, toolRecords)
                     }
                     else -> CodePanel(part.source, part.language)
                 }

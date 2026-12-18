@@ -67,14 +67,19 @@ internal fun intelligentUiInputNodes(call: JSONObject): List<JSONObject> {
 /** Native renderer for the public render_intelligent_ui node contract.
  * Interactive controls share one local state map; unsupported advanced surfaces
  * degrade to readable content instead of disappearing. */
+internal fun intelligentUiToolRecords(wire: JSONObject?): List<JSONObject> {
+    val calls = wire?.optJSONArray("toolCalls") ?: return emptyList()
+    return (0 until calls.length()).mapNotNull { calls.optJSONObject(it) }
+}
+
 @Composable
-internal fun IntelligentUiSurface(source: String, onPrompt: (String) -> Unit = {}) {
+internal fun IntelligentUiSurface(source: String, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val document = remember(source) { parseIntelligentUiDocument(source) }
     if (document == null) {
         NativeCodeLike(source.ifBlank { "无法解析交互内容" })
         return
     }
-    IntelligentUiDocument(document, onPrompt)
+    IntelligentUiDocument(document, onPrompt, toolRecords)
 }
 
 internal fun parseIntelligentUiDocument(source: String): JSONObject? {
@@ -103,7 +108,7 @@ internal fun parseIntelligentUiDocument(source: String): JSONObject? {
 
 internal class IntelligentUiDefaults(val implicitKeys: Set<String>) : LinkedHashMap<String, Any?>()
 
-internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): IntelligentUiDefaults {
+internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>, toolRecords: List<JSONObject> = emptyList()): IntelligentUiDefaults {
     val result = linkedMapOf<String, Any?>()
     fun acceptState(value: JSONObject?) {
         value?.keys()?.forEach { key -> if (intelligentUiSafeStateKey(key) && !result.containsKey(key)) result[key] = value.opt(key) }
@@ -119,7 +124,7 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         val bind = node.optString("bind")
         if (!intelligentUiSafeStateKey(bind) || result.containsKey(bind)) return@forEach
         when (node.optString("type").lowercase()) {
-            "toggle" -> result[bind] = false
+            "toggle" -> result[bind] = (node.opt("checked") as? Boolean) == true
             "slider" -> result[bind] = resolveNumber(node.opt("min"), result) ?: 0.0
             "tabs" -> {
                 val first = node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id").orEmpty()
@@ -129,19 +134,40 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         }
         if (result.containsKey(bind)) implicitKeys += bind
     }
-    return IntelligentUiDefaults(implicitKeys).apply { putAll(result) }
+    val resolved = IntelligentUiDefaults(implicitKeys).apply { putAll(result) }
+    if (resolved.isNotEmpty()) {
+        val context = IntelligentUiRuntimeState(nodes, emptySet(), emptyMap(), toolRecords)
+        var passes = 0
+        var changed: Boolean
+        do {
+            context.clear()
+            context.putAll(resolved)
+            changed = false
+            result.forEach { (key, raw) ->
+                val next = resolveValue(raw, context)
+                if (!intelligentUiSameValue(resolved[key], next)) {
+                    resolved[key] = next
+                    changed = true
+                }
+            }
+            passes += 1
+        } while (changed && passes < 4)
+    }
+    return resolved
 }
 
 internal class IntelligentUiRuntimeState(
     nodes: List<JSONObject>,
     implicitKeys: Set<String>,
     defaults: Map<String, Any?> = emptyMap(),
+    initialToolRecords: List<JSONObject> = emptyList(),
 ) : MutableMap<String, Any?> by mutableStateMapOf() {
     private var nodes = nodes
     private var defaults = defaults
     private val implicitKeys = implicitKeys.toMutableSet()
     private val selfReferenceDefaults = mutableMapOf<String, Any?>()
     val touchedKeys = mutableSetOf<String>()
+    var toolRecords by mutableStateOf(initialToolRecords)
 
     fun updateContract(nodes: List<JSONObject>, implicitKeys: Set<String>, defaults: Map<String, Any?>) {
         this.nodes = nodes
@@ -155,11 +181,23 @@ internal class IntelligentUiRuntimeState(
     private fun implicitNode(key: String): JSONObject? =
         if (key in implicitKeys) nodeFor(key) else null
 
-    fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
+    fun liveDefault(key: String): Any? = nodeFor(key)?.let { node ->
+        if (node.has("value")) intelligentUiLiveExplicitDefault(node, this)
+        else implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
+    }
+
+    fun effectiveLiveDefault(key: String): Any? {
+        val node = nodeFor(key) ?: return null
+        if (selfReferentialNode(key) != null) {
+            if (hasCapturedSelfReferenceDefault(key)) return capturedSelfReferenceDefault(key)
+            if (key !in touchedKeys) return this[key]
+        }
+        return liveDefault(key)
+    }
 
     private fun selfReferentialNode(key: String): JSONObject? {
         val node = nodeFor(key) ?: return null
-        val expression = intelligentUiImplicitDefaultExpression(node) ?: return null
+        val expression = if (node.has("value")) node.opt("value") else intelligentUiImplicitDefaultExpression(node) ?: return null
         return node.takeIf { intelligentUiValueReferencesState(expression, key, this) }
     }
 
@@ -176,10 +214,9 @@ internal class IntelligentUiRuntimeState(
         selfReferentialNode(key) != null && selfReferenceDefaults.containsKey(key)
 
     fun markInteraction(key: String) {
-        val implicit = liveImplicitDefault(key)
-        val hasCapturedSelfReference = hasCapturedSelfReferenceDefault(key)
-        val hasDefault = hasCapturedSelfReference || implicit != null || defaults.containsKey(key)
-        val default = if (hasCapturedSelfReference) capturedSelfReferenceDefault(key) else implicit ?: defaults[key]
+        val live = effectiveLiveDefault(key)
+        val hasDefault = live != null || defaults.containsKey(key)
+        val default = live ?: defaults[key]
         if (hasDefault && intelligentUiSameControlValue(nodeFor(key), this[key], default)) touchedKeys.remove(key)
         else touchedKeys += key
     }
@@ -187,9 +224,14 @@ internal class IntelligentUiRuntimeState(
     fun syncImplicitDefaults() {
         repeat(4) {
             var changed = false
-            implicitKeys.forEach { key ->
+            val dynamicKeys = nodes.mapNotNull { node ->
+                node.optString("bind").takeIf { bind ->
+                    intelligentUiSafeStateKey(bind) && (bind in implicitKeys || node.has("value"))
+                }
+            }.toSet()
+            dynamicKeys.forEach { key ->
                 if (key in touchedKeys) return@forEach
-                val next = liveImplicitDefault(key) ?: return@forEach
+                val next = liveDefault(key) ?: return@forEach
                 if (!intelligentUiSameValue(this[key], next)) {
                     this[key] = next
                     changed = true
@@ -222,12 +264,12 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
     is JSONObject -> {
         if (value.optString("state") == key) true
         else {
-            val args = value.optJSONArray("args")
+            val args = intelligentUiExpressionArgs(value)
             if (value.optString("op") == "if" && args != null && args.length() > 0) {
                 val condition = args.opt(0)
                 if (intelligentUiValueReferencesState(condition, key, state)) true
                 else {
-                    val branch = if (resolveValue(condition, state) as? Boolean == true) args.opt(1) else args.opt(2)
+                    val branch = if (truthy(resolveValue(condition, state))) args.opt(1) else args.opt(2)
                     intelligentUiValueReferencesState(branch, key, state)
                 }
             } else {
@@ -240,6 +282,18 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
     else -> false
 }
 
+private fun intelligentUiLiveExplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
+    val bind = node.optString("bind")
+    if (intelligentUiValueReferencesState(node.opt("value"), bind, state)) return null
+    val resolved = resolveValue(node.opt("value"), state)
+    return when (node.optString("type").lowercase()) {
+        "slider", "steps" -> resolveNumber(node.opt("value"), state) ?: intelligentUiLiveImplicitDefault(node, state)
+        "toggle" -> (resolved as? Boolean) ?: ((node.opt("checked") as? Boolean) == true)
+        "tabs" -> resolved ?: node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
+        else -> resolved
+    }
+}
+
 private fun intelligentUiImplicitDefaultExpression(node: JSONObject): Any? = when (node.optString("type").lowercase()) {
     "slider" -> node.opt("min")
     "steps" -> node.opt("current")
@@ -249,7 +303,7 @@ private fun intelligentUiImplicitDefaultExpression(node: JSONObject): Any? = whe
 private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     return when (node.optString("type").lowercase()) {
-        "toggle" -> false
+        "toggle" -> (node.opt("checked") as? Boolean) == true
         "slider" -> if (intelligentUiValueReferencesState(node.opt("min"), bind, state)) null else resolveNumber(node.opt("min"), state) ?: 0.0
         "tabs" -> node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
         "steps" -> if (intelligentUiValueReferencesState(node.opt("current"), bind, state)) null else resolveNumber(node.opt("current"), state) ?: 0.0
@@ -259,7 +313,11 @@ private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String
 
 private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
+    if (state is IntelligentUiRuntimeState) {
+        state.effectiveLiveDefault(bind)?.let { return it }
+    }
     if (defaults is IntelligentUiDefaults && bind in defaults.implicitKeys) {
+        if (node.optString("type").lowercase() == "toggle") return defaults[bind]
         val defaultExpression = intelligentUiImplicitDefaultExpression(node)
         if (defaultExpression != null && intelligentUiValueReferencesState(defaultExpression, bind, state) &&
             state is IntelligentUiRuntimeState) {
@@ -352,6 +410,59 @@ private fun intelligentUiControlValueText(node: JSONObject, value: Any?, state: 
     return if (suffix.isNotBlank() && text.isNotBlank()) "$text $suffix" else text
 }
 
+private fun intelligentUiTabViewStateKey(id: String): String = "tab:$id"
+
+private fun intelligentUiTabIds(node: JSONObject): List<String> {
+    val tabs = node.optJSONArray("tabs") ?: return emptyList()
+    val ids = mutableListOf<String>()
+    val seen = mutableSetOf<String>()
+    for (index in 0 until minOf(tabs.length(), 8)) {
+        val tab = tabs.optJSONObject(index) ?: continue
+        val id = tab.optString("id").trim()
+        if (!intelligentUiSafeStateKey(id) || !seen.add(id)) continue
+        ids += id
+    }
+    return ids
+}
+
+private fun intelligentUiSelectedTabId(
+    node: JSONObject,
+    state: Map<String, Any?>,
+    viewState: Map<String, Any?>,
+): String {
+    val ids = intelligentUiTabIds(node)
+    if (ids.isEmpty()) return ""
+    val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
+    val candidate = if (bind.isNotBlank()) state[bind] as? String else viewState[intelligentUiTabViewStateKey(node.optString("id"))] as? String
+    return if (candidate in ids) candidate ?: ids.first() else ids.first()
+}
+
+/* Unbound tab navigation describes what the reader is looking at, but it is not
+   a durable document value. Once a nested group leaves the active tab path (or a
+   `when` boundary hides it), its stored selection leaves the model context too. */
+private fun intelligentUiVisibleInCurrentView(
+    node: JSONObject,
+    nodesById: Map<String, JSONObject>,
+    state: Map<String, Any?>,
+    viewState: Map<String, Any?>,
+): Boolean {
+    var current: JSONObject? = node
+    val seen = mutableSetOf<String>()
+    while (current != null) {
+        if (!seen.add(current.optString("id"))) return false
+        if (current.has("when") && !truthy(resolveValue(current.opt("when"), state))) return false
+        val parentId = current.optString("parent")
+        if (parentId.isBlank()) return true
+        val parent = nodesById[parentId] ?: return false
+        if (parent.optString("type").lowercase() == "tabs") {
+            val tab = current.optString("tab")
+            if (tab.isNotBlank() && tab != intelligentUiSelectedTabId(parent, state, viewState)) return false
+        }
+        current = parent
+    }
+    return true
+}
+
 /** Compact user-facing delta shared with the next model turn. Only values that
  * differ from the generated defaults are published; returning a control to its
  * original value intentionally unpublishes it. */
@@ -359,20 +470,34 @@ internal fun intelligentUiWidgetDetails(
     nodes: List<JSONObject>,
     state: Map<String, Any?>,
     defaults: Map<String, Any?>,
+    viewState: Map<String, Any?> = emptyMap(),
 ): String {
+    val nodesById = nodes.associateBy { it.optString("id") }
     val seen = mutableSetOf<String>()
     val parts = mutableListOf<String>()
     var omitted = 0
     nodes.forEach { node ->
         val bind = node.optString("bind")
-        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))) return@forEach
-        seen += bind
+        var key: String
+        var current: Any?
+        if (bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))) {
+            key = bind
+            current = state[bind]
+        } else if (bind.isBlank() && node.optString("type").lowercase() == "tabs") {
+            key = intelligentUiTabViewStateKey(node.optString("id"))
+            val selected = viewState[key] as? String
+            if (!viewState.containsKey(key) || selected !in intelligentUiTabIds(node) || !intelligentUiVisibleInCurrentView(node, nodesById, state, viewState)) return@forEach
+            current = selected
+        } else {
+            return@forEach
+        }
+        if (!seen.add(key)) return@forEach
         if (parts.size >= 6) {
             omitted++
             return@forEach
         }
-        val label = intelligentUiContextText(node.opt("label") ?: node.opt("title"), state, 52).ifBlank { bind }
-        val value = intelligentUiControlValueText(node, state[bind], state)
+        val label = intelligentUiContextText(node.opt("label") ?: node.opt("title"), state, 52).ifBlank { key }
+        val value = intelligentUiControlValueText(node, current, state)
         if (value.isNotBlank()) parts += "$label: $value"
     }
     if (omitted > 0) parts += "+$omitted more changed controls"
@@ -390,29 +515,31 @@ private val intelligentUiNonPanelTypes = setOf(
 )
 
 @Composable
-internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> Unit = {}) {
+internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val documentKey = document.toString()
     val nodes = remember(documentKey) {
         val array = document.optJSONArray("nodes") ?: JSONArray()
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     }
     if (nodes.isEmpty()) return
-    val defaults = remember(documentKey) { intelligentUiDefaults(document, nodes) }
+    val defaults = remember(documentKey, toolRecords) { intelligentUiDefaults(document, nodes, toolRecords) }
     /* Keep the state object independent of the streaming document key. Web parity:
        patches may add missing defaults, but controls the user already touched are
        not reset merely because the model is still refining the surface. */
     val state = remember {
-        IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+        IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults, toolRecords).apply {
             putAll(defaults)
             syncImplicitDefaults()
         }
     }
-    LaunchedEffect(documentKey) {
+    LaunchedEffect(documentKey, toolRecords) {
+        state.toolRecords = toolRecords
         state.updateContract(nodes, defaults.implicitKeys, defaults)
         mergeMissingIntelligentUiState(state, defaults)
         state.syncImplicitDefaults()
     }
-    val details = intelligentUiWidgetDetails(nodes, state, defaults)
+    val viewState = remember { mutableStateMapOf<String, Any?>() }
+    val details = intelligentUiWidgetDetails(nodes, state, defaults, viewState)
     val title = intelligentUiDocumentTitle(nodes, state).ifBlank { "交互结果" }
     val widgetId = remember { "android-widget-${UUID.randomUUID()}" }
     LaunchedEffect(widgetId, title, details) { AndroidWidgetContext.publish(widgetId, title, details) }
@@ -445,6 +572,7 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
                 node,
                 children,
                 state,
+                viewState,
                 onPrompt,
                 headerAction = if (index == 0 && firstRootHostsReset) resetAction else null,
             )
@@ -529,6 +657,7 @@ private fun IntelligentUiNodeView(
     node: JSONObject,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
     headerAction: (@Composable () -> Unit)? = null,
 ) {
@@ -537,8 +666,8 @@ private fun IntelligentUiNodeView(
     val childNodes = children[id].orEmpty()
     if (node.has("when") && !truthy(resolveValue(node.opt("when"), state))) return
     when (type) {
-        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
-        "grid" -> IntelligentPanel(node, childNodes, children, state, onPrompt, flat = true, headerAction = headerAction)
+        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, headerAction = headerAction)
+        "grid" -> IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, flat = true, headerAction = headerAction)
         "text" -> NativeMarkdown(resolveText(node.opt("text") ?: node.opt("value"), state), Modifier.fillMaxWidth())
         "metric" -> IntelligentMetric(node, state)
         "progress" -> IntelligentProgress(node, state)
@@ -552,16 +681,16 @@ private fun IntelligentUiNodeView(
         "table" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "表格" }) { IntelligentTable(node, state) }
         "steps" -> IntelligentSteps(node, state)
         "accordion" -> IntelligentAccordion(node, state)
-        "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, onPrompt) }
+        "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, viewState, onPrompt) }
         "visualization", "chart" -> {
             val title = resolveText(node.opt("title") ?: node.opt("caption"), state).ifBlank { "图表" }
-            ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded) }
+            ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded, onPrompt) }
         }
         "learning" -> IntelligentLearning(node, state)
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
         "physics", "demonstration" -> UnsupportedSurfaceCard("动态演示在此设备上暂以说明形式显示", node.toString(2))
         else -> {
-            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
+            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, headerAction = headerAction)
             else UnsupportedSurfaceCard("暂不支持的界面节点", node.toString(2))
         }
     }
@@ -573,6 +702,7 @@ private fun IntelligentPanel(
     childNodes: List<JSONObject>,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
     flat: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
@@ -592,7 +722,7 @@ private fun IntelligentPanel(
                 headerAction?.invoke()
             }
         }
-        childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, onPrompt) }
+        childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
     }
 }
 
@@ -661,14 +791,14 @@ private fun IntelligentBadge(node: JSONObject, state: MutableMap<String, Any?>) 
 private fun IntelligentSocratesSlider(node: JSONObject, state: MutableMap<String, Any?>) {
     val bind = node.optString("bind")
     val min = resolveNumber(node.opt("min"), state) ?: 0.0
-    val max = resolveNumber(node.opt("max"), state) ?: 100.0
+    val max = maxOf(min, resolveNumber(node.opt("max"), state) ?: 100.0)
     val step = resolveNumber(node.opt("step"), state) ?: 1.0
     val initial = resolveNumber(node.opt("value"), state) ?: min
-    val current = (state[bind] as? Number)?.toDouble() ?: initial
+    val current = (resolveNumber(state[bind], state) ?: initial).coerceIn(min, max)
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(resolveText(node.opt("label"), state), Modifier.weight(1f), color = SocratesDesign.Ink)
-            val readout = resolveText(node.opt("displayValue"), state).ifBlank { formatScalar(state[bind] ?: current) }
+            val readout = resolveText(node.opt("displayValue"), state).ifBlank { formatScalar(current) }
             Text(readout, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
         }
         SocratesSlider(
@@ -707,7 +837,7 @@ private fun IntelligentChoice(node: JSONObject, state: MutableMap<String, Any?>)
 @Composable
 private fun IntelligentToggle(node: JSONObject, state: MutableMap<String, Any?>) {
     val bind = node.optString("bind")
-    val checked = (state[bind] as? Boolean) ?: node.optBoolean("value", false)
+    val checked = (state[bind] as? Boolean) ?: ((node.opt("checked") as? Boolean) == true)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(resolveText(node.opt("label"), state), color = SocratesDesign.Ink)
@@ -845,20 +975,12 @@ private fun IntelligentTabs(
     childNodes: List<JSONObject>,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
 ) {
     val tabs = node.optJSONArray("tabs") ?: return
     val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
-    val first = tabs.optJSONObject(0)?.optString("id").orEmpty()
-    val rendererHost = LocalIntelligentRendererHost.current
-    val localKey = "tabs:" + node.optString("id")
-    var rememberedTab by remember(node.optString("id")) { mutableStateOf("") }
-    val localTab = if (rendererHost != null && rendererHost.localValues.containsKey(localKey)) {
-        rendererHost.localValues[localKey] as? String ?: ""
-    } else rememberedTab
-    val candidate = if (bind.isNotBlank()) state[bind] as? String else localTab
-    val selected = (0 until tabs.length()).mapNotNull { tabs.optJSONObject(it)?.optString("id") }
-        .firstOrNull { it == candidate } ?: first
+    val selected = intelligentUiSelectedTabId(node, state, viewState)
     Column(Modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (index in 0 until tabs.length()) {
@@ -866,8 +988,7 @@ private fun IntelligentTabs(
                 val id = tab.optString("id")
                 SocratesFilterChip(selected = selected == id, onClick = {
                     if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, id)
-                    else if (rendererHost != null) rendererHost.localValues[localKey] = id
-                    else rememberedTab = id
+                    else if (intelligentUiSafeStateKey(id)) viewState[intelligentUiTabViewStateKey(node.optString("id"))] = id
                 }, label = {
                     Text(resolveText(tab.opt("label") ?: id, state))
                 })
@@ -877,28 +998,19 @@ private fun IntelligentTabs(
         childNodes.filter { it.optString("tab").isBlank() || it.optString("tab") == selected }
             .forEachIndexed { index, child ->
                 key(child.optString("id").ifBlank { "tab-child-$index" }) {
-                    IntelligentUiNodeView(child, children, state, onPrompt)
+                    IntelligentUiNodeView(child, children, state, viewState, onPrompt)
                 }
             }
     }
 }
 
 @Composable
-private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false) {
+private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false, onPrompt: (String) -> Unit = {}) {
     val template = node.optString("template").ifBlank { node.optString("kind") }.ifBlank { "bar" }
     var payload = substituteExpressions(node.opt("payload"), state)
     if (payload == null || payload == JSONObject.NULL) {
         val points = node.optJSONArray("points")
-        if (points != null) {
-            val categories = JSONArray()
-            val data = JSONArray()
-            for (index in 0 until points.length()) {
-                val point = points.optJSONObject(index) ?: continue
-                categories.put(resolveText(point.opt("label"), state))
-                data.put(resolveNumber(point.opt("value"), state) ?: 0.0)
-            }
-            payload = JSONObject().put("categories", categories).put("series", JSONArray().put(JSONObject().put("name", resolveText(node.opt("label"), state).ifBlank { "值" }).put("data", data)))
-        }
+        if (points != null) payload = intelligentUiPointPayload(points, state)
     }
     val spec = JSONObject()
         .put("version", 1)
@@ -912,6 +1024,11 @@ private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String,
         template,
         expanded = expanded,
         hostedKey = "visualization:" + node.optString("id").ifBlank { template },
+        onRepairPrompt = onPrompt,
+        onRepair = {
+            val subject = resolveText(node.opt("title"), state).ifBlank { template }.replace(Regex("\\s+"), " ").take(80)
+            onPrompt("修复当前对话中的可视化卡片「$subject」（$template）。它渲染失败；请用该模板所需的完整有效数据重新生成，并尽量保留原有意图。")
+        },
     )
 }
 
@@ -976,46 +1093,118 @@ private fun resolveText(value: Any?, state: Map<String, Any?>): String {
     }
 }
 
-private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? {
-    return when (val resolved = resolveValue(value, state)) {
-        is Number -> resolved.toDouble()
-        is String -> resolved.toDoubleOrNull()
-        is Boolean -> if (resolved) 1.0 else 0.0
-        else -> null
+private fun intelligentUiFiniteNumber(value: Any?): Double? = when (value) {
+    null -> null
+    JSONObject.NULL -> 0.0
+    is Number -> value.toDouble().takeIf { it.isFinite() }
+    is Boolean -> if (value) 1.0 else 0.0
+    is String -> {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) 0.0 else trimmed.toDoubleOrNull()?.takeIf { it.isFinite() }
+    }
+    else -> null
+}
+
+private fun resolveNumber(value: Any?, state: Map<String, Any?>): Double? =
+    intelligentUiFiniteNumber(resolveValue(value, state))
+
+private fun intelligentUiStrictEquals(first: Any?, second: Any?): Boolean {
+    if (first is Number && second is Number) return first.toDouble() == second.toDouble()
+    if ((first is JSONObject || first is JSONArray) && second != null) return first === second
+    if ((second is JSONObject || second is JSONArray) && first != null) return first === second
+    if ((first == null) != (second == null)) return false
+    if ((first == JSONObject.NULL) != (second == JSONObject.NULL)) return false
+    return first == second
+}
+
+private fun intelligentUiExpressionArgs(value: JSONObject): JSONArray? {
+    val raw = value.opt("args") ?: return null
+    if (raw is JSONArray) return raw
+    if (raw !is JSONObject) return null
+    val keys = raw.keys().asSequence().toList()
+    if (keys.size != 1 || keys[0] !in setOf("item", "items")) return null
+    return when (val inner = raw.opt(keys[0])) {
+        is JSONArray -> inner
+        null, JSONObject.NULL -> JSONArray()
+        else -> JSONArray().put(inner)
     }
 }
 
+private fun intelligentUiReadPath(root: Any?, path: String): Any? {
+    if (path.isBlank()) return root
+    var current = root
+    for (part in path.split('.')) {
+        if (part in intelligentUiForbiddenKeys) return null
+        current = when (val value = current) {
+            is JSONArray -> {
+                val numeric = part.toDoubleOrNull() ?: return null
+                val index = numeric.toInt()
+                if (numeric % 1.0 != 0.0 || index < 0 || index >= value.length()) return null
+                value.opt(index)
+            }
+            is JSONObject -> if (value.has(part)) value.opt(part) else return null
+            else -> return null
+        }
+    }
+    return current
+}
+
+private fun intelligentUiToolValue(reference: JSONObject, state: Map<String, Any?>): Any? {
+    val records = (state as? IntelligentUiRuntimeState)?.toolRecords.orEmpty()
+    val tool = when (val selector = reference.opt("tool")) {
+        is Number -> {
+            val index = selector.toInt()
+            if (selector.toDouble() % 1.0 != 0.0 || index < 0) null else records.getOrNull(index)
+        }
+        is String -> records.firstOrNull { it.optString("id") == selector }
+        else -> null
+    } ?: return null
+    return intelligentUiReadPath(tool, (reference.opt("path") as? String).orEmpty())
+}
+
 private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
+    if (value is JSONArray) {
+        val copy = JSONArray()
+        for (index in 0 until value.length()) copy.put(jsonSafeExpressionValue(resolveValue(value.opt(index), state)))
+        return copy
+    }
     if (value !is JSONObject) return value
-    value.optString("state").takeIf(String::isNotBlank)?.let { return state[it] }
-    val op = value.optString("op")
-    if (op.isNotBlank()) {
-        val args = value.optJSONArray("args") ?: JSONArray()
+    val keys = value.keys().asSequence().toList()
+    val stateKey = value.opt("state") as? String
+    if (!stateKey.isNullOrBlank() && keys.size <= 2) {
+        return if (intelligentUiSafeStateKey(stateKey)) state[stateKey] else null
+    }
+    if (value.has("tool")) return intelligentUiToolValue(value, state)
+    val op = value.opt("op") as? String
+    if (!op.isNullOrBlank()) {
+        val args = intelligentUiExpressionArgs(value) ?: JSONArray()
         val values = (0 until args.length()).map { resolveValue(args.opt(it), state) }
-        val numbers = values.mapNotNull { (it as? Number)?.toDouble() ?: (it as? String)?.toDoubleOrNull() }
+        val firstNumber = intelligentUiFiniteNumber(values.getOrNull(0))
+        val secondNumber = intelligentUiFiniteNumber(values.getOrNull(1))
+        val pair = if (firstNumber != null && secondNumber != null) firstNumber to secondNumber else null
         return when (op) {
-            "add" -> numbers.sum()
-            "sub" -> numbers.firstOrNull()?.minus(numbers.getOrElse(1) { 0.0 })
-            "mul" -> numbers.fold(1.0) { a, b -> a * b }
-            "div" -> if (numbers.size >= 2 && numbers[1] != 0.0) numbers[0] / numbers[1] else null
-            "round" -> numbers.firstOrNull()?.let(::round)
-            "floor" -> numbers.firstOrNull()?.let(::floor)
-            "ceil" -> numbers.firstOrNull()?.let(::ceil)
-            "min" -> numbers.minOrNull()
-            "max" -> numbers.maxOrNull()
-            "sqrt" -> numbers.firstOrNull()?.takeIf { it >= 0 }?.let(::sqrt)
-            "abs" -> numbers.firstOrNull()?.let(::abs)
-            "pow" -> if (numbers.size >= 2) numbers[0].pow(numbers[1]) else null
-            "eq" -> values.getOrNull(0) == values.getOrNull(1)
-            "neq" -> values.getOrNull(0) != values.getOrNull(1)
-            "gt" -> numbers.size >= 2 && numbers[0] > numbers[1]
-            "gte" -> numbers.size >= 2 && numbers[0] >= numbers[1]
-            "lt" -> numbers.size >= 2 && numbers[0] < numbers[1]
-            "lte" -> numbers.size >= 2 && numbers[0] <= numbers[1]
-            "and" -> values.all { it as? Boolean == true }
-            "or" -> values.any { it as? Boolean == true }
-            "not" -> values.firstOrNull() as? Boolean != true
-            "if" -> if (values.getOrNull(0) as? Boolean == true) values.getOrNull(1) else values.getOrNull(2)
+            "add" -> values.fold(0.0) { sum, item -> sum + (intelligentUiFiniteNumber(item) ?: 0.0) }
+            "sub" -> pair?.let { it.first - it.second }
+            "mul" -> values.fold(1.0) { product, item -> product * (intelligentUiFiniteNumber(item) ?: 1.0) }
+            "div" -> pair?.takeIf { it.second != 0.0 }?.let { it.first / it.second }
+            "round" -> firstNumber?.let { floor(it + 0.5) }
+            "floor" -> firstNumber?.let(::floor)
+            "ceil" -> firstNumber?.let(::ceil)
+            "min" -> values.mapNotNull(::intelligentUiFiniteNumber).minOrNull()
+            "max" -> values.mapNotNull(::intelligentUiFiniteNumber).maxOrNull()
+            "sqrt" -> firstNumber?.takeIf { it >= 0 }?.let(::sqrt)
+            "abs" -> firstNumber?.let(::abs)
+            "pow" -> pair?.let { it.first.pow(it.second) }
+            "eq" -> intelligentUiStrictEquals(values.getOrNull(0), values.getOrNull(1))
+            "neq" -> !intelligentUiStrictEquals(values.getOrNull(0), values.getOrNull(1))
+            "gt" -> pair?.let { it.first > it.second } == true
+            "gte" -> pair?.let { it.first >= it.second } == true
+            "lt" -> pair?.let { it.first < it.second } == true
+            "lte" -> pair?.let { it.first <= it.second } == true
+            "and" -> values.all(::truthy)
+            "or" -> values.any(::truthy)
+            "not" -> !truthy(values.getOrNull(0))
+            "if" -> if (truthy(values.getOrNull(0))) values.getOrNull(1) else values.getOrNull(2)
             "concat" -> values.joinToString("") { formatScalar(it) }
             else -> null
         }
@@ -1023,13 +1212,42 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     return value
 }
 
-private fun jsonSafeExpressionValue(value: Any?): Any? =
-    if (value is Number && !java.lang.Double.isFinite(value.toDouble())) JSONObject.NULL else value
+internal fun intelligentUiResolveValueForTest(value: Any?, state: Map<String, Any?>): Any? = resolveValue(value, state)
+
+private fun jsonSafeExpressionValue(value: Any?): Any? = when (value) {
+    is Number -> if (java.lang.Double.isFinite(value.toDouble())) value else JSONObject.NULL
+    is JSONArray -> {
+        val copy = JSONArray()
+        for (index in 0 until value.length()) copy.put(jsonSafeExpressionValue(value.opt(index)))
+        copy
+    }
+    is JSONObject -> {
+        val copy = JSONObject()
+        value.keys().forEach { key -> copy.put(key, jsonSafeExpressionValue(value.opt(key))) }
+        copy
+    }
+    else -> value
+}
+
+internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any?>): JSONObject {
+    val categories = JSONArray()
+    val data = JSONArray()
+    for (index in 0 until minOf(points.length(), 50)) {
+        val point = points.optJSONObject(index) ?: continue
+        val rawValue = point.opt("value")
+        val value = if (rawValue == JSONObject.NULL) 0.0 else resolveNumber(rawValue, state) ?: continue
+        categories.put(resolveText(point.opt("label"), state).ifBlank { (index + 1).toString() })
+        data.put(value)
+    }
+    val series = JSONArray()
+    if (data.length() > 0) series.put(JSONObject().put("data", data))
+    return JSONObject().put("categories", categories).put("series", series)
+}
 
 internal fun substituteExpressions(value: Any?, state: Map<String, Any?>): Any? = jsonSafeExpressionValue(when (value) {
     is JSONObject -> {
         val keys = value.keys().asSequence().toList()
-        if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank()) {
+        if ((value.optString("state").isNotBlank() && keys.size <= 2) || value.optString("op").isNotBlank() || value.has("tool")) {
             resolveValue(value, state)
         } else {
             val copy = JSONObject()
@@ -1065,8 +1283,8 @@ private fun intelligentUiSafeExternalUrl(raw: String): String? {
 private fun truthy(value: Any?): Boolean = when (value) {
     null, JSONObject.NULL -> false
     is Boolean -> value
-    is Number -> value.toDouble() != 0.0
-    is String -> value.isNotBlank()
+    is Number -> value.toDouble().let { it != 0.0 && !it.isNaN() }
+    is String -> value.isNotEmpty()
     else -> true
 }
 

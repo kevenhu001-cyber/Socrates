@@ -25,7 +25,7 @@ val bundleToolRenderer by tasks.registering(Exec::class) {
     val npx = if (System.getProperty("os.name").startsWith("Windows")) "npx.cmd" else "npx"
     commandLine(npx, "--yes", "esbuild@0.25.12",
         "apps/socrates-android/renderer/toolRendererEntry.ts",
-        "--bundle", "--minify", "--format=esm", "--platform=browser", "--target=es2020",
+        "--bundle", "--minify", "--format=esm", "--platform=browser", "--target=es2020", "--jsx=automatic",
         "--define:process.env.NODE_ENV=\"production\"",
         "--resolve-extensions=.web.tsx,.web.ts,.web.mjs,.web.js,.mjs,.js,.mts,.ts,.jsx,.tsx,.json",
         // The renderer graph contains connector brand assets. Vite's

@@ -3,6 +3,8 @@ package com.socrates.android.ui
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,6 +72,60 @@ class IntelligentUiTest {
 
 
     @Test
+    fun checkedToggleIsItsImplicitDefault() {
+        val nodes = listOf(
+            JSONObject().put("id", "toggle").put("type", "toggle").put("bind", "enabled").put("checked", true),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = defaults.toMutableMap()
+
+        assertEquals(true, defaults["enabled"])
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+    }
+
+    @Test
+    fun nonFiniteChartPointsAreDroppedWithTheirCategories() {
+        val points = JSONArray()
+            .put(JSONObject().put("label", "甲").put("value", 1))
+            .put(JSONObject().put("label", "乙").put("value", "NaN"))
+            .put(JSONObject().put("label", "丙").put("value", 3))
+
+        val payload = intelligentUiPointPayload(points, emptyMap())
+
+        assertEquals(listOf("甲", "丙"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
+        val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
+        assertEquals(listOf(1.0, 3.0), (0 until data.length()).map { data.getDouble(it) })
+    }
+
+    @Test
+    fun explicitNullChartValuesRemainZeroedPoints() {
+        val points = JSONArray()
+            .put(JSONObject().put("label", "甲").put("value", JSONObject.NULL))
+            .put(JSONObject().put("label", "乙"))
+
+        val payload = intelligentUiPointPayload(points, emptyMap())
+
+        assertEquals(listOf("甲"), (0 until payload.getJSONArray("categories").length()).map { payload.getJSONArray("categories").getString(it) })
+        val data = payload.getJSONArray("series").getJSONObject(0).getJSONArray("data")
+        assertEquals(listOf(0.0), (0 until data.length()).map { data.getDouble(it) })
+    }
+
+    @Test
+    fun mirroredTogglesUseTheFirstImplicitDefaultAsTheirSharedBaseline() {
+        val nodes = listOf(
+            JSONObject().put("id", "first").put("type", "toggle").put("bind", "enabled").put("checked", false),
+            JSONObject().put("id", "second").put("type", "toggle").put("bind", "enabled").put("checked", true),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = defaults.toMutableMap()
+
+        assertEquals(false, state["enabled"])
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).isEmpty())
+    }
+
+    @Test
     fun untouchedSliderFollowsLiveMinimumUntilUserOverridesIt() {
         val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
             .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
@@ -124,6 +180,81 @@ class IntelligentUiTest {
 
         assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
         assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+    }
+
+    @Test
+    fun untouchedSliderFollowsDependentExplicitValueUntilUserOverridesIt() {
+        val dependentValue = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(8)
+            .put(2))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20).put("value", dependentValue),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(2.0, (state["gain"] as Number).toDouble(), 0.0001)
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(8.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        setIntelligentUiBoundValue(state, "gain", 10.0)
+        setIntelligentUiBoundValue(state, "mode", "standard")
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
+    @Test
+    fun toggleReturnsToCheckedFallbackWhenDependentDefaultBecomesNull() {
+        val dependentValue = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(true)
+            .put(JSONObject.NULL))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "enabled").put("type", "toggle").put("bind", "enabled").put("checked", false).put("value", dependentValue),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(false, state["enabled"])
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(true, state["enabled"])
+        setIntelligentUiBoundValue(state, "mode", "standard")
+        assertEquals(false, state["enabled"])
+    }
+
+    @Test
+    fun truthyAndWrappedConditionalBranchesDoNotFreezeLiveSliderDefaults() {
+        fun conditionalMinimum(wrapped: Boolean): JSONObject {
+            val args = JSONArray()
+                .put(JSONObject().put("state", "mode"))
+                .put(10)
+                .put(JSONObject().put("state", "gain"))
+            return JSONObject().put("op", "if").put("args", if (wrapped) JSONObject().put("item", args) else args)
+        }
+        listOf(false, true).forEach { wrapped ->
+            val nodes = listOf(
+                JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", ""),
+                JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", conditionalMinimum(wrapped)).put("max", 20),
+            )
+            val defaults = intelligentUiDefaults(JSONObject(), nodes)
+            val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+                putAll(defaults)
+                syncImplicitDefaults()
+            }
+
+            setIntelligentUiBoundValue(state, "mode", "advanced")
+
+            assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        }
     }
 
     @Test
@@ -302,6 +433,61 @@ class IntelligentUiTest {
         assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("精度"))
     }
 
+
+    @Test
+    fun unboundTabSelectionsArePublishedAsVisibleViewState() {
+        val nodes = listOf(
+            JSONObject().put("id", "views").put("type", "tabs").put("label", "表示")
+                .put("tabs", JSONArray()
+                    .put(JSONObject().put("id", "chart").put("label", "图表"))
+                    .put(JSONObject().put("id", "table").put("label", "表格"))),
+        )
+
+        assertTrue(intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap()).isEmpty())
+        val details = intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), mapOf("tab:views" to "table"))
+
+        assertTrue(details.contains("表示"))
+        assertTrue(details.contains("表格"))
+    }
+
+
+    @Test
+    fun removedSelectedUnboundTabLeavesTheModelContext() {
+        fun nodes(ids: List<String>) = listOf(
+            JSONObject().put("id", "views").put("type", "tabs").put("label", "表示")
+                .put("tabs", JSONArray().apply {
+                    ids.forEach { id -> put(JSONObject().put("id", id).put("label", if (id == "table") "表格" else "图表")) }
+                }),
+        )
+
+        val viewState = mapOf<String, Any?>("tab:views" to "table")
+        assertTrue(intelligentUiWidgetDetails(nodes(listOf("chart", "table")), emptyMap(), emptyMap(), viewState).contains("表格"))
+        assertTrue(intelligentUiWidgetDetails(nodes(listOf("chart")), emptyMap(), emptyMap(), viewState).isEmpty())
+    }
+
+    @Test
+    fun hiddenNestedTabSelectionsLeaveTheModelContext() {
+        fun tabs(id: String, parent: String?, tab: String?, label: String): JSONObject {
+            val node = JSONObject().put("id", id).put("type", "tabs").put("label", label)
+                .put("tabs", JSONArray()
+                    .put(JSONObject().put("id", "overview").put("label", "概览"))
+                    .put(JSONObject().put("id", "advanced").put("label", "高级")))
+            if (parent != null) node.put("parent", parent)
+            if (tab != null) node.put("tab", tab)
+            return node
+        }
+        val nodes = listOf(
+            tabs("outer", null, null, "外层"),
+            tabs("inner", "outer", "advanced", "方式"),
+        )
+        val viewState = mutableMapOf<String, Any?>("tab:outer" to "overview", "tab:inner" to "advanced")
+
+        assertTrue(!intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), viewState).contains("方式"))
+
+        viewState["tab:outer"] = "advanced"
+        assertTrue(intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), viewState).contains("方式"))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
@@ -388,6 +574,83 @@ class IntelligentUiTest {
         val resolved = substituteExpressions(payload, emptyMap()) as JSONObject
 
         assertEquals(JSONObject.NULL, resolved.optJSONArray("annotations")!!.optJSONObject(0)!!.opt("x"))
+    }
+
+    @Test
+    fun declarativeExpressionsFollowJavaScriptOperandSemantics() {
+        fun expression(op: String, vararg args: Any?) = JSONObject()
+            .put("op", op)
+            .put("args", JSONArray().apply { args.forEach { put(it) } })
+
+        assertNull(intelligentUiResolveValueForTest(expression("sub", "invalid", 3), emptyMap()))
+        assertNull(intelligentUiResolveValueForTest(expression("div", 6, "invalid"), emptyMap()))
+        assertFalse(intelligentUiResolveValueForTest(expression("gt", "invalid", 0), emptyMap()) as Boolean)
+        assertEquals(0.0, (intelligentUiResolveValueForTest(expression("mul", JSONObject.NULL, 5), emptyMap()) as Number).toDouble(), 0.0)
+        assertEquals(13.0, (intelligentUiResolveValueForTest(expression("round", 12.5), emptyMap()) as Number).toDouble(), 0.0)
+        assertEquals("yes", intelligentUiResolveValueForTest(expression("if", " ", "yes", "no"), emptyMap()))
+        assertEquals(true, intelligentUiResolveValueForTest(expression("eq", 1, 1.0), emptyMap()))
+        assertEquals(false, intelligentUiResolveValueForTest(expression("eq", 1, "1"), emptyMap()))
+    }
+
+    @Test
+    fun declarativeExpressionsRejectUnsafeStateKeysAndAcceptItemWrappedArgs() {
+        val unsafe = intelligentUiResolveValueForTest(JSONObject().put("state", "constructor"), mapOf<String, Any?>("constructor" to "leak"))
+        assertNull(unsafe)
+
+        val wrapped = JSONObject().put("op", "add").put("args", JSONObject().put("item", JSONArray().put(2).put(3)))
+        assertEquals(5.0, (intelligentUiResolveValueForTest(wrapped, emptyMap()) as Number).toDouble(), 0.0)
+    }
+
+    @Test
+    fun nonFiniteNumbersInsideResolvedArraysRemainSerializable() {
+        val negativePower = JSONObject().put("op", "pow").put("args", JSONArray().put(-2).put(0.5))
+        val resolvedArray = intelligentUiResolveValueForTest(JSONArray().put(negativePower), emptyMap())
+        val state = mutableMapOf<String, Any?>("points" to resolvedArray)
+        val payload = JSONObject().put("series", JSONArray().put(JSONObject().put("state", "points")))
+
+        val resolved = substituteExpressions(payload, state) as JSONObject
+        val point = resolved.optJSONArray("series")!!.opt(0) as JSONArray
+
+        assertEquals(JSONObject.NULL, point.opt(0))
+        resolved.toString()
+    }
+
+    @Test
+    fun toolBackedControlDefaultsResolveBeforeSelectionMatching() {
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("output", JSONObject().put("difficulty", "advanced"))
+        val nodes = listOf(
+            JSONObject().put("id", "choice").put("type", "choice").put("bind", "difficulty")
+                .put("value", JSONObject().put("tool", "call-1").put("path", "output.difficulty"))
+                .put("options", JSONArray()
+                    .put(JSONObject().put("value", "standard").put("label", "标准"))
+                    .put(JSONObject().put("value", "advanced").put("label", "高级"))),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject(), nodes, listOf(call))
+
+        assertEquals("advanced", defaults["difficulty"])
+    }
+
+    @Test
+    fun declarativeExpressionsResolveBoundedToolReferences() {
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("output", JSONObject()
+                .put("answer", 42)
+                .put("rows", JSONArray().put(JSONObject().put("name", "第一")).put(JSONObject().put("name", "第二"))))
+        val state = IntelligentUiRuntimeState(emptyList(), emptySet(), emptyMap(), listOf(call))
+
+        val byId = intelligentUiResolveValueForTest(JSONObject().put("tool", "call-1").put("path", "output.answer"), state)
+        val byIndex = intelligentUiResolveValueForTest(JSONObject().put("tool", 0).put("path", "output.rows.1.name"), state)
+        val forbidden = intelligentUiResolveValueForTest(JSONObject().put("tool", "call-1").put("path", "output.constructor"), state)
+        val missing = intelligentUiResolveValueForTest(JSONObject().put("tool", "missing").put("path", "output.answer"), state)
+
+        assertEquals(42, byId)
+        assertEquals("第二", byIndex)
+        assertNull(forbidden)
+        assertNull(missing)
     }
 
     @Test

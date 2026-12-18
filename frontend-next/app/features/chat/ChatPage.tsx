@@ -64,7 +64,13 @@ import type { WorkspaceOutletContext } from '../../routes/workspace';
 import { useAccount } from '../auth/session';
 import { makeExamContext, type ExamContext } from '../exam/examContext';
 import { writingInstruction } from './writing';
-import { messageId, textOf, type SessionDetail, type StoredAttachment } from './messages';
+import {
+  isVisibleMessage,
+  messageId,
+  textOf,
+  type SessionDetail,
+  type StoredAttachment,
+} from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
   ChatModeSwitch,
@@ -752,7 +758,7 @@ function ConversationBody({
         persistent={!incognito}
       />
       <ShareConversationContext.Provider value={shareId ? showShare : undefined}>
-        <HistoryReveal initial={Boolean(session?.messages?.length)}>
+        <HistoryReveal initial={Boolean(session?.messages?.some(isVisibleMessage))}>
           <ThreadPrimitive.Root className={styles.thread} inert={previewTakesWidth || undefined}>
             <ThreadHeader
               workspaceOpen={workspaceOpen}

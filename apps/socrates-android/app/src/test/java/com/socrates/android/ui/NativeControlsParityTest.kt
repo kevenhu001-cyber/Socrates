@@ -143,7 +143,7 @@ class NativeControlsParityTest {
         val markdown = uiSource("NativeMarkdown.kt")
         val app = uiSource("SocratesApp.kt")
         assertTrue(markdown.contains("onPrompt: (String) -> Unit"))
-        assertTrue(markdown.contains("IntelligentUiSurface(part.source, onPrompt)"))
+        assertTrue(markdown.contains("IntelligentUiSurface(part.source, onPrompt, toolRecords)"))
         assertTrue(app.contains("onPrompt = onSurfacePrompt"))
     }
 
