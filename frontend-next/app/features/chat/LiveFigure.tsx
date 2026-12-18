@@ -1,11 +1,9 @@
 import { PendingFigure } from './PendingFigure';
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, useComputedColorScheme } from '@mantine/core';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useComputedColorScheme } from '@mantine/core';
 import DOMPurify from 'dompurify';
 import katexUrl from 'katex/dist/katex.min.css?url';
 import { useLanguage } from '../../lib/language';
-import { IconButton } from '../../ui/IconButton';
-import { ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import { RichText } from './RichText';
 import { FigureCard } from './viz/FigureCard';
 import { typesetDrawing } from './viz/typesetMath';
@@ -21,7 +19,7 @@ function drawingShell() {
   return `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' ${stylesheet.origin}${stylesheet.pathname}; font-src 'self' data:; img-src data:; base-uri 'none'; form-action 'none'"><link rel="stylesheet" href="${stylesheet.href}"><body><main></main>`;
 }
 const css =
-  'body{margin:0;font-family:system-ui,sans-serif;color:var(--viz-ink)}main>svg{display:block;width:100%;height:auto;max-height:100vh;overflow:hidden}main>svg:not([fill]){fill:currentColor}';
+  'body{margin:0;font-family:system-ui,sans-serif;color:var(--viz-ink)}main>svg{display:block;width:100%!important;height:auto!important;max-height:100vh;overflow:hidden}main>svg text{font-family:inherit!important}main>svg:not([fill]){fill:currentColor}';
 function artwork(source: string) {
   const fragment = DOMPurify.sanitize(source, {
     USE_PROFILES: { svg: true, svgFilters: true },
@@ -59,18 +57,28 @@ function Drawing({
   source,
   title,
   streaming,
-  zoom,
 }: Readonly<{
   source: string;
   title: string;
   streaming: boolean;
-  zoom?: number;
 }>) {
   const dark = useComputedColorScheme('light') === 'dark';
   const [host, setHost] = useState<HTMLElement | null>(null);
   const [ratio, setRatio] = useState(16 / 9);
+  const [size, setSize] = useState('');
+  useEffect(() => {
+    const frame = host?.ownerDocument.defaultView?.frameElement;
+    if (!frame) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      if (width && height) setSize(Math.round(width) + 'x' + Math.round(height));
+    });
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [host]);
   const [failed, setFailed] = useState(false);
   const previous = useRef('');
+  const measured = useRef('');
   useEffect(() => {
     if (!host) return;
     const root = host.ownerDocument.documentElement;
@@ -80,6 +88,7 @@ function Drawing({
     if (frame) {
       const theme = getComputedStyle(frame);
       root.style.setProperty('--viz-ink', theme.color);
+      root.style.setProperty('--drawing-paper', theme.getPropertyValue('--sc-canvas'));
       root.style.setProperty('--viz-muted', theme.getPropertyValue('--sc-dimmed'));
       root.style.setProperty('--viz-line', theme.getPropertyValue('--sc-chart-line'));
       root.style.setProperty('--viz-accent', theme.getPropertyValue('--sc-chart-primary'));
@@ -92,7 +101,10 @@ function Drawing({
     const frame = requestAnimationFrame(() => {
       const end = streaming ? source.lastIndexOf('>') + 1 : source.length;
       const complete = source.slice(0, end);
-      if (!complete || (streaming && complete === previous.current && host.firstChild)) return;
+      const resized = measured.current !== size;
+      measured.current = size;
+      if (!complete || (streaming && !resized && complete === previous.current && host.firstChild))
+        return;
       const svg = artwork(complete);
       if (!svg) {
         setFailed(!streaming);
@@ -107,118 +119,47 @@ function Drawing({
       const box = svg.viewBox.baseVal;
       if (box.width > 0 && box.height > 0) {
         setRatio(box.width / box.height);
-        // Preserve the source aspect ratio. Avoid enlarging a small viewBox
-        // to fill the desktop column; use the inline zoom controls if needed.
+        // Keep a compact diagram proportional on desktop and fit narrow columns.
         if (element instanceof HTMLElement)
           element.style.setProperty('--drawing-measure', Math.max(520, box.width) + 'px');
       }
       // Preserve finished layers on append-only snapshots. Never move
       // untrusted nodes from the source string into the parent document.
       const current = host.querySelector('svg');
-      if (streaming && current?.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
+      if (streaming && !resized && current?.cloneNode(false).isEqualNode(svg.cloneNode(false))) {
         const old = [...current.children];
         const next = [...svg.children];
         let i = 0;
         while (i < old.length && i < next.length && old[i].isEqualNode(next[i])) i++;
         for (const node of old.slice(i)) node.remove();
         current.append(...next.slice(i));
-        typesetDrawing(current);
+        typesetDrawing(current, dark);
       } else {
         host.replaceChildren(svg);
-        typesetDrawing(svg);
+        typesetDrawing(svg, dark);
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [host, source, streaming, dark, title]);
+  }, [host, source, streaming, dark, title, size]);
   if (failed) return <pre className={styles.vizFallback}>{source}</pre>;
   return (
-    <>
-      <iframe
-        className={styles.drawing}
-        style={{
-          aspectRatio: ratio,
-          width: zoom && zoom > 1 ? (100 * zoom) + '%' : undefined,
-          maxInlineSize: zoom && zoom > 1 ? 'none' : undefined,
-          maxHeight: zoom && zoom > 1 ? 'none' : undefined,
-        }}
-        title={title}
-        tabIndex={-1}
-        sandbox="allow-same-origin"
-        srcDoc={drawingShell()}
-        onLoad={(event) => {
-          const doc = event.currentTarget.contentDocument;
-          const main = doc?.querySelector('main');
-          if (!doc || !main) return;
-          const style = doc.createElement('style');
-          style.textContent = css;
-          doc.head.append(style);
-          setHost(main);
-        }}
-      />
-    </>
-  );
-}
-
-function DrawingViewer({ source, title, streaming }: Readonly<{ source: string; title: string; streaming: boolean }>) {
-  const t = useLanguage();
-  const viewport = useRef<HTMLDivElement>(null);
-  const [zoom, setZoom] = useState(1);
-  const center = useRef([0.5, 0.5]);
-
-  // Anchor the part the reader is studying, including after a manual pan.
-  const resize = (next: number) => {
-    const el = viewport.current;
-    if (!el) return;
-    center.current = [
-      (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth,
-      (el.scrollTop + el.clientHeight / 2) / el.scrollHeight,
-    ];
-    setZoom(next);
-  };
-  useLayoutEffect(() => {
-    const el = viewport.current;
-    if (!el) return;
-    el.scrollLeft = el.scrollWidth * center.current[0] - el.clientWidth / 2;
-    el.scrollTop = el.scrollHeight * center.current[1] - el.clientHeight / 2;
-  }, [zoom]);
-
-  return (
-    <>
-      <div
-        ref={viewport}
-        className={styles.drawingViewport}
-        data-zoomed={zoom > 1 || undefined}
-        role={zoom > 1 ? 'group' : undefined}
-        aria-label={zoom > 1 ? t({ en: 'Zoomed figure', zh: '已缩放图形' }) : undefined}
-        tabIndex={zoom > 1 ? 0 : undefined}
-      >
-        <Drawing source={source} title={title} streaming={streaming} zoom={zoom} />
-      </div>
-      {!streaming && <div className={styles.drawingControls}>
-        <IconButton
-          aria-label={t({ en: 'Zoom out', zh: '缩小' })}
-          disabled={zoom <= 1}
-          onClick={() => resize(zoom - 0.5)}
-        >
-          <ZoomOutIcon />
-        </IconButton>
-        <Button
-          variant="subtle"
-          title={t({ en: 'Fit to width', zh: '适应宽度' })}
-          aria-label={t({ en: 'Fit to width', zh: '适应宽度' })}
-          onClick={() => resize(1)}
-        >
-          {zoom * 100}%
-        </Button>
-        <IconButton
-          aria-label={t({ en: 'Zoom in', zh: '放大' })}
-          disabled={zoom >= 4}
-          onClick={() => resize(zoom + 0.5)}
-        >
-          <ZoomInIcon />
-        </IconButton>
-      </div>}
-    </>
+    <iframe
+      className={styles.drawing}
+      style={{ aspectRatio: ratio }}
+      title={title}
+      tabIndex={-1}
+      sandbox="allow-same-origin"
+      srcDoc={drawingShell()}
+      onLoad={(event) => {
+        const doc = event.currentTarget.contentDocument;
+        const main = doc?.querySelector('main');
+        if (!doc || !main) return;
+        const style = doc.createElement('style');
+        style.textContent = css;
+        doc.head.append(style);
+        setHost(main);
+      }}
+    />
   );
 }
 
@@ -251,7 +192,7 @@ export default memo(function LiveFigure({
   return (
     <div className={styles.liveFigure}>
       <FigureCard title={showTitle ? name : undefined} label={name} caption={captionNode}>
-        <DrawingViewer source={source} title={description || name} streaming={streaming} />
+        <Drawing source={source} title={description || name} streaming={streaming} />
       </FigureCard>
     </div>
   );

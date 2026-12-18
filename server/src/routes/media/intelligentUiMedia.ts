@@ -10,7 +10,10 @@ export function createIntelligentUiMediaRouter(
   services = media,
 ) {
   const router = Router();
-  router.use(authenticate);
+  router.use((req, res, next) => {
+    if (req.path === '/image') return next();
+    return authenticate(req, res, next);
+  });
   router.use(
     rateLimit({
       windowMs: 60_000,
@@ -94,6 +97,10 @@ export function createIntelligentUiMediaRouter(
         })
         .send(bytes);
     });
+  /* Saved/public shared conversations need the already allowlisted provider
+   * thumbnails without a session. Keep search and map data authenticated,
+   * while this binary route remains host-allowlisted, size-bounded and
+   * IP-rate-limited above. */
   router.get(
     '/image',
     binary((req) => services.getUiImage(req.query.url)),

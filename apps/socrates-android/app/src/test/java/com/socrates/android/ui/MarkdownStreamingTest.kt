@@ -99,5 +99,69 @@ class MarkdownStreamingTest {
         assertEquals("", result.markdown)
         assertEquals(source, result.pendingMath)
     }
+    @Test fun inlineEquationMayContinueThroughIndentedLines() {
+        assertEquals(s("§§x^2 + y§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2 +\n\n    y\n§§ explained")))
+    }
+
+    @Test fun leadingIndentedCodeDoesNotHideFollowingInlineMath() {
+        assertEquals(s("    §x§\n\nafter §§y§§"), MarkdownSource.normalizeInline(s("    §x§\n\nafter §y§")))
+    }
+
+    @Test fun proseMathDoesNotBorrowCloserInsideFencedCode() {
+        val source = s("§§\nx\n~~~\n§§ inside\n~~~\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun inlineNormalizationLeavesFencedCodeOpaque() {
+        val source = s("before\n~~~\n§x§\n~~~\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun inlineNormalizationLeavesIndentedCodeOpaque() {
+        val source = s("before\n\n    §x§\n\nafter")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun inlineNormalizationKeepsInlineDoubleDollarMathInLine() {
+        val result = MarkdownSource.normalizeInline(s("Compare §§x^2§§ and \\(x^3\\)"))
+        assertEquals(s("Compare §§x^2§§ and §§x^3§§"), result)
+    }
+
+    @Test fun inlineNormalizationFlattensMultilineExplicitMath() {
+        assertEquals(s("§§x^2§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2\n§§ explained")))
+    }
+
+    @Test fun inlineFlatteningPreservesTexCommentBoundary() {
+        assertEquals(s("§§x^2 + y§§ explained"), MarkdownSource.normalizeInline(s("§§\nx^2 % comment\n+ y\n§§ explained")))
+    }
+
+    @Test fun formulaAfterMarkdownLinkStillNormalizes() {
+        assertEquals(s("[x](https://example.test)§§x^2§§"), MarkdownSource.normalizeInline(s("[x](https://example.test)§x^2§")))
+    }
+
+    @Test fun odataLinkDollarParametersStayLiteral() {
+        val source = s("[x](https://example.test/Items?§filter=x&§select=y)")
+        assertEquals(source, MarkdownSource.normalize(source))
+    }
+
+    @Test fun angleAutolinkParenthesesDoNotExposeDollarParameters() {
+        val source = s("<https://example.test/Items?(x))?§filter=a&§select=b>")
+        assertEquals(source, MarkdownSource.normalizeInline(source))
+    }
+
+    @Test fun formulaAfterAngleAutolinkStillNormalizes() {
+        assertEquals(s("<https://example.test>§§x^2§§"), MarkdownSource.normalizeInline(s("<https://example.test>§x^2§")))
+    }
+
+    @Test fun bareOdataUrlDollarParametersStayLiteral() {
+        val source = s("see https://example.test/Items?§filter=x&§select=y")
+        assertEquals(source, MarkdownSource.normalize(source))
+    }
+
+    @Test fun linkLabelMathStillNormalizesOutsideDestination() {
+        val source = s("[§x§](https://example.test/Items?§filter=x&§select=y)")
+        assertEquals(s("[§§x§§](https://example.test/Items?§filter=x&§select=y)"), MarkdownSource.normalize(source))
+    }
+
     @Test fun normalMarkdownIsUnchanged() { assertEquals("# Title\n\n**bold** _italic_", preview("# Title\n\n**bold** _italic_").markdown) }
 }

@@ -85,20 +85,7 @@ internal object MarkdownImagesPlugin {
 
         override fun decode(contentType: String?, inputStream: InputStream): BitmapDrawable {
             val bytes = readBounded(inputStream, MAX_BYTES)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported or invalid raster image" }
-            var sample = 1
-            while (bounds.outWidth / sample > MAX_EDGE || bounds.outHeight / sample > MAX_EDGE ||
-                bounds.outWidth.toLong() * bounds.outHeight / (sample.toLong() * sample) > MAX_PIXELS) {
-                sample *= 2
-            }
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmap: Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                ?: throw IOException("Could not decode image")
-            require(bitmap.width <= MAX_EDGE && bitmap.height <= MAX_EDGE &&
-                bitmap.width.toLong() * bitmap.height <= MAX_PIXELS) { "Decoded image exceeds dimensions limit" }
-            return BitmapDrawable(resources, bitmap)
+            return BitmapDrawable(resources, decodeBoundedBitmap(bytes))
         }
     }
 
@@ -113,20 +100,63 @@ internal object MarkdownImagesPlugin {
                 val host = hostname.trim('[', ']').lowercase(Locale.ROOT)
                 require(host != "localhost" && !host.endsWith(".localhost") && !host.endsWith(".local"))
                 return Dns.SYSTEM.lookup(host).also { addresses ->
-                    require(addresses.isNotEmpty() && addresses.all { address ->
-                        val bytes = address.address
-                        !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
-                            !address.isSiteLocalAddress && !address.isMulticastAddress &&
-                            !(bytes.size == 16 && (bytes[0].toInt() and 0xfe) == 0xfc) &&
-                            !(bytes.size == 4 && (bytes[0].toInt() and 0xff) == 100 && (bytes[1].toInt() and 0xc0) == 64)
-                    }) { "Private image hosts are not allowed" }
+                    require(addresses.isNotEmpty() && addresses.all(::publicImageAddress)) { "Private image hosts are not allowed" }
                 }
             }
         }).build()
 
+    /** Decode a raster image with byte, edge and total-pixel ceilings. */
+    fun decodeBoundedBitmap(bytes: ByteArray): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported or invalid raster image" }
+        var sample = 1
+        while (bounds.outWidth / sample > MAX_EDGE || bounds.outHeight / sample > MAX_EDGE ||
+            bounds.outWidth.toLong() * bounds.outHeight / (sample.toLong() * sample) > MAX_PIXELS) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap: Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            ?: throw IOException("Could not decode image")
+        require(bitmap.width <= MAX_EDGE && bitmap.height <= MAX_EDGE &&
+            bitmap.width.toLong() * bitmap.height <= MAX_PIXELS) { "Decoded image exceeds dimensions limit" }
+        return bitmap
+    }
+
+    /** Bounded credential-free HTTP(S) image read shared by intelligent surfaces. */
+    fun readPublicImage(raw: String): ByteArray = readHttpImage(raw)
+
+
+    private fun publicImageAddress(address: InetAddress): Boolean {
+        val bytes = address.address
+        return !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+            !address.isSiteLocalAddress && !address.isMulticastAddress &&
+            !(bytes.size == 16 && (bytes[0].toInt() and 0xfe) == 0xfc) &&
+            !(bytes.size == 4 && (bytes[0].toInt() and 0xff) == 100 && (bytes[1].toInt() and 0xc0) == 64)
+    }
+
+    private fun rejectPrivateNumericHost(host: String) {
+        val normalized = host.trim('[', ']').lowercase(Locale.ROOT)
+        val literalCandidate = normalized.contains(':') || normalized.matches(Regex("(?:\\d{1,3}\\.){3}\\d{1,3}"))
+        if (!literalCandidate) return
+        val address = runCatching { InetAddress.getByName(normalized) }.getOrNull() ?: return
+        require(publicImageAddress(address)) { "Private image hosts are not allowed" }
+    }
+
     private fun readHttps(raw: String): ByteArray {
         val request = Request.Builder().url(raw).header("Accept", "image/*").build()
         require(request.url.isHttps && request.url.username.isEmpty() && request.url.password.isEmpty())
+        return readPublicImageResponse(request)
+    }
+
+    private fun readHttpImage(raw: String): ByteArray {
+        val request = Request.Builder().url(raw).header("Accept", "image/*").build()
+        require((request.url.isHttps || request.url.scheme == "http") && request.url.username.isEmpty() && request.url.password.isEmpty())
+        return readPublicImageResponse(request)
+    }
+
+    private fun readPublicImageResponse(request: Request): ByteArray {
+        rejectPrivateNumericHost(request.url.host)
         return publicClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Image request failed (HTTP ${response.code})")
             val body = response.body ?: throw IOException("Empty image")

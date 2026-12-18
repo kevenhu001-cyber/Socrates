@@ -26,7 +26,7 @@ import org.commonmark.parser.block.ParserState
  * GFM tables use the same block extension as production. Inline parsing is unnecessary.
  */
 internal object MarkdownCodeRegions {
-    data class Region(val start: Int, val end: Int)
+    data class Region(val start: Int, val end: Int, val fenced: Boolean = false)
     data class Line(val start: Int, val end: Int, val content: Int, val block: Node, val owner: Node?, val prefix: String)
     data class Analysis(val code: List<Region>, val rootFenceStarts: Set<Int>, val lines: List<Line> = emptyList(),
         val openings: Map<Node, Line> = emptyMap(), val explicitParagraphs: Set<Node> = emptySet())
@@ -63,10 +63,11 @@ internal object MarkdownCodeRegions {
             val closing = priorFence != null && block === priorFence.parent &&
                 MarkdownFences.closes(currentState.line.subSequence(currentState.index, currentState.line.length).toString(),
                     MarkdownFences.Opening(priorFence.fenceChar, priorFence.fenceLength, priorFence.fenceIndent, ""))
-            if (fenced != null || block is IndentedCodeBlock || closing) {
+            val fencedLine = fenced != null || closing
+            if (fencedLine || block is IndentedCodeBlock) {
                 val last = regions.lastOrNull()
-                if (last?.end == lineStart) regions[regions.lastIndex] = Region(last.start, lineEnd)
-                else regions += Region(lineStart, lineEnd)
+                if (last?.end == lineStart && last.fenced == fencedLine) regions[regions.lastIndex] = Region(last.start, lineEnd, fencedLine)
+                else regions += Region(lineStart, lineEnd, fencedLine)
             }
             if (fenced != null && fenced !== previous && fenced.parent is Document) rootFences += lineStart
             previous = block
