@@ -134,10 +134,6 @@
   width: 23px;
   height: 23px;
 }
-.threadHeading {
-  min-width: 0;
-  text-align: start;
-}
 
 .threadTitle {
   overflow: hidden;
@@ -148,11 +144,6 @@
   font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
   letter-spacing: 0;
-}
-
-.threadHeading a {
-  display: inline-block;
-  color: var(--sc-dimmed);
 }
 
 .viewport {
@@ -3446,10 +3437,6 @@
   font-weight: var(--sc-weight-medium);
 }
 
-.queueActions {
-  flex-shrink: 0;
-}
-
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
    state live in @socrates/core; these rules only give the shared shapes the
    transcript's own spacing and colours. A surface draws directly on the
@@ -5225,9 +5212,6 @@
 }
 .simulation :global(.demo-axis-label) {
   font-size: var(--sc-fs-sm);
-}
-.expandedChart .surfaceChartStage {
-  height: 68dvh;
 }
 .markdown .tableScroll {
   font-variant-numeric: tabular-nums;

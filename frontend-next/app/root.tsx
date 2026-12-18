@@ -13,7 +13,6 @@ import '@mantine/core/styles/AppShell.css';
 import '@mantine/core/styles/Avatar.css';
 import '@mantine/core/styles/Badge.css';
 import '@mantine/core/styles/Button.css';
-import '@mantine/core/styles/Card.css';
 import '@mantine/core/styles/Center.css';
 import '@mantine/core/styles/Checkbox.css';
 import '@mantine/core/styles/CloseButton.css';
@@ -22,7 +21,6 @@ import '@mantine/core/styles/Combobox.css';
 import '@mantine/core/styles/Divider.css';
 import '@mantine/core/styles/Drawer.css';
 import '@mantine/core/styles/Group.css';
-import '@mantine/core/styles/Image.css';
 import '@mantine/core/styles/InlineInput.css';
 import '@mantine/core/styles/Input.css';
 import '@mantine/core/styles/Loader.css';
@@ -101,6 +99,10 @@ const sdkThemeBootstrap = `(() => {
    auth waterfall. Each response is consumed at most once by the matching
    queryFn through `lib/bootstrap.ts`. The promises never reject — a failed
    network read resolves undefined and the queryFn refetches normally. */
+// Display preferences are applied before first paint to avoid reflow.
+// The font/width tables and the neutral canvas palette below mirror
+// FONT_SIZE, COLUMN_WIDTH and customCanvasVars in lib/display.ts.
+// If local storage is blocked, leave the server/browser defaults in place.
 const dataBootstrap = `(() => {
   if (location.pathname.startsWith('/a/')) return;
   let headers = {};
@@ -108,7 +110,7 @@ const dataBootstrap = `(() => {
     const prefs = JSON.parse(localStorage.getItem('socrates-web-preferences') || '{}');
     const lang = prefs && prefs.state && prefs.state.language;
     if (lang === 'zh' || lang === 'en') headers = { 'X-Socrates-Locale': lang };
-  } catch (error) { /* storage blocked — the server default applies */ }
+  } catch (error) {}
   const get = (path, signal) => fetch(path, { credentials: 'include', headers, signal }).catch(() => undefined);
   const account = new AbortController();
   window.__socratesBootstrap = {
@@ -124,11 +126,6 @@ const dataBootstrap = `(() => {
       response: get('/api/v2/sessions/' + chatMatch[1] + '?tail=40'),
     };
   }
-  /* Font scale and content width size the whole interface; applying them
-     before the first paint keeps a returning visitor from watching the
-     root font-size (and therefore every rem) reflow a beat after mount.
-     The tables mirror FONT_SIZE/COLUMN_WIDTH in lib/display.ts — keep the
-     two in sync; the React effect re-applies the authoritative values. */
   try {
     const display = JSON.parse(localStorage.getItem('socrates-web-display') || '{}');
     const prefs = display && display.state;
@@ -137,9 +134,6 @@ const dataBootstrap = `(() => {
       const widths = { narrow: '40rem', normal: '48rem', wide: '60rem' };
       if (fontSizes[prefs.fontScale]) document.documentElement.style.fontSize = fontSizes[prefs.fontScale];
       if (widths[prefs.contentWidth]) document.documentElement.style.setProperty('--sc-content-width', widths[prefs.contentWidth]);
-      /* Custom canvas color + grid, mirroring customCanvasVars/applyDisplayPrefs
-         in lib/display.ts — keep the derivation in sync. Only lightness
-         survives; surfaces become neutral grayscale steps. */
       if (prefs.showGrid === true) document.documentElement.dataset.showGrid = 'true';
       var dark = document.documentElement.getAttribute('data-mantine-color-scheme') === 'dark';
       var bgHex = dark ? prefs.backgroundDark : prefs.backgroundLight;
@@ -170,7 +164,7 @@ const dataBootstrap = `(() => {
         for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
       }
     }
-  } catch (error) { /* storage blocked — the defaults apply */ }
+  } catch (error) {}
 })();`;
 
 // The static shell and its loading label are prerendered in English. Match
