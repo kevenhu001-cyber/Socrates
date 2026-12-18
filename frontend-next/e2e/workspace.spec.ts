@@ -1801,8 +1801,18 @@ test('short tool bursts keep search details and focus stable across later steps'
   await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
   await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
   await expect(summary).toBeFocused();
+  await search.focus();
+  await search.press('Enter');
+  await expect(link).toBeVisible();
+  await link.focus();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-recovered')));
   await expect(assistant.getByText('The alternative supports this finding.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await expect(link).toBeVisible();
+  await link.press('Escape');
+  await expect(search).toBeFocused();
+  await summary.focus();
   await expect(summary).toBeFocused();
   await expect(assistant.locator('p').first()).toHaveText('我会先查阅资料，核实不同来源的说法。');
   await page.emulateMedia({ reducedMotion: 'reduce' });

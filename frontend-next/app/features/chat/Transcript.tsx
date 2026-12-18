@@ -204,12 +204,16 @@ const InlineActivityContext = createContext<{
   runs: ReturnType<typeof activityRuns>;
   promotedSourceKeys?: ReadonlySet<string>;
   waitingFor?: string;
+  inspections?: ReadonlyMap<string, boolean>;
 }>({ runs: new Map() });
 
 /* Quiet work (reasoning plus web evidence lookup) is one living process while
    it runs and one compact audit trail once the answer arrives. Artifact tools
    never enter this index: their output must remain at its own prose boundary. */
 const QuietActivityContext = createContext<Map<string, QuietActivityCluster> | null>(null);
+const ActivityInspectionContext = createContext<
+  ((key: string, open: boolean | undefined, hasFocus?: boolean) => void) | null
+>(null);
 
 /* Connector results and model-written tool summaries often carry Markdown
    (headings, bullets, links or math) inside one plain string. Console output
@@ -247,6 +251,7 @@ function ActivityRow({
   status,
   detail,
   quiet = false,
+  inspectionKey,
 }: Readonly<{
   id?: string;
   state?: ActivityState;
@@ -256,9 +261,17 @@ function ActivityRow({
   status?: string;
   detail?: ReactNode;
   quiet?: boolean;
+  inspectionKey?: string;
 }>) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const inspection = useContext(ActivityInspectionContext);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (!inspectionKey) return;
+    const row = trigger.current?.closest('[data-activity-id]');
+    inspection?.(inspectionKey, next, row?.contains(document.activeElement) ?? false);
+  };
   const line = (
     <>
       <TraceIcon>{icon}</TraceIcon>
@@ -289,11 +302,15 @@ function ActivityRow({
       {detail ? (
         <TraceCollapsible
           open={open}
-          onOpenChange={setOpen}
+          onOpenChange={changeOpen}
+          onBlur={(event) => {
+            if (inspectionKey && !event.currentTarget.contains(event.relatedTarget))
+              inspection?.(inspectionKey, undefined);
+          }}
           onKeyDown={(event) => {
             if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
             event.stopPropagation();
-            setOpen(false);
+            changeOpen(false);
             trigger.current?.focus({ preventScroll: true });
             trigger.current?.scrollIntoView({ block: 'nearest' });
           }}
@@ -347,6 +364,7 @@ function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
   return (
     <ActivityRow
       id={id}
+      inspectionKey={typeof id === 'string' ? quietThoughtKey(id) : undefined}
       state={state}
       title={label}
       icon={
@@ -909,7 +927,8 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const t = useLanguage();
   const steps = useContext(ToolTraceContext);
   const { id, status } = useAuiState((state) => state.message);
-  const { runs, promotedSourceKeys, waitingFor } = useContext(InlineActivityContext);
+  const { runs, promotedSourceKeys, waitingFor, inspections } = useContext(InlineActivityContext);
+  const alreadyReading = inspections?.get(quietToolKey(toolCallId));
   const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
 
   const run = webRun(runs, toolCallId, 'search');
@@ -941,7 +960,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const pages = uniquePages(
     searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
   );
-  const visiblePages = unpromotedPages(pages, promotedSourceKeys);
+  const visiblePages = unpromotedPages(pages, alreadyReading ? undefined : promotedSourceKeys);
   const pending = waiting || searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
@@ -955,6 +974,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   return (
     <ActivityRow
       id={toolActivityId(toolCallId)}
+      inspectionKey={quietToolKey(toolCallId)}
       state={state}
       title={title}
       status={
@@ -974,7 +994,7 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
               .filter(
                 (search) =>
                   search.state === 'running' ||
-                  ((promotedSourceKeys || !pages.length) && search.state === 'done'),
+                  (((!alreadyReading && promotedSourceKeys) || !pages.length) && search.state === 'done'),
               )
               .map((search) => (
                 <TraceLine key={search.id}>
@@ -993,7 +1013,8 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const { id, status } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
   const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
-  const { runs, promotedSourceKeys, waitingFor } = useContext(InlineActivityContext);
+  const { runs, promotedSourceKeys, waitingFor, inspections } = useContext(InlineActivityContext);
+  const alreadyReading = inspections?.get(quietToolKey(toolCallId));
   const cluster = useContext(QuietActivityContext)?.get(quietToolKey(toolCallId));
   const run = webRun(runs, toolCallId, 'read');
   if (!run.length) return null;
@@ -1035,7 +1056,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const waiting = !visibleStates.length && run.at(-1)?.toolCallId === waitingFor;
   if (!visibleStates.length && !waiting) return null;
   const sources = [...pages.values()];
-  const visibleSources = unpromotedPages(sources, promotedSourceKeys);
+  const visibleSources = unpromotedPages(sources, alreadyReading ? undefined : promotedSourceKeys);
   const pending = waiting || visibleStates.includes('running');
   const stopped = !pending && visibleStates.every((state) => state === 'stopped');
   const count = sources.length;
@@ -1054,6 +1075,7 @@ function ReadActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   return (
     <ActivityRow
       id={toolActivityId(toolCallId)}
+      inspectionKey={quietToolKey(toolCallId)}
       state={pending ? 'running' : stopped ? 'stopped' : 'done'}
       title={title}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={GlobeIcon} />}
@@ -2391,6 +2413,35 @@ function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[
   const partsRoot = useRef<HTMLDivElement>(null);
   const runs = useMemo(() => activityRuns(content), [content]);
   const quiet = useMemo(() => quietActivityClusters(content, runs), [content, runs]);
+  // Hold the live row tree while the user reads it. A keyboard close leaves
+  // the trigger in place until focus moves out of this part of the transcript.
+  const [inspections, setInspections] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const inspect = useCallback((key: string, open: boolean | undefined, hasFocus?: boolean) => {
+    setInspections((current) => {
+      // Focus leaving a closed row releases its hold; open rows stay in place.
+      if (open === undefined && current.get(key) !== false) return current;
+      // Completed work details must not create a new live inspection.
+      if (!running && !current.has(key)) return current;
+      const value = open || hasFocus ? open : undefined;
+      if (current.get(key) === value) return current;
+      const next = new Map(current);
+      if (value === undefined) next.delete(key);
+      else next.set(key, value);
+      return next;
+    });
+  }, [running]);
+  const quietByKey = useMemo(() => {
+    if (running) return null;
+    if (!inspections.size) return quiet.byKey;
+    const next = new Map(quiet.byKey);
+    for (const key of inspections.keys()) {
+      const cluster = quiet.byKey.get(key);
+      if (cluster) {
+        for (const member of cluster.keys) next.delete(member);
+      }
+    }
+    return next;
+  }, [inspections, quiet, running]);
   const tail = content.at(-1);
   const waitingFor = running && tail?.type === 'tool-call' ? tail.toolCallId : undefined;
   const hasAnswer = !running && content.some((part) => part.type === 'text' && part.text.trim());
@@ -2400,13 +2451,15 @@ function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[
     ? new Set(orderedPages.map((source) => sourcePageKey(source.url)))
     : undefined;
   return (
-    <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor }}>
-      <QuietActivityContext.Provider value={running ? null : quiet.byKey}>
-        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-        <div ref={partsRoot} className={activityStyles.parts}>
-          <MessagePrimitive.Parts components={parts} />
-        </div>
-      </QuietActivityContext.Provider>
+    <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor, inspections }}>
+      <ActivityInspectionContext.Provider value={inspect}>
+        <QuietActivityContext.Provider value={quietByKey}>
+          {outlineCandidate && <AnswerOutline parts={partsRoot} />}
+          <div ref={partsRoot} className={activityStyles.parts}>
+            <MessagePrimitive.Parts components={parts} />
+          </div>
+        </QuietActivityContext.Provider>
+      </ActivityInspectionContext.Provider>
     </InlineActivityContext.Provider>
   );
 }
