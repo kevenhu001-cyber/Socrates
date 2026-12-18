@@ -15,7 +15,13 @@ import { whenFontsReady } from './fonts.ts';
 import { ensureEcharts } from '../vendor/lazy.ts';
 import { parseFunctionExpression, sampleFunction } from '@socrates/core/visualizationMath';
 import { categoryAxisLayout, formatCategoryLabel, truncateLabel } from './visualizationLabels.ts';
-import { optionForChart, VIZ_FONT_FAMILY, type VizColors } from './visualizationOptions.ts';
+import {
+  normalizeFunction,
+  optionForChart,
+  VIZ_FONT_FAMILY,
+  type VizColors,
+} from './visualizationOptions.ts';
+import { installFunctionReadout } from './visualizationFunctionReadout.ts';
 import { dispatchExtensionRepair, renderExtension } from './visualizationExtensions.ts';
 import { asVisualizationSpec, VizSpec } from './visualizationSpec.ts';
 import {
@@ -171,6 +177,8 @@ function palette(): VizColors {
     comparison: isDark ? '#a78bfa' : '#7c3aed',
     highlight: isDark ? '#fbbf24' : '#f59e0b',
     baseline: isDark ? '#94a3b8' : '#64748b',
+    success: isDark ? '#34d399' : '#047857',
+    danger: isDark ? '#f87171' : '#dc2626',
   };
 }
 
@@ -531,7 +539,8 @@ async function mountChartRenderer(
      data large enough that SVG nodes would cost more than they give. */
   const useCanvas = chartPrefersCanvas(spec.template, spec.payload as Record<string, unknown>);
   clearStageProgress(stage);
-  const chartOptions = optionForChart(spec, palette());
+  const functionPlot = spec.template === 'function' ? normalizeFunction(spec) : undefined;
+  const chartOptions = optionForChart(spec, palette(), functionPlot);
   if (!chartOptions || chartOptionIsEmpty(spec, chartOptions as Record<string, unknown>)) {
     renderChartFallback(spec, host, options, card, stage);
     return false;
@@ -549,6 +558,15 @@ async function mountChartRenderer(
   renderState.liveEntry = { chart: chart, spec: spec };
   _liveCharts.push(renderState.liveEntry);
   watchChartResize(card, stage, chart, renderState.liveEntry);
+  if (functionPlot) {
+    renderState.functionReadout = installFunctionReadout(chart, stage, functionPlot, palette, vizT);
+    const cleanupChart = card._visualizationCleanup;
+    card._visualizationCleanup = function () {
+      renderState.functionReadout?.dispose();
+      renderState.functionReadout = null;
+      cleanupChart?.();
+    };
+  }
   return false;
 }
 
@@ -799,6 +817,7 @@ function chartRuntimeForCard(
     renderState.chart as ChartInstance,
     spec,
     renderState.liveEntry,
+    renderState.functionReadout,
   );
   card._visualizationUpdate = runtime.update;
   return runtime;
@@ -833,6 +852,7 @@ function createChartRuntime(
   chart: ChartInstance,
   initialSpec: VizSpec,
   liveEntry: LiveChart | null,
+  functionReadout: import('./visualizationFunctionReadout.ts').FunctionReadoutController | null,
 ) {
   let currentSpec = initialSpec;
   function update(rawNext: VizSpec) {
@@ -845,9 +865,11 @@ function createChartRuntime(
     )
       return false;
     try {
-      const nextOptions = optionForChart(next, palette());
+      const nextFunction = next.template === 'function' ? normalizeFunction(next) : undefined;
+      const nextOptions = optionForChart(next, palette(), nextFunction);
       if (!nextOptions || chartOptionIsEmpty(next, nextOptions)) return false;
       chart.setOption(nextOptions, { replaceMerge: ['series'] });
+      if (nextFunction) functionReadout?.update(nextFunction);
     } catch (error) {
       // A control can temporarily produce missing/invalid data. Let the
       // caller remount the standard failure card instead of crashing React.

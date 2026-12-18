@@ -341,6 +341,46 @@ class RendererFigureTest {
         compose.runOnIdle { assertTrue(repairPrompt.isEmpty()) }
     }
 
+
+    @Test fun functionChartExposesExactReadoutAndAnalysisMarks() {
+        val fn = JSONObject()
+            .put("expression", "x*x-2")
+            .put("domain", org.json.JSONArray().put(0).put(2))
+            .put("label", "f")
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "function")
+            .put("title", "函数分析")
+            .put("payload", JSONObject()
+                .put("functions", org.json.JSONArray().put(fn))
+                .put("analysis", JSONObject().put("zeros", true).put("extrema", true)))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "function") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, "Boolean(document.querySelector('.function-readout input'))")?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var input=document.querySelector('.function-readout input');
+              input.value='1.5';
+              input.dispatchEvent(new Event('input',{bubbles:true}));
+            })();
+            'entered'
+        """.trimIndent())
+        compose.waitUntil(5_000) {
+            evaluateJavascript(webView, "document.body.innerText.includes('0.25')")?.contains("true") == true
+        }
+        compose.waitUntil(5_000) {
+            evaluateJavascript(webView, "Boolean(document.querySelector('.chart-probe-dot'))")?.contains("true") == true
+        }
+        val text = evaluateJavascript(webView, "document.body.innerText").orEmpty()
+        assertTrue("expected exact readout in $text", text.contains("0.25"))
+        val dom = evaluateJavascript(webView, "document.documentElement.outerHTML").orEmpty()
+        assertTrue("expected zero analysis mark in $dom", dom.contains("x≈1.414") || dom.contains("x\\u22481.414"))
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
