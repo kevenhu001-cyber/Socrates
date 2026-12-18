@@ -1,86 +1,29 @@
-/* Activity follows the same reading edge as the adjacent Markdown block.
- * The shared Trace owns hit targets, the disclosure, and theme colors. */
-.entry {
-  min-inline-size: 0;
-  margin-block: var(--sc-sp-0-5);
-}
-.entry [data-slot='trace-collapsible-trigger'] {
-  inline-size: max-content;
-  max-inline-size: calc(100% + var(--sc-sp-1));
-  min-block-size: var(--sc-control-small);
-  border-radius: var(--sc-radius-panel);
-  padding-inline: var(--sc-sp-1) var(--sc-sp-1-5);
-  margin-inline-start: calc(-1 * var(--sc-sp-1));
-  gap: var(--sc-sp-1);
-}
-/* The trigger already owns the hit target, so a line inside it adds no height. */
+/* One live region follows the answer, with room for a changing action and host. */
 .entry [data-slot='trace-line'] {
-  min-block-size: var(--sc-control-small, 32px);
-  padding-block: 0;
+  min-block-size: var(--sc-control-small);
+  gap: var(--sc-sp-1-5);
 }
-.entry [data-slot='trace-collapsible-trigger'] > [data-slot='trace-line'] {
-  min-block-size: 0;
+.entry [data-slot='trace-icon'] {
+  color: var(--sc-data-1);
+  inline-size: var(--sc-sp-4);
 }
-/* Only the trailing description carries the failure, not the target inside the title. */
-.entry[data-status='error']
-  :is(
-    [data-slot='trace-icon'],
-    :is([data-slot='trace-line'], [data-slot='trace-collapsible-trigger'])
-      > [data-slot='trace-description']
-  ) {
-  color: var(--sc-text-danger);
+.entry [data-slot='trace-icon'] > :is(svg, img) {
+  width: var(--sc-sp-4);
+  height: var(--sc-sp-4);
 }
-.entry [data-slot='trace-collapsible-trigger']:focus-visible {
-  background-color: var(--sc-hover);
-}
-.title {
-  display: block;
+.entry .title,
+.entry .target {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.target {
   font-weight: var(--sc-weight-regular);
 }
-.outcome {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.matches {
-  display: grid;
-  gap: var(--sc-sp-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--sc-fs-sm);
-  overflow-wrap: anywhere;
-}
-.matches li {
-  display: flex;
-  gap: var(--sc-sp-2);
-  align-items: center;
-}
-.matches svg {
-  flex: none;
-  color: var(--sc-dimmed);
-}
-.entry[data-status='running'] {
-  color: var(--sc-text);
-}
-.entry[data-status='running'] [data-slot='trace-icon'] {
-  color: var(--sc-data-1);
-}
-.entry > [data-slot='trace-line'] .title,
-.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] .title {
-  white-space: normal;
+.entry [data-slot='trace-line'] > .target {
+  flex: 0 1 auto;
+  max-inline-size: 50%;
 }
 
-.detailFlow {
-  display: grid;
-  gap: var(--sc-sp-2-5);
-  min-inline-size: 0;
-  padding-block: 0 var(--sc-sp-2);
-}
 .outline {
   display: flex;
   inline-size: fit-content;
@@ -115,51 +58,6 @@
 .parts {
   display: contents;
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  /* Only explicit detail expansion animates height. Stream updates never
-     interpolate the scrollport's content height between activity rows. */
-  .entry .details[data-state] {
-    animation-duration: var(--sc-motion-fast);
-  }
-}
-
-/* Keep the glyph and text on the reading edge as a disclosure opens. */
-.entry [data-slot='trace-line'] {
-  font-size: var(--sc-fs-ui);
-  gap: var(--sc-sp-2);
-}
-.entry [data-slot='trace-title'] {
-  font-weight: var(--sc-weight-regular);
-}
-.entry [data-slot='trace-icon'] {
-  justify-content: center;
-  inline-size: var(--sc-sp-5);
-}
-.entry .details {
-  max-inline-size: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.entry [data-slot='trace-collapsible-trigger'][aria-expanded='true'] {
-  background: transparent;
-}
-@media (max-width: 47.999em), (pointer: coarse) {
-  .entry [data-slot='trace-line'] {
-    min-block-size: var(--sc-control-touch);
-    font-size: var(--sc-fs-base);
-    color: var(--sc-phone-muted, var(--sc-dimmed));
-  }
-  .entry [data-slot='trace-collapsible-trigger'],
-  .outline {
-    min-block-size: var(--sc-control-touch);
-  }
-  .entry [data-slot='trace-icon'] > svg {
-    width: var(--sc-sp-4);
-    height: var(--sc-sp-4);
-  }
-}
-
 .number {
   min-inline-size: var(--sc-sp-4);
   font-size: var(--sc-fs-sm);
@@ -172,84 +70,6 @@
   align-items: center;
   gap: 0;
 }
-/* Consecutive actions form a vertical audit trail. The row container owns
-   the full reading line while the trigger itself remains compact. */
-.entry[data-activity-id] {
-  display: block;
-  min-inline-size: 0;
-  margin-block: 0;
-}
-/* Radix keeps details visible while they close. Keep the row full-width
-   until that animation ends, so its neighbors do not jump or recenter. */
-.entry[data-activity-id]:has(.details:not([hidden])) {
-  display: block;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  margin-inline-end: 0;
-}
-.entry[data-activity-id] [data-slot='trace-line'] {
-  gap: var(--sc-sp-1-5);
-}
-.entry[data-activity-id] [data-slot='trace-icon'] {
-  inline-size: var(--sc-sp-4);
-}
-.entry[data-activity-id] [data-slot='trace-icon'] > :is(svg, img) {
-  width: var(--sc-sp-4);
-  height: var(--sc-sp-4);
-}
-.entry[data-activity-id]
-  [data-slot='trace-collapsible-trigger']:not([aria-expanded='true'])
-  .title {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.entry[data-activity-id] .detailFlow {
-  padding-block: var(--sc-sp-1) var(--sc-sp-2);
-}
-
-/* A folded work unit owns one rail. Steps inside it return to the reading
-   edge as a vertical audit trail instead of remaining a loose inline strip. */
-.entry[data-quiet-cluster] > [data-slot='trace-collapsible'] > .details {
-  margin: var(--sc-sp-0-5) 0 0 var(--sc-sp-2);
-  padding-inline-start: var(--sc-sp-3);
-  border-inline-start: 1px solid var(--sc-line-soft);
-}
-.clusterSteps {
-  display: grid;
-  min-inline-size: 0;
-}
-.clusterSteps .entry[data-activity-id] {
-  display: block;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  margin-inline-end: 0;
-}
-.detailFlow > :is(.outcome, .matches, p) {
-  margin-block: 0;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
-  overflow-wrap: anywhere;
-}
-.entry
-  [data-slot='trace-collapsible-trigger']:is([aria-expanded='true'], :hover)
-  [data-slot='trace-line'] {
-  color: var(--sc-text);
-}
-.entry .target {
-  color: var(--sc-faint);
-}
-.entry[data-activity-id] [data-slot='trace-line'] {
-  font-size: var(--sc-fs-md);
-}
-.sources {
-  margin-block-start: var(--sc-sp-2);
-}
-.sources .entry [data-slot='trace-icon'] {
-  inline-size: auto;
-}
 .sites > span {
   inline-size: var(--sc-sp-5);
   block-size: var(--sc-sp-5);
@@ -258,171 +78,21 @@
 .sites > span + span {
   margin-inline-start: calc(-1 * var(--sc-sp-1));
 }
-.sources .entry [data-slot='trace-line'] {
-  font-size: var(--sc-fs-md);
-}
-.sources .entry [data-slot='trace-description'] {
-  margin: 0;
-  font-size: var(--sc-fs-sm);
-}
-@media (max-width: 47.999em) {
+
+@media (max-width: 47.999em), (pointer: coarse) {
   .outline {
+    min-block-size: var(--sc-control-touch);
     margin-block-end: var(--sc-sp-1);
   }
 }
-
-/* Console output continues below the input sheet. Keep the same code
-   reader, copy and expand actions without drawing another panel. */
-.console {
-  min-inline-size: 0;
-}
-.console [data-slot='code-block'] {
-  margin: 0;
-}
-.console :is([data-slot='code-block-header'], [data-slot='code-block-content']) {
-  background: transparent;
-  border: 0;
-  padding-inline: 0;
-}
-.console [data-slot='code-block-content'] {
-  color: var(--sc-dimmed);
-}
-
-/* Rows enter once, gently; state changes only shift ink so a running step
-   settling into its result never flashes or jumps. */
-.entry {
-  transition:
-    color var(--sc-motion-fast) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out);
-}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .entry[data-activity-id] {
-    animation: activity-row-in var(--sc-motion-standard) var(--sc-ease-out) both;
-  }
-  .entry [data-slot='trace-icon'] > :is(svg, img) {
-    transition:
-      color var(--sc-motion-fast) var(--sc-ease-out),
-      opacity var(--sc-motion-fast) var(--sc-ease-out);
+  .entry .title {
+    animation: activity-in var(--sc-motion-fast) var(--sc-ease-out) both;
   }
 }
-@keyframes activity-row-in {
+@keyframes activity-in {
   from {
     opacity: 0;
-    translate: 0 3px;
-  }
-}
-
-/* No disclosure chevron on body activity rows; the whole line is the target. */
-.entry [data-slot='trace-collapsible-trigger'] > svg {
-  display: none;
-}
-.entry [data-slot='trace-collapsible-trigger'] {
-  padding-inline-end: var(--sc-sp-1-5);
-}
-/* Summarized thought steps are quiet, iconless lines aligned to prose. */
-.entry[data-thought] [data-slot='trace-line'] {
-  align-items: flex-start;
-  min-block-size: var(--sc-control-small);
-  padding-block: 2px;
-}
-.entry[data-thought] .title {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: var(--sc-leading-normal);
-}
-.entry[data-thought] .label {
-  display: inline;
-  overflow-wrap: anywhere;
-}
-/* Source domain chips shown beneath a live web search row. */
-.sourceChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-inline-size: 0;
-  margin-block: 2px var(--sc-sp-2);
-}
-.sourceChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-  min-block-size: 32px;
-  padding: 0 12px 0 8px;
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-card, var(--sc-soft));
-  color: var(--sc-text);
-  font-size: var(--sc-fs-md);
-  line-height: 1.2;
-  text-decoration: none;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.sourceChip > span:first-child {
-  inline-size: 18px;
-  block-size: 18px;
-  border: 0;
-  background: transparent;
-}
-.sourceChip > span:first-child img {
-  inline-size: 14px;
-  block-size: 14px;
-}
-.sourceChip > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sourceChip:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-phone-card, var(--sc-soft)) 82%, var(--sc-text));
-}
-.sourceChip:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-@media (pointer: coarse) {
-  .sourceChip {
-    min-block-size: var(--sc-control-small);
-  }
-}
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .sourceChip {
-    transition: none;
-  }
-}
-
-/* Tool details stay inside the reading column and scroll horizontally. */
-.detailFlow {
-  grid-template-columns: minmax(0, 1fr);
-  max-inline-size: 100%;
-  overflow: hidden;
-}
-.detailFlow [data-slot='code-block'] {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-  margin-block: var(--sc-sp-2);
-  overflow: hidden;
-  border-radius: var(--sc-radius-menu);
-  background: var(--sc-phone-card, var(--sc-panel));
-}
-.detailFlow [data-slot='code-block-header'] {
-  background: transparent;
-  border-color: transparent;
-  padding-inline: var(--sc-sp-4);
-}
-.detailFlow [data-slot='code-block-content'] {
-  max-inline-size: 100%;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding-inline: var(--sc-sp-4);
-}
-
-@media (prefers-reduced-motion: reduce), (forced-colors: active) {
-  .entry,
-  .entry [data-slot='trace-icon'] > :is(svg, img) {
-    transition: none;
+    translate: 0 var(--sc-sp-0-5);
   }
 }

@@ -205,9 +205,112 @@ function collectSvgTexts(roots: Node[], texts: Set<SVGTextElement>) {
   }
 }
 
+// Bare textbook labels are common in generated SVGs. Keep the inference local
+// to drawings so numbers, prices, chart categories and filenames stay literal.
+export function drawingLabelHtml(source: string) {
+  if (/[\x60$]|\\[([]|\*\*|__/.test(source)) return labelMathHtml(source);
+  const value = source.trim();
+  const formula =
+    /^(?:d[xyzStArθφ](?:\s*d[xyzStArθφ])*|[α-ωΑ-Ω]|[A-Za-z][₀-₉⁰¹²³⁴⁵⁶⁷⁸⁹]+)$/u.test(value) ||
+    (/[=≈∝∫∂∇√]|[_^].*[_^]/u.test(value) &&
+      /[a-zA-Zα-ωΑ-Ω]/u.test(value) &&
+      !/[^\dA-Za-zα-ωΑ-Ω\s=±+−*/.,:(){}^_\\∫∂∇√≈∝·×π²³₀-₉-]|[A-Za-z]{4,}/u.test(value));
+  if (!formula) {
+    const mixed = value.replace(
+      /([A-Za-z])([₀-₉]+)/gu,
+      (_, base, digits: string) => base + '_{' + digits.normalize('NFKC') + '}',
+    );
+    return labelMathHtml(mixed);
+  }
+  const tex = value
+    .replace(/[₀-₉]+/gu, (s) => '_{' + s.normalize('NFKC') + '}')
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/gu, (s) => '^{' + s.normalize('NFKC') + '}')
+    .replace(/√\(([^()]+)\)/gu, '\\sqrt{$1}')
+    .replace(/(?<![a-zA-Z\\])(sin|cos|tan|log|ln)\b/g, '\\$1 ')
+    .replace(/\s*·\s*/gu, '\\cdot ')
+    .replace(/(d[xyzStArθφ])\s*(?=d[xyzStArθφ])/gu, '$1\\,');
+  return labelMathHtml('$' + tex + '$');
+}
+
+function luminance(color: string) {
+  const rgb = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color);
+  if (!rgb) return undefined;
+  const linear = (channel: string) => {
+    const v = Number(channel) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(rgb[1]!) + 0.7152 * linear(rgb[2]!) + 0.0722 * linear(rgb[3]!);
+}
+
+// Measure after the SVG has been fitted. A 16-unit label on a 540-unit
+// drawing can be smaller than 10 CSS pixels on a phone.
+function fitDrawingLabels(svg: SVGSVGElement, dark: boolean) {
+  const win = svg.ownerDocument.defaultView!;
+  const frame = win.frameElement;
+  if (!frame) return;
+  const canvas = win.getComputedStyle(svg);
+  const panel = frame.closest('[data-figure-kind]') ?? frame.parentElement;
+  const canvasLight =
+    luminance(canvas.backgroundColor) ??
+    (panel && luminance(getComputedStyle(panel).backgroundColor)) ??
+    (dark ? 0.015 : 1);
+  const bounds = svg.getBoundingClientRect();
+  const labels = Array.from(svg.querySelectorAll('text'), (text) => {
+    const style = win.getComputedStyle(text);
+    const matrix = text.getScreenCTM();
+    const scale = matrix ? Math.hypot(matrix.c, matrix.d) : 0;
+    const size = parseFloat(style.fontSize);
+    const box = text.getBoundingClientRect();
+    const anchor = style.textAnchor;
+    const room =
+      anchor === 'end'
+        ? box.right - bounds.left
+        : anchor === 'middle'
+          ? Math.min(box.right - bounds.left, bounds.right - box.left) * 2 - box.width
+          : bounds.right - box.left;
+    // Respect a solid label backing, such as white circuit boxes on dark
+    // canvas. Skip translucent paths and grids whose colour is blended.
+    const backing = svg.ownerDocument
+      .elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      .find(
+        (el) =>
+          el.localName === 'rect' &&
+          !!(text.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING),
+      );
+    const backingStyle = backing && win.getComputedStyle(backing);
+    const background =
+      (backingStyle?.fillOpacity === '1' && backingStyle.opacity === '1'
+        ? luminance(backingStyle.fill)
+        : undefined) ?? canvasLight;
+    const ink = luminance(style.fill);
+    const contrast =
+      ink === undefined
+        ? Infinity
+        : (Math.max(ink, background) + 0.05) / (Math.min(ink, background) + 0.05);
+    return { text, contrast, size, scale, room, width: box.width, background };
+  });
+  for (const { text, contrast, size, scale, room, width, background } of labels) {
+    if (text.nextElementSibling?.hasAttribute('data-viz-math')) continue;
+    if (contrast < 4.5) {
+      const useTheme = background < 0.179 === dark;
+      text.style.setProperty(
+        'fill',
+        useTheme ? 'var(--viz-ink)' : 'var(--drawing-paper)',
+        'important',
+      );
+    }
+    if (scale && width && room > 2) {
+      const fitted = Math.min(Math.max(size, 14 / scale), 22 / scale, (size * (room - 2)) / width);
+      if (Math.abs(fitted - size) > 0.01)
+        text.style.setProperty('font-size', fitted + 'px', 'important');
+    }
+  }
+}
+
 // A scriptless drawing frame has no running event loop of its own.
 // Typeset the already sanitized, attached nodes in the parent's paint.
-export function typesetDrawing(svg: SVGSVGElement) {
+export function typesetDrawing(svg: SVGSVGElement, dark: boolean) {
+  fitDrawingLabels(svg, dark);
   const labels = new Map<SVGTextElement, SVGForeignObjectElement>();
   for (const text of svg.querySelectorAll('text')) {
     const next = text.nextElementSibling;
@@ -215,7 +318,7 @@ export function typesetDrawing(svg: SVGSVGElement) {
       next?.namespaceURI === SVG &&
       next.localName === 'foreignObject' &&
       next.hasAttribute('data-viz-math');
-    if (!alreadyTypeset) typesetSvgText(text, labels, labelMathHtml);
+    if (!alreadyTypeset) typesetSvgText(text, labels, drawingLabelHtml);
   }
 }
 

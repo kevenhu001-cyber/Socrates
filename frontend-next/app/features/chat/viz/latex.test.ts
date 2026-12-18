@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mathLabelSource } from '../../../lib/latex.ts';
-import { labelMathHtml } from './typesetMath.ts';
+import { drawingLabelHtml, labelMathHtml } from './typesetMath.ts';
 
 describe('visualization label math', () => {
   it('prepares compact textbook notation without rewriting identifiers', () => {
@@ -26,6 +26,15 @@ describe('visualization label math', () => {
   it('keeps currency and literal code as text', () => {
     expect(labelMathHtml('Costs $5 and $10')).toBeNull();
     expect(labelMathHtml('`$x$`')).toContain('<code>$x$</code>');
+  });
+
+  it('typesets bare drawing formulas and leaves names and prices alone', () => {
+    for (const text of ['dS', 'dx dy', 'dx dy = cos γ · dS', 'f₂ = 2f₁', '激发态 E₁', 'U_AB']) {
+      expect(drawingLabelHtml(text), text).toContain('katex-html');
+    }
+    for (const text of ['request_id', 'Costs $5 and $10', 'Projection', 'x_max']) {
+      expect(drawingLabelHtml(text)).toBeNull();
+    }
   });
 
   it('can emit native MathML for opaque sandboxed frames', () => {

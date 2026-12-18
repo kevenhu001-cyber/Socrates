@@ -382,7 +382,7 @@ export function useConversation({
             const record = item as Record<string, unknown>;
             const key = keyFor(record, fresh);
             const previous = tools.get(key);
-            // Only visual calls stream a draft. Promote it in tool_use order,
+            // Promote a streamed draft in tool_use order,
             // or the final snapshot reverses siblings and remounts the card.
             if (fresh && previous?.draft) tools.delete(key);
             tools.set(key, {
@@ -417,11 +417,22 @@ export function useConversation({
             typeof key !== 'string' ||
             !key ||
             typeof args !== 'string' ||
-            (name !== 'render_intelligent_ui' && name !== 'render_visualization')
+            typeof name !== 'string' ||
+            !name ||
+            name === 'cite_sources'
           )
             return;
           const last = tools.get(key);
           if (last && !last.draft) return;
+          // Announce the action as soon as its name arrives. Only drawings
+          // need partial input; never publish raw arguments or console chunks.
+          if (name !== 'render_intelligent_ui' && name !== 'render_visualization') {
+            if (last?.name === name) return;
+            paint.flush();
+            tools.set(key, { id: key, name, textOffset: last?.textOffset ?? offset, draft: true });
+            publish(id, { toolCalls: [...tools.values()] });
+            return;
+          }
           const source = drawingPreview(args);
           // Incomplete tags cannot paint yet. Reuse the last frame until a
           // complete element is available, even across split JSON escapes.
