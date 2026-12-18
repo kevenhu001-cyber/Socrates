@@ -14,14 +14,49 @@ function evaluate(f, x) {
   }
 }
 
-/* Central difference with a relative step: exact enough for the smooth
-   elementary curves these plots carry, and never division-by-zero at x=0. */
-export function derivative(f, x) {
+/* Central difference with a relative step. Extrema use this even across a
+   corner: abs(x) has a minimum although no derivative exists there. */
+function centralDifference(f, x) {
   var h = 1e-5 * Math.max(1, Math.abs(x));
   var plus = evaluate(f, x + h);
   var minus = evaluate(f, x - h);
   if (plus === null || minus === null) return null;
   return (plus - minus) / (2 * h);
+}
+
+function differencePair(f, x, h, centre) {
+  var plus = evaluate(f, x + h);
+  var minus = evaluate(f, x - h);
+  if (plus === null || minus === null) return null;
+  return {
+    right: (plus - centre) / h,
+    left: (centre - minus) / h,
+    central: (plus - minus) / (2 * h),
+  };
+}
+
+/* A tangent needs a two-sided derivative, not merely a symmetric average.
+   Halving the step separates a persistent corner (abs(x), where the one-
+   sided gap stays constant) from ordinary curvature in a smooth curve. */
+export function derivative(f, x) {
+  var centre = evaluate(f, x);
+  if (centre === null) return null;
+  var h = 1e-5 * Math.max(1, Math.abs(x));
+  var coarse = differencePair(f, x, h, centre);
+  var fine = differencePair(f, x, h / 4, centre);
+  if (!coarse || !fine) return null;
+  var coarseGap = Math.abs(coarse.right - coarse.left);
+  var fineGap = Math.abs(fine.right - fine.left);
+  var scale = Math.max(
+    1,
+    Math.abs(coarse.right),
+    Math.abs(coarse.left),
+    Math.abs(fine.right),
+    Math.abs(fine.left),
+  );
+  var significant = fineGap > 32 * Number.EPSILON * scale;
+  if (significant && fineGap > coarseGap * 0.45) return null;
+  return fine.central;
 }
 
 function scanGrid(f, a, b, count) {
@@ -146,7 +181,7 @@ export function findExtrema(f, a, b) {
   var ds = new Array(count);
   for (var i = 0; i < count; i++) {
     xs[i] = a + ((b - a) * i) / (count - 1);
-    ds[i] = derivative(f, xs[i]);
+    ds[i] = centralDifference(f, xs[i]);
   }
   var out = [];
   for (i = 0; i < count - 1; i++) {
@@ -160,7 +195,7 @@ export function findExtrema(f, a, b) {
     for (var step = 0; step < 80; step++) {
       var mid = lo + (hi - lo) / 2;
       if (!(mid > lo && mid < hi)) break;
-      var dm = derivative(f, mid);
+      var dm = centralDifference(f, mid);
       if (dm === null) {
         singular = true;
         break;
@@ -179,7 +214,7 @@ export function findExtrema(f, a, b) {
     }
     if (singular) continue;
     var x = (lo + hi) / 2;
-    var slope = derivative(f, x);
+    var slope = centralDifference(f, x);
     var y = evaluate(f, x);
     /* Reject poles: the extremum's own derivative must actually vanish and
        the value must be finite — bisection straddling a singularity lands

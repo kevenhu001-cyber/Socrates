@@ -116,5 +116,11 @@ describe('derivative', () => {
   it('matches analytic slopes', () => {
     assert.ok(Math.abs((derivative(f('x^2'), 1) as number) - 2) < 1e-6);
     assert.ok(Math.abs((derivative(f('sin(x)'), 0) as number) - 1) < 1e-8);
+    assert.ok(Math.abs((derivative(f('sin(1000*x)'), 0.37) as number) - 1000 * Math.cos(370)) < 1e-2);
+  });
+
+  it('rejects corners instead of averaging opposite one-sided slopes', () => {
+    assert.equal(derivative(f('abs(x)'), 0), null);
+    assert.equal(derivative(f('abs(x)+x'), 0), null);
   });
 });
