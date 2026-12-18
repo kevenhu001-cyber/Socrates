@@ -39,6 +39,18 @@ describe('findZeros', () => {
     assert.equal(zeros.length, 1);
     assert.ok(Math.abs(zeros[0] - 1) < 1e-8);
   });
+
+  it('marks tangential and endpoint zeros', () => {
+    const touching = findZeros(f('x^2'), -1, 1);
+    assert.equal(touching.length, 1);
+    assert.ok(Math.abs(touching[0]) < 1e-8);
+    const endpoint = findZeros(f('x-1'), 0, 1);
+    assert.deepEqual(endpoint, [1]);
+    const periodicEndpoint = findZeros(f('sin(x)'), 0, Math.PI);
+    assert.equal(periodicEndpoint.length, 2);
+    assert.ok(Math.abs(periodicEndpoint[1] - Math.PI) < 1e-8);
+    assert.deepEqual(findZeros(f('x^2+1'), -1, 1), []);
+  });
 });
 
 describe('findExtrema', () => {

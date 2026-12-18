@@ -68,8 +68,23 @@ export function findZeros(f, a, b) {
   var scale = 0;
   for (var i = 0; i < grid.length; i++)
     if (grid[i][1] !== null) scale = Math.max(scale, Math.abs(grid[i][1]));
+  if (scale === 0) return [];
   var floor = Math.max(1e-9 * scale, 1e-12);
   var zeros = [];
+  function push(x) {
+    if (Number.isFinite(x) && x >= a && x <= b) zeros.push(x);
+  }
+
+  /* Exact grid hits count too: without them a root landing on a sample is
+     skipped by both adjacent sign-change brackets. Endpoints additionally
+     use the scale-aware floor because sin(pi) and friends carry one ulp of
+     floating-point residue even though the boundary is a mathematical root. */
+  for (i = 0; i < grid.length; i++) if (grid[i][1] === 0) push(grid[i][0]);
+  for (const endpointIndex of [0, grid.length - 1]) {
+    const endpoint = grid[endpointIndex];
+    if (endpoint[1] !== null && Math.abs(endpoint[1]) <= floor) push(endpoint[0]);
+  }
+
   for (i = 0; i < grid.length - 1; i++) {
     var y1 = grid[i][1],
       y2 = grid[i + 1][1];
@@ -78,10 +93,48 @@ export function findZeros(f, a, b) {
     if (found.singular) continue;
     var value = evaluate(f, found.x);
     if (value === null || Math.abs(value) > floor) continue; // pole, not a root
-    if (zeros.length && Math.abs(zeros[zeros.length - 1] - found.x) < (b - a) * 1e-9) continue;
-    zeros.push(found.x);
+    push(found.x);
   }
-  return zeros;
+
+  /* A tangential root never changes sign (x^2 at 0). Refine local minima of
+     |f| inside their immediate grid neighbourhood and keep only minima that
+     numerically reach zero; near-miss curves remain unmarked. */
+  var phi = (1 + Math.sqrt(5)) / 2;
+  for (i = 1; i < grid.length - 1; i++) {
+    var left = grid[i - 1][1],
+      centre = grid[i][1],
+      right = grid[i + 1][1];
+    if (left === null || centre === null || right === null) continue;
+    if (left * centre <= 0 || centre * right <= 0) continue;
+    var ac = Math.abs(centre);
+    if (!(ac <= Math.abs(left) && ac <= Math.abs(right))) continue;
+    var lo = grid[i - 1][0],
+      hi = grid[i + 1][0];
+    var c = hi - (hi - lo) / phi,
+      d = lo + (hi - lo) / phi;
+    for (var step = 0; step < 80; step++) {
+      var fc = evaluate(f, c),
+        fd = evaluate(f, d);
+      if (fc === null || fd === null) break;
+      if (Math.abs(fc) < Math.abs(fd)) hi = d;
+      else lo = c;
+      var width = hi - lo;
+      c = hi - width / phi;
+      d = lo + width / phi;
+    }
+    var x = (lo + hi) / 2,
+      minimum = evaluate(f, x);
+    if (minimum !== null && Math.abs(minimum) <= floor) push(x);
+  }
+
+  zeros.sort(function (left, right) {
+    return left - right;
+  });
+  var out = [];
+  var tolerance = Math.max((b - a) * 1e-7, 1e-12);
+  for (i = 0; i < zeros.length; i++)
+    if (!out.length || Math.abs(zeros[i] - out[out.length - 1]) > tolerance) out.push(zeros[i]);
+  return out;
 }
 
 /* Interior local extrema: sign changes of the numerical derivative refined
