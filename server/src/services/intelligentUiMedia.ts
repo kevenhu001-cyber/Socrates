@@ -198,16 +198,28 @@ export async function searchUiImages(query: string): Promise<UiSearchImage[]> {
   });
 }
 
-const assetsCache = createRemoteCache<Awaited<ReturnType<typeof remoteBytes>>>(
+/* Publicly readable image thumbnails must not be able to occupy every
+ * authenticated map-tile/font fetch slot. Partition the previous 32 MiB asset
+ * budget and the previous total pending-fetch budget across the two trust
+ * classes instead of letting either one starve the other. */
+const imageAssetsCache = createRemoteCache<Awaited<ReturnType<typeof remoteBytes>>>(
   24 * 3600_000,
-  512,
+  256,
   (value) => value.bytes.length,
-  32 * 1024 * 1024,
+  16 * 1024 * 1024,
+  24,
+);
+const mapAssetsCache = createRemoteCache<Awaited<ReturnType<typeof remoteBytes>>>(
+  24 * 3600_000,
+  256,
+  (value) => value.bytes.length,
+  16 * 1024 * 1024,
+  24,
 );
 export async function getUiImage(value: unknown) {
   const url = imageUrl(value);
   if (!url) throw new BadRequest('Only supported search-provider thumbnails are allowed');
-  return assetsCache(url, async () => {
+  return imageAssetsCache(url, async () => {
     const result = await remoteBytes(url, 5_000_000);
     if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(result.type)) throw remoteUnavailable();
     return result;
@@ -355,7 +367,7 @@ export async function getMapPlanet() {
 }
 export async function getMapTile(release: string, z: string, x: string, file: string) {
   const url = mapTileUrl(release, z, x, file);
-  return assetsCache(url, async () => ({
+  return mapAssetsCache(url, async () => ({
     ...(await remoteBytes(url)),
     type: 'application/x-protobuf',
   }));
@@ -371,7 +383,7 @@ export async function getMapGlyph(stack: string, range: string) {
   )
     throw new BadRequest('Invalid glyph range');
   const url = `${TILE_ORIGIN}/fonts/${encodeURIComponent(stack)}/${range}`;
-  return assetsCache(url, async () => ({
+  return mapAssetsCache(url, async () => ({
     ...(await remoteBytes(url)),
     type: 'application/x-protobuf',
   }));

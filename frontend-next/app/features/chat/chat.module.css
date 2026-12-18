@@ -5422,23 +5422,6 @@
 .liveFigure .drawing[data-painted] {
   opacity: 1;
 }
-.drawingViewport[data-zoomed] {
-  max-block-size: min(50dvh, 26rem);
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.drawingControls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-block-start: var(--sc-sp-2-5);
-  font-variant-numeric: tabular-nums;
-}
-.drawingControls button:nth-child(2) {
-  min-inline-size: var(--sc-control-touch);
-  min-block-size: var(--sc-control-touch);
-}
 .simulation figure {
   margin: var(--sc-sp-2) 0;
 }

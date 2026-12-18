@@ -6,6 +6,7 @@ import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,7 +31,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.socrates.android.ui.AndroidWidgetContext
+import android.graphics.Bitmap
 import com.socrates.android.ui.IntelligentUiDocument
+import com.socrates.android.ui.LocalIntelligentImageLoader
 import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.MarkdownTables
 import com.socrates.android.ui.NativeMarkdownBlock
@@ -37,7 +42,6 @@ import com.socrates.android.ui.ToolActivityCard
 import com.socrates.android.ui.createNativeMarkdownMarkwon
 import com.socrates.android.ui.parseIntelligentUiDocument
 import com.socrates.android.ui.renderMarkdownBlocks
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -816,6 +820,56 @@ $$
         }
     }
 
+    @Test fun intelligentPanelCrowdedBadgesDoNotHideReset() {
+        val badges = (1..5).joinToString("\n") { index ->
+            """{"id":"badge${'$'}index","type":"badge","parent":"root","label":"非常长的状态标签${'$'}index"}"""
+        }
+        val source = """{"id":"root","type":"panel","title":"拥挤面板"}
+${'$'}badges
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled"}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("intelligent-toggle").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("重置参数").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("重置参数").assertIsDisplayed()
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
+
+    @Test fun intelligentGridRootKeepsResetVisibleAfterControlEdit() {
+        val source = """{"id":"root","type":"grid","columns":2}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled"}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("intelligent-toggle").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("重置参数").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("重置参数").assertIsDisplayed()
+        } finally {
+            AndroidWidgetContext.clear()
+        }
+    }
+
     @Test fun unboundIntelligentUiTabsSwitchLocally() {
         val source = """{"id":"root","type":"panel","title":"视图"}
 {"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"第一"},{"id":"two","label":"第二"}]}
@@ -851,6 +905,110 @@ $$
         AndroidWidgetContext.clear()
     }
 
+
+
+    @Test fun invalidIntelligentUiOffersAiRepairAndSourceDisclosure() {
+        var prompted = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    com.socrates.android.ui.IntelligentUiSurface("{not-json", onPrompt = { prompted = it })
+                }
+            }
+        }
+        composeRule.onNodeWithText("该交互结果无法显示。").assertIsDisplayed()
+        composeRule.onNodeWithText("查看源数据").performClick()
+        composeRule.onNodeWithText("{not-json").assertIsDisplayed()
+        composeRule.onNodeWithText("让 AI 修复").performClick()
+        composeRule.waitForIdle()
+        assertTrue(prompted.contains("render_intelligent_ui"))
+    }
+
+    @Test fun intelligentUiMediaNodesRenderImagesFieldsAndEntityActions() {
+        val source = """{"id":"root","type":"panel","title":"媒体"}
+{"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明 ${'$'}x^2${'$'}"}
+{"id":"entity","type":"entity","parent":"root","title":"**居里夫人**","subtitle":"物理学家","description":"两获诺贝尔奖","image":"https://images.example.test/marie.png","fields":[{"label":"领域","value":"放射化学"}],"actionLabel":"继续 **了解**","action":{"type":"prompt","prompt":"继续介绍居里夫人"}}
+{"id":"gallery","type":"image-gallery","parent":"root","label":"图片集","columns":"NaN","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"第一 **说明**"},{"src":"https://images.example.test/two.png","alt":"第二张","caption":"第二说明","sourceUrl":"https://example.test/source"}]}""".trimIndent()
+        var prompted = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalIntelligentImageLoader provides { _: String ->
+                        Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+                    }) {
+                        IntelligentUiDocument(parseIntelligentUiDocument(source)!!, onPrompt = { prompted = it })
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("居里夫人").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("第一 说明").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("图示说明", substring = true).assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            renderedViews().any { view ->
+                val spanned = view.text as? Spanned ?: return@any false
+                spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java)
+                    .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+            }
+        }
+        val singleImage = composeRule.onNodeWithContentDescription("示意图").fetchSemanticsNode().boundsInRoot
+        assertEquals((32f * composeRule.density.density).toDouble(), singleImage.width.toDouble(), 2.0)
+        composeRule.onNodeWithText("放射化学").assertIsDisplayed()
+        val firstTile = composeRule.onNodeWithContentDescription("第一张").fetchSemanticsNode().boundsInRoot
+        val secondTile = composeRule.onNodeWithContentDescription("第二张").fetchSemanticsNode().boundsInRoot
+        assertEquals(firstTile.top.toDouble(), secondTile.top.toDouble(), 1.0)
+        assertTrue(secondTile.left > firstTile.left)
+        composeRule.onNodeWithText("继续 了解").performClick()
+        composeRule.waitForIdle()
+        assertEquals("继续介绍居里夫人", prompted)
+        composeRule.onNodeWithContentDescription("第一张").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("关闭").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("关闭").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("关闭").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+
+    @Test fun arrivingImageSearchGalleryAutoOpensTheToolCard() {
+        val callState = mutableStateOf(JSONObject().put("id", "img-live").put("name", "image_search").put("status", "running"))
+        val surfaceState = mutableStateOf(listOf<JSONObject>())
+        val gallery = JSONObject("""{"id":"images","type":"image-gallery","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"到来的图片"}]}""")
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalIntelligentImageLoader provides { _: String ->
+                        Bitmap.createBitmap(32, 24, Bitmap.Config.ARGB_8888)
+                    }) {
+                        ToolActivityCard(callState.value, surfaceState.value)
+                    }
+                }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("检索图片", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().size)
+
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { surfaceState.value = listOf(gallery) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText("检索图片", substring = true).performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().isEmpty()
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            callState.value = JSONObject(callState.value.toString()).put("status", "completed")
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithText("到来的图片").fetchSemanticsNodes().size)
+    }
 
     @Test fun intelligentUiStepsRenderBothTitleAndWorkedBody() {
         val source = """{"id":"root","type":"panel","title":"推导"}
@@ -955,6 +1113,161 @@ $$
         } finally {
             AndroidWidgetContext.clear()
         }
+    }
+
+    @Test fun intelligentControlLabelsRenderInlineMarkdownAndMath() {
+        val source = """{"id":"root","type":"panel","title":"控件"}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用 ${'$'}x^2${'$'}","bind":"enabled"}
+{"id":"badge","type":"badge","parent":"root","label":"**重点** [来源](https://example.test)"}
+{"id":"table","type":"table","parent":"root","columns":[{"key":"formula","label":"公式"}],"rows":[{"formula":"${'$'}x^2${'$'}"}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("重点", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            renderedViews().any { view ->
+                val spanned = view.text as? Spanned ?: return@any false
+                spanned.getSpans(0, spanned.length, AsyncDrawableSpan::class.java)
+                    .any { it.javaClass.name.contains("JLatex") && it.drawable.result != null }
+            }
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("${'$'}x^2${'$'}", substring = true).fetchSemanticsNodes().size)
+        assertTrue(renderedViews().any { it.text?.contains("来源") == true && it.movementMethod != null && it.isFocusable })
+    }
+
+    @Test fun richAccordionTitleTapStillTogglesSection() {
+        val source = """{"id":"root","type":"accordion","items":[{"title":"**加粗标题**","content":"展开后的解释","defaultOpen":false}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("加粗标题", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("展开后的解释", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithText("加粗标题", substring = true).performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("展开后的解释", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun accordionBlankSpaceAfterTrailingLinkStillTogglesSection() {
+        val source = """{"id":"root","type":"accordion","items":[{"title":"打开 [链接](https://example.test)","content":"链接旁展开内容","defaultOpen":false}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("链接", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("链接", substring = true).performTouchInput { click(center) }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("链接旁展开内容", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun intelligentProgressShowsReadoutAndUselessButtonsDisappear() {
+        val source = """{"id":"root","type":"panel","title":"动作"}
+{"id":"progress","type":"progress","parent":"root","label":"完成度","value":25,"max":200}
+{"id":"fractional","type":"progress","parent":"root","label":"分数进度","value":0.5,"max":0.5}
+{"id":"noop","type":"button","parent":"root","label":"无动作"}
+{"id":"unlabeled","type":"button","parent":"root","action":{"type":"prompt","prompt":"继续"}}
+{"id":"valid","type":"button","parent":"root","label":"继续分析","action":{"type":"prompt","prompt":"继续"}}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("13%").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("100%").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("继续分析").assertIsDisplayed()
+        assertEquals(1, composeRule.onAllNodesWithTag("intelligent-button").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("无动作").fetchSemanticsNodes().size)
+    }
+
+    @Test fun intelligentPanelGroupsHeaderMetricsAndFooterActions() {
+        val source = """{"id":"root","type":"panel","title":"学习面板","description":"实时概览"}
+{"id":"badge","type":"badge","parent":"root","label":"Q=5"}
+{"id":"m1","type":"metric","parent":"root","label":"准确率","value":"90%"}
+{"id":"m2","type":"metric","parent":"root","label":"样本","value":"12"}
+{"id":"explanation","type":"text","parent":"root","text":"解释正文"}
+{"id":"action","type":"button","parent":"root","label":"继续分析","action":{"type":"prompt","prompt":"继续"}}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("继续分析").fetchSemanticsNodes().isNotEmpty()
+        }
+        val titleBounds = composeRule.onNodeWithText("学习面板").fetchSemanticsNode().boundsInRoot
+        val badgeBounds = composeRule.onNodeWithText("Q=5").fetchSemanticsNode().boundsInRoot
+        assertTrue(badgeBounds.left > titleBounds.left)
+        assertTrue(badgeBounds.top < composeRule.onNodeWithText("准确率").fetchSemanticsNode().boundsInRoot.top)
+        val firstMetricTop = composeRule.onNodeWithText("准确率").fetchSemanticsNode().boundsInRoot.top
+        val secondMetricTop = composeRule.onNodeWithText("样本").fetchSemanticsNode().boundsInRoot.top
+        assertEquals(firstMetricTop.toDouble(), secondMetricTop.toDouble(), 1.0)
+        val explanationBottom = composeRule.onNodeWithText("解释正文").fetchSemanticsNode().boundsInRoot.bottom
+        val actionTop = composeRule.onNodeWithText("继续分析").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(actionTop >= explanationBottom)
+    }
+
+    @Test fun intelligentCalloutRendersNestedChildren() {
+        val source = """{"id":"root","type":"panel","title":"容器"}
+{"id":"callout","type":"callout","parent":"root","title":"提示","text":"先看这里"}
+{"id":"nested","type":"text","parent":"callout","text":"嵌套内容"}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("嵌套内容").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun blankIntelligentTableCellsKeepTheirColumnSlot() {
+        val source = """{"id":"root","type":"panel","title":"表格"}
+{"id":"table","type":"table","parent":"root","columns":[{"key":"a","label":"甲列"},{"key":"b","label":"乙列"}],"rows":[{"a":"","b":"右侧值"}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("右侧值").fetchSemanticsNodes().isNotEmpty()
+        }
+        val headerLeft = composeRule.onNodeWithText("乙列").fetchSemanticsNode().boundsInRoot.left
+        val valueLeft = composeRule.onNodeWithText("右侧值").fetchSemanticsNode().boundsInRoot.left
+        assertEquals(headerLeft.toDouble(), valueLeft.toDouble(), 1.0)
+    }
+
+    @Test fun intelligentChoicesAndTabsUseOnlyBoundedValidEntries() {
+        val options = (1..9).joinToString(",") { """{"value":"o$it","label":"选$it"}""" }
+        val source = """{"id":"root","type":"panel","title":"边界"}
+{"id":"choice","type":"choice","parent":"root","label":"选择","bind":"choice","options":[$options]}
+{"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"有效"},{"id":"bad id","label":"无效"},{"id":"one","label":"重复"}]}
+{"id":"body","type":"text","parent":"tabs","tab":"one","text":"有效内容"}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("选8").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("有效内容").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, composeRule.onAllNodesWithText("选9").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("无效").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("重复").fetchSemanticsNodes().size)
     }
 
     private fun isLatexDrawableSpan(span: Any): Boolean {

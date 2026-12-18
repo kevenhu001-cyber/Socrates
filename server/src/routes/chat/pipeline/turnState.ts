@@ -14,13 +14,47 @@ export interface ExecutedToolCall {
   name: string;
   input: unknown;
   textOffset?: number;
-  results?: Array<{ url: string; title: string }>;
+  results?: Array<{
+    url: string;
+    title: string;
+    sourceUrl?: string;
+    author?: string;
+    license?: string;
+  }>;
   output?: unknown;
   /** Generated one-line caption the row settles on (toolRunSummary). */
   summary?: string;
   isError?: boolean;
   status?: string;
   errorCode?: string | null;
+}
+
+
+/** Bounded persisted shape for image_search previews. The model-facing output omits
+ * thumbnail URLs, but both clients need the already-proxied result records to rebuild
+ * the inline gallery after a turn is saved. */
+export function imageSearchResultsForRecord(value: unknown): NonNullable<ExecutedToolCall['results']> {
+  if (!Array.isArray(value)) return [];
+  const results: NonNullable<ExecutedToolCall['results']> = [];
+  for (const item of value.slice(0, 8)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    const url = typeof record.url === 'string' ? record.url : '';
+    const title = typeof record.title === 'string' ? record.title.slice(0, 300) : '';
+    if (
+      (!url.startsWith('/api/v2/intelligent-ui/image?') &&
+        !url.startsWith('/api/intelligent-ui/image?')) ||
+      !title
+    )
+      continue;
+    const result: NonNullable<ExecutedToolCall['results']>[number] = { url, title };
+    for (const key of ['sourceUrl', 'author', 'license'] as const) {
+      const text = typeof record[key] === 'string' ? record[key].slice(0, key === 'sourceUrl' ? 2048 : 300) : '';
+      if (text) result[key] = text;
+    }
+    results.push(result);
+  }
+  return results;
 }
 
 export interface TurnUsageState {

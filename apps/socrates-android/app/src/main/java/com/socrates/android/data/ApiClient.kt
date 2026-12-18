@@ -525,6 +525,32 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         return output.toByteArray()
     }
 
+    /** Authenticated same-server intelligent-media proxy read. Only the fixed image endpoint is accepted;
+     * arbitrary URLs from model/server content are never turned into credentialed requests. */
+    fun downloadIntelligentUiImage(rawPath: String, maxBytes: Int = 8 * 1024 * 1024): ByteArray {
+        require(maxBytes in 1..(8 * 1024 * 1024))
+        val path = intelligentUiServerImagePath(rawPath) ?: throw IOException("不支持的智能界面图片地址")
+        execute(authorizedRequest("GET", path).header("Accept", "image/*").build()).use { response ->
+            if (!response.isSuccessful) throw apiException(response.code, response.body?.string().orEmpty())
+            val body = response.body ?: throw IOException("图片内容为空")
+            if (body.contentLength() > maxBytes) throw IOException("图片超过大小上限")
+            body.byteStream().use { input ->
+                val output = java.io.ByteArrayOutputStream(minOf(maxBytes, 32 * 1024))
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= maxBytes) { "图片超过大小上限" }
+                    output.write(buffer, 0, count)
+                }
+                require(total > 0) { "图片内容为空" }
+                return output.toByteArray()
+            }
+        }
+    }
+
     /** Originals stream to a user-selected document; previews retain their smaller in-memory ceilings. */
     internal fun downloadFileTo(
         id: String, maxBytes: Int, open: () -> java.io.OutputStream, checkActive: () -> Unit = {},
@@ -684,6 +710,16 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         val message = try { JSONObject(text).optString("message").ifBlank { JSONObject(text).optString("error") } } catch (_: Exception) { "" }
         return ApiException(status, message.ifBlank { "HTTP $status" }, text)
     }
+    private fun intelligentUiServerImagePath(raw: String): String? {
+        val value = raw.trim()
+        if (value.isEmpty() || value.length > 2048 || value.any { it.isISOControl() || it.isWhitespace() }) return null
+        return when {
+            value.startsWith("/api/v2/intelligent-ui/image?") -> value.removePrefix("/api/v2")
+            value.startsWith("/api/intelligent-ui/image?") -> value.removePrefix("/api")
+            else -> null
+        }
+    }
+
     private fun url(path: String) = baseUrl + if (path.startsWith('/')) path else "/$path"
     private fun consumeSse(source: BufferedSource, onDelta: (String) -> Unit, onReasoning: (String) -> Unit, onActivity: (ChatActivity) -> Unit, onRawDelta: (String) -> Unit) {
         val decoder = SseDecoder(onDelta, onReasoning, onActivity, onRawDelta)

@@ -1491,8 +1491,14 @@ function Surface({
       ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
       : undefined;
   }, [title, nodes, state, tools]);
-  const expandable =
-    nodes.some((node) => EXPANDABLE_NODE_TYPES.has(node.type)) || nodes.length >= 8;
+  const expandable = nodes.some((node) => {
+    if (
+      (node.type === 'visualization' || node.type === 'chart') &&
+      visualizationTemplate(node, false) === 'svg_illustration'
+    )
+      return false;
+    return nodes.length >= 8 || EXPANDABLE_NODE_TYPES.has(node.type);
+  });
   useEffect(() => {
     publishWidgetContext(widgetId, documentTitle, details);
     return () => unpublishWidgetContext(widgetId);
