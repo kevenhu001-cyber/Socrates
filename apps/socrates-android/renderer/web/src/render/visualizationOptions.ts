@@ -139,6 +139,7 @@ function clipSegmentToBounds(
 function computeAnalysisMarks(
   seriesList: NormalizedFunctionSeries[],
   raw: unknown,
+  yRange: [number, number],
 ): AnalysisMark[] {
   if (!raw || typeof raw !== 'object' || !seriesList.length) return [];
   const request = raw as Record<string, unknown>;
@@ -187,13 +188,6 @@ function computeAnalysisMarks(
             seriesIndex: i,
           });
       }
-
-  const finiteY = seriesList.flatMap((item) =>
-    item.data.flatMap((point) => (Number.isFinite(point[1]) ? [point[1]] : [])),
-  );
-  const yRange: [number, number] | null = finiteY.length
-    ? [Math.min.apply(null, finiteY), Math.max.apply(null, finiteY)]
-    : null;
 
   if (Array.isArray(request.tangents))
     for (const entry of request.tangents.slice(0, 8)) {
@@ -307,7 +301,7 @@ export function normalizeFunction(spec: VizSpec): {
     series,
     xExtent: [minX, maxX],
     yExtent,
-    analysisMarks: computeAnalysisMarks(series, payload.analysis),
+    analysisMarks: computeAnalysisMarks(series, payload.analysis, yExtent),
   };
 }
 

@@ -428,6 +428,42 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+    @Test fun horizontalVertexTangentUsesPaddedAxisBounds() {
+        val squareFn = JSONObject()
+            .put("expression", "x*x")
+            .put("domain", org.json.JSONArray().put(-1).put(1))
+            .put("label", "square")
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "function")
+            .put("title", "顶点切线")
+            .put("payload", JSONObject()
+                .put("functions", org.json.JSONArray().put(squareFn))
+                .put("analysis", JSONObject()
+                    .put("tangents", org.json.JSONArray().put(JSONObject().put("x", 0).put("label", "顶点切线")))))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "function") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, "Boolean(window.echarts && document.querySelector('.visualization-stage'))")?.contains("true") == true
+        }
+        val summary = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var chart=window.echarts.getInstanceByDom(stage);
+              if(!chart) return 'no-chart';
+              var lines=chart.getOption().series[0].markLine.data || [];
+              var segments=lines.filter(function(item){ return Array.isArray(item); });
+              return segments.length + '|' + segments.map(function(item){
+                return item[0].coord.join(',') + '>' + item[1].coord.join(',');
+              }).join(';') + '|' + document.body.innerText;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("horizontal vertex tangent missing in $summary", summary.contains("1|-1,0>1,0"))
+        assertTrue("tangent label missing in $summary", summary.contains("顶点切线"))
+        compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
