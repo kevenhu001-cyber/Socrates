@@ -171,9 +171,12 @@ export function findZeros(f, a, b) {
       minimum = evaluate(f, x);
     /* A cusp such as abs(x*x-2)^0.75 reaches its root exactly, but the
        subtraction inside it loses a few ulps and the fractional power
-       magnifies that input residue. Estimate the evaluation noise by moving
-       one input ulp; do not use the resulting floor for smooth near-misses,
-       whose one-ulp neighbourhood barely changes. */
+       magnifies that input residue. Moving one input ulp estimates that
+       noise, but fractional powers can amplify it to a macroscopic value.
+       Treating all of that as roundoff would turn abs(x-1)^0.1+0.01 into a
+       false root, so cap the cusp allowance at a small fraction of the
+       plotted output scale; highly ill-conditioned roots are better left
+       unmarked than invented at positive minima. */
     var probe = Number.EPSILON * Math.max(1, Math.abs(x));
     var before = evaluate(f, x - probe),
       after = evaluate(f, x + probe);
@@ -182,7 +185,8 @@ export function findZeros(f, a, b) {
       noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
     if (minimum !== null && after !== null)
       noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
-    var touchFloor = Math.max(zeroFloor, noise * 4);
+    var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
+    var touchFloor = Math.max(zeroFloor, noiseFloor);
     if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
   }
 

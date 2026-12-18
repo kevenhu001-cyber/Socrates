@@ -56,6 +56,7 @@ describe('findZeros', () => {
     const cusp = findZeros(f('abs(x*x-2)^0.75'), 0, 3);
     assert.equal(cusp.length, 1);
     assert.ok(Math.abs(cusp[0] - Math.SQRT2) < 1e-8, String(cusp[0]));
+    assert.deepEqual(findZeros(f('abs(x-1)^0.1+0.01'), 0, 3), []);
     assert.deepEqual(findZeros(f('x^2+1e-8'), -1, 1), []);
   });
 });
