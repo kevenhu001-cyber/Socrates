@@ -187,6 +187,8 @@ export function findZeros(f, a, b) {
       noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
     var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
     var touchFloor = Math.max(zeroFloor, noiseFloor);
+    if (before === 0) push(x - probe);
+    if (after === 0) push(x + probe);
     if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
   }
 
