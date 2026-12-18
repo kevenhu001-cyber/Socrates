@@ -59,7 +59,17 @@ test('fuzzy connector names cannot auto-activate discovery-gated tools', () => {
   assert.equal(ctx.connectorActivation.has('web_fetch'), false);
   assert.equal(prepared.toolName, 'web_fetch');
   assert.equal(prepared.rejection.code, 'tool_not_available');
+  /* Retryable keeps the runner from charging the typo to the connector's
+     failure budget; a later exact call can still activate and run. */
+  assert.equal(prepared.rejection.retryable, true);
   assert.equal(prepared.registeredArgumentsHash, null);
+  const [exact] = prepareToolBatch(
+    [call('two', 'web_fetch', { url: 'https://example.com/' })],
+    ctx,
+    ['web_search'],
+  );
+  assert.equal(ctx.connectorActivation.has('web_fetch'), true);
+  assert.equal(exact.rejection, null);
 });
 
 test('normalized connector names still auto-activate', () => {

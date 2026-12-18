@@ -127,7 +127,14 @@ export function prepareToolBatch(
         hint: `\`${resolved.name}\` was withdrawn for the rest of this turn (${toolPolicy.disabledReason(resolved.name)}).`,
       };
     } else if (!active.has(resolved.name)) {
-      rejection = { code: 'tool_not_available', retryable: false };
+      rejection = {
+        code: 'tool_not_available',
+        /* An enabled connector that resolved but was never offered is a
+           discovery step, not a tool failure: keep the rejection retryable
+           so repeated misspellings cannot spend the connector's failure
+           budget before search_connectors/get_connector_spec run. */
+        retryable: connectorCatalog.byTool.has(resolved.name),
+      };
     } else if (!repaired.ok) {
       /* Distinct codes: an oversized payload needs a smaller call, a
        parse failure needs the arguments re-emitted as one JSON
