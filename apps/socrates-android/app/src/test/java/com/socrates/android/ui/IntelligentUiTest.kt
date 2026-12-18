@@ -527,6 +527,20 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun nonFiniteNumbersInsideResolvedArraysRemainSerializable() {
+        val negativePower = JSONObject().put("op", "pow").put("args", JSONArray().put(-2).put(0.5))
+        val resolvedArray = intelligentUiResolveValueForTest(JSONArray().put(negativePower), emptyMap())
+        val state = mutableMapOf<String, Any?>("points" to resolvedArray)
+        val payload = JSONObject().put("series", JSONArray().put(JSONObject().put("state", "points")))
+
+        val resolved = substituteExpressions(payload, state) as JSONObject
+        val point = resolved.optJSONArray("series")!!.opt(0) as JSONArray
+
+        assertEquals(JSONObject.NULL, point.opt(0))
+        resolved.toString()
+    }
+
+    @Test
     fun declarativeExpressionsResolveBoundedToolReferences() {
         val call = JSONObject()
             .put("id", "call-1")

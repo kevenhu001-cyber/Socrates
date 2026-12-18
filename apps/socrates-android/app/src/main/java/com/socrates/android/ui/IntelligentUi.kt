@@ -1115,7 +1115,7 @@ private fun intelligentUiToolValue(reference: JSONObject, state: Map<String, Any
 private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
     if (value is JSONArray) {
         val copy = JSONArray()
-        for (index in 0 until value.length()) copy.put(resolveValue(value.opt(index), state))
+        for (index in 0 until value.length()) copy.put(jsonSafeExpressionValue(resolveValue(value.opt(index), state)))
         return copy
     }
     if (value !is JSONObject) return value
@@ -1164,8 +1164,20 @@ private fun resolveValue(value: Any?, state: Map<String, Any?>): Any? {
 
 internal fun intelligentUiResolveValueForTest(value: Any?, state: Map<String, Any?>): Any? = resolveValue(value, state)
 
-private fun jsonSafeExpressionValue(value: Any?): Any? =
-    if (value is Number && !java.lang.Double.isFinite(value.toDouble())) JSONObject.NULL else value
+private fun jsonSafeExpressionValue(value: Any?): Any? = when (value) {
+    is Number -> if (java.lang.Double.isFinite(value.toDouble())) value else JSONObject.NULL
+    is JSONArray -> {
+        val copy = JSONArray()
+        for (index in 0 until value.length()) copy.put(jsonSafeExpressionValue(value.opt(index)))
+        copy
+    }
+    is JSONObject -> {
+        val copy = JSONObject()
+        value.keys().forEach { key -> copy.put(key, jsonSafeExpressionValue(value.opt(key))) }
+        copy
+    }
+    else -> value
+}
 
 internal fun intelligentUiPointPayload(points: JSONArray, state: Map<String, Any?>): JSONObject {
     val categories = JSONArray()
