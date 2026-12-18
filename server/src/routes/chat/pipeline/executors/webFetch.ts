@@ -75,12 +75,15 @@ function failEmit(
   return { result };
 }
 
-/** Model-facing body for one fetched page (shared by both modes). */
+/** Model-facing body for one fetched page (shared by both modes). `batch`
+ *  marks multi-URL reads: their next_offset only works via a follow-up
+ *  single-URL call, since batch fetches always start at offset 0. */
 function formatPageBlock(
   page: FetchedPage,
   requestedUrl: string,
   offset: number,
   maxChars: number,
+  batch = false,
 ): { block: string; end: number; hasMore: boolean } {
   const rawContent = String(page.content || '');
   let end = Math.min(rawContent.length, offset + maxChars);
@@ -101,7 +104,9 @@ function formatPageBlock(
     (page.pageCount ? `\n[pdf_pages: ${page.pageCount}]` : '') +
     `\n[range: ${offset}-${end} of ${rawContent.length} available chars]` +
     `\n[has_more: ${hasMore ? 'yes' : 'no'}]` +
-    (hasMore ? `\n[next_offset: ${end}]` : '') +
+    (hasMore
+      ? `\n[next_offset: ${end}${batch ? ' — re-fetch this URL alone with offset to continue' : ''}]`
+      : '') +
     (hasMore || sourceTruncated
       ? `\n[truncated: showing ${offset}-${end} of ${rawContent.length} available chars]`
       : '') +
@@ -272,7 +277,7 @@ export const executeWebFetch: ToolExecutor = async (
     const prefix = urls.length > 1 ? `[page ${i + 1}/${urls.length}]\n` : '';
     if (page?.ok) {
       anyOk = true;
-      const { block, end, hasMore } = formatPageBlock(page, url, 0, perPageChars);
+      const { block, end, hasMore } = formatPageBlock(page, url, 0, perPageChars, true);
       const source = ctx.publicRuntime?.registerSources([
         {
           url: page.url || url,

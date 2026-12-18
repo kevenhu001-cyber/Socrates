@@ -231,7 +231,7 @@ export function parseLearningModeSections(raw: string): {
       shared = body;
       continue;
     }
-    const match = heading.match(/^mode:\s*([a-z-]+)$/);
+    const match = heading.match(/^mode:\s*([a-z0-9-]+)$/);
     if (match) modes[match[1]] = body;
   }
   return { shared, modes };
@@ -261,7 +261,10 @@ export async function getLearningModePrompt(mode: LearningModeId): Promise<strin
   if (!raw) return null;
   const { shared, modes } = parseLearningModeSections(raw);
   const own = modes[mode];
-  if (!own) return null;
+  if (!own) {
+    console.warn(`[prompts] learning-modes.md has no "## mode: ${mode}" section; turn runs without mode behavior`);
+    return null;
+  }
   return [own, shared].filter(Boolean).join('\n\n');
 }
 

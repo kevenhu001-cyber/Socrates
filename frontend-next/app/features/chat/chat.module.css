@@ -5601,7 +5601,6 @@
 .openUiMap {
   --ui-bg-page: var(--sc-panel);
   --ui-bg-control: var(--sc-canvas);
-  --ui-border-strong: var(--sc-line-strong);
   --ui-text-secondary: var(--sc-dimmed);
   --ui-success: var(--sc-data-2);
   --ui-info: var(--sc-data-1);

@@ -13,7 +13,7 @@ export interface InlineThinkScanner {
   readonly hasPendingThought: boolean;
 }
 
-const OPEN_TAG = ' thinking';
+const OPEN_TAG = '<think>';
 const CLOSE_TAG = '</think>';
 
 function pendingOpenTagLength(text: string): number {

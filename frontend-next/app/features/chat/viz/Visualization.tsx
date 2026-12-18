@@ -38,7 +38,7 @@ import {
   type VisualizationRendererKind,
 } from './rendererKind';
 import { installVisualizationMath, labelMathHtml } from './typesetMath';
-import { FigureCard, FigureStatus } from './FigureCard';
+import { FigureCard, FigureErrorBoundary, FigureStatus } from './FigureCard';
 import { figureData, type FigureData } from './figureData';
 import { sandboxMathScript } from './sandboxMath';
 import { useFrameParking } from './parking';
@@ -378,9 +378,13 @@ function Diagram({ spec }: Readonly<{ spec: VizSpec }>) {
 /* ── Sandboxed documents ─────────────────────────────────────────────── */
 
 function containsUnsafeMarkup(source: string, allowScripts: boolean) {
+  /* Mirrors the server's extension_safety tag ban in services/visualization.ts:
+     meta refresh could self-navigate the frame; foreignObject would smuggle an
+     HTML subtree into static SVG art. `<metadata>` stays allowed — the \b after
+     the tag name keeps it from matching. */
   const tagBan = allowScripts
-    ? /<(?:iframe|object|embed|form)\b/i
-    : /<(?:script|iframe|object|embed|form)\b/i;
+    ? /<(?:iframe|object|embed|form|meta)\b/i
+    : /<(?:script|iframe|object|embed|form|meta|foreignObject)\b/i;
   return (
     tagBan.test(source) ||
     (!allowScripts && /\son\w+\s*=/i.test(source)) ||
@@ -1068,12 +1072,28 @@ export default function Visualization({
   streaming,
   ...props
 }: Readonly<Props & { streaming?: boolean }>) {
+  const t = useLanguage();
+  /* Renderer crashes degrade to this card's fallback — a malformed payload must
+     never unmount the transcript (the surface path has its own boundary). */
+  const fallback = (
+    <FigureStatus pending={false}>
+      {t({ en: 'This figure could not be displayed.', zh: '该图形无法显示。' })}
+    </FigureStatus>
+  );
   if (streaming) {
     const source = props.payload.source;
     if (props.template !== 'svg_illustration' || typeof source !== 'string') return null;
-    return <LiveFigure source={source} streaming />;
+    return (
+      <FigureErrorBoundary fallback={fallback}>
+        <LiveFigure source={source} streaming />
+      </FigureErrorBoundary>
+    );
   }
-  return <VisualizationCard {...props} />;
+  return (
+    <FigureErrorBoundary fallback={fallback}>
+      <VisualizationCard {...props} />
+    </FigureErrorBoundary>
+  );
 }
 
 function VisualizationCard({

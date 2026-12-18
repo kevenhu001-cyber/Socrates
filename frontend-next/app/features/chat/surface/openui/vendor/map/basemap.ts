@@ -1,12 +1,12 @@
 // Adapted from thesysdev/open-intelligent-ui basemap.ts (MIT); see ../LICENSE.
 import type { StyleSpecification } from 'maplibre-gl';
+import worker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { MEDIA_API } from '../remoteData';
 
 export async function loadMapLibre() {
-  const [lib, { default: worker }] = await Promise.all([
-    import('maplibre-gl'),
-    import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
-  ]);
+  // StreetMap already loads lazily. Include the URL with that chunk, rather
+  // than fetching another JavaScript module just to discover the worker.
+  const lib = await import('maplibre-gl');
   lib.setWorkerUrl(worker);
   return lib;
 }
@@ -69,7 +69,8 @@ export function vectorStyle(element: HTMLElement): StyleSpecification {
         'source-layer': 'transportation',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': color('--ui-border-strong'),
+          'line-color': color('--ui-text-secondary'),
+          'line-opacity': 0.28,
           'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 14, 2, 18, 8],
         },
       },
