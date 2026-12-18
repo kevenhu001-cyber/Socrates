@@ -855,6 +855,23 @@ $$
 
 
 
+    @Test fun invalidIntelligentUiOffersAiRepairAndSourceDisclosure() {
+        var prompted = ""
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme {
+                    com.socrates.android.ui.IntelligentUiSurface("{not-json", onPrompt = { prompted = it })
+                }
+            }
+        }
+        composeRule.onNodeWithText("该交互结果无法显示。").assertIsDisplayed()
+        composeRule.onNodeWithText("查看源数据").performClick()
+        composeRule.onNodeWithText("{not-json").assertIsDisplayed()
+        composeRule.onNodeWithText("让 AI 修复").performClick()
+        composeRule.waitForIdle()
+        assertTrue(prompted.contains("render_intelligent_ui"))
+    }
+
     @Test fun intelligentUiMediaNodesRenderImagesFieldsAndEntityActions() {
         val source = """{"id":"root","type":"panel","title":"媒体"}
 {"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明 ${'$'}x^2${'$'}"}

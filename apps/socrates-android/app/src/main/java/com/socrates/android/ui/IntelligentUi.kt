@@ -211,7 +211,7 @@ internal fun intelligentUiToolRecords(wire: JSONObject?): List<JSONObject> {
 internal fun IntelligentUiSurface(source: String, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
     val document = remember(source) { parseIntelligentUiDocument(source) }
     if (document == null) {
-        NativeCodeLike(source.ifBlank { "无法解析交互内容" })
+        InvalidIntelligentUiSurface(source, onPrompt)
         return
     }
     IntelligentUiDocument(document, onPrompt, toolRecords)
@@ -1216,6 +1216,33 @@ private fun IntelligentQuiz(node: JSONObject, state: MutableMap<String, Any?>) {
             val isCorrect = correct.isNotBlank() && if (node.optBoolean("multi")) correct.contains(selected) else correct == selected
             Text(if (isCorrect) "回答正确" else "再想想", color = if (isCorrect) SocratesDesign.Accent else SocratesDesign.Danger, style = MaterialTheme.typography.labelMedium)
         }
+    }
+}
+
+@Composable
+private fun InvalidIntelligentUiSurface(source: String, onPrompt: (String) -> Unit) {
+    var showSource by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("该交互结果无法显示。", color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold)
+        Text(
+            "对话内容仍然保留。可以让 AI 修复该组件，或查看源数据排查问题。",
+            color = SocratesDesign.Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            SocratesTextButton(onClick = { showSource = !showSource }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text(if (showSource) "隐藏源数据" else "查看源数据", color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
+            }
+            SocratesTextButton(onClick = {
+                onPrompt("修复当前对话中的交互结果。渲染器无法解析这份数据。请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有数据和交互控件，并在正文中保留关键解释。")
+            }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text("让 AI 修复", color = SocratesDesign.Accent, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (showSource) NativeCodeLike(source.ifBlank { "无法解析交互内容" }.take(4000))
     }
 }
 
