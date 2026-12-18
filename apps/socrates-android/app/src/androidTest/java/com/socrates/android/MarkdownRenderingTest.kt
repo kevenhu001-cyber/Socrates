@@ -858,8 +858,8 @@ $$
     @Test fun intelligentUiMediaNodesRenderImagesFieldsAndEntityActions() {
         val source = """{"id":"root","type":"panel","title":"媒体"}
 {"id":"media","type":"image","parent":"root","src":"https://images.example.test/diagram.png","alt":"示意图","caption":"图示说明"}
-{"id":"entity","type":"entity","parent":"root","title":"居里夫人","subtitle":"物理学家","description":"两获诺贝尔奖","image":"https://images.example.test/marie.png","fields":[{"label":"领域","value":"放射化学"}],"actionLabel":"继续了解","action":{"type":"prompt","prompt":"继续介绍居里夫人"}}
-{"id":"gallery","type":"image-gallery","parent":"root","label":"图片集","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"第一说明"},{"src":"https://images.example.test/two.png","alt":"第二张","caption":"第二说明","sourceUrl":"https://example.test/source"}]}""".trimIndent()
+{"id":"entity","type":"entity","parent":"root","title":"**居里夫人**","subtitle":"物理学家","description":"两获诺贝尔奖","image":"https://images.example.test/marie.png","fields":[{"label":"领域","value":"放射化学"}],"actionLabel":"继续 **了解**","action":{"type":"prompt","prompt":"继续介绍居里夫人"}}
+{"id":"gallery","type":"image-gallery","parent":"root","label":"图片集","images":[{"src":"https://images.example.test/one.png","alt":"第一张","caption":"第一 **说明**"},{"src":"https://images.example.test/two.png","alt":"第二张","caption":"第二说明","sourceUrl":"https://example.test/source"}]}""".trimIndent()
         var prompted = ""
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             composeRule.activity.setContent {
@@ -874,11 +874,11 @@ $$
         }
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("居里夫人").fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("第一说明").fetchSemanticsNodes().isNotEmpty()
+                composeRule.onAllNodesWithText("第一 说明").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("图示说明").assertIsDisplayed()
         composeRule.onNodeWithText("放射化学").assertIsDisplayed()
-        composeRule.onNodeWithText("继续了解").performClick()
+        composeRule.onNodeWithText("继续 了解").performClick()
         composeRule.waitForIdle()
         assertEquals("继续介绍居里夫人", prompted)
         composeRule.onNodeWithContentDescription("第一张").performClick()

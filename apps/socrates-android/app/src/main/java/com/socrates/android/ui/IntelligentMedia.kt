@@ -2,7 +2,10 @@ package com.socrates.android.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.util.LruCache
+import android.util.TypedValue
+import android.widget.TextView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,15 +20,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.socrates.android.data.ApiClient
@@ -121,6 +131,72 @@ private fun IntelligentImageBox(
     }
 }
 
+
+@Composable
+private fun IntelligentInlineRichText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = SocratesDesign.Ink,
+    style: TextStyle = MaterialTheme.typography.bodySmall,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+    enableLinks: Boolean = true,
+) {
+    if (text.isBlank()) return
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val textPx = with(density) { style.fontSize.toPx() }
+    val markwon = remember(
+        context, density, textPx, NativeReadingColors.textPrimary,
+        NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link,
+    ) { createNativeMarkdownMarkwon(context, density, textPx) }
+    val renderKey = textPx to text
+    var rendered by remember(markwon, renderKey) { mutableStateOf<android.text.Spanned?>(null) }
+    LaunchedEffect(markwon, renderKey) {
+        // Parse and pre-typeset off the main thread. In particular, a formula in a
+        // caption/field is already cached or compiled before the first painted frame,
+        // matching the streaming markdown renderer's no-placeholder contract.
+        rendered = withContext(Dispatchers.Default) {
+            markwon.render(markwon.parse(text))
+        }
+    }
+    val argb = color.toArgb()
+    val bold = (fontWeight ?: style.fontWeight)?.let { it.weight >= FontWeight.Medium.weight } == true
+    val semanticsText = rendered?.toString() ?: text
+    AndroidView(
+        modifier = modifier.semantics { this.text = AnnotatedString(semanticsText) },
+        factory = { viewContext ->
+            TextView(viewContext).apply {
+                includeFontPadding = false
+                setLineSpacing(0f, 1.12f)
+            }
+        },
+        update = { view ->
+            view.setTextColor(argb)
+            view.setTextSize(TypedValue.COMPLEX_UNIT_PX, textPx)
+            view.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            view.setMaxLines(maxLines)
+            view.ellipsize = if (overflow == TextOverflow.Ellipsis) android.text.TextUtils.TruncateAt.END else null
+            val content = rendered
+            if (content != null && view.tag != renderKey) {
+                markwon.setParsedMarkdown(view, content)
+                view.tag = renderKey
+            } else if (content == null && view.tag != null) {
+                markwon.setParsedMarkdown(view, android.text.SpannedString(""))
+                view.tag = null
+            }
+            if (!enableLinks) {
+                view.movementMethod = null
+                view.isClickable = false
+                view.isLongClickable = false
+                view.isFocusable = false
+            }
+        },
+        onRelease = { view -> markwon.setParsedMarkdown(view, android.text.SpannedString("")) },
+    )
+}
+
 @Composable
 internal fun IntelligentImageNode(node: JSONObject, state: MutableMap<String, Any?>) {
     val url = normalizeIntelligentUiImageUrl(resolveText(node.opt("src") ?: node.opt("url"), state)) ?: return
@@ -148,7 +224,7 @@ internal fun IntelligentImageNode(node: JSONObject, state: MutableMap<String, An
                 else -> Text("图片加载中…", color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (caption.isNotBlank()) NativeMarkdown(caption, Modifier.fillMaxWidth())
+        if (caption.isNotBlank()) IntelligentInlineRichText(caption, Modifier.fillMaxWidth(), color = SocratesDesign.Muted)
     }
 }
 
@@ -189,7 +265,7 @@ private fun IntelligentGalleryTile(
         if (image.caption.isNotBlank() || image.sourceUrl != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 if (image.caption.isNotBlank()) {
-                    Text(
+                    IntelligentInlineRichText(
                         image.caption,
                         Modifier.weight(1f),
                         color = SocratesDesign.Muted,
@@ -236,7 +312,7 @@ private fun IntelligentImagePreviewDialog(image: IntelligentGalleryImage, onClos
                 )
                 if (image.caption.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
-                    Text(image.caption, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+                    IntelligentInlineRichText(image.caption, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             SocratesTextButton(onClose, Modifier.align(Alignment.TopEnd).padding(8.dp)) { Text("关闭") }
@@ -273,7 +349,7 @@ internal fun IntelligentImageGalleryNode(node: JSONObject, state: MutableMap<Str
     var selected by remember { mutableStateOf<Int?>(null) }
     val label = resolveText(node.opt("label") ?: node.opt("title"), state)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (label.isNotBlank()) Text(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+        if (label.isNotBlank()) IntelligentInlineRichText(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
         IntelligentGalleryTile(images[0], 0, Modifier.fillMaxWidth()) { selected = 0 }
         if (images.size > 1) {
             Row(
@@ -322,8 +398,8 @@ internal fun IntelligentEntityNode(
                 Modifier.size(72.dp).clickable(role = Role.Button) { preview = true },
             )
         }
-        if (title.isNotBlank()) Text(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
-        if (subtitle.isNotBlank()) Text(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
+        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
+        if (subtitle.isNotBlank()) IntelligentInlineRichText(subtitle, color = SocratesDesign.Muted, style = MaterialTheme.typography.bodySmall)
         if (description.isNotBlank()) NativeMarkdown(description, Modifier.fillMaxWidth())
         if (fields != null) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -333,8 +409,8 @@ internal fun IntelligentEntityNode(
                     val value = resolveText(field.opt("value"), state)
                     if (label.isBlank() && value.isBlank()) continue
                     Row(Modifier.fillMaxWidth()) {
-                        Text(label, Modifier.width(88.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelSmall)
-                        Text(value, Modifier.weight(1f), color = SocratesDesign.Ink, style = MaterialTheme.typography.bodySmall)
+                        IntelligentInlineRichText(label, Modifier.width(88.dp), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelSmall)
+                        IntelligentInlineRichText(value, Modifier.weight(1f), color = SocratesDesign.Ink, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -342,7 +418,7 @@ internal fun IntelligentEntityNode(
         childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
         if (action != null && actionLabel.isNotBlank()) {
             SocratesOutlinedButton(onClick = { executeIntelligentUiAction(action, state, onPrompt, context) }) {
-                Text(actionLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                IntelligentInlineRichText(actionLabel, maxLines = 2, overflow = TextOverflow.Ellipsis, enableLinks = false)
             }
         }
     }
