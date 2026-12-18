@@ -89,7 +89,7 @@ function Board({ spec }: { spec: VizSpec }) {
       <Group gap={6} className={styles.whiteboardToolbar}>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={notes.length >= MAX_NOTES}
           onClick={() => {
             const id = prefix + '-' + ++sequence.current;
@@ -103,7 +103,7 @@ function Board({ spec }: { spec: VizSpec }) {
         </Button>
         <Button
           size="compact-sm"
-          variant={draw ? 'filled' : 'default'}
+          variant={draw ? 'filled' : 'light'}
           aria-pressed={draw}
           onClick={() => setDraw((previous) => !previous)}
         >

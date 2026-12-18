@@ -171,7 +171,7 @@ function SavedExam({ id, userId }: { id: string; userId: string }) {
               zh: '考试可能已删除，或链接已失效。',
             })}
             action={
-              <ButtonLink as={Link} to="/exam" color="secondary" variant="outline" size="lg">
+              <ButtonLink as={Link} to="/exam" color="secondary" variant="soft" size="lg">
                 {t({ en: 'Back to exams', zh: '返回考试' })}
               </ButtonLink>
             }
@@ -501,7 +501,7 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
                 <SdkButton
                   type="button"
                   color="secondary"
-                  variant="outline"
+                  variant="soft"
                   size="lg"
                   pill
                   onClick={() => {

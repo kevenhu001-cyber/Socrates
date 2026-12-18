@@ -125,7 +125,7 @@ export function ChangePasswordModal({
             </Alert>
           ) : null}
           <Group justify="flex-end">
-            <Button variant="default" onClick={close} disabled={pending}>
+            <Button variant="light" onClick={close} disabled={pending}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button type="submit" loading={pending} disabled={!oldPassword || !newPassword}>
@@ -185,7 +185,7 @@ export function SignOutModal({ opened, onClose }: { opened: boolean; onClose: ()
           </Alert>
         ) : null}
         <Group justify="flex-end">
-          <Button variant="default" onClick={onClose} disabled={pending}>
+          <Button variant="light" onClick={onClose} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button loading={pending} onClick={() => void submit()}>
@@ -267,7 +267,7 @@ export function DeleteAccountModal({
           </Alert>
         ) : null}
         <Group justify="flex-end">
-          <Button variant="default" onClick={close} disabled={pending}>
+          <Button variant="light" onClick={close} disabled={pending}>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
           <Button color="red" loading={pending} disabled={!canDelete} onClick={() => void submit()}>

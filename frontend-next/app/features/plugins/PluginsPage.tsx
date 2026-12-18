@@ -620,11 +620,11 @@ export default function PluginsPage() {
                 }
                 action={
                   tab === 'connected' && !query.trim() ? (
-                    <Button variant="default" onClick={() => setTab('all')}>
+                    <Button variant="light" onClick={() => setTab('all')}>
                       {t({ en: 'Browse all apps', zh: '浏览全部应用' })}
                     </Button>
                   ) : (
-                    <Button variant="default" onClick={() => setQuery('')}>
+                    <Button variant="light" onClick={() => setQuery('')}>
                       {t({ en: 'Clear search', zh: '清除搜索' })}
                     </Button>
                   )
@@ -722,7 +722,7 @@ export default function PluginsPage() {
                 ))
               )}
               <Group justify="flex-end" gap="sm">
-                <Button variant="default" type="button" onClick={closeCredentialModal}>
+                <Button variant="light" type="button" onClick={closeCredentialModal}>
                   {t({ en: 'Cancel', zh: '取消' })}
                 </Button>
                 <Button
@@ -763,7 +763,7 @@ export default function PluginsPage() {
           ) : null}
           <Group justify="flex-end" gap="sm">
             <Button
-              variant="default"
+              variant="light"
               onClick={() => {
                 disconnectMutation.reset();
                 setDisconnectTarget(null);
@@ -1047,7 +1047,7 @@ function ConnectorDetail({
               )}
               <Group gap="sm">
                 <Button
-                  variant="default"
+                  variant="light"
                   radius="xl"
                   size="sm"
                   leftSection={<ReloadIcon size={16} />}

@@ -16,9 +16,11 @@ import { useAccount } from '../auth/session';
 import type { ComposeConnector } from './ComposerConnectors';
 import {
   buildProviderHistory,
+  canRetryIncompleteTurn,
   createAttachmentAdapter,
   isVisibleMessage,
   messageId,
+  messageState,
   textOf,
   toAttachment,
   toThreadMessage,
@@ -29,6 +31,7 @@ import {
   type UploadProgress,
 } from './messages';
 import { useIncognito } from './incognito';
+import { widgetContextInstruction } from './surface/widgetContext';
 import { type Model, useChatOptions } from './models';
 import {
   createChatStream,
@@ -1058,7 +1061,10 @@ export function useConversation({
       // Only the last reply can be regenerated without changing the context
       // of later messages. Historical regeneration explicitly opens a fork.
       const latestReply = next?.role === 'assistant' && next === visibleMessages.at(-1);
-      const continueFailed = latestReply && (next.state === 'failed' || next.state === 'cancelled');
+      const state = next && messageState(next);
+      const incomplete = state === 'failed' || state === 'cancelled';
+      if (incomplete && next && !canRetryIncompleteTurn(next)) return;
+      const continueFailed = latestReply && incomplete;
       await start(visibleMessages.slice(0, index + 1), {
         fork: !latestReply && Boolean(sessionId.current),
         keepTranscript: latestReply,
@@ -1304,10 +1310,12 @@ function applyTurnInstructions(
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
-  return directives.length
-    ? [
-        { role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` },
-        ...messages.slice(-99),
-      ]
-    : messages;
+  const widgetContext = widgetContextInstruction();
+  return [
+    ...(directives.length
+      ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }]
+      : []),
+    ...(widgetContext ? [{ role: 'system', content: widgetContext }] : []),
+    ...messages.slice(-99),
+  ];
 }

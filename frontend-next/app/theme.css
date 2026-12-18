@@ -1,6 +1,7 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
-/* Inter handles Latin; use the bundled Source Han-derived Noto face for Chinese
-   before platform fonts so Windows does not choose its default UI face first. */
+/* Inter handles Latin. Conversation text is dynamic, so Chinese uses the
+   platform's full CJK face first; the bundled GB2312-coverage Noto subset is
+   the fallback for systems without one. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -22,10 +23,17 @@
 
 @font-face {
   font-family: 'Noto Sans SC';
-  src: url('../../site/media/fonts/noto-sans-sc-cjk-var.woff2') format('woff2');
+  src: url('../../assets/font/noto-sans-sc-cjk-dynamic.woff2') format('woff2');
   font-display: swap;
   font-weight: 100 900;
-  unicode-range: U+3000-30FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF, U+20000-2FA1F;
+  unicode-range:
+    U+00AC, U+00B1, U+00B7, U+00D7, U+00F7,
+    U+0391-03A1, U+03A3-03A9, U+03B1-03C1, U+03C3-03C9,
+    U+2014, U+2018-2019, U+201C-201D, U+2026, U+2103, U+2160-2169,
+    U+2190-2193, U+2200, U+2202-2203, U+2207-2209, U+220F, U+2211,
+    U+221A, U+221E, U+2227-222B, U+2234-2235, U+2248, U+2260,
+    U+2264-2265, U+2282-2283, U+2286-2287, U+2460-2469,
+    U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
 }
 
 @font-face {
@@ -36,7 +44,9 @@
 }
 
 :root {
-  --sc-font-cjk: 'Noto Sans SC', 'Source Han Sans SC', 'Noto Sans CJK SC', 'PingFang SC', SimHei;
+  --sc-font-cjk:
+    'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
+    SimHei;
   --sc-font-ui:
     'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
     Arial, sans-serif;
@@ -201,8 +211,7 @@
   --sc-slider-thumb: #fff;
   --sc-shadow-slider-thumb: 0 1px 4px rgb(0 0 0 / 24%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
-  --sc-picker-accent: #0085ff;
-  /* Fullscreen presenter stage in the slide editor: a fixed media surface that
+    /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
      Consumers: library/studio SlidesEditor presenter chrome only. */
   --sc-presenter-stage: #111;
@@ -234,10 +243,11 @@
   --sc-float: var(--color-surface-elevated);
   --sc-dialog: var(--color-surface-elevated);
   --sc-composer-bg: var(--color-surface);
-  /* The one action accent (send disc, switch, edit submit) — the measured
-     filled-action blue both modes carried in the legacy palette. */
-  --sc-action: #3a83f7;
-  --sc-action-hover: color-mix(in srgb, #3a83f7 88%, white);
+  /* The one action accent (send disc, switch, edit submit). Deepened from the
+     legacy #3a83f7 so white labels clear AA (4.7:1); one blue serves every
+     filled action and selection in both modes. */
+  --sc-action: #2f6fdd;
+  --sc-action-hover: color-mix(in srgb, #2f6fdd 88%, white);
   --sc-action-text: #ffffff;
   --switch-track-color-checked: var(--sc-action);
   --sc-composer-action: var(--sc-action);
@@ -254,6 +264,11 @@
   --sc-line-strong: var(--color-border-strong);
   --sc-active: var(--color-background-primary-ghost-active);
   --sc-hover: var(--color-background-primary-ghost-hover);
+  /* Skeleton placeholders sit one plane off the canvas and the shimmer sweeps
+     toward the next raised plane; dark mode overrides both steps because the
+     soft well sinks below the raised canvas there. */
+  --sc-skeleton-base: var(--sc-soft);
+  --sc-skeleton-hi: var(--sc-panel);
   /* Neutral inset-ring ink (legacy --ring in both modes), not a blue cue. */
   --sc-focus: #7d7d7d;
   --sc-link: var(--color-text-info);
@@ -310,8 +325,7 @@
 
   /* Data palette: the one categorical order for charts, figure series,
      widget dots and tool glyph tints. Each step clears 3:1 as a graphic on
-     the panel in its scheme. Series 1 is the chart primary, so the Philosophy
-     palette recolours it with the brand. */
+     the panel in its scheme. Series 1 is the chart primary. */
   --sc-data-1: var(--sc-chart-primary);
   /* Tone roles pair a text-safe ink with a tinted ground made from the
      matching data step; ink on its own ground clears AA (4.5:1). */
@@ -342,9 +356,6 @@
   --sc-code-string: #176638;
   --sc-code-number: #8a4708;
   --sc-code-title: #005e9a;
-  /* ChatGPT mobile parity: the user's own bubble and the voice-mode circle
-     share one saturated blue against both surfaces. */
-  --sc-accent-blue: #1e5cd9;
   /* Phone chrome in light: the stage behind the white sheet needs a real
      gray step (white-on-white reads flat), cards/indicators on the sheet
      take the soft gray, and header wells pop white like raised buttons —
@@ -384,9 +395,11 @@
   --shadow-200: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 18%);
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
-    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
+    0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%),
+    0 4px 80px 8px rgb(0 0 0 / 2.4%);
   --sc-shadow-composer-focus:
-    0 0 0 1px rgb(0 0 0 / 5%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
+    0 0 0 1px rgb(0 0 0 / 7%), 0 4px 14px rgb(0 0 0 / 6%),
+    0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -401,7 +414,6 @@
   --sc-code-variable: var(--sc-code-keyword);
   --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
   --sc-shadow-phone-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
-  --sc-accent-blue: #2f6fdd;
   --sc-code: #0a0a0a;
   --sc-group: #212121;
   --sc-avatar: #1fc7a8;
@@ -426,13 +438,17 @@
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
   --sc-shadow-composer-focus: 0 4px 18px rgb(0 0 0 / 26%);
+  /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
+     rows borrow the content plane and sweep toward the overlay plane. */
+  --sc-skeleton-base: var(--sc-panel);
+  --sc-skeleton-hi: var(--sc-float);
 }
 
 /* The default dark stage is pinned to the measured reference values —
    deeper than the shared surface ladder so the sheet, wells and drawer read
    as distinct planes. */
-:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']) {
-  --sc-canvas: #000;
+:root[data-mantine-color-scheme='dark'] {
+  --sc-canvas: #191919;
   --sc-sidebar: #171717;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
@@ -443,39 +459,31 @@
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-chat: #191919;
-  --sc-chat-canvas: #000;
   --sc-desktop-field: #2e2e2e;
   --sc-desktop-menu: #2c2c2c;
   --sc-desktop-track: #141414;
   --sc-desktop-edge: #3b3b3b;
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: var(--gray-700);
-  --sc-desktop-app: #98c5ee;
   --sc-dark-inset-surface: #1c1c1c;
   --sc-phone-stage-edge: #292929;
   --sc-phone-input-focus: #3c3c3c;
   --sc-phone-send: var(--sc-action);
   --sc-phone-mode-muted: #c1c1c1;
-  --sc-picker-edge: #515151;
-  --sc-picker-ink: #eee;
-  --sc-drawer-label: #b9b9b9;
-  --sc-drawer-selected: #1b1b1b;
-  --sc-drawer-selected-label: #ededed;
-  --sc-drawer-avatar: #a77bee;
   --sc-phone-chat: var(--sc-canvas);
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: #2e2e2e;
   --sc-phone-muted: var(--gray-750);
-  --sc-phone-track: #1b1b1b;
+  --sc-phone-track: #1c1c1c;
   --sc-phone-selected: #383838;
   --sc-phone-new: var(--sc-action);
   --sc-phone-backdrop: #0b0b0b;
-  /* The sheet is pure black like the stage behind it; depth comes from the
-     raised cards and control wells, not from a gray fill. */
+  /* The sheet sits one step above the pure-black stage behind it; depth comes
+     from the raised cards and control wells. */
   --sc-phone-black-stage: #000;
-  --sc-phone-sheet: var(--sc-phone-black-stage);
+  --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
-  --sc-phone-card: #202020;
+  --sc-phone-card: #212121;
   --sc-phone-drawer: var(--sc-sidebar);
   --sc-phone-drawer-base: var(--sc-sidebar);
   --sc-phone-drawer-ink: #fff;
@@ -486,85 +494,13 @@
 
 /* The inset ring must remain distinct from the selected neutral fill.
    Keep inverse and primary actions on their original focus color. */
-:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])
+:root[data-mantine-color-scheme='dark']
   :where([role='radiogroup'][data-size]) {
   --sc-focus: var(--gray-800);
 }
-:root[data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])
+:root[data-mantine-color-scheme='dark']
   :where(nav, [data-workspace-rail]) {
   --sc-focus: color-mix(in srgb, var(--gray-600) 75%, var(--gray-650));
-}
-
-:root[data-theme-style='philosophy'] {
-  --sc-action: var(--sc-brand-fill);
-  --sc-chart-primary: var(--sc-brand-fill);
-  --sc-action-hover: var(--sc-brand-hover);
-  --sc-action-text: var(--sc-on-action);
-  --sc-font-display: Newsreader, var(--sc-font-cjk), serif;
-  --sc-composer-line: var(--sc-line);
-  --sc-composer-focus: var(--sc-line-strong);
-  --sc-composer-action: var(--sc-brand-fill);
-  --sc-on-composer-action: var(--sc-on-action);
-  --sc-focus: var(--sc-brand-fill);
-  --sc-link: var(--sc-brand-fill);
-  --sc-accent: var(--sc-brand-fill);
-  --sc-brand-hover: color-mix(in srgb, var(--sc-brand-fill) 87%, var(--sc-canvas));
-  --sc-avatar: var(--sc-brand-fill);
-  --sc-avatar-text: var(--sc-on-action);
-}
-
-:root[data-theme-style='philosophy'][data-mantine-color-scheme='light'] {
-  --sc-canvas: #f7f4ee;
-  --sc-sidebar: #f0ece1;
-  --sc-soft: #e8e3d6;
-  --sc-panel: #fcfbf9;
-  --sc-float: var(--sc-panel);
-  --sc-dialog: var(--sc-panel);
-  --sc-composer-bg: var(--sc-panel);
-  --sc-bubble: #efe9db;
-  --sc-code: var(--sc-soft);
-  --sc-text: #1c1a17;
-  --sc-dimmed: #5e574d;
-  --sc-faint: #6c6458;
-  --sc-placeholder: #9a9284;
-  --sc-line: rgb(120 100 80 / 14%);
-  --sc-line-soft: rgb(120 100 80 / 8%);
-  --sc-line-strong: rgb(120 100 80 / 24%);
-  --sc-chart-line: rgb(120 100 80 / 18%);
-  --sc-chart-grid: rgb(120 100 80 / 7%);
-  --sc-brand-fill: #a85832;
-  --sc-phone-drawer: var(--sc-sidebar);
-  --sc-phone-drawer-base: var(--sc-sidebar);
-  --sc-phone-drawer-ink: var(--sc-text);
-}
-
-:root[data-theme-style='philosophy'][data-mantine-color-scheme='dark'] {
-  --sc-canvas: #121110;
-  --sc-sidebar: #181715;
-  --sc-soft: #262420;
-  --sc-panel: #201e1b;
-  --sc-float: #282622;
-  --sc-dialog: var(--sc-float);
-  --sc-composer-bg: var(--sc-float);
-  --sc-bubble: #252320;
-  --sc-group: #201e1b;
-  --sc-code: var(--sc-canvas);
-  --sc-text: #f2ede4;
-  --sc-dimmed: #a8a092;
-  --sc-faint: #888072;
-  --sc-placeholder: var(--sc-faint);
-  --sc-line: rgb(230 215 190 / 12%);
-  --sc-line-soft: rgb(230 215 190 / 8%);
-  --sc-line-strong: rgb(230 215 190 / 22%);
-  --sc-chart-line: rgb(230 215 190 / 16%);
-  --sc-chart-grid: rgb(230 215 190 / 6%);
-  --sc-brand-fill: #d48255;
-  --sc-on-action: var(--sc-canvas);
-  --sc-phone-backdrop: var(--sc-canvas);
-  --sc-phone-control: var(--sc-soft);
-  --sc-phone-drawer: var(--sc-sidebar);
-  --sc-phone-drawer-base: var(--sc-sidebar);
-  --sc-phone-drawer-ink: var(--sc-text);
 }
 
 @media (max-width: 47.999em) {

@@ -338,8 +338,8 @@ test('desktop keeps the composer while docking and sends the selected context', 
   );
   await page.goto('/');
   await expect(page).toHaveTitle('Socrates');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(composer).toBeVisible();
   const form = page.locator('[data-composer-root]');
   const homeBox = await form.boundingBox();
   await page.screenshot({ path: testInfo.outputPath('desktop-home.png'), animations: 'disabled' });
@@ -1131,7 +1131,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -2646,13 +2646,12 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.emulateMedia({ colorScheme });
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(page.getByRole('heading', { name: '随时可以开始。' })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: '嗨，Student，准备好开始了吗？', exact: true }),
+      ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS(
-          'background-color',
-          'rgb(0, 0, 0)',
-        );
+        await expect(thread).toHaveCSS('background-color', 'rgb(25, 25, 25)');
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -2801,12 +2800,15 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const { errors } = await fixture(page);
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready when you are.');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeInViewport();
-  await expect(page.locator('[data-composer-root]')).toHaveCSS(
-    'background-color',
-    'rgb(48, 48, 48)',
-  );
+  const emptyEditorTone = await page.locator('[data-composer-root]').evaluate((element) => {
+    const sample = document.createElement('canvas').getContext('2d')!;
+    sample.fillStyle = getComputedStyle(element).backgroundColor;
+    sample.fillRect(0, 0, 1, 1);
+    return Array.from(sample.getImageData(0, 0, 1, 1).data);
+  });
+  // The empty dark editor mixes in 2% of the primary text tone.
+  expect(emptyEditorTone).toEqual([52, 52, 52, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -3590,7 +3592,7 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
 test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  const { errors } = await fixture(page);
+  const { errors, request } = await fixture(page, undefined, richId);
   await page.addInitScript(() => {
     try {
       localStorage.setItem('mantine-color-scheme-value', 'dark');
@@ -3702,6 +3704,32 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   expect((await chartSvg.boundingBox())?.height).toBeGreaterThan(320);
   await expect(figure.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
   await expect(figure.getByText('Amplitude 1')).toBeVisible();
+  const explorerSurface = page
+    .locator('[data-surface]')
+    .filter({ has: page.getByRole('slider', { name: 'Frequency' }) });
+  const expandSurface = explorerSurface.getByRole('button', { name: 'Expand interactive result' });
+  const expandToggle = explorerSurface.locator('button[aria-expanded]');
+  await expect(expandSurface).toBeVisible();
+  await expandSurface.click();
+  const expandedSurface = page.getByRole('dialog', { name: 'Interactive result' });
+  await expect(expandedSurface).toBeVisible();
+  await expect(expandedSurface.getByText('Function explorer', { exact: true })).toBeVisible();
+  await expect(expandedSurface.getByRole('slider', { name: 'Frequency' })).toBeVisible();
+  await expect(expandToggle).toBeFocused();
+  const expandedBox = await expandedSurface.boundingBox();
+  expect(expandedBox?.width).toBeGreaterThan(340);
+  expect(expandedBox?.height).toBeGreaterThan(640);
+  const expandedComposer = page.getByRole('textbox', { name: 'Follow up' });
+  for (let index = 0; index < 12; index += 1) {
+    if (await expandedComposer.evaluate((node) => node === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(expandedComposer).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(expandedSurface).toHaveCount(0);
+  await expect(expandToggle).toBeFocused();
+  await expect(figure.getByText('Amplitude 1')).toBeVisible();
+
   const slider = page.getByRole('slider', { name: 'Frequency' });
   const oldSvg = await chartSvg.elementHandle();
   expect(oldSvg).toBeTruthy();
@@ -3723,6 +3751,17 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await second.press('Enter');
   await expect(page.getByText('Second section body')).not.toBeVisible();
   await expect(second).toBeFocused();
+
+  await chooseMediumEffort(page);
+  const composer = page.getByRole('textbox');
+  await composer.fill('What did I change?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('The slope is')).toBeVisible();
+  const widgetContext = request()?.messages.find(
+    (message) => message.role === 'system' && message.content.includes('[Live interactive UI state]'),
+  );
+  expect(widgetContext?.content).toContain('Function explorer');
+  expect(widgetContext?.content).toContain('Frequency: 2');
 
   /* The same fences in a public share render read-only: local controls still
      work, but prompt actions and mistake-book writes must not fire. */
@@ -3931,8 +3970,10 @@ test('a slow or failed OpenUI viewer never blocks prose and the input bar', asyn
   }
 });
 
-test('OpenUI dashboard filters the summary, chart and table together', async ({ page }) => {
+test('OpenUI dashboard filters the summary, chart and table together', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
   const { wasSent } = await fixture(page);
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
     route.fulfill({
@@ -3970,7 +4011,18 @@ test('OpenUI dashboard filters the summary, chart and table together', async ({ 
   await expect(hours).toContainText('11');
   await expect(table.getByRole('row')).toHaveCount(4);
 
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
+  const expandDashboard = page.getByRole('button', { name: 'Expand interactive result' });
+  await expect(expandDashboard).toHaveCount(1);
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expandDashboard.click();
+  const expandedDashboard = page.getByRole('dialog', { name: 'Interactive result' });
+  await expect(expandedDashboard).toBeVisible();
+  const closeDashboard = expandedDashboard.getByRole('button', { name: 'Close expanded interactive result' });
+  expect((await closeDashboard.boundingBox())?.x).toBeLessThan(64);
+  await expect(subject).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-mobile.png') });
+  await page.keyboard.press('Escape');
+  await expect(expandedDashboard).toHaveCount(0);
   await subject.selectOption('Physics');
   await expect(hours).toContainText('6');
   await expect(chart.locator('[role="img"] svg')).toContainText('Optics');
@@ -3997,9 +4049,20 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
 }, testInfo) => {
   test.setTimeout(60000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { errors, wasSent } = await fixture(page);
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => {
+    finishResponse = resolve;
+  });
+  const { errors, wasSent, request } = await fixture(page, holdResponse, richId);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-chat-options',
+      JSON.stringify({ state: { reasoning: 'medium' } }),
+    );
+    localStorage.setItem('mantine-color-scheme-value', 'auto');
+  });
   const program = [
-    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
+    'root = Col([Slider($scale, 1, 4, 1, "OpenUI scale"), SegmentedControl($mode, ["Sine", "Cosine"]), Metric("Multiplier", $scale, null, true), Metric("Mode", $mode), curve, points, share, empty, Button("Reset scale", @Reset($scale)), Button("Ask about the chart", @ToAssistant("Explain the chart.")), Metric("Clamped", @Clamp(12, 0, 10)), Calculator("OpenUI calculator"), Table([{key:"n",label:"Score"}], [{n:3},{n:1}], "Ranking", true)])',
     '$scale = 1',
     '$mode = "Sine"',
     'curve = Visualization("function", "OpenUI sine curve", {functions:[{expression:$scale > 1 ? "2*sin(x)" : "sin(x)",domain:[-2,2]}],yLabel:$scale > 1 ? "Scale 2" : "Scale 1"})',
@@ -4108,16 +4171,81 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   );
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
-  await block.getByRole('button', { name: 'Reset scale' }).click();
+  const resetScale = block.getByRole('button', { name: 'Reset scale' });
+  const resetBox = await resetScale.boundingBox();
+  const blockBox = await block.boundingBox();
+  expect(resetBox!.width).toBeLessThan(blockBox!.width * 0.7);
+  await resetScale.click();
   await expect(slider).toHaveAttribute('aria-valuenow', '1');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 1');
+  const multiplierMetric = block.getByText('Multiplier', { exact: true }).locator('xpath=..');
+  await expect(multiplierMetric.locator('[data-highlight="true"]')).toHaveCSS('font-size', '26px');
   const modeMetric = block.getByText('Mode', { exact: true }).locator('xpath=..');
+  await expect(modeMetric.locator('[data-highlight]')).toHaveCount(0);
   await expect(modeMetric).toContainText('Sine');
   await block.getByText('Cosine', { exact: true }).first().click();
   await expect(modeMetric).toContainText('Cosine');
-  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Expand interactive result' })).toHaveCount(2);
+  const openUiExpand = block.getByRole('button', { name: 'Expand interactive result' });
+  const openUiToggle = block.locator('button[aria-expanded]');
+  await expect(openUiExpand).toBeVisible();
+  await openUiExpand.click();
+  const expandedBlock = page.getByRole('dialog', { name: 'Interactive OpenUI result' });
+  await expect(expandedBlock).toBeVisible();
+  await expect(openUiToggle).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded.png') });
+  await chartStage.press('Shift+F10');
+  const expandedData = page.getByRole('menuitem', { name: 'Data', exact: true });
+  await expect(expandedData).toBeVisible();
+  await expect(expandedData).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(expandedData).toBeHidden();
+  await expect(expandedBlock).toBeVisible();
+  await expect(chartStage).toBeFocused();
   await slider.press('ArrowRight');
   await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  const manualFollowUp = page.getByRole('textbox', { name: 'Follow up' });
+  await manualFollowUp.fill('What is the current chart state?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  const responsePreview = expandedBlock.getByRole('button', { name: /Response in progress/ });
+  await expect(responsePreview).toBeVisible();
+  await expect(responsePreview).toContainText('Thinking');
+  finishResponse();
+  const completedPreview = expandedBlock.getByRole('button', { name: /Show response/ });
+  await expect(completedPreview).toBeVisible();
+  await expect(completedPreview).toContainText('The slope is 2. The derivative is 2x.');
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response.png') });
+  await completedPreview.click();
+  const chatSheet = page.getByRole('dialog', { name: 'Conversation' });
+  await expect(chatSheet).toBeVisible();
+  await expect(chatSheet.getByText(/current chart state/)).toBeVisible();
+  await expect(chatSheet.getByText(/The slope is/)).toBeVisible();
+  await expect(expandedBlock).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-chat-sheet-light.png'), animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(chatSheet).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-chat-sheet.png'), animations: 'disabled' });
+  await chatSheet.getByRole('button', { name: 'Close conversation' }).click();
+  await expect(chatSheet).toHaveCount(0);
+  await expect(completedPreview).toBeFocused();
+  await expect(completedPreview).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('openui-expanded-response-mobile.png') });
+  await page.keyboard.press('Escape');
+  await expect(expandedBlock).toHaveCount(0);
+  await expect(openUiToggle).toBeFocused();
+  await expect(curve.locator('[role="img"] svg')).toContainText('Scale 2');
+  await expect(page.getByText('The slope is')).toBeVisible();
+  const liveOpenUiContext = request()?.messages.find(
+    (message) => message.role === 'system' && message.content.includes('[Live interactive UI state]'),
+  );
+  expect(liveOpenUiContext?.content).toContain('Interactive OpenUI result');
+  expect(liveOpenUiContext?.content).toContain('$scale: 2');
+  expect(liveOpenUiContext?.content).toContain('$mode: Cosine');
+  const sentBeforeAction = wasSent();
   await chartStage.press('Shift+F10');
   await expect(page.getByRole('menuitem', { name: 'Expand figure' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Data', exact: true }).click();
@@ -4132,8 +4260,10 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   await expect(modeMetric).toContainText('Cosine');
   await block.getByRole('button', { name: 'Ask about the chart' }).click();
   const followUp = page.getByRole('textbox', { name: 'Follow up' });
-  await expect(followUp).toHaveValue('Explain the chart.\n\n{"$scale":2,"$mode":"Cosine"}');
-  expect(wasSent()).toBe(false);
+  await expect(followUp).toHaveValue(
+    'Explain the chart.\n\nCurrent interactive state:\n- $scale: 2\n- $mode: Cosine',
+  );
+  expect(wasSent()).toBe(sentBeforeAction);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
   const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });
@@ -4562,7 +4692,16 @@ test('committed cards stay inline when edited', async ({ page }) => {
                     runtimeEvent(4, {
                       type: 'ui.commit',
                       surfaceId: 'second-surface',
-                      nodes: [{ id: 'second-note', type: 'panel', title: 'Second result' }],
+                      nodes: [
+                        { id: 'second-note', type: 'panel', title: 'Second result' },
+                        {
+                          id: 'second-flash',
+                          type: 'learning',
+                          kind: 'flashcard',
+                          front: 'Second question',
+                          back: 'Second answer',
+                        },
+                      ],
                     }),
                   );
                 },
@@ -4646,15 +4785,18 @@ test('committed cards stay inline when edited', async ({ page }) => {
   const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
-  const flip = reply.getByRole('button', { name: 'Turn the card' });
-  await flip.click();
+  await reply.getByRole('button', { name: 'Turn the card' }).nth(1).click();
+  await expect(reply.getByText('Second answer')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
+  await reply.getByRole('button', { name: 'Turn the card' }).first().click();
   await expect(reply.getByText('Answer on the back')).toBeVisible();
-  await expect(reply.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-edit')));
   await expect(reply.getByText('Updated result', { exact: true })).toBeVisible();
   await expect(reply.getByText('Second result')).toHaveCount(0);
   await expect(reply.getByText('Answer on the back')).toBeVisible();
-  await expect(reply.getByRole('button', { name: 'Back to question' })).toBeFocused();
+  await expect(reply.getByText('Second answer')).toBeVisible();
+  await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
   await expect(reply.getByText('Updated interactive view', { exact: true })).toBeVisible();
   await expect(reply.getByRole('button', { name: 'Updated interactive view' })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
@@ -5152,7 +5294,7 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
@@ -5207,16 +5349,13 @@ test('shared appearance and chat controls follow the reference across desktop an
     path: testInfo.outputPath('settings-light.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: /Theme style/ }).click();
-  await page.getByRole('option', { name: 'Philosophy' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 244, 238)');
   await page.getByRole('link', { name: 'Close settings' }).click();
   await expect(page).toHaveURL(`/chat/${richId}`);
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 17, 16)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-theme-style', 'philosophy');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
@@ -5482,6 +5621,9 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     const instance = await chart.getAttribute('_echarts_instance_');
     const current = page.getByRole('region', { name: 'Current', exact: true });
     await expect(current.getByRole('button')).toHaveCount(0);
+    // The chart typesets its axis labels near the viewport.
+    await chart.scrollIntoViewIfNeeded();
+    await expect(chart).toBeInViewport();
     await expect(chart.locator('foreignObject[data-viz-math]')).toHaveCount(2);
     await chart.click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Reset figure' })).toBeVisible();
@@ -6034,5 +6176,108 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   const scroll = browser.locator('[class*=sourceScroll]');
   expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('inspecting figure source preserves the running inline document', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const { errors, wasSent } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Interactive figure',
+        messages: [
+          {
+            id: 'figure-counter',
+            role: 'assistant',
+            rawText: [
+              '~~~html',
+              '<label>Reading <input type="number" value="2"></label>',
+              '~~~',
+              '',
+              'Keep reading below the figure.',
+            ].join('\n'),
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const figure = page.getByRole('region', { name: 'Visualization', exact: true });
+  const stage = figure.getByRole('group', { name: 'Visualization', exact: true });
+  const frame = figure.locator('iframe');
+  await expect(frame).toBeVisible({ timeout: 15_000 });
+  const original = await frame.elementHandle();
+  const field = frame.contentFrame().getByRole('spinbutton', { name: 'Reading' });
+  await field.fill('37');
+  await expect(field).toHaveValue('37');
+  const under = page.getByText('Keep reading below the figure.', { exact: true });
+  await stage.focus();
+  const before = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Source', exact: true }).click();
+  await expect(figure.getByRole('textbox', { name: 'Source' })).toBeVisible();
+  await expect(frame).toBeHidden();
+  await expect(figure.locator('[inert] iframe')).toHaveCount(1);
+  await expect(stage).toBeFocused();
+  const inSource = await under.evaluate((node) => node.getBoundingClientRect().top);
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Preview', exact: true }).click();
+  await expect(field).toHaveValue('37');
+  expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(Math.abs(before - inSource)).toBeLessThan(2);
+  await expect(stage).toBeFocused();
+  await stage.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Reload', exact: true }).click();
+  await expect(field).toHaveValue('2');
+  expect(wasSent()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { errors, wasSent } = await fixture(page);
+  const columns = [
+    { key: 'reading', label: 'Reading' },
+    ...Array.from({ length: 11 }, (_, i) => ({
+      key: `position${i}`,
+      label: `Measurement position ${i + 1}`,
+    })),
+  ];
+  const data = [2, -2, 1.2, '', -10, 0, 1.15, 10, null].map((reading) => ({ reading }));
+  const source = `root = Table(${JSON.stringify(columns)}, ${JSON.stringify(data)}, "Measurements", true)`;
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Measurements',
+        messages: [
+          { id: 'readings', role: 'assistant', rawText: ['~~~openui', source, '~~~'].join('\n') },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const region = page.getByRole('region', { name: 'Scrollable table' });
+  const table = page.getByRole('table', { name: 'Measurements' });
+  const firstColumn = table.getByRole('columnheader').first();
+  const sort = firstColumn.getByRole('button');
+
+  await sort.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(region).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'ascending');
+  await expect(sort).toBeFocused();
+  const values = table.getByRole('row').locator('td:first-child');
+  await expect(values).toHaveText(['-10', '-2', '0', '1.15', '1.2', '2', '10', '', '']);
+  await sort.press('Enter');
+  await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
+  await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
+  expect(wasSent()).toBe(false);
   expect(errors).toEqual([]);
 });

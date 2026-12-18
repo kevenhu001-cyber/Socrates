@@ -296,7 +296,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           <Button
             size="sm"
             color="secondary"
-            variant="outline"
+            variant="soft"
             pill
             onClick={() => void download()}
           >
@@ -385,7 +385,7 @@ export default function OfficeStudio({ file }: { file: OfficeFileMeta }) {
           <Button
             size="sm"
             color="secondary"
-            variant="outline"
+            variant="soft"
             disabled={saving}
             onClick={() => blocker.state === 'blocked' && blocker.proceed()}
           >

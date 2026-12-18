@@ -302,7 +302,7 @@ function CookieConsent() {
       <div className="cookieConsentActions">
         <SdkButton
           color="secondary"
-          variant="outline"
+          variant="soft"
           size="md"
           onClick={() => choose('essential')}
         >

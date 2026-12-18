@@ -92,6 +92,8 @@ export function applyOcrOutcome(
   if (ocr.pageTexts.size && result.pages) {
     const bodies = result.pages.slice();
     for (const [pageNumber, text] of ocr.pageTexts) bodies[pageNumber - 1] = text;
+    result.pages = bodies;
+    result.pagesMissingText = stillMissing;
     result.text = formatPdfPages(bodies);
     result.meta.ocrPages = compressPageList([...ocr.pageTexts.keys()]);
     result.meta.ocrEngine = ocr.engine;

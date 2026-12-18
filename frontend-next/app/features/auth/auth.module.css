@@ -69,14 +69,6 @@
   :is(:global(.mantine-TextInput-input), :global(.mantine-PasswordInput-input)):focus-within {
   border-color: var(--sc-focus);
 }
-.signInAction.signInAction[data-variant='default'] {
-  background: var(--sc-canvas);
-  border: 1px solid var(--sc-line-strong);
-  color: var(--sc-text);
-}
-.signInAction.signInAction[data-variant='default']:hover {
-  background: var(--sc-hover);
-}
 .signInAction.signInAction[type='submit']:not(:disabled) {
   background: var(--sc-brand-fill);
   color: var(--sc-on-action);
@@ -139,7 +131,6 @@
 }
 .methodList .signInAction.signInAction {
   background: transparent;
-  border-color: var(--sc-line);
   font-size: var(--sc-fs-ui);
 }
 .methodList .githubMark {

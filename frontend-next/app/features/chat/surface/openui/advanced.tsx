@@ -126,7 +126,7 @@ export function CalculatorView({ props }: ComponentRenderProps) {
           <Button
             key={key}
             size="sm"
-            variant={key === '=' ? 'filled' : 'default'}
+            variant={key === '=' ? 'filled' : 'light'}
             aria-label={key === 'Backspace' ? t({ en: 'Backspace', zh: '退格' }) : undefined}
             onClick={() => dispatch(key)}
           >
@@ -200,7 +200,7 @@ export function TimerView({ props, statementId }: ComponentRenderProps) {
       </Text>
       <Button
         size="compact-sm"
-        variant="default"
+        variant="light"
         disabled={left === 0}
         onClick={() => {
           if (start == null) setStart(left);
@@ -268,7 +268,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
       <Group gap={6}>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={index <= 0}
           onClick={() => select(index - 1)}
         >
@@ -276,7 +276,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
         </Button>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={!last}
           onClick={() => {
             if (!playing && index === last) setValue(0);
@@ -287,7 +287,7 @@ export function StepPlayerView({ props, statementId }: ComponentRenderProps) {
         </Button>
         <Button
           size="compact-sm"
-          variant="default"
+          variant="light"
           disabled={index >= last}
           onClick={() => select(index + 1)}
         >
@@ -334,40 +334,56 @@ function tableCell(row: Record<string, unknown>, key: string) {
 }
 
 export function TableView({ props }: ComponentRenderProps) {
-  const columns = rows(props.columns)
-    .slice(0, 16)
-    .map(record)
-    .filter((column) => text(column.key));
+  const t = useLanguage();
+  const scrollBox = useRef<HTMLDivElement>(null);
+  const [scrollable, setScrollable] = useState(false);
+  const columns = useMemo(
+    () => rows(props.columns).slice(0, 16).map(record).filter((column) => text(column.key)),
+    [props.columns],
+  );
   const [sort, setSort] = useState<{ key: string; direction: 'ascending' | 'descending' }>();
   const active = props.sortable === true ? sort : undefined;
-  const records = useMemo(() => {
+  const { records, numeric } = useMemo(() => {
     const data = rows(props.rows).slice(0, 100).map(record);
-    if (!active) return data;
-    const { key, direction } = active;
-    const sign = direction === 'ascending' ? 1 : -1;
-    return data.sort((a, b) => sign * collator.compare(tableCell(a, key), tableCell(b, key)));
-  }, [active, props.rows]);
+    // Keep alignment and sorting on the same numeric interpretation.
+    const numeric = new Set(
+      columns.map(({ key }) => text(key)).filter((key) => {
+        const values = data.map((entry) => tableCell(entry, key)).filter((value) => value.trim());
+        return values.length > 0 && values.every((value) => Number.isFinite(Number(value)));
+      }),
+    );
+    if (active) {
+      const { key, direction } = active;
+      const sign = direction === 'ascending' ? 1 : -1;
+      const isNumeric = numeric.has(key);
+      data.sort((left, right) => {
+        const a = tableCell(left, key);
+        const b = tableCell(right, key);
+        if (!a.trim() || !b.trim()) return Number(!a.trim()) - Number(!b.trim());
+        return sign * (isNumeric ? Number(a) - Number(b) : collator.compare(a, b));
+      });
+    }
+    return { records: data, numeric };
+  }, [active, columns, props.rows]);
+  useEffect(() => {
+    const box = scrollBox.current;
+    if (!box) return;
+    const measure = () => setScrollable(box.scrollWidth > box.clientWidth + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, [columns.length]);
   if (!columns.length) return null;
-  /* A numeric column stays right-aligned even when a few cells are missing. */
-  const numeric = new Set(
-    columns
-      .filter(({ key }) => {
-        const values = records
-          .map((entry) => entry[text(key)])
-          .filter((value) => value !== null && value !== undefined && value !== '');
-        return (
-          values.length > 0 &&
-          values.every(
-            (value) =>
-              typeof value === 'number' ||
-              (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))),
-          )
-        );
-      })
-      .map(({ key }) => text(key)),
-  );
   return (
-    <div className={styles.surfaceTableWrap}>
+    <div
+      ref={scrollBox}
+      className={styles.surfaceTableWrap}
+      role={scrollable ? 'region' : undefined}
+      aria-label={scrollable ? t({ en: 'Scrollable table', zh: '可横向滚动的表格' }) : undefined}
+      tabIndex={scrollable ? 0 : undefined}
+    >
       <Table className={styles.surfaceTable}>
         {text(props.caption) && (
           <caption>

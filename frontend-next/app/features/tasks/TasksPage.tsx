@@ -326,7 +326,7 @@ export default function TasksPage() {
             })}
           </Text>
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setDeleteTarget(null)}>
+            <Button variant="light" onClick={() => setDeleteTarget(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button color="red" loading={deleteTask.isPending} onClick={() => void confirmDelete()}>

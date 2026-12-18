@@ -8,7 +8,7 @@
   color: var(--slide-ink, var(--sc-text));
   font-family: var(--sc-font-ui);
   text-align: start;
-  --selection-ink: var(--sc-accent-blue, var(--sc-action));
+  --selection-ink: var(--sc-action);
 }
 
 .canvas[data-read-only] {

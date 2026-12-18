@@ -35,6 +35,7 @@ export interface UiSurface {
 export interface TurnActivityView {
   id?: string;
   toolCallId?: string;
+  toolName?: string;
   kind?: string;
   phase?: string;
   startedAt?: number;
@@ -104,6 +105,45 @@ export function messageId(message: StoredMessage) {
 
 // Provider tool IDs need only be unique within a turn (e.g. call_0).
 export const stepKey = (id: string, toolCallId: string) => JSON.stringify([id, toolCallId]);
+
+/** Live status wins while replacing a previous reply. Saved messages use the
+ * same turn runtime lifecycle as the streaming transport. */
+export function messageState(message: StoredMessage): StoredMessage['state'] {
+  if (message.state) return message.state;
+  if (message.turnRuntime?.lifecycle === 'failed') return 'failed';
+  if (message.turnRuntime?.lifecycle === 'stopped') return 'cancelled';
+  return undefined;
+}
+
+// Narrow on purpose: retries start a new generation. Unknown or potentially
+// mutating tools must not normalize an uncertain outcome into a blind replay.
+const retrySafeTools = new Set([
+  'web_search',
+  'web_fetch',
+  'arxiv_search',
+  'image_search',
+  'read_attachment',
+  'read_tool_result',
+  'search_connectors',
+  'get_connector_spec',
+  'get_ui_contract',
+  'render_intelligent_ui',
+  'patch_intelligent_ui',
+  'cite_sources',
+]);
+
+export function canRetryIncompleteTurn(message: StoredMessage) {
+  return (
+    (message.toolCalls ?? []).every((call) => {
+      const { name, tool, toolName } = record(call);
+      const key = name ?? tool ?? toolName;
+      return typeof key === 'string' && retrySafeTools.has(key);
+    }) &&
+    (message.turnRuntime?.activities ?? []).every(
+      (entry) => entry.kind !== 'tool' || retrySafeTools.has(entry.toolName ?? ''),
+    )
+  );
+}
 
 export function isVisibleMessage(message: StoredMessage) {
   return message.role === 'assistant' || message.role === 'user';
@@ -359,12 +399,13 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
   const activities = message.turnRuntime?.activities ?? [];
   const initial: TurnObservationPart[] = [];
   let pending: TurnObservationPart[] = [];
+  const messageStatus = messageState(message);
   const settled =
-    message.state === 'working'
+    messageStatus === 'working'
       ? 'running'
-      : message.state === 'cancelled'
+      : messageStatus === 'cancelled'
         ? 'stopped'
-        : message.state === 'failed'
+        : messageStatus === 'failed'
           ? 'failed'
           : 'done';
   const activityId = (entry: TurnActivityView, index: number) => 'activity:' + (entry.id || index);
@@ -458,6 +499,7 @@ function turnObservations(message: StoredMessage, visibleTools: Set<string>) {
 
 export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   const id = messageId(message);
+  const messageStatus = messageState(message);
   // Stored tool and citation offsets refer to the original text. Filter
   // after slicing, sharing state across tool boundaries.
   const text = message.rawText ?? message.content ?? '';
@@ -499,7 +541,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     const known = new Set(calls.map(toolId));
     for (const surface of message.turnRuntime.uiSurfaces) {
       const committed = surface.phase === 'committed';
-      const preview = message.state === 'working' && surface.phase === 'streaming';
+      const preview = messageStatus === 'working' && surface.phase === 'streaming';
       if (
         (!committed && !preview) ||
         !surface.toolCallId ||
@@ -545,7 +587,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
     }
     const name = tool.name ?? tool.tool ?? tool.toolName;
     if (
-      message.state === 'working' &&
+      messageStatus === 'working' &&
       (name === 'render_intelligent_ui' || name === 'render_visualization') &&
       tool.drawing &&
       !tool.ok &&
@@ -580,7 +622,7 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   /* Thought intervals that trail the finished prose report work the reader
      can no longer act on — the answer is already final. A public summary, a
      failure or a user-requested stop still belongs to the turn. */
-  const answered = message.state !== 'working' && text.trim().length > 0;
+  const answered = !messageStatus && text.trim().length > 0;
   content.push(
     ...(answered
       ? observations.trailing.filter(
@@ -592,11 +634,11 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
       : observations.trailing),
   );
   const status =
-    message.state === 'working'
+    messageStatus === 'working'
       ? { type: 'running' as const }
-      : message.state === 'failed'
+      : messageStatus === 'failed'
         ? { type: 'incomplete' as const, reason: 'error' as const }
-        : message.state === 'cancelled'
+        : messageStatus === 'cancelled'
           ? { type: 'incomplete' as const, reason: 'cancelled' as const }
           : { type: 'complete' as const, reason: 'stop' as const };
   const custom: Record<string, unknown> = {};
@@ -608,7 +650,12 @@ export function toThreadMessage(message: StoredMessage): ThreadMessageLike {
   );
   if (unambiguous.length) custom.citationParts = unambiguous;
   if (message.feedback === 'up' || message.feedback === 'down') custom.feedback = message.feedback;
-  if (message.state === 'failed' && message.failure) custom.failure = message.failure;
+  if (messageStatus === 'failed' && message.failure) custom.failure = message.failure;
+  if (
+    (messageStatus === 'failed' || messageStatus === 'cancelled') &&
+    !canRetryIncompleteTurn(message)
+  )
+    custom.retryUnsafe = true;
   if (filter?.detected) {
     custom.filteredToolMarkup = !content.some(
       (entry) => entry.type === 'text' && entry.text.trim(),

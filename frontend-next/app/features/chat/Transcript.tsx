@@ -20,6 +20,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -574,6 +575,27 @@ function ResponseSources({
   setOrigin: (origin: SourcesOrigin) => void;
 }>) {
   const t = useLanguage();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  function directSourceKeys(event: KeyboardEvent<HTMLElement>) {
+    if (origin !== 'trigger' || event.nativeEvent.isComposing) return;
+    const onTrigger = event.currentTarget === trigger.current;
+    if (onTrigger && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      setOrigin(null);
+      return;
+    }
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    // The nonmodal list is portaled, so link its first item to the opener's tab order.
+    const firstLink = panel.current?.querySelector<HTMLAnchorElement>('a[href]');
+    if (!firstLink || (event.shiftKey ? event.target !== firstLink : !onTrigger)) return;
+    event.preventDefault();
+    if (event.shiftKey) trigger.current?.focus({ preventScroll: true });
+    else firstLink.focus();
+  }
+
   const sites = new Map<string, LinkedSource>();
   for (const page of pages) {
     if (!sites.has(page.host)) sites.set(page.host, page);
@@ -597,10 +619,12 @@ function ResponseSources({
     >
       <Popover.Target>
         <button
+          ref={trigger}
           type="button"
           className={styles.responseSourcesTrigger}
           aria-label={count}
           onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+          onKeyDown={directSourceKeys}
         >
           <span className={activityStyles.sites} aria-hidden>
             {[...sites.values()].map((site) => (
@@ -610,7 +634,12 @@ function ResponseSources({
           <span>{t({ en: 'Sources', zh: '来源' })}</span>
         </button>
       </Popover.Target>
-      <Popover.Dropdown className={styles.sourcesPopover} aria-label={count}>
+      <Popover.Dropdown
+        ref={panel}
+        onKeyDown={directSourceKeys}
+        className={styles.sourcesPopover}
+        aria-label={count}
+      >
         <div className={styles.sourcesPopoverTitle}>{count}</div>
         <SourceBrowser pages={pages} />
       </Popover.Dropdown>
@@ -1814,12 +1843,13 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
     state.message.status?.type === 'incomplete' ? state.message.status.reason : null,
   );
   const failure = useAuiState((state) => state.message.metadata.custom?.failure);
+  const retryUnsafe = useAuiState((state) => state.message.metadata.custom?.retryUnsafe === true);
   if (reason !== 'error' && reason !== 'cancelled') return null;
   const failed = reason === 'error';
   let notice = t({ en: 'Stopped generating', zh: '已停止生成' });
   if (failed) {
     notice =
-      typeof failure === 'string' && failure
+      !retryUnsafe && typeof failure === 'string' && failure
         ? failure
         : t({ en: 'The response did not finish.', zh: '未能完成回复。' });
   }
@@ -1828,9 +1858,17 @@ function TurnRecovery({ readOnly }: Readonly<{ readOnly?: boolean }>) {
       <Marker tone={failed ? 'error' : 'status'}>
         <MarkerContent>{notice}</MarkerContent>
       </Marker>
-      {!readOnly && (
+      {!readOnly && retryUnsafe && (
+        <Text size="sm" c="dimmed">
+          {t({
+            en: 'Review the tool activity before asking a follow-up.',
+            zh: '请先查看工具活动，再继续追问。',
+          })}
+        </Text>
+      )}
+      {!readOnly && !retryUnsafe && (
         <ActionBarPrimitive.Reload asChild>
-          <Button color="secondary" variant="outline" pill size="sm" className={styles.turnRetry}>
+          <Button color="secondary" variant="soft" pill size="sm" className={styles.turnRetry}>
             {t({ en: 'Try again', zh: '重试' })}
           </Button>
         </ActionBarPrimitive.Reload>
@@ -2190,7 +2228,7 @@ function EditMessage() {
           <Button
             onClickCapture={restoreOnCancel}
             color="secondary"
-            variant="outline"
+            variant="soft"
             size="lg"
             pill
           >
@@ -2707,7 +2745,7 @@ export function ScrollToBottom() {
     <ThreadPrimitive.ScrollToBottom asChild behavior={allowMotion ? 'smooth' : 'instant'}>
       <Button
         color="secondary"
-        variant="outline"
+        variant="soft"
         size="lg"
         uniform
         pill

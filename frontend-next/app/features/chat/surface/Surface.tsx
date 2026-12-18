@@ -12,11 +12,14 @@ import {
   Text,
 } from '@mantine/core';
 import {
+  Component,
   lazy,
   memo,
   useDeferredValue,
   Suspense,
   useContext,
+  useEffect,
+  useId,
   useMemo,
   useState,
   type CSSProperties,
@@ -28,7 +31,9 @@ import {
   isSafeIntelligentUiStateKey,
   normalizeIntelligentUiImageUrl,
   parseIntelligentUiRecords,
+  resolveIntelligentUiValue,
   type IntelligentUiNode,
+  type IntelligentUiNodeType,
   type IntelligentUiState,
 } from '@socrates/core/intelligentUi';
 import { useLanguage } from '../../../lib/language';
@@ -37,11 +42,14 @@ import styles from '../chat.module.css';
 import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
+import { ExpandableSurface } from './ExpandableSurface';
 import OpenUiView from './openui/OpenUiView';
+import { publishWidgetContext, unpublishWidgetContext } from './widgetContext';
 import {
   asNumber,
   asText,
   childMap,
+  dispatchPrompt,
   executeAction,
   isRecord,
   mergeDefaults,
@@ -69,11 +77,83 @@ import { RichText } from '../RichText';
  */
 
 const Simulation = lazy(() => import('./simulation/Simulation'));
+const NO_TOOLS: ReadonlyArray<unknown> = [];
+const EXPANDABLE_NODE_TYPES = new Set<IntelligentUiNodeType>([
+  'chart',
+  'demonstration',
+  'entity',
+  'image-gallery',
+  'openui',
+  'physics',
+  'table',
+  'tabs',
+  'visualization',
+]);
 
 function surfaceNodes(source: string): IntelligentUiNode[] {
   const text = String(source || '').trim();
   if (!text) return [];
   return parseIntelligentUiRecords(text);
+}
+
+function contextText(value: unknown, length = 80) {
+  const text = asText(value).replace(/\s+/g, ' ').trim();
+  return text.length > length ? `${text.slice(0, length - 1)}…` : text;
+}
+
+function controlValueText(
+  node: IntelligentUiNode,
+  value: unknown,
+  resolution: { state: IntelligentUiState; tools: ReadonlyArray<unknown> },
+) {
+  if (node.type === 'choice' && Array.isArray(node.options)) {
+    for (const option of node.options.filter(isRecord)) {
+      if (Object.is(resolveIntelligentUiValue(option.value, resolution), value))
+        return contextText(resolveIntelligentUiValue(option.label ?? option.value, resolution));
+    }
+  }
+  if (node.type === 'tabs' && Array.isArray(node.tabs)) {
+    for (const tab of node.tabs.filter(isRecord)) {
+      if (tab.id === value)
+        return contextText(resolveIntelligentUiValue(tab.label ?? tab.id, resolution));
+    }
+  }
+  if (node.type === 'steps' && typeof value === 'number' && Array.isArray(node.items)) {
+    const item = node.items.filter(isRecord)[Math.max(0, Math.round(value))];
+    if (item)
+      return contextText(resolveIntelligentUiValue(item.title ?? item.label, resolution));
+  }
+  const suffix = contextText(resolveIntelligentUiValue(node.suffix, resolution), 16);
+  const text = contextText(value);
+  return suffix && text ? `${text} ${suffix}` : text;
+}
+
+function widgetDetails(
+  nodes: ReadonlyArray<IntelligentUiNode>,
+  state: IntelligentUiState,
+  defaults: IntelligentUiState,
+  tools: ReadonlyArray<unknown>,
+) {
+  const resolution = { state, tools };
+  const seen = new Set<string>();
+  const parts: string[] = [];
+  let omitted = 0;
+  for (const node of nodes) {
+    const bind = typeof node.bind === 'string' ? node.bind : '';
+    if (!bind || seen.has(bind) || !(bind in state) || Object.is(state[bind], defaults[bind]))
+      continue;
+    seen.add(bind);
+    if (parts.length >= 6) {
+      omitted += 1;
+      continue;
+    }
+    const label =
+      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || bind;
+    const value = controlValueText(node, state[bind], resolution);
+    if (value) parts.push(`${label}: ${value}`);
+  }
+  if (omitted) parts.push(`+${omitted} more changed controls`);
+  return parts.join('; ');
 }
 
 function serializedKey(value: unknown, prefix: string) {
@@ -672,7 +752,7 @@ function EntityNode({
           <Button
             size="compact-sm"
             radius="xl"
-            variant="default"
+            variant="light"
             onClick={() => action && executeAction(action, context)}
           >
             <RichText inline text={actionLabel} />
@@ -1016,7 +1096,7 @@ function ChoiceNode({ node, context }: NodeProps) {
               key={`${node.id}-${index}`}
               size="compact-sm"
               radius="xl"
-              variant={selected ? 'filled' : 'default'}
+              variant={selected ? 'filled' : 'light'}
               aria-pressed={selected}
               onClick={() => bind && setBoundValue(context, bind, optionValue)}
             >
@@ -1068,7 +1148,7 @@ function ButtonNode({ node, context }: NodeProps) {
     <Button
       size="compact-sm"
       radius="xl"
-      variant={node.primary === true ? 'filled' : 'default'}
+      variant={node.primary === true ? 'filled' : 'light'}
       onClick={() => executeAction(action, context)}
     >
       <RichText inline text={label} />
@@ -1086,7 +1166,7 @@ function PendingOutput({ children }: Readonly<{ children: ReactNode }>) {
 
 function OpenUiNode({ node }: Readonly<{ node: IntelligentUiNode }>) {
   if (typeof node.source !== 'string') return <Unsupported node={node} />;
-  return <OpenUiView source={node.source} />;
+  return <OpenUiView source={node.source} expandable={false} />;
 }
 
 function simulationSource(node: IntelligentUiNode) {
@@ -1114,7 +1194,11 @@ function SimulationNode({ node, context }: NodeProps) {
   );
   return (
     <Suspense fallback={fallback}>
-      <Simulation source={simulationSource(node)} title={title || undefined} />
+      <Simulation
+        source={simulationSource(node)}
+        title={title || undefined}
+        expanded={context.expanded}
+      />
     </Suspense>
   );
 }
@@ -1170,10 +1254,92 @@ function Node({ node, context }: NodeProps) {
   return <Renderer node={node} context={context} />;
 }
 
+function SurfaceFallback({
+  source,
+  title,
+  error,
+  onRetry,
+}: Readonly<{
+  source: string;
+  title?: string;
+  error: string;
+  onRetry: () => void;
+}>) {
+  const t = useLanguage();
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const clipped = source.length > 4000 ? `${source.slice(0, 4000)}\n…` : source;
+  const repair = () => {
+    const subjectEn = title ? ` "${title.replace(/\s+/g, ' ').slice(0, 100)}"` : '';
+    const subjectZh = title ? `「${title.replace(/\s+/g, ' ').slice(0, 100)}」` : '';
+    const reason = error ? `: ${error}` : '';
+    dispatchPrompt(
+      t({
+        en: `Repair the interactive result${subjectEn} in this conversation. The renderer failed${reason}. Regenerate a complete declarative render_intelligent_ui document that preserves the intended data and controls, and keep the essential explanation in prose.`,
+        zh: `修复当前对话中的交互结果${subjectZh}。渲染器执行失败${reason ? `（${error}）` : ''}。请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有数据和交互控件，并在正文中保留关键解释。`,
+      }),
+    );
+  };
+  return (
+    <div className={styles.surfaceError}>
+      <div className={styles.surfaceErrorCopy} role="alert">
+        <strong>{t({ en: 'This interactive result could not be displayed.', zh: '该交互结果无法显示。' })}</strong>
+        <span>
+          {t({
+            en: 'The conversation is intact. Retry the local renderer, or ask AI to repair the component.',
+            zh: '对话内容仍然保留。可以重试本地渲染，或让 AI 修复该组件。',
+          })}
+        </span>
+      </div>
+      <div className={styles.surfaceErrorActions}>
+        <Button size="compact-xs" variant="light" radius="xl" onClick={onRetry}>
+          {t({ en: 'Retry', zh: '重试' })}
+        </Button>
+        {!readOnly && (
+          <Button size="compact-xs" variant="subtle" radius="xl" onClick={repair}>
+            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+          </Button>
+        )}
+      </div>
+      <details className={styles.surfaceSource}>
+        <summary>{t({ en: 'View component source', zh: '查看组件源数据' })}</summary>
+        <pre>{clipped}</pre>
+      </details>
+    </div>
+  );
+}
+
+class SurfaceErrorBoundary extends Component<
+  {
+    children: ReactNode;
+    fallback: (error: string, retry: () => void) => ReactNode;
+    resetKey: string;
+  },
+  { error: string | null }
+> {
+  state = { error: null };
+
+  static getDerivedStateFromError(error: unknown) {
+    const message =
+      error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 180) : 'Render error';
+    return { error: message };
+  }
+
+  componentDidUpdate(previous: Readonly<{ resetKey: string }>) {
+    if (previous.resetKey !== this.props.resetKey && this.state.error) this.retry();
+  }
+
+  retry = () => this.setState({ error: null });
+
+  render() {
+    if (this.state.error) return this.props.fallback(this.state.error, this.retry);
+    return this.props.children;
+  }
+}
+
 function Surface({
   source,
   title,
-  tools = [],
+  tools = NO_TOOLS,
 }: Readonly<{
   source: string;
   title?: string;
@@ -1181,6 +1347,7 @@ function Surface({
 }>) {
   const t = useLanguage();
   const readOnly = useContext(TranscriptReadOnlyContext);
+  const widgetId = useId();
   const nodes = useMemo(() => surfaceNodes(source), [source]);
   const defaults = useMemo(() => initialStateForNodes(nodes), [nodes]);
   const children = useMemo(() => childMap(nodes), [nodes]);
@@ -1191,6 +1358,25 @@ function Surface({
     setSeenDefaults(defaults);
     setState((previous) => mergeDefaults(previous, defaults));
   }
+  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools), [
+    nodes,
+    state,
+    defaults,
+    tools,
+  ]);
+  const documentTitle = useMemo(() => {
+    if (title) return title;
+    const titled = nodes.find((node) => !node.parent && node.title);
+    return titled
+      ? contextText(resolveIntelligentUiValue(titled.title, { state, tools }), 80)
+      : undefined;
+  }, [title, nodes, state, tools]);
+  const expandable =
+    nodes.some((node) => EXPANDABLE_NODE_TYPES.has(node.type)) || nodes.length >= 8;
+  useEffect(() => {
+    publishWidgetContext(widgetId, documentTitle, details);
+    return () => unpublishWidgetContext(widgetId);
+  }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
@@ -1200,39 +1386,56 @@ function Surface({
         {t({ en: 'This component could not be displayed.', zh: '该组件无法显示。' })}
       </output>
     );
-  const context: RenderContext = {
-    state,
-    setState,
-    children,
-    nodesById,
-    tools,
-    readOnly,
-  };
   return (
-    <section
-      className={styles.surface}
+    <ExpandableSurface
+      label={t({ en: 'Interactive result', zh: '交互结果' })}
+      expandable={expandable}
       data-surface
-      aria-label={title || t({ en: 'Interactive result', zh: '交互结果' })}
+      actions={
+        resettable ? (
+          <Button
+            disabled={!changed}
+            variant="subtle"
+            size="compact-xs"
+            radius="xl"
+            className={styles.surfaceReset}
+            onClick={() => setState(defaults)}
+          >
+            {t({ en: 'Reset values', zh: '重置参数' })}
+          </Button>
+        ) : undefined
+      }
     >
-      {resettable && (
-        <Button
-          disabled={!changed}
-          variant="subtle"
-          size="compact-xs"
-          radius="xl"
-          className={styles.surfaceReset}
-          onClick={() => setState(defaults)}
-        >
-          {t({ en: 'Reset values', zh: '重置参数' })}
-        </Button>
+      {(expanded) => (
+        <Stack gap={10}>
+          {roots.map((node) => (
+            <Node
+              key={node.id}
+              node={node}
+              context={{ state, setState, children, nodesById, tools, readOnly, expanded }}
+            />
+          ))}
+        </Stack>
       )}
-      <Stack gap={10}>
-        {roots.map((node) => (
-          <Node key={node.id} node={node} context={context} />
-        ))}
-      </Stack>
-    </section>
+    </ExpandableSurface>
   );
 }
 
-export default memo(Surface);
+function SurfaceWithBoundary(props: Readonly<{
+  source: string;
+  title?: string;
+  tools?: ReadonlyArray<unknown>;
+}>) {
+  return (
+    <SurfaceErrorBoundary
+      resetKey={props.source}
+      fallback={(error, retry) => (
+        <SurfaceFallback source={props.source} title={props.title} error={error} onRetry={retry} />
+      )}
+    >
+      <Surface {...props} />
+    </SurfaceErrorBoundary>
+  );
+}
+
+export default memo(SurfaceWithBoundary);

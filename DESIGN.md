@@ -47,7 +47,7 @@ measurement or generic prompt into an undocumented global token.
 - Use one quiet pill for the current conversation, one overflow menu per row, and existing 44 px
   touch targets. Keep related chat actions in the menu rather than adding a second trailing control.
 - Use pure black ink on white and pure white ink on black in the standard theme. Show selection
-  with a single neutral fill, not a second text color. The optional Philosophy palette stays distinct.
+  with a single neutral fill, not a second text color.
 - Only the list scrolls. Keep the footer out of the scroll area and clear of the bottom safe area.
   Closing the drawer returns to its trigger; dismissing search returns to its drawer shortcut.
 
@@ -94,7 +94,7 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 - Reading and actual work are primary. Keep navigation quiet, place actions where they are used,
   reserve color for meaning and emphasis, and avoid decorative gradients or nested cards.
 - Apply semantic `--sc-*` roles. Do not put a second palette/geometry ladder in a route. The
-  default palettes alias SDK semantics; preserve the optional Philosophy theme.
+  default palettes alias SDK semantics.
 - Page and sidebar: `--sc-canvas` / `--sc-sidebar`; content surface: `--sc-panel`;
   overlay: `--sc-float` / `--sc-dialog`; hover/selected: `--sc-hover` / `--sc-active`.
   Text: `--sc-text`, `--sc-dimmed`, `--sc-faint`; borders: `--sc-line*`;

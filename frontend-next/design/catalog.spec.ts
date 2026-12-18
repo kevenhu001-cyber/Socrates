@@ -15,6 +15,7 @@ for (const theme of ['light', 'dark'] as const) {
         'empty-states',
         'trace-activity',
         'figures',
+        'interactive-surface-expansion',
       ]) {
         await page.goto(
           `/iframe.html?id=socrates-component-catalog--${story}&viewMode=story&globals=theme:${theme}`,
@@ -47,6 +48,11 @@ for (const theme of ['light', 'dark'] as const) {
         } else if (story === 'figures') {
           await expect(page.getByText('Derivative at a point')).toBeVisible();
           await expect(page.getByText('Rendering…')).toBeVisible();
+        } else if (story === 'interactive-surface-expansion') {
+          await expect(
+            page.getByRole('button', { name: 'Expand interactive result' }),
+          ).toBeVisible();
+          await expect(page.getByText('Study hours')).toBeVisible();
         } else {
           const search = page.getByRole('searchbox', { name: 'Search files' });
           await search.fill('notes');

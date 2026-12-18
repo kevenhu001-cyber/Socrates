@@ -224,7 +224,7 @@ export function NotificationSettingsSection() {
             {permission === 'default' ? (
               <Button
                 color="secondary"
-                variant="outline"
+                variant="soft"
                 loading={requesting}
                 onClick={() => void requestPermission()}
               >

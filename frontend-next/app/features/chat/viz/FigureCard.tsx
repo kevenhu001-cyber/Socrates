@@ -125,6 +125,7 @@ export function FigureCard({
           withinPortal
           position="bottom-start"
           clickOutsideEvents={['mousedown', 'touchstart']}
+          withInitialFocusPlaceholder={false}
         >
           <Menu.ContextMenu>{stage}</Menu.ContextMenu>
           <Menu.Dropdown>{actions}</Menu.Dropdown>

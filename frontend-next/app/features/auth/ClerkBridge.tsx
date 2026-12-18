@@ -50,7 +50,7 @@ export default function ClerkSignInOption({
   const [opened, setOpened] = useState(false);
   if (!opened) {
     return (
-      <Button size="md" radius="xl" variant="default" onClick={() => setOpened(true)}>
+      <Button size="md" radius="xl" variant="light" onClick={() => setOpened(true)}>
         {t({ en: 'Continue with Clerk', zh: '使用 Clerk 继续' })}
       </Button>
     );

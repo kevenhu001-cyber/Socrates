@@ -160,7 +160,7 @@ export function WritingAssistant({
                 <Button
                   key={item}
                   color="secondary"
-                  variant="outline"
+                  variant="soft"
                   size="sm"
                   disabled={busy}
                   onClick={() => setInstruction(item)}
@@ -193,7 +193,7 @@ export function WritingAssistant({
             <Button
               size="sm"
               color="secondary"
-              variant="outline"
+              variant="soft"
               loading={busy}
               disabled={!model || !instruction.trim()}
               onClick={() => void generate()}

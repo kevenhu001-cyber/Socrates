@@ -497,7 +497,7 @@ export function ModelsSettingsSection() {
           </Text>
           {actionError && <Alert color="danger" variant="soft" description={actionError} />}
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmDelete(null)}>
+            <Button variant="light" onClick={() => setConfirmDelete(null)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button color="red" loading={deleteKey.isPending} onClick={() => void removeProvider()}>
@@ -522,7 +522,7 @@ export function ModelsSettingsSection() {
           </Text>
           {actionError && <Alert color="danger" variant="soft" description={actionError} />}
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmClear(false)}>
+            <Button variant="light" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button color="red" loading={clearing} onClick={() => void clearProviders()}>

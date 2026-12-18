@@ -69,7 +69,7 @@
   outline: 2px solid var(--sc-focus);
 }
 .aiSend.aiSend {
-  --color-background-primary-solid: var(--sc-accent-blue);
+  --color-background-primary-solid: var(--sc-action);
   --color-text-primary-solid: white;
 }
 .aiHint {
@@ -220,7 +220,7 @@
   border-radius: calc(var(--sc-radius-compact) * 0.66);
 }
 .sorterThumb[aria-current] {
-  box-shadow: 0 0 0 2px var(--sc-accent-blue);
+  box-shadow: 0 0 0 2px var(--sc-action);
 }
 .sorterMeta {
   display: flex;
@@ -326,7 +326,7 @@
   background: var(--sc-active);
 }
 .thumb[aria-current] .preview {
-  outline: 2px solid var(--sc-accent-blue);
+  outline: 2px solid var(--sc-action);
   outline-offset: 1px;
 }
 .add {

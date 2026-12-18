@@ -30,6 +30,23 @@ import {
 } from './toolArgs.js';
 import { isRecord, reasoningText } from './values.js';
 
+/** Some Chat Completions gateways return an array of typed output blocks.
+ * Accept only the documented visible text part, never a thinking block,
+ * refusal, attachment, or opaque metadata. */
+function visibleTypedText(content: unknown): string {
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) =>
+      isRecord(part) &&
+      part.type === 'text' &&
+      part.thought !== true &&
+      typeof part.text === 'string'
+        ? part.text
+        : '',
+    )
+    .join('');
+}
+
 export async function streamChatCompletion(
   opts: ChatCompletionRequestOptions & { usedToolCallIds?: Set<string> },
   onChunk: (chunk: string) => void,
@@ -380,6 +397,12 @@ export async function streamChatCompletion(
       }
       const delta = choice.delta;
       if (!isRecord(delta)) return 'continue';
+      const content =
+        typeof delta.content === 'string'
+          ? delta.content
+          : finishReason !== 'content_filter'
+            ? visibleTypedText(delta.content)
+            : '';
       const details = Array.isArray(delta.reasoning_details)
         ? delta.reasoning_details.filter(isRecord)
         : [];
@@ -408,7 +431,7 @@ export async function streamChatCompletion(
           }
         }
         if (
-          (typeof delta.content === 'string' && delta.content) ||
+          content ||
           (Array.isArray(delta.tool_calls) && delta.tool_calls.length) ||
           isRecord(delta.function_call)
         ) {
@@ -422,7 +445,7 @@ export async function streamChatCompletion(
         }
       }
       if (isRecord(delta.function_call)) _accumulateToolCall(delta.function_call);
-      if (typeof delta.content === 'string' && delta.content) onChunk(delta.content);
+      if (content) onChunk(content);
       return 'continue';
     };
 

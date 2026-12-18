@@ -73,7 +73,7 @@ export const READ_ATTACHMENT_TOOL = {
       'vision-capable provider is configured; OCR text may contain errors.\n\n' +
       '## Search\n' +
       'For text-extractable files (documents, code, data) `question` runs a relevance search over the ' +
-      'full extraction and returns the best-matching passages, each labelled with its char offset in ' +
+      'full extraction or stays within an explicit PDF page. Search returns the best-matching passages, each labelled with its char offset in ' +
       'the document. Read the surrounding context of a hit by calling again with `offset` (no `question`).',
     parameters: {
       type: 'object',
@@ -299,6 +299,9 @@ export interface AttachmentPage {
   mimeType: string;
   size: number;
   readable: boolean;
+  /** A physical page scope, not a search across other pages. */
+  pdfPage?: number;
+  pdfTextUnavailable?: boolean;
   totalChars: number;
   offset: number;
   returnedChars: number;
@@ -312,7 +315,8 @@ export interface AttachmentPage {
 }
 
 interface Extracted {
-  pdfPages?: Array<{ page: number; start: number; end: number }>;
+  pdfPages?: Array<{ page: number; start: number; end: number; ocr?: true }>;
+  pdfMissingPages?: number[];
   readable: boolean;
   text: string;
   meta: Record<string, unknown>;
@@ -452,7 +456,12 @@ export function searchExtractedText(
 // Construct spans from parser-owned page bodies, not from markers that
 // PDF content can imitate. If cleanup produced a different representation,
 // still provide the excerpt, but do not claim page authority.
-export function pdfPageBodyRanges(pages: string[], missing: number[], text: string) {
+export function pdfPageBodyRanges(
+  pages: string[],
+  missing: number[],
+  text: string,
+  ocrPages?: ReadonlyMap<number, string>,
+) {
   const spans: NonNullable<Extracted['pdfPages']> = [];
   const unavailable = new Set(missing);
   let cursor = 0;
@@ -462,7 +471,12 @@ export function pdfPageBodyRanges(pages: string[], missing: number[], text: stri
     const chunk = cleanExtractedText(header + (body || '(no extractable text on this page)'));
     if (!text.startsWith(chunk, cursor)) return [];
     if (body && !unavailable.has(page))
-      spans.push({ page, start: cursor + header.length, end: cursor + chunk.length });
+      spans.push({
+        page,
+        start: cursor + header.length,
+        end: cursor + chunk.length,
+        ...(ocrPages?.has(page) && { ocr: true }),
+      });
     cursor += chunk.length;
     if (page < pages.length) {
       if (!text.startsWith('\n\n', cursor)) return [];
@@ -470,6 +484,34 @@ export function pdfPageBodyRanges(pages: string[], missing: number[], text: stri
     }
   }
   return cursor === text.length ? spans : [];
+}
+
+/** Only ask for a physical page when there is one unambiguous numeric target. */
+export function requestedPdfPage(question: string) {
+  // A shared prefix ("page 2–3", "第2页和3页") does not identify one target.
+  const range = /(?:\bp(?:age)?\.?\s*\d+\b|第\s*\d+\s*页)\s*(?:[-–—~、]|and\b|to\b|和|与|到|至)\s*第?\s*\d+/i;
+  const list = /\bp(?:age)?\.?\s*\d+\s*[,，]\s*\d+\s*(?:$|[,，;；?!]|and\b)/i;
+  if (range.test(question) || list.test(question)) return;
+  const pages = new Set(
+    Array.from(
+      question.matchAll(/第\s*(\d+)\s*页|\bp(?:age)?\.?\s*(\d+)\b|\b(\d+)(?:st|nd|rd|th)\s+page\b/gi),
+      ([, zh, en, ordinal]) => Number(zh || en || ordinal),
+    ).filter((page) => Number.isSafeInteger(page) && page > 0),
+  );
+  if (pages.size === 1) return pages.values().next().value;
+}
+
+/** A known physical page with no usable text is not a citation or a search miss. */
+export function pdfTextUnavailableNote(extracted: Extracted, page?: number) {
+  if (extracted.meta.scanned) {
+    return 'This PDF has no text layer; its contents are unavailable as text.';
+  }
+  if (page !== undefined && extracted.pdfMissingPages?.includes(page)) {
+    return 'PDF page ' + page + ' has no extractable text. Do not substitute another page.';
+  }
+  if (page !== undefined && !extracted.pdfPages?.some((span) => span.page === page)) {
+    return 'No verified text is available for PDF page ' + page + '. Do not substitute another page.';
+  }
 }
 
 async function extractFile(
@@ -488,6 +530,7 @@ async function extractFile(
       const result = await extractDocumentText(mime, file.storagePath);
       const meta = (result && result.meta) || {};
       let note: string | undefined;
+      let ocrPages: ReadonlyMap<number, string> | undefined;
       /* Scanned/image-only PDF pages get an OCR pass through the user's
          own vision-capable provider — without it these documents were a
          dead end that could only ask the user to re-upload images. */
@@ -505,6 +548,7 @@ async function extractFile(
         }).catch(() => null);
         if (ocr && ocr.pageTexts.size) {
           const { stillMissing } = applyOcrOutcome(result, ocr);
+          ocrPages = ocr.pageTexts;
           /* the splice rebuilt text from raw page bodies — re-apply the
              same control-char cleanup the worker applies to parser output */
           result.text = cleanExtractedText(result.text);
@@ -531,7 +575,8 @@ async function extractFile(
         readable: true,
         text,
         ...(mime === 'application/pdf' && result?.pages?.length && {
-          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text),
+          pdfPages: pdfPageBodyRanges(result.pages, result.pagesMissingText || [], text, ocrPages),
+          pdfMissingPages: result.pagesMissingText,
         }),
         meta,
         truncated: !!(result && result.truncated),
@@ -693,7 +738,7 @@ export async function readAttachedTextForUser(fileId: string, userId: string, si
   )
     return null;
   const extracted = await localText(file);
-  if (signal.aborted || !extracted.text.trim() || extracted.meta.scanned) return null;
+  if (signal.aborted || !extracted.text.trim()) return null;
   return { id: file.id, sha256: file.sha256, name: displayFileName(file.name), mimeType: mime, extracted };
 }
 
@@ -725,6 +770,7 @@ export async function readAttachmentForUser(input: {
   offset?: number;
   limit?: number;
   question?: string;
+  targetPdfPage?: number;
 }): Promise<AttachmentPage> {
   const { fileId, userId } = input;
   const offset = Math.max(0, Math.floor(Number(input.offset) || 0));
@@ -746,23 +792,60 @@ export async function readAttachmentForUser(input: {
     .toLowerCase()
     .startsWith('image/');
   const extracted = await extractCached(file, isImage ? question : undefined);
+  const base = {
+    fileId: file.id,
+    name: displayFileName(file.name),
+    kind: file.kind || 'file',
+    mimeType: file.mimeType,
+    size: file.size,
+    truncated: extracted.truncated,
+    meta: extracted.meta,
+  };
+  if (file.mimeType.toLowerCase() === 'application/pdf') {
+    const pdfPage = input.targetPdfPage ?? requestedPdfPage(question ?? '');
+    const unavailable = pdfTextUnavailableNote(extracted, pdfPage);
+    if (unavailable) {
+      return {
+        ...base,
+        readable: false,
+        pdfTextUnavailable: true,
+        totalChars: 0,
+        offset: 0,
+        returnedChars: 0,
+        hasMore: false,
+        text: '',
+        note: unavailable + ' Ask for a searchable PDF or, with a vision-capable model, an image of the page.',
+      };
+    }
+    const span = extracted.pdfPages?.find(({ page }) => page === pdfPage);
+    if (span) {
+      const headerStart = span.start - ('[Page ' + span.page + ']\n').length;
+      const start = Math.min(Math.max(offset, headerStart), span.end);
+      const end = Math.min(start + limit, span.end);
+      return {
+        ...base,
+        readable: true,
+        pdfPage: span.page,
+        totalChars: extracted.text.length,
+        offset: start,
+        returnedChars: end - start,
+        hasMore: end < span.end,
+        text: extracted.text.slice(start, end),
+        note: extracted.note,
+      };
+    }
+  }
   const total = extracted.text.length;
 
   if (question && !isImage && extracted.readable) {
     if (total > EXTRACT_CACHE_TEXT_CAP) {
       return {
-        fileId: file.id,
-        name: displayFileName(file.name),
-        kind: file.kind || 'file',
-        mimeType: file.mimeType,
-        size: file.size,
+        ...base,
         readable: true,
         totalChars: total,
         offset: 0,
         returnedChars: 0,
         hasMore: false,
-        truncated: extracted.truncated,
-        meta: extracted.meta,
         text: '',
         note: extracted.note,
         search: { query: question, hitCount: 0, hits: [] },
@@ -770,18 +853,12 @@ export async function readAttachmentForUser(input: {
     }
     const search = searchExtractedText(extracted, question, limit);
     return {
-      fileId: file.id,
-      name: displayFileName(file.name),
-      kind: file.kind || 'file',
-      mimeType: file.mimeType,
-      size: file.size,
+      ...base,
       readable: true,
       totalChars: total,
       offset: 0,
       returnedChars: search.hits.reduce((sum, h) => sum + h.excerpt.length, 0),
       hasMore: false,
-      truncated: extracted.truncated,
-      meta: extracted.meta,
       text: search.hits.map((h) => h.excerpt).join('\n\n'),
       note: extracted.note,
       search,
@@ -791,18 +868,12 @@ export async function readAttachmentForUser(input: {
   const start = Math.min(offset, total);
   const slice = extracted.text.slice(start, start + limit);
   return {
-    fileId: file.id,
-    name: displayFileName(file.name),
-    kind: file.kind || 'file',
-    mimeType: file.mimeType,
-    size: file.size,
+    ...base,
     readable: extracted.readable,
     totalChars: total,
     offset: start,
     returnedChars: slice.length,
     hasMore: start + slice.length < total,
-    truncated: extracted.truncated,
-    meta: extracted.meta,
     text: extracted.readable ? slice : '',
     note: extracted.note,
   };
@@ -816,6 +887,10 @@ export function formatAttachmentReadOutput(page: AttachmentPage): string {
   const metaLine = metaEntries.length
     ? `[meta: ${metaEntries.map(([k, v]) => `${k}=${String(v)}`).join(', ')}]\n`
     : '';
+  if (!page.readable) {
+    const note = page.note || 'This file has no readable text representation.';
+    return header + '\n' + (page.pdfTextUnavailable ? metaLine : '') + note;
+  }
   if (page.search) {
     const query = page.search.query.replace(/\s+/g, ' ').slice(0, 120);
     if (!page.search.hitCount) {
@@ -838,19 +913,19 @@ export function formatAttachmentReadOutput(page: AttachmentPage): string {
       `read the surrounding context with offset=<match start>]\n${blocks.join('\n\n')}`
     );
   }
-  if (!page.readable) {
-    return `${header}\n${page.note || 'This file has no readable text representation.'}`;
-  }
   /* On the first page, say how the extracted text is laid out so the
      model can cite pages/slides/sheets instead of guessing. */
   const structure = page.offset === 0 ? structureHint(page) : '';
   const end = page.offset + page.returnedChars;
   const omitted = typeof page.meta?.omitted === 'string' ? ` (omitted: ${page.meta.omitted})` : '';
+  const pageQuery = page.pdfPage !== undefined ? ', keeping question="page ' + page.pdfPage + '"' : '';
+  const endLabel =
+    page.pdfPage === undefined ? 'file' : 'requested page ' + page.pdfPage;
   const range =
     `[extract: chars ${page.offset}–${end} of ${page.totalChars}` +
     (page.hasMore
-      ? ` — more available; call read_attachment again with offset=${end}`
-      : ' — end of file') +
+      ? ` — more available; call read_attachment again with offset=${end}${pageQuery}`
+      : ' — end of ' + endLabel) +
     (page.truncated ? `; note: the source extraction itself was capped${omitted}` : '') +
     ']';
   return `${header}\n${metaLine}${structure}${noteLine}${range}\n${page.text}`;

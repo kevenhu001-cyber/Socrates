@@ -202,19 +202,18 @@ function ButtonView({ props }: ComponentRenderProps) {
       size={props.size === 'md' ? 'compact-md' : props.size === 'lg' ? 'compact-lg' : 'compact-sm'}
       radius="xl"
       variant={
-        kind === 'outline'
-          ? 'outline'
+        kind === 'outline' || kind === 'ghost'
+          ? 'subtle'
           : kind === 'soft'
             ? 'light'
-            : kind === 'ghost'
-              ? 'subtle'
-              : kind === 'solid'
-                ? 'filled'
-                : 'default'
+            : kind === 'solid'
+              ? 'filled'
+              : 'light'
       }
       color={props.color === 'danger' ? 'red' : props.color === 'success' ? 'teal' : undefined}
       leftSection={Icon ? <Icon size={16} aria-hidden /> : undefined}
       fullWidth={props.block === true}
+      style={{ alignSelf: props.block === true ? undefined : 'flex-start' }}
       disabled={!props.action || props.disabled === true}
       onClick={() => void trigger(label, undefined, props.action as Parameters<typeof trigger>[2])}
     >
@@ -671,7 +670,10 @@ const components: Parameters<typeof createLibrary>[0]['components'] = [
       <Text className={styles.surfaceMetricLabel}>
         <MathLabel value={props.label} />
       </Text>
-      <Text className={styles.surfaceMetricValue}>
+      <Text
+        className={styles.surfaceMetricValue}
+        data-highlight={props.highlight === true || undefined}
+      >
         <MathLabel value={props.value} />
       </Text>
       {str(props.detail) && (

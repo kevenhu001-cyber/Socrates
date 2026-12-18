@@ -451,7 +451,6 @@
   --composer-edge: transparent;
 }
 .composer:has(textarea:focus) {
-  border-color: transparent;
   box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
 }
 @media (forced-colors: active) {
@@ -2294,13 +2293,8 @@
 }
 
 @media (min-width: 48em) {
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
-    --sc-canvas: var(--sc-chat-canvas);
+  :global([data-mantine-color-scheme='dark']) .thread {
     --sc-composer-bg: var(--sc-desktop-field);
-  }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
-    .thread:has(.viewport[data-empty]) {
-    --sc-canvas: var(--sc-desktop-chat);
   }
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
@@ -2439,7 +2433,7 @@
     grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
   }
   .composer[data-inline-app] .contextChip {
-    color: var(--sc-desktop-app, var(--sc-link));
+    color: var(--sc-link);
     font-weight: var(--sc-weight-bold);
     padding-inline: 0;
     min-height: 28px;
@@ -2527,11 +2521,10 @@
 }
 
 @media (forced-colors: none) {
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
+  :global([data-mantine-color-scheme='dark'])
     .footer[data-empty] .composer:not([data-voice]) {
     --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
     --sc-shadow-composer: none;
-    --sc-shadow-composer-focus: inset 0 0 0 2px var(--sc-focus);
   }
 
   .footer:not([data-empty])::before {
@@ -2667,7 +2660,7 @@
   .thread .message[data-author='user'] .bottom > time {
     display: none;
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .thread {
+  :global([data-mantine-color-scheme='dark']) .thread {
     --sc-phone-editor: var(--sc-phone-control);
     --sc-phone-editor-edge: var(--sc-phone-stage-edge);
     --sc-composer-focus: var(--sc-phone-input-focus);
@@ -2746,7 +2739,7 @@
   .homeMode.homeMode [role='radio']:first-of-type {
     flex-grow: 1.2;
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy'])) .homeMode {
+  :global([data-mantine-color-scheme='dark']) .homeMode {
     --sc-dimmed: var(--sc-phone-mode-muted);
     --sc-text: var(--sc-on-saturated);
   }
@@ -2793,7 +2786,7 @@
   .transcript {
     padding-block-start: var(--sc-sp-3);
   }
-  :global([data-mantine-color-scheme='dark']:not([data-theme-style='philosophy']))
+  :global([data-mantine-color-scheme='dark'])
     .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-control);
     --sc-phone-editor-edge: var(--sc-phone-edge);
@@ -3463,10 +3456,26 @@
    transcript canvas: regions separate by spacing and hairlines, never by a
    card around a card, and fills are reserved for the one sheet (code, a
    selected state) that needs to read as a thing rather than as prose. */
-.surfaceReset {
+.surfaceDisplay {
+  min-width: 0;
+}
+.surfaceChrome {
   display: flex;
-  margin-inline-start: auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sc-sp-1);
   margin-bottom: var(--sc-sp-1);
+}
+.surfaceIconAction {
+  flex: 0 0 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-circle);
+  color: var(--sc-dimmed);
+}
+.surfaceIconAction:hover {
+  color: var(--sc-text);
 }
 .surfaceReset.surfaceReset:disabled {
   background: transparent;
@@ -3476,6 +3485,204 @@
 .surface {
   min-width: 0;
   margin-block: var(--sc-sp-1);
+}
+.surfaceExpanded {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
+  z-index: var(--sc-z-overlays);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--sc-canvas);
+}
+.surfaceExpanded .surfaceChrome {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  justify-content: flex-start;
+  margin-bottom: 0;
+  padding: calc(var(--sc-sp-2) + env(safe-area-inset-top)) var(--sc-sp-3) var(--sc-sp-2);
+  background: var(--sc-canvas);
+}
+.surfaceExpanded .surfaceIconAction {
+  margin-inline-end: auto;
+  color: var(--sc-text);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-menu-compact);
+}
+.surfaceExpanded .surfaceBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: safe center;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+  padding: 0 clamp(var(--sc-sp-3), 3vw, var(--sc-sp-6)) calc(6rem + env(safe-area-inset-bottom));
+}
+.surfaceResponse {
+  position: fixed;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
+  inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+  z-index: 1;
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
+  margin-inline: auto;
+  padding: var(--sc-sp-2-5) var(--sc-sp-3);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-menu);
+  color: var(--sc-text);
+  background: var(--sc-panel);
+  box-shadow: var(--sc-shadow-menu-compact);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  text-align: start;
+}
+.surfaceResponseText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.surfaceChat {
+  position: fixed;
+  inset-inline: var(--app-shell-navbar-offset, 0) 0;
+  inset-block-end: calc(5.25rem + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  padding-inline: var(--sc-view-gutter);
+  pointer-events: none;
+}
+
+.surfaceChatPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--sc-content-width));
+  height: min(42rem, calc(100dvh - 9rem));
+  overflow: hidden;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-dialog);
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-dialog);
+  pointer-events: auto;
+}
+
+.surfaceChatHeader {
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: calc(var(--sc-control-small) + var(--sc-sp-2));
+  padding: var(--sc-sp-1) var(--sc-sp-2) 0;
+}
+
+.surfaceChatHandle {
+  position: absolute;
+  inset-block-start: var(--sc-sp-1-5);
+  inset-inline-start: 50%;
+  width: 2.25rem;
+  height: 0.25rem;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-line-strong);
+  transform: translateX(-50%);
+}
+
+.surfaceChatClose {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+
+.surfaceChatClose:hover {
+  color: var(--sc-text);
+}
+
+.surfaceChatScroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sc-sp-2) var(--sc-sp-4) var(--sc-sp-5);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-line-strong) transparent;
+}
+
+.surfaceChatMessage {
+  display: flex;
+  min-width: 0;
+}
+
+.surfaceChatMessage + .surfaceChatMessage {
+  margin-block-start: var(--sc-sp-4);
+}
+
+.surfaceChatMessage[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.surfaceChatBubble {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+}
+
+.surfaceChatMessage[data-role='user'] .surfaceChatBubble {
+  width: fit-content;
+  max-width: min(78%, 42rem);
+  padding: var(--sc-sp-2-5) var(--sc-sp-4);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-bubble);
+  background: var(--sc-bubble, var(--sc-soft));
+  color: var(--sc-bubble-text, inherit);
+}
+
+.surfaceChatEmpty {
+  margin: var(--sc-sp-4) 0;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  text-align: center;
+}
+
+@media (max-width: 47.999em) {
+  .surfaceChat {
+    padding-inline: 0;
+  }
+
+  .surfaceChatPanel {
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: var(--sc-radius-dialog) var(--sc-radius-dialog) 0 0;
+  }
+
+  .surfaceChatScroll {
+    padding-inline: var(--sc-sp-3);
+  }
+}
+:global(body[data-surface-expanded]) .footer {
+  z-index: calc(var(--sc-z-overlays) + 1);
+}
+:global(body[data-surface-expanded]) .viewport {
+  visibility: hidden;
+}
+:global(body[data-surface-expanded]) .viewport :is(.surfaceExpanded, .footer) {
+  visibility: visible;
+}
+:global(body[data-surface-expanded]) :is(.threadHeader, .scrollToBottom) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .surfaceExpanded {
+    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
+  }
+
+  .surfaceChatPanel {
+    animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
+  }
 }
 
 /* A fence-rendered surface sits in the markdown column like any other
@@ -3558,6 +3765,66 @@
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-normal);
+}
+
+.surfaceError {
+  display: grid;
+  gap: var(--sc-sp-2-5);
+  padding: var(--sc-sp-3) var(--sc-sp-3-5);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-soft);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
+}
+
+.surfaceErrorCopy {
+  display: grid;
+  gap: var(--sc-sp-1);
+  min-width: 0;
+}
+
+.surfaceErrorCopy strong {
+  color: var(--mantine-color-text);
+  font-weight: var(--sc-weight-medium);
+}
+
+.surfaceErrorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1-5);
+}
+
+.surfaceSource {
+  min-width: 0;
+}
+
+.surfaceSource summary {
+  inline-size: fit-content;
+  cursor: pointer;
+  color: var(--sc-dimmed);
+}
+
+.surfaceSource pre {
+  max-block-size: 12rem;
+  margin-block: var(--sc-sp-2) 0;
+  padding: var(--sc-sp-2-5);
+  overflow: auto;
+  border-radius: var(--sc-radius-compact);
+  background: var(--sc-panel);
+  color: var(--sc-dimmed);
+  font-family: var(--sc-font-mono);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-normal);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .surfaceError {
+    animation: none;
+  }
 }
 
 .surfaceCallout {
@@ -3683,7 +3950,7 @@
 }
 
 .surfaceMetricValue {
-  font-size: var(--sc-fs-3xl);
+  font-size: var(--sc-fs-xl);
   font-weight: var(--sc-weight-medium);
   letter-spacing: -0.01em;
   line-height: var(--sc-leading-tight);
@@ -3694,6 +3961,7 @@
    same ink as the series it summarises (4.6:1 light, 7.3:1 dark). */
 .surfaceMetricValue[data-highlight='true'] {
   color: var(--sc-chart-primary);
+  font-size: var(--sc-fs-3xl);
 }
 
 .surfaceProgress {
@@ -3838,6 +4106,18 @@
     justify-content: space-between;
     align-items: baseline;
     gap: var(--sc-sp-2);
+    min-width: 0;
+  }
+
+  .comparison .surfaceMetricLabel {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .comparison .surfaceMetricValue {
+    flex: none;
+    font-size: var(--sc-fs-xl);
+    text-align: end;
   }
 }
 
@@ -5008,14 +5288,21 @@
   margin-block-start: 6px;
 }
 
-/* The table replaces its plot in place while preserving the measured stage. */
+/* Data and source views preserve the measured stage. */
 .figureViews {
   position: relative;
   min-width: 0;
 }
 .figureViews > [inert] {
   visibility: hidden;
+}
+.figureViews:has(> .figureData) > [inert] {
   min-height: 14rem;
+}
+.figureViews > .vizSource {
+  position: absolute;
+  inset: 0;
+  max-block-size: none;
 }
 .figureData {
   position: absolute;
@@ -5183,7 +5470,7 @@
 .openUiChoiceCards {
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .openUiChoiceCard {

@@ -135,11 +135,11 @@ export function DataSettingsSection() {
 
       <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
         <Group gap="xs">
-          <ButtonLink as={Link} to="/library" color="secondary" variant="outline">
+          <ButtonLink as={Link} to="/library" color="secondary" variant="soft">
             <LibraryIcon size={18} />
             {t({ en: 'Open Library', zh: '打开资料库' })}
           </ButtonLink>
-          <ButtonLink as={Link} to="/plugins" color="secondary" variant="outline">
+          <ButtonLink as={Link} to="/plugins" color="secondary" variant="soft">
             <PluginsIcon size={18} />
             {t({ en: 'Manage connections', zh: '管理连接' })}
           </ButtonLink>

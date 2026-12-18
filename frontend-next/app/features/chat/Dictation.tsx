@@ -111,19 +111,35 @@ interface Session {
  * The browser speech engine is unreliable for a large share of clients
  * (missing in some browsers, network-blocked in some regions), so the
  * preferred engine records a MediaRecorder clip and lets the server's
- * provider transcribe it. The probe result is cached for the page
- * lifetime: provider configuration cannot change mid-session. */
+ * provider transcribe it. A negative probe can be refreshed by a later
+ * user tap without delaying the browser speech engine. */
 
 type ServerStt = 'unknown' | 'available' | 'unavailable';
+const STT_RECHECK_INTERVAL_MS = 30_000;
 let serverSttState: ServerStt = 'unknown';
 let serverSttProbe: Promise<ServerStt> | undefined;
+let serverSttRecheckAt: number | null = null;
 
-function probeServerStt(): Promise<ServerStt> {
-  if (serverSttState !== 'unknown') return Promise.resolve(serverSttState);
+function markServerSttUnavailable(source: 'probe' | 'recording') {
+  serverSttState = 'unavailable';
+  // A GET checks configuration, not whether the provider accepts audio.
+  // Do not undo an observed transcription failure on the strength of a GET.
+  serverSttRecheckAt = source === 'probe' ? Date.now() + STT_RECHECK_INTERVAL_MS : null;
+}
+
+function probeServerStt(recheckUnavailable = false): Promise<ServerStt> {
+  if (serverSttProbe) return serverSttProbe;
+  if (serverSttState === 'available') return Promise.resolve(serverSttState);
+  if (serverSttState === 'unavailable') {
+    if (!recheckUnavailable || serverSttRecheckAt === null || Date.now() < serverSttRecheckAt)
+      return Promise.resolve(serverSttState);
+    // Rate-limit explicit rechecks even if the endpoint times out this time.
+    serverSttRecheckAt = Date.now() + STT_RECHECK_INTERVAL_MS;
+  }
   serverSttProbe ??= apiResponse('/api/v2/stt', { signal: AbortSignal.timeout?.(5000) })
     .then((response) => {
       if (response.ok) serverSttState = 'available';
-      else if (response.status === 501 || response.status === 404) serverSttState = 'unavailable';
+      else if (response.status === 501 || response.status === 404) markServerSttUnavailable('probe');
       return serverSttState;
     })
     .catch((): ServerStt => 'unknown')
@@ -471,7 +487,7 @@ async function submitRecording(session: RecorderSession, actions: RecorderAction
   const result = await transcribeClip(clip, session.mimeType, language);
   if (session.discard || session.finished) return;
   if (result.unavailable) {
-    serverSttState = 'unavailable';
+    markServerSttUnavailable('recording');
     toast({ message: copy.serverUnavailable, tone: 'error' });
   } else if (result.text) {
     const text = (session.base + result.text).trim();
@@ -849,7 +865,11 @@ export function DictationButton({
      there is. */
   const start = async () => {
     if (pending.current || sessionRef.current || recorderRef.current) return;
-    if (unavailable || !mediaRecorderSupported() || serverSttState === 'unavailable') {
+    const canRecord = !unavailable && mediaRecorderSupported();
+    if (!canRecord || serverSttState === 'unavailable') {
+      // A manual retry may refresh stale provider availability. Do not
+      // await it before starting Web Speech: mobile browsers need this tap.
+      if (canRecord) void probeServerStt(true);
       startBrowser();
       return;
     }

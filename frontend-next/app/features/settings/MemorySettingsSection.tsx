@@ -268,7 +268,7 @@ export function MemorySettingsSection() {
             />
           )}
           <Group justify="flex-end">
-            <Button variant="default" onClick={() => setConfirmClear(false)}>
+            <Button variant="light" onClick={() => setConfirmClear(false)}>
               {t({ en: 'Cancel', zh: '取消' })}
             </Button>
             <Button

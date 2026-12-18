@@ -165,7 +165,7 @@ export function QueryBoundary({
         )}
         actions={
           onRetry && (
-            <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>
+            <Button size="sm" color="secondary" variant="soft" onClick={onRetry}>
               <ReloadIcon size={16} />
               {t({ en: 'Retry', zh: '重试' })}
             </Button>
@@ -199,7 +199,7 @@ export function MutationStatus({
       <div className={styles.status} data-error role="alert">
         {readErrorMessage(error, t({ en: 'Could not save. Try again.', zh: '未能保存，请重试。' }))}
         {onRetry && (
-          <Button size="sm" color="secondary" variant="outline" onClick={onRetry}>
+          <Button size="sm" color="secondary" variant="soft" onClick={onRetry}>
             {t({ en: 'Retry', zh: '重试' })}
           </Button>
         )}
