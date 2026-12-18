@@ -14,6 +14,22 @@ function evaluate(f, x) {
   }
 }
 
+var representableBuffer = new ArrayBuffer(8);
+var representableView = new DataView(representableBuffer);
+
+/* IEEE-754 bit patterns are ordered for each sign. DataView's explicit
+   big-endian access makes the step independent of host byte order. */
+function nextRepresentable(x, direction) {
+  if (!Number.isFinite(x)) return x;
+  if (x === 0) return direction * Number.MIN_VALUE;
+  representableView.setFloat64(0, x, false);
+  var bits = representableView.getBigUint64(0, false);
+  if ((x > 0 && direction > 0) || (x < 0 && direction < 0)) bits += 1n;
+  else bits -= 1n;
+  representableView.setBigUint64(0, bits, false);
+  return representableView.getFloat64(0, false);
+}
+
 /* Central difference with a relative step. Extrema use this even across a
    corner: abs(x) has a minimum although no derivative exists there. */
 function centralDifference(f, x) {
@@ -169,6 +185,27 @@ export function findZeros(f, a, b) {
     }
     var x = (lo + hi) / 2,
       minimum = evaluate(f, x);
+    /* Golden-section refinement can converge to a neighbouring floating-
+       point input when the cusp values tie at machine precision. Scan a few
+       representable neighbours and use the true local floating-point minimum;
+       exact roots such as sqrt(abs(x-0.1)) otherwise disappear one or two
+       ulps away from their representable zero. */
+    var scanLeft = x,
+      scanRight = x;
+    for (var neighbour = 0; neighbour < 8; neighbour++) {
+      scanLeft = nextRepresentable(scanLeft, -1);
+      scanRight = nextRepresentable(scanRight, 1);
+      var leftValue = evaluate(f, scanLeft),
+        rightValue = evaluate(f, scanRight);
+      if (leftValue !== null && (minimum === null || Math.abs(leftValue) < Math.abs(minimum))) {
+        x = scanLeft;
+        minimum = leftValue;
+      }
+      if (rightValue !== null && (minimum === null || Math.abs(rightValue) < Math.abs(minimum))) {
+        x = scanRight;
+        minimum = rightValue;
+      }
+    }
     /* A cusp such as abs(x*x-2)^0.75 reaches its root exactly, but the
        subtraction inside it loses a few ulps and the fractional power
        magnifies that input residue. Moving one input ulp estimates that
@@ -177,9 +214,10 @@ export function findZeros(f, a, b) {
        false root, so cap the cusp allowance at a small fraction of the
        plotted output scale; highly ill-conditioned roots are better left
        unmarked than invented at positive minima. */
-    var probe = Number.EPSILON * Math.max(1, Math.abs(x));
-    var before = evaluate(f, x - probe),
-      after = evaluate(f, x + probe);
+    var beforeX = nextRepresentable(x, -1),
+      afterX = nextRepresentable(x, 1);
+    var before = evaluate(f, beforeX),
+      after = evaluate(f, afterX);
     var noise = 0;
     if (minimum !== null && before !== null)
       noise = Math.max(noise, Math.abs(Math.abs(before) - Math.abs(minimum)));
@@ -187,8 +225,6 @@ export function findZeros(f, a, b) {
       noise = Math.max(noise, Math.abs(Math.abs(after) - Math.abs(minimum)));
     var noiseFloor = Math.min(noise * 4, Math.max(1e-10 * scale, 1e-12));
     var touchFloor = Math.max(zeroFloor, noiseFloor);
-    if (before === 0) push(x - probe);
-    if (after === 0) push(x + probe);
     if (minimum !== null && Math.abs(minimum) <= touchFloor) push(x);
   }
 
