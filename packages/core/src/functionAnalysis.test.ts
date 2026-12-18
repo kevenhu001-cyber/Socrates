@@ -64,6 +64,7 @@ describe('findZeros', () => {
     assert.deepEqual(findZeros(f('x^2+1e-8'), -1, 1), []);
     assert.deepEqual(findZeros(f('sqrt(2-x)+1e-10'), 0, 2), []);
     assert.deepEqual(findZeros(f('(sin(pi*x))^0.75'), 0, 1), [0, 1]);
+    assert.deepEqual(findZeros(f('abs(sin(pi*x))^0.0625'), 0.5, 1), [1]);
     assert.deepEqual(findZeros(f('sqrt(abs(x))+1e-13'), -1, 1), []);
     assert.deepEqual(findZeros(f('heaviside(x)'), 0, 1), []);
     assert.deepEqual(findZeros(f('sign(x)+2'), 0, 1), []);

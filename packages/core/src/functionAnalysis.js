@@ -42,14 +42,14 @@ function localTouchFloor(f, x, minimum, zeroFloor, inwardDirection) {
      is not evaluation residue and must not make every plotted value look like
      zero. Interior candidates still inspect both sides. Very flat fractional
      powers can map several distinct adjacent x values to the same y, so use
-     the same eight-step representable neighbourhood used to select the
-     minimum instead of only the immediate neighbours. */
+     a sixteen-step representable neighbourhood instead of only the immediate
+     neighbours. */
   var noise = 0;
   var directions = inwardDirection ? [inwardDirection] : [-1, 1];
   for (var directionIndex = 0; directionIndex < directions.length; directionIndex++) {
     var direction = directions[directionIndex];
     var neighbour = x;
-    for (var step = 0; step < 8; step++) {
+    for (var step = 0; step < 16; step++) {
       neighbour = nextRepresentable(neighbour, direction);
       var value = evaluate(f, neighbour);
       if (value !== null) noise = Math.max(noise, Math.abs(Math.abs(value) - Math.abs(minimum)));
