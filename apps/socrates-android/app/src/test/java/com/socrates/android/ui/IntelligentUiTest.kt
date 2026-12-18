@@ -183,6 +183,32 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun truthyAndWrappedConditionalBranchesDoNotFreezeLiveSliderDefaults() {
+        fun conditionalMinimum(wrapped: Boolean): JSONObject {
+            val args = JSONArray()
+                .put(JSONObject().put("state", "mode"))
+                .put(10)
+                .put(JSONObject().put("state", "gain"))
+            return JSONObject().put("op", "if").put("args", if (wrapped) JSONObject().put("item", args) else args)
+        }
+        listOf(false, true).forEach { wrapped ->
+            val nodes = listOf(
+                JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", ""),
+                JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", conditionalMinimum(wrapped)).put("max", 20),
+            )
+            val defaults = intelligentUiDefaults(JSONObject(), nodes)
+            val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+                putAll(defaults)
+                syncImplicitDefaults()
+            }
+
+            setIntelligentUiBoundValue(state, "mode", "advanced")
+
+            assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        }
+    }
+
+    @Test
     fun explicitControlEditsSurvivePatchesThatRemoveTheExplicitDefault() {
         fun slider(explicitValue: Any?): JSONObject {
             val node = JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20)

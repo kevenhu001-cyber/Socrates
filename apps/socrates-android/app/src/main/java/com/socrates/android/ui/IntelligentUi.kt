@@ -229,12 +229,12 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
     is JSONObject -> {
         if (value.optString("state") == key) true
         else {
-            val args = value.optJSONArray("args")
+            val args = intelligentUiExpressionArgs(value)
             if (value.optString("op") == "if" && args != null && args.length() > 0) {
                 val condition = args.opt(0)
                 if (intelligentUiValueReferencesState(condition, key, state)) true
                 else {
-                    val branch = if (resolveValue(condition, state) as? Boolean == true) args.opt(1) else args.opt(2)
+                    val branch = if (truthy(resolveValue(condition, state))) args.opt(1) else args.opt(2)
                     intelligentUiValueReferencesState(branch, key, state)
                 }
             } else {
