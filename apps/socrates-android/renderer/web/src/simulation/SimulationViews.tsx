@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { DemonstrationObject } from '@socrates/core/demonstration';
 import { ensureEcharts } from '../vendor/lazy.ts';
 import { installVisualizationMath } from '../render/visualizationMath.ts';
-import { installChartSelection, type ChartSelectionController } from '../render/visualizationChartSelection.ts';
+import { installChartSelection, type ChartSelectionController, type NavigableSeries } from '../render/visualizationChartSelection.ts';
 import { optionForChart, type VizColors } from '../render/visualizationOptions.ts';
 import type { VizSpec } from '../render/visualizationSpec.ts';
 import type { ChartInstance } from '../types/vendorRuntime.ts';
@@ -86,15 +86,6 @@ function PlotView({
     }),
     [view, comparison],
   );
-  const series = useMemo(
-    () =>
-      view.curves.map((curve, index) => ({
-        name: curve.label || String(index + 1),
-        data: curve.points,
-      })),
-    [view.curves],
-  );
-
   const paint = (instance: ChartInstance, nextSpec: VizSpec) => {
     const option = optionForChart(nextSpec, palette());
     const updating = painted.current;
@@ -106,14 +97,18 @@ function PlotView({
       option.animationDuration = 0;
       option.animationDurationUpdate = 0;
     }
+    /* Point inspection must navigate the geometry ECharts actually paints:
+       stem curves are baseline/tip triplets and markers are extra series. */
+    renderedSeries.current = Array.isArray(option.series)
+      ? (option.series as NavigableSeries[])
+      : [];
     instance.setOption(option, updating ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
     painted.current = true;
   };
 
+  const renderedSeries = useRef<NavigableSeries[]>([]);
   const latestSpec = useRef(spec);
-  const latestSeries = useRef(series);
   latestSpec.current = spec;
-  latestSeries.current = series;
 
   useEffect(() => {
     const element = host.current;
@@ -131,9 +126,9 @@ function PlotView({
         chart.current = instance;
         observer = new ResizeObserver(() => instance.resize());
         observer.observe(element);
-        if (!compact)
-          selection.current = installChartSelection(instance, element, latestSpec.current, latestSeries.current, translate);
         paint(instance, latestSpec.current);
+        if (!compact)
+          selection.current = installChartSelection(instance, element, latestSpec.current, renderedSeries.current, translate);
       })
       .catch(() => {
         if (!cancelled && host.current) host.current.dataset.error = 'true';
@@ -155,8 +150,8 @@ function PlotView({
     const instance = chart.current;
     if (!instance || instance.isDisposed()) return;
     paint(instance, spec);
-    selection.current?.update(spec, series);
-  }, [spec, series]);
+    selection.current?.update(spec, renderedSeries.current);
+  }, [spec]);
 
   if (view.partial && view.curves.length === 0 && view.markers.length === 0) {
     return <div className="sim-muted">该图表没有可绘制的数据。</div>;
