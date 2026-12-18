@@ -1199,12 +1199,12 @@ private fun IntelligentSteps(node: JSONObject, state: MutableMap<String, Any?>) 
                     is JSONObject -> Column(Modifier.weight(1f)) {
                         val title = resolveText(item.opt("title"), state)
                         val body = resolveText(item.opt("content") ?: item.opt("text"), state)
-                        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium, enableLinks = false)
+                        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.Medium)
                         if (body.isNotBlank() && (title.isBlank() || body != title)) {
                             NativeMarkdown(body, Modifier.fillMaxWidth())
                         }
                         val detail = resolveText(item.opt("description") ?: item.opt("detail"), state)
-                        if (detail.isNotBlank()) IntelligentInlineRichText(detail, color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall, enableLinks = false)
+                        if (detail.isNotBlank()) IntelligentInlineRichText(detail, color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
                     }
                     else -> Text(resolveText(item, state), Modifier.weight(1f), color = SocratesDesign.Ink)
                 }
@@ -1222,7 +1222,7 @@ private fun IntelligentAccordion(node: JSONObject, state: MutableMap<String, Any
             var open by remember(node.optString("id"), index) { mutableStateOf(item.optBoolean("defaultOpen", index == 0)) }
             Column(Modifier.fillMaxWidth()) {
                 SocratesTextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
-                    IntelligentInlineRichText(resolveText(item.opt("title"), state), Modifier.weight(1f), color = SocratesDesign.Ink, enableLinks = false)
+                    IntelligentInlineRichText(resolveText(item.opt("title"), state), Modifier.weight(1f), color = SocratesDesign.Ink)
                     Text(if (open) "⌃" else "⌄", color = SocratesDesign.Muted)
                 }
                 if (open) Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {

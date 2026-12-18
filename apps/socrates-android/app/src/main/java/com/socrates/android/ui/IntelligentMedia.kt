@@ -3,7 +3,10 @@ package com.socrates.android.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Typeface
+import android.text.Spanned
 import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.view.MotionEvent
 import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
@@ -134,6 +137,28 @@ private fun IntelligentImageBox(
 }
 
 
+private class IntelligentInlineTextView(context: Context) : TextView(context) {
+    var linksEnabled = true
+
+    private fun hasLinkAt(event: MotionEvent): Boolean {
+        val content = text as? Spanned ?: return false
+        val textLayout = layout ?: return false
+        val x = event.x - totalPaddingLeft + scrollX
+        val y = event.y - totalPaddingTop + scrollY
+        if (y < 0 || y >= textLayout.height) return false
+        val line = textLayout.getLineForVertical(y.toInt())
+        val offset = textLayout.getOffsetForHorizontal(line, x).coerceIn(0, content.length)
+        return content.getSpans(offset, offset, ClickableSpan::class.java).isNotEmpty()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        /* Let accordion/step/choice parents receive taps outside an actual link while
+           preserving destination activation when the tap lands on a link span. */
+        if (!linksEnabled || !hasLinkAt(event)) return false
+        return super.onTouchEvent(event)
+    }
+}
+
 private fun intelligentInlineMayHaveMarkup(text: String): Boolean =
     text.contains("http://", ignoreCase = true) || text.contains("https://", ignoreCase = true) ||
         text.any { it in "*_`$[]<>\\~&|" }
@@ -191,7 +216,7 @@ internal fun IntelligentInlineRichText(
     AndroidView(
         modifier = modifier.semantics { this.text = AnnotatedString(semanticsText) },
         factory = { viewContext ->
-            TextView(viewContext).apply {
+            IntelligentInlineTextView(viewContext).apply {
                 includeFontPadding = false
                 setLineSpacing(0f, 1.12f)
             }
@@ -215,22 +240,17 @@ internal fun IntelligentInlineRichText(
                 markwon.setParsedMarkdown(view, android.text.SpannedString(""))
                 view.tag = null
             }
+            view.linksEnabled = enableLinks
             if (enableLinks) {
-                /* LinkMovementMethod already consumes touches that land on a link. Marking
-                   the whole TextView clickable would also consume bold/math/plain fragments,
-                   blocking the surrounding accordion/step/choice control. */
                 view.movementMethod = LinkMovementMethod.getInstance()
                 view.linksClickable = true
-                view.isClickable = false
-                view.isLongClickable = false
-                view.isFocusable = false
             } else {
                 view.movementMethod = null
                 view.linksClickable = false
-                view.isClickable = false
-                view.isLongClickable = false
-                view.isFocusable = false
             }
+            view.isClickable = false
+            view.isLongClickable = false
+            view.isFocusable = false
         },
         onRelease = { view -> markwon.setParsedMarkdown(view, android.text.SpannedString("")) },
     )
