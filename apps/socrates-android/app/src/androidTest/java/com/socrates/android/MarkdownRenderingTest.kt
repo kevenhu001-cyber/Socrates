@@ -1090,6 +1090,7 @@ $$
     @Test fun intelligentProgressShowsReadoutAndUselessButtonsDisappear() {
         val source = """{"id":"root","type":"panel","title":"动作"}
 {"id":"progress","type":"progress","parent":"root","label":"完成度","value":25,"max":200}
+{"id":"fractional","type":"progress","parent":"root","label":"分数进度","value":0.5,"max":0.5}
 {"id":"noop","type":"button","parent":"root","label":"无动作"}
 {"id":"unlabeled","type":"button","parent":"root","action":{"type":"prompt","prompt":"继续"}}
 {"id":"valid","type":"button","parent":"root","label":"继续分析","action":{"type":"prompt","prompt":"继续"}}""".trimIndent()
@@ -1099,7 +1100,8 @@ $$
             }
         }
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText("13%").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("13%").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("100%").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("继续分析").assertIsDisplayed()
         assertEquals(1, composeRule.onAllNodesWithTag("intelligent-button").fetchSemanticsNodes().size)

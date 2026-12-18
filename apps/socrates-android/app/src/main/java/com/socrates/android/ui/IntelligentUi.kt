@@ -893,7 +893,8 @@ private fun IntelligentMetric(node: JSONObject, state: MutableMap<String, Any?>)
 
 @Composable
 private fun IntelligentProgress(node: JSONObject, state: MutableMap<String, Any?>) {
-    val maxValue = maxOf(1.0, resolveNumber(node.opt("max"), state) ?: 100.0)
+    val requestedMax = resolveNumber(node.opt("max"), state) ?: 100.0
+    val maxValue = if (requestedMax > 0.0) requestedMax else 1.0
     val value = (resolveNumber(node.opt("value"), state) ?: 0.0).coerceIn(0.0, maxValue)
     val fraction = (value / maxValue).toFloat()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
