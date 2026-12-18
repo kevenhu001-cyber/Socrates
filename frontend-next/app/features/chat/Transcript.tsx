@@ -653,7 +653,6 @@ function ResponseSources({
       returnFocus={origin === 'menu'}
       width={320}
       offset={8}
-      floatingStrategy="fixed"
       // Dismiss after the click so closing a neighboring row cannot move this target mid-press.
       clickOutsideEvents={['click']}
       middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}

@@ -1040,6 +1040,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
             val publicSummary = remember(message.wire) { publicReasoningSummary(message.wire) }
             val turnSegments = remember(message.content, message.wire) { AssistantTurnLayout.build(message.content, message.wire) }
             val surfaceNodes = remember(message.wire) { intelligentUiSurfaceMap(message.wire) }
+            val toolRecords = remember(message.wire) { intelligentUiToolRecords(message.wire) }
             val publicDuration = remember(message.wire) { publicReasoningDurationMs(message.wire) }
             if (!streaming && (publicDuration != null || publicSummary != null)) {
                 val seconds = ((publicDuration ?: 0L) / 1000L).coerceAtLeast(0)
@@ -1082,9 +1083,9 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                     val body: @Composable () -> Unit = {
                         when (segment) {
                             is AssistantTurnSegment.Text -> if (segment.value.isNotBlank()) NativeMarkdown(
-                                segment.value, Modifier.fillMaxWidth(), streaming = AssistantTurnLayout.isLiveTextTail(turnSegments, index, streaming), onPrompt = onSurfacePrompt
+                                segment.value, Modifier.fillMaxWidth(), streaming = AssistantTurnLayout.isLiveTextTail(turnSegments, index, streaming), onPrompt = onSurfacePrompt, toolRecords = toolRecords
                             )
-                            is AssistantTurnSegment.Tool -> ToolActivityCard(segment.call, surfaceNodes[segment.call.optString("id")].orEmpty(), onSurfacePrompt)
+                            is AssistantTurnSegment.Tool -> ToolActivityCard(segment.call, surfaceNodes[segment.call.optString("id")].orEmpty(), onSurfacePrompt, toolRecords)
                         }
                     }
                     // Incoming answer tokens are content, not orientation changes: they must not

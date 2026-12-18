@@ -2,6 +2,14 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
 
+/* Chromium can serialize a 44px hit area as 43.99999px on fractional mobile
+   layouts. Centipixel precision preserves the touch-target contract without
+   failing on floating-point noise. */
+function expectTouchTarget(bounds: { width: number; height: number } | null) {
+  expect(Math.round((bounds?.width ?? 0) * 100) / 100).toBeGreaterThanOrEqual(44);
+  expect(Math.round((bounds?.height ?? 0) * 100) / 100).toBeGreaterThanOrEqual(44);
+}
+
 async function stableAttribute(locator: Locator, name: string, settleMs = 350) {
   return locator.evaluate(
     (element, options) =>
@@ -865,6 +873,32 @@ test('streaming fades in new prose blocks without replaying earlier text', async
     .poll(() => second.evaluate((element) => getComputedStyle(element, '::after').opacity))
     .toBe('0');
   await expect(second).toHaveText(`Second paragraph.${burst} Tail one. Tail two.`);
+  expect(errors).toEqual([]);
+});
+
+test('a hidden-only saved conversation does not strand the composer', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Legacy summary',
+        messages: [
+          {
+            id: 'legacy-summary',
+            role: 'system',
+            rawText: '[Context summary — 4 earlier messages compressed]',
+            type: 'summary',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const composer = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(composer).toBeVisible();
+  await composer.fill('继续');
+  await expect(composer).toHaveValue('继续');
   expect(errors).toEqual([]);
 });
 
@@ -2924,9 +2958,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(page.getByRole('button', { name: 'Start dictation' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
   for (const control of [tools, voice]) {
-    const bounds = await control.boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(44);
-    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
   /* The phone composer keeps its input and control rows while focus changes. */
@@ -3024,11 +3056,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   expect(narrowComposer?.x).toBe(16);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  // Chromium bounding boxes can differ from an exact CSS pixel by floating-point noise.
   for (const name of ['Tools and attachments', 'Dictate']) {
-    const bounds = await page.getByRole('button', { name }).boundingBox();
-    expect(bounds?.width).toBeGreaterThanOrEqual(44 - 0.001);
-    expect(bounds?.height).toBeGreaterThanOrEqual(44 - 0.001);
+    expectTouchTarget(await page.getByRole('button', { name }).boundingBox());
   }
   const narrowOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,

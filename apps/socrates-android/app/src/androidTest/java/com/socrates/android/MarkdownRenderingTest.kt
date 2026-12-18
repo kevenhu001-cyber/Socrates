@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -31,9 +33,12 @@ import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.MarkdownTables
 import com.socrates.android.ui.NativeMarkdownBlock
 import com.socrates.android.ui.NativeMarkdown
+import com.socrates.android.ui.ToolActivityCard
 import com.socrates.android.ui.createNativeMarkdownMarkwon
 import com.socrates.android.ui.parseIntelligentUiDocument
 import com.socrates.android.ui.renderMarkdownBlocks
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -790,6 +795,27 @@ $$
         }
     }
 
+    @Test fun intelligentSurfaceResolvesToolRecordReferences() {
+        val output = JSONObject().put("answer", "来自工具结果")
+        val call = JSONObject()
+            .put("id", "call-1")
+            .put("name", "render_intelligent_ui")
+            .put("status", "completed")
+            .put("output", output)
+        val nodes = listOf(
+            JSONObject().put("id", "root").put("type", "text")
+                .put("text", JSONObject().put("tool", "call-1").put("path", "output.answer")),
+        )
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { ToolActivityCard(call, nodes, toolRecords = listOf(call)) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("来自工具结果", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     @Test fun unboundIntelligentUiTabsSwitchLocally() {
         val source = """{"id":"root","type":"panel","title":"视图"}
 {"id":"tabs","type":"tabs","parent":"root","tabs":[{"id":"one","label":"第一"},{"id":"two","label":"第二"}]}
@@ -803,10 +829,12 @@ $$
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().isNotEmpty()
         }
+        AndroidWidgetContext.clear()
         composeRule.onNodeWithText("第二").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("第二内容").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("第二") }
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
         composeRule.onNodeWithContentDescription("展开选项卡").performClick()
@@ -820,6 +848,7 @@ $$
         }
         composeRule.onNodeWithText("第二内容").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
+        AndroidWidgetContext.clear()
     }
 
 
@@ -834,6 +863,62 @@ $$
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("代入数值", substring = true).fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("把 x=2 代入原式", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun nonFiniteSliderStateFallsBackWithoutCrashing() {
+        val source = """{"id":"root","type":"panel","title":"滑杆","state":{"gain":"NaN"}}
+{"id":"slider","type":"slider","parent":"root","label":"增益","bind":"gain","min":0,"max":100}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("intelligent-slider").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("0").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun invertedSliderRangeFallsBackToMinimumWithoutCrashing() {
+        val source = """{"id":"root","type":"panel","title":"滑杆"}
+{"id":"slider","type":"slider","parent":"root","label":"增益","bind":"gain","min":10,"max":5}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("intelligent-slider").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("10").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("intelligent-slider").assertIsDisplayed()
+    }
+
+    @Test fun checkedToggleStartsOnAndReturningPublishesNoWidgetEdit() {
+        val source = """{"id":"root","type":"panel","title":"开关"}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled","checked":true}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("intelligent-toggle").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOn()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("启用: false") }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOff()
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOn()
+        } finally {
+            AndroidWidgetContext.clear()
         }
     }
 
