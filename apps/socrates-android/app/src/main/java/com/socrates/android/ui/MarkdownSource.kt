@@ -184,7 +184,13 @@ internal object MarkdownSource {
         val linkContent = markdownLinkContentMask(source)
         fun math(body: String, display: Boolean) {
             val repaired = repairMathBody(body)
-            appendMath(out, if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement), display && !forceInlineMath)
+            val displayBlock = display && !forceInlineMath
+            var adapted = if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement)
+            val openingAtLineStart = out.substring(out.lastIndexOf("\n") + 1).isBlank()
+            if (!displayBlock && openingAtLineStart && ('\n' in adapted || '\r' in adapted)) {
+                adapted = adapted.replace('\r', ' ').replace('\n', ' ').trim()
+            }
+            appendMath(out, adapted, displayBlock)
         }
         // Exact-length backtick runs: a single tick inside a double-tick code span cannot close it.
         // Index once rather than rescanning the remaining transcript for every unmatched opener.
@@ -432,7 +438,7 @@ internal object MarkdownSource {
 
     private fun appendMath(out: StringBuilder, body: String, display: Boolean) {
         if (display) out.append("\n\n$$\n").append(body.trim()).append("\n$$\n\n")
-        else out.append("$$").append(body.replace('\r', ' ').replace('\n', ' ').trim()).append("$$")
+        else out.append("$$").append(body).append("$$")
     }
 
     private fun findCloser(source: String, start: Int, marker: String): Int {
