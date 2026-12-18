@@ -124,6 +124,11 @@ describe('findIntersections', () => {
     assert.ok(Math.abs(points[1].x - 1) < 1e-8);
     assert.ok(Math.abs(points[1].y - 1) < 1e-6);
   });
+
+  it('uses the expression certificate to reject positive gaps at cusps', () => {
+    assert.deepEqual(findIntersections(f('sqrt(abs(x))+1e-13'), f('0'), -1, 1), []);
+    assert.deepEqual(findIntersections(f('abs(sin(pi*x))^0.0625+1e-13'), f('0'), 0.5, 1), []);
+  });
 });
 
 describe('integrate', () => {

@@ -664,6 +664,10 @@ export function findIntersections(f, g, a, b) {
     if (fv === null || gv === null) return NaN;
     return fv - gv;
   };
+  if (f.socratesAst && g.socratesAst)
+    Object.defineProperty(difference, 'socratesAst', {
+      value: { type: 'binary', operator: '-', left: f.socratesAst, right: g.socratesAst },
+    });
   var zeros = findZeros(difference, a, b);
   return zeros.map(function (x) {
     return { x: x, y: f(x) };
