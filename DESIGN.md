@@ -29,16 +29,13 @@ measurement or generic prompt into an undocumented global token.
 ### Web activity in a conversation
 
 - While tools stream, show one stable activity entry, not a rotating stack of transient rows.
-  On completion report only distinct valid sources returned by successful searches. This count
+  On completion report only distinct valid sources returned by successful searches and page reads. This count
   doesn't mean that the model read every page. Offer details on demand and keep results in prose.
 - Source rows show the page title first and the host separately, using a single list and preserving
   mobile tap targets. Keep a bare lookup's Sources control after the prose; never show a duplicate.
 
-- Group adjacent searches and adjacent page reads without crossing an answer, a public summary,
-  or an unrelated tool result. Expand to inspect pages, not raw tool JSON.
-- Use one function icon for each group and a favicon next to each source link. Keep individual
-  lookup failures offstage, including in expanded activity. Show reliable results and state
-  remaining material limitations in the answer without technical diagnostics.
+- Update the current action in place. Keep individual lookup failures offstage.
+  Preserve successful links in Sources and state remaining material limitations in the answer.
 
 ### Phone navigation drawer
 
@@ -174,17 +171,12 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 
 ### Components, activity and figures
 
-- Tool activity stays borderless and muted: one disclosure row with a 16/18px
-  role icon, title, optional target and status; running rows use the single busy
-  treatment, failures only tint the trailing status. Adjacent reasoning and web
-  evidence steps fold into one compact `Work details` audit once the answer
-  settles; artifact-producing tools remain at their own prose boundary. The
-  message-level Outline is a block-level navigation row above the answer, never
-  inline with tool rows. Expanded details sit flush in the reading column;
-  their source rows show the page title first and the host separately with a
-  favicon or monogram. Answer-level evidence is a compact count-labelled `Sources`
-  popover in the settled action row, with a bounded internal scroll rather than
-  a second page-length bibliography.
+- Use one borderless status line during execution, with a 16px role icon, short
+  action and optional target. Clear it after execution, including on replay.
+  Keep results at their own prose boundaries and the Outline above the answer.
+  Group evidence in a bounded Sources popover in the settled action row.
+- Keep static illustrations inline. Fit labels to the displayed size, use theme-aware
+  ink and typeset math. Omit zoom controls and standalone expand actions.
 - Standalone charts, simulations, illustrations and fenced HTML/SVG/plot
   documents share one quiet frame: `--sc-panel` fill without a visible
   hairline, `--sc-radius-figure` (20px) radius and `--sc-figure-gutter`
@@ -277,8 +269,8 @@ actions with real state transitions. Do not replace a complete tool workflow wit
 
 ### Keep the conversation readable
 
-- While work runs, show the latest meaningful activity and a reachable stop control. Keep prior
-  activity, raw inputs and diagnostic detail in one disclosure.
+- While work runs, show the latest meaningful activity and a reachable stop control. Keep raw inputs
+  and diagnostic details out of the transcript.
 - Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
   Do not repeat the same source list in a success card. Keep partial results and recovery visible
   when an interruption or error changes what the user can trust.

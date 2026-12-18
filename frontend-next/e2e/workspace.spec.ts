@@ -1600,7 +1600,7 @@ test('image search renders saved proxy images with sources inline', async ({ pag
     }),
   );
   await page.goto(`/chat/${richId}`);
-  await expect(page.getByText('Image search', { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Image search', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Image source' })).toHaveAttribute(
     'href',
     'https://example.org/source',
@@ -1610,9 +1610,7 @@ test('image search renders saved proxy images with sources inline', async ({ pag
   await expect(page.getByRole('dialog').getByRole('img', { name: 'Logo preview' })).toBeVisible();
 });
 
-test('tool discovery shows useful matches and explains a rejected call', async ({
-  page,
-}, testInfo) => {
+test('tool discovery and rejection leave only the explanation', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
@@ -1658,16 +1656,8 @@ test('tool discovery shows useful matches and explains a rejected call', async (
   );
   await page.goto(`/chat/${richId}`);
   const turn = page.locator('[data-author="assistant"]').last();
-  const request = turn.getByRole('button', { name: /Tool not found.*Skipped/ });
   await expect(turn.getByText('I could not generate the chart.')).toBeVisible();
-  await expect(request).toBeVisible();
-  await request.focus();
-  await expect(request).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(turn.getByText(/No available tool matched/)).toBeVisible();
-  await turn.getByRole('button', { name: /Found 2 tools/ }).click();
-  await expect(turn.getByRole('listitem').filter({ hasText: 'Run code' })).toBeVisible();
-  await expect(turn.getByText('Tool instructions loaded')).toBeVisible();
+  await expect(turn.locator('[data-activity-id]')).toHaveCount(0);
   await expect(turn).not.toContainText('Internal schema instructions');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -1677,21 +1667,19 @@ test('tool discovery shows useful matches and explains a rejected call', async (
         reducedMotion: width === 390 ? 'reduce' : 'no-preference',
       });
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(request).toBeVisible();
+      await expect(turn.locator('[data-activity-id]')).toHaveCount(0);
       await turn.screenshot({
         path: testInfo.outputPath(`tools-${width}-${colorScheme}.png`),
         animations: 'disabled',
       });
     }
   }
-  await request.press('Space');
-  await expect(request).toHaveAttribute('aria-expanded', 'false');
   expect(errors).toEqual([]);
 });
 
-test('short tool bursts keep search details and focus stable across later steps', async ({
+test('short tool bursts replace the current action and preserve sources', async ({
   page,
-}) => {
+}, testInfo) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -1745,6 +1733,18 @@ test('short tool bursts keep search details and focus stable across later steps'
               emit('tool_use', [
                 { id: 'initial-lookup', name: 'web_search', input: { query: 'first try' } },
               ]);
+              window.addEventListener('fixture-next', () =>
+                emit('tool_use', [
+                  {
+                    id: 'reading',
+                    name: 'web_fetch',
+                    input: { urls: ['https://a.test/', 'https://b.test/'] },
+                  },
+                ]),
+              );
+              window.addEventListener('fixture-next-done', () =>
+                emit('tool_result', { id: 'reading', ok: false, status: 'failed' }),
+              );
               window.addEventListener(
                 'fixture-first-failure',
                 () =>
@@ -1844,31 +1844,24 @@ test('short tool bursts keep search details and focus stable across later steps'
   await composer.fill('Compare these sources');
   await page.getByRole('button', { name: 'Send message' }).click();
   const assistant = page.locator('[data-author="assistant"]').last();
-  const activity = assistant.locator('[data-activity-id]').first().getByRole('button');
-  await expect(activity).toHaveAccessibleName('Searching the web');
-  await expect(activity).toHaveAttribute('aria-expanded', 'false');
-  await activity.focus();
+  const activity = assistant.locator('[data-activity-id]');
+  await expect(activity).toHaveText('Searching the web');
+  const slot = await activity.elementHandle();
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-next')));
+  await expect(activity).toHaveText('Reading 2 pages');
+  await page.screenshot({
+    path: testInfo.outputPath('current-action.png'),
+    animations: 'disabled',
+  });
+  expect(await slot!.evaluate((node) => node.isConnected)).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('fixture-next-done')));
+  await expect(activity).toHaveText('Searching the web');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-failure')));
-  await expect(assistant.getByText('Waiting for results', { exact: true })).toBeVisible();
-  await expect(activity).toBeFocused();
+  await expect(activity).toHaveCount(0);
   await expect(assistant.getByText('private first failure')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-first-result')));
-  const first = assistant.getByRole('button', { name: 'Searched 1 website', exact: true });
-  await first.click();
-  const link = assistant.getByRole('link', { name: /first\.test/ });
-  await expect(link).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-burst')));
-  await expect(
-    assistant.getByRole('button', { name: 'Searched 7 websites', exact: true }),
-  ).toHaveCount(1);
-  const search = assistant.getByRole('button', { name: 'Searched 7 websites', exact: true });
-  await expect(search).toHaveAttribute('aria-expanded', 'true');
-  await expect(search).toBeFocused();
-  await expect(link).toBeVisible();
-  await search.click();
-  await expect(assistant.getByText('Preparing the response')).toHaveCount(0);
-  await expect(assistant.getByText('Compared evidence from several sites.')).toBeVisible();
-
+  await expect(assistant.getByText('Compared evidence from several sites.')).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-tool-failure')));
   await expect(assistant.getByText('private timeout diagnostic')).toHaveCount(0);
   await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
@@ -1878,23 +1871,12 @@ test('short tool bursts keep search details and focus stable across later steps'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(assistant.getByRole('button', { name: /\d+ sources/ })).toBeVisible();
   await expect(assistant.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  const completedSearch = assistant.getByRole('button', {
-    name: 'Searched 7 websites',
-    exact: true,
-  });
-  await expect(completedSearch).toBeVisible();
-  const disclosureDuration = await completedSearch
-    .locator('xpath=ancestor::*[@data-activity-id][1]')
-    .evaluate((element) =>
-      Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)),
-    );
-  expect(disclosureDuration).toBeLessThan(0.001);
-  await expect(assistant.getByText('Failed', { exact: true })).toHaveCount(0);
-  await assistant.getByRole('button', { name: 'Read 1 page', exact: true }).click();
+  await expect(activity).toHaveCount(0);
+  await assistant.getByRole('button', { name: '8 sources' }).click();
   await expect(
-    assistant.getByRole('link', { name: 'Alternative source — alternative.test' }),
+    page.getByRole('link', { name: 'Alternative source — alternative.test' }),
   ).toBeVisible();
-  await expect(assistant.getByRole('link', { name: /unavailable\.test/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /unavailable\.test/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -1995,49 +1977,16 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await sources.click();
   await expect(mdn).toBeHidden();
 
-  const reads = answer.getByRole('button', { name: 'Read 2 pages', exact: true });
-  const lookup = answer.getByRole('button', { name: 'Searched 3 websites', exact: true });
-  await expect(reads).toBeVisible();
-  await expect(lookup).toBeVisible();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
-  // The audit reads vertically on a phone: one aligned row per action,
-  // bounded by the prose before and after it.
-  const before = answer.getByText(/重点看三个地方/);
-  const after = answer.getByText(/建议先稳定正文/);
-  await expect(async () => {
-    const first = (await lookup.boundingBox())!;
-    const next = (await reads.boundingBox())!;
-    const paragraph = (await before.boundingBox())!;
-    expect(first.y).toBeGreaterThanOrEqual(paragraph.y + paragraph.height);
-    expect(next.y).toBeGreaterThan(first.y);
-    expect(next.x).toBeCloseTo(first.x, 0);
-    expect(next.y + next.height).toBeLessThanOrEqual((await after.boundingBox())!.y);
-  }).toPass({ timeout: 3000 });
-  await page.screenshot({
-    path: testInfo.outputPath('quiet-activity-steps.png'),
-    animations: 'disabled',
-  });
-  await expect(reads.locator('img')).toHaveCount(0);
-  await expect(reads).toHaveAttribute('aria-expanded', 'false');
-  await reads.click();
-  await expect(answer.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
-  await expect(answer.getByRole('link', { name: 'Methodology — news.test' })).toHaveCount(1);
-  await expect(answer.getByRole('link', { name: /broken\.test/ })).toHaveCount(0);
-  await expect(
-    answer.getByText(/private failed attempt|private raw search error|unavailable/i),
-  ).toHaveCount(0);
-  await expect(answer.getByText('Batch output')).toHaveCount(0);
-  await expect(answer.getByText('raw failure')).toHaveCount(0);
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    .toBe(true);
-  await reads.click();
-  const search = lookup;
-  await search.click();
-  await expect(
-    answer.locator("[data-slot='trace-title']", { hasText: 'Sources' }).first(),
-  ).toBeVisible();
-  await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
+  await sources.click();
+  await expect(page.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Methodology — news.test' })).toHaveCount(1);
+  await expect(page.getByRole('link', { name: /broken\.test/ })).toHaveCount(0);
+  await expect(answer).not.toContainText(
+    /private failed attempt|private raw search error|Batch output|raw failure/,
+  );
+  await sources.click();
+  await expect(mdn).toBeHidden();
   await expect(sources).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
@@ -2056,7 +2005,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     for (const colorScheme of ['dark', 'light'] as const) {
       await page.emulateMedia({ colorScheme });
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
-      await expect(search).toHaveAttribute('aria-expanded', 'true');
+      await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
       await expect(page.locator('[data-composer-root]')).toBeInViewport();
       await page.locator('[data-chat-viewport]').evaluate((element) => {
         element.scrollTop = 0;
@@ -2068,9 +2017,6 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
       });
     }
   }
-  await search.click();
-  await expect(answer.getByRole('link', { name: /MDN/ })).toHaveCount(0);
-  await expect(search).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('navigation', { name: 'Chat shortcuts' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Conversation options' }).click();
@@ -2090,7 +2036,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
   await zhSources.click();
   await expect(mdn).toBeHidden();
-  await answer.getByRole('button', { name: '已搜索 3 个网站', exact: true }).click();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await page.mouse.move(2, 400);
   await page.locator('[data-chat-viewport]').evaluate((element) => {
     element.scrollTop = 0;
@@ -2228,7 +2174,9 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   const done = page.locator('[data-message-id="lookup-done"]');
   const sources = done.getByRole('button', { name: '1 source' });
   await expect(sources).toHaveCount(1);
-  await expect(done.getByRole('button', { name: 'Searched 1 website', exact: true })).toBeVisible();
+  await expect(done.getByRole('button', { name: 'Searched 1 website', exact: true })).toHaveCount(
+    0,
+  );
   await expect(done.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(0);
   await sources.click();
   await expect(page.getByRole('link', { name: /Lunar geology reference/ })).toHaveAttribute(
@@ -2238,7 +2186,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   const stopped = page.locator('[data-message-id="lookup-stopped"]');
   await expect(
     stopped.getByRole('button', { name: 'Searched 1 website', exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(stopped.getByRole('button', { name: /Found 1 source|View activity/ })).toHaveCount(
     0,
   );
@@ -2258,7 +2206,7 @@ test('a completed quick lookup has one sources entry, while stopped sources stay
   ).toHaveCount(0);
 });
 
-test('sources open on the first click after a focused search settles', async ({ page }) => {
+test('sources open on the first click after search progress disappears', async ({ page }) => {
   const { errors } = await fixture(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -2312,11 +2260,9 @@ test('sources open on the first click after a focused search settles', async ({ 
   await page.getByRole('button', { name: 'Send message' }).click();
 
   const reply = page.locator('[data-author="assistant"]').last();
-  await reply.getByRole('button', { name: 'Searching the web', exact: true }).press('Shift');
+  await expect(reply.locator('[data-activity-id]')).toHaveText('Searching the web');
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-finish-focused-search')));
-  await expect(
-    reply.getByRole('button', { name: 'Searched 1 website', exact: true }),
-  ).toBeFocused();
+  await expect(reply.locator('[data-activity-id]')).toHaveCount(0);
   const sources = reply.getByRole('button', { name: '1 source' });
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
@@ -2399,7 +2345,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const viewport = page.locator('[data-chat-viewport]');
   const sources = assistant.getByRole('button', { name: '3 sources' });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
-  await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
+  await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toHaveCount(0);
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'true');
   const sourceBrowser = page.getByRole('dialog', { name: '3 sources' });
@@ -2412,14 +2358,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await sources.click();
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
 
-  const searchSummary = assistant
-    .getByRole('button', { name: 'Searched 2 websites', exact: true })
-    .first();
-  await expect(searchSummary).toBeVisible();
-  await searchSummary.click();
-  await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
-  for (let index = 0; index < 4; index += 1) await searchSummary.click();
-  await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
+  await expect(assistant.locator('[data-activity-id]')).toHaveCount(0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(1);
@@ -2547,10 +2486,8 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     );
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', scheme);
-    await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
-    await expect(searchSummary).toBeVisible();
-    await searchSummary.click();
-    await expect(searchSummary).toHaveAttribute('aria-expanded', 'true');
+    await expect(assistant.getByText('先用变化率解释，再给一个简单例子。')).toHaveCount(0);
+    await expect(sources).toBeVisible();
     await expect(page.getByText(/^bash$/i)).toBeVisible();
     await viewport.evaluate((element) => element.scrollTo({ top: 0 }));
     await page.screenshot({
@@ -2569,16 +2506,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
-  await expect(searchSummary).toBeVisible();
-  await expect(searchSummary).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByText('先用变化率解释，再给一个简单例子。')).toBeVisible();
-  const disclosureDuration = await searchSummary
-    .locator('xpath=ancestor::*[@data-activity-id][1]')
-    .evaluate((element) =>
-      Math.max(...getComputedStyle(element).transitionDuration.split(',').map(Number.parseFloat)),
-    );
-  expect(disclosureDuration).toBeLessThan(0.001);
-  await searchSummary.click();
+  await expect(sources).toBeVisible();
   await expect(page.getByText(/^bash$/i)).toBeVisible();
   await viewport.evaluate((element) => element.scrollTo({ top: 520 }));
   expect(await viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
@@ -5506,9 +5434,9 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await composer.press('Enter');
   const reply = page.locator('[data-author="assistant"]').last();
   await expect(reply.getByText('Creating interactive view', { exact: true }).first()).toBeVisible();
-  await expect(reply.getByText('Creating interactive view', { exact: true })).toHaveCount(2);
+  await expect(reply.getByText('Creating interactive view', { exact: true })).toHaveCount(1);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-commit')));
-  await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(2);
+  await expect(reply.getByText('Created interactive view', { exact: true })).toHaveCount(0);
   await expect(reply.getByText('Question on the front')).toBeVisible();
   await expect(reply.getByText('Second result')).toBeVisible();
   const chart = page.getByRole('img', { name: 'Temperature over time' });
@@ -5523,15 +5451,8 @@ test('committed cards stay inline when edited', async ({ page }) => {
   const inlineWidth = (await inlineWiring.boundingBox())!.width;
   expect(inlineWidth).toBeGreaterThan(180);
   await expect(wiring.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
-  await wiring.getByRole('button', { name: 'Zoom in' }).click();
-  await expect
-    .poll(async () => (await inlineWiring.boundingBox())!.width)
-    .toBeGreaterThan(inlineWidth * 1.4);
+  await expect(wiring.getByRole('button')).toHaveCount(0);
   await expect(wiring.locator('iframe')).toHaveCount(1);
-  await wiring.getByRole('button', { name: 'Fit to width' }).click();
-  await expect
-    .poll(async () => (await inlineWiring.boundingBox())!.width)
-    .toBeCloseTo(inlineWidth, 0);
   const counter = reply.getByRole('region', { name: 'Ready counter' });
   await expect(counter.locator('iframe')).toBeVisible();
   await expect(counter.frameLocator('iframe').locator('output')).toHaveText('Ready');
@@ -5547,7 +5468,7 @@ test('committed cards stay inline when edited', async ({ page }) => {
   await expect(reply.getByText('Answer on the back')).toBeVisible();
   await expect(reply.getByText('Second answer')).toBeVisible();
   await expect(reply.getByRole('button', { name: 'Back to question' }).first()).toBeFocused();
-  await expect(reply.getByText('Updated interactive view', { exact: true })).toBeVisible();
+  await expect(reply.getByText('Updated interactive view', { exact: true })).toHaveCount(0);
   await expect(reply.getByRole('button', { name: 'Updated interactive view' })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event('fixture-surfaces-finish')));
   await expect(page.getByRole('button', { name: 'Stop generating' })).toHaveCount(0);
@@ -5795,9 +5716,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await composer.fill('Run a snippet.');
   await composer.press('Enter');
-  const runToggle = page.getByRole('button', { name: /Ran code/ });
-  await expect(runToggle).toHaveAttribute('aria-expanded', 'false');
-  const runRow = page.locator('[data-slot="trace-collapsible"]').filter({ has: runToggle });
+  await expect(page.getByRole('button', { name: /Ran code/ })).toHaveCount(0);
   const files = page.getByRole('region', { name: 'Execution files' });
   await expect(files).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
@@ -5812,11 +5731,7 @@ test('execution files preview from live and saved code tool output', async ({ pa
       });
   }
   await page.setViewportSize({ width: 1280, height: 844 });
-  await runToggle.click();
-  await expect(runRow.locator('pre').filter({ hasText: 'print(1)' })).toBeVisible();
-  await expect(runRow.locator('pre').filter({ hasText: 'First output' })).toContainText(
-    'One warning',
-  );
+  await expect(page.getByText('print(1)')).toHaveCount(0);
   await expect(files).toContainText('report.html');
   await expect(files).toContainText('values.csv');
   await expect(files).toContainText('notes.md');
@@ -5895,11 +5810,8 @@ test('execution files preview from live and saved code tool output', async ({ pa
     }),
   );
   await page.goto(`/chat/${richId}`);
-  const savedRow = page.locator('[data-slot="trace-collapsible"]').filter({ has: runToggle });
-  await runToggle.click();
-  await expect(savedRow.locator('pre').filter({ hasText: 'Stored output' })).toContainText(
-    'Stored warning',
-  );
+  await expect(page.getByText('Saved run done.')).toBeVisible();
+  await expect(page.locator('[data-activity-id]')).toHaveCount(0);
   await previewCsv.click();
   await expect(panel.getByText('Apples,6')).toBeVisible();
   await panel.getByRole('button', { name: 'Close file preview' }).click();
@@ -6204,10 +6116,10 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   test.setTimeout(90000);
   const { errors } = await fixture(page);
   const svg =
-    '<svg viewBox="0 0 500 170"><defs><path id="coil" d="M0 0h20l5-10 10 20 10-20 10 20 5-10h20" /></defs>' +
+    '<svg viewBox="0 0 500 170" font-size="15"><defs><path id="coil" d="M0 0h20l5-10 10 20 10-20 10 20 5-10h20" /></defs>' +
     '<g stroke="currentColor" stroke-width="2" fill="none"><path d="M80 86V38H210M290 38H420V138H80V100M61 86H99M70 100H90"/>' +
     '<use href="#coil" x="210" y="38"/></g><text x="250" y="20" text-anchor="middle">$R_1$</text>' +
-    '<text x="110" y="98">**Voltage**</text><text x="258" y="98">$V=IR_1$</text></svg>';
+    '<text x="110" y="98">**Voltage**</text><text fill="#303642" x="258" y="98">$V=IR_1$</text></svg>';
   const nodes = [
     { id: 'main', type: 'panel', state: { a: 1 } },
     { id: 'prose', parent: 'main', type: 'text', text: '**Resistance** is measured in $\\Omega$.' },
@@ -6350,16 +6262,10 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     await expect(figure.locator('foreignObject strong')).toHaveText('Voltage');
     const reader = page.getByRole('region', { name: 'Series circuit', exact: true });
     await expect(reader.getByRole('button', { name: 'Expand figure' })).toHaveCount(0);
-    const drawing = reader.locator('iframe');
-    await expect(reader.frameLocator('iframe').locator('svg use')).toHaveCount(1);
-    const drawingInstance = await drawing.elementHandle();
-    const drawingWidth = () => drawing.evaluate((frame) => frame.clientWidth);
-    const fitted = await drawingWidth();
-    await reader.getByRole('button', { name: 'Zoom in' }).click();
-    await expect.poll(drawingWidth).toBeGreaterThan(fitted * 1.4);
-    await reader.getByRole('button', { name: 'Fit to width' }).click();
-    await expect.poll(drawingWidth).toBe(fitted);
-    expect(await drawingInstance!.evaluate((frame) => frame.isConnected)).toBe(true);
+    await expect(reader.getByRole('button')).toHaveCount(0);
+    await expect(
+      inline.locator('xpath=ancestor::*[@data-surface]').getByRole('button'),
+    ).toHaveCount(0);
     await expect(page.locator('.katex-display')).toHaveCount(1);
     await expect(page.getByText('Costs $5 and $10.', { exact: true })).toBeVisible();
     await expect(page.locator('[data-surface] strong').first()).toHaveText('Resistance');
@@ -6402,6 +6308,19 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 940 });
       await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+      await expect
+        .poll(() =>
+          figure
+            .locator('text')
+            .first()
+            .evaluate((el) => {
+              const node = el as SVGTextElement;
+              return node.getScreenCTM()!.a * parseFloat(getComputedStyle(node).fontSize);
+            }),
+        )
+        .toBeGreaterThan(13.9);
+      if (scheme === 'dark')
+        await expect(figure.locator('text').last()).not.toHaveCSS('fill', 'rgb(48, 54, 66)');
       const heading = page.getByRole('heading', { name: 'Circuit connections' });
       const after = page.getByRole('heading', { name: 'Ohm’s law' });
       // The desktop sidebar animates out during a resize to phone width.
@@ -6452,6 +6371,24 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   });
   const liveAnswer = page.locator('[data-author="assistant"]').last();
   const pendingFigure = liveAnswer.locator('[role="status"][aria-busy="true"]');
+  await push(
+    'event: tool_call_delta\ndata: ' +
+      JSON.stringify({
+        id: 'layout',
+        name: 'get_ui_contract',
+        arguments: '{"kind":"private layout input"',
+      }),
+  );
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveText('Preparing the layout');
+  await expect(liveAnswer).not.toContainText('private layout input');
+  await push(
+    'event: tool_use\ndata: ' +
+      JSON.stringify([{ id: 'layout', name: 'get_ui_contract', input: {} }]),
+  );
+  await push(
+    'event: tool_result\ndata: ' + JSON.stringify({ id: 'layout', ok: true, status: 'completed' }),
+  );
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveCount(0);
   await send('{"nodes":[');
   // The incomplete call has no details to disclose, only a visible progress line.
   await expect(liveAnswer.getByText('Creating interactive view', { exact: true })).toBeVisible();
@@ -6462,6 +6399,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
   await send('{"nodes":[{"type":"learning"');
   await expect(pendingFigure).toBeVisible();
   await send(source.slice(0, source.indexOf('<use')));
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveText('Drawing the diagram');
   const live = page.frameLocator('iframe[title="Diagram"],iframe[title="示意图"]');
   await expect(live.locator('g path')).toHaveCount(1);
   await expect(live.locator('use')).toHaveCount(0);
@@ -6478,6 +6416,7 @@ test('science answer renders formulas, isolated SVG and linked controls inline',
       }),
   );
   await push('data: [DONE]');
+  await expect(liveAnswer.locator('[data-activity-id]')).toHaveCount(0);
   const html = page.frameLocator('[data-viz-language="html"] iframe');
   await expect(html.locator('strong')).toHaveText('Voltage');
   await expect(html.locator('math msub')).toHaveCount(1);
@@ -6890,17 +6829,9 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
   );
   await page.goto('/chat/' + richId);
   const answer = page.locator('[data-author="assistant"]').last();
-  await expect(answer.locator('[data-activity-id]')).toHaveCount(2);
-  await expect(answer.getByText('Compared references.')).toBeVisible();
-  const searchRow = answer.getByRole('button', { name: 'Searched 8 websites', exact: true });
-  await expect(searchRow).toBeVisible();
-  const title = searchRow.locator('[data-slot="trace-title"]');
-  expect(await title.evaluate((el) => el.clientWidth >= el.scrollWidth)).toBe(true);
-  await searchRow.press('Enter');
-  await expect(searchRow).toHaveAttribute('aria-expanded', 'true');
-  await searchRow.press('Escape');
-  await expect(searchRow).toBeFocused();
-  await expect(searchRow).toHaveAttribute('aria-expanded', 'false');
+  await expect(answer.getByRole('button', { name: '8 sources' })).toBeVisible();
+  await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
+  await expect(answer.getByText('Compared references.')).toHaveCount(0);
   await answer.getByRole('button', { name: 'Outline' }).click();
   await expect(page.getByRole('menuitem')).toHaveCount(3);
   await page.getByRole('menuitem', { name: /切线与导数/ }).click();
