@@ -46,6 +46,7 @@ test('runtime probe rejects a divergent wrong-sign oscillator', () => {
   assert.match(result.error, /diverged|Dynamics/);
   const feedback = intelligentUiFeedback(result.error, result.failure);
   assert.match(feedback.correction, /negative restoring\/damping signs/);
+  assert.match(feedback.userMessage, /发散/);
 });
 
 test('runtime probe rejects nonfinite initial states before delivery', () => {
@@ -85,6 +86,8 @@ test('runtime probe rejects oscillations sampled too coarsely', () => {
   );
   assert.equal(result.ok, false);
   assert.match(result.error, /samples per period/);
+  const feedback = intelligentUiFeedback(result.error, result.failure);
+  assert.match(feedback.userMessage, /采样/);
 });
 
 test('runtime probe accepts healthy, growing and chaotic dynamics', () => {

@@ -82,7 +82,7 @@ function exampleLine(template: string, native = false): string | null {
 const NUMBER_HINT =
   'Write chart values as JSON numbers (12.5, not "12.5" or "12.5%"), use null for a missing value, and keep series as an array of {name,data} objects.';
 
-function userMessageFor(failure: IntelligentUiFailure): string {
+function userMessageFor(failure: IntelligentUiFailure, error = ''): string {
   switch (failure.stage) {
     case 'openui_truncated':
       return '可视化内容在生成时被截断（数据量过大），已请模型减少数据点后重新生成。';
@@ -126,8 +126,15 @@ function userMessageFor(failure: IntelligentUiFailure): string {
       return '交互组件字段不完整，已请模型按具体字段修正。';
     case 'action':
       return '交互按钮缺少动作，已请模型修正。';
-    case 'demonstration':
+    case 'demonstration': {
+      if (error.includes('samples per period'))
+        return '演示程序的振荡过快、数值采样不足，已请模型调整积分步长或求解器。';
+      if (error.includes('diverged') || error.includes('Dynamics diverged'))
+        return '演示程序的方程数值发散（可能符号或方程有误），已请模型修正。';
+      if (/not a finite number|Mass matrix|singular/.test(error))
+        return '演示程序的初始条件或矩阵无法求解，已请模型修正。';
       return '演示程序的结构不符合要求，已请模型修正。';
+    }
     case 'learning':
       return '学习卡片的题目、选项或答案格式不完整，已附上具体字段请模型修正。';
     case 'physics':
@@ -237,7 +244,7 @@ export function intelligentUiFeedback(
   );
   return {
     correction: lines.join('\n'),
-    userMessage: userMessageFor(failure),
+    userMessage: userMessageFor(failure, error),
     detail: {
       stage: failure.stage,
       nodeId: failure.nodeId,
