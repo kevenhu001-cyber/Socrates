@@ -90,6 +90,12 @@ function SimulationCard({
   const details = useMemo(() => {
     if (!ready) return '';
     const parts: string[] = [];
+    if (frame?.duration)
+      parts.push(
+        `playback: ${playing ? 'playing' : 'paused'} at ${formatValue(time)}/${formatValue(frame.duration)} s`,
+      );
+    if (pipPinned)
+      parts.push('display: floating PiP (parameter controls and secondary views hidden)');
     for (const parameter of ready.parameters) {
       const initial = defaults.current[parameter.id];
       const current = values[parameter.id];
@@ -99,9 +105,6 @@ function SimulationCard({
       const currentText = digits == null ? String(current) : formatValue(current, digits);
       parts.push(`${parameter.label || parameter.id}: ${currentText}${unit}`);
     }
-    if (frame?.duration) parts.push(`playback: ${playing ? 'playing' : 'paused'}`);
-    if (pipPinned) parts.push('display: pinned');
-    if (time > 0) parts.push(`time: ${formatValue(time)}`);
     return parts.slice(0, 7).join('; ');
   }, [ready, values, time, frame?.duration, playing, pipPinned]);
   useEffect(() => {
