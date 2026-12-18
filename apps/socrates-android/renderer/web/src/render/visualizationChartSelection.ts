@@ -36,18 +36,29 @@ export function navigableIndices(
   data: unknown[] | undefined,
 ): number[] {
   if (!Array.isArray(data)) return [];
-  if (spec.template !== 'function' && spec.template !== 'demonstrationPlot')
-    return data.map((_, i) => i);
   const curves =
     spec.template === 'demonstrationPlot'
       ? (spec.payload.curves as Array<{ interpolation?: string }> | undefined)
       : undefined;
   const stem = curves?.[seriesIndex]?.interpolation === 'stem';
+  const cartesian = spec.template === 'function' || spec.template === 'demonstrationPlot';
+  const coordinateChart = cartesian || ['line', 'area', 'scatter', 'combo'].includes(spec.template);
   const out: number[] = [];
   for (let i = 0; i < data.length; i++) {
     if (stem && i % 3 !== 1) continue;
     const point = data[i];
-    if (Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])) out.push(i);
+    const item =
+      point && typeof point === 'object' && !Array.isArray(point)
+        ? (point as { value?: unknown })
+        : undefined;
+    const value = item && 'value' in item ? item.value : point;
+    if (Array.isArray(value)) {
+      if (spec.template === 'heatmap') {
+        if (Number.isFinite(value[2])) out.push(i);
+      } else if (coordinateChart) {
+        if (Number.isFinite(value[0]) && Number.isFinite(value[1])) out.push(i);
+      } else if (value.some((cell) => Number.isFinite(cell))) out.push(i);
+    } else if (Number.isFinite(value)) out.push(i);
   }
   return out;
 }
@@ -57,8 +68,11 @@ export function nextNavSelection(
   prior: { series: number; point: number } | null,
   series: ReadonlyArray<NavigableSeries>,
   spec: VizSpec,
+  hiddenSeries?: ReadonlySet<number>,
 ): NavSelection | null {
-  const valids = series.map((entry, i) => navigableIndices(spec, i, entry?.data));
+  const valids = series.map((entry, i) =>
+    hiddenSeries?.has(i) ? [] : navigableIndices(spec, i, entry?.data),
+  );
   const firstNonEmpty = valids.findIndex((list) => list.length > 0);
   if (firstNonEmpty < 0) return null;
   let si =
@@ -107,30 +121,54 @@ function chartPointAnnouncement(
   const raw = entry.data?.[selection.point];
   const seriesName = printableValue(entry.name);
   const ordinal = `${selection.ordinal + 1} / ${selection.count}`;
+  const item =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as { name?: unknown; value?: unknown })
+      : undefined;
+  const value = item && 'value' in item ? item.value : raw;
+  if (spec.template === 'heatmap' && Array.isArray(value)) {
+    const xName = printableValue(spec.payload.xCategories?.[Number(value[0])]) || String(value[0]);
+    const yName = printableValue(spec.payload.yCategories?.[Number(value[1])]) || String(value[1]);
+    return [seriesName, `${yName} · ${xName}`, printableValue(value[2]) || '–']
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (spec.template === 'radar' && item && Array.isArray(item.value)) {
+    const indicators = spec.payload.indicators || [];
+    const values = item.value
+      .map((cell, index) => {
+        const name = printableValue(indicators[index]?.name) || String(index + 1);
+        const text = printableValue(cell);
+        return text ? `${name}: ${text}` : '';
+      })
+      .filter(Boolean)
+      .join(', ');
+    return [printableValue(item.name), ordinal, values || '–'].filter(Boolean).join(' · ');
+  }
   if (
-    Array.isArray(raw) &&
-    (spec.template === 'function' || spec.template === 'demonstrationPlot')
+    Array.isArray(value) &&
+    (spec.template === 'function' ||
+      spec.template === 'demonstrationPlot' ||
+      spec.template === 'scatter' ||
+      spec.template === 'line' ||
+      spec.template === 'area' ||
+      spec.template === 'combo')
   ) {
     const xLabel = printableValue(spec.payload.xLabel) || 'x';
     const yLabel = printableValue(spec.payload.yLabel) || 'y';
     return [
       seriesName,
       ordinal,
-      `${xLabel}: ${printableValue(raw[0])}`,
-      `${yLabel}: ${printableValue(raw[1])}`,
+      `${xLabel}: ${printableValue(value[0])}`,
+      `${yLabel}: ${printableValue(value[1])}`,
     ]
       .filter(Boolean)
       .join(' · ');
   }
-  const item =
-    raw && typeof raw === 'object' && !Array.isArray(raw)
-      ? (raw as { name?: unknown; value?: unknown })
-      : undefined;
   const category =
     item?.name ??
     spec.payload.categories?.[selection.point] ??
     spec.payload.indicators?.[selection.point]?.name;
-  const value = item?.value ?? raw;
   const categoryLabel = printableValue(category) || ordinal;
   const valueLabel = Array.isArray(value)
     ? value.map(printableValue).filter(Boolean).join(', ')
@@ -205,6 +243,20 @@ export function installChartSelection(
     announce(chartPointAnnouncement(entry, selection, spec));
   }
 
+  function hiddenSeriesIndexes(): Set<number> {
+    const withOption = chart as ChartInstance & {
+      getOption?: () => { legend?: Array<{ selected?: Record<string, boolean> }> };
+    };
+    const selected = withOption.getOption?.().legend?.[0]?.selected;
+    const hidden = new Set<number>();
+    if (!selected) return hidden;
+    series.forEach((entry, index) => {
+      const name = printableValue(entry.name) || `Series ${index + 1}`;
+      if (selected[name] === false) hidden.add(index);
+    });
+    return hidden;
+  }
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (disposed || chart.isDisposed() || !series.some((entry) => entry.data?.length)) return;
     const key = event.key;
@@ -213,7 +265,7 @@ export function installChartSelection(
     event.preventDefault();
     event.stopPropagation();
     if (key === 'Escape') applySelection(null);
-    else applySelection(nextNavSelection(key, selected, series, spec));
+    else applySelection(nextNavSelection(key, selected, series, spec, hiddenSeriesIndexes()));
   };
   stage.addEventListener('keydown', onKeyDown);
 
@@ -227,7 +279,9 @@ export function installChartSelection(
       return;
     let best: NavSelection | null = null;
     let bestDistance = Infinity;
+    const hidden = hiddenSeriesIndexes();
     series.forEach((entry, seriesIndex) => {
+      if (hidden.has(seriesIndex)) return;
       const valids = navigableIndices(spec, seriesIndex, entry.data);
       valids.forEach((pointIndex, ordinal) => {
         const raw = entry.data?.[pointIndex];

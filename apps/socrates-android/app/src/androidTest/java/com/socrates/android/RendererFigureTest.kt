@@ -524,6 +524,114 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+    @Test fun chartKeyboardSelectionSkipsMissingAndHiddenMeasurements() {
+        fun values(vararg items: Any?) = org.json.JSONArray().apply {
+            items.forEach { if (it == null) put(JSONObject.NULL) else put(it) }
+        }
+        val one = JSONObject().put("name", "one").put("data", values(10, null, 30))
+        val two = JSONObject().put("name", "two").put("data", values(20, 40, 50))
+        val spec = JSONObject()
+            .put("version", 1)
+            .put("template", "line")
+            .put("title", "收入")
+            .put("payload", JSONObject()
+                .put("xAxisType", "value")
+                .put("categories", values(1, 2, 3))
+                .put("xLabel", "days")
+                .put("yLabel", "revenue")
+                .put("series", org.json.JSONArray().put(one).put(two)))
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", spec), "line") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var stage=document.querySelector('.visualization-stage');
+                  return Boolean(window.echarts && stage && window.echarts.getInstanceByDom(stage));
+                })();
+            """.trimIndent())?.contains("true") == true
+        }
+        val missingSkipped = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              stage.focus();
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("missing measurement was not skipped in $missingSkipped", missingSkipped.contains("2 / 2") && missingSkipped.contains("days: 3") && missingSkipped.contains("revenue: 30"))
+        val hiddenSkipped = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              var chart=window.echarts.getInstanceByDom(stage);
+              chart.dispatchAction({type:'legendToggleSelect',name:'one'});
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("hidden series was still announced in $hiddenSkipped", hiddenSkipped.contains("two · 1 / 3") && hiddenSkipped.contains("revenue: 20"))
+    }
+
+    @Test fun heatmapAndRadarKeyboardSelectionsNameDimensions() {
+        fun matrix(rows: Array<IntArray>) = org.json.JSONArray().apply {
+            rows.forEach { row -> put(org.json.JSONArray().apply { row.forEach { put(it) } }) }
+        }
+        val heatmapSpec = JSONObject()
+            .put("version", 1)
+            .put("template", "heatmap")
+            .put("title", "热图")
+            .put("payload", JSONObject()
+                .put("xCategories", org.json.JSONArray().put("Mon").put("Tue"))
+                .put("yCategories", org.json.JSONArray().put("Alpha").put("Beta"))
+                .put("values", matrix(arrayOf(intArrayOf(1, 2), intArrayOf(3, 4)))))
+        val specState = mutableStateOf(heatmapSpec)
+        compose.setContent { MaterialTheme { RichResultView(JSONObject().put("kind", "visualization").put("spec", specState.value), "heatmap") } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(12_000) {
+            evaluateJavascript(webView, "Boolean(window.echarts && document.querySelector('.visualization-stage') && window.echarts.getInstanceByDom(document.querySelector('.visualization-stage')))")?.contains("true") == true
+        }
+        val heatmap = evaluateJavascript(webView, """
+            (function(){
+              var stage=document.querySelector('.visualization-stage');
+              stage.focus();
+              stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+              return document.querySelector('.chart-selection-live').textContent;
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("heatmap dimensions missing in $heatmap", heatmap.contains("Alpha · Mon") && heatmap.contains("1"))
+        val radarSpec = JSONObject()
+            .put("version", 1)
+            .put("template", "radar")
+            .put("title", "雷达")
+            .put("payload", JSONObject()
+                .put("indicators", org.json.JSONArray()
+                    .put(JSONObject().put("name", "speed"))
+                    .put(JSONObject().put("name", "power")))
+                .put("series", org.json.JSONArray()
+                    .put(JSONObject().put("name", "one").put("data", org.json.JSONArray().put(1).put(2)))
+                    .put(JSONObject().put("name", "two").put("data", org.json.JSONArray().put(3).put(4)))))
+        compose.runOnIdle { specState.value = radarSpec }
+        compose.waitUntil(8_000) {
+            evaluateJavascript(webView, "document.querySelector('.visualization-card h3')?.textContent")?.contains("雷达") == true
+        }
+        val radar = evaluateJavascript(webView, """
+            (function(){
+              try {
+                var stage=document.querySelector('.visualization-stage');
+                if(!stage) return 'no-stage';
+                var live=document.querySelector('.chart-selection-live');
+                if(!live) return 'no-live';
+                stage.focus();
+                stage.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+                return live.textContent;
+              } catch(error) { return 'err:' + (error && error.message); }
+            })();
+        """.trimIndent()).orEmpty()
+        assertTrue("radar indicator names missing in $radar", radar.contains("speed: 1") && radar.contains("power: 2"))
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
