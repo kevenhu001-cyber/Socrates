@@ -1106,6 +1106,22 @@ $$
         assertEquals(0, composeRule.onAllNodesWithText("无动作").fetchSemanticsNodes().size)
     }
 
+    @Test fun blankIntelligentTableCellsKeepTheirColumnSlot() {
+        val source = """{"id":"root","type":"panel","title":"表格"}
+{"id":"table","type":"table","parent":"root","columns":[{"key":"a","label":"甲列"},{"key":"b","label":"乙列"}],"rows":[{"a":"","b":"右侧值"}]}""".trimIndent()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            composeRule.activity.setContent {
+                MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("右侧值").fetchSemanticsNodes().isNotEmpty()
+        }
+        val headerLeft = composeRule.onNodeWithText("乙列").fetchSemanticsNode().boundsInRoot.left
+        val valueLeft = composeRule.onNodeWithText("右侧值").fetchSemanticsNode().boundsInRoot.left
+        assertEquals(headerLeft.toDouble(), valueLeft.toDouble(), 1.0)
+    }
+
     @Test fun intelligentChoicesAndTabsUseOnlyBoundedValidEntries() {
         val options = (1..9).joinToString(",") { """{"value":"o$it","label":"选$it"}""" }
         val source = """{"id":"root","type":"panel","title":"边界"}

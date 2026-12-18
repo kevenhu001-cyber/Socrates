@@ -151,7 +151,10 @@ internal fun IntelligentInlineRichText(
     enableLinks: Boolean = true,
     textAlign: TextAlign = TextAlign.Start,
 ) {
-    if (text.isBlank()) return
+    if (text.isBlank()) {
+        Box(modifier)
+        return
+    }
     if (!intelligentInlineMayHaveMarkup(text)) {
         Text(text, modifier, color = color, style = style, fontWeight = fontWeight, maxLines = maxLines, overflow = overflow, textAlign = textAlign)
         return
