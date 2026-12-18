@@ -83,6 +83,20 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun mirroredTogglesUseTheFirstImplicitDefaultAsTheirSharedBaseline() {
+        val nodes = listOf(
+            JSONObject().put("id", "first").put("type", "toggle").put("bind", "enabled").put("checked", false),
+            JSONObject().put("id", "second").put("type", "toggle").put("bind", "enabled").put("checked", true),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = defaults.toMutableMap()
+
+        assertEquals(false, state["enabled"])
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).isEmpty())
+    }
+
+    @Test
     fun untouchedSliderFollowsLiveMinimumUntilUserOverridesIt() {
         val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
             .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))

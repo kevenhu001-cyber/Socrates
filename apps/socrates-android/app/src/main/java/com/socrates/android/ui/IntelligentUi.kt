@@ -260,6 +260,7 @@ private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String
 private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     if (defaults is IntelligentUiDefaults && bind in defaults.implicitKeys) {
+        if (node.optString("type").lowercase() == "toggle") return defaults[bind]
         val defaultExpression = intelligentUiImplicitDefaultExpression(node)
         if (defaultExpression != null && intelligentUiValueReferencesState(defaultExpression, bind, state) &&
             state is IntelligentUiRuntimeState) {
