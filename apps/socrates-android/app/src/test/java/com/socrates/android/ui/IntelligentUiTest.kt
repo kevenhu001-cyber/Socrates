@@ -781,4 +781,14 @@ class IntelligentUiTest {
     }
 
 
+    @Test
+    fun jsonNullProgressPhaseDoesNotOverrideCompletedStatus() {
+        val call = JSONObject()
+            .put("progressPhase", JSONObject.NULL)
+            .put("status", "completed")
+
+        assertTrue(intelligentUiToolCallCompleted(call))
+    }
+
+
 }

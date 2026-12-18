@@ -49,10 +49,12 @@ private val intelligentUiFailedPhases = setOf("failed", "error", "cancelled", "s
 internal fun intelligentUiToolCallCompleted(call: JSONObject): Boolean {
     if (call.optBoolean("ok") == false && call.has("ok")) return false
     if (call.optBoolean("isError") == true) return false
+    fun stringField(container: JSONObject, key: String): String? =
+        (container.opt(key) as? String)?.takeIf(String::isNotBlank)
     val phases = listOfNotNull(
-        call.optJSONObject("_run")?.optString("phase"),
-        call.optString("progressPhase").takeIf(String::isNotBlank),
-        call.optString("status").takeIf(String::isNotBlank),
+        call.optJSONObject("_run")?.let { stringField(it, "phase") },
+        stringField(call, "progressPhase"),
+        stringField(call, "status"),
     ).map { it.lowercase() }
     if (phases.any { it in intelligentUiFailedPhases }) return false
     if (phases.isNotEmpty()) return phases.first() in intelligentUiSuccessfulPhases
