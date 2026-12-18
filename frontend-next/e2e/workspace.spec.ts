@@ -387,8 +387,7 @@ test('desktop keeps the composer while docking and sends the selected context', 
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeFocused();
   await expect(page.getByText('The slope is')).toBeVisible();
   await expect(page.getByRole('button', { name: 'View activity' })).toHaveCount(0);
-  // Completed replies no longer repeat transient activity beneath the answer.
-  await expect(page.getByText('Applied the power rule.')).toHaveCount(0);
+  await expect(page.getByText('Applied the power rule.')).toBeVisible();
   expect(wasSent()).toBe(true);
   await page.reload();
   await expect(page.getByText('The slope is')).toBeVisible();
@@ -1709,6 +1708,52 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
       });
     }
   }
+  expect(errors).toEqual([]);
+});
+
+test('a failed lookup keeps the completion summary visible', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Lookup recovery',
+        messages: [
+          { id: 'question', role: 'user', rawText: 'Look up the release notes' },
+          {
+            id: 'answer',
+            role: 'assistant',
+            rawText: 'I could not verify the current notes, so this answer is limited.',
+            summary: 'Search failed; answered with limitations.',
+            toolCalls: [
+              {
+                id: 'lookup',
+                name: 'web_search',
+                input: { query: 'release notes' },
+                status: 'failed',
+                ok: false,
+                error: 'private timeout diagnostic',
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('I could not verify the current notes')).toBeVisible();
+  const summary = answer.getByText('Search failed; answered with limitations.');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(summary).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath(`failed-lookup-summary-${width}.png`),
+      animations: 'disabled',
+    });
+  }
+  await expect(answer.getByRole('button', { name: /\d+ sources/ })).toHaveCount(0);
+  await expect(answer.getByText('private timeout diagnostic')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

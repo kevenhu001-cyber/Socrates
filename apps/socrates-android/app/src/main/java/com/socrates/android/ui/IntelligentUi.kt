@@ -849,7 +849,10 @@ internal fun IntelligentUiNodeView(
         }
         "learning" -> IntelligentLearning(node, state)
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
-        "physics", "demonstration" -> UnsupportedSurfaceCard("动态演示在此设备上暂以说明形式显示", node.toString(2))
+        "physics", "demonstration" -> {
+            val title = resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "交互演示" }
+            ExpandableIntelligentNode(title) { expanded -> IntelligentSimulation(node, state, expanded, onPrompt) }
+        }
         else -> {
             if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, headerAction = headerAction)
             else UnsupportedSurfaceCard("暂不支持的界面节点", node.toString(2))
@@ -1343,6 +1346,38 @@ private fun IntelligentVisualization(node: JSONObject, state: MutableMap<String,
         onRepair = {
             val subject = resolveText(node.opt("title"), state).ifBlank { template }.replace(Regex("\\s+"), " ").take(80)
             onPrompt("修复当前对话中的可视化卡片「$subject」（$template）。它渲染失败；请用该模板所需的完整有效数据重新生成，并尽量保留原有意图。")
+        },
+    )
+}
+
+@Composable
+private fun IntelligentSimulation(node: JSONObject, state: MutableMap<String, Any?>, expanded: Boolean = false, onPrompt: (String) -> Unit = {}) {
+    val type = node.optString("type").lowercase()
+    val source = if (type == "physics") {
+        val nested = node.opt("parameters") as? JSONObject
+        val legacy = JSONObject()
+        for (key in listOf("separation", "wavelength", "aperture")) {
+            if (node.has(key)) legacy.put(key, node.opt(key))
+        }
+        JSONObject()
+            .put("kind", "physics")
+            .put("scene", node.optString("scene"))
+            .put("parameters", nested ?: legacy)
+    } else {
+        JSONObject()
+            .put("kind", "demonstration")
+            .put("program", node.opt("program") ?: JSONObject.NULL)
+    }
+    val title = resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "交互演示" }
+    RichResultView(
+        JSONObject().put("kind", "simulation").put("source", source).put("title", title),
+        "simulation",
+        expanded = expanded,
+        hostedKey = "simulation:" + node.optString("id").ifBlank { type + ":" + node.toString().hashCode() },
+        onRepairPrompt = onPrompt,
+        onRepair = {
+            val subject = title.replace(Regex("\\s+"), " ").take(80)
+            onPrompt("修复当前对话中的交互模拟「$subject」。它渲染失败；请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有科学模型、参数、播放和视图，并在正文中保留关键解释。失败的节点 JSON：${node.toString().take(1800)}")
         },
     )
 }

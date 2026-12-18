@@ -6,6 +6,8 @@ import { renderMathLabelHtml } from './web/src/render/inlineMath.ts';
 import { visualizationSandboxMath } from './web/src/render/visualizationSandboxMath.ts';
 import { installVisualizationMath } from './web/src/render/visualizationMath.ts';
 import { sampleFunction } from '../../../packages/core/src/visualizationMath.js';
+import { mountSimulation } from './web/src/simulation/SimulationHost.tsx';
+import './web/src/simulation/simulation.css';
 import { normalizeFunctionExpression } from '../../../packages/core/src/visualizationNormalize.js';
 
 
@@ -38,7 +40,8 @@ function reportReady(error = ''): void {
 type RenderPayload =
   | { kind: 'visualization'; spec: unknown; dark?: boolean }
   | { kind: 'artifact'; mimeType: string; content: string; name?: string; dark?: boolean }
-  | { kind: 'figure'; language: string; source: string; dark?: boolean };
+  | { kind: 'figure'; language: string; source: string; dark?: boolean }
+  | { kind: 'simulation'; source: unknown; title?: string; dark?: boolean };
 
 function decodePayload(encoded: string): RenderPayload {
   const binary = atob(encoded);
@@ -457,6 +460,13 @@ async function render(): Promise<void> {
     }
     if (payload.kind === 'figure') {
       await renderFigure(root, payload);
+      return;
+    }
+    if (payload.kind === 'simulation') {
+      const source = payload.source as import('./web/src/simulation/protocol.ts').RawSource;
+      if (!source || typeof source !== 'object' || (source.kind !== 'physics' && source.kind !== 'demonstration'))
+        throw new Error('此动态演示格式无法识别。');
+      mountSimulation(root, source, payload.title);
       return;
     }
     renderArtifact(root, payload);
