@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
@@ -20,11 +21,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.socrates.android.ui.AndroidWidgetContext
+import com.socrates.android.ui.IntelligentUiDocument
 import com.socrates.android.ui.MarkdownSource
 import com.socrates.android.ui.MarkdownTables
 import com.socrates.android.ui.NativeMarkdownBlock
 import com.socrates.android.ui.NativeMarkdown
 import com.socrates.android.ui.createNativeMarkdownMarkwon
+import com.socrates.android.ui.parseIntelligentUiDocument
 import com.socrates.android.ui.renderMarkdownBlocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -741,6 +745,45 @@ $$
         composeRule.onNodeWithText("填写提示词").performClick()
         composeRule.waitForIdle()
         assertEquals("面板生成的提示词", prompted)
+    }
+
+    @Test fun intelligentUiControlStateSurvivesStreamingPatchAndReachesWidgetContext() {
+        val initial = """{"id":"root","type":"panel","title":"实验"}
+{"id":"choice","type":"choice","parent":"root","label":"难度","bind":"difficulty","value":"standard","options":[{"value":"standard","label":"标准"},{"value":"advanced","label":"高级"}]}""".trimIndent()
+        val patched = initial + "\n" + """{"id":"note","type":"text","parent":"root","text":"补丁新增说明"}"""
+        val sourceState = mutableStateOf(initial)
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme {
+                        val current = sourceState.value
+                        val document = remember(current) { parseIntelligentUiDocument(current)!! }
+                        IntelligentUiDocument(document)
+                    }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("高级").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithText("高级").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                AndroidWidgetContext.instruction().contains("难度: 高级")
+            }
+
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { sourceState.value = patched }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithText("补丁新增说明").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.waitForIdle()
+
+            org.junit.Assert.assertTrue(AndroidWidgetContext.instruction().contains("难度: 高级"))
+
+            composeRule.onNodeWithText("重置参数").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+        } finally {
+            AndroidWidgetContext.clear()
+        }
     }
 
     private fun isLatexDrawableSpan(span: Any): Boolean {

@@ -95,6 +95,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val api: ApiClient = ApiClient(application, preferences.getString("baseUrl", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL) {
         turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
+        AndroidWidgetContext.clear()
         transcriptExport.clear()
         voicePreferences.clear()
         _state.update { before -> ChatUiState(baseUrl = before.baseUrl, showAuth = true,
@@ -235,6 +236,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun authenticated(user: JSONObject) {
         stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; loadEpoch++
         globalSearch.clear()
+        AndroidWidgetContext.clear()
         transcriptExport.clear()
         voicePreferences.clear()
         _state.update { before ->
@@ -410,6 +412,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         clearLoginAttempt()
         stop(); turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
+        AndroidWidgetContext.clear()
         transcriptExport.clear()
         voicePreferences.clear()
         _state.update { before -> ChatUiState(baseUrl = api.baseUrl, authBusy = true,
@@ -430,6 +433,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (changed) {
                     stop(); turnEpoch++; loadEpoch++; accountEpoch++
                     globalSearch.clear()
+                    AndroidWidgetContext.clear()
                     transcriptExport.clear()
                     voicePreferences.clear()
                     withContext(Dispatchers.IO) {
@@ -679,8 +683,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 .put("assistantClientId", assistant.id)
                                 .put("input", JSONObject().put("text", user.content)))
                         }
-                        if (session.mode == "tutor") put("_systemPrompt", LearningModels.tutorSystemPrompt(session))
-                        else ChatModePresets.systemPrompt(_state.value.composerDirective)?.let { put("_systemPrompt", it) }
+                        val baseSystemPrompt = if (session.mode == "tutor") LearningModels.tutorSystemPrompt(session)
+                            else ChatModePresets.systemPrompt(_state.value.composerDirective)
+                        turnSystemPrompt(baseSystemPrompt)?.let { put("_systemPrompt", it) }
                     }
                     if (!stopped && turnEpoch == epoch) api.streamChat(if (ephemeral) null else session.id, session.messages,
                         onDelta = { synchronized(lock) { textBuffer.append(it); revision++ } },

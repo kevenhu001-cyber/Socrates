@@ -45,4 +45,10 @@ class ComposerDraftScopeTest {
         assertNull(composerDraftAccount(ChatUiState(loggedIn = true, accountName = "shared-name")))
         assertEquals("guest", composerDraftAccount(ChatUiState(loggedIn = false)))
     }
+
+    @Test fun widgetPromptInsertionPreservesAndDeduplicatesDrafts() {
+        assertEquals("面板提示", composerPromptInsertion("", "面板提示"))
+        assertEquals("已有草稿\n\n面板提示", composerPromptInsertion("已有草稿  \n", "面板提示"))
+        assertEquals("已有草稿\n\n面板提示", composerPromptInsertion("已有草稿\n\n面板提示", "面板提示"))
+    }
 }

@@ -420,7 +420,11 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                 }
                 else {
                     Transcript(ui, Modifier.weight(1f), jumpId, speech, followRequest, highlightId = if (find) findTarget else null,
-                        onSurfacePrompt = { text -> vm.cancelOrdinaryOpen(); vm.updateComposerDraft(text); composerFocusRequest++ },
+                        onSurfacePrompt = { text ->
+                            vm.cancelOrdinaryOpen()
+                            vm.updateComposerDraft(composerPromptInsertion(vm.state.value.composerDraft.currentText, text))
+                            composerFocusRequest++
+                        },
                         onModeStarter = startMode) { action, message ->
                         when (action) {
                             "edit" -> protectForkDraft { editMessage = message; editText = message.content }

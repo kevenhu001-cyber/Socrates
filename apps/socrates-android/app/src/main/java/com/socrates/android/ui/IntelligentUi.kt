@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -89,33 +90,169 @@ internal fun parseIntelligentUiDocument(source: String): JSONObject? {
     return JSONObject().put("version", 1).put("nodes", nodes)
 }
 
+internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>): Map<String, Any?> {
+    val result = linkedMapOf<String, Any?>()
+    fun acceptState(value: JSONObject?) {
+        value?.keys()?.forEach { key -> if (!result.containsKey(key)) result[key] = value.opt(key) }
+    }
+    acceptState(document.optJSONObject("state"))
+    nodes.forEach { node ->
+        acceptState(node.optJSONObject("state"))
+        val bind = node.optString("bind")
+        if (bind.isNotBlank() && !result.containsKey(bind) && node.has("value")) result[bind] = node.opt("value")
+    }
+    return result
+}
+
+internal fun mergeMissingIntelligentUiState(state: MutableMap<String, Any?>, defaults: Map<String, Any?>) {
+    defaults.forEach { (key, value) -> if (!state.containsKey(key)) state[key] = value }
+}
+
+internal fun resetIntelligentUiState(state: MutableMap<String, Any?>, defaults: Map<String, Any?>) {
+    state.keys.toList().forEach { key -> if (!defaults.containsKey(key)) state.remove(key) }
+    defaults.forEach { (key, value) -> state[key] = value }
+}
+
+internal fun intelligentUiHasChanges(nodes: List<JSONObject>, state: Map<String, Any?>, defaults: Map<String, Any?>): Boolean =
+    nodes.any { node ->
+        val bind = node.optString("bind")
+        bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameValue(state[bind], defaults[bind])
+    }
+
+private fun intelligentUiSameValue(first: Any?, second: Any?): Boolean {
+    if (first == second) return true
+    return first is Number && second is Number && first.toDouble() == second.toDouble()
+}
+
+private fun intelligentUiContextText(value: Any?, state: Map<String, Any?>, length: Int = 80): String {
+    val text = resolveText(value, state).replace(Regex("\\s+"), " ").trim()
+    return if (text.length > length) text.take(length - 1) + "…" else text
+}
+
+private fun intelligentUiControlValueText(node: JSONObject, value: Any?, state: Map<String, Any?>): String {
+    when (node.optString("type").lowercase()) {
+        "choice" -> {
+            val options = node.optJSONArray("options")
+            if (options != null) {
+                for (index in 0 until options.length()) {
+                    val option = options.optJSONObject(index) ?: continue
+                    if (intelligentUiSameValue(resolveValue(option.opt("value"), state), value)) {
+                        return intelligentUiContextText(option.opt("label") ?: option.opt("value"), state)
+                    }
+                }
+            }
+        }
+        "tabs" -> {
+            val tabs = node.optJSONArray("tabs")
+            if (tabs != null) {
+                for (index in 0 until tabs.length()) {
+                    val tab = tabs.optJSONObject(index) ?: continue
+                    if (tab.optString("id") == value) {
+                        return intelligentUiContextText(tab.opt("label") ?: tab.opt("id"), state)
+                    }
+                }
+            }
+        }
+        "steps" -> {
+            val items = node.optJSONArray("items") ?: node.optJSONArray("steps")
+            val itemIndex = (value as? Number)?.toDouble()?.let(::round)?.toInt()
+            val item = if (items != null && itemIndex != null && itemIndex in 0 until items.length()) items.optJSONObject(itemIndex) else null
+            if (item != null) return intelligentUiContextText(item.opt("title") ?: item.opt("label"), state)
+        }
+    }
+    val suffix = intelligentUiContextText(node.opt("suffix"), state, 16)
+    val text = intelligentUiContextText(value, state)
+    return if (suffix.isNotBlank() && text.isNotBlank()) "$text $suffix" else text
+}
+
+/** Compact user-facing delta shared with the next model turn. Only values that
+ * differ from the generated defaults are published; returning a control to its
+ * original value intentionally unpublishes it. */
+internal fun intelligentUiWidgetDetails(
+    nodes: List<JSONObject>,
+    state: Map<String, Any?>,
+    defaults: Map<String, Any?>,
+): String {
+    val seen = mutableSetOf<String>()
+    val parts = mutableListOf<String>()
+    var omitted = 0
+    nodes.forEach { node ->
+        val bind = node.optString("bind")
+        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameValue(state[bind], defaults[bind])) return@forEach
+        seen += bind
+        if (parts.size >= 6) {
+            omitted++
+            return@forEach
+        }
+        val label = intelligentUiContextText(node.opt("label") ?: node.opt("title"), state, 52).ifBlank { bind }
+        val value = intelligentUiControlValueText(node, state[bind], state)
+        if (value.isNotBlank()) parts += "$label: $value"
+    }
+    if (omitted > 0) parts += "+$omitted more changed controls"
+    return parts.joinToString("; ")
+}
+
+internal fun intelligentUiDocumentTitle(nodes: List<JSONObject>, state: Map<String, Any?>): String {
+    val titled = nodes.firstOrNull { it.optString("parent").isBlank() && (it.has("title") || it.has("label")) } ?: return ""
+    return intelligentUiContextText(titled.opt("title") ?: titled.opt("label"), state)
+}
+
+private val intelligentUiNonPanelTypes = setOf(
+    "text", "metric", "progress", "divider", "callout", "badge", "slider", "choice", "toggle", "button",
+    "table", "steps", "accordion", "tabs", "visualization", "chart", "learning", "openui", "physics", "demonstration",
+)
+
 @Composable
 internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> Unit = {}) {
-    val nodes = remember(document.toString()) {
+    val documentKey = document.toString()
+    val nodes = remember(documentKey) {
         val array = document.optJSONArray("nodes") ?: JSONArray()
         (0 until array.length()).mapNotNull { array.optJSONObject(it) }
     }
     if (nodes.isEmpty()) return
-    val state = remember(document.toString()) {
-        mutableStateMapOf<String, Any?>().apply {
-            fun acceptState(value: JSONObject?) {
-                value?.keys()?.forEach { key -> this@apply[key] = value.opt(key) }
-            }
-            acceptState(document.optJSONObject("state"))
-            nodes.forEach { node ->
-                acceptState(node.optJSONObject("state"))
-                val bind = node.optString("bind")
-                if (bind.isNotBlank() && !containsKey(bind) && node.has("value")) this[bind] = node.opt("value")
-            }
-        }
-    }
+    val defaults = remember(documentKey) { intelligentUiDefaults(document, nodes) }
+    /* Keep the state object independent of the streaming document key. Web parity:
+       patches may add missing defaults, but controls the user already touched are
+       not reset merely because the model is still refining the surface. */
+    val state = remember { mutableStateMapOf<String, Any?>().apply { putAll(defaults) } }
+    LaunchedEffect(documentKey) { mergeMissingIntelligentUiState(state, defaults) }
+    val details = intelligentUiWidgetDetails(nodes, state, defaults)
+    val title = intelligentUiDocumentTitle(nodes, state).ifBlank { "交互结果" }
+    val widgetId = remember { "android-widget-${UUID.randomUUID()}" }
+    LaunchedEffect(widgetId, title, details) { AndroidWidgetContext.publish(widgetId, title, details) }
+    DisposableEffect(widgetId) { onDispose { AndroidWidgetContext.unpublish(widgetId) } }
     val children = remember(nodes) { nodes.groupBy { it.optString("parent") } }
     val roots = remember(nodes) { nodes.filter { it.optString("parent").isBlank() } }
+    val resettable = nodes.any { it.optString("bind").isNotBlank() }
+    val changed = intelligentUiHasChanges(nodes, state, defaults)
+    val resetAction: (@Composable () -> Unit)? = if (resettable && changed) {
+        {
+            SocratesTextButton(onClick = { resetIntelligentUiState(state, defaults) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                Text("重置参数", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+            }
+        }
+    } else null
+    val firstRoot = roots.firstOrNull()
+    val firstRootType = firstRoot?.optString("type")?.lowercase().orEmpty()
+    val firstRootHostsReset = firstRoot != null &&
+        (firstRootType == "panel" || firstRootType == "stack" || firstRootType == "grid" ||
+            (firstRootType !in intelligentUiNonPanelTypes && children[firstRoot.optString("id")].orEmpty().isNotEmpty()))
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp).testTag("intelligent-ui-surface"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        roots.forEach { node -> IntelligentUiNodeView(node, children, state, onPrompt) }
+        if (resetAction != null && !firstRootHostsReset) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { resetAction() }
+        }
+        roots.forEachIndexed { index, node ->
+            IntelligentUiNodeView(
+                node,
+                children,
+                state,
+                onPrompt,
+                headerAction = if (index == 0 && firstRootHostsReset) resetAction else null,
+            )
+        }
     }
 }
 
@@ -125,14 +262,15 @@ private fun IntelligentUiNodeView(
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
     val id = node.optString("id")
     val type = node.optString("type").lowercase()
     val childNodes = children[id].orEmpty()
     if (node.has("when") && !truthy(resolveValue(node.opt("when"), state))) return
     when (type) {
-        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, onPrompt)
-        "grid" -> IntelligentPanel(node, childNodes, children, state, onPrompt, flat = true)
+        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
+        "grid" -> IntelligentPanel(node, childNodes, children, state, onPrompt, flat = true, headerAction = headerAction)
         "text" -> NativeMarkdown(resolveText(node.opt("text") ?: node.opt("value"), state), Modifier.fillMaxWidth())
         "metric" -> IntelligentMetric(node, state)
         "progress" -> IntelligentProgress(node, state)
@@ -152,7 +290,7 @@ private fun IntelligentUiNodeView(
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
         "physics", "demonstration" -> UnsupportedSurfaceCard("动态演示在此设备上暂以说明形式显示", node.toString(2))
         else -> {
-            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, onPrompt)
+            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
             else UnsupportedSurfaceCard("暂不支持的界面节点", node.toString(2))
         }
     }
@@ -166,6 +304,7 @@ private fun IntelligentPanel(
     state: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
     flat: Boolean = false,
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth()
@@ -175,7 +314,13 @@ private fun IntelligentPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val title = node.optString("title").ifBlank { node.optString("label") }
-        if (title.isNotBlank()) Text(title, color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        if (title.isNotBlank() || headerAction != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (title.isNotBlank()) Text(title, Modifier.weight(1f), color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                else Box(Modifier.weight(1f))
+                headerAction?.invoke()
+            }
+        }
         childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, onPrompt) }
     }
 }
