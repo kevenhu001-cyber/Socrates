@@ -781,6 +781,7 @@ function ConversationBody({
               )}
               <ThreadPrimitive.ViewportFooter
                 className={styles.footer}
+                data-chat-footer
                 data-empty={home || undefined}
               >
                 {!isEmpty && <ScrollToBottom />}

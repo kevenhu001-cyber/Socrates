@@ -3459,6 +3459,65 @@
 .surfaceDisplay {
   min-width: 0;
 }
+
+/* PiP is the same inline session in a floating display mode. The frame stays
+   compact and system-like: one quiet boundary, one unpin control, no second
+   navigation or control stack. */
+.liveSession {
+  min-width: 0;
+}
+.liveSessionFrame {
+  min-width: 0;
+}
+.liveSessionSentinel {
+  block-size: 1px;
+  margin-block-start: -1px;
+  pointer-events: none;
+}
+.liveSessionPinned {
+  position: fixed;
+  inset-block-start: calc(var(--chat-overlap, var(--sc-topbar-height)) + var(--sc-sp-2));
+  z-index: calc(var(--sc-z-header) + 1);
+  box-sizing: border-box;
+  max-block-size: min(
+    27rem,
+    calc(
+      100dvh - var(--chat-overlap, var(--sc-topbar-height)) - 6.5rem -
+        env(safe-area-inset-bottom)
+    )
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-dialog);
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-menu-compact);
+  scrollbar-width: thin;
+  scrollbar-color: var(--sc-line-strong) transparent;
+}
+.liveSessionPinned .figureCard {
+  border-color: transparent;
+  background: transparent;
+}
+.liveSessionPinned .figureTitle {
+  padding-inline-end: calc(var(--figure-gutter) + 2.5rem);
+}
+.liveSessionChrome {
+  position: sticky;
+  inset-block-start: var(--sc-sp-2);
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  block-size: 0;
+  padding-inline-end: var(--sc-sp-2);
+  pointer-events: none;
+}
+.liveSessionChrome .surfaceIconAction {
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-menu-compact);
+  pointer-events: auto;
+}
+
 .surfaceChrome {
   display: flex;
   align-items: center;
@@ -3688,6 +3747,10 @@
   visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .liveSessionPinned {
+    animation: global(sc-enter) var(--sc-motion-fast) var(--sc-ease-out);
+  }
+
   .surfaceExpanded {
     animation: global(sc-enter-lg) var(--sc-motion-overlay) var(--sc-ease-out);
   }
@@ -5260,6 +5323,13 @@
   }
 }
 
+.simulationViewSlot {
+  display: contents;
+}
+.simulationViewSlot[hidden] {
+  display: none;
+}
+
 .simulationField {
   display: grid;
   gap: 6px;
@@ -5285,6 +5355,18 @@
 
 .simulationSpatial:active {
   cursor: grabbing;
+}
+
+/* PiP keeps the primary live visual legible without letting a tall figure
+   occupy the conversation. Replaced media letterbox inside the compact stage;
+   the full-size secondary views remain available inline. */
+.liveSessionPinned .simulationFieldCanvas,
+.liveSessionPinned .simulationSpatial {
+  block-size: clamp(8.5rem, 24dvw, 11rem);
+  object-fit: contain;
+}
+.liveSessionPinned .simulationSpatial {
+  max-height: none;
 }
 
 .figureStatus {

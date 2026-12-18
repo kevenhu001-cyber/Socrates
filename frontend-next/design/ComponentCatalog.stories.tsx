@@ -26,6 +26,7 @@ import {
 } from '../app/ui/ai/Trace';
 import { FigureCard, FigureStatus } from '../app/features/chat/viz/FigureCard';
 import { ExpandableSurface } from '../app/features/chat/surface/ExpandableSurface';
+import { LiveSessionPin } from '../app/features/chat/surface/LiveSessionPin';
 
 const meta = { title: 'Socrates/Component catalog' } satisfies Meta;
 export default meta;
@@ -212,6 +213,38 @@ export const InteractiveSurfaceExpansion: Story = {
       </ExpandableSurface>
     </Stack>
   ),
+};
+
+export const LiveSessionPictureInPicture: Story = {
+  render: () => (
+    <div
+      data-chat-viewport
+      style={{
+        height: '22rem',
+        overflowY: 'auto',
+        border: '1px solid var(--sc-line)',
+        borderRadius: 'var(--sc-radius-dialog)',
+        padding: 'var(--sc-sp-3)',
+      }}
+    >
+      <p style={{ height: '17rem', margin: 0, color: 'var(--sc-dimmed)' }}>
+        Scroll this transcript frame to pin the live session.
+      </p>
+      <LiveSessionPin active label="Pendulum simulation">
+        <FigureCard title="Pendulum simulation" caption="Playback stays available while the conversation scrolls.">
+          <div style={{ height: 150, display: 'grid', placeItems: 'center', color: 'var(--sc-dimmed)' }}>
+            Live simulation stage
+          </div>
+        </FigureCard>
+      </LiveSessionPin>
+      <div style={{ height: '28rem' }} />
+    </div>
+  ),
+  play: ({ canvasElement }) => {
+    canvasElement
+      .querySelector('[data-chat-viewport]')
+      ?.scrollTo({ top: 520, behavior: 'instant' });
+  },
 };
 
 export const CodeReading: Story = {
