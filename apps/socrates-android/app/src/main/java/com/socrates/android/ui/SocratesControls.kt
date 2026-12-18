@@ -64,6 +64,10 @@ object SocratesDesign {
     var Accent = Color(0xFF3A83F7); private set
     var Link = Color(0xFF0169CC); private set
     var Danger = Color(0xFF911E1B); private set
+    var ToneInfo = Color(0xFF1874CC); private set
+    var ToneSuccess = Color(0xFF2B8A3E); private set
+    var ToneWarning = Color(0xFFD9480F); private set
+    var ToneDanger = Color(0xFFC92A2A); private set
     var Page = Color(0xFFFCFCFC); private set
     var ChatPage = Color.White; private set
     var ConversationPage = Color(0xFFF9F9F9); private set
@@ -112,6 +116,8 @@ object SocratesDesign {
         if (dark) {
             Ink = Color(0xFFFFFFFF); Muted = Color(0xFFAFAFAF); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
+            ToneInfo = Color(0xFFA5D8FF); ToneSuccess = Color(0xFF8CE99A)
+            ToneWarning = Color(0xFFFFC078); ToneDanger = Color(0xFFFFA8A8)
             ChatPage = Color(0xFF181819); ConversationPage = ChatPage; ChatInk = Color.White
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
@@ -129,6 +135,8 @@ object SocratesDesign {
         } else {
             Ink = Color(0xFF0D0D0D); Muted = Color(0xFF5D5D5D); Faint = Color(0xFF8F8F8F)
             Accent = Color(0xFF3A83F7); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
+            ToneInfo = Color(0xFF1874CC); ToneSuccess = Color(0xFF2B8A3E)
+            ToneWarning = Color(0xFFD9480F); ToneDanger = Color(0xFFC92A2A)
             ChatPage = Color.White; ConversationPage = Color(0xFFF9F9F9); ChatInk = Color(0xFF1A1C1F)
             Page = Color(0xFFFCFCFC); Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
@@ -449,11 +457,11 @@ fun SocratesSpinner(modifier: Modifier = Modifier, color: Color = SocratesDesign
 }
 
 @Composable
-fun SocratesProgress(progress: () -> Float, modifier: Modifier = Modifier) {
+fun SocratesProgress(progress: () -> Float, modifier: Modifier = Modifier, color: Color = SocratesDesign.Accent) {
     val value = progress().coerceIn(0f, 1f)
     Canvas(modifier.fillMaxWidth().height(3.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) }) {
         drawLine(SocratesDesign.Line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, StrokeCap.Round)
-        drawLine(SocratesDesign.Accent, Offset(0f, size.height / 2), Offset(size.width * value, size.height / 2), size.height, StrokeCap.Round)
+        drawLine(color, Offset(0f, size.height / 2), Offset(size.width * value, size.height / 2), size.height, StrokeCap.Round)
     }
 }
 

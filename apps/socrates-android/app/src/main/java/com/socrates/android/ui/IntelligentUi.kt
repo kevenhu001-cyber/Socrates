@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -469,6 +470,24 @@ internal fun intelligentUiHasChanges(nodes: List<JSONObject>, state: Map<String,
         val bind = node.optString("bind")
         bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))
     }
+
+private val intelligentUiToneNames = setOf("neutral", "info", "success", "warning", "danger")
+
+internal fun intelligentUiNormalizeTone(value: Any?): String {
+    val tone = (value as? String)?.trim()?.lowercase().orEmpty()
+    return if (tone in intelligentUiToneNames) tone else "neutral"
+}
+
+private fun intelligentUiToneInk(tone: String): Color = when (tone) {
+    "info" -> SocratesDesign.ToneInfo
+    "success" -> SocratesDesign.ToneSuccess
+    "warning" -> SocratesDesign.ToneWarning
+    "danger" -> SocratesDesign.ToneDanger
+    else -> SocratesDesign.Faint
+}
+
+private fun intelligentUiToneSurface(tone: String): Color =
+    intelligentUiToneInk(tone).copy(alpha = 0.14f)
 
 private val intelligentUiNumericCell = Regex("^-?\\d[\\d.,]*%?$")
 internal fun intelligentUiRoundHalfUp(value: Double): Int = floor(value + 0.5).toInt()
@@ -975,7 +994,7 @@ private fun IntelligentMetric(node: JSONObject, state: MutableMap<String, Any?>)
         IntelligentInlineRichText(resolveText(node.opt("label"), state), color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
         IntelligentInlineRichText(
             display,
-            color = if (highlight) SocratesDesign.Accent else SocratesDesign.Ink,
+            color = if (highlight) SocratesDesign.ToneInfo else SocratesDesign.Ink,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = if (highlight) 28.sp else 22.sp),
             fontWeight = FontWeight.Medium,
         )
@@ -985,7 +1004,7 @@ private fun IntelligentMetric(node: JSONObject, state: MutableMap<String, Any?>)
         if (delta.isNotBlank()) {
             val trend = node.optString("trend").ifBlank { if (delta.startsWith("-")) "down" else "up" }
             val glyph = if (trend == "down") "↓" else if (trend == "flat") "→" else "↑"
-            val color = if (trend == "down") SocratesDesign.Danger else if (trend == "flat") SocratesDesign.Muted else SocratesDesign.Accent
+            val color = if (trend == "down") SocratesDesign.ToneDanger else if (trend == "flat") SocratesDesign.Muted else SocratesDesign.ToneSuccess
             Text("$glyph $delta", color = color, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -1006,7 +1025,12 @@ private fun IntelligentProgress(node: JSONObject, state: MutableMap<String, Any?
                 Text(readout, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
             }
         }
-        SocratesProgress(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        val tone = intelligentUiNormalizeTone(node.opt("tone"))
+        SocratesProgress(
+            progress = { fraction },
+            modifier = Modifier.fillMaxWidth(),
+            color = if (tone == "neutral") SocratesDesign.Accent else intelligentUiToneInk(tone),
+        )
     }
 }
 
@@ -1019,13 +1043,25 @@ private fun IntelligentCallout(
     viewState: MutableMap<String, Any?> = mutableMapOf(),
     onPrompt: (String) -> Unit = {},
 ) {
+    val tone = intelligentUiNormalizeTone(node.opt("tone"))
     Column(
-        Modifier.fillMaxWidth().background(SocratesDesign.Selected, RoundedCornerShape(14.dp))
-            .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(14.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().background(SocratesDesign.Selected, RoundedCornerShape(SocratesDesign.PanelRadius)).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val title = resolveText(node.opt("title"), state)
-        if (title.isNotBlank()) IntelligentInlineRichText(title, color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold)
+        if (title.isNotBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(intelligentUiToneInk(tone)))
+                Spacer(Modifier.width(8.dp))
+                IntelligentInlineRichText(
+                    title,
+                    Modifier.weight(1f),
+                    color = SocratesDesign.Ink,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
         val body = resolveText(node.opt("text") ?: node.opt("body") ?: node.opt("content"), state)
         if (body.isNotBlank()) NativeMarkdown(body, Modifier.fillMaxWidth())
         childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
@@ -1036,8 +1072,16 @@ private fun IntelligentCallout(
 private fun IntelligentBadge(node: JSONObject, state: MutableMap<String, Any?>) {
     val label = resolveText(node.opt("label") ?: node.opt("text"), state)
     if (label.isBlank()) return
-    Box(Modifier.background(SocratesDesign.PillSelected, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-        IntelligentInlineRichText(label, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
+    val tone = intelligentUiNormalizeTone(node.opt("tone"))
+    val shape = RoundedCornerShape(999.dp)
+    val toned = tone != "neutral"
+    Box(
+        Modifier.clip(shape)
+            .background(if (toned) intelligentUiToneSurface(tone) else Color.Transparent)
+            .then(if (toned) Modifier else Modifier.border(1.dp, SocratesDesign.Line, shape))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+    ) {
+        IntelligentInlineRichText(label, color = if (toned) intelligentUiToneInk(tone) else SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
     }
 }
 

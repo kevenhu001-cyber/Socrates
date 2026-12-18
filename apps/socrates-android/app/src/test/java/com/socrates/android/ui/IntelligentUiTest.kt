@@ -577,6 +577,14 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun intelligentUiTonesAreNormalizedToTheDocumentedEnum() {
+        assertEquals("info", intelligentUiNormalizeTone(" INFO "))
+        assertEquals("success", intelligentUiNormalizeTone("success"))
+        assertEquals("neutral", intelligentUiNormalizeTone("purple"))
+        assertEquals("neutral", intelligentUiNormalizeTone(JSONObject.NULL))
+    }
+
+    @Test
     fun declarativeExpressionsFollowJavaScriptOperandSemantics() {
         fun expression(op: String, vararg args: Any?) = JSONObject()
             .put("op", op)
