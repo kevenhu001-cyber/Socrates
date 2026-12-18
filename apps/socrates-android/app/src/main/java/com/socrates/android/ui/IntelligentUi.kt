@@ -285,10 +285,12 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
 private fun intelligentUiLiveExplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     if (intelligentUiValueReferencesState(node.opt("value"), bind, state)) return null
+    val resolved = resolveValue(node.opt("value"), state)
     return when (node.optString("type").lowercase()) {
-        "slider", "steps" -> resolveNumber(node.opt("value"), state)
-        "toggle" -> resolveValue(node.opt("value"), state) as? Boolean
-        else -> resolveValue(node.opt("value"), state)
+        "slider", "steps" -> resolveNumber(node.opt("value"), state) ?: intelligentUiLiveImplicitDefault(node, state)
+        "toggle" -> (resolved as? Boolean) ?: ((node.opt("checked") as? Boolean) == true)
+        "tabs" -> resolved ?: node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
+        else -> resolved
     }
 }
 

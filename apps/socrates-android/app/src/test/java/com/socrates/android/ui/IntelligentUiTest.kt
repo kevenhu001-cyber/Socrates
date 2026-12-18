@@ -209,6 +209,29 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun toggleReturnsToCheckedFallbackWhenDependentDefaultBecomesNull() {
+        val dependentValue = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(true)
+            .put(JSONObject.NULL))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "enabled").put("type", "toggle").put("bind", "enabled").put("checked", false).put("value", dependentValue),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(false, state["enabled"])
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(true, state["enabled"])
+        setIntelligentUiBoundValue(state, "mode", "standard")
+        assertEquals(false, state["enabled"])
+    }
+
+    @Test
     fun truthyAndWrappedConditionalBranchesDoNotFreezeLiveSliderDefaults() {
         fun conditionalMinimum(wrapped: Boolean): JSONObject {
             val args = JSONArray()
