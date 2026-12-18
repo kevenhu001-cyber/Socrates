@@ -803,10 +803,12 @@ $$
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().isNotEmpty()
         }
+        AndroidWidgetContext.clear()
         composeRule.onNodeWithText("第二").performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("第二内容").fetchSemanticsNodes().isNotEmpty()
         }
+        composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("第二") }
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
         composeRule.onNodeWithContentDescription("展开选项卡").performClick()
@@ -820,6 +822,7 @@ $$
         }
         composeRule.onNodeWithText("第二内容").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("第一内容").fetchSemanticsNodes().size)
+        AndroidWidgetContext.clear()
     }
 
 

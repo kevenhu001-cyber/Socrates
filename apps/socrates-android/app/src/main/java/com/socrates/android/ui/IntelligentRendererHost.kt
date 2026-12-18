@@ -1,14 +1,12 @@
 package com.socrates.android.ui
 
 import android.webkit.WebView
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /** Owns renderer WebViews across an inline/full-screen move. Compose state can be
  * recreated when a Dialog window enters, but the expensive renderer document must not be. */
 internal class IntelligentRendererHost {
     private val entries = mutableMapOf<String, Entry>()
-    val localValues = mutableStateMapOf<String, Any?>()
 
     fun entry(context: android.content.Context, key: String): Entry =
         entries.getOrPut(key) { Entry(context) }

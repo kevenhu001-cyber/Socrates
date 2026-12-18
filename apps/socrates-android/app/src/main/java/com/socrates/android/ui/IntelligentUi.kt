@@ -352,6 +352,59 @@ private fun intelligentUiControlValueText(node: JSONObject, value: Any?, state: 
     return if (suffix.isNotBlank() && text.isNotBlank()) "$text $suffix" else text
 }
 
+private fun intelligentUiTabViewStateKey(id: String): String = "tab:$id"
+
+private fun intelligentUiTabIds(node: JSONObject): List<String> {
+    val tabs = node.optJSONArray("tabs") ?: return emptyList()
+    val ids = mutableListOf<String>()
+    val seen = mutableSetOf<String>()
+    for (index in 0 until minOf(tabs.length(), 8)) {
+        val tab = tabs.optJSONObject(index) ?: continue
+        val id = tab.optString("id").trim()
+        if (!intelligentUiSafeStateKey(id) || !seen.add(id)) continue
+        ids += id
+    }
+    return ids
+}
+
+private fun intelligentUiSelectedTabId(
+    node: JSONObject,
+    state: Map<String, Any?>,
+    viewState: Map<String, Any?>,
+): String {
+    val ids = intelligentUiTabIds(node)
+    if (ids.isEmpty()) return ""
+    val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
+    val candidate = if (bind.isNotBlank()) state[bind] as? String else viewState[intelligentUiTabViewStateKey(node.optString("id"))] as? String
+    return if (candidate in ids) candidate ?: ids.first() else ids.first()
+}
+
+/* Unbound tab navigation describes what the reader is looking at, but it is not
+   a durable document value. Once a nested group leaves the active tab path (or a
+   `when` boundary hides it), its stored selection leaves the model context too. */
+private fun intelligentUiVisibleInCurrentView(
+    node: JSONObject,
+    nodesById: Map<String, JSONObject>,
+    state: Map<String, Any?>,
+    viewState: Map<String, Any?>,
+): Boolean {
+    var current: JSONObject? = node
+    val seen = mutableSetOf<String>()
+    while (current != null) {
+        if (!seen.add(current.optString("id"))) return false
+        if (current.has("when") && !truthy(resolveValue(current.opt("when"), state))) return false
+        val parentId = current.optString("parent")
+        if (parentId.isBlank()) return true
+        val parent = nodesById[parentId] ?: return false
+        if (parent.optString("type").lowercase() == "tabs") {
+            val tab = current.optString("tab")
+            if (tab.isNotBlank() && tab != intelligentUiSelectedTabId(parent, state, viewState)) return false
+        }
+        current = parent
+    }
+    return true
+}
+
 /** Compact user-facing delta shared with the next model turn. Only values that
  * differ from the generated defaults are published; returning a control to its
  * original value intentionally unpublishes it. */
@@ -359,20 +412,33 @@ internal fun intelligentUiWidgetDetails(
     nodes: List<JSONObject>,
     state: Map<String, Any?>,
     defaults: Map<String, Any?>,
+    viewState: Map<String, Any?> = emptyMap(),
 ): String {
+    val nodesById = nodes.associateBy { it.optString("id") }
     val seen = mutableSetOf<String>()
     val parts = mutableListOf<String>()
     var omitted = 0
     nodes.forEach { node ->
         val bind = node.optString("bind")
-        if (bind.isBlank() || bind in seen || !state.containsKey(bind) || intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))) return@forEach
-        seen += bind
+        var key: String
+        var current: Any?
+        if (bind.isNotBlank() && state.containsKey(bind) && !intelligentUiSameControlValue(node, state[bind], intelligentUiEffectiveDefault(node, state, defaults))) {
+            key = bind
+            current = state[bind]
+        } else if (bind.isBlank() && node.optString("type").lowercase() == "tabs") {
+            key = intelligentUiTabViewStateKey(node.optString("id"))
+            if (!viewState.containsKey(key) || !intelligentUiVisibleInCurrentView(node, nodesById, state, viewState)) return@forEach
+            current = viewState[key]
+        } else {
+            return@forEach
+        }
+        if (!seen.add(key)) return@forEach
         if (parts.size >= 6) {
             omitted++
             return@forEach
         }
-        val label = intelligentUiContextText(node.opt("label") ?: node.opt("title"), state, 52).ifBlank { bind }
-        val value = intelligentUiControlValueText(node, state[bind], state)
+        val label = intelligentUiContextText(node.opt("label") ?: node.opt("title"), state, 52).ifBlank { key }
+        val value = intelligentUiControlValueText(node, current, state)
         if (value.isNotBlank()) parts += "$label: $value"
     }
     if (omitted > 0) parts += "+$omitted more changed controls"
@@ -412,7 +478,8 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
         mergeMissingIntelligentUiState(state, defaults)
         state.syncImplicitDefaults()
     }
-    val details = intelligentUiWidgetDetails(nodes, state, defaults)
+    val viewState = remember { mutableStateMapOf<String, Any?>() }
+    val details = intelligentUiWidgetDetails(nodes, state, defaults, viewState)
     val title = intelligentUiDocumentTitle(nodes, state).ifBlank { "交互结果" }
     val widgetId = remember { "android-widget-${UUID.randomUUID()}" }
     LaunchedEffect(widgetId, title, details) { AndroidWidgetContext.publish(widgetId, title, details) }
@@ -445,6 +512,7 @@ internal fun IntelligentUiDocument(document: JSONObject, onPrompt: (String) -> U
                 node,
                 children,
                 state,
+                viewState,
                 onPrompt,
                 headerAction = if (index == 0 && firstRootHostsReset) resetAction else null,
             )
@@ -529,6 +597,7 @@ private fun IntelligentUiNodeView(
     node: JSONObject,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
     headerAction: (@Composable () -> Unit)? = null,
 ) {
@@ -537,8 +606,8 @@ private fun IntelligentUiNodeView(
     val childNodes = children[id].orEmpty()
     if (node.has("when") && !truthy(resolveValue(node.opt("when"), state))) return
     when (type) {
-        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
-        "grid" -> IntelligentPanel(node, childNodes, children, state, onPrompt, flat = true, headerAction = headerAction)
+        "panel", "stack" -> IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, headerAction = headerAction)
+        "grid" -> IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, flat = true, headerAction = headerAction)
         "text" -> NativeMarkdown(resolveText(node.opt("text") ?: node.opt("value"), state), Modifier.fillMaxWidth())
         "metric" -> IntelligentMetric(node, state)
         "progress" -> IntelligentProgress(node, state)
@@ -552,7 +621,7 @@ private fun IntelligentUiNodeView(
         "table" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "表格" }) { IntelligentTable(node, state) }
         "steps" -> IntelligentSteps(node, state)
         "accordion" -> IntelligentAccordion(node, state)
-        "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, onPrompt) }
+        "tabs" -> ExpandableIntelligentNode(resolveText(node.opt("title") ?: node.opt("label"), state).ifBlank { "选项卡" }) { IntelligentTabs(node, childNodes, children, state, viewState, onPrompt) }
         "visualization", "chart" -> {
             val title = resolveText(node.opt("title") ?: node.opt("caption"), state).ifBlank { "图表" }
             ExpandableIntelligentNode(title) { expanded -> IntelligentVisualization(node, state, expanded) }
@@ -561,7 +630,7 @@ private fun IntelligentUiNodeView(
         "openui" -> UnsupportedSurfaceCard("交互式 OpenUI 内容暂以源码形式显示", node.optString("source"))
         "physics", "demonstration" -> UnsupportedSurfaceCard("动态演示在此设备上暂以说明形式显示", node.toString(2))
         else -> {
-            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, onPrompt, headerAction = headerAction)
+            if (childNodes.isNotEmpty()) IntelligentPanel(node, childNodes, children, state, viewState, onPrompt, headerAction = headerAction)
             else UnsupportedSurfaceCard("暂不支持的界面节点", node.toString(2))
         }
     }
@@ -573,6 +642,7 @@ private fun IntelligentPanel(
     childNodes: List<JSONObject>,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
     flat: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
@@ -592,7 +662,7 @@ private fun IntelligentPanel(
                 headerAction?.invoke()
             }
         }
-        childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, onPrompt) }
+        childNodes.forEach { child -> IntelligentUiNodeView(child, children, state, viewState, onPrompt) }
     }
 }
 
@@ -845,20 +915,12 @@ private fun IntelligentTabs(
     childNodes: List<JSONObject>,
     children: Map<String, List<JSONObject>>,
     state: MutableMap<String, Any?>,
+    viewState: MutableMap<String, Any?>,
     onPrompt: (String) -> Unit,
 ) {
     val tabs = node.optJSONArray("tabs") ?: return
     val bind = node.optString("bind").takeIf(::intelligentUiSafeStateKey).orEmpty()
-    val first = tabs.optJSONObject(0)?.optString("id").orEmpty()
-    val rendererHost = LocalIntelligentRendererHost.current
-    val localKey = "tabs:" + node.optString("id")
-    var rememberedTab by remember(node.optString("id")) { mutableStateOf("") }
-    val localTab = if (rendererHost != null && rendererHost.localValues.containsKey(localKey)) {
-        rendererHost.localValues[localKey] as? String ?: ""
-    } else rememberedTab
-    val candidate = if (bind.isNotBlank()) state[bind] as? String else localTab
-    val selected = (0 until tabs.length()).mapNotNull { tabs.optJSONObject(it)?.optString("id") }
-        .firstOrNull { it == candidate } ?: first
+    val selected = intelligentUiSelectedTabId(node, state, viewState)
     Column(Modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (index in 0 until tabs.length()) {
@@ -866,8 +928,7 @@ private fun IntelligentTabs(
                 val id = tab.optString("id")
                 SocratesFilterChip(selected = selected == id, onClick = {
                     if (bind.isNotBlank()) setIntelligentUiBoundValue(state, bind, id)
-                    else if (rendererHost != null) rendererHost.localValues[localKey] = id
-                    else rememberedTab = id
+                    else if (intelligentUiSafeStateKey(id)) viewState[intelligentUiTabViewStateKey(node.optString("id"))] = id
                 }, label = {
                     Text(resolveText(tab.opt("label") ?: id, state))
                 })
@@ -877,7 +938,7 @@ private fun IntelligentTabs(
         childNodes.filter { it.optString("tab").isBlank() || it.optString("tab") == selected }
             .forEachIndexed { index, child ->
                 key(child.optString("id").ifBlank { "tab-child-$index" }) {
-                    IntelligentUiNodeView(child, children, state, onPrompt)
+                    IntelligentUiNodeView(child, children, state, viewState, onPrompt)
                 }
             }
     }

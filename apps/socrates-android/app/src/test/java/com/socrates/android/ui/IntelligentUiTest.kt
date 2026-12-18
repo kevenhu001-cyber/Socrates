@@ -302,6 +302,46 @@ class IntelligentUiTest {
         assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("精度"))
     }
 
+
+    @Test
+    fun unboundTabSelectionsArePublishedAsVisibleViewState() {
+        val nodes = listOf(
+            JSONObject().put("id", "views").put("type", "tabs").put("label", "表示")
+                .put("tabs", JSONArray()
+                    .put(JSONObject().put("id", "chart").put("label", "图表"))
+                    .put(JSONObject().put("id", "table").put("label", "表格"))),
+        )
+
+        assertTrue(intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap()).isEmpty())
+        val details = intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), mapOf("tab:views" to "table"))
+
+        assertTrue(details.contains("表示"))
+        assertTrue(details.contains("表格"))
+    }
+
+    @Test
+    fun hiddenNestedTabSelectionsLeaveTheModelContext() {
+        fun tabs(id: String, parent: String?, tab: String?, label: String): JSONObject {
+            val node = JSONObject().put("id", id).put("type", "tabs").put("label", label)
+                .put("tabs", JSONArray()
+                    .put(JSONObject().put("id", "overview").put("label", "概览"))
+                    .put(JSONObject().put("id", "advanced").put("label", "高级")))
+            if (parent != null) node.put("parent", parent)
+            if (tab != null) node.put("tab", tab)
+            return node
+        }
+        val nodes = listOf(
+            tabs("outer", null, null, "外层"),
+            tabs("inner", "outer", "advanced", "方式"),
+        )
+        val viewState = mutableMapOf<String, Any?>("tab:outer" to "overview", "tab:inner" to "advanced")
+
+        assertTrue(!intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), viewState).contains("方式"))
+
+        viewState["tab:outer"] = "advanced"
+        assertTrue(intelligentUiWidgetDetails(nodes, emptyMap(), emptyMap(), viewState).contains("方式"))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
