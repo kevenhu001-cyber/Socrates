@@ -31,6 +31,7 @@ import {
   type UploadProgress,
 } from './messages';
 import { useIncognito } from './incognito';
+import { widgetContextInstruction } from './surface/widgetContext';
 import { type Model, useChatOptions } from './models';
 import {
   createChatStream,
@@ -1309,10 +1310,12 @@ function applyTurnInstructions(
     tone ? TONE_VOICE[tone] : undefined,
     language === 'zh' ? 'Respond in Chinese.' : language === 'en' ? 'Respond in English.' : null,
   ].filter(Boolean);
-  return directives.length
-    ? [
-        { role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` },
-        ...messages.slice(-99),
-      ]
-    : messages;
+  const widgetContext = widgetContextInstruction();
+  return [
+    ...(directives.length
+      ? [{ role: 'system', content: `[User custom instructions]\n${directives.join('\n')}` }]
+      : []),
+    ...(widgetContext ? [{ role: 'system', content: widgetContext }] : []),
+    ...messages.slice(-99),
+  ];
 }

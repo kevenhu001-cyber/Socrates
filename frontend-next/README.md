@@ -135,8 +135,8 @@ palette; tooltips use the menu radius and float shadow; and chart motion follows
 motion tiers (disabled under reduced motion). Sandboxed HTML/plot frames inherit the resolved
 theme surface, ink, chart and link roles.
 Use the theme's view gutters, neutral focus color, and grouped overlay surfaces. Controls use the fast motion token; layout and panels use the standard token. Honor reduced motion and retain
-keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the existing Noto Sans SC subset
-as the self-hosted fallback for platforms or glyphs they do not cover.
+keyboard focus and native disclosure behavior. Use platform CJK fonts first for Chinese, with the GB2312-coverage Noto Sans SC dynamic
+subset (`scripts/build-frontend-cjk-subset.py`) as the self-hosted fallback for platforms they do not cover.
 
 ## Feature coverage
 

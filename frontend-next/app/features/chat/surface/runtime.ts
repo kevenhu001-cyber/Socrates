@@ -21,6 +21,7 @@ export interface RenderContext {
   nodesById: ReadonlyMap<string, IntelligentUiNode>;
   tools: ReadonlyArray<unknown>;
   readOnly: boolean;
+  expanded?: boolean;
 }
 
 export type UiAction = {
@@ -93,11 +94,11 @@ export function setBoundValue(context: RenderContext, key: string, value: unknow
 
 /** A `prompt` action hands the text to the composer the same way dictation
  *  does, so the reader can edit before sending. */
-export function dispatchPrompt(prompt: string, append = false): void {
+export function dispatchPrompt(prompt: string): void {
   const text = prompt.trim();
   if (!text) return;
   document.dispatchEvent(
-    new CustomEvent('socrates:compose-prompt', { detail: { prompt: text, append } }),
+    new CustomEvent('socrates:compose-prompt', { detail: { prompt: text } }),
   );
 }
 
