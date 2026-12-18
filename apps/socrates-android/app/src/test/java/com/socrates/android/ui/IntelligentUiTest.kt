@@ -103,6 +103,29 @@ class IntelligentUiTest {
     }
 
 
+
+    @Test
+    fun untouchedSliderFollowsAnIndependentMinimumSelectedByAConditionalBranch() {
+        val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(10)
+            .put(JSONObject().put("state", "gain")))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", dynamicMinimum).put("max", 20),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+    }
+
     @Test
     fun explicitControlEditsSurvivePatchesThatRemoveTheExplicitDefault() {
         fun slider(explicitValue: Any?): JSONObject {

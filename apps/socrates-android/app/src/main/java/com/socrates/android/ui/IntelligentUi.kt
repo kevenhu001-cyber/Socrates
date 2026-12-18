@@ -193,12 +193,24 @@ internal fun resetIntelligentUiState(state: MutableMap<String, Any?>, defaults: 
     (state as? IntelligentUiRuntimeState)?.resetTouched()
 }
 
-private fun intelligentUiValueReferencesState(value: Any?, key: String): Boolean = when (value) {
+private fun intelligentUiValueReferencesState(value: Any?, key: String, state: Map<String, Any?>): Boolean = when (value) {
     is JSONObject -> {
         if (value.optString("state") == key) true
-        else value.keys().asSequence().any { child -> intelligentUiValueReferencesState(value.opt(child), key) }
+        else {
+            val args = value.optJSONArray("args")
+            if (value.optString("op") == "if" && args != null && args.length() > 0) {
+                val condition = args.opt(0)
+                if (intelligentUiValueReferencesState(condition, key, state)) true
+                else {
+                    val branch = if (resolveValue(condition, state) as? Boolean == true) args.opt(1) else args.opt(2)
+                    intelligentUiValueReferencesState(branch, key, state)
+                }
+            } else {
+                value.keys().asSequence().any { child -> intelligentUiValueReferencesState(value.opt(child), key, state) }
+            }
+        }
     }
-    is JSONArray -> (0 until value.length()).any { index -> intelligentUiValueReferencesState(value.opt(index), key) }
+    is JSONArray -> (0 until value.length()).any { index -> intelligentUiValueReferencesState(value.opt(index), key, state) }
     is String -> Regex("\\{([A-Za-z0-9._:-]+)}").findAll(value).any { it.groupValues[1] == key }
     else -> false
 }
@@ -207,9 +219,9 @@ private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String
     val bind = node.optString("bind")
     return when (node.optString("type").lowercase()) {
         "toggle" -> false
-        "slider" -> if (intelligentUiValueReferencesState(node.opt("min"), bind)) null else resolveNumber(node.opt("min"), state) ?: 0.0
+        "slider" -> if (intelligentUiValueReferencesState(node.opt("min"), bind, state)) null else resolveNumber(node.opt("min"), state) ?: 0.0
         "tabs" -> node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
-        "steps" -> if (intelligentUiValueReferencesState(node.opt("current"), bind)) null else resolveNumber(node.opt("current"), state) ?: 0.0
+        "steps" -> if (intelligentUiValueReferencesState(node.opt("current"), bind, state)) null else resolveNumber(node.opt("current"), state) ?: 0.0
         else -> null
     }
 }
