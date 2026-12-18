@@ -12,6 +12,7 @@ data class ComposerDraft(
        makes it survive configuration recreation without serializing it into
        any session wire field. */
     val text: String? = null,
+    val focusInitial: Boolean = true,
 ) {
     val currentText: String get() = text ?: initialText
 }

@@ -81,7 +81,8 @@ internal object MarkdownSource {
     private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null): Preview {
         val out = StringBuilder(source.length)
         fun math(body: String, display: Boolean) {
-            appendMath(out, if (mathPipeReplacement == null) body else body.replace("|", mathPipeReplacement), display)
+            val repaired = repairMathBody(body)
+            appendMath(out, if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement), display)
         }
         // Exact-length backtick runs: a single tick inside a double-tick code span cannot close it.
         // Index once rather than rescanning the remaining transcript for every unmatched opener.
@@ -193,6 +194,134 @@ internal object MarkdownSource {
             out.append(source[i++])
         }
         return Preview(out.toString())
+    }
+
+
+    private val mathEnvironmentNames = mapOf(
+        "align" to "aligned", "align*" to "aligned",
+        "eqnarray" to "aligned", "eqnarray*" to "aligned",
+        "equation" to "aligned", "equation*" to "aligned",
+        "gather" to "gathered", "gather*" to "gathered",
+        "multline" to "gathered", "multline*" to "gathered",
+    )
+
+    // The same user-facing macro contract as frontend-next/app/lib/mathText.ts, expressed with
+    // delimiter forms supported by JLaTeXMath. Expansion happens before parse so failures do not
+    // depend on engine-specific macro state leaking between formulas.
+    private val zeroArgumentMathMacros = mapOf(
+        "R" to "\\mathbb{R}", "N" to "\\mathbb{N}", "Z" to "\\mathbb{Z}",
+        "Q" to "\\mathbb{Q}", "C" to "\\mathbb{C}",
+        "dd" to "\\mathrm{d}", "pd" to "\\partial", "eps" to "\\varepsilon",
+        "grad" to "\\nabla", "curl" to "\\operatorname{curl}", "laplacian" to "\\nabla^2",
+        "E" to "\\mathbb{E}", "Var" to "\\operatorname{Var}", "Cov" to "\\operatorname{Cov}",
+        "rank" to "\\operatorname{rank}", "tr" to "\\operatorname{tr}",
+        "argmin" to "\\operatorname{argmin}", "argmax" to "\\operatorname{argmax}",
+    )
+
+    internal fun repairMathBody(body: String): String {
+        var repaired = Regex("\\\\(begin|end)\\{([A-Za-z*]+)\\}").replace(body) { match ->
+            val replacement = mathEnvironmentNames[match.groupValues[2]]
+            if (replacement == null) match.value else "\\${match.groupValues[1]}{$replacement}"
+        }
+        repaired = Regex("\\\\(?:label\\s*\\{[^{}]*\\}|nonumber\\b|notag\\b)").replace(repaired, "")
+        repaired = Regex("\\\\tag\\*?\\s*\\{([^{}]*)\\}").replace(repaired) { "\\qquad(${it.groupValues[1]})" }
+        repaired = rewriteMathMacro(repaired, "norm", 1) { "\\left\\Vert ${it[0]} \\right\\Vert" }
+        repaired = rewriteMathMacro(repaired, "abs", 1) { "\\left\\vert ${it[0]} \\right\\vert" }
+        repaired = rewriteMathMacro(repaired, "inner", 2) { "\\left\\langle ${it[0]},${it[1]} \\right\\rangle" }
+        zeroArgumentMathMacros.forEach { (name, replacement) ->
+            repaired = replaceZeroArgumentMathMacro(repaired, name, replacement)
+        }
+        return repaired
+    }
+
+    private fun texCommandActive(source: String, at: Int): Boolean {
+        var cursor = at
+        var slashes = 0
+        while (cursor >= 0 && source[cursor] == '\\') {
+            slashes++
+            cursor--
+        }
+        return slashes % 2 == 1
+    }
+
+    private fun replaceZeroArgumentMathMacro(source: String, name: String, replacement: String): String {
+        val token = "\\" + name
+        var search = 0
+        var out: StringBuilder? = null
+        while (true) {
+            val at = source.indexOf(token, search)
+            if (at < 0) break
+            val end = at + token.length
+            if (!texCommandActive(source, at) || source.getOrNull(end)?.isLetter() == true) {
+                search = end
+                continue
+            }
+            val builder = out ?: StringBuilder(source.length + replacement.length).also { out = it }
+            builder.append(source, if (out == null) 0 else search, at)
+            builder.append(replacement)
+            search = end
+        }
+        val builder = out ?: return source
+        builder.append(source, search, source.length)
+        return builder.toString()
+    }
+
+    private fun rewriteMathMacro(source: String, name: String, arity: Int, replacement: (List<String>) -> String): String {
+        var current = source
+        repeat(16) {
+            val rewritten = rewriteMathMacroOnce(current, name, arity, replacement)
+            if (rewritten == current) return current
+            current = rewritten
+        }
+        return current
+    }
+
+    private fun rewriteMathMacroOnce(source: String, name: String, arity: Int, replacement: (List<String>) -> String): String {
+        val token = "\\" + name
+        var search = 0
+        while (true) {
+            val at = source.indexOf(token, search)
+            if (at < 0) return source
+            if (!texCommandActive(source, at)) {
+                search = at + token.length
+                continue
+            }
+            var cursor = at + token.length
+            if (source.getOrNull(cursor)?.isLetter() == true) {
+                search = cursor
+                continue
+            }
+            val args = mutableListOf<String>()
+            var valid = true
+            repeat(arity) {
+                while (cursor < source.length && source[cursor].isWhitespace()) cursor++
+                if (source.getOrNull(cursor) != '{') {
+                    valid = false
+                    return@repeat
+                }
+                val bodyStart = cursor + 1
+                var depth = 1
+                cursor = bodyStart
+                while (cursor < source.length && depth > 0) {
+                    if (source[cursor] == '\\' && cursor + 1 < source.length) cursor += 2
+                    else {
+                        if (source[cursor] == '{') depth++
+                        if (source[cursor] == '}') depth--
+                        cursor++
+                    }
+                }
+                if (depth != 0) {
+                    valid = false
+                    return@repeat
+                }
+                args += source.substring(bodyStart, cursor - 1)
+            }
+            if (!valid) {
+                search = at + token.length
+                continue
+            }
+            return source.replaceRange(at, cursor, replacement(args))
+        }
     }
 
     private fun appendMath(out: StringBuilder, body: String, display: Boolean) {

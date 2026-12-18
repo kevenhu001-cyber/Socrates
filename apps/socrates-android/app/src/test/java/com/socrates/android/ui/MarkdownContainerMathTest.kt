@@ -73,6 +73,12 @@ class MarkdownContainerMathTest {
         assertEquals("\nx^2\n", all(root).filterIsInstance<JLatexMathBlock>().single().latex())
         assertEquals("beforeafter", text(root))
     }
+    @Test fun quotedDisplayAppliesSharedMathRepairs() {
+        val root = assertOwners("> \\[\\norm{x}\\]")
+        val latex = all(root).filterIsInstance<JLatexMathBlock>().single().latex()
+        assertTrue(latex, latex.contains("\\left\\Vert x \\right\\Vert"))
+        assertFalse(latex, latex.contains("\\norm"))
+    }
     @Test fun tightListKeepsItsItemsAndFollowingParagraph() { assertOwners("- \\[x\\]\n  after\n- next") }
     @Test fun looseListRemainsLoose() { assertOwners("- before\n\n  \\[x\\]\n\n  after\n\n- next") }
     @Test fun orderedStartIsPreserved() { assertOwners("17. \\[x\\]\n18. next") }
