@@ -16,7 +16,7 @@ class NavigationLayoutTest {
         assertTrue(header.contains("ChatWorkspaceTabs(work"))
         assertTrue(header.contains("session?.title?.takeIf"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
-        assertTrue(header.contains("SocratesMenuItem({ Text(\"新建对话\") }"))
+        assertTrue(header.contains("CircleAction(\"新建对话\", onNew"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
     }
 

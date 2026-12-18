@@ -143,6 +143,21 @@ function treeShakeSdkIcons(): Plugin {
   };
 }
 
+/* These Mantine modules are always part of the document shell through
+   root.tsx. Rolldown otherwise emits a cascade of tiny static chunks for
+   Box/style props, color-scheme context and the four layout primitives;
+   grouping only this fixed shell set reduces request and compression
+   overhead without pulling lazy Mantine surfaces into the first load. */
+const mantineShellModules = [
+  'node_modules/@mantine/core/esm/core/Box/',
+  'node_modules/@mantine/core/esm/core/MantineProvider/',
+  'node_modules/@mantine/core/esm/core/utils/units-converters/',
+  'node_modules/@mantine/core/esm/components/Center/',
+  'node_modules/@mantine/core/esm/components/Group/',
+  'node_modules/@mantine/core/esm/components/Stack/',
+  'node_modules/@mantine/core/esm/components/Text/',
+];
+
 export default defineConfig({
   plugins: [
     localApiStub(),
@@ -209,6 +224,7 @@ export default defineConfig({
             { name: 'katex', test: 'node_modules/katex/' },
             // Keep the optional DOCX engine cacheable and within the per-file budget.
             { name: 'docx-core', test: 'node_modules/@docx-editor.dev/core/dist/chunk-' },
+            { name: 'mantine-shell', test: (id) => mantineShellModules.some((part) => id.includes(part)) },
             {
               // Capture Vite's shared dynamic-import helper before DOCX can claim it.
               // Otherwise even plain chat imports the whole editor just for this helper.

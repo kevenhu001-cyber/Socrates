@@ -1,4 +1,5 @@
 import { Text } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import type { DemonstrationObject } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
@@ -48,11 +49,14 @@ function NoteView({ view }: { view: Extract<SampledView, { kind: 'note' }> }) {
 function PlotView({
   view,
   comparison,
+  expanded,
 }: {
   view: Extract<SampledView, { kind: 'plot' }>;
   comparison?: boolean;
+  expanded?: boolean;
 }) {
   const t = useLanguage();
+  const wide = useMediaQuery('(min-width: 48em)');
   const spec = useMemo<VizSpec>(
     () => ({
       template: 'demonstrationPlot',
@@ -77,7 +81,7 @@ function PlotView({
           {view.label}
         </Text>
       )}
-      <ChartStage spec={spec} height={220} />
+      <ChartStage spec={spec} height={expanded && wide ? 340 : 220} />
       {view.partial && (
         <Text size="xs" c="dimmed">
           {t({ en: 'Some chart elements could not be drawn.', zh: '部分图表元素无法绘制。' })}
@@ -241,13 +245,21 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
   );
 }
 
-export function SimulationView({ view, comparison }: { view: SampledView; comparison?: boolean }) {
+export function SimulationView({
+  view,
+  comparison,
+  expanded,
+}: {
+  view: SampledView;
+  comparison?: boolean;
+  expanded?: boolean;
+}) {
   const t = useLanguage();
   switch (view.kind) {
     case 'note':
       return <NoteView view={view} />;
     case 'plot':
-      return <PlotView view={view} comparison={comparison} />;
+      return <PlotView view={view} comparison={comparison} expanded={expanded} />;
     case 'scene':
       return <SceneFigure view={view} />;
     case 'field':

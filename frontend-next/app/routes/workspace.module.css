@@ -64,6 +64,12 @@ html[data-show-grid='true'] .main {
   transform: none;
 }
 
+/* An expanded interactive surface owns the conversation canvas; keep the
+   mobile shell chrome present in the layout but out of its way. */
+:global(body[data-surface-expanded]) .header {
+  visibility: hidden;
+}
+
 .header {
   display: flex;
   align-items: center;
@@ -890,13 +896,17 @@ html[data-show-grid='true'] .main {
     padding-block-end: var(--sc-sp-2);
     border-block-end: 1px solid var(--sc-line-soft);
   }
-  .phoneHomeRow {
+  .phoneBrandRow {
     display: flex;
     align-items: center;
     gap: var(--sc-sp-1);
   }
-  .phoneHomeRow .navLink {
+  .phoneBrandRow .brand {
     flex: 1;
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-sp-3);
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-fs-base);
   }
   .phoneDirectory .navLink {
     height: auto;

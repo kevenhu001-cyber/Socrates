@@ -800,11 +800,11 @@ function Navigation({
       <div className={styles.nav} data-workspace-rail>
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <div className={styles.phoneHomeRow}>
-              <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
-                <HomeIcon />
-                <span>{t({ en: 'Home', zh: '主页' })}</span>
-              </NavLink>
+            <div className={styles.phoneBrandRow}>
+              <Link className={styles.brand} to="/" onClick={onNavigate}>
+                <BrandMark size={20} />
+                <span>Socrates</span>
+              </Link>
               <SdkButton
                 color="secondary"
                 variant="ghost"
@@ -818,6 +818,10 @@ function Navigation({
                 <XmarkIcon size={18} />
               </SdkButton>
             </div>
+            <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
+              <HomeIcon />
+              <span>{t({ en: 'Home', zh: '主页' })}</span>
+            </NavLink>
             {[tutorNavigation, libraryNavigation].map(({ path, title, Icon }) => (
               <NavLink
                 key={path}

@@ -27,7 +27,7 @@ object ChatWire {
             visible
         } else rawText
         return ChatMessage(
-            id = m.optString("id").ifBlank { UUID.randomUUID().toString() }, role = m.optString("role", "assistant"),
+            id = m.optString("id").ifBlank { newClientMessageId() }, role = m.optString("role", "assistant"),
             content = visibleText, reasoning = reasoning,
             createdAt = m.optString("createdAt").takeIf { it.isNotBlank() && it != "null" },
             imageDataUrl = attachment?.optString("dataUrl")?.takeIf { !it.isNullOrBlank() && it != "null" },
@@ -118,25 +118,45 @@ object ChatWire {
         return if (images.isEmpty()) text else parts
     }
 
-    fun branch(session: ChatSession, anchorId: String): ChatSession {
-        val index = session.messages.indexOfFirst { it.id == anchorId }
-        require(index >= 0) { "找不到分支消息。" }
+    fun forkMessage(message: ChatMessage): ChatMessage {
+        val raw = message.wire?.let { JSONObject(it.toString()) } ?: JSONObject()
+        listOf("id", "clientId", "sessionId", "createdAt", "updatedAt", "turnRuntime").forEach(raw::remove)
+        return message.copy(id = newClientMessageId(), createdAt = null, wire = raw)
+    }
+
+    private fun forkShell(session: ChatSession, anchorId: String, rows: List<ChatMessage>, title: String): ChatSession {
         val wire = session.wire?.let { JSONObject(it.toString()) } ?: JSONObject()
         // Never carry live runtime, public shares or persisted message ids into a new conversation.
         listOf("id", "messages", "createdAt", "updatedAt", "share", "streamingText", "streamingReasoning").forEach(wire::remove)
-        wire.put("branchedFrom", JSONObject().put("sessionId", session.id).put("messageId", anchorId))
-        val rows = session.messages.take(index + 1).map { message ->
-            val raw = message.wire?.let { JSONObject(it.toString()) } ?: JSONObject()
-            listOf("id", "clientId", "sessionId", "createdAt", "updatedAt", "turnRuntime").forEach(raw::remove)
-            message.copy(id = UUID.randomUUID().toString(), createdAt = null, wire = raw)
-        }
-        return session.copy(id = UUID.randomUUID().toString(), title = session.title + " · 分支", messages = rows, createdAt = null, updatedAt = null, wire = wire)
+        wire.put("branchedFrom", JSONObject().put("sessionId", session.id).put("clientId", anchorId))
+        return session.copy(id = UUID.randomUUID().toString(), title = title, messages = rows, createdAt = null, updatedAt = null, wire = wire, persisted = false)
+    }
+
+    private fun clientId(message: ChatMessage): String =
+        message.wire?.optString("clientId")?.takeIf(String::isNotBlank) ?: message.id
+
+    fun branch(session: ChatSession, anchorId: String): ChatSession {
+        val index = session.messages.indexOfFirst { it.id == anchorId }
+        require(index >= 0) { "找不到分支消息。" }
+        return forkShell(session, clientId(session.messages[index]), session.messages.take(index + 1).map(::forkMessage), session.title + " · 分支")
+    }
+
+    /** Edit/regeneration forks preserve the original title; only explicit branches get a suffix. */
+    fun regenerationFork(session: ChatSession, anchorId: String): ChatSession {
+        val index = session.messages.indexOfFirst { it.id == anchorId }
+        require(index >= 0) { "找不到分支消息。" }
+        return forkShell(session, clientId(session.messages[index]), session.messages.take(index).map(::forkMessage), session.title)
     }
 
     fun userAnchor(messages: List<ChatMessage>, assistantId: String): ChatMessage? {
         val index = messages.indexOfFirst { it.id == assistantId }
         if (index < 0) return null
-        return messages.take(index + 1).lastOrNull { it.role == "user" }
+        val anchorIndex = messages.take(index + 1).indexOfLast { it.role == "user" }
+        if (anchorIndex < 0) return null
+        /* A reply whose own prompt was deleted is orphaned. Walking past the prior
+           turn would regenerate the wrong prompt and erase its answer. */
+        if ((anchorIndex + 1 until index).any { messages[it].role == "assistant" }) return null
+        return messages[anchorIndex]
     }
 }
 

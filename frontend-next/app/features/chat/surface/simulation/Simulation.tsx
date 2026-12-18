@@ -1,5 +1,5 @@
-import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
@@ -16,6 +16,8 @@ import type {
   SimulationReply,
   SimulationRequest,
 } from './protocol';
+import { changeDigits, formatValue } from './valueFormat';
+import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 
 /* A physics/demonstration surface node becomes one self-contained simulation
    card: the shared compiler runs in a dedicated worker, parameter changes and
@@ -47,11 +49,15 @@ function pump(client: Client, next: Input) {
   } satisfies SimulationRequest);
 }
 
-function formatValue(value: number, digits = 4): string {
-  return Number.isFinite(value) ? String(Number(value.toFixed(digits))) : String(value);
-}
-
-function SimulationCard({ sourceText, title }: { sourceText: string; title?: string }) {
+function SimulationCard({
+  sourceText,
+  title,
+  expanded,
+}: {
+  sourceText: string;
+  title?: string;
+  expanded?: boolean;
+}) {
   const t = useLanguage();
   const source = useMemo<RawSource>(() => {
     try {
@@ -77,6 +83,26 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   const latest = useRef<Input>({ values: {}, time: 0 });
   const tRef = useRef(t);
   tRef.current = t;
+  const widgetId = useId();
+  const details = useMemo(() => {
+    if (!ready) return '';
+    const parts: string[] = [];
+    for (const parameter of ready.parameters) {
+      const initial = defaults.current[parameter.id];
+      const current = values[parameter.id];
+      if (typeof current !== 'number' || Object.is(current, initial)) continue;
+      const unit = parameter.unit ? ` ${parameter.unit}` : '';
+      const digits = changeDigits(initial, current);
+      const currentText = digits == null ? String(current) : formatValue(current, digits);
+      parts.push(`${parameter.label || parameter.id}: ${currentText}${unit}`);
+    }
+    if (time > 0) parts.push(`time: ${formatValue(time)}`);
+    return parts.slice(0, 7).join('; ');
+  }, [ready, values, time]);
+  useEffect(() => {
+    publishWidgetContext(widgetId, ready?.title || title, details);
+    return () => unpublishWidgetContext(widgetId);
+  }, [widgetId, ready?.title, title, details]);
 
   useEffect(() => {
     let worker: Worker;
@@ -206,6 +232,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   /* Presets evaluate against the runtime that produced the latest frame; while
      a parameter edit is still in flight the values on screen are newer. */
   const controlsStale = appliedValues !== values;
+  const simulationChanged =
+    playing ||
+    time !== 0 ||
+    parameters.some((parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]));
 
   // A static comparison has only one variable. Preserve authored view order,
   // warnings, solver recovery, playback and preset controls for richer programs.
@@ -271,10 +301,12 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
         {presets.length > 0 && (
           <Group gap={6} wrap="wrap">
             {presets.map((preset, index) => (
-              <Button
+              <Action
                 key={index}
-                size="compact-sm"
-                variant="light"
+                type="button"
+                color="secondary"
+                variant="soft"
+                size="sm"
                 disabled={!preset.values || controlsStale}
                 title={
                   !preset.values
@@ -289,7 +321,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                 }}
               >
                 {preset.label || t({ en: `Preset ${index + 1}`, zh: `预设 ${index + 1}` })}
-              </Button>
+              </Action>
             ))}
           </Group>
         )}
@@ -301,26 +333,44 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
     const current = values[parameter.id] ?? parameter.value;
     const changed = current !== parameter.value;
     const explain = () => {
-      // Use only the compiler-validated identifier and finite numeric values,
-      // never expressions, titles or other model-authored text.
       if (!Number.isFinite(current) || !Number.isFinite(parameter.value)) return;
-      const change = `${parameter.id}: ${parameter.value} → ${current}`;
+      const clip = (value: unknown, length = 80) =>
+        String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, length);
+      const parameterLabel = clip(parameter.label || parameter.id, 48) || parameter.id;
+      const unit = parameter.unit ? ` ${clip(parameter.unit, 12)}` : '';
+      const digits = changeDigits(parameter.value, current);
+      const beforeText = digits == null ? String(parameter.value) : formatValue(parameter.value, digits);
+      const currentText = digits == null ? String(current) : formatValue(current, digits);
+      const change = `${parameterLabel}: ${beforeText}${unit} → ${currentText}${unit}`;
+      const readouts = metrics.items
+        .flatMap((item) => {
+          if (item.value == null || !Number.isFinite(item.value)) return [];
+          const label = clip(item.label, 42);
+          const itemUnit = item.unit ? ` ${clip(item.unit, 12)}` : '';
+          const value = `${formatValue(item.value, item.digits ?? 2)}${itemUnit}`;
+          return [label ? `${label}: ${value}` : value];
+        })
+        .slice(0, 6)
+        .join('; ');
+      const subject = clip(title || ready?.title, 80);
+      const readoutText = readouts
+        ? t({ en: ` Current readouts: ${readouts}.`, zh: ` 当前读数：${readouts}。` })
+        : '';
       dispatchPrompt(
         t({
-          en: `Explain the difference in the comparison plot (${change}).`,
-          zh: `请解释对照图中的变化（${change}）。`,
+          en: `In the interactive comparison${subject ? ` "${subject}"` : ''}, explain what changed when ${change}.${readoutText} Connect the visual difference to the underlying concept.`,
+          zh: `在交互对照${subject ? `「${subject}」` : ''}中，请解释 ${change} 后发生了什么变化。${readoutText}请把图中的差异与背后的概念联系起来。`,
         }),
-        true,
       );
     };
     return (
       <FigureCard title={title || ready?.title} caption={ready?.caption}>
         <div className={styles.comparison}>
           <div>
-            <SimulationView view={plot} comparison />
+            <SimulationView view={plot} comparison expanded={expanded} />
           </div>
           <div ref={comparisonControls}>
-            <SimulationView view={metrics} />
+            <SimulationView view={metrics} expanded={expanded} />
             {parameterBlock()}
             <Group gap="xs">
               {!readOnly && (
@@ -357,7 +407,11 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
 
   const viewNodes = (views: SampledView[]) =>
     views.map((view, index) =>
-      view.kind === 'controls' ? parameterBlock() : <SimulationView key={index} view={view} />,
+      view.kind === 'controls' ? (
+        parameterBlock()
+      ) : (
+        <SimulationView key={index} view={view} expanded={expanded} />
+      ),
     );
 
   return (
@@ -384,9 +438,10 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
             <Stack gap={8}>
               <Group gap={6} wrap="wrap">
                 {duration > 0 && (
-                  <Button
-                    size="compact-sm"
-                    variant="light"
+                  <Action
+                    type="button"
+                    color="primary"
+                    size="sm"
                     aria-pressed={playing}
                     disabled={!frame || connection.current === null || Boolean(error)}
                     onClick={() => {
@@ -395,12 +450,14 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                     }}
                   >
                     {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-                  </Button>
+                  </Action>
                 )}
-                <Button
-                  size="compact-sm"
-                  variant="light"
-                  disabled={!parameters.length && !(duration > 0)}
+                <Action
+                  type="button"
+                  color="secondary"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!simulationChanged}
                   onClick={() => {
                     setValues({ ...defaults.current });
                     setTime(0);
@@ -408,7 +465,7 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
                   }}
                 >
                   {t({ en: 'Reset', zh: '重置' })}
-                </Button>
+                </Action>
               </Group>
               {duration > 0 && (
                 <SurfaceSlider
@@ -453,7 +510,15 @@ function SimulationCard({ sourceText, title }: { sourceText: string; title?: str
   );
 }
 
-export default function Simulation({ source, title }: { source: RawSource; title?: string }) {
+export default function Simulation({
+  source,
+  title,
+  expanded,
+}: {
+  source: RawSource;
+  title?: string;
+  expanded?: boolean;
+}) {
   const identity = JSON.stringify(source);
-  return <SimulationCard key={identity} sourceText={identity} title={title} />;
+  return <SimulationCard key={identity} sourceText={identity} title={title} expanded={expanded} />;
 }

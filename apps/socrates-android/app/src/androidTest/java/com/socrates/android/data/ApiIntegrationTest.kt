@@ -80,6 +80,51 @@ class ApiIntegrationTest {
     }
 
     @Test
+    fun ephemeralStreamOmitsSessionProjectAndDurableTurnBinding() {
+        server.enqueue(jsonResponse(tokenPair("access-ephemeral", "refresh-ephemeral")))
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/event-stream")
+            .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"private\"}}]}\n\ndata: [DONE]\n\n"))
+        client.login("socrates@example.com", "secret")
+        server.takeRequest()
+
+        val content = mutableListOf<String>()
+        var completion: Throwable? = IllegalStateException("callback was not invoked")
+        val context = JSONObject()
+            .put("ephemeral", true)
+            .put("projectId", "project-1")
+            .put("assistantId", "assistant-1")
+            .put("clientTurn", JSONObject().put("id", "client-turn-1"))
+        client.streamChat("ephemeral-session", listOf(ChatMessage(role = "user", content = "question")),
+            onDelta = { content += it }, onDone = { completion = it }, context = context)
+
+        assertEquals(null, completion)
+        assertEquals(listOf("private"), content)
+        val stream = server.takeRequest()
+        assertEquals("/api/v2/chat/stream", stream.path)
+        val body = JSONObject(stream.body.readUtf8())
+        assertTrue(body.getBoolean("ephemeral"))
+        assertFalse(body.has("sessionId"))
+        assertFalse(body.has("projectId"))
+        assertFalse(body.has("assistantId"))
+        assertFalse(body.has("clientTurn"))
+    }
+
+    @Test
+    fun deleteMessageUsesOwnedSessionQuery() {
+        server.enqueue(jsonResponse(tokenPair("access-delete", "refresh-delete")))
+        server.enqueue(MockResponse().setResponseCode(204))
+        client.login("socrates@example.com", "secret")
+        server.takeRequest()
+
+        client.requestResourceQuery("DELETE", "messages/client-message-1", mapOf("sessionId" to "session-1"))
+
+        val delete = server.takeRequest()
+        assertEquals("DELETE", delete.method)
+        assertEquals("/api/v2/messages/client-message-1?sessionId=session-1", delete.path)
+        assertEquals("Bearer access-delete", delete.getHeader("Authorization"))
+    }
+
+    @Test
     fun unauthorizedStreamRefreshesAndRetriesWithNewBearer() {
         server.enqueue(jsonResponse(tokenPair("access-old", "refresh-old")))
         server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))

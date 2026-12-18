@@ -80,6 +80,7 @@ import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
 import { ConversationFileDock, ConversationOutputsMenu } from './ConversationFileDock';
 import { conversationOutputs, type ConversationFile } from './conversationFiles';
 import { DictationButton, setComposerText } from './Dictation';
+import { composerPromptInsertion } from './composerPrompt';
 import { TemplatesManager, useSlashTemplates } from './composerTools';
 import { ResearchTimeline } from './ResearchExperience';
 import { isResearchDirective, RESEARCH_MODE } from './researchMode';
@@ -1221,14 +1222,20 @@ function ConversationComposer({
      sending immediately, so the reader can edit before it goes out. */
   useEffect(() => {
     const onPrompt = (event: Event) => {
-      const { prompt, append } =
-        (event as CustomEvent<{ prompt?: string; append?: boolean }>).detail ?? {};
+      const { prompt } = (event as CustomEvent<{ prompt?: string }>).detail ?? {};
       const input = root.current?.querySelector('textarea');
       if (!prompt || !input) return;
-      const draft = append ? input.value : '';
-      if (draft !== prompt && !draft.endsWith(`\n\n${prompt}`))
-        setComposerText(root.current, draft ? `${draft}\n\n${prompt}` : prompt);
-      input.focus({ preventScroll: append });
+      /* A widget action must never discard a draft the reader already typed.
+         Preserve it as context and put the generated request in its own block. */
+      const existing = input.value;
+      const next = composerPromptInsertion(existing, prompt);
+      if (next !== existing) setComposerText(root.current, next);
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(next.length, next.length);
+      input.scrollIntoView({
+        block: 'nearest',
+        behavior: shouldReduceMotion() ? 'auto' : 'smooth',
+      });
     };
     document.addEventListener('socrates:compose-prompt', onPrompt);
     return () => document.removeEventListener('socrates:compose-prompt', onPrompt);
