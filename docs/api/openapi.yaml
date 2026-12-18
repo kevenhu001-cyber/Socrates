@@ -3868,11 +3868,13 @@ paths:
       tags: [chat]
       summary: Serve a supported provider's raster thumbnail through the same origin
       description: >-
-        Authenticated, rate limited proxy restricted to HTTPS Wikimedia upload
-        paths and Bing thumbnail hosts. Rejects credentials, custom ports,
-        redirects, SVG/HTML responses, and bodies above five MB. Uses a bounded
-        32 MiB shared asset cache and sends nosniff. Cookies and credentials
-        are never forwarded upstream. This endpoint cannot fetch arbitrary URLs.
+        Rate limited proxy restricted to HTTPS Wikimedia upload paths and Bing
+        thumbnail hosts. It is intentionally readable without authentication so
+        public and unlisted shared conversations can render their saved image
+        galleries. Rejects credentials, custom ports, redirects, SVG/HTML
+        responses, and bodies above five MB. Uses a bounded 32 MiB shared asset
+        cache and sends nosniff. Cookies and credentials are never forwarded
+        upstream. This endpoint cannot fetch arbitrary URLs.
       parameters:
         - in: query
           name: url
@@ -3881,7 +3883,6 @@ paths:
       responses:
         '200': {description: Raster image with its verified content type}
         '400': {description: Unsupported image URL}
-        '401': {description: Authentication required}
         '502': {description: Upstream image unavailable or unsafe response}
   /api/intelligent-ui/places:
     get:
