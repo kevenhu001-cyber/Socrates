@@ -77,6 +77,7 @@ function PlotView({
   const host = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartInstance | null>(null);
   const selection = useRef<ChartSelectionController | null>(null);
+  const painted = useRef(false);
   const spec = useMemo<VizSpec>(
     () => ({
       template: 'demonstrationPlot',
@@ -93,6 +94,22 @@ function PlotView({
       })),
     [view.curves],
   );
+
+  const paint = (instance: ChartInstance, nextSpec: VizSpec) => {
+    const option = optionForChart(nextSpec, palette());
+    const updating = painted.current;
+    /* Playback and scrubbing publish several frames per second. ECharts must
+       replace the sampled series without re-running its entrance/update
+       animation each time; the first paint still gets the normal reveal. */
+    if (updating || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      option.animation = false;
+      option.animationDuration = 0;
+      option.animationDurationUpdate = 0;
+    }
+    instance.setOption(option, updating ? { replaceMerge: ['series', 'legend'] } : { notMerge: true });
+    painted.current = true;
+  };
+
   const latestSpec = useRef(spec);
   const latestSeries = useRef(series);
   latestSpec.current = spec;
@@ -116,7 +133,7 @@ function PlotView({
         observer.observe(element);
         if (!compact)
           selection.current = installChartSelection(instance, element, latestSpec.current, latestSeries.current, translate);
-        instance.setOption(optionForChart(latestSpec.current, palette()));
+        paint(instance, latestSpec.current);
       })
       .catch(() => {
         if (!cancelled && host.current) host.current.dataset.error = 'true';
@@ -137,7 +154,7 @@ function PlotView({
   useEffect(() => {
     const instance = chart.current;
     if (!instance || instance.isDisposed()) return;
-    instance.setOption(optionForChart(spec, palette()));
+    paint(instance, spec);
     selection.current?.update(spec, series);
   }, [spec, series]);
 
