@@ -1,16 +1,12 @@
 /**
  * Connected-app connector catalog and retrieval.
  *
- * The chat tool registry used to expose every connector tool the user had
- * connected: up to 319 OpenConnector actions across 114 services. That made
- * the model choose from a huge, mostly irrelevant tool list and invited
- * guessed names and arguments.
- *
- * This module builds a catalog of only the connected tools and scores them
- * against the user's request. The model sees two small discovery tools
- * (`search_connectors`, `get_connector_spec`) instead of the whole catalog;
- * `get_connector_spec` activates one tool for the next hop. The activation
- * store is per-turn, so a later turn starts from the same small surface.
+ * Core native tools are attached to every request, but a user can connect
+ * many apps (up to hundreds of OpenConnector actions). Sending every action's
+ * schema on every hop bloats the prompt and invites guessed names. This module
+ * catalogues only the connected actions and ranks them against a short query.
+ * `search_connectors` returns matches and activates them for the next hop;
+ * `get_connector_spec` returns a tool's full schema and example on demand.
  */
 
 import { GITEE_TOOL, GITHUB_TOOL, NOTION_TOOL, ZOTERO_TOOL } from './connectorTools.js';
@@ -219,100 +215,7 @@ export function buildConnectorCatalog(input: {
   return { entries: unique, byTool, services };
 }
 
-/** Add only registered, enabled native definitions to the existing discovery
- * catalog. Discovery does not execute anything or widen authorization. */
-export function addDeferredCoreTools(
-  catalog: ConnectorCatalog,
-  definitions: readonly {
-    function?: { name?: string; description?: string; parameters?: unknown };
-  }[],
-  deferred: ReadonlySet<string>,
-): ConnectorCatalog {
-  const groups: Record<string, { service: string; aliases: string[] }> = {
-    code_interpreter: {
-      service: 'computation',
-      aliases: [
-        'python',
-        'calculate',
-        '计算',
-        '数据分析',
-        'export',
-        '运行代码',
-        '执行代码',
-        '导出',
-        'run code',
-      ],
-    },
-    render_intelligent_ui: {
-      service: 'visualization',
-      aliases: [
-        'chart',
-        'diagram',
-        'graph',
-        'visual',
-        '图表',
-        '示意图',
-        '交互',
-        '仿真',
-        '绘图',
-        '画图',
-        '可视化',
-        '动画',
-        'widget',
-      ],
-    },
-    get_ui_contract: {
-      service: 'visualization',
-      aliases: ['schema', 'visual', 'ui contract', '图表'],
-    },
-    patch_intelligent_ui: {
-      service: 'visualization',
-      aliases: ['update chart', 'patch', '修改图表'],
-    },
-    image_search: {
-      service: 'images',
-      aliases: ['image', 'photo', '图片', '照片', '搜图', '配图'],
-    },
-    create_document: {
-      service: 'documents',
-      aliases: ['plan', 'spec', 'document', '计划', '文档', '需求'],
-    },
-    create_site: { service: 'sites', aliases: ['website', 'html', '网页', '网站'] },
-    schedule_task: {
-      service: 'scheduled tasks',
-      aliases: ['reminder', 'schedule', '定时任务', '提醒', '定时', '日程'],
-    },
-    arxiv_search: { service: 'papers', aliases: ['arxiv', 'paper', 'research', '论文', '文献'] },
-  };
-  const byTool = new Map(catalog.byTool);
-  for (const definition of definitions) {
-    const fn = definition.function;
-    if (!fn?.name || !deferred.has(fn.name) || byTool.has(fn.name)) continue;
-    const group = groups[fn.name];
-    if (!group) continue;
-    const description = String(fn.description || '');
-    const parameters = (
-      fn.parameters && typeof fn.parameters === 'object' ? fn.parameters : {}
-    ) as Record<string, unknown>;
-    byTool.set(fn.name, {
-      tool: fn.name,
-      service: group.service,
-      family: 'core',
-      actionId: fn.name,
-      description,
-      parameters,
-      aliases: group.aliases,
-      searchText: [fn.name, group.service, description, ...group.aliases].join(' ').toLowerCase(),
-    });
-  }
-  return {
-    ...catalog,
-    byTool,
-    entries: [...byTool.values()].sort((a, b) => a.tool.localeCompare(b.tool)),
-  };
-}
-
-/** Tools that stay in the core set even when the catalog is non-empty. */
+/** Core tools stay attached; connected-app actions wait for discovery. */
 export function splitInitialToolNames(
   allToolNames: readonly string[],
   catalog: ConnectorCatalog,

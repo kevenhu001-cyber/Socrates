@@ -776,18 +776,16 @@ for (const scenario of ['same ID', 'distinct IDs', 'refusal']) {
     const commits = events.filter((event) => event.type === 'ui.commit');
     const { reduceTurnEvent } = await import('../../packages/core/src/turnRuntime.js');
     const runtime = events.reduce(reduceTurnEvent, null);
+    assert.equal(runtime.lifecycle, 'done');
     assert.ok(requests[0].tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
+    assert.equal(frames.some((text) => text.startsWith('event: error')), false);
     if (scenario === 'refusal') {
-      assert.equal(requests.length, 1, 'a provider filter must not trigger retries');
-      assert.equal(runtime.lifecycle, 'failed');
+      assert.equal(requests.length, 1);
       assert.equal(commits.length, 0);
       assert.equal(runtime.uiSurfaces.filter((surface) => surface.phase === 'committed').length, 0);
-      assert.equal(frames.some((text) => text.includes('I cannot make a chart.')), false);
-      assert.ok(frames.some((text) => text.startsWith('event: error') && text.includes('CHAT_NO_ANSWER')));
+      assert.ok(frames.some((text) => text.includes('I cannot make a chart.')));
       return;
     }
-    assert.equal(runtime.lifecycle, 'done');
-    assert.equal(frames.some((text) => text.startsWith('event: error')), false);
     assert.equal(requests.length, 3);
     assert.match(requests[1].messages.find((message) => message.role === 'tool').content, /retryable: yes/);
     const rejected = events.find((event) => event.type === 'ui.abort');

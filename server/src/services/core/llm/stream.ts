@@ -241,9 +241,14 @@ export async function streamChatCompletion(
           }
           if (!isRecord(choice)) return 'continue';
           /* content_filter is terminal output suppression — a later
-             finish_reason must never reopen it. */
+             finish_reason must never reopen it, and deltas after the filter
+             frame stay suppressed. The frame carrying the finish_reason
+             itself still counts: providers send the refusal text and the
+             filter marker together, and dropping it would end the turn
+             with no visible answer. */
+          const alreadyFiltered = finishReason === 'content_filter';
           if (
-            finishReason !== 'content_filter' &&
+            !alreadyFiltered &&
             typeof choice.finish_reason === 'string' &&
             choice.finish_reason
           ) {
@@ -258,7 +263,7 @@ export async function streamChatCompletion(
               ? message
               : undefined;
           const delta = isRecord(choice.delta) ? choice.delta : snapshot;
-          if (!isRecord(delta) || finishReason === 'content_filter') return 'continue';
+          if (!isRecord(delta) || alreadyFiltered) return 'continue';
           const content =
             typeof delta.content === 'string' ? delta.content : visibleTypedText(delta.content);
           /* A snapshot may repeat reasoning the deltas already emitted —
@@ -303,13 +308,17 @@ export async function streamChatCompletion(
             }
             if (content || hasTools) flushPublicSummary();
           }
-          if (Array.isArray(delta.tool_calls)) {
-            for (let i = 0; i < delta.tool_calls.length; i++) {
-              const call = delta.tool_calls[i];
-              if (isRecord(call)) _accumulateToolCall(call, i, delta.tool_calls.length);
+          /* A filtered finish never dispatches its calls, so accumulating
+             them would only leak tool previews for work that cannot run. */
+          if (finishReason !== 'content_filter') {
+            if (Array.isArray(delta.tool_calls)) {
+              for (let i = 0; i < delta.tool_calls.length; i++) {
+                const call = delta.tool_calls[i];
+                if (isRecord(call)) _accumulateToolCall(call, i, delta.tool_calls.length);
+              }
             }
+            if (isRecord(delta.function_call)) _accumulateToolCall(delta.function_call);
           }
-          if (isRecord(delta.function_call)) _accumulateToolCall(delta.function_call);
           if (content) onChunk(content);
           return 'continue';
         };

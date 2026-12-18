@@ -115,6 +115,67 @@
   block-size: 1px;
   overflow: hidden;
 }
+.mobileThreadBar {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  gap: 2px;
+  pointer-events: auto;
+}
+.mobileThreadBar .threadCompose {
+  color: var(--sc-dimmed);
+}
+.mobileThreadTitleButton {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(60vw, calc(100% - 168px));
+  min-height: var(--sc-control-touch);
+  padding-inline: 8px;
+  border: 0;
+  border-radius: var(--sc-radius-panel);
+  background: transparent;
+  color: var(--sc-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.mobileThreadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--sc-text) 8%, transparent);
+}
+.mobileThreadTitleButton:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+.mobileThreadTitleText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-bold);
+  line-height: 1.3;
+}
+.mobileThreadTitleButton > svg {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.mobileThreadTrail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.mobileThreadTrail button {
+  color: var(--sc-dimmed);
+}
 .threadPill {
   display: flex;
   align-items: center;
@@ -134,6 +195,10 @@
   width: 23px;
   height: 23px;
 }
+.threadHeading {
+  min-width: 0;
+  text-align: start;
+}
 
 .threadTitle {
   overflow: hidden;
@@ -144,6 +209,11 @@
   font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
   letter-spacing: 0;
+}
+
+.threadHeading a {
+  display: inline-block;
+  color: var(--sc-dimmed);
 }
 
 .viewport {
@@ -276,6 +346,10 @@
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     border-color var(--sc-motion-fast) var(--sc-ease-out),
     box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.composer[data-morphing] {
+  overflow: hidden;
 }
 
 .composer[data-stacked] {
@@ -419,6 +493,7 @@
   line-height: 1.625rem;
   color: var(--mantine-color-text);
   text-indent: var(--directive-indent, 0px);
+  overflow-wrap: anywhere;
 }
 
 .composer:not([data-stacked]) .input textarea {
@@ -1870,6 +1945,17 @@
   flex: none;
   border-radius: var(--sc-radius-compact);
   background: var(--sc-paper);
+  object-fit: contain;
+}
+/* Monochrome marks (GitHub, Notion, …) turn white on dark surfaces instead
+   of sitting on a light tile. */
+:global(html[data-mantine-color-scheme='dark']) .toolMark[data-mono] {
+  background: transparent;
+  filter: invert(1);
+}
+:global(html[data-mantine-color-scheme='dark']) .toolMark:not([data-mono]) {
+  background: var(--sc-mark-tile);
+  padding: 2px;
 }
 .surfacePreview {
   pointer-events: none;
@@ -2042,41 +2128,21 @@
   }
 }
 
-/* The placeholder borrows the geometry of the card that replaces it: a
-   result card's radius, or the figure frame when a chart stage is reserved,
-   so the swap changes content and never the silhouette. */
-.toolSkeleton {
-  display: grid;
-  gap: var(--sc-sp-2);
+/* A quiet shape reserves the geometry of a lazily rendered card without
+   drawing skeleton lines or a sweeping highlight. */
+.toolPending {
+  display: block;
+  min-block-size: 24px;
   min-width: 0;
-  padding: var(--sc-sp-3);
-  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-menu);
-  background: color-mix(in srgb, var(--sc-panel) 72%, var(--sc-soft));
-  overflow: hidden;
+  background: color-mix(in srgb, var(--sc-panel) 55%, transparent);
 }
-.toolSkeleton[data-compact] {
-  padding-block: var(--sc-sp-2-5);
+.toolPending[data-compact] {
+  min-block-size: 16px;
 }
-.toolSkeleton:has(.toolSkeletonStage) {
+.toolPending[data-chart] {
+  min-block-size: clamp(12rem, 42vw, 21rem);
   border-radius: var(--sc-radius-figure);
-}
-.toolSkeletonTitle {
-  width: 34%;
-  height: 11px;
-}
-.toolSkeletonLine {
-  height: 10px;
-}
-.toolSkeletonLine[data-width='86'] {
-  width: 86%;
-}
-.toolSkeletonLine[data-width='64'] {
-  width: 64%;
-}
-.toolSkeletonStage {
-  height: clamp(21rem, 65vw, 29rem);
-  border-radius: var(--sc-radius-panel);
 }
 /* Use the same baseline as the first line of answer prose. */
 .waiting {
@@ -2665,11 +2731,16 @@
     display: none;
   }
   :global([data-mantine-color-scheme='dark']) .thread {
-    --sc-phone-editor: var(--sc-phone-control);
-    --sc-phone-editor-edge: var(--sc-phone-stage-edge);
+    --sc-phone-editor-edge: transparent;
     --sc-composer-focus: var(--sc-phone-input-focus);
     --sc-composer-action: var(--sc-phone-send);
     --sc-on-composer-action: var(--sc-action-text);
+    --sc-text: var(--sc-phone-text);
+    --sc-bubble: var(--sc-phone-bubble);
+  }
+  :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
+    --sc-composer-bg: var(--sc-phone-editor);
+    --composer-edge: transparent;
   }
   .thread {
     --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
@@ -2709,7 +2780,7 @@
   }
   .home {
     flex: 1 0 auto;
-    padding-block-start: min(var(--sc-sp-4), 2dvh);
+    padding-block: min(var(--sc-sp-4), 2dvh) 60px;
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
@@ -2743,7 +2814,10 @@
   .homeMode.homeMode [role='radio']:first-of-type {
     flex-grow: 1.2;
   }
-  :global([data-mantine-color-scheme='dark']) .homeMode {
+  :global([data-mantine-color-scheme='dark']) .homeMode.homeMode {
+    --segmented-control-background: var(--sc-phone-track);
+    --segmented-control-thumb-background: var(--sc-phone-segment-thumb);
+    --segmented-control-thumb-shadow: none;
     --sc-dimmed: var(--sc-phone-mode-muted);
     --sc-text: var(--sc-on-saturated);
   }
@@ -2757,6 +2831,7 @@
     max-width: calc(100vw - 32px);
     max-height: min(var(--tool-menu-available, 60dvh), 26.125rem);
     border-radius: var(--sc-radius-dialog);
+    --chat-glass-base: var(--sc-phone-menu, var(--sc-panel));
     --chat-glass-filter: none;
     color: var(--sc-text);
   }
@@ -2791,8 +2866,8 @@
     padding-block-start: var(--sc-sp-3);
   }
   :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
-    --sc-composer-bg: var(--sc-phone-control);
-    --sc-phone-editor-edge: var(--sc-phone-edge);
+    --sc-composer-bg: var(--sc-phone-editor);
+    --sc-phone-editor-edge: transparent;
   }
   .userMessage {
     font-size: var(--sc-fs-base);
@@ -2864,11 +2939,16 @@
   .waiting {
     min-height: var(--sc-control-touch);
   }
-  /* An empty phone composer stays one compact row. Attachments keep the
-     files row; a measured wrap or mode/context chip morphs into the same
-     full-width input row used on desktop. */
+  /* The phone composer is always stacked: editor above, control row below.
+     Applying the stacked grid in CSS (not only through data-stacked) keeps
+     the first paint identical while responsive state hydrates. */
   .composer {
+    grid-template-areas:
+      'files files files files'
+      'input input input input'
+      'add context options send';
     gap: 0;
+    row-gap: 3px;
     padding: 3px;
     border-radius: var(--sc-radius-composer);
   }
@@ -2898,22 +2978,39 @@
     align-items: center;
     align-self: center;
   }
-  .composer[data-stacked] .input {
+  .composer .input {
     align-self: start;
     min-height: 35px;
     padding-top: 4px;
   }
-  .footer[data-empty] .composer[data-stacked] .input {
+  .footer[data-empty] .composer .input {
     padding-block: var(--sc-sp-2) var(--sc-sp-1);
   }
-  .composer[data-stacked] .directiveInline {
+  /* Reference empty composer: one editor line over the control row, 85px
+     tall at 390px, with the text baseline aligned to the reference padding. */
+  .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
+      :has(.attachmentList:not(:empty))
+    ) {
+    row-gap: 0;
+  }
+  .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
+      :has(.attachmentList:not(:empty))
+    )
+    .input {
+    min-height: 33px;
+    padding-block: 7px 0;
+  }
+  .composer .directiveInline {
     margin-inline-start: 14px;
   }
   .composer .input textarea,
+  .composer:not([data-stacked]) .input textarea,
   .composer[data-stacked] .input textarea {
     padding: 0 14px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
+    overflow-x: hidden;
     overflow-y: auto;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
   .addControl,
@@ -2986,11 +3083,16 @@
     --button-icon-size: 24px;
     color: var(--sc-text);
   }
-  /* On phone the attachment command is a persistent circular well, matching
-     the send disc's affordance; dictation stays a bare glyph between them. */
+  /* Reference parity: the attachment glyph is bare at rest; the SDK's ghost
+     well appears only on hover, focus or press. */
   .addControl .composerIconButton::before {
+    opacity: 0;
+    transform: none;
+  }
+  .addControl .composerIconButton:is(:hover, :focus-visible, :active)::before {
     opacity: 1;
     transform: none;
+    background: var(--sc-hover);
   }
   /* Composer glyphs use one optical scale rather than one mechanical SVG
      size: the plus, microphone and send arrow have different intrinsic
@@ -3035,18 +3137,22 @@
     max-width: min(10rem, 36vw);
     justify-content: center;
     color: var(--sc-phone-muted, var(--sc-dimmed));
-    font-size: var(--sc-fs-ui);
+    font-size: var(--sc-fs-base);
     font-weight: var(--sc-weight-medium);
   }
   .mobileSettingsTrigger > span {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--sc-sp-1);
+    gap: 4px;
     min-height: 36px;
     min-width: 0;
     padding-inline: 12px;
     color: inherit;
+  }
+  .mobileSettingsTrigger > span > svg {
+    flex: none;
+    opacity: 0.85;
   }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-control);
@@ -3308,24 +3414,6 @@
   isolation: isolate;
   min-block-size: 96px;
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .vizPendingInline[data-pending]::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(
-      105deg,
-      transparent 24%,
-      color-mix(in srgb, var(--sc-text) 8%, transparent) 50%,
-      transparent 76%
-    );
-    transform: translateX(-105%);
-    animation: global(sc-sweep) var(--sc-motion-pending-sweep) linear infinite;
-    will-change: transform;
-    pointer-events: none;
-  }
-}
 .vizPending,
 .vizFail {
   position: absolute;
@@ -3446,6 +3534,10 @@
   white-space: nowrap;
   color: var(--mantine-color-text);
   font-weight: var(--sc-weight-medium);
+}
+
+.queueActions {
+  flex-shrink: 0;
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
@@ -5359,6 +5451,9 @@
 .simulation :global(.demo-axis-label) {
   font-size: var(--sc-fs-sm);
 }
+.expandedChart .surfaceChartStage {
+  height: 68dvh;
+}
 .markdown .tableScroll {
   font-variant-numeric: tabular-nums;
 }
@@ -5426,28 +5521,6 @@
   height: clamp(9rem, 36vw, 21rem);
   border-radius: var(--sc-radius-figure);
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .pendingFigure i::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 28%, var(--sc-active) 50%, transparent 72%);
-    transform: translateX(-105%);
-    animation: global(sc-sweep) var(--sc-motion-pending-sweep) linear infinite;
-    will-change: transform;
-  }
-  .pendingFigure i:nth-child(2)::after {
-    animation-delay: calc(2 * var(--sc-motion-source-stagger));
-  }
-  .pendingFigure i:nth-child(3)::after {
-    animation-delay: calc(4 * var(--sc-motion-source-stagger));
-  }
-  .pendingFigure i:nth-child(4)::after,
-  .pendingFigure i:nth-child(5)::after {
-    animation-delay: calc(6 * var(--sc-motion-source-stagger));
-  }
-}
-
 .simulationViewSlot {
   display: contents;
 }

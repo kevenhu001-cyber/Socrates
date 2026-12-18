@@ -1,6 +1,5 @@
 import { Button, UnstyledButton } from '@mantine/core';
 import { useAuiState } from '@assistant-ui/react';
-import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import { RichText } from '../../../ui/RichText';
 import {
   useCallback,
@@ -60,7 +59,10 @@ const EMPTY_THREAD_MESSAGES: never[] = [];
 
 function chatSheetText(value: string) {
   return value
-    .replace(/```(?:openui|intelligent-ui|socrates-ui|sui|ui|visualization|svg)\b[\s\S]*?(?:```|$)/gi, '')
+    .replace(
+      /```(?:openui|intelligent-ui|socrates-ui|sui|ui|visualization|svg)\b[\s\S]*?(?:```|$)/gi,
+      '',
+    )
     .trim();
 }
 
@@ -73,9 +75,7 @@ function ExpandedChatSheet({
 }>) {
   const t = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const messages = useAuiState(
-    (state) => state.optional.thread?.messages ?? EMPTY_THREAD_MESSAGES,
-  );
+  const messages = useAuiState((state) => state.optional.thread?.messages ?? EMPTY_THREAD_MESSAGES);
   const rows = useMemo(
     () =>
       messages.flatMap((message) => {
@@ -175,9 +175,7 @@ function ExpandedResponse({
       .reverse()
       .find((entry) => entry.role === 'assistant');
     return plainResponsePreview(
-      message?.content
-        .map((part) => (part.type === 'text' ? part.text : ''))
-        .join(' ') ?? '',
+      message?.content.map((part) => (part.type === 'text' ? part.text : '')).join(' ') ?? '',
     );
   });
   const latestAssistantRunning = useAuiState((state) => {
@@ -190,8 +188,7 @@ function ExpandedResponse({
     baseline.current = { id: latestAssistantId, running: latestAssistantRunning };
   }
   const responseId =
-    latestAssistantId &&
-    (latestAssistantId !== baseline.current.id || baseline.current.running)
+    latestAssistantId && (latestAssistantId !== baseline.current.id || baseline.current.running)
       ? latestAssistantId
       : '';
   const previewText = clipResponsePreview(latestAssistantText);
@@ -207,9 +204,7 @@ function ExpandedResponse({
     else if (fallbackFocusRef.current) focusWhenReady(fallbackFocusRef.current);
   }, [chatOpen, fallbackFocusRef]);
   const showPreview = Boolean(
-    responseId &&
-      responseId !== dismissedResponseId &&
-      (previewText || latestAssistantRunning),
+    responseId && responseId !== dismissedResponseId && (previewText || latestAssistantRunning),
   );
   if (!showPreview && !chatOpen) return null;
   return (
@@ -231,13 +226,9 @@ function ExpandedResponse({
           )}
           onClick={() => setChatOpen(true)}
         >
-          {latestAssistantRunning ? (
-            <ShimmerText as="span" className={styles.surfaceResponseText}>
-              {previewText || t({ en: 'Thinking', zh: '正在思考' })}
-            </ShimmerText>
-          ) : (
-            <span className={styles.surfaceResponseText}>{previewText}</span>
-          )}
+          <span className={styles.surfaceResponseText}>
+            {previewText || (latestAssistantRunning ? t({ en: 'Thinking…', zh: '正在思考…' }) : '')}
+          </span>
         </UnstyledButton>
       )}
       {chatOpen && <ExpandedChatSheet onClose={closeChat} closeRef={sheetCloseRef} />}

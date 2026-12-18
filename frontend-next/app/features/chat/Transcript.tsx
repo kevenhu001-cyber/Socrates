@@ -26,7 +26,6 @@ import {
 } from 'react';
 import { Anchor, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
-import { ShimmerText } from '@openai/apps-sdk-ui/components/ShimmerText';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
 import { actionMenuSize } from '../../lib/theme';
@@ -75,9 +74,8 @@ import { toolInputPreview, toolLabel } from '@socrates/core/toolModel';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { Skeleton } from '../../ui/Skeleton';
 import { useMotionSuppressed } from '../../lib/motionPreference';
-import { toolMark } from '../plugins/connectorMarks';
+import { toolMark, toolMarkIsMono } from '../plugins/connectorMarks';
 import { PendingFigure } from './PendingFigure';
 import { prioritizeCitedSources, stripCitationMarkers, webSourceKey } from './citations';
 import { ResearchReportActions } from './ResearchExperience';
@@ -95,7 +93,6 @@ import {
 } from './messages';
 import { activityRuns, webActivityKind, webRun } from './activityRuns';
 import {
-  quietActivityClusters,
   quietActivityDetailItems,
   quietThoughtKey,
   quietToolKey,
@@ -185,14 +182,14 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
      markup; split it into prose + native learning cards. */
   if (role === 'assistant' && hasScaffoldMarkup(text)) {
     return (
-      <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
+      <Suspense fallback={null}>
         <ScaffoldText text={text} />
       </Suspense>
     );
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return (
-    <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
+    <Suspense fallback={null}>
       <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
     </Suspense>
   );
@@ -224,11 +221,11 @@ function markdownToolResult(text: string) {
   return MATH_HINT.test(text) || TOOL_MARKDOWN_HINT.test(text);
 }
 
-function InlineToolText({ text }: Readonly<{ text: string }>) {
+function InlineToolText({ text, links = false }: Readonly<{ text: string; links?: boolean }>) {
   if (!markdownToolResult(text)) return <>{text}</>;
   return (
     <Suspense fallback={text}>
-      <RichBlock inline text={text} />
+      <RichBlock inline links={links} text={text} />
     </Suspense>
   );
 }
@@ -251,16 +248,20 @@ function ActivityRow({
   status,
   detail,
   quiet = false,
+  thought = false,
+  below,
   inspectionKey,
 }: Readonly<{
   id?: string;
   state?: ActivityState;
-  icon: ReactNode;
+  icon?: ReactNode;
   title: ReactNode;
   target?: string;
   status?: string;
   detail?: ReactNode;
   quiet?: boolean;
+  thought?: boolean;
+  below?: ReactNode;
   inspectionKey?: string;
 }>) {
   const [open, setOpen] = useState(false);
@@ -274,15 +275,9 @@ function ActivityRow({
   };
   const line = (
     <>
-      <TraceIcon>{icon}</TraceIcon>
+      {icon ? <TraceIcon>{icon}</TraceIcon> : null}
       <TraceTitle className={activityStyles.title}>
-        {state === 'running' && typeof title === 'string' ? (
-          <ShimmerText as="span" className={activityStyles.label}>
-            {title}
-          </ShimmerText>
-        ) : (
-          <span className={activityStyles.label}>{title}</span>
-        )}
+        <span className={activityStyles.label}>{title}</span>
         {target && (
           <TraceDescription className={activityStyles.target} title={target}>
             {target}
@@ -292,12 +287,13 @@ function ActivityRow({
       {status && <TraceDescription aria-live="polite">{status}</TraceDescription>}
     </>
   );
-  return (
+  const trace = (
     <Trace
       className={activityStyles.entry}
       data-status={state}
       data-activity-id={id}
       data-quiet-cluster={quiet || undefined}
+      data-thought={thought || undefined}
     >
       {detail ? (
         <TraceCollapsible
@@ -327,6 +323,14 @@ function ActivityRow({
       )}
     </Trace>
   );
+  return below ? (
+    <>
+      {trace}
+      {below}
+    </>
+  ) : (
+    trace
+  );
 }
 
 function reasoningState(data: TurnObservationPart['data']): ActivityState {
@@ -346,6 +350,20 @@ function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
   const t = useLanguage();
   const { durationMs, summary, kind } = data;
   const state = reasoningState(data);
+  const summaryText = summary?.trim();
+  /* Summarized thought steps read as quiet text lines in the answer flow,
+     without an icon or disclosure chrome. */
+  if (kind !== 'synthesis' && summaryText) {
+    return (
+      <ActivityRow
+        id={id}
+        state={state}
+        thought
+        title={<InlineToolText links text={summaryText} />}
+        status={state === 'error' || state === 'stopped' ? toolCaption(state, t) : undefined}
+      />
+    );
+  }
   let label: string;
   if (kind === 'synthesis') {
     label =
@@ -378,7 +396,7 @@ function ReasoningRow({ id, data }: Readonly<ReasoningActivityProps>) {
       detail={
         summary && (
           <div className={styles.reasoningBody}>
-            <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+            <Suspense fallback={null}>
               <RichBlock text={summary} />
             </Suspense>
           </div>
@@ -696,15 +714,12 @@ function ToolCardSkeleton({
   return (
     <output
       data-typesetting={!waiting || undefined}
-      className={styles.toolSkeleton}
+      className={styles.toolPending}
       data-compact={compact || undefined}
+      data-chart={chart || undefined}
       aria-label={label}
     >
       <VisuallyHidden>{label}</VisuallyHidden>
-      <Skeleton className={styles.toolSkeletonTitle} aria-hidden />
-      {chart ? <Skeleton className={styles.toolSkeletonStage} aria-hidden /> : null}
-      <Skeleton className={styles.toolSkeletonLine} data-width="86" aria-hidden />
-      {!compact && <Skeleton className={styles.toolSkeletonLine} data-width="64" aria-hidden />}
     </output>
   );
 }
@@ -960,28 +975,58 @@ function SearchActivity({ toolCallId }: Readonly<{ toolCallId: string }>) {
   const pages = uniquePages(
     searches.flatMap((search) => (search.state === 'done' ? search.sources : [])),
   );
+  const siteMap = new Map<string, LinkedSource>();
+  for (const page of pages) if (!siteMap.has(page.host)) siteMap.set(page.host, page);
+  const sites = [...siteMap.values()];
+  const siteCount = sites.length;
   const visiblePages = unpromotedPages(pages, alreadyReading ? undefined : promotedSourceKeys);
   const pending = waiting || searches.some(({ state }) => state === 'running');
   const stopped = !pending && searches.every(({ state }) => state === 'stopped');
   const state = pending ? 'running' : stopped ? 'stopped' : 'done';
+  const searched = siteCount
+    ? t({
+        en: `Searched ${siteCount} ${siteCount === 1 ? 'website' : 'websites'}`,
+        zh: `已搜索 ${siteCount} 个网站`,
+      })
+    : t({ en: 'Web search', zh: '网页搜索' });
+  const searching = siteCount
+    ? t({
+        en: `Searching ${siteCount} ${siteCount === 1 ? 'website' : 'websites'}`,
+        zh: `正在搜索 ${siteCount} 个网站`,
+      })
+    : t({ en: 'Searching the web', zh: '正在搜索网页' });
   const title = waiting
     ? t({ en: 'Waiting for results', zh: '正在等待结果' })
     : pending
-      ? t({ en: 'Searching the web', zh: '正在搜索网页' })
+      ? searching
       : stopped
         ? t({ en: 'Search stopped', zh: '搜索已停止' })
-        : t({ en: 'Web search', zh: '网页搜索' });
+        : searched;
+  const chips =
+    pending && sites.length > 0 ? (
+      <div className={activityStyles.sourceChips}>
+        {sites.slice(0, 6).map((site) => (
+          <a
+            key={site.host}
+            href={site.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={activityStyles.sourceChip}
+            title={site.title}
+          >
+            <SiteMark source={site} />
+            <span>{site.host}</span>
+          </a>
+        ))}
+      </div>
+    ) : undefined;
   return (
     <ActivityRow
       id={toolActivityId(toolCallId)}
       inspectionKey={quietToolKey(toolCallId)}
       state={state}
       title={title}
-      status={
-        pending || stopped
-          ? undefined
-          : elapsedLabel(searchDuration(searches.map(({ timing }) => timing)), t)
-      }
+      below={chips}
       icon={<ToolSummaryIcon isError={false} running={pending} Glyph={SearchIcon} />}
       detail={
         !stopped && (
@@ -1350,16 +1395,27 @@ function ToolSummaryIcon({
   isError,
   running,
   markUrl,
+  markMono,
   Glyph,
 }: Readonly<{
   isError: boolean | undefined;
   running: boolean;
   markUrl?: string;
+  markMono?: boolean;
   Glyph: UiIcon;
 }>) {
   if (isError) return <AlertIcon size={18} aria-hidden />;
   if (markUrl)
-    return <img className={styles.toolMark} src={markUrl} alt="" width={20} height={20} />;
+    return (
+      <img
+        className={styles.toolMark}
+        data-mono={markMono || undefined}
+        src={markUrl}
+        alt=""
+        width={20}
+        height={20}
+      />
+    );
   return <Glyph size={18} className={running ? styles.toolGlyphRunning : undefined} aria-hidden />;
 }
 
@@ -1486,14 +1542,14 @@ function ToolDetails({
       );
     return (
       <div className={activityStyles.outcome}>
-        <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+        <Suspense fallback={null}>
           <RichBlock text={result} />
         </Suspense>
       </div>
     );
   }
   return (
-    <Suspense fallback={<Skeleton className={styles.proseSkeleton} />}>
+    <Suspense fallback={null}>
       {inputText && (
         <CodeBlock
           code={inputText}
@@ -1764,12 +1820,13 @@ function ToolRow({
         state={state}
         title={title}
         target={target}
-        status={activeVerb ? undefined : caption || elapsedLabel(timing?.durationMs, t)}
+        status={activeVerb ? undefined : caption}
         icon={
           <ToolSummaryIcon
             isError={state === 'error'}
             running={running}
             markUrl={toolMark(toolName)}
+            markMono={toolMarkIsMono(toolName)}
             {...glyphForTool(toolName, toolName === 'web_fetch', visualTool || surfaceUpdate)}
           />
         }
@@ -2067,7 +2124,10 @@ function MessageActions({
           </Menu.Item>
         )}
         {hasResponseSources && (
-          <Menu.Item leftSection={<LibraryIcon size={16} />} onClick={() => setSourcesOrigin('menu')}>
+          <Menu.Item
+            leftSection={<LibraryIcon size={16} />}
+            onClick={() => setSourcesOrigin('menu')}
+          >
             {t({ en: 'View sources', zh: '查看来源' })}
           </Menu.Item>
         )}
@@ -2184,7 +2244,11 @@ function MessageActions({
       )}
       {assistant && moreMenu}
       {hasResponseSources && (
-        <ResponseSources pages={responsePages} origin={sourcesOrigin} setOrigin={setSourcesOrigin} />
+        <ResponseSources
+          pages={responsePages}
+          origin={sourcesOrigin}
+          setOrigin={setSourcesOrigin}
+        />
       )}
       {!touch && !assistant && !hasMenu && timeLabel && (
         <Text component="time" size="xs" c="dimmed" dateTime={date?.toISOString()}>
@@ -2247,13 +2311,7 @@ function EditMessage() {
       />
       <Group justify="flex-end" gap={6}>
         <ComposerPrimitive.Cancel asChild>
-          <Button
-            onClickCapture={restoreOnCancel}
-            color="secondary"
-            variant="soft"
-            size="lg"
-            pill
-          >
+          <Button onClickCapture={restoreOnCancel} color="secondary" variant="soft" size="lg" pill>
             {t({ en: 'Cancel', zh: '取消' })}
           </Button>
         </ComposerPrimitive.Cancel>
@@ -2277,7 +2335,8 @@ function formatMessageTime(value: Date | undefined, locale: string, todayPrefix:
   const now = new Date();
   const sameDay = value.toDateString() === now.toDateString();
   return sameDay
-    ? todayPrefix + new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
+    ? todayPrefix +
+        new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(value)
     : new Intl.DateTimeFormat(locale, {
         month: 'short',
         day: 'numeric',
@@ -2389,7 +2448,8 @@ function useOrderedResponsePages() {
   const steps = useContext(ToolTraceContext);
   return useMemo(() => {
     const hasAnswer =
-      status?.type !== 'running' && content.some((part) => part.type === 'text' && part.text.trim());
+      status?.type !== 'running' &&
+      content.some((part) => part.type === 'text' && part.text.trim());
     if (!hasAnswer) return [];
     const pages = uniquePages(
       content.flatMap((part) => {
@@ -2412,36 +2472,6 @@ function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[
   const running = status?.type === 'running';
   const partsRoot = useRef<HTMLDivElement>(null);
   const runs = useMemo(() => activityRuns(content), [content]);
-  const quiet = useMemo(() => quietActivityClusters(content, runs), [content, runs]);
-  // Hold the live row tree while the user reads it. A keyboard close leaves
-  // the trigger in place until focus moves out of this part of the transcript.
-  const [inspections, setInspections] = useState<ReadonlyMap<string, boolean>>(() => new Map());
-  const inspect = useCallback((key: string, open: boolean | undefined, hasFocus?: boolean) => {
-    setInspections((current) => {
-      // Focus leaving a closed row releases its hold; open rows stay in place.
-      if (open === undefined && current.get(key) !== false) return current;
-      // Completed work details must not create a new live inspection.
-      if (!running && !current.has(key)) return current;
-      const value = open || hasFocus ? open : undefined;
-      if (current.get(key) === value) return current;
-      const next = new Map(current);
-      if (value === undefined) next.delete(key);
-      else next.set(key, value);
-      return next;
-    });
-  }, [running]);
-  const quietByKey = useMemo(() => {
-    if (running) return null;
-    if (!inspections.size) return quiet.byKey;
-    const next = new Map(quiet.byKey);
-    for (const key of inspections.keys()) {
-      const cluster = quiet.byKey.get(key);
-      if (cluster) {
-        for (const member of cluster.keys) next.delete(member);
-      }
-    }
-    return next;
-  }, [inspections, quiet, running]);
   const tail = content.at(-1);
   const waitingFor = running && tail?.type === 'tool-call' ? tail.toolCallId : undefined;
   const hasAnswer = !running && content.some((part) => part.type === 'text' && part.text.trim());
@@ -2451,15 +2481,13 @@ function AssistantParts({ orderedPages }: Readonly<{ orderedPages: LinkedSource[
     ? new Set(orderedPages.map((source) => sourcePageKey(source.url)))
     : undefined;
   return (
-    <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor, inspections }}>
-      <ActivityInspectionContext.Provider value={inspect}>
-        <QuietActivityContext.Provider value={quietByKey}>
-          {outlineCandidate && <AnswerOutline parts={partsRoot} />}
-          <div ref={partsRoot} className={activityStyles.parts}>
-            <MessagePrimitive.Parts components={parts} />
-          </div>
-        </QuietActivityContext.Provider>
-      </ActivityInspectionContext.Provider>
+    <InlineActivityContext.Provider value={{ runs, promotedSourceKeys, waitingFor }}>
+      <QuietActivityContext.Provider value={null}>
+        {outlineCandidate && <AnswerOutline parts={partsRoot} />}
+        <div ref={partsRoot} className={activityStyles.parts}>
+          <MessagePrimitive.Parts components={parts} />
+        </div>
+      </QuietActivityContext.Provider>
     </InlineActivityContext.Provider>
   );
 }

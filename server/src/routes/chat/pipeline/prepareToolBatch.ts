@@ -72,6 +72,20 @@ export function prepareToolBatch(
       );
     }
     const registryEntry = resolved.name ? toolRegistry.get(resolved.name) : null;
+    /* Connected-app actions stay out of the first-hop schema list, but a
+       model that names one deterministically can still use it: activate it
+       for this hop and the next instead of spending a round trip on a
+       rejection. A fuzzy guess must not bypass discovery — it only earns
+       the correction path like any other unresolved call. */
+    if (
+      resolved.name &&
+      resolved.match !== 'fuzzy' &&
+      registryEntry?.enabled &&
+      connectorCatalog.byTool.has(resolved.name)
+    ) {
+      connectorActivation.activate(resolved.name);
+      active.add(resolved.name);
+    }
     const schema = resolved.name ? schemaForTool(resolved.name) : null;
     /* The policy declares, per tool, whether unknown keys survive repair
      and which validator owns the pre-execution check. Tools with a
@@ -112,19 +126,15 @@ export function prepareToolBatch(
         retryable: false,
         hint: `\`${resolved.name}\` was withdrawn for the rest of this turn (${toolPolicy.disabledReason(resolved.name)}).`,
       };
-    } else if (
-      connectorCatalog.byTool.has(resolved.name) &&
-      !connectorActivation.has(resolved.name)
-    ) {
-      /* A guessed connector name is not enough: the model must read the
-       exact spec first, which also activates the tool for the next hop. */
+    } else if (!active.has(resolved.name)) {
       rejection = {
         code: 'tool_not_available',
-        retryable: true,
-        hint: `Deferred tools are discovered first. Call search_connectors, then get_connector_spec for \`${resolved.name}\`, before calling it.`,
+        /* An enabled connector that resolved but was never offered is a
+           discovery step, not a tool failure: keep the rejection retryable
+           so repeated misspellings cannot spend the connector's failure
+           budget before search_connectors/get_connector_spec run. */
+        retryable: connectorCatalog.byTool.has(resolved.name),
       };
-    } else if (!active.has(resolved.name)) {
-      rejection = { code: 'tool_not_available', retryable: false };
     } else if (!repaired.ok) {
       /* Distinct codes: an oversized payload needs a smaller call, a
        parse failure needs the arguments re-emitted as one JSON

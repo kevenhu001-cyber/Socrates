@@ -30,6 +30,15 @@ describe('shared rich text', () => {
     expect(renderToString(h(RichText, { inline: true, text: 'request_id' }))).not.toContain('msub');
   });
 
+  it('keeps anchors only when inline links are allowed', () => {
+    const text = 'See [the reference](https://example.org/ref) for details';
+    const stripped = renderToString(h(RichText, { inline: true, text }));
+    expect(stripped).not.toContain('<a');
+    expect(stripped).toContain('the reference');
+    const linked = renderToString(h(RichText, { inline: true, links: true, text }));
+    expect(linked).toContain('<a href="https://example.org/ref"');
+  });
+
   it('keeps markup escaped rather than executable', () => {
     const html = renderToString(
       h(RichText, { inline: true, text: '**safe** <img src=x onerror=alert(1)>' }),

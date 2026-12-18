@@ -111,14 +111,3 @@
     min-height: var(--sc-control-touch);
   }
 }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .skeleton::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(105deg, transparent 36%, var(--sc-line-soft) 50%, transparent 64%);
-    transform: translateX(-105%);
-    animation: global(sc-sweep) var(--sc-motion-pdf-sweep) linear infinite;
-    will-change: transform;
-  }
-}

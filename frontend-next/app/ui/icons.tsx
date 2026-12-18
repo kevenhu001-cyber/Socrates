@@ -106,7 +106,6 @@ import {
   Lightbulb,
   Spin,
   EnterLogin,
-  ChatTemporary,
   Notepad,
   Plus,
 } from '@openai/apps-sdk-ui/components/Icon';
@@ -125,6 +124,27 @@ function icon(Component: ComponentType<SVGProps<SVGSVGElement>>): UiIcon {
 }
 
 export const SidebarIcon = icon(Sidebar);
+/** Outlined panel toggle used by the mobile chat header. */
+export function PanelIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="4" />
+      <path d="M8.75 4.5v15" />
+    </svg>
+  );
+}
 export const NewChatIcon = icon(ComposeEditSquare);
 export const SidebarCollapseIcon = icon(SidebarCollapseLeft);
 export const SearchIcon = icon(Search);
@@ -181,7 +201,31 @@ export const ResearchIcon = icon(DeepSearchTelescope);
 export const DownloadIcon = icon(Download);
 export const ExternalLinkIcon = icon(ExternalLink);
 export const PreviewIcon = icon(Eye);
-export const IncognitoIcon = icon(ChatTemporary);
+/* Incognito: a fedora and glasses, matching the reference temporary-chat
+   glyph rather than the SDK's dotted-circle marker. */
+export function IncognitoIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <path d="M5.6 10.4 7.4 5.7C7.9 4.4 9.1 3.5 10.5 3.5h3c1.4 0 2.6.9 3.1 2.2l1.8 4.7" />
+      <path d="M2.8 10.4c2.6 1.2 5.9 1.8 9.2 1.8s6.6-.6 9.2-1.8" />
+      <circle cx="7.3" cy="15.9" r="3" />
+      <circle cx="16.7" cy="15.9" r="3" />
+      <path d="M10.3 15.9c.6-.8 2.8-.8 3.4 0" />
+    </svg>
+  );
+}
 export const FileAudioIcon = icon(FileAudio);
 export const FileIcon = icon(FileBlank);
 export const FileCodeIcon = icon(FileCode);
@@ -222,6 +266,30 @@ export const ThumbsDownIcon = icon(ThumbDown);
 export const SpinnerIcon = icon(Spin);
 export const ZoomInIcon = icon(Plus);
 export const ZoomOutIcon = icon(Minus);
+
+/** Voice-mode waveform shown on the empty composer action disc. */
+export function WaveformIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <path d="M5 10.5v3" />
+      <path d="M8.5 8v8" />
+      <path d="M12 5.5v13" />
+      <path d="M15.5 8v8" />
+      <path d="M19 10.5v3" />
+    </svg>
+  );
+}
 
 export const HomeIcon = icon(Home);
 export const MoreAppsIcon = icon(Grid);

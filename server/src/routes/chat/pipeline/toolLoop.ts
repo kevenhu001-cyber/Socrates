@@ -321,6 +321,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         toolCtx.chartTemplate,
         toolCtx.acAnalysis,
         toolCtx.sliderFunction,
+        toolCtx.connectorCatalog.services,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
@@ -520,8 +521,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         return 'failed';
       }
 
-      // Provider output suppression is terminal, not an empty answer to repair.
-      if (abortController.signal.aborted || iterFinishReason === 'content_filter') break;
+      if (abortController.signal.aborted) break;
       const reasoningForNextHop = iterReasoningDetails?.length
         ? { reasoning_details: iterReasoningDetails }
         : iterReasoning
