@@ -188,14 +188,26 @@ internal fun resetIntelligentUiState(state: MutableMap<String, Any?>, defaults: 
     (state as? IntelligentUiRuntimeState)?.resetTouched()
 }
 
-private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? =
-    when (node.optString("type").lowercase()) {
+private fun intelligentUiValueReferencesState(value: Any?, key: String): Boolean = when (value) {
+    is JSONObject -> {
+        if (value.optString("state") == key) true
+        else value.keys().asSequence().any { child -> intelligentUiValueReferencesState(value.opt(child), key) }
+    }
+    is JSONArray -> (0 until value.length()).any { index -> intelligentUiValueReferencesState(value.opt(index), key) }
+    is String -> Regex("\\{([A-Za-z0-9._:-]+)}").findAll(value).any { it.groupValues[1] == key }
+    else -> false
+}
+
+private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
+    val bind = node.optString("bind")
+    return when (node.optString("type").lowercase()) {
         "toggle" -> false
-        "slider" -> resolveNumber(node.opt("min"), state) ?: 0.0
+        "slider" -> if (intelligentUiValueReferencesState(node.opt("min"), bind)) null else resolveNumber(node.opt("min"), state) ?: 0.0
         "tabs" -> node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
-        "steps" -> resolveNumber(node.opt("current"), state) ?: 0.0
+        "steps" -> if (intelligentUiValueReferencesState(node.opt("current"), bind)) null else resolveNumber(node.opt("current"), state) ?: 0.0
         else -> null
     }
+}
 
 private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
     val bind = node.optString("bind")

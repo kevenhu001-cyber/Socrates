@@ -128,6 +128,25 @@ class IntelligentUiTest {
         assertEquals(5.0, (state["gain"] as Number).toDouble(), 0.0001)
     }
 
+
+    @Test
+    fun selfReferentialStepsCurrentDoesNotTurnSelectionsIntoDefaults() {
+        val nodes = listOf(
+            JSONObject().put("id", "steps").put("type", "steps").put("bind", "step").put("label", "步骤")
+                .put("current", JSONObject().put("state", "step")),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "step", 2.0)
+
+        assertTrue(intelligentUiHasChanges(nodes, state, defaults))
+        assertTrue(intelligentUiWidgetDetails(nodes, state, defaults).contains("步骤"))
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))
