@@ -119,7 +119,7 @@ internal fun intelligentUiDefaults(document: JSONObject, nodes: List<JSONObject>
         val bind = node.optString("bind")
         if (!intelligentUiSafeStateKey(bind) || result.containsKey(bind)) return@forEach
         when (node.optString("type").lowercase()) {
-            "toggle" -> result[bind] = false
+            "toggle" -> result[bind] = (node.opt("checked") as? Boolean) == true
             "slider" -> result[bind] = resolveNumber(node.opt("min"), result) ?: 0.0
             "tabs" -> {
                 val first = node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id").orEmpty()
@@ -249,7 +249,7 @@ private fun intelligentUiImplicitDefaultExpression(node: JSONObject): Any? = whe
 private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
     return when (node.optString("type").lowercase()) {
-        "toggle" -> false
+        "toggle" -> (node.opt("checked") as? Boolean) == true
         "slider" -> if (intelligentUiValueReferencesState(node.opt("min"), bind, state)) null else resolveNumber(node.opt("min"), state) ?: 0.0
         "tabs" -> node.optJSONArray("tabs")?.optJSONObject(0)?.optString("id")?.takeIf(String::isNotBlank)
         "steps" -> if (intelligentUiValueReferencesState(node.opt("current"), bind, state)) null else resolveNumber(node.opt("current"), state) ?: 0.0
@@ -778,7 +778,7 @@ private fun IntelligentChoice(node: JSONObject, state: MutableMap<String, Any?>)
 @Composable
 private fun IntelligentToggle(node: JSONObject, state: MutableMap<String, Any?>) {
     val bind = node.optString("bind")
-    val checked = (state[bind] as? Boolean) ?: node.optBoolean("value", false)
+    val checked = (state[bind] as? Boolean) ?: ((node.opt("checked") as? Boolean) == true)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(resolveText(node.opt("label"), state), color = SocratesDesign.Ink)

@@ -70,6 +70,19 @@ class IntelligentUiTest {
 
 
     @Test
+    fun checkedToggleIsItsImplicitDefault() {
+        val nodes = listOf(
+            JSONObject().put("id", "toggle").put("type", "toggle").put("bind", "enabled").put("checked", true),
+        )
+
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = defaults.toMutableMap()
+
+        assertEquals(true, defaults["enabled"])
+        assertTrue(!intelligentUiHasChanges(nodes, state, defaults))
+    }
+
+    @Test
     fun untouchedSliderFollowsLiveMinimumUntilUserOverridesIt() {
         val dynamicMinimum = JSONObject().put("op", "if").put("args", JSONArray()
             .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))

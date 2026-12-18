@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -837,6 +839,33 @@ $$
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText("代入数值", substring = true).fetchSemanticsNodes().isNotEmpty() &&
                 composeRule.onAllNodesWithText("把 x=2 代入原式", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun checkedToggleStartsOnAndReturningPublishesNoWidgetEdit() {
+        val source = """{"id":"root","type":"panel","title":"开关"}
+{"id":"toggle","type":"toggle","parent":"root","label":"启用","bind":"enabled","checked":true}""".trimIndent()
+        AndroidWidgetContext.clear()
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                composeRule.activity.setContent {
+                    MaterialTheme { IntelligentUiDocument(parseIntelligentUiDocument(source)!!) }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                composeRule.onAllNodesWithTag("intelligent-toggle").fetchSemanticsNodes().isNotEmpty()
+            }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOn()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().contains("启用: false") }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOff()
+            composeRule.onNodeWithTag("intelligent-toggle").performClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) { AndroidWidgetContext.instruction().isEmpty() }
+            composeRule.onNodeWithTag("intelligent-toggle").assertIsOn()
+        } finally {
+            AndroidWidgetContext.clear()
         }
     }
 
