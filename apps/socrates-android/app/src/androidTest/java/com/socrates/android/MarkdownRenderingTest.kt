@@ -877,6 +877,8 @@ $$
                 composeRule.onAllNodesWithText("第一 说明").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("图示说明").assertIsDisplayed()
+        val singleImage = composeRule.onNodeWithContentDescription("示意图").fetchSemanticsNode().boundsInRoot
+        assertEquals((32f * composeRule.density.density).toDouble(), singleImage.width.toDouble(), 2.0)
         composeRule.onNodeWithText("放射化学").assertIsDisplayed()
         val firstTile = composeRule.onNodeWithContentDescription("第一张").fetchSemanticsNode().boundsInRoot
         val secondTile = composeRule.onNodeWithContentDescription("第二张").fetchSemanticsNode().boundsInRoot

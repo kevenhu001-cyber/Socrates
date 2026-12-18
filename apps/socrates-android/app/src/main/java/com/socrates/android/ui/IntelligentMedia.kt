@@ -204,23 +204,29 @@ internal fun IntelligentImageNode(node: JSONObject, state: MutableMap<String, An
     val imageState = rememberIntelligentImage(url)
     val bitmap = imageState.bitmap
     val ratio = if (bitmap != null && bitmap.height > 0) {
-        (bitmap.width.toFloat() / bitmap.height.toFloat()).coerceIn(0.55f, 2.4f)
+        bitmap.width.toFloat() / bitmap.height.toFloat()
     } else 4f / 3f
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(16.dp))
-                .background(SocratesDesign.Selected).semantics { contentDescription = alt },
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                bitmap != null -> Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-                imageState.failed -> Text("图片不可用", color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
-                else -> Text("图片加载中…", color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val naturalWidth = bitmap?.let { it.width.dp }
+            val widthModifier = if (naturalWidth != null && naturalWidth < maxWidth) {
+                Modifier.width(naturalWidth)
+            } else Modifier.fillMaxWidth()
+            Box(
+                widthModifier.aspectRatio(ratio).clip(RoundedCornerShape(16.dp))
+                    .background(SocratesDesign.Selected).semantics { contentDescription = alt },
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    bitmap != null -> Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                    imageState.failed -> Text("图片不可用", color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
+                    else -> Text("图片加载中…", color = SocratesDesign.Faint, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
         if (caption.isNotBlank()) IntelligentInlineRichText(caption, Modifier.fillMaxWidth(), color = SocratesDesign.Muted)
