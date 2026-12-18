@@ -407,7 +407,7 @@ export const VISUALIZATION_TEMPLATE_CONTRACTS = {
     },
   },
   heatmap: {
-    guidance: `payload is {xCategories:[...],yCategories:[...],values:[[...],...]}. values has one row per yCategory and one number (or null) per xCategory.`,
+    guidance: `payload is {xCategories:[...],yCategories:[...],values:[[...],...]}. values has one row per yCategory and one number (or null) per xCategory. Keep the grid modest — the whole spec must stay under 256 KB.`,
     payload: {
       xCategories: ['Mon', 'Tue'],
       yCategories: ['AM', 'PM'],
@@ -722,7 +722,10 @@ export function validateVisualizationSpec(input: unknown) {
     if (valueAxis) {
       const x = numericLineAxis(parsed.data.template, chartData);
       if (!x) {
-        addIssue('payload.categories', 'numeric x coordinates must be finite and unique. Use scatter for repeated coordinates.');
+        addIssue(
+          'payload.xValues',
+          'numeric x coordinates must be finite and unique numbers; ordering is normalized automatically. Use scatter for repeated coordinates.',
+        );
       } else {
         chartData.series.forEach((series, index) => {
           if (series.data.length !== x.length)
@@ -958,13 +961,16 @@ export function validateVisualizationSpec(input: unknown) {
        genuinely interactive submission and burn the retry budget.
        `svg_illustration` stays script-free — it is static art.
        What remains banned for BOTH templates: nested iframe /
-       object / embed / form tags, network-request APIs, CSS imports,
-       and references other than local fragments or inline data URLs.
+       object / embed / form / meta tags (meta refresh could
+       self-navigate the frame), foreignObject on the static svg
+       template (it smuggles an HTML subtree into "SVG art"),
+       network-request APIs, CSS imports, and references other
+       than local fragments or inline data URLs.
        The iframe CSP enforces the same closed-network contract. */
     const isInteractive = parsed.data.template === 'interactive_simulation';
     const tagBan = isInteractive
-      ? /<(?:iframe|object|embed|form)\b/i
-      : /<(?:script|iframe|object|embed|form)\b/i;
+      ? /<(?:iframe|object|embed|form|meta)\b/i
+      : /<(?:script|iframe|object|embed|form|meta|foreignObject)\b/i;
     if (tagBan.test(source)) {
       return {
         ok: false,
@@ -974,8 +980,8 @@ export function validateVisualizationSpec(input: unknown) {
           {
             path: 'payload.source',
             message: isInteractive
-              ? '扩展源不能包含 iframe、object、embed 或 form 标签。'
-              : '扩展源不能包含脚本、iframe、object、embed 或 form 标签。',
+              ? '扩展源不能包含 iframe、object、embed、form 或 meta 标签。'
+              : '扩展源不能包含脚本、iframe、object、embed、form、meta 或 foreignObject 标签。',
           },
         ],
       };

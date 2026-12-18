@@ -146,12 +146,24 @@ export async function uiContractContent(
   const page = args.page === undefined ? 1 : args.page;
   if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > pages)
     return { ok: false, error: `page must be an integer between 1 and ${pages}` };
+  /* PAGE_SIZE counts UTF-16 units; nudge each boundary off a surrogate pair so
+     a CJK character is never split into mojibake at a page seam. */
+  let start = (page - 1) * PAGE_SIZE;
+  let end = Math.min(page * PAGE_SIZE, content.length);
+  if (end < content.length && end > start) {
+    const before = content.charCodeAt(end - 1);
+    if (before >= 0xd800 && before <= 0xdbff) end += 1;
+  }
+  if (start > 0 && start < content.length) {
+    const at = content.charCodeAt(start);
+    if (at >= 0xdc00 && at <= 0xdfff) start += 1;
+  }
   return {
     ok: true,
     page,
     pages,
     output:
       `Contract ${kind}${args.template ? ':' + args.template : ''}${args.section ? ':' + args.section : ''}, page ${page}/${pages}:\n` +
-      content.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+      content.slice(start, end),
   };
 }

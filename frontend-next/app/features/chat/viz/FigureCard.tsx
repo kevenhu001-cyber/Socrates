@@ -1,6 +1,6 @@
 import { Menu, Text } from '@mantine/core';
 import { useMergedRef } from '@mantine/hooks';
-import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { Component, useRef, useState, type ReactNode, type Ref } from 'react';
 import { RichText } from '../RichText';
 import styles from '../chat.module.css';
 
@@ -48,6 +48,24 @@ function visibleFigureCenter(stage: HTMLDivElement) {
   return top < bottom && left < right
     ? { clientX: (left + right) / 2, clientY: (top + bottom) / 2 }
     : null;
+}
+
+/* A figure renderer crash must degrade to one card's fallback, never take the
+   transcript down with it — the surface-level SurfaceErrorBoundary only covers
+   render_intelligent_ui documents, not standalone visualization cards. */
+export class FigureErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 export function FigureCard({
