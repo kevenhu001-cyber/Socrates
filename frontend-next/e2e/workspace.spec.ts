@@ -876,6 +876,32 @@ test('streaming fades in new prose blocks without replaying earlier text', async
   expect(errors).toEqual([]);
 });
 
+test('a hidden-only saved conversation does not strand the composer', async ({ page }) => {
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Legacy summary',
+        messages: [
+          {
+            id: 'legacy-summary',
+            role: 'system',
+            rawText: '[Context summary — 4 earlier messages compressed]',
+            type: 'summary',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const composer = page.getByRole('textbox', { name: 'Follow up' });
+  await expect(composer).toBeVisible();
+  await composer.fill('继续');
+  await expect(composer).toHaveValue('继续');
+  expect(errors).toEqual([]);
+});
+
 test('chat motion follows control visibility and keeps the mobile editor stable', async ({
   page,
 }, testInfo) => {
