@@ -78,7 +78,8 @@ function Slider({
   /* Native range inputs quantize max away whenever it is not an exact step
      multiple. A fine exact divisor keeps pointer input continuous; the change
      handler then snaps to the logical increment or the final endpoint. */
-  const inputStep = snapToMax && range > 0 ? range / 1000 : step;
+  const endpointDivisions = range > 0 ? Math.max(1000, Math.ceil(range / (step / 10))) : 1000;
+  const inputStep = snapToMax && range > 0 ? range / endpointDivisions : step;
   const keyboardStep = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!snapToMax) return;
     const keys: Record<string, number | 'min' | 'max'> = {
