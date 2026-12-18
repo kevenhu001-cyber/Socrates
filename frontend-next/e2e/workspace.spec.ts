@@ -4327,7 +4327,8 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
     try {
       localStorage.setItem(
         'mantine-color-scheme-value',
-        location.pathname.startsWith('/a/') ? 'dark' : 'light',
+        localStorage.getItem('e2e-color-scheme') ||
+          (location.pathname.startsWith('/a/') ? 'dark' : 'light'),
       );
     } catch {
       /* Frames may have no storage access. */
@@ -4336,7 +4337,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   const { errors } = await fixture(page);
   const parabola = {
     version: 1,
-    duration: 2,
+    duration: 12,
     parameters: [{ id: 'gain', label: 'Gain', min: 1, max: 3, step: 1, value: 1 }],
     views: [
       { kind: 'field', label: 'Scalar field', x: [-1, 1], y: [-1, 1], expression: 'gain*x+y' },
@@ -4470,7 +4471,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(measured).toHaveText('2');
   const demoTime = demoCard.getByRole('slider', { name: 'Time', exact: true });
   await demoTime.press('End');
-  await expect(measured).toHaveText('6');
+  await expect(measured).toHaveText('26');
   await demoCard.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(gain).toHaveAttribute('aria-valuenow', '1');
   await expect(measured).toHaveText('1');
@@ -4485,6 +4486,58 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await demoCard.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = await stableAttribute(demoTime, 'aria-valuenow');
   expect(Number(paused)).toBeGreaterThan(0);
+
+  /* Playback follows the ChatGPT PiP display mode: the same live card stays
+     available when the transcript scrolls away, returns inline when the reader
+     scrolls back, and unpinning pauses instead of leaving a hidden clock running. */
+  await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
+  const transcriptViewport = page.locator('[data-chat-viewport]');
+  const scrollTranscript = async (top: number) => {
+    await transcriptViewport.evaluate((node, nextTop) => {
+      node.scrollTo({ top: nextTop, behavior: 'instant' });
+    }, top);
+  };
+  await scrollTranscript(Number.MAX_SAFE_INTEGER);
+  const pinnedSession = page.locator('[data-live-session-pinned="true"]');
+  await expect(pinnedSession).toBeVisible();
+  await expect(pinnedSession.getByRole('img', { name: 'Scalar field', exact: true })).toBeVisible();
+  await expect(pinnedSession.getByRole('img', { name: 'Spatial field', exact: true })).toBeHidden();
+  await expect(pinnedSession.getByRole('img', { name: 'Gain curve', exact: true })).toBeHidden();
+  await expect(pinnedSession.getByRole('slider', { name: 'Gain', exact: true })).toBeHidden();
+  await expect(pinnedSession.getByText('Measured value', { exact: true })).toBeVisible();
+  const pinBounds = await pinnedSession.boundingBox();
+  expect(pinBounds!.y).toBeGreaterThanOrEqual(40);
+  expect(pinBounds!.y).toBeLessThan(120);
+  const unpin = page.getByRole('button', {
+    name: 'Unpin and pause Adjustable parabola',
+    exact: true,
+  });
+  await expect(unpin).toBeVisible();
+  const pinnedTime = await demoTime.getAttribute('aria-valuenow');
+  await page.waitForTimeout(250);
+  expect(await demoTime.getAttribute('aria-valuenow')).not.toBe(pinnedTime);
+  await pinnedSession.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(pinnedSession).toBeVisible();
+  const manuallyPausedTime = await demoTime.getAttribute('aria-valuenow');
+  await page.waitForTimeout(250);
+  expect(await demoTime.getAttribute('aria-valuenow')).toBe(manuallyPausedTime);
+  await pinnedSession.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(pinnedSession).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('simulation-pip-light.png'),
+    animations: 'disabled',
+  });
+  await scrollTranscript(0);
+  await expect(pinnedSession).toHaveCount(0);
+  await expect(demoCard).toBeVisible();
+  await scrollTranscript(Number.MAX_SAFE_INTEGER);
+  await expect(pinnedSession).toBeVisible();
+  await unpin.click();
+  await expect(pinnedSession).toHaveCount(0);
+  const inlinePlay = demoCard.getByRole('button', { name: 'Play', exact: true });
+  await expect(inlinePlay).toBeFocused();
+  await expect(inlinePlay).toHaveAttribute('aria-pressed', 'false');
+  await scrollTranscript(0);
   await demoCard.screenshot({
     path: testInfo.outputPath('simulation-desktop-light.png'),
     animations: 'disabled',
@@ -4520,6 +4573,27 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
      the same interactive cards, including the latest accepted edit. */
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => localStorage.setItem('e2e-color-scheme', 'dark'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+
+  /* PiP keeps the phone composer visible instead of becoming a second
+     fullscreen surface: compact width, live playback and an explicit pause path. */
+  await demoCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await scrollTranscript(Number.MAX_SAFE_INTEGER);
+  await expect(pinnedSession).toBeVisible();
+  await expect(pinnedSession.getByText('Measured value', { exact: true })).toBeVisible();
+  const mobilePinBounds = await pinnedSession.boundingBox();
+  expect(mobilePinBounds!.width).toBeLessThanOrEqual(370);
+  expect(mobilePinBounds!.height).toBeLessThan(500);
+  await page.screenshot({
+    path: testInfo.outputPath('simulation-pip-phone-dark.png'),
+    animations: 'disabled',
+  });
+  await unpin.click();
+  await expect(pinnedSession).toHaveCount(0);
+  await scrollTranscript(0);
+
   await page.route('**/api/v2/shares/sim-fixture', (route) =>
     route.fulfill({
       json: {

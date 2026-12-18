@@ -18,6 +18,7 @@ import type {
 } from './protocol';
 import { changeDigits, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
+import { LiveSessionPin } from '../LiveSessionPin';
 
 /* A physics/demonstration surface node becomes one self-contained simulation
    card: the shared compiler runs in a dedicated worker, parameter changes and
@@ -76,6 +77,8 @@ function SimulationCard({
   const [values, setValues] = useState<Record<string, number>>({});
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [playbackRun, setPlaybackRun] = useState(0);
+  const [pipPinned, setPipPinned] = useState(false);
   const [error, setError] = useState('');
   const [appliedValues, setAppliedValues] = useState<Record<string, number> | null>(null);
   const defaults = useRef<Record<string, number>>({});
@@ -96,9 +99,11 @@ function SimulationCard({
       const currentText = digits == null ? String(current) : formatValue(current, digits);
       parts.push(`${parameter.label || parameter.id}: ${currentText}${unit}`);
     }
+    if (frame?.duration) parts.push(`playback: ${playing ? 'playing' : 'paused'}`);
+    if (pipPinned) parts.push('display: pinned');
     if (time > 0) parts.push(`time: ${formatValue(time)}`);
     return parts.slice(0, 7).join('; ');
-  }, [ready, values, time]);
+  }, [ready, values, time, frame?.duration, playing, pipPinned]);
   useEffect(() => {
     publishWidgetContext(widgetId, ready?.title || title, details);
     return () => unpublishWidgetContext(widgetId);
@@ -232,6 +237,12 @@ function SimulationCard({
   /* Presets evaluate against the runtime that produced the latest frame; while
      a parameter edit is still in flight the values on screen are newer. */
   const controlsStale = appliedValues !== values;
+  const sessionTitle = title || ready?.title || t({ en: 'Simulation', zh: '模拟' });
+  /* PiP models a live playback session, not the transient playing boolean:
+     pausing keeps the session available, while reset, completion and runtime
+     failure end it. */
+  const liveSessionActive =
+    duration > 0 && !expanded && time < duration && (playing || time > 0) && !error;
   const simulationChanged =
     playing ||
     time !== 0 ||
@@ -405,108 +416,127 @@ function SimulationCard({
     );
   }
 
-  const viewNodes = (views: SampledView[]) =>
-    views.map((view, index) =>
-      view.kind === 'controls' ? (
-        parameterBlock()
-      ) : (
-        <SimulationView key={index} view={view} expanded={expanded} />
-      ),
-    );
+  const viewNodes = (views: SampledView[], pinned = false) => {
+    let primaryVisualSeen = false;
+    return views.map((view, index) => {
+      const visual = view.kind === 'field' || view.kind === 'plot' || view.kind === 'scene';
+      const secondaryVisual = pinned && visual && primaryVisualSeen;
+      const compactedAway = pinned && (view.kind === 'controls' || secondaryVisual);
+      if (visual && !primaryVisualSeen) primaryVisualSeen = true;
+      return (
+        <div key={index} className={styles.simulationViewSlot} hidden={compactedAway}>
+          {view.kind === 'controls' ? (
+            parameterBlock()
+          ) : (
+            <SimulationView view={view} expanded={expanded} compact={pinned} />
+          )}
+        </div>
+      );
+    });
+  };
 
   return (
-    <FigureCard
-      title={title || ready?.title || t({ en: 'Simulation', zh: '模拟' })}
-      caption={ready?.caption}
+    <LiveSessionPin
+      active={liveSessionActive}
+      pinWhen={playing}
+      label={sessionTitle}
+      onDismiss={() => setPlaying(false)}
+      onPinnedChange={setPipPinned}
+      session={playbackRun}
     >
-      <Stack gap={12}>
-        {error ? (
-          <Stack gap={2}>
-            <Text size="sm" fw={500}>
-              {t({ en: 'This simulation could not be rendered.', zh: '无法渲染此模拟。' })}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {error}
-            </Text>
+      {(pinned) => (
+        <FigureCard title={sessionTitle} caption={ready?.caption}>
+          <Stack gap={12}>
+            {error ? (
+              <Stack gap={2}>
+                <Text size="sm" fw={500}>
+                  {t({ en: 'This simulation could not be rendered.', zh: '无法渲染此模拟。' })}
+                </Text>
+                <Text size="xs" c="dimmed">
+                  {error}
+                </Text>
+              </Stack>
+            ) : null}
+            {!ready && !error ? (
+              <FigureStatus>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</FigureStatus>
+            ) : null}
+            {ready ? (
+              <>
+                <Stack gap={8}>
+                  <Group gap={6} wrap="wrap">
+                    {duration > 0 && (
+                      <Action
+                        type="button"
+                        color="primary"
+                        size="sm"
+                        aria-pressed={playing}
+                        disabled={!frame || connection.current === null || Boolean(error)}
+                        onClick={() => {
+                          if (!playing) setPlaybackRun((run) => run + 1);
+                          if (time >= duration) setTime(0);
+                          setPlaying(!playing);
+                        }}
+                      >
+                        {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
+                      </Action>
+                    )}
+                    <Action
+                      type="button"
+                      color="secondary"
+                      variant="ghost"
+                      size="sm"
+                      disabled={!simulationChanged}
+                      onClick={() => {
+                        setValues({ ...defaults.current });
+                        setTime(0);
+                        setPlaying(false);
+                      }}
+                    >
+                      {t({ en: 'Reset', zh: '重置' })}
+                    </Action>
+                  </Group>
+                  {duration > 0 && (
+                    <SurfaceSlider
+                      label={t({ en: 'Time', zh: '时间' })}
+                      readout={`${time.toFixed(2)} s`}
+                      min={0}
+                      max={duration}
+                      step={Math.min(0.1, duration)}
+                      value={Math.min(time, duration)}
+                      marks={[]}
+                      onChange={(next) => {
+                        setPlaying(false);
+                        setTime(next);
+                      }}
+                    />
+                  )}
+                </Stack>
+                {!frame ? (
+                  <>
+                    {(controlsIndex < 0 || Boolean(error)) && parameterBlock()}
+                    {!error && (
+                      <FigureStatus>
+                        {t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}
+                      </FigureStatus>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {!hasControlsView ? parameterBlock() : null}
+                    {viewNodes(frame.views, pinned)}
+                    {warnings.length > 0 && (
+                      <Text size="xs" c="dimmed" role="note">
+                        {warnings.map((warning) => warning.message).join(' ')}
+                      </Text>
+                    )}
+                  </>
+                )}
+              </>
+            ) : null}
           </Stack>
-        ) : null}
-        {!ready && !error ? (
-          <FigureStatus>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</FigureStatus>
-        ) : null}
-        {ready ? (
-          <>
-            <Stack gap={8}>
-              <Group gap={6} wrap="wrap">
-                {duration > 0 && (
-                  <Action
-                    type="button"
-                    color="primary"
-                    size="sm"
-                    aria-pressed={playing}
-                    disabled={!frame || connection.current === null || Boolean(error)}
-                    onClick={() => {
-                      if (time >= duration) setTime(0);
-                      setPlaying((value) => !value);
-                    }}
-                  >
-                    {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
-                  </Action>
-                )}
-                <Action
-                  type="button"
-                  color="secondary"
-                  variant="ghost"
-                  size="sm"
-                  disabled={!simulationChanged}
-                  onClick={() => {
-                    setValues({ ...defaults.current });
-                    setTime(0);
-                    setPlaying(false);
-                  }}
-                >
-                  {t({ en: 'Reset', zh: '重置' })}
-                </Action>
-              </Group>
-              {duration > 0 && (
-                <SurfaceSlider
-                  label={t({ en: 'Time', zh: '时间' })}
-                  readout={`${time.toFixed(2)} s`}
-                  min={0}
-                  max={duration}
-                  step={Math.min(0.1, duration)}
-                  value={Math.min(time, duration)}
-                  marks={[]}
-                  onChange={(next) => {
-                    setPlaying(false);
-                    setTime(next);
-                  }}
-                />
-              )}
-            </Stack>
-            {!frame ? (
-              <>
-                {(controlsIndex < 0 || Boolean(error)) && parameterBlock()}
-                {!error && (
-                  <FigureStatus>
-                    {t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}
-                  </FigureStatus>
-                )}
-              </>
-            ) : (
-              <>
-                {!hasControlsView ? parameterBlock() : null}
-                {viewNodes(frame.views)}
-                {warnings.length > 0 && (
-                  <Text size="xs" c="dimmed" role="note">
-                    {warnings.map((warning) => warning.message).join(' ')}
-                  </Text>
-                )}
-              </>
-            )}
-          </>
-        ) : null}
-      </Stack>
-    </FigureCard>
+        </FigureCard>
+      )}
+    </LiveSessionPin>
   );
 }
 
