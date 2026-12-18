@@ -286,6 +286,43 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
     }
 
+    @Test fun workspaceConversationHidesVoiceEntryWithoutRecordingControls() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(true, false, ChatSession(id = "workspace", title = "工作区"), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
+        compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
+    }
+
+    @Test fun unpersistedConversationHidesShareLinkButKeepsTextExport() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, ChatSession(id = "private", title = "隐秘"), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("分享会话链接").assertDoesNotExist()
+        compose.onNodeWithText("分享聊天文本").assertIsDisplayed()
+    }
+
+    @Test fun persistedConversationShowsShareLink() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, ChatSession(id = "saved", title = "已保存", persisted = true), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("分享会话链接").assertIsDisplayed()
+    }
+
     @Test fun providerDetailsAndActivationAreSeparateActions() {
         var opened = 0
         var activated = 0
