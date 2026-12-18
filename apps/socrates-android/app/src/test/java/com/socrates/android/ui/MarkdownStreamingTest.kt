@@ -104,5 +104,20 @@ class MarkdownStreamingTest {
         assertEquals(s("Compare §§x^2§§ and §§x^3§§"), result)
     }
 
+    @Test fun odataLinkDollarParametersStayLiteral() {
+        val source = s("[x](https://example.test/Items?§filter=x&§select=y)")
+        assertEquals(source, MarkdownSource.normalize(source))
+    }
+
+    @Test fun bareOdataUrlDollarParametersStayLiteral() {
+        val source = s("see https://example.test/Items?§filter=x&§select=y")
+        assertEquals(source, MarkdownSource.normalize(source))
+    }
+
+    @Test fun linkLabelMathStillNormalizesOutsideDestination() {
+        val source = s("[§x§](https://example.test/Items?§filter=x&§select=y)")
+        assertEquals(s("[§§x§§](https://example.test/Items?§filter=x&§select=y)"), MarkdownSource.normalize(source))
+    }
+
     @Test fun normalMarkdownIsUnchanged() { assertEquals("# Title\n\n**bold** _italic_", preview("# Title\n\n**bold** _italic_").markdown) }
 }

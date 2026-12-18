@@ -81,8 +81,95 @@ internal object MarkdownSource {
     }
 
 
+    private val bareUrlStart = Regex("https?://", RegexOption.IGNORE_CASE)
+
+    /** Inline link destinations/titles are link syntax, not prose. Query parameters such as
+     * `$filter` and `$select` must stay literal even when their text resembles a formula. */
+    private fun markdownLinkContentMask(source: String): BooleanArray {
+        val mask = BooleanArray(source.length)
+        bareUrlStart.findAll(source).forEach { match ->
+            var end = match.range.last + 1
+            while (end < source.length && !source[end].isWhitespace() && source[end] != '<' && source[end] != '"' && source[end] != '`') end++
+            for (index in match.range.first until end) mask[index] = true
+        }
+        var cursor = 0
+        while (cursor < source.length) {
+            if (source[cursor] == '[') {
+                inlineLinkContentRange(source, cursor)?.let { range ->
+                    range.forEach { mask[it] = true }
+                    cursor = range.last
+                }
+            }
+            cursor++
+        }
+        return mask
+    }
+
+    private fun inlineLinkContentRange(source: String, start: Int): IntRange? {
+        var cursor = start + 1
+        var brackets = 1
+        while (cursor < source.length) {
+            if (source[cursor] == '\\' && cursor + 1 < source.length) {
+                cursor += 2
+                continue
+            }
+            when (source[cursor]) {
+                '[' -> brackets++
+                ']' -> {
+                    brackets--
+                    if (brackets == 0) break
+                }
+            }
+            cursor++
+        }
+        if (brackets != 0 || cursor + 1 >= source.length || source[cursor + 1] != '(') return null
+        val contentStart = cursor + 2
+        cursor = contentStart
+        var parentheses = 0
+        var angle = false
+        var quote = 0.toChar()
+        while (cursor < source.length) {
+            val char = source[cursor]
+            if (quote != 0.toChar()) {
+                if (char == '\\' && cursor + 1 < source.length) cursor++
+                else if (char == quote) quote = 0.toChar()
+                cursor++
+                continue
+            }
+            if (angle) {
+                if (char == '>') angle = false
+                cursor++
+                continue
+            }
+            when (char) {
+                '\\' -> cursor += 2
+                '<' -> {
+                    angle = true
+                    cursor++
+                }
+                '"', '\'' -> {
+                    val titleStart = cursor == contentStart || source[cursor - 1].isWhitespace()
+                    if (titleStart) quote = char
+                    cursor++
+                }
+                '(' -> {
+                    parentheses++
+                    cursor++
+                }
+                ')' -> {
+                    if (parentheses == 0) return contentStart until cursor
+                    parentheses--
+                    cursor++
+                }
+                else -> cursor++
+            }
+        }
+        return null
+    }
+
     private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false): Preview {
         val out = StringBuilder(source.length)
+        val linkContent = markdownLinkContentMask(source)
         fun math(body: String, display: Boolean) {
             val repaired = repairMathBody(body)
             appendMath(out, if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement), display && !forceInlineMath)
@@ -110,6 +197,10 @@ internal object MarkdownSource {
         }
         var i = 0
         while (i < source.length) {
+            if (linkContent[i]) {
+                out.append(source[i++])
+                continue
+            }
             // Block code was isolated by CommonMark, before this inline/math-only scanner.
             if (source[i] == '`') {
                 val end = nextTicks[i]
