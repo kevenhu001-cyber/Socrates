@@ -4635,6 +4635,9 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   });
   await brokenCard.getByRole('button', { name: 'Fix with AI', exact: true }).click();
   await expect(recoveryDraft).toHaveValue(/Repair the interactive simulation "Simulation"/);
+  const repairPrompt = await recoveryDraft.inputValue();
+  expect(repairPrompt).toContain('Failed simulation source JSON:');
+  expect(repairPrompt).toContain('"kind":"demonstration"');
   await recoveryDraft.fill('');
   await brokenCard.getByRole('button', { name: 'Retry simulation', exact: true }).click();
   await expect(brokenCard.getByText('This simulation could not be rendered.')).toBeVisible();

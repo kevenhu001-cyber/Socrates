@@ -275,8 +275,8 @@ function SimulationCard({
     const reason = error.replace(/\s+/g, ' ').trim().slice(0, 180);
     dispatchPrompt(
       t({
-        en: `Repair the interactive simulation${subject ? ` "${subject}"` : ''} in this conversation. The simulation worker failed${reason ? `: ${reason}` : ''}. Regenerate a complete declarative render_intelligent_ui document that preserves the intended scientific model, parameters, playback and views, and keep the essential explanation in prose.`,
-        zh: `修复当前对话中的交互模拟${subject ? `「${subject}」` : ''}。模拟工作线程执行失败${reason ? `：${reason}` : ''}。请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有科学模型、参数、播放和视图，并在正文中保留关键解释。`,
+        en: `Repair the interactive simulation${subject ? ` "${subject}"` : ''} in this conversation. The simulation worker failed${reason ? `: ${reason}` : ''}. Use the failed simulation source below as the baseline, regenerate a complete declarative render_intelligent_ui document that preserves the intended scientific model, parameters, playback and views, and keep the essential explanation in prose.\n\nFailed simulation source JSON:\n${sourceText}`,
+        zh: `修复当前对话中的交互模拟${subject ? `「${subject}」` : ''}。模拟工作线程执行失败${reason ? `：${reason}` : ''}。以下失败的模拟源数据是修复基线；请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有科学模型、参数、播放和视图，并在正文中保留关键解释。\n\n失败的模拟源 JSON：\n${sourceText}`,
       }),
     );
   };
