@@ -183,6 +183,32 @@ class IntelligentUiTest {
     }
 
     @Test
+    fun untouchedSliderFollowsDependentExplicitValueUntilUserOverridesIt() {
+        val dependentValue = JSONObject().put("op", "if").put("args", JSONArray()
+            .put(JSONObject().put("op", "eq").put("args", JSONArray().put(JSONObject().put("state", "mode")).put("advanced")))
+            .put(8)
+            .put(2))
+        val nodes = listOf(
+            JSONObject().put("id", "mode").put("type", "choice").put("bind", "mode").put("value", "standard"),
+            JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20).put("value", dependentValue),
+        )
+        val defaults = intelligentUiDefaults(JSONObject(), nodes)
+        val state = IntelligentUiRuntimeState(nodes, defaults.implicitKeys, defaults).apply {
+            putAll(defaults)
+            syncImplicitDefaults()
+        }
+
+        assertEquals(2.0, (state["gain"] as Number).toDouble(), 0.0001)
+        setIntelligentUiBoundValue(state, "mode", "advanced")
+        assertEquals(8.0, (state["gain"] as Number).toDouble(), 0.0001)
+        assertTrue(!intelligentUiWidgetDetails(nodes, state, defaults).contains("gain"))
+
+        setIntelligentUiBoundValue(state, "gain", 10.0)
+        setIntelligentUiBoundValue(state, "mode", "standard")
+        assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
+    @Test
     fun truthyAndWrappedConditionalBranchesDoNotFreezeLiveSliderDefaults() {
         fun conditionalMinimum(wrapped: Boolean): JSONObject {
             val args = JSONArray()

@@ -181,11 +181,23 @@ internal class IntelligentUiRuntimeState(
     private fun implicitNode(key: String): JSONObject? =
         if (key in implicitKeys) nodeFor(key) else null
 
-    fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
+    fun liveDefault(key: String): Any? = nodeFor(key)?.let { node ->
+        if (node.has("value")) intelligentUiLiveExplicitDefault(node, this)
+        else implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
+    }
+
+    fun effectiveLiveDefault(key: String): Any? {
+        val node = nodeFor(key) ?: return null
+        if (selfReferentialNode(key) != null) {
+            if (hasCapturedSelfReferenceDefault(key)) return capturedSelfReferenceDefault(key)
+            if (key !in touchedKeys) return this[key]
+        }
+        return liveDefault(key)
+    }
 
     private fun selfReferentialNode(key: String): JSONObject? {
         val node = nodeFor(key) ?: return null
-        val expression = intelligentUiImplicitDefaultExpression(node) ?: return null
+        val expression = if (node.has("value")) node.opt("value") else intelligentUiImplicitDefaultExpression(node) ?: return null
         return node.takeIf { intelligentUiValueReferencesState(expression, key, this) }
     }
 
@@ -202,10 +214,9 @@ internal class IntelligentUiRuntimeState(
         selfReferentialNode(key) != null && selfReferenceDefaults.containsKey(key)
 
     fun markInteraction(key: String) {
-        val implicit = liveImplicitDefault(key)
-        val hasCapturedSelfReference = hasCapturedSelfReferenceDefault(key)
-        val hasDefault = hasCapturedSelfReference || implicit != null || defaults.containsKey(key)
-        val default = if (hasCapturedSelfReference) capturedSelfReferenceDefault(key) else implicit ?: defaults[key]
+        val live = effectiveLiveDefault(key)
+        val hasDefault = live != null || defaults.containsKey(key)
+        val default = live ?: defaults[key]
         if (hasDefault && intelligentUiSameControlValue(nodeFor(key), this[key], default)) touchedKeys.remove(key)
         else touchedKeys += key
     }
@@ -213,9 +224,14 @@ internal class IntelligentUiRuntimeState(
     fun syncImplicitDefaults() {
         repeat(4) {
             var changed = false
-            implicitKeys.forEach { key ->
+            val dynamicKeys = nodes.mapNotNull { node ->
+                node.optString("bind").takeIf { bind ->
+                    intelligentUiSafeStateKey(bind) && (bind in implicitKeys || node.has("value"))
+                }
+            }.toSet()
+            dynamicKeys.forEach { key ->
                 if (key in touchedKeys) return@forEach
-                val next = liveImplicitDefault(key) ?: return@forEach
+                val next = liveDefault(key) ?: return@forEach
                 if (!intelligentUiSameValue(this[key], next)) {
                     this[key] = next
                     changed = true
@@ -266,6 +282,16 @@ private fun intelligentUiValueReferencesState(value: Any?, key: String, state: M
     else -> false
 }
 
+private fun intelligentUiLiveExplicitDefault(node: JSONObject, state: Map<String, Any?>): Any? {
+    val bind = node.optString("bind")
+    if (intelligentUiValueReferencesState(node.opt("value"), bind, state)) return null
+    return when (node.optString("type").lowercase()) {
+        "slider", "steps" -> resolveNumber(node.opt("value"), state)
+        "toggle" -> resolveValue(node.opt("value"), state) as? Boolean
+        else -> resolveValue(node.opt("value"), state)
+    }
+}
+
 private fun intelligentUiImplicitDefaultExpression(node: JSONObject): Any? = when (node.optString("type").lowercase()) {
     "slider" -> node.opt("min")
     "steps" -> node.opt("current")
@@ -285,6 +311,9 @@ private fun intelligentUiLiveImplicitDefault(node: JSONObject, state: Map<String
 
 private fun intelligentUiEffectiveDefault(node: JSONObject, state: Map<String, Any?>, defaults: Map<String, Any?>): Any? {
     val bind = node.optString("bind")
+    if (state is IntelligentUiRuntimeState) {
+        state.effectiveLiveDefault(bind)?.let { return it }
+    }
     if (defaults is IntelligentUiDefaults && bind in defaults.implicitKeys) {
         if (node.optString("type").lowercase() == "toggle") return defaults[bind]
         val defaultExpression = intelligentUiImplicitDefaultExpression(node)
