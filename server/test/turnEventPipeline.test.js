@@ -776,14 +776,14 @@ for (const scenario of ['same ID', 'distinct IDs', 'refusal']) {
     const commits = events.filter((event) => event.type === 'ui.commit');
     const { reduceTurnEvent } = await import('../../packages/core/src/turnRuntime.js');
     const runtime = events.reduce(reduceTurnEvent, null);
-    assert.equal(runtime.lifecycle, 'done');
+    assert.equal(runtime.lifecycle, scenario === 'refusal' ? 'failed' : 'done');
     assert.ok(requests[0].tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
-    assert.equal(frames.some((text) => text.startsWith('event: error')), false);
+    assert.equal(frames.some((text) => text.startsWith('event: error')), scenario === 'refusal');
     if (scenario === 'refusal') {
-      assert.equal(requests.length, 1);
+      assert.equal(requests.length, 2);
       assert.equal(commits.length, 0);
       assert.equal(runtime.uiSurfaces.filter((surface) => surface.phase === 'committed').length, 0);
-      assert.ok(frames.some((text) => text.includes('I cannot make a chart.')));
+      assert.equal(frames.some((text) => text.includes('I cannot make a chart.')), false);
       return;
     }
     assert.equal(requests.length, 3);
