@@ -10,6 +10,7 @@ import type { SampledView, SceneShape } from './protocol';
 import { FigureStatus } from '../../viz/FigureCard';
 import { installVisualizationMath } from '../../viz/typesetMath';
 import { expandSceneShape } from './sceneGeometry';
+import { formatMetricValue } from './valueFormat';
 
 const SimulationField = lazy(() => import('./SimulationField'));
 
@@ -234,10 +235,7 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
       )}
       <div className={styles.surfaceMetricRow}>
         {view.items.map((item, index) => {
-          const formatted =
-            item.value == null || !Number.isFinite(item.value)
-              ? '—'
-              : String(Number(item.value.toFixed(Math.max(0, Math.min(6, item.digits ?? 2)))));
+          const formatted = formatMetricValue(item.value, item.digits);
           return (
             <div key={index} className={styles.surfaceMetric}>
               {item.label && <Text className={styles.surfaceMetricLabel}>{item.label}</Text>}

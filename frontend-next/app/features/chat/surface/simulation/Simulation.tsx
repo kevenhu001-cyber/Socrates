@@ -1,5 +1,6 @@
 import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
@@ -16,6 +17,7 @@ import type {
   SimulationReply,
   SimulationRequest,
 } from './protocol';
+import { simulationContextDetails } from './contextDetails';
 import { changeDigits, formatValue } from './valueFormat';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 import { LiveSessionPin } from '../LiveSessionPin';
@@ -82,38 +84,33 @@ function SimulationCard({
   const [pipPinned, setPipPinned] = useState(false);
   const [error, setError] = useState('');
   const [appliedValues, setAppliedValues] = useState<Record<string, number> | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const defaults = useRef<Record<string, number>>({});
   const connection = useRef<Client | null>(null);
+  const workerRun = useRef(0);
   const latest = useRef<Input>({ values: {}, time: 0 });
   const tRef = useRef(t);
   tRef.current = t;
   const widgetId = useId();
   const details = useMemo(() => {
     if (!ready) return '';
-    const parts: string[] = [];
-    if (frame?.duration)
-      parts.push(
-        `playback: ${playing ? 'playing' : 'paused'} at ${formatValue(time)}/${formatValue(frame.duration)} s`,
-      );
-    if (pipPinned)
-      parts.push('display: floating PiP (parameter controls and secondary views hidden)');
-    for (const parameter of ready.parameters) {
-      const initial = defaults.current[parameter.id];
-      const current = values[parameter.id];
-      if (typeof current !== 'number' || Object.is(current, initial)) continue;
-      const unit = parameter.unit ? ` ${parameter.unit}` : '';
-      const digits = changeDigits(initial, current);
-      const currentText = digits == null ? String(current) : formatValue(current, digits);
-      parts.push(`${parameter.label || parameter.id}: ${currentText}${unit}`);
-    }
-    return parts.slice(0, 7).join('; ');
-  }, [ready, values, time, frame?.duration, playing, pipPinned]);
+    return simulationContextDetails({
+      frame,
+      values,
+      defaults: defaults.current,
+      parameters: ready.parameters,
+      time,
+      playing,
+      pipPinned,
+    });
+  }, [ready, values, time, frame, playing, pipPinned]);
   useEffect(() => {
     publishWidgetContext(widgetId, ready?.title || title, details);
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, ready?.title, title, details]);
 
   useEffect(() => {
+    const run = retryNonce;
     let worker: Worker;
     try {
       worker = new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' });
@@ -132,7 +129,7 @@ function SimulationCard({
     const fallback = () =>
       tRef.current({ en: 'No simulation data was returned.', zh: '未返回模拟数据。' });
     worker.onmessage = (event: MessageEvent<SimulationReply>) => {
-      if (disposed) return;
+      if (disposed || run !== workerRun.current) return;
       const reply = event.data;
       if (reply.type === 'ready') {
         const initial = Object.fromEntries(reply.parameters.map((p) => [p.id, p.value]));
@@ -143,7 +140,11 @@ function SimulationCard({
           caption: reply.caption,
           controlsIndex: reply.controlsIndex,
         });
-        setValues({ ...initial });
+        /* A retry is a renderer restart, not a reset: values the user already
+           chose survive the new worker while a first mount still uses defaults. */
+        setValues((current) =>
+          Object.keys(current).length ? { ...initial, ...current } : { ...initial },
+        );
         setError('');
         return;
       }
@@ -171,7 +172,7 @@ function SimulationCard({
       pump(client, current);
     };
     worker.onerror = (event) => {
-      if (disposed) return;
+      if (disposed || run !== workerRun.current) return;
       setError(
         event.message ||
           tRef.current({
@@ -199,7 +200,7 @@ function SimulationCard({
       connection.current = null;
       worker.terminate();
     };
-  }, [source]);
+  }, [source, retryNonce]);
 
   useEffect(() => {
     latest.current = { values, time };
@@ -255,6 +256,30 @@ function SimulationCard({
     sessionStarted ||
     time !== 0 ||
     parameters.some((parameter) => !Object.is(values[parameter.id], defaults.current[parameter.id]));
+
+  const retrySimulation = () => {
+    workerRun.current += 1;
+    setRetryNonce(workerRun.current);
+    defaults.current = {};
+    connection.current = null;
+    setReady(null);
+    setFrame(null);
+    setPlaying(false);
+    setSessionStarted(false);
+    setAppliedValues(null);
+    setError('');
+  };
+
+  const repairSimulation = () => {
+    const subject = sessionTitle.replace(/\s+/g, ' ').trim().slice(0, 100);
+    const reason = error.replace(/\s+/g, ' ').trim().slice(0, 180);
+    dispatchPrompt(
+      t({
+        en: `Repair the interactive simulation${subject ? ` "${subject}"` : ''} in this conversation. The simulation worker failed${reason ? `: ${reason}` : ''}. Use the failed simulation source below as the baseline, regenerate a complete declarative render_intelligent_ui document that preserves the intended scientific model, parameters, playback and views, and keep the essential explanation in prose.\n\nFailed simulation source JSON:\n${sourceText}`,
+        zh: `修复当前对话中的交互模拟${subject ? `「${subject}」` : ''}。模拟工作线程执行失败${reason ? `：${reason}` : ''}。以下失败的模拟源数据是修复基线；请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有科学模型、参数、播放和视图，并在正文中保留关键解释。\n\n失败的模拟源 JSON：\n${sourceText}`,
+      }),
+    );
+  };
 
   // A static comparison has only one variable. Preserve authored view order,
   // warnings, solver recovery, playback and preset controls for richer programs.
@@ -457,14 +482,39 @@ function SimulationCard({
         <FigureCard title={sessionTitle} caption={ready?.caption}>
           <Stack gap={12}>
             {error ? (
-              <Stack gap={2}>
-                <Text size="sm" fw={500}>
-                  {t({ en: 'This simulation could not be rendered.', zh: '无法渲染此模拟。' })}
-                </Text>
-                <Text size="xs" c="dimmed">
-                  {error}
-                </Text>
-              </Stack>
+              <Alert
+                color="danger"
+                variant="soft"
+                title={t({
+                  en: 'This simulation could not be rendered.',
+                  zh: '无法渲染此模拟。',
+                })}
+                description={error}
+                actions={
+                  <>
+                    <Action
+                      type="button"
+                      color="secondary"
+                      variant="soft"
+                      size="sm"
+                      onClick={retrySimulation}
+                    >
+                      {t({ en: 'Retry simulation', zh: '重试模拟' })}
+                    </Action>
+                    {!readOnly && (
+                      <Action
+                        type="button"
+                        color="secondary"
+                        variant="ghost"
+                        size="sm"
+                        onClick={repairSimulation}
+                      >
+                        {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+                      </Action>
+                    )}
+                  </>
+                }
+              />
             ) : null}
             {!ready && !error ? (
               <FigureStatus>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</FigureStatus>

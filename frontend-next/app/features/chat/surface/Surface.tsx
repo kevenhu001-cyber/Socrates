@@ -128,11 +128,76 @@ function controlValueText(
   return suffix && text ? `${text} ${suffix}` : text;
 }
 
+function tabViewStateKey(id: string) {
+  return `tab:${id}`;
+}
+
+type StateResolution = { state: IntelligentUiState; tools: ReadonlyArray<unknown> };
+
+function tabIds(node: IntelligentUiNode): string[] {
+  if (!Array.isArray(node.tabs)) return [];
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const rawTab of node.tabs.slice(0, 8)) {
+    if (!isRecord(rawTab)) continue;
+    const id = typeof rawTab.id === 'string' ? rawTab.id.trim() : '';
+    if (!isSafeIntelligentUiStateKey(id) || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+function selectedTabId(
+  node: IntelligentUiNode,
+  resolution: StateResolution,
+  viewState: IntelligentUiState,
+) {
+  const ids = tabIds(node);
+  if (!ids.length) return '';
+  const bind =
+    typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
+  const candidate = bind
+    ? asText(resolution.state[bind])
+    : asText(viewState[tabViewStateKey(node.id)]);
+  return ids.includes(candidate) ? candidate : ids[0];
+}
+
+/* Unbound tab navigation is a report of what the reader is looking at, not a
+   durable document value. Once a nested group leaves the active tab path (or
+   a `when` boundary hides it), its stored selection must leave the context too. */
+function visibleInCurrentView(
+  node: IntelligentUiNode,
+  nodesById: ReadonlyMap<string, IntelligentUiNode>,
+  resolution: StateResolution,
+  viewState: IntelligentUiState,
+) {
+  let current: IntelligentUiNode | undefined = node;
+  const seen = new Set<string>();
+  while (current) {
+    if (seen.has(current.id)) return false;
+    seen.add(current.id);
+    if ('when' in current && !resolveIntelligentUiValue(current.when, resolution)) return false;
+    const parentId = typeof current.parent === 'string' ? current.parent : '';
+    if (!parentId) return true;
+    const parent = nodesById.get(parentId);
+    if (!parent) return false;
+    if (parent.type === 'tabs') {
+      const tab = typeof current.tab === 'string' ? current.tab : '';
+      if (tab && tab !== selectedTabId(parent, resolution, viewState)) return false;
+    }
+    current = parent;
+  }
+  return true;
+}
+
 function widgetDetails(
   nodes: ReadonlyArray<IntelligentUiNode>,
+  nodesById: ReadonlyMap<string, IntelligentUiNode>,
   state: IntelligentUiState,
   defaults: IntelligentUiState,
   tools: ReadonlyArray<unknown>,
+  viewState: IntelligentUiState,
 ) {
   const resolution = { state, tools };
   const seen = new Set<string>();
@@ -140,16 +205,31 @@ function widgetDetails(
   let omitted = 0;
   for (const node of nodes) {
     const bind = typeof node.bind === 'string' ? node.bind : '';
-    if (!bind || seen.has(bind) || !(bind in state) || Object.is(state[bind], defaults[bind]))
+    let key: string;
+    let current: unknown;
+    if (bind && bind in state && !Object.is(state[bind], defaults[bind])) {
+      key = bind;
+      current = state[bind];
+    } else if (
+      !bind &&
+      node.type === 'tabs' &&
+      tabViewStateKey(node.id) in viewState &&
+      visibleInCurrentView(node, nodesById, resolution, viewState)
+    ) {
+      key = tabViewStateKey(node.id);
+      current = viewState[key];
+    } else {
       continue;
-    seen.add(bind);
+    }
+    if (seen.has(key)) continue;
+    seen.add(key);
     if (parts.length >= 6) {
       omitted += 1;
       continue;
     }
     const label =
-      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || bind;
-    const value = controlValueText(node, state[bind], resolution);
+      contextText(resolveIntelligentUiValue(node.label ?? node.title, resolution), 52) || key;
+    const value = controlValueText(node, current, resolution);
     if (value) parts.push(`${label}: ${value}`);
   }
   if (omitted) parts.push(`+${omitted} more changed controls`);
@@ -559,18 +639,19 @@ function TabsNode({
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
   const tabs = normalizedTabs(node, context);
-  const [localTab, setLocalTab] = useState(() => tabs[0]?.id || '');
   if (!tabs.length) return null;
   const bind =
     typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
-  const candidate = bind ? asText(context.state[bind]) : localTab;
+  const candidate = bind
+    ? asText(context.state[bind])
+    : asText(context.viewState[tabViewStateKey(node.id)]);
   const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
   const kids = context.children.get(node.id) || [];
   const panelId = `surface-tabpanel-${node.id}`;
   const activeTabId = `surface-tab-${node.id}-${active}`;
   const selectTab = (id: string) => {
     if (bind) setBoundValue(context, bind, id);
-    else setLocalTab(id);
+    else context.setViewState(tabViewStateKey(node.id), id);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const last = tabs.length - 1;
@@ -1353,17 +1434,16 @@ function Surface({
   const children = useMemo(() => childMap(nodes), [nodes]);
   const nodesById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const [state, setState] = useState<IntelligentUiState>(defaults);
+  const [viewState, setViewState] = useState<IntelligentUiState>({});
   const [seenDefaults, setSeenDefaults] = useState(defaults);
   if (seenDefaults !== defaults) {
     setSeenDefaults(defaults);
     setState((previous) => mergeDefaults(previous, defaults));
   }
-  const details = useMemo(() => widgetDetails(nodes, state, defaults, tools), [
-    nodes,
-    state,
-    defaults,
-    tools,
-  ]);
+  const details = useMemo(
+    () => widgetDetails(nodes, nodesById, state, defaults, tools, viewState),
+    [nodes, nodesById, state, defaults, tools, viewState],
+  );
   const documentTitle = useMemo(() => {
     if (title) return title;
     const titled = nodes.find((node) => !node.parent && node.title);
@@ -1412,7 +1492,20 @@ function Surface({
             <Node
               key={node.id}
               node={node}
-              context={{ state, setState, children, nodesById, tools, readOnly, expanded }}
+              context={{
+                state,
+                setState,
+                viewState,
+                setViewState: (key, value) =>
+                  setViewState((previous) =>
+                    Object.is(previous[key], value) ? previous : { ...previous, [key]: value },
+                  ),
+                children,
+                nodesById,
+                tools,
+                readOnly,
+                expanded,
+              }}
             />
           ))}
         </Stack>
