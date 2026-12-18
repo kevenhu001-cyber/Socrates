@@ -150,7 +150,7 @@ private fun IntelligentInlineRichText(
         context, density, textPx, NativeReadingColors.textPrimary,
         NativeReadingColors.borderSubtle, NativeReadingColors.codeSurface, SocratesDesign.Link,
     ) { createNativeMarkdownMarkwon(context, density, textPx) }
-    val normalized = MarkdownSource.normalize(text)
+    val normalized = MarkdownSource.normalizeInline(text)
     val renderKey = textPx to normalized
     var rendered by remember(markwon, renderKey) {
         // Plain inline labels are small enough to typeset during composition. Keeping them

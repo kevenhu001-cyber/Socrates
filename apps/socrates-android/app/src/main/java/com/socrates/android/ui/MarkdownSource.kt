@@ -44,7 +44,9 @@ internal object MarkdownSource {
 
     fun normalize(source: String): String = preview(source, streaming = false).markdown
 
-    fun preview(source: String, streaming: Boolean, mathPipeReplacement: String? = null): Preview {
+    fun normalizeInline(source: String): String = preview(source, streaming = false, forceInlineMath = true).markdown
+
+    fun preview(source: String, streaming: Boolean, mathPipeReplacement: String? = null, forceInlineMath: Boolean = false): Preview {
         val analysis = MarkdownCodeRegions.analyze(source)
         val boundaries = sortedSetOf(0, source.length)
         analysis.code.forEach { boundaries += it.start; boundaries += it.end }
@@ -71,18 +73,19 @@ internal object MarkdownSource {
             val container = if (analysis.lines.getOrNull(lineIndex)?.owner != null)
                 MarkdownContainerMath(text, start, analysis.lines, analysis.openings, analysis.explicitParagraphs) else null
             // Neither math nor code spans may borrow a closer across code/container ownership.
-            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container)
+            val result = previewProse(text, streaming && end == source.length, mathPipeReplacement, container, forceInlineMath)
             out.append(result.markdown)
             pending = result.pendingMath
         }
         return Preview(out.toString(), pending)
     }
 
-    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null): Preview {
+
+    private fun previewProse(source: String, streaming: Boolean, mathPipeReplacement: String?, container: MarkdownContainerMath? = null, forceInlineMath: Boolean = false): Preview {
         val out = StringBuilder(source.length)
         fun math(body: String, display: Boolean) {
             val repaired = repairMathBody(body)
-            appendMath(out, if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement), display)
+            appendMath(out, if (mathPipeReplacement == null) repaired else repaired.replace("|", mathPipeReplacement), display && !forceInlineMath)
         }
         // Exact-length backtick runs: a single tick inside a double-tick code span cannot close it.
         // Index once rather than rescanning the remaining transcript for every unmatched opener.
@@ -132,7 +135,7 @@ internal object MarkdownSource {
                 if (end >= 0) {
                     val body = source.substring(i + 2, end)
                     if (body.isNotBlank()) {
-                        if (display && container != null) out.append(container.display(i, end + 2, body, mathPipeReplacement))
+                        if (display && container != null && !forceInlineMath) out.append(container.display(i, end + 2, body, mathPipeReplacement))
                         else math(body, display)
                         i = end + 2
                         continue
@@ -153,9 +156,9 @@ internal object MarkdownSource {
             }
             if (source.startsWith("$$", i)) {
                 val end = closer(i + 2, "$$")
-                if (container != null) {
+                if (container != null && !forceInlineMath) {
                     val stop = if (end >= 0) end + 2 else source.length
-                    if (end >= 0) out.append(container.display(i, stop, source.substring(i + 2, end), mathPipeReplacement))
+                    if (end >= 0 && !forceInlineMath) out.append(container.display(i, stop, source.substring(i + 2, end), mathPipeReplacement))
                     else out.append(container.literal(i, stop))
                     i = stop
                     continue

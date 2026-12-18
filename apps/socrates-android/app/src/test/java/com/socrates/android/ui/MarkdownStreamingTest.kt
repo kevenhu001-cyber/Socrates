@@ -99,5 +99,10 @@ class MarkdownStreamingTest {
         assertEquals("", result.markdown)
         assertEquals(source, result.pendingMath)
     }
+    @Test fun inlineNormalizationKeepsInlineDoubleDollarMathInLine() {
+        val result = MarkdownSource.normalizeInline(s("Compare §§x^2§§ and \\(x^3\\)"))
+        assertEquals(s("Compare §§x^2§§ and §§x^3§§"), result)
+    }
+
     @Test fun normalMarkdownIsUnchanged() { assertEquals("# Title\n\n**bold** _italic_", preview("# Title\n\n**bold** _italic_").markdown) }
 }
