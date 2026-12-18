@@ -319,6 +319,21 @@ class IntelligentUiTest {
         assertTrue(details.contains("表格"))
     }
 
+
+    @Test
+    fun removedSelectedUnboundTabLeavesTheModelContext() {
+        fun nodes(ids: List<String>) = listOf(
+            JSONObject().put("id", "views").put("type", "tabs").put("label", "表示")
+                .put("tabs", JSONArray().apply {
+                    ids.forEach { id -> put(JSONObject().put("id", id).put("label", if (id == "table") "表格" else "图表")) }
+                }),
+        )
+
+        val viewState = mapOf<String, Any?>("tab:views" to "table")
+        assertTrue(intelligentUiWidgetDetails(nodes(listOf("chart", "table")), emptyMap(), emptyMap(), viewState).contains("表格"))
+        assertTrue(intelligentUiWidgetDetails(nodes(listOf("chart")), emptyMap(), emptyMap(), viewState).isEmpty())
+    }
+
     @Test
     fun hiddenNestedTabSelectionsLeaveTheModelContext() {
         fun tabs(id: String, parent: String?, tab: String?, label: String): JSONObject {

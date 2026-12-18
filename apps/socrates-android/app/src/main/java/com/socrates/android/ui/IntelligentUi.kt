@@ -427,8 +427,9 @@ internal fun intelligentUiWidgetDetails(
             current = state[bind]
         } else if (bind.isBlank() && node.optString("type").lowercase() == "tabs") {
             key = intelligentUiTabViewStateKey(node.optString("id"))
-            if (!viewState.containsKey(key) || !intelligentUiVisibleInCurrentView(node, nodesById, state, viewState)) return@forEach
-            current = viewState[key]
+            val selected = viewState[key] as? String
+            if (!viewState.containsKey(key) || selected !in intelligentUiTabIds(node) || !intelligentUiVisibleInCurrentView(node, nodesById, state, viewState)) return@forEach
+            current = selected
         } else {
             return@forEach
         }
