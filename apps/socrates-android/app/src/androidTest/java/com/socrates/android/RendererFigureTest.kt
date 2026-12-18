@@ -904,6 +904,134 @@ class RendererFigureTest {
         compose.onNodeWithText("这个可视化无法渲染。").assertDoesNotExist()
     }
 
+    @Test fun simulationSpatialFieldUsesVisibleAndroidStrokes() {
+        val program = JSONObject()
+            .put("version", 1)
+            .put("parameters", org.json.JSONArray().put(JSONObject()
+                .put("id", "strength").put("label", "强度").put("value", 0.4).put("min", 0).put("max", 1)))
+            .put("views", org.json.JSONArray()
+                .put(JSONObject()
+                    .put("kind", "field")
+                    .put("presentation", "vectors3d")
+                    .put("x", org.json.JSONArray().put(-1).put(1))
+                    .put("y", org.json.JSONArray().put(-1).put(1))
+                    .put("zRange", org.json.JSONArray().put(-1).put(1))
+                    .put("vector3d", org.json.JSONArray().put("-y").put("x").put("strength*spaceZ"))
+                    .put("vectorScale", 1.5))
+                .put(JSONObject().put("kind", "controls")))
+        val node = JSONObject().put("id", "spatial-sim").put("type", "demonstration").put("program", program)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var paths = Array.from(document.querySelectorAll('.sim-spatial path')).filter(function(path){
+                    return path.getAttribute('d') && getComputedStyle(path).stroke !== 'none';
+                  });
+                  return paths.length > 0;
+                })()
+            """.trimIndent())?.contains("true") == true
+        }
+    }
+
+    @Test fun simulationStemPlotInspectsRenderedPointsAndMarkers() {
+        val program = JSONObject()
+            .put("version", 1)
+            .put("views", org.json.JSONArray().put(JSONObject()
+                .put("kind", "plot")
+                .put("x", org.json.JSONArray().put(0).put(2))
+                .put("y", org.json.JSONArray().put(0).put(2))
+                .put("xLabel", "x")
+                .put("yLabel", "y")
+                .put("curves", org.json.JSONArray().put(JSONObject()
+                    .put("label", "Samples")
+                    .put("expression", "1")
+                    .put("interpolation", "stem")
+                    .put("samples", 3)))
+                .put("markers", org.json.JSONArray().put(JSONObject()
+                    .put("x", "1")
+                    .put("y", "1")
+                    .put("label", "Peak")))))
+        val node = JSONObject().put("id", "stem-sim").put("type", "demonstration").put("program", program)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, "document.querySelector('.sim-plot-stage')?.getAttribute('role') === 'application'")?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var stage = document.querySelector('.sim-plot-stage');
+              stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+              return true;
+            })()
+        """.trimIndent())
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.querySelector('.chart-selection-live')?.textContent")?.contains("x: 0") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var stage = document.querySelector('.sim-plot-stage');
+              stage.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+              return true;
+            })()
+        """.trimIndent())
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, "document.querySelector('.chart-selection-live')?.textContent")?.contains("Peak") == true
+        }
+    }
+
+    @Test fun simulationTimeSliderReachesExactFinalFrame() {
+        val program = JSONObject()
+            .put("version", 1)
+            .put("dynamics", JSONObject()
+                .put("method", "rk4")
+                .put("duration", 0.65)
+                .put("step", 0.002)
+                .put("initial", JSONObject().put("u", 0))
+                .put("derivatives", JSONObject().put("u", "1")))
+            .put("views", org.json.JSONArray().put(JSONObject()
+                .put("kind", "plot")
+                .put("history", true)
+                .put("x", org.json.JSONArray().put(0).put(0.65))
+                .put("y", org.json.JSONArray().put(0).put(1))
+                .put("curves", org.json.JSONArray().put(JSONObject().put("label", "u").put("expression", "u")))))
+        val node = JSONObject().put("id", "duration-sim").put("type", "demonstration").put("program", program)
+        val document = JSONObject().put("version", 1).put("nodes", org.json.JSONArray().put(node))
+        compose.setContent { MaterialTheme { IntelligentUiDocument(document) } }
+        compose.waitForIdle()
+        val webView = findWebView(compose.activity.window.decorView)!!
+        compose.waitUntil(15_000) {
+            evaluateJavascript(webView, """
+                Array.from(document.querySelectorAll('.sim-slider input[type=range]')).some(function(input){
+                  return input.max === '0.65';
+                })
+            """.trimIndent())?.contains("true") == true
+        }
+        evaluateJavascript(webView, """
+            (function(){
+              var input = Array.from(document.querySelectorAll('.sim-slider input[type=range]')).find(function(candidate){
+                return candidate.max === '0.65';
+              });
+              input.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+              return true;
+            })()
+        """.trimIndent())
+        compose.waitUntil(10_000) {
+            evaluateJavascript(webView, """
+                (function(){
+                  var input = Array.from(document.querySelectorAll('.sim-slider input[type=range]')).find(function(candidate){
+                    return candidate.max === '0.65';
+                  });
+                  return input && input.value === '0.65';
+                })()
+            """.trimIndent())?.contains("true") == true
+        }
+    }
+
     private fun evaluateJavascript(webView: WebView, script: String): String? {
         val latch = java.util.concurrent.CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<String?>()
