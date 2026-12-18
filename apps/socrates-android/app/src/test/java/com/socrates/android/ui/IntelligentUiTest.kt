@@ -102,6 +102,32 @@ class IntelligentUiTest {
         assertEquals(10.0, (state["gain"] as Number).toDouble(), 0.0001)
     }
 
+
+    @Test
+    fun explicitControlEditsSurvivePatchesThatRemoveTheExplicitDefault() {
+        fun slider(explicitValue: Any?): JSONObject {
+            val node = JSONObject().put("id", "gain").put("type", "slider").put("bind", "gain").put("min", 0).put("max", 20)
+            if (explicitValue != null) node.put("value", explicitValue)
+            return node
+        }
+        val initialNodes = listOf(slider(2))
+        val initialDefaults = intelligentUiDefaults(JSONObject(), initialNodes)
+        val state = IntelligentUiRuntimeState(initialNodes, initialDefaults.implicitKeys).apply {
+            putAll(initialDefaults)
+            syncImplicitDefaults()
+        }
+
+        setIntelligentUiBoundValue(state, "gain", 5.0)
+
+        val patchedNodes = listOf(slider(null))
+        val patchedDefaults = intelligentUiDefaults(JSONObject(), patchedNodes)
+        state.updateContract(patchedNodes, patchedDefaults.implicitKeys)
+        mergeMissingIntelligentUiState(state, patchedDefaults)
+        state.syncImplicitDefaults()
+
+        assertEquals(5.0, (state["gain"] as Number).toDouble(), 0.0001)
+    }
+
     @Test
     fun unsafeStateKeysAreRejectedFromDefaults() {
         val document = JSONObject().put("state", JSONObject().put("__proto__", true).put("safe", 1))

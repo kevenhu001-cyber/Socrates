@@ -152,7 +152,6 @@ internal class IntelligentUiRuntimeState(
     fun liveImplicitDefault(key: String): Any? = implicitNode(key)?.let { intelligentUiLiveImplicitDefault(it, this) }
 
     fun markInteraction(key: String) {
-        if (key !in implicitKeys) return
         val implicit = liveImplicitDefault(key)
         if (implicit != null && intelligentUiSameValue(this[key], implicit)) touchedKeys.remove(key)
         else touchedKeys += key
