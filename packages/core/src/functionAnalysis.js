@@ -269,13 +269,20 @@ function simpsonIntegral(f, from, to, n) {
    not masquerade as a large finite area. */
 export function integrate(f, from, to) {
   if (!(from < to)) return null;
-  var coarse = simpsonIntegral(f, from, to, 2048);
-  var fine = simpsonIntegral(f, from, to, 4096);
-  if (coarse === null || fine === null) return null;
-  var error = Math.abs(fine - coarse);
-  var scale = Math.max(1, Math.abs(fine));
-  if (!(error <= 1e-5 * scale)) return null;
-  return fine;
+  var previous = null;
+  /* Endpoint singular slopes (x^0.1 near zero) converge much more slowly
+     than smooth curves. Keep doubling a bounded number of times; a true
+     pole remains unstable by orders of magnitude instead of settling. */
+  for (var n = 2048; n <= 16384; n *= 2) {
+    var current = simpsonIntegral(f, from, to, n);
+    if (current === null) return null;
+    if (previous !== null) {
+      var scale = Math.max(1, Math.abs(current));
+      if (Math.abs(current - previous) <= 1e-5 * scale) return current;
+    }
+    previous = current;
+  }
+  return null;
 }
 
 /* One-shot analysis of an expression string, for callers that hold source

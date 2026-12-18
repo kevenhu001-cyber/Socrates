@@ -107,6 +107,11 @@ describe('integrate', () => {
     assert.ok(Math.abs((integrate(f('sin(x)'), 0, Math.PI) as number) - 2) < 1e-8);
   });
 
+  it('converges for finite integrals with an endpoint singular slope', () => {
+    const value = integrate(f('x^0.1'), 0, 1) as number;
+    assert.ok(Math.abs(value - 10 / 11) < 2e-5, String(value));
+  });
+
   it('returns null for improper integrals across poles', () => {
     assert.equal(integrate(f('1/x'), -1, 1), null);
     /* The pole is deliberately just off both Simpson grids: reporting the
