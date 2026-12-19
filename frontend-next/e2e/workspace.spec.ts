@@ -297,7 +297,7 @@ async function fixture(
 
 async function chooseMediumEffort(page: Page) {
   await page.getByRole('button', { name: /Reasoning effort:/ }).click();
-  const medium = page.getByRole('button', { name: 'Medium', exact: true });
+  const medium = page.getByRole('button', { name: 'Balanced', exact: true });
   await medium.click();
   await expect(medium).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
@@ -2866,19 +2866,19 @@ test('home quick actions start a real mode and the sidebar lists projects', asyn
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects', { exact: true })).toBeVisible();
   const actions = page.getByRole('group', { name: 'Quick actions' });
-  for (const name of ['Create image or sticker', 'Write or edit', 'Deep research']) {
+  for (const name of ['Study outline', 'Deep research', 'Write', 'Create image']) {
     await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  await actions.getByRole('button', { name: 'Create image or sticker', exact: true }).click();
+  await actions.getByRole('button', { name: 'Create image', exact: true }).click();
   await expect(actions).toHaveCount(0);
   await expect(composer).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Clear mode', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Paint a watercolor of a seaside lighthouse at sunrise' }),
+    page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
   ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('home-quick-action.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Clear mode', exact: true }).click();
-  await expect(actions.getByRole('button', { name: 'Write or edit', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Write', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -2894,7 +2894,7 @@ test('desktop model picker opens below the composer', async ({ page }, testInfo)
     await trigger.click();
     const panel = page
       .locator('[data-composer-popup]')
-      .filter({ has: page.getByRole('switch', { name: 'Fast response' }) });
+      .filter({ has: page.getByRole('group', { name: 'Reasoning effort' }) });
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
     const composer = await page.locator('[data-composer-root]').boundingBox();
@@ -2931,21 +2931,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
   await trigger.click();
-  await page.getByRole('button', { name: 'Instant', exact: true }).press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Low', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Medium', exact: true }).click();
-  const fast = page.getByRole('switch', { name: 'Fast response' });
-  await expect(fast).toBeVisible();
-  await fast.click();
-  await expect(fast).toBeChecked();
+  await page.getByRole('button', { name: 'Fast', exact: true }).press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Balanced', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Balanced', exact: true }).click();
+  const effortGroup = page.getByRole('group', { name: 'Reasoning effort' });
+  await expect(effortGroup).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
   await page.getByRole('button', { name: /Model selection.*Beagle/ }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
   const study = page.getByRole('button', { name: /Study model/ });
   await expect(study).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
   await study.click();
-  await expect(fast).toBeHidden();
-  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Medium' });
+  await expect(effortGroup).toBeHidden();
+  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Balanced' });
   await expect(mediumTrigger).toBeFocused();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
@@ -2955,7 +2954,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(fast).toBeHidden();
+  await expect(effortGroup).toBeHidden();
   await page.route('**/api/v2/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     expect(body.providerId).toBe('test-provider');
@@ -3043,10 +3042,12 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer shows the voice action disc; the send arrow appears
-     once a draft or attachment exists. */
-  await expect(page.getByRole('button', { name: 'Start dictation' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  /* The empty composer keeps the single dictation trigger and a disabled
+     send control; it never offers a second dictation disc in the send slot. */
+  await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
+  const emptySend = page.getByRole('button', { name: 'Send message' });
+  await expect(emptySend).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(1);
   for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }

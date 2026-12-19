@@ -51,7 +51,7 @@ html[data-show-grid='true'] .main {
 /* Conversation owns its desktop toolbar. A second, empty bar moves everything down. */
 .skipLink {
   position: absolute;
-  z-index: calc(var(--app-shell-z-index, 100) + 1);
+  z-index: calc(var(--app-shell-z-index, 100) + 5);
   inset-block-start: 0.5rem;
   inset-inline-start: 0.5rem;
   transform: translateY(-150%);
@@ -1007,11 +1007,11 @@ html[data-show-grid='true'] .main {
   /* In the phone drawer the filled selection belongs to the open conversation
      row; section shortcuts stay quiet even when they are the current route. */
   .drawer .phoneDirectory .navLink[aria-current='page'] {
-    background-color: transparent;
-    color: inherit;
+    background-color: var(--sc-nav-active);
+    color: var(--sc-nav-active-text);
   }
   .drawer .phoneDirectory .navLink[aria-current='page']:is(:hover, :focus-visible) {
-    background-color: var(--sc-nav-hover);
+    background-color: var(--sc-nav-active);
   }
   .recents {
     gap: 0;
@@ -1026,6 +1026,8 @@ html[data-show-grid='true'] .main {
   }
   .drawerHeading .sectionLabel {
     flex: 1;
+    height: auto;
+    min-height: var(--sc-control-touch);
     text-decoration: none;
     padding-inline: var(--sc-sp-3);
     color: var(--sc-sidebar-muted);
@@ -1041,10 +1043,6 @@ html[data-show-grid='true'] .main {
     --action-gutter: 0px;
   }
   .drawer .recentAction {
-    opacity: 0;
-  }
-  .drawer .recentRow:focus-within .recentAction,
-  .drawer .recentAction[aria-expanded='true'] {
     opacity: 1;
   }
   .drawer .drawerAction,
@@ -1343,6 +1341,57 @@ html[data-show-grid='true'] .main {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.railHistoryFlyout {
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-menu);
+  background: var(--sc-float);
+  box-shadow: var(--sc-shadow-picker, var(--shadow-200));
+}
+.railHistoryScroll {
+  max-height: min(70dvh, 34rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 8px;
+  scrollbar-width: thin;
+}
+.railHistoryScroll .recents {
+  padding-inline: 0;
+}
+.railHistoryScroll .navScroll {
+  padding: 0;
+}
+.railHistoryFlyout :is(.recentLink, .drawerHeading) {
+  min-width: 0;
+}
+
+.modalClose:global(.mantine-Modal-close) {
+  width: 36px;
+  height: 36px;
+}
+.modalActions {
+  flex-wrap: wrap;
+}
+.shortcutChord {
+  flex: none;
+  padding: 2px var(--sc-sp-2);
+  border: 1px solid var(--sc-composer-line);
+  border-radius: var(--sc-radius-control);
+  background: var(--sc-active);
+  color: var(--sc-text);
+  font-family: inherit;
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .modalClose:global(.mantine-Modal-close) {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
+  .modalActions button {
+    min-height: var(--sc-control-touch);
+  }
 }
 
 :global(html[data-chat-motion]) .navRows {

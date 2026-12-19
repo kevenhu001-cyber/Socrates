@@ -128,12 +128,12 @@ import {
   ResearchIcon,
   SearchIcon,
   SendIcon,
-  SidebarIcon,
   ShareIcon,
+  SlidersIcon,
   StackIcon,
   StopIcon,
   TextIcon,
-  WaveformIcon,
+  WorkspaceIcon,
   XmarkIcon,
 } from '../../ui/icons';
 import styles from './chat.module.css';
@@ -298,6 +298,7 @@ function ThreadHeader({
   const workspaceLabel = workspaceOpen
     ? t({ en: 'Close workspace', zh: '关闭工作区' })
     : t({ en: 'Open workspace', zh: '展开工作区' });
+  const incognitoLabel = t({ en: 'Incognito chat', zh: '隐秘聊天' });
   const workspaceButton = (
     <IconButton
       ref={mobile ? undefined : workspaceTriggerRef}
@@ -307,7 +308,7 @@ function ThreadHeader({
       aria-expanded={workspaceOpen}
       onClick={onWorkspace}
     >
-      <SidebarIcon size={20} />
+      <WorkspaceIcon size={20} />
     </IconButton>
   );
   const findButton = (
@@ -332,7 +333,8 @@ function ThreadHeader({
         <>
           <ChatModeSwitch className={styles.homeMode} />
           <IconButton
-            aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+            aria-label={incognitoLabel}
+            title={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
@@ -418,7 +420,8 @@ function ThreadHeader({
       {!session && (
         <Group gap={6} wrap="nowrap" className={styles.threadActions}>
           <IconButton
-            aria-label={t({ en: 'Incognito chat', zh: '隐秘聊天' })}
+            aria-label={incognitoLabel}
+            title={incognitoLabel}
             aria-pressed={incognito}
             onClick={() => useIncognito.getState().setIncognito(!incognito)}
           >
@@ -1571,13 +1574,50 @@ function ConversationComposer({
   });
   const starter = presetForDirective(directive);
   const showHomeActions =
-    !mobile &&
-    !followUp &&
-    !directive &&
-    !conversation.running &&
-    !disabled &&
-    !incognito &&
-    mode === 'chat';
+    !followUp && !directive && !conversation.running && !disabled && !incognito;
+  const [homeSuggestionsHidden, setHomeSuggestionsHidden] = useState(false);
+  const [quickActionIds, setQuickActionIds] = useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(HOME_ACTIONS_STORAGE_KEY);
+      if (!stored) return;
+      const parsed: unknown = JSON.parse(stored);
+      if (!Array.isArray(parsed)) return;
+      const valid = parsed.filter(
+        (id): id is QuickActionId =>
+          typeof id === 'string' && QUICK_ACTIONS.some((entry) => entry.id === id),
+      );
+      if (valid.length) setQuickActionIds(valid);
+    } catch {
+      /* empty-catch: intentional — quick-action preferences are best-effort */
+    }
+  }, []);
+  const toggleQuickAction = (id: QuickActionId) => {
+    const next = quickActionIds.includes(id)
+      ? quickActionIds.length > 1
+        ? quickActionIds.filter((entry) => entry !== id)
+        : quickActionIds
+      : [...quickActionIds, id];
+    setQuickActionIds(next);
+    try {
+      window.localStorage.setItem(HOME_ACTIONS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* empty-catch: intentional — quick-action preferences are best-effort */
+    }
+  };
+  const selectedQuickActions = QUICK_ACTIONS.filter(({ id }) => quickActionIds.includes(id));
+  const chooseQuickAction = (preset: (typeof QUICK_ACTIONS)[number]['preset']) => {
+    const item = MODE_PRESETS.find((entry) => entry.id === preset);
+    if (!item) return;
+    setDirective(t(item.instruction));
+    requestAnimationFrame(() =>
+      root.current?.querySelector('textarea')?.focus({ preventScroll: true }),
+    );
+  };
+  const chooseTutorSuggestion = (prompt: { en: string; zh: string }) => {
+    setComposerText(root.current, t(prompt));
+    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  };
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
@@ -1611,6 +1651,24 @@ function ConversationComposer({
     else if (followUp) composerPlaceholder = t({ en: 'Follow up', zh: '继续跟进' });
   }
   const directiveLabel = t(starter?.label ?? { en: 'Mode', zh: '模式' });
+  const clearDirectiveLabel = t({
+    en: starter
+      ? `Clear ${
+          (
+            {
+              research: 'deep research',
+              image: 'image',
+              write: 'writing',
+              site: 'site creation',
+              explore: 'explore',
+              analyze: 'analysis',
+              study: 'study outline',
+            } as Record<string, string>
+          )[starter.id] ?? 'mode'
+        } mode`
+      : 'Clear mode',
+    zh: starter ? `清除${directiveLabel}模式` : '清除模式',
+  });
   const DirectiveIcon = starter?.Icon;
   const directivePrefix = useRef<HTMLButtonElement | null>(null);
   const [directiveIndent, setDirectiveIndent] = useState(0);
@@ -1643,6 +1701,66 @@ function ConversationComposer({
           addLibraryFile={addLibraryFile}
         />
       )}
+      {showHomeActions && mobile && !homeSuggestionsHidden && (
+        <div
+          className={styles.mobileSuggestions}
+          role="group"
+          aria-label={
+            mode === 'tutor'
+              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
+              : t({ en: 'Quick actions', zh: '快捷操作' })
+          }
+        >
+          <div className={styles.mobileSuggestionsHead}>
+            <span className={styles.mobileSuggestionsTitle}>
+              {mode === 'tutor'
+                ? t({ en: 'Try asking', zh: '试试这样问' })
+                : t({ en: 'Start with', zh: '从这些开始' })}
+            </span>
+          </div>
+          <div className={styles.mobileSuggestionsRow}>
+            {mode === 'tutor'
+              ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={styles.mobileActionChip}
+                    onClick={() => chooseTutorSuggestion(prompt)}
+                  >
+                    <Icon size={16} aria-hidden />
+                    <span>{t(prompt)}</span>
+                  </button>
+                ))
+              : selectedQuickActions.map(({ preset, label, Icon }) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={styles.mobileActionChip}
+                    onClick={() => chooseQuickAction(preset)}
+                  >
+                    <Icon size={16} aria-hidden />
+                    <span>{t(label)}</span>
+                  </button>
+                ))}
+            {mode === 'chat' && (
+              <QuickActionCustomizer
+                selected={quickActionIds}
+                onToggle={toggleQuickAction}
+                mobile
+              />
+            )}
+            <button
+              type="button"
+              className={styles.mobileSuggestionsDismiss}
+              aria-label={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
+              title={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
+              onClick={() => setHomeSuggestionsHidden(true)}
+            >
+              <XmarkIcon size={16} aria-hidden />
+            </button>
+          </div>
+        </div>
+      )}
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
           type="button"
@@ -1655,7 +1773,9 @@ function ConversationComposer({
           }}
         >
           <starter.Icon size={16} aria-hidden />
-          <span>{t(starter.example)}</span>
+          <span className={styles.starterLabel}>{t({ en: 'Example', zh: '示例' })}</span>
+          <span className={styles.starterText}>{t(starter.example)}</span>
+          <span className={styles.starterHint}>{t({ en: 'Click to fill', zh: '点击填入' })}</span>
         </button>
       )}
       <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
@@ -1709,11 +1829,8 @@ function ConversationComposer({
                 ref={directivePrefix}
                 className={styles.directiveInline}
                 data-preset={starter?.id}
-                aria-label={
-                  starter?.id === 'research'
-                    ? t({ en: 'Clear deep research mode', zh: '清除深度调研模式' })
-                    : t({ en: 'Clear mode', zh: '清除模式' })
-                }
+                title={clearDirectiveLabel}
+                aria-label={clearDirectiveLabel}
                 onClick={() => {
                   setDirective(null);
                   root.current?.querySelector('textarea')?.focus({ preventScroll: true });
@@ -1721,6 +1838,7 @@ function ConversationComposer({
               >
                 {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
                 <span>{directiveLabel}</span>
+                <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
               </button>
             )}
             <ComposerPrimitive.Input
@@ -1878,45 +1996,52 @@ function ConversationComposer({
                   uniform
                   pill
                   className={styles.sendButton}
-                  aria-label={t({ en: 'Start dictation', zh: '开始听写' })}
-                  title={t({ en: 'Start dictation', zh: '开始听写' })}
-                  onClick={() => {
-                    root.current
-                      ?.querySelector<HTMLButtonElement>('[data-dictation-trigger]')
-                      ?.click();
-                  }}
+                  disabled
+                  aria-label={t({ en: 'Send message', zh: '发送消息' })}
                 >
-                  <WaveformIcon size={20} data-no-autosize />
+                  <SendIcon size={20} data-no-autosize />
                 </SdkButton>
               )}
             </AuiIf>
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
-      {showHomeActions && (
+      {showHomeActions && !mobile && (
         <div
           className={styles.homeActions}
           role="group"
-          aria-label={t({ en: 'Quick actions', zh: '快捷操作' })}
+          aria-label={
+            mode === 'tutor'
+              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
+              : t({ en: 'Quick actions', zh: '快捷操作' })
+          }
         >
-          {HOME_ACTIONS.map(({ preset, label, Icon }) => (
-            <button
-              key={preset}
-              type="button"
-              className={styles.homeAction}
-              onClick={() => {
-                const item = MODE_PRESETS.find((entry) => entry.id === preset);
-                if (!item) return;
-                setDirective(t(item.instruction));
-                requestAnimationFrame(() =>
-                  root.current?.querySelector('textarea')?.focus({ preventScroll: true }),
-                );
-              }}
-            >
-              <Icon size={19} aria-hidden />
-              <span>{t(label)}</span>
-            </button>
-          ))}
+          {mode === 'tutor'
+            ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.homeAction}
+                  onClick={() => chooseTutorSuggestion(prompt)}
+                >
+                  <Icon size={19} aria-hidden />
+                  <span>{t(prompt)}</span>
+                </button>
+              ))
+            : selectedQuickActions.map(({ preset, label, Icon }) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={styles.homeAction}
+                  onClick={() => chooseQuickAction(preset)}
+                >
+                  <Icon size={19} aria-hidden />
+                  <span>{t(label)}</span>
+                </button>
+              ))}
+          {mode === 'chat' && (
+            <QuickActionCustomizer selected={quickActionIds} onToggle={toggleQuickAction} />
+          )}
         </div>
       )}
       <ComposerConnectors
@@ -1930,6 +2055,7 @@ function ConversationComposer({
         onClose={templatesDisclosure.close}
         title={t({ en: 'Prompt templates', zh: '提示词模板' })}
         size="lg"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
       >
         <TemplatesManager currentUserId={userId} />
       </Modal>
@@ -1972,6 +2098,7 @@ function LearningModeChip({
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const reduceMotion = useMotionSuppressed();
   const [open, setOpen] = useState(false);
+  const [showAllModes, setShowAllModes] = useState(false);
   const items = [
     {
       id: null,
@@ -1987,6 +2114,12 @@ function LearningModeChip({
       return { id: item.value, label: item.label, ...detail };
     }),
   ];
+  const primaryModeIds = new Set(['think', 'recall', 'diagnose']);
+  const primaryItems = items.filter((item) => item.id === null || primaryModeIds.has(item.id));
+  const extraItems = items.filter((item) => item.id !== null && !primaryModeIds.has(item.id));
+  const visibleItems = showAllModes
+    ? items
+    : [...primaryItems, ...extraItems.filter((item) => item.id === value)];
   const current = items.find((item) => item.id === value) ?? items[0];
   return (
     <Menu
@@ -2015,7 +2148,7 @@ function LearningModeChip({
           },
         },
       }}
-      width="min(13rem, calc(100vw - 2rem))"
+      width="min(15.5rem, calc(100vw - 2rem))"
       classNames={{ dropdown: styles.learningMenu }}
     >
       <Menu.Target>
@@ -2036,7 +2169,7 @@ function LearningModeChip({
         data-composer-popup
         aria-label={t({ en: 'Learning mode', zh: '学习模式' })}
       >
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           const active = item.id === value;
           return (
             <Menu.Item
@@ -2050,11 +2183,33 @@ function LearningModeChip({
                 <span className={styles.learningModeIcon} aria-hidden>
                   <item.Icon size={16} />
                 </span>
-                <span>{t(item.label)}</span>
+                <span className={styles.learningModeText}>
+                  <span className={styles.learningModeTitle}>{t(item.label)}</span>
+                  <span className={styles.learningModeSub}>{t(item.sub)}</span>
+                </span>
               </span>
             </Menu.Item>
           );
         })}
+        {extraItems.length > 0 && (
+          <Menu.Item
+            closeMenuOnClick={false}
+            leftSection={
+              <span className={styles.learningModeIcon} aria-hidden>
+                <ChevronDownIcon
+                  size={16}
+                  className={styles.learningMoreIcon}
+                  data-open={showAllModes || undefined}
+                />
+              </span>
+            }
+            onClick={() => setShowAllModes((shown) => !shown)}
+          >
+            {showAllModes
+              ? t({ en: 'Show fewer modes', zh: '收起更多模式' })
+              : t({ en: 'More modes', zh: '更多模式' })}
+          </Menu.Item>
+        )}
       </Menu.Dropdown>
     </Menu>
   );
@@ -2155,23 +2310,118 @@ const MODE_PRESETS = [
   },
 ] as const;
 
-const HOME_ACTIONS = [
+/* Quick actions reuse the exact mode names shown in the tools menu so a
+   capability has one canonical noun everywhere. */
+const QUICK_ACTIONS = [
   {
-    preset: 'image',
-    label: { en: 'Create image or sticker', zh: '创建图像或贴纸' },
-    Icon: ImageIcon,
+    id: 'study',
+    preset: 'study',
+    label: { en: 'Study outline', zh: '学习提纲' },
+    Icon: NotebookIcon,
   },
   {
-    preset: 'write',
-    label: { en: 'Write or edit', zh: '撰写或编辑' },
-    Icon: PencilIcon,
-  },
-  {
+    id: 'research',
     preset: 'research',
     label: { en: 'Deep research', zh: '深度调研' },
     Icon: ResearchIcon,
   },
+  {
+    id: 'write',
+    preset: 'write',
+    label: { en: 'Write', zh: '写作' },
+    Icon: PencilIcon,
+  },
+  {
+    id: 'image',
+    preset: 'image',
+    label: { en: 'Create image', zh: '生成图像' },
+    Icon: ImageIcon,
+  },
+  {
+    id: 'site',
+    preset: 'site',
+    label: { en: 'Create site', zh: '创建站点' },
+    Icon: CodeIcon,
+  },
+  {
+    id: 'explore',
+    preset: 'explore',
+    label: { en: 'Explore', zh: '探索' },
+    Icon: DiagramIcon,
+  },
+  {
+    id: 'analyze',
+    preset: 'analyze',
+    label: { en: 'Analyze', zh: '分析' },
+    Icon: ListIcon,
+  },
 ] as const;
+
+type QuickActionId = (typeof QUICK_ACTIONS)[number]['id'];
+const DEFAULT_HOME_ACTIONS: readonly QuickActionId[] = ['study', 'research', 'write', 'image'];
+const HOME_ACTIONS_STORAGE_KEY = 'socrates-home-quick-actions';
+
+const TUTOR_SUGGESTIONS = [
+  {
+    id: 'plan',
+    Icon: NotebookIcon,
+    prompt: { en: 'Help me plan what to study this week', zh: '帮我制定这周的学习计划' },
+  },
+  {
+    id: 'quiz',
+    Icon: BulbIcon,
+    prompt: { en: 'Quiz me with a few questions to check my understanding', zh: '出几道题检验我的理解' },
+  },
+  {
+    id: 'recall',
+    Icon: MemoryIcon,
+    prompt: { en: 'Review a mistake with me and help me find the gap', zh: '从一道错题开始，帮我找出知识漏洞' },
+  },
+] as const;
+
+function QuickActionCustomizer({
+  selected,
+  onToggle,
+  mobile = false,
+}: Readonly<{
+  selected: readonly QuickActionId[];
+  onToggle: (id: QuickActionId) => void;
+  mobile?: boolean;
+}>) {
+  const t = useLanguage();
+  const label = t({ en: 'Customize quick actions', zh: '自定义快捷操作' });
+  return (
+    <Menu width={236} withinPortal>
+      <Menu.Target>
+        <button
+          type="button"
+          className={mobile ? styles.mobileActionChip : styles.homeAction}
+          aria-label={label}
+          title={label}
+        >
+          <SlidersIcon size={mobile ? 16 : 19} aria-hidden />
+          <span>{t({ en: 'Customize', zh: '自定义' })}</span>
+        </button>
+      </Menu.Target>
+      <Menu.Dropdown className={styles.homeActionMenu}>
+        <Menu.Label>{label}</Menu.Label>
+        {QUICK_ACTIONS.map(({ id, label: itemLabel, Icon }) => (
+          <Menu.CheckboxItem
+            key={id}
+            checked={selected.includes(id)}
+            closeMenuOnClick={false}
+            onChange={() => onToggle(id)}
+          >
+            <span className={styles.menuRow}>
+              <Icon size={16} aria-hidden />
+              <span>{t(itemLabel)}</span>
+            </span>
+          </Menu.CheckboxItem>
+        ))}
+      </Menu.Dropdown>
+    </Menu>
+  );
+}
 
 /* Directives are stored in whichever language was active when picked, so a
    preset matches when either locale's instruction is the stored directive. */
@@ -2217,8 +2467,27 @@ function AttachmentMenu({
   const research = presetForDirective(directive)?.id === 'research';
   const openBelow = !mobile && emptyThread;
   const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 4, crossAxis: -9 });
+  const syncMenuOverflow = useCallback(() => {
+    const node = dropdownRef.current;
+    if (!node) return;
+    setMenuOverflow(node.scrollHeight - node.scrollTop - node.clientHeight > 2);
+  }, []);
+  useEffect(() => {
+    if (!toolsOpen) return undefined;
+    const frame = requestAnimationFrame(syncMenuOverflow);
+    const node = dropdownRef.current;
+    const observer =
+      node && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncMenuOverflow) : null;
+    if (node) observer?.observe(node);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, [toolsOpen, syncMenuOverflow, mobile]);
   const images = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const files = useRef<HTMLInputElement>(null);
@@ -2415,129 +2684,176 @@ function AttachmentMenu({
             <PlusIcon size={20} />
           </SdkButton>
         </Menu.Target>
-        <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
-          {mobile ? (
-            <div
-              className={styles.deviceTools}
-              role="group"
-              aria-label={t({ en: 'Add from device', zh: '从设备添加' })}
-            >
-              <Menu.Item
-                leftSection={<PhotosIcon size={20} />}
-                disabled={incognito}
-                onClick={() => images.current?.click()}
-              >
-                {t({ en: 'Photos', zh: '照片' })}
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<PaperclipIcon size={20} />}
-                disabled={incognito}
-                onClick={openFilePicker}
-              >
-                {t({ en: 'Files', zh: '文件' })}
-              </Menu.Item>
-              <Menu.Item
-                leftSection={<CameraIcon size={20} />}
-                disabled={incognito}
-                onClick={() => camera.current?.click()}
-              >
-                {t({ en: 'Camera', zh: '相机' })}
+        <Menu.Dropdown
+          ref={dropdownRef}
+          inert={!toolsOpen}
+          data-composer-popup
+          data-overflow={menuOverflow || undefined}
+          onScroll={syncMenuOverflow}
+        >
+          <div
+            className={styles.toolsGroup}
+            role="group"
+            aria-label={t({ en: 'Add', zh: '添加' })}
+          >
+            <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
+            {mobile ? (
+              <>
+                <div
+                  className={styles.deviceTools}
+                  role="group"
+                  aria-label={t({ en: 'Add from device', zh: '从设备添加' })}
+                >
+                  <Menu.Item
+                    leftSection={<PhotosIcon size={20} />}
+                    disabled={incognito}
+                    onClick={() => images.current?.click()}
+                  >
+                    {t({ en: 'Photos', zh: '照片' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<PaperclipIcon size={20} />}
+                    disabled={incognito}
+                    onClick={openFilePicker}
+                  >
+                    {t({ en: 'Files', zh: '文件' })}
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<CameraIcon size={20} />}
+                    disabled={incognito}
+                    onClick={() => camera.current?.click()}
+                  >
+                    {t({ en: 'Camera', zh: '相机' })}
+                  </Menu.Item>
+                </div>
+                {libraryItem}
+              </>
+            ) : (
+              <div className={styles.toolsGrid}>
+                <Menu.Item
+                  leftSection={<PaperclipIcon size={20} />}
+                  disabled={incognito}
+                  onClick={openFilePicker}
+                >
+                  <span className={styles.menuRow}>
+                    {menuText(
+                      t({ en: 'Add files', zh: '添加文件' }),
+                      t({ en: 'From your device', zh: '从本机上传' }),
+                    )}
+                    <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+                  </span>
+                </Menu.Item>
+                {libraryItem}
+              </div>
+            )}
+          </div>
+          <Menu.Divider />
+          <div
+            className={styles.toolsGroup}
+            role="group"
+            aria-label={t({ en: 'Create', zh: '创建' })}
+          >
+            <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
+            <div className={styles.toolsGrid}>
+              {preset('image')}
+              {preset('write')}
+              {preset('site')}
+              <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+                {menuText(
+                  t({ en: 'Canvas', zh: '草稿画布' }),
+                  t({ en: 'Scratchpad', zh: '草稿纸' }),
+                )}
               </Menu.Item>
             </div>
-          ) : (
-            <Menu.Item
-              leftSection={<PaperclipIcon size={20} />}
-              disabled={incognito}
-              onClick={openFilePicker}
-            >
-              <span className={styles.menuRow}>
+          </div>
+          <Menu.Divider />
+          <div
+            className={styles.toolsGroup}
+            role="group"
+            aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
+          >
+            <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
+            <div className={styles.toolsGrid}>
+              {preset('study')}
+              <Menu.CheckboxItem
+                checked={research}
+                closeMenuOnClick
+                disabled={incognito}
+                onChange={(checked) => {
+                  setDirective(checked ? t(RESEARCH_MODE) : null);
+                  if (checked)
+                    window.requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
+                        ?.focus(),
+                    );
+                }}
+              >
+                <span className={styles.menuRow}>
+                  <ResearchIcon size={20} className={styles.menuAccentGlyph} />
+                  {menuText(
+                    t({ en: 'Deep research', zh: '深度调研' }),
+                    t({ en: 'Detailed report', zh: '详细报告' }),
+                  )}
+                </span>
+              </Menu.CheckboxItem>
+              {preset('analyze')}
+              {preset('explore')}
+              <Menu.Item
+                component={Link}
+                to="/exam"
+                state={examContext ? { examContext } : undefined}
+                leftSection={<ExamsIcon size={20} />}
+              >
                 {menuText(
-                  t({ en: 'Add files', zh: '添加文件' }),
-                  t({ en: 'From your device', zh: '从本机上传' }),
+                  t({ en: 'Practice exam', zh: '练习考试' }),
+                  examContext?.source === 'draft'
+                    ? t({ en: 'From draft', zh: '用草稿出题' })
+                    : examContext?.source === 'reply'
+                      ? t({ en: 'Latest reply', zh: '围绕回答' })
+                      : t({ en: 'Scored quiz', zh: '评分练习' }),
                 )}
-                <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-              </span>
-            </Menu.Item>
-          )}
-          {libraryItem}
+              </Menu.Item>
+            </div>
+          </div>
           <Menu.Divider />
-          <Menu.Label>{t({ en: 'Tools', zh: '使用工具' })}</Menu.Label>
-          {preset('image')}
-          <Menu.CheckboxItem
-            checked={research}
-            closeMenuOnClick
-            disabled={incognito}
-            onChange={(checked) => {
-              setDirective(checked ? t(RESEARCH_MODE) : null);
-              if (checked)
-                window.requestAnimationFrame(() =>
-                  document
-                    .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
-                    ?.focus(),
-                );
-            }}
+          <div
+            className={styles.toolsGroup}
+            role="group"
+            aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
           >
-            <span className={styles.menuRow}>
-              <ResearchIcon size={20} className={styles.menuAccentGlyph} />
-              {menuText(
-                t({ en: 'Deep research', zh: '深度调研' }),
-                t({ en: 'Detailed report', zh: '详细报告' }),
+            <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
+            <div className={styles.toolsGrid}>
+              <Menu.Item
+                component={Link}
+                to="/projects"
+                leftSection={<ProjectsIcon size={20} />}
+                disabled={incognito}
+              >
+                {menuText(
+                  t({ en: 'Work in a project', zh: '在项目中工作' }),
+                  t({ en: 'Organize chats', zh: '整理对话' }),
+                )}
+              </Menu.Item>
+              {mobile && (
+                <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
+                  {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
+                </Menu.Item>
               )}
-            </span>
-          </Menu.CheckboxItem>
-          {preset('site')}
-          <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-            {menuText(t({ en: 'Canvas', zh: '画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
-          </Menu.Item>
-          {preset('write')}
-          {preset('analyze')}
-          {preset('explore')}
-          {preset('study')}
-          <Menu.Item
-            component={Link}
-            to="/exam"
-            state={examContext ? { examContext } : undefined}
-            leftSection={<ExamsIcon size={20} />}
-          >
-            {menuText(
-              t({ en: 'Practice exam', zh: '练习考试' }),
-              examContext?.source === 'draft'
-                ? t({ en: 'From draft', zh: '用草稿出题' })
-                : examContext?.source === 'reply'
-                  ? t({ en: 'Latest reply', zh: '围绕回答' })
-                  : t({ en: 'Scored quiz', zh: '评分练习' }),
-            )}
-          </Menu.Item>
-          <Menu.Divider />
-          <Menu.Label>{t({ en: 'More', zh: '更多' })}</Menu.Label>
-          <Menu.Item
-            component={Link}
-            to="/projects"
-            leftSection={<ProjectsIcon size={20} />}
-            disabled={incognito}
-          >
-            {menuText(
-              t({ en: 'Work in a project', zh: '在项目中工作' }),
-              t({ en: 'Organize chats', zh: '整理对话' }),
-            )}
-          </Menu.Item>
-          {mobile && (
-            <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
-              {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
-            </Menu.Item>
-          )}
-          <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-            {menuText(
-              t({ en: 'Connected apps', zh: '已连接的应用' }),
-              t({ en: 'Context', zh: '上下文' }),
-            )}
-          </Menu.Item>
-          <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-            {menuText(
-              t({ en: 'Prompt templates', zh: '提示词模板' }),
-              t({ en: 'Reusable', zh: '可复用' }),
-            )}
-          </Menu.Item>
+              <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
+                {menuText(
+                  t({ en: 'Connected apps', zh: '已连接的应用' }),
+                  t({ en: 'Context', zh: '上下文' }),
+                )}
+              </Menu.Item>
+              <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
+                {menuText(
+                  t({ en: 'Prompt templates', zh: '提示词模板' }),
+                  t({ en: 'Reusable', zh: '可复用' }),
+                )}
+              </Menu.Item>
+            </div>
+          </div>
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker
@@ -2625,6 +2941,7 @@ function ShareConversation({
     >
       <Stack gap="md">
         {share.isPending && (
+
           <BrandLoading
             size={18}
             label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })}

@@ -105,10 +105,6 @@
   justify-self: end;
 }
 
-.workspaceTrigger svg {
-  transform: scaleX(-1);
-}
-
 .threadHeader .threadTitle {
   position: absolute;
   clip-path: inset(50%);
@@ -365,7 +361,7 @@
   width: 100%;
   min-height: 52px;
   padding: 7px 8px;
-  border: 1px solid var(--composer-edge, transparent);
+  border: 1px solid var(--composer-edge, var(--sc-composer-line));
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
@@ -427,6 +423,7 @@
    pill. The token is transparent and typographic; color carries the same
    restrained capability language used in the tools menu. */
 .directiveInline {
+  position: relative;
   z-index: 1;
   justify-self: start;
   align-self: start;
@@ -437,22 +434,41 @@
   width: max-content;
   max-width: calc(100% - 20px);
   min-width: 0;
-  min-height: 26px;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--sc-radius-compact);
-  background: transparent;
+  min-height: 28px;
+  padding: 0 var(--sc-sp-2);
+  overflow: visible;
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border-radius: var(--sc-radius-pill);
+  background: color-mix(in srgb, currentColor 10%, transparent);
   color: var(--sc-link);
   font: inherit;
   font-size: var(--sc-fs-base);
   line-height: 1.625rem;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.directiveInline:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border-color: color-mix(in srgb, currentColor 38%, transparent);
 }
 .directiveInline > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.directiveClear {
+  flex: none;
+  opacity: 0.72;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .directiveInline::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
 }
 .directiveInline svg {
   flex: none;
@@ -546,6 +562,10 @@
 .composer:has(textarea:focus) {
   box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
 }
+.composer:has(textarea:focus-visible) {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -1px;
+}
 @media (forced-colors: active) {
   .composer {
     border-color: ButtonBorder;
@@ -586,12 +606,32 @@
   max-width: calc(100vw - 2rem);
   /* floating-ui's size middleware measures the room left between the trigger
      and the viewport edge; the fallback covers the first pre-measure frame. */
-  max-height: min(var(--tool-menu-available, 72dvh), 34rem);
+  max-height: min(var(--tool-menu-available, 76dvh), 40rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 6px;
   --chat-glass-base: var(--sc-composer-bg);
+}
+.toolsMenu[data-overflow] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+.toolsMenu .toolsGroup {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.toolsMenu .toolsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+.toolsMenu .toolsGroup :global(.mantine-Menu-label) {
+  padding: 4px 10px 1px;
+}
+.toolsMenu :global(.mantine-Menu-divider) {
+  margin-block: 5px;
 }
 .composerMenu[data-position^='top'] {
   --tool-menu-nudge: 4px;
@@ -773,6 +813,17 @@
 .modelOption .menuColumnSub {
   color: var(--picker-muted);
 }
+.pickerModelRow {
+  color: var(--picker-ink);
+  font-weight: var(--sc-weight-medium);
+}
+.pickerModelName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel:is(.modelSettingsPanel) {
     --picker-row: var(--sc-control-touch);
@@ -796,8 +847,8 @@
   scrollbar-width: none;
 }
 .learningMenu [role='menuitem'] {
-  min-height: 34px;
-  padding: 4px 8px;
+  min-height: 48px;
+  padding: 6px 8px;
   border-radius: var(--sc-radius-row);
   font-size: var(--sc-fs-md);
 }
@@ -812,7 +863,7 @@
 }
 @media (pointer: coarse) {
   .learningMenu [role='menuitem'] {
-    min-height: var(--sc-control-touch);
+    min-height: 56px;
   }
 }
 .learningModeRow {
@@ -820,6 +871,35 @@
   align-items: center;
   gap: var(--sc-sp-2-5);
   min-width: 0;
+}
+.learningModeText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.learningModeTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.learningModeSub {
+  overflow: hidden;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.learningMenu [aria-current='true'] .learningModeSub {
+  color: color-mix(in srgb, var(--sc-text) 72%, var(--sc-dimmed));
+}
+.learningMoreIcon {
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+.learningMoreIcon[data-open] {
+  transform: rotate(180deg);
 }
 .learningModeIcon {
   flex: none;
@@ -1031,6 +1111,7 @@
 }
 .composeArea:has(.composer[data-voice]) .starter,
 .composeArea:has(.composer[data-voice]) .homeActions,
+.composeArea:has(.composer[data-voice]) .mobileSuggestions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -1154,6 +1235,12 @@
 }
 .mobileSettingsTrigger:is(:hover, [aria-expanded='true']) > span {
   color: var(--sc-desktop-ink, var(--sc-text));
+}
+@media (max-width: 23em) {
+  .mobileSettingsTrigger > span {
+    gap: var(--sc-sp-1);
+    padding-inline: var(--sc-sp-1);
+  }
 }
 .mobileSettingsValue {
   min-width: 0;
@@ -2440,7 +2527,8 @@
     padding: 8px;
     column-gap: 6px;
     border-radius: var(--sc-radius-composer);
-    box-shadow: none;
+    border-color: var(--composer-edge, var(--sc-composer-line));
+    box-shadow: var(--sc-shadow-composer, none);
   }
   .thread .composer:has(textarea:focus) {
     box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
@@ -2808,7 +2896,7 @@
     margin: 4px auto;
     flex: 0 1 min(48vw, 13.25rem);
     min-width: 0;
-    height: var(--sc-control);
+    height: var(--sc-control-touch);
     padding: 0;
     white-space: nowrap;
   }
@@ -2850,6 +2938,33 @@
     padding: var(--sc-sp-1-5) var(--sc-sp-2);
     font-size: var(--sc-fs-md);
     border-radius: var(--sc-radius-pill);
+  }
+  .toolsGrid :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: 52px;
+    padding-inline: 10px;
+    border-radius: var(--sc-radius-panel);
+  }
+  .toolsGrid .menuText {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .toolsGrid .menuRowTitle {
+    display: -webkit-box;
+    max-inline-size: 100%;
+    overflow: hidden;
+    white-space: normal;
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .toolsGrid .menuRowHint {
+    max-inline-size: 100%;
+    font-size: var(--sc-fs-xs);
+    line-height: 1.25;
+  }
+  .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
+    padding: 6px 10px 2px;
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     margin-inline-end: var(--sc-sp-2-5);
@@ -3137,7 +3252,7 @@
   }
   .mobileSettingsTrigger {
     min-width: 60px;
-    max-width: min(10rem, 36vw);
+    max-width: min(10rem, 38vw);
     justify-content: center;
     color: var(--sc-phone-muted, var(--sc-dimmed));
     font-size: var(--sc-fs-base);
@@ -6080,6 +6195,23 @@
   flex: none;
   color: var(--sc-link);
 }
+.starterLabel {
+  flex: none;
+  color: var(--sc-link);
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-medium);
+}
+.starterText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.starterHint {
+  flex: none;
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-xs);
+}
 .starter:is(:hover, :focus-visible) {
   color: var(--sc-text);
   background: var(--sc-hover);
@@ -6132,10 +6264,92 @@
   color: var(--sc-text);
   background: var(--sc-hover);
 }
+/* Phone starter chips sit above the composer so first-run hints are visible
+   without taking over the empty canvas. */
+.mobileSuggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 10px;
+}
+.mobileSuggestionsHead {
+  display: flex;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-medium);
+}
+.mobileSuggestionsRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 2px 4px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+.mobileActionChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--sc-control-touch);
+  padding: 0 14px;
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-composer-bg, var(--sc-panel));
+  color: var(--sc-text);
+  font: inherit;
+  font-size: var(--sc-fs-md);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.mobileActionChip > svg {
+  flex: none;
+  color: var(--sc-link);
+}
+.mobileActionChip:is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+  border-color: var(--sc-line-strong, var(--sc-composer-line));
+}
+.mobileSuggestionsDismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-touch);
+  height: var(--sc-control-touch);
+  border: 0;
+  border-radius: var(--sc-radius-circle);
+  background: transparent;
+  color: var(--sc-dimmed);
+  cursor: pointer;
+}
+.mobileSuggestionsDismiss:is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+  color: var(--sc-text);
+}
 @media (max-width: 47.999em) {
-  .homeActions {
+  .starter {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 8px 12px;
+    text-align: center;
+  }
+  .starterText {
+    white-space: normal;
+  }
+  .starterHint {
     display: none;
   }
+}
+.homeActionMenu {
+  padding: 4px;
 }
 
 .deviceTools {
@@ -6149,6 +6363,12 @@
   padding: var(--sc-sp-2);
   border-radius: var(--sc-radius-menu);
   text-align:center;
+}
+.toolsMenu .deviceTools [role='menuitem'] {
+  min-height: 48px;
+  padding: 6px 4px;
+  gap: 2px;
+  font-size: var(--sc-fs-sm);
 }
 .toolsMenu .deviceTools :global(.mantine-Menu-itemSection[data-position='left']) {
   margin:0;
