@@ -157,7 +157,11 @@ internal class NativeLatexPlugin(
                 super.draw(canvas, text, start, end, x, top, y, bottom, paint)
                 return
             }
-            drawable.initWithKnownDimensions(canvas.width, paint.textSize)
+            val host = (drawable as? NativeLatexAsyncDrawable)?.hostView
+            val availableWidth = if (host != null && host.width > 0) {
+                (host.width - host.paddingLeft - host.paddingRight).coerceAtLeast(1)
+            } else canvas.width
+            drawable.initWithKnownDimensions(availableWidth, paint.textSize)
             val bounds = drawable.bounds
             val translationY = y - bounds.height() * inlineBaselineRatio(drawable)
             val save = canvas.save()
@@ -249,7 +253,18 @@ internal class NativeLatexAsyncDrawable(
     loader: AsyncDrawableLoader,
     resolver: ImageSizeResolver,
     val block: Boolean,
-) : AsyncDrawable(destination, loader, resolver, null)
+) : AsyncDrawable(destination, loader, resolver, null) {
+    /** The TextView actually painting this formula. Hardware acceleration shares one window
+     * canvas across every view, so the canvas width cannot size spans inside narrow hosts
+     * (table cells cap far below the screen width and would clip scaled formulas). */
+    var hostView: android.view.View? = null
+        private set
+
+    override fun setCallback2(callback: Drawable.Callback?) {
+        super.setCallback2(callback)
+        hostView = callback as? android.view.View
+    }
+}
 
 private data class NativeLatexKey(val latex: String, val block: Boolean, val textSize: Float, val color: Int)
 private class RenderedLatex(val bitmap: Bitmap, val width: Int, val height: Int, val baseLineRatio: Float)
