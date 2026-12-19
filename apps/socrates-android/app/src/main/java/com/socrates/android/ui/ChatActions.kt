@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -74,24 +75,40 @@ internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onEr
 internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhoto: () -> Unit,
     onFileSources: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
-    directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
+    directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false,
+    onIncognito: () -> Unit = {}) {
     SocratesSheet(onDismissRequest = onDismiss, floating = true) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp)) {
-            if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 8.dp, top = 4.dp),
-                fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted)
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AttachmentTile(ReferenceGlyph.Image, "照片", onPhoto, !incognito, Modifier.weight(1f))
-                AttachmentTile(ReferenceGlyph.Paperclip, "文件", onFileSources, !incognito, Modifier.weight(1f))
-                AttachmentTile(ReferenceGlyph.Camera, "拍照", onCamera, !incognito, Modifier.weight(1f))
+        // A bounded scrolling viewport keeps the pinned actions ahead of the gesture strip.
+        val sheetHeight = (LocalConfiguration.current.screenHeightDp * .42f).dp.coerceIn(320.dp, 420.dp)
+        Column(Modifier.fillMaxWidth().height(sheetHeight).padding(horizontal = 10.dp, vertical = 2.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 8.dp, top = 4.dp),
+                    fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted)
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AttachmentTile(ReferenceGlyph.Image, "照片", onPhoto, !incognito, Modifier.weight(1f))
+                    AttachmentTile(ReferenceGlyph.Paperclip, "文件", onFileSources, !incognito, Modifier.weight(1f))
+                    AttachmentTile(ReferenceGlyph.Camera, "拍照", onCamera, !incognito, Modifier.weight(1f))
+                }
+                ChatModePresets.all.chunked(2).forEach { rowModes ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rowModes.forEach { preset ->
+                            val modeEnabled = !incognito || preset.ephemeral
+                            ModeAction(preset, { onMode(preset); onDismiss() },
+                                active = directive == preset.instruction,
+                                hint = if (modeEnabled) preset.hint else "隐秘聊天不可用",
+                                enabled = modeEnabled, modifier = Modifier.weight(1f))
+                        }
+                        if (rowModes.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
-            ChatModePresets.all.forEach { preset ->
-                val modeEnabled = !incognito || preset.ephemeral
-                AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
-                    active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
-            }
+            AttachmentAction(ReferenceGlyph.EyeOff, if (incognito) "退出隐秘聊天" else "隐秘聊天", { onIncognito(); onDismiss() },
+                active = incognito, hint = if (incognito) "已开启" else "不会被保存")
             SocratesDivider(color = SocratesDesign.LineSubtle)
-            AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
-            AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, modifier = Modifier.weight(1f))
+                AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none", modifier = Modifier.weight(1f))
+            }
         }
     }
 }
@@ -126,13 +143,33 @@ private fun AttachmentTile(icon: ReferenceGlyph, title: String, onClick: () -> U
 }
 
 @Composable
-private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null, enabled: Boolean = true) {
+private fun ModeAction(preset: ChatModePreset, onClick: () -> Unit, active: Boolean,
+    hint: String, enabled: Boolean, modifier: Modifier = Modifier) {
+    val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
+    val contentColor = if (enabled) SocratesDesign.Ink else disabledContent
+    Row(modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
+        .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
+        .clickable(enabled = enabled, role = Role.Button, onClickLabel = "使用${preset.label}模式", onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(preset.icon, null, Modifier.size(20.dp), contentColor)
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(preset.label, color = contentColor, fontSize = 14.sp, lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(hint, color = if (enabled) SocratesDesign.Muted else disabledContent,
+                fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
     val contentColor = when {
         !enabled -> disabledContent
         else -> SocratesDesign.Ink
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+    Row(modifier.then(Modifier.fillMaxWidth()).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
         .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {

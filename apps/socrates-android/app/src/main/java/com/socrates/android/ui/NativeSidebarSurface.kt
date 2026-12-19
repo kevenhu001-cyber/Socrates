@@ -84,7 +84,7 @@ internal fun NativeSidebarSurface(
     val insets = AppSafeInsets.asPaddingValues()
     val top = if (searching) 12.dp else (53.dp - insets.calculateTopPadding()).coerceAtLeast(12.dp)
     val bottom = (34.dp - insets.calculateBottomPadding()).coerceAtLeast(8.dp)
-    val dockHeight = 48.dp + bottom
+    val dockHeight = 64.dp + bottom
     Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)
         .semantics { dismiss("关闭导航") { onClose(); true } }) {
         LazyColumn(
@@ -122,7 +122,7 @@ internal fun NativeSidebarSurface(
             } else {
                 item(key = "phone-directory") {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                        SidebarHeader(::toggleSearch)
+                        SidebarHeader()
                         PhoneDirectoryDestination(ReferenceGlyph.Home, "主页", onHome)
                         PhoneDirectoryDestination(ReferenceGlyph.Memory, "学习中心", onLearning)
                         PhoneDirectoryDestination(ReferenceGlyph.MoreApps, "更多", onMore)
@@ -130,8 +130,9 @@ internal fun NativeSidebarSurface(
                 }
             }
             if (ui.loggedIn) {
-                if (!searching) item(key = "history-separator") {
-                    SocratesDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 2.dp), color = SocratesDesign.LineSubtle)
+                if (!searching) item(key = "history-label") {
+                    Text("最近使用", Modifier.padding(start = 28.dp, end = 16.dp, top = 7.dp, bottom = 2.dp).semantics { heading() },
+                        fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Muted)
                 }
                 if (searching) item(key = "history") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp),
@@ -158,7 +159,7 @@ internal fun NativeSidebarSurface(
                     }
                 }
                 items(sessions, key = { "session-${it.id}" }, contentType = { "session" }) { session ->
-                    SidebarSession(session, selected = ui.current?.id == session.id, searching = searching,
+                    SidebarSession(session, selected = ui.current?.id == session.id, searching = searching && (query.isNotBlank() || tag != null || archived),
                         archived = archived, onSelect = { onSelect(session) }, onManage = { onSessionMenu(session) },
                         onRestore = { onRestore(session) })
                 }
@@ -190,43 +191,47 @@ internal fun NativeSidebarSurface(
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dockHeight + 12.dp)
             .background(Brush.verticalGradient(0f to surface.copy(alpha = 0f), .55f to surface.copy(alpha = .82f), 1f to surface)))
         Box(Modifier.align(Alignment.BottomCenter).blockPointerFallthrough().padding(bottom = bottom)) {
-            SidebarDock(onNew, onProfile)
+            SidebarDock(onNew, onProfile, ::toggleSearch, searching)
         }
     }
 }
 
 
 @Composable
-private fun SidebarHeader(onSearch: () -> Unit) {
+private fun SidebarHeader() {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text("Socrates", Modifier.weight(1f).semantics { heading() },
             fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
-        Box(Modifier.size(44.dp).background(SocratesDesign.PhoneControl, CircleShape)
-            .border(1.dp, SocratesDesign.LineSubtle, CircleShape), contentAlignment = Alignment.Center) {
-            SocratesIconButton(onClick = onSearch, modifier = Modifier.size(44.dp)) {
-                ReferenceIcon(ReferenceGlyph.Search, "搜索对话", Modifier.size(21.dp), SocratesDesign.Ink)
-            }
-        }
     }
 }
 
 @Composable
-private fun SidebarDock(onNew: () -> Unit, onProfile: () -> Unit) {
-    val pill = Modifier.height(52.dp)
+private fun SidebarDock(onNew: () -> Unit, onProfile: () -> Unit, onSearch: () -> Unit, searching: Boolean) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        SocratesButton(onClick = onNew, modifier = pill, shape = CircleShape,
-            containerColor = SocratesDesign.PhoneNew, contentColor = SocratesDesign.OnAccent,
-            contentPadding = PaddingValues(horizontal = 18.dp)) {
-            ReferenceIcon(ReferenceGlyph.NewChat, null, Modifier.size(21.dp))
-            Spacer(Modifier.width(9.dp))
-            Text("新聊天", fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        }
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(52.dp).background(SocratesDesign.PhoneControl, CircleShape)
             .border(1.dp, SocratesDesign.LineSubtle, CircleShape), contentAlignment = Alignment.Center) {
             SocratesIconButton(onClick = onProfile, modifier = Modifier.size(52.dp)) {
                 ReferenceIcon(ReferenceGlyph.Settings, "设置", Modifier.size(21.dp), SocratesDesign.Ink)
+            }
+        }
+        Box(Modifier.weight(1f).height(52.dp).clip(CircleShape)
+            .background(SocratesDesign.PhoneControl)
+            .border(1.dp, SocratesDesign.LineSubtle, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = "搜索对话", onClick = onSearch)
+            .semantics { contentDescription = "搜索对话" }
+            .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val ink = if (searching) SocratesDesign.Accent else SocratesDesign.Ink
+                ReferenceIcon(ReferenceGlyph.Search, null, Modifier.size(20.dp), ink)
+                Spacer(Modifier.width(9.dp))
+                Text("搜索", fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
+            }
+        }
+        Box(Modifier.size(52.dp).background(SocratesDesign.PhoneNew, CircleShape), contentAlignment = Alignment.Center) {
+            SocratesIconButton(onClick = onNew, modifier = Modifier.size(52.dp)) {
+                ReferenceIcon(ReferenceGlyph.NewChat, "新聊天", Modifier.size(21.dp), SocratesDesign.ChatPage)
             }
         }
     }
@@ -260,7 +265,7 @@ private fun SidebarSession(session: ChatSession, selected: Boolean, searching: B
     val title = session.title.ifBlank { session.topic.ifBlank { "新对话" } }
     Row(Modifier.fillMaxWidth()
         .background(if (selected) SocratesDesign.PillSelected else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).heightIn(min = 48.dp)
+        Column(Modifier.weight(1f).heightIn(min = 56.dp)
             .combinedClickable(role = Role.Button, onClick = onSelect, onLongClickLabel = "管理会话", onLongClick = onManage)
             .semantics { this.selected = selected }.padding(start = 28.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.Center) {
@@ -286,8 +291,5 @@ private fun SidebarSession(session: ChatSession, selected: Boolean, searching: B
             }
         }
         if (archived) SocratesTextButton(onClick = onRestore) { Text("恢复", style = MaterialTheme.typography.labelMedium) }
-        else SocratesIconButton(onClick = onManage, modifier = Modifier.size(48.dp)) {
-            ReferenceIcon(ReferenceGlyph.MoreHorizontal, "管理会话：$title", Modifier.size(18.dp), SocratesDesign.Muted)
-        }
     }
 }

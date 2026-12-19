@@ -67,7 +67,7 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
         assertTrue(controls.contains("PhoneNew = Color(0xFF4165E4)"))
         assertTrue(controls.contains("UserBubble = Color(0xFFEBF0FA); OnUserBubble = Color(0xFF0D0D0D)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFF0C2434); OnUserBubble = Color(0xFFECECEC)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFF0D2736); OnUserBubble = Color.White"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
@@ -87,6 +87,7 @@ class NativeControlsParityTest {
         val sheet = controls.substringAfter("fun SocratesSheet(").substringBefore("fun SocratesSwitch(")
         assertFalse("The shipped phone sheets hide the grabber", sheet.contains("size(34.dp, 4.dp)"))
         assertTrue(sheet.contains("containerColor: Color = SocratesDesign.FloatSurface"))
+        assertTrue(sheet.contains("SyncDialogSystemBars(clearDim = false)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("SocratesSheet(onDismissRequest = onDismiss, containerColor = SocratesDesign.Surface)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("sheetState = sheetState, containerColor = SocratesDesign.Surface"))
         assertTrue(sheet.contains("topStart = SocratesDesign.DialogRadius"))
@@ -129,11 +130,11 @@ class NativeControlsParityTest {
     @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
-        assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew, contentColor = SocratesDesign.OnAccent"))
+        assertTrue(app.contains("background(SocratesDesign.PhoneNew, CircleShape)"))
         assertFalse(app.contains("shadow(8.dp, CircleShape"))
         assertTrue(app.contains("item(key = \"phone-directory\")"))
         assertTrue(app.contains("ReferenceGlyph.Home"))
-        assertTrue(app.contains("Text(\"新聊天\""))
+        assertTrue(app.contains("ReferenceGlyph.NewChat"))
         assertTrue(app.contains("ReferenceGlyph.Settings"))
         assertTrue(app.contains("ReferenceGlyph.Search"))
         assertFalse(app.contains("0xFF21B99F"))

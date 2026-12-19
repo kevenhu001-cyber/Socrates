@@ -284,7 +284,7 @@ private fun Modifier.floatingControl(): Modifier {
 private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, state: LazyListState, modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), state = state,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(26.dp)) {
+        verticalArrangement = Arrangement.spacedBy(18.dp)) {
         if (sections.isEmpty()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp)

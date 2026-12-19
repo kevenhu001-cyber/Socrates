@@ -1,8 +1,5 @@
 package com.socrates.android.ui
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -53,8 +50,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
 
 /** Native reference geometry, normalized from 701 px captures to a 390 dp viewport.
@@ -120,22 +115,22 @@ object SocratesDesign {
 
     internal fun applyPalette(dark: Boolean) {
         if (dark) {
-            Ink = Color(0xFFECECEC); Muted = Color(0xFFB4B4B4); Faint = Color(0xFF707070)
-            Accent = Color(0xFF4165E4); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
+            Ink = Color.White; Muted = Color(0xFFB4B4B4); Faint = Color(0xFF707070)
+            Accent = Color(0xFF4EAEF8); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
             ToneInfo = Color(0xFFA5D8FF); ToneSuccess = Color(0xFF8CE99A)
             ToneWarning = Color(0xFFFFC078); ToneDanger = Color(0xFFFFA8A8)
-            ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color(0xFFECECEC)
+            ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color.White
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF858585); Placeholder = Color(0xFF9A9A9A)
             Avatar = Color(0xFF777777); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Mobile ChatGPT uses a quiet blue user bubble; keep it darker than the send accent.
-            UserBubble = Color(0xFF0C2434); OnUserBubble = Color(0xFFECECEC)
-            SidebarSurface = Color(0xFF171717); PhoneBackdrop = Color.Black
-            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4165E4); PhoneEdge = Color(0x24FFFFFF)
+            UserBubble = Color(0xFF0D2736); OnUserBubble = Color.White
+            SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color.Black
+            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4EAEF8); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
-                0xFFECECEC.toInt(), 0xFFB4B4B4.toInt(), 0xFF707070.toInt(),
+                0xFFFFFFFF.toInt(), 0xFFB4B4B4.toInt(), 0xFF707070.toInt(),
                 0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
             )
         } else {
@@ -407,26 +402,6 @@ fun SocratesAlert(onDismissRequest: () -> Unit, confirmButton: @Composable () ->
     }
 }
 
-private tailrec fun findActivity(context: Context): Activity? = when (context) {
-    is Activity -> context
-    is ContextWrapper -> findActivity(context.baseContext)
-    else -> null
-}
-
-// Attached dialog windows can miss the navigation-bar inset that the host activity reports.
-@Composable
-private fun dialogMissingBottomInset(): Dp {
-    val density = LocalDensity.current
-    val context = LocalContext.current
-    val dialogInset = AppSafeInsets.only(WindowInsetsSides.Bottom).getBottom(density)
-    val activityInset = remember(context) {
-        val activity = findActivity(context)
-        activity?.window?.decorView?.let(ViewCompat::getRootWindowInsets)
-            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-    }
-    return with(density) { (activityInset - dialogInset).coerceAtLeast(0).toDp() }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
@@ -435,15 +410,17 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        SyncDialogSystemBars(clearDim = false)
         // Sheets own their IME avoidance once. Without this, opening a picker while the
         // composer keyboard is visible leaves the bottom sheet underneath the keyboard.
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = "关闭面板", onClick = onDismissRequest))
-            val missingBottomInset = dialogMissingBottomInset()
-            Box(Modifier.then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp + missingBottomInset) else Modifier),
-                contentAlignment = Alignment.BottomCenter) {
-                NativeSurfaceEntrance(distance = 24.dp, initialAlpha = .72f) {
+            // Attached dialog windows can under-report the bottom gesture zone.
+            Box(Modifier.align(Alignment.BottomCenter)
+                .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp) else Modifier)
+                .offset(y = if (floating) (-36).dp else 0.dp)) {
+                NativeSurfaceEntrance(distance = 0.dp, initialAlpha = .72f) {
                     val shape = if (floating) RoundedCornerShape(SocratesDesign.DialogRadius)
                         else RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius)
                     Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)

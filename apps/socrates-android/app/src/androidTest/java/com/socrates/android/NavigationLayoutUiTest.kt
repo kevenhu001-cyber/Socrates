@@ -119,7 +119,7 @@ class NavigationLayoutUiTest {
         compose.runOnIdle { assertEquals(1, menu); assertFalse(work) }
     }
 
-    @Test fun conversationHeaderKeepsNewChatAndMenuInsteadOfInventingRoutes() {
+    @Test fun conversationHeaderKeepsVoiceAndMenuInsteadOfInventingRoutes() {
         var newChat = 0
         compose.setContent {
             SocratesTheme {
@@ -129,10 +129,10 @@ class NavigationLayoutUiTest {
             }
         }
         compose.onNodeWithText("工作").assertDoesNotExist()
-        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed().performClick()
-        compose.runOnIdle { assertEquals(1, newChat) }
+        compose.onNodeWithContentDescription("语音选项").assertIsDisplayed()
         compose.onNodeWithContentDescription("对话菜单").performClick()
-        compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
+        compose.onNodeWithText("新建对话").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, newChat) }
     }
 
     @Test fun shortLargeTypeDrawerKeepsBothBottomControlsVisibleWithSearchExpanded() {
@@ -153,7 +153,7 @@ class NavigationLayoutUiTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("设置").assertIsDisplayed().performClick()
-        compose.onNodeWithText("新聊天").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("新聊天").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, profile); assertEquals(1, newChat) }
     }
 
@@ -174,7 +174,7 @@ class NavigationLayoutUiTest {
         val last = compose.onNodeWithText("回归夹具 50")
         assertTrue(last.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom <= footerTop)
         assertEquals(footerTop, settings.fetchSemanticsNode().boundsInRoot.top, 1f)
-        compose.onNodeWithText("新聊天").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription("新聊天").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithContentDescription("搜索对话").performClick()
         compose.waitUntilExactlyOneExists(hasSetTextAction(), timeoutMillis = 2_000)
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performImeAction()
@@ -227,7 +227,6 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("课程笔记").performClick()
         compose.runOnIdle { assertEquals(item.id, opened) }
         compose.onNodeWithContentDescription("搜索对话").performClick()
-        compose.onNodeWithContentDescription("管理会话：课程笔记").assertHasClickAction()
         compose.onNode(hasSetTextAction()).performTextInput("不同的关键词")
         list.performScrollToNode(hasText("清除筛选"))
         compose.onNodeWithText("清除筛选").performClick()
@@ -296,7 +295,7 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("已完成 2 项").assertIsDisplayed()
     }
 
-    @Test fun existingConversationKeepsNewChatAndActions() {
+    @Test fun existingConversationKeepsVoiceAndActions() {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
@@ -304,10 +303,10 @@ class NavigationLayoutUiTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed()
+        compose.onNodeWithContentDescription("语音选项").assertIsDisplayed()
         compose.onNodeWithText("论文分析").assertDoesNotExist()
         compose.onNodeWithContentDescription("对话菜单").performClick()
-        compose.onNodeWithText("新建对话").assertDoesNotExist()
+        compose.onNodeWithText("新建对话").assertIsDisplayed()
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
     }
 
@@ -319,7 +318,7 @@ class NavigationLayoutUiTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
+        compose.onNodeWithContentDescription("语音选项").assertDoesNotExist()
         compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
     }
 
