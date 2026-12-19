@@ -120,14 +120,19 @@ internal fun NativeSettingsDialog(
     val focus = LocalFocusManager.current
     fun open(action: () -> Unit): () -> Unit = { focus.clearFocus(); action() }
     val details = generalSections()
-    val customize = if (!signedIn) emptyList() else listOf(
+    /* ADR: every preference stays visible while signed out; account-scoped
+     * rows route to the login flow instead of hiding. */
+    val customize = listOf(
         SettingsSection("personal", rows = buildList {
-            add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories", open = open(onMemory)))
-            if (onPlugins != null) add(SettingsEntry("插件", ReferenceGlyph.Plugin, keywords = "扩展 plugins connectors", open = open(onPlugins)))
+            add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories",
+                open = open { if (signedIn) onMemory() else onAuth() }))
+            if (onPlugins != null) add(SettingsEntry("插件", ReferenceGlyph.Plugin, keywords = "扩展 plugins connectors",
+                open = open { if (signedIn) onPlugins?.invoke() else onAuth() }))
         })
     )
     val index = indexSections(
         signedIn, accountName,
+        onLogin = open(onAuth),
         onAccount = open(onAccount),
         onSwitch = onSwitchAccount?.let { open { prompt = SettingsPrompt.Switch } },
         onProviders = open(onProviders),
@@ -213,6 +218,7 @@ internal fun NativeSettingsDialog(
 private fun indexSections(
     signedIn: Boolean,
     accountName: String,
+    onLogin: () -> Unit,
     onAccount: () -> Unit,
     onSwitch: (() -> Unit)?,
     onProviders: () -> Unit,
@@ -223,26 +229,33 @@ private fun indexSections(
     onGeneral: () -> Unit,
     onAbout: () -> Unit,
 ): List<SettingsSection> = buildList {
+    /* Account-scoped destinations stay listed while signed out; tapping one
+     * opens the login flow (onLogin) instead of the gated surface. */
+    fun gated(real: () -> Unit): () -> Unit = { if (signedIn) real() else onLogin() }
     add(SettingsSection("account", rows = buildList {
-        if (signedIn) {
-            add(SettingsEntry("账户", ReferenceGlyph.Person, accountName.takeIf { it.isNotBlank() && it != "登录" },
-                keywords = "账号资料与安全 帐号 密码 邮箱 用量 account profile password email", identity = true, open = onAccount))
-            if (onSwitch != null) add(SettingsEntry("切换账户", ReferenceGlyph.Refresh,
-                keywords = "切换账号 switch account", open = onSwitch))
-            add(SettingsEntry("模型与服务商", ReferenceGlyph.MoreApps,
-                keywords = "模型与服务 供应商 提供商 密钥 model provider api key", highlighted = true, open = onProviders))
-        } else add(SettingsEntry("登录 Socrates", ReferenceGlyph.Person, keywords = "登入 login sign in",
-            highlighted = true, open = onAuth))
+        add(SettingsEntry("账户", ReferenceGlyph.Person,
+            if (signedIn) accountName.takeIf { it.isNotBlank() && it != "登录" } else null,
+            keywords = "账号资料与安全 帐号 密码 邮箱 用量 account profile password email",
+            identity = signedIn,
+            subtitle = if (signedIn) null else "登录后查看账号资料与安全",
+            open = gated(onAccount)))
+        if (onSwitch != null) add(SettingsEntry("切换账户", ReferenceGlyph.Refresh,
+            keywords = "切换账号 switch account", open = gated(onSwitch)))
+        add(SettingsEntry("模型与服务商", ReferenceGlyph.MoreApps,
+            keywords = "模型与服务 供应商 提供商 密钥 model provider api key", highlighted = true,
+            open = gated(onProviders)))
+        if (!signedIn) add(SettingsEntry("登录 Socrates", ReferenceGlyph.Person, keywords = "登入 login sign in",
+            highlighted = true, open = onLogin))
     }))
-    if (signedIn) add(SettingsSection("customize", rows = listOf(
+    add(SettingsSection("customize", rows = listOf(
         SettingsEntry(SettingsPage.Customize.title, ReferenceGlyph.StuffTools, subtitle = customizeHint,
             keywords = "个性化 customize personalize", open = onCustomize),
     )))
     add(SettingsSection("preferences", rows = buildList {
         add(SettingsEntry("常规", ReferenceGlyph.Settings, keywords = "偏好设置 通用 general", open = onGeneral))
         add(SettingsEntry("关于 Socrates", ReferenceGlyph.Info, keywords = "版本 应用信息 about version", open = onAbout))
-        if (signedIn) add(SettingsEntry("语音", ReferenceGlyph.VoiceWave,
-            keywords = "语音输入偏好 录音 麦克风 听写 识别语言 voice dictation microphone", open = onVoice))
+        add(SettingsEntry("语音", ReferenceGlyph.VoiceWave,
+            keywords = "语音输入偏好 录音 麦克风 听写 识别语言 voice dictation microphone", open = gated(onVoice)))
     }))
     if (signedIn) add(SettingsSection("login", rows = listOf(
         SettingsEntry("退出登录", ReferenceGlyph.SignOut, keywords = "登出 logout sign out", destructive = true, open = onAuth),

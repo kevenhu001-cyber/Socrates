@@ -3,6 +3,7 @@ package com.socrates.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -14,8 +15,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
 /** Browser-first account access: the sheet opens the production web login in
@@ -78,34 +81,66 @@ private fun CustomTabLoginSurface(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("custom-tab-login-surface"),
+        modifier.fillMaxSize().padding(horizontal = 24.dp).testTag("custom-tab-login-surface"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (busy) BrandLoading(size = 44.dp)
-        else Box(
-            Modifier.size(56.dp).background(SocratesDesign.PhoneControl, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(25.dp), tint = SocratesDesign.Ink)
-        }
-        Spacer(Modifier.height(18.dp))
+        BrandMark(Modifier.size(44.dp).testTag("auth-brand"), animated = busy)
+        Spacer(Modifier.height(16.dp))
         Text(
-            if (busy) "正在浏览器中完成登录" else "继续浏览器登录",
+            "登录 Socrates",
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
+            fontWeight = FontWeight.SemiBold,
             color = SocratesDesign.Ink,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            "在浏览器标签页确认账号后会自动返回 Socrates；浏览器 Cookie 不会进入应用。",
-            style = MaterialTheme.typography.bodyMedium,
+            "在浏览器中完成登录，支持密码、Google、GitHub、邮箱验证码与两步验证。",
+            Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
             color = SocratesDesign.Muted,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(28.dp))
+
+        if (busy) {
+            BrandLoading(size = 40.dp, label = "正在打开浏览器")
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "正在浏览器中完成登录",
+                style = MaterialTheme.typography.bodyMedium,
+                color = SocratesDesign.Muted,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            SocratesButton(
+                onClick = onRetry,
+                modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("custom-tab-login-retry"),
+                shape = CircleShape,
+                containerColor = SocratesDesign.Ink,
+                contentColor = SocratesDesign.Page,
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            ) {
+                Text(
+                    if (error == null) "打开浏览器登录" else "重试浏览器登录",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "浏览器 Cookie 不会进入应用。",
+                style = MaterialTheme.typography.bodySmall,
+                color = SocratesDesign.Muted,
+                textAlign = TextAlign.Center,
+            )
+        }
+
         if (error != null) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 error,
                 Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag("custom-tab-login-error"),
@@ -113,12 +148,6 @@ private fun CustomTabLoginSurface(
                 color = SocratesDesign.Danger,
                 textAlign = TextAlign.Center,
             )
-        }
-        if (!busy) {
-            Spacer(Modifier.height(18.dp))
-            SocratesOutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("custom-tab-login-retry")) {
-                Text(if (error == null) "重新打开浏览器" else "重试浏览器登录", textAlign = TextAlign.Center)
-            }
         }
     }
 }

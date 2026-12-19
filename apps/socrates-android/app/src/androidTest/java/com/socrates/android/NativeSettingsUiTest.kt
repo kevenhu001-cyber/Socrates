@@ -47,16 +47,27 @@ class NativeSettingsUiTest {
         compose.onNodeWithText("模型与服务商").assertIsDisplayed()
     }
 
-    @Test fun signedOutSettingsKeepGeneralAndLoginWithoutShowingPrivatePreferences() {
+    @Test fun signedOutSettingsListEveryOptionAndGateAccountRowsBehindLogin() {
         var loginOpens = 0
         launch(signedIn = false, onAuth = { loginOpens++ })
 
-        compose.onNodeWithText("账号资料与安全").assertDoesNotExist()
-        compose.onNodeWithText("记忆").assertDoesNotExist()
         compose.onNodeWithText("常规").assertIsDisplayed()
+        compose.onNodeWithText("关于 Socrates").assertIsDisplayed()
+        compose.onNodeWithText("自定义 Socrates").assertIsDisplayed()
+        compose.onNodeWithText("语音").assertIsDisplayed()
+        compose.onNodeWithText("模型与服务商").assertIsDisplayed()
+        compose.onNodeWithText("账户").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        compose.onNodeWithText("退出登录").assertDoesNotExist()
         compose.onNodeWithText("连接设置").assertDoesNotExist()
-        compose.onNodeWithText("登录 Socrates").performClick()
+
+        // Account-scoped rows stay visible but route to the login flow.
+        compose.onNodeWithText("语音").performClick()
         compose.runOnIdle { assertEquals(1, loginOpens) }
+        compose.onNodeWithText("模型与服务商").performClick()
+        compose.runOnIdle { assertEquals(2, loginOpens) }
+        compose.onNodeWithText("登录 Socrates").performClick()
+        compose.runOnIdle { assertEquals(3, loginOpens) }
     }
 
     @Test fun aLargeFontStacksAccountMetadataUnderItsLabel() {
@@ -72,13 +83,12 @@ class NativeSettingsUiTest {
         assertTrue(value.top >= title.bottom)
     }
 
-    @Test fun signedOutSearchDoesNotExposeAccountOnlySettings() {
-        launch(signedIn = false)
+    @Test fun signedOutSearchFindsGatedSettingsAndRoutesThemToLogin() {
+        var loginOpens = 0
+        launch(signedIn = false, onAuth = { loginOpens++ })
         searchField().performTextInput("api key")
-        compose.onNodeWithText("未找到相关设置").assertIsDisplayed()
-        compose.onNodeWithText("模型与服务商").assertDoesNotExist()
-        compose.onNodeWithContentDescription("清除搜索").performClick()
-        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
+        compose.onNodeWithText("模型与服务商").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(1, loginOpens) }
     }
 
     private fun launch(
