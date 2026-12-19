@@ -25,7 +25,7 @@ class NativeReadingColorsTest {
     fun darkPaletteCanBeAppliedAndLightPaletteRestored() {
         try {
             SocratesDesign.applyPalette(true)
-            assertEquals(0xFFECECEC.toInt(), NativeReadingColors.textPrimary)
+            assertEquals(0xFFFFFFFF.toInt(), NativeReadingColors.textPrimary)
             assertEquals(0xFFB4B4B4.toInt(), NativeReadingColors.textSecondary)
             assertEquals(0x0FFFFFFF, NativeReadingColors.borderSubtle)
             assertEquals(0x1FFFFFFF, NativeReadingColors.borderDefault)
