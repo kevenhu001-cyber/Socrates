@@ -127,7 +127,8 @@ class FeatureScreensContractTest {
         assertTrue(actions.contains("heightIn(min = 52.dp)"))
         assertTrue(actions.contains("ChatModePresets.all.forEach"))
         assertFalse(actions.contains("chunked(2)"))
-        assertTrue(actions.contains("floatingOffset = (-145).dp"))
+        assertTrue(actions.contains("floatingOffset = -composerLift"))
+        assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }

@@ -78,47 +78,52 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false,
     onIncognito: () -> Unit = {}) {
+    val composerLift = 145.dp
     SocratesSheet(onDismissRequest = onDismiss, floating = true,
         containerColor = SocratesDesign.FloatSurface, cornerRadius = 24.dp,
-        floatingOffset = (-145).dp, dimBehind = false) {
+        floatingOffset = -composerLift, dimBehind = false) {
         // ChatGPT's mobile tools surface is a single floating list above the composer:
         // action first, muted capability copy on the same line, overflow scrolling inside the card.
-        val sheetHeight = (LocalConfiguration.current.screenHeightDp * .46f).dp.coerceIn(340.dp, 450.dp)
-        val scrollState = rememberScrollState()
-        Box(Modifier.fillMaxWidth().height(sheetHeight).padding(horizontal = 8.dp, vertical = 2.dp).testTag("attachment-sheet")) {
-        Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
-            if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
-                fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted)
-            AttachmentAction(ReferenceGlyph.Paperclip, "添加照片和文件", onFileSources,
-                hint = "浏览并上传文件", enabled = !incognito)
-            AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto,
-                hint = "从相册选择", enabled = !incognito)
-            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera,
-                hint = "拍摄新照片", enabled = !incognito)
-            ChatModePresets.all.forEach { preset ->
-                val modeEnabled = !incognito || preset.ephemeral
-                AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
-                    active = directive == preset.instruction,
-                    hint = if (modeEnabled) preset.hint else "隐秘聊天不可用",
-                    enabled = modeEnabled)
+        BoxWithConstraints {
+            val desiredHeight = (LocalConfiguration.current.screenHeightDp * .46f).dp.coerceIn(340.dp, 450.dp)
+            val heightAboveComposer = (maxHeight - composerLift - 8.dp).coerceAtLeast(160.dp)
+            val sheetHeight = desiredHeight.coerceAtMost(heightAboveComposer)
+            val scrollState = rememberScrollState()
+            Box(Modifier.fillMaxWidth().height(sheetHeight).padding(horizontal = 8.dp, vertical = 2.dp).testTag("attachment-sheet")) {
+                Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
+                    if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+                        fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted)
+                    AttachmentAction(ReferenceGlyph.Paperclip, "添加照片和文件", onFileSources,
+                        hint = "浏览并上传文件", enabled = !incognito)
+                    AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto,
+                        hint = "从相册选择", enabled = !incognito)
+                    AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera,
+                        hint = "拍摄新照片", enabled = !incognito)
+                    ChatModePresets.all.forEach { preset ->
+                        val modeEnabled = !incognito || preset.ephemeral
+                        AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
+                            active = directive == preset.instruction,
+                            hint = if (modeEnabled) preset.hint else "隐秘聊天不可用",
+                            enabled = modeEnabled)
+                    }
+                    AttachmentAction(ReferenceGlyph.EyeOff, if (incognito) "退出隐秘聊天" else "隐秘聊天", { onIncognito(); onDismiss() },
+                        active = incognito, hint = if (incognito) "已开启" else "不会被保存")
+                    AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, hint = "连接外部工具")
+                    AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning,
+                        active = reasoning != "none", hint = if (reasoning == "none") "调整思考深度" else "当前已启用")
+                }
+                val maxScroll = scrollState.maxValue
+                if (maxScroll > 0) {
+                    val viewportPx = with(LocalDensity.current) { sheetHeight.toPx() }
+                    val thumbFraction = (viewportPx / (viewportPx + maxScroll)).coerceIn(.12f, 1f)
+                    val thumbHeight = (sheetHeight * thumbFraction).coerceAtLeast(34.dp)
+                    val travel = (sheetHeight - thumbHeight - 8.dp).coerceAtLeast(0.dp)
+                    val progress = (scrollState.value.toFloat() / maxScroll).coerceIn(0f, 1f)
+                    Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
+                        .offset(y = travel * progress).width(3.dp).height(thumbHeight)
+                        .clip(CircleShape).background(Color.White.copy(alpha = .28f)))
+                }
             }
-            AttachmentAction(ReferenceGlyph.EyeOff, if (incognito) "退出隐秘聊天" else "隐秘聊天", { onIncognito(); onDismiss() },
-                active = incognito, hint = if (incognito) "已开启" else "不会被保存")
-            AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, hint = "连接外部工具")
-            AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning,
-                active = reasoning != "none", hint = if (reasoning == "none") "调整思考深度" else "当前已启用")
-        }
-        val maxScroll = scrollState.maxValue
-        if (maxScroll > 0) {
-            val viewportPx = with(LocalDensity.current) { sheetHeight.toPx() }
-            val thumbFraction = (viewportPx / (viewportPx + maxScroll)).coerceIn(.12f, 1f)
-            val thumbHeight = (sheetHeight * thumbFraction).coerceAtLeast(34.dp)
-            val travel = (sheetHeight - thumbHeight - 8.dp).coerceAtLeast(0.dp)
-            val progress = (scrollState.value.toFloat() / maxScroll).coerceIn(0f, 1f)
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
-                .offset(y = travel * progress).width(3.dp).height(thumbHeight)
-                .clip(CircleShape).background(Color.White.copy(alpha = .28f)))
-        }
         }
     }
 }
