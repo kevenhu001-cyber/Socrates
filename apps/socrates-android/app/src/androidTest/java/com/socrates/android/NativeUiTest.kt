@@ -14,7 +14,7 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").assertExists()
         compose.onNodeWithContentDescription("打开侧边栏").assertExists()
-        compose.onNodeWithContentDescription("模型设置").assertExists()
+        compose.onNodeWithContentDescription("聊天工具").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
         capture("home")
     }
@@ -44,8 +44,8 @@ class NativeUiTest {
 
     @Test fun incognitoHomeUsesEphemeralPlaceholderAndHidesDurableModes() {
         waitHome()
-        compose.onNodeWithContentDescription("开启隐秘聊天").performClick()
-        compose.onNodeWithContentDescription("关闭隐秘聊天").assertExists()
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("隐秘聊天").performClick()
         compose.onNodeWithText("隐秘聊天，不会被保存").assertExists()
         compose.onNodeWithText("深度调研").assertDoesNotExist()
         compose.onNodeWithText("写作").assertExists()
@@ -53,9 +53,10 @@ class NativeUiTest {
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("深度调研", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("写作", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty())
-        compose.onNodeWithText("准备好开始了吗？").performTouchInput { click(center) }
+        compose.onNodeWithText("准备好开始了吗？", substring = true).performTouchInput { click(center) }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("关闭隐秘聊天").performClick()
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("隐秘聊天").performClick()
         compose.onNodeWithText("询问 Socrates").assertExists()
     }
 
@@ -64,19 +65,19 @@ class NativeUiTest {
         fun compactRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
-            val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
+            val action = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
             org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
-            org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
+            org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
             org.junit.Assert.assertTrue(tools.right <= editor.left + 1f)
-            org.junit.Assert.assertTrue(editor.right <= effort.left + 1f)
+            org.junit.Assert.assertTrue(editor.right <= action.left + 1f)
         }
         fun expandedRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
-            val effort = compose.onNodeWithContentDescription("推理强度").fetchSemanticsNode().boundsInRoot
+            val action = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
             org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
-            org.junit.Assert.assertEquals(tools.center.y, effort.center.y, 1f)
-            org.junit.Assert.assertTrue(tools.right <= effort.left + 1f)
+            org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
+            org.junit.Assert.assertTrue(tools.right <= action.left + 1f)
         }
         compactRow()
         compose.onNodeWithContentDescription("消息输入框").performClick()
@@ -129,7 +130,7 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
         compose.onNodeWithTag("sidebar-list").assertIsDisplayed()
         compose.onNodeWithText("主页").assertIsDisplayed()
-        compose.onNodeWithText("新建").assertIsDisplayed()
+        compose.onNodeWithText("新聊天").assertIsDisplayed()
         compose.onNodeWithText("学习中心").assertIsDisplayed()
         compose.onNodeWithContentDescription("搜索对话").assertIsDisplayed()
         compose.onNodeWithContentDescription("设置").assertIsDisplayed()
@@ -201,7 +202,8 @@ class NativeUiTest {
     @Test fun reasoningPickerUsesRealSupportedValuesAndKeepsDraft() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的草稿")
-        compose.onNodeWithContentDescription("推理强度").performClick()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
+        compose.onNodeWithText("推理强度").performClick()
         compose.onNodeWithContentDescription("调节思考强度")
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
         compose.onNodeWithText("高").assertIsDisplayed()
@@ -209,7 +211,8 @@ class NativeUiTest {
         listOf("不启用", "低", "中", "高").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("不启用").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
-        compose.onNodeWithContentDescription("推理强度").performClick()
+        compose.onNodeWithContentDescription("聊天工具").performClick()
+        compose.onNodeWithText("推理强度").performClick()
         compose.onNodeWithContentDescription("已选择").assertExists()
         compose.onNodeWithText("高").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")

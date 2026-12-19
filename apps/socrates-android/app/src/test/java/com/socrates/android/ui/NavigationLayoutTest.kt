@@ -14,10 +14,8 @@ class NavigationLayoutTest {
         val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
         assertTrue(header.contains("val showWorkspaceTabs = work"))
         assertTrue(header.contains("ChatWorkspaceTabs(work"))
-        assertTrue(header.contains("session?.title?.takeIf"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
         assertTrue(header.contains("CircleAction(\"新建对话\", onNew"))
-        assertTrue(header.contains("CircleAction(\"语音输入\", onVoice"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
     }
 
@@ -37,7 +35,7 @@ class NavigationLayoutTest {
         assertFalse("A separate Dialog window is inset by the status bar on some OEMs", drawer.contains("Dialog("))
         assertFalse(drawer.contains("DialogWindowProvider"))
         assertTrue(drawer.contains("BackHandler { drawerState.close() }"))
-        assertTrue(source("SocratesApp.kt").contains("SocratesDrawerSheet(Modifier.fillMaxWidth()"))
+        assertTrue(source("SocratesApp.kt").contains("SocratesDrawerSheet(Modifier.fillMaxWidth(.82f)"))
         assertTrue(drawer.contains("Modifier.clearAndSetSemantics {}"))
         assertTrue(controls.contains("WindowInsets.systemGestures.only(WindowInsetsSides.Bottom)"))
     }

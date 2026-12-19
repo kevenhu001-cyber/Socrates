@@ -19,7 +19,7 @@ class NativeControlsParityTest {
     @Test fun paletteAndTypographyFollowCurrentFrontendNeutralTokens() {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
-        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFF4F4F4", "0x260D0D0D").forEach {
+        listOf("0xFF0D0D0D", "0xFF5D5D5D", "0xFFF3F3F3", "0x260D0D0D").forEach {
             assertTrue("Missing frontend-next-aligned token $it", controls.contains(it))
         }
         assertTrue(theme.contains("background = SocratesDesign.Page"))
@@ -28,8 +28,8 @@ class NativeControlsParityTest {
 
     @Test fun controlsKeepTouchTargetsAndExposeFocusDisabledAndSelectionSemantics() {
         val controls = uiSource("SocratesControls.kt")
-        assertTrue(controls.contains("heightIn(min = 44.dp)"))
-        assertTrue(controls.contains("sizeIn(minWidth = 44.dp, minHeight = 44.dp)"))
+        assertTrue(controls.contains("heightIn(min = 48.dp)"))
+        assertTrue(controls.contains("sizeIn(minWidth = 48.dp, minHeight = 48.dp)"))
         assertTrue(controls.contains("onFocusChanged"))
         assertTrue(controls.contains("this.disabled()"))
         assertTrue(controls.contains("role = Role.Switch"))
@@ -46,13 +46,13 @@ class NativeControlsParityTest {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
         listOf(
-            "var Accent = Color(0xFF3A83F7)",
+            "var Accent = Color(0xFF4165E4)",
             "var Link = Color(0xFF0169CC)",
             "var PillSelected = Color(0x1F0D0D0D)",
             "var LineSubtle = Color(0x0D0D0D0D)",
             "var LineStrong = Color(0x260D0D0D)",
             "var Placeholder = Color(0xFF8F8F8F)",
-            "var Avatar = Color(0xFF0F7F6B)",
+            "var Avatar = Color(0xFF6B6B6B)",
             "val ControlRadius = 10.dp",
             "val RowRadius = 8.dp",
             "val DialogRadius = 20.dp",
@@ -65,8 +65,8 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
-        assertTrue(controls.contains("PhoneNew = Color(0xFF4AA2EA)"))
-        assertTrue(controls.contains("UserBubble = Color(0xFFE3EDFF); OnUserBubble = Color(0xFF0D0D0D)"))
+        assertTrue(controls.contains("PhoneNew = Color(0xFF4165E4)"))
+        assertTrue(controls.contains("UserBubble = Color(0xFFEBF0FA); OnUserBubble = Color(0xFF0D0D0D)"))
         assertTrue(controls.contains("UserBubble = Color(0xFF0C2434); OnUserBubble = Color(0xFFECECEC)"))
     }
 
@@ -100,7 +100,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
         assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
-        assertTrue(app.contains("lineHeight = 28.sp, color = SocratesDesign.OnUserBubble"))
+        assertTrue(app.contains("lineHeight = 26.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("val compactConversation = !recording && !draftWraps"))
@@ -127,11 +127,11 @@ class NativeControlsParityTest {
     @Test fun sidebarChromeUsesTheSharedIconsAndPillRoles() {
         val app = uiSource("NativeSidebarSurface.kt")
         assertTrue(app.contains("RoundedCornerShape(SocratesDesign.RowRadius)"))
-        assertTrue(app.contains("containerColor = SocratesDesign.Ink, contentColor = SocratesDesign.Page"))
+        assertTrue(app.contains("containerColor = SocratesDesign.PhoneNew, contentColor = SocratesDesign.OnAccent"))
         assertFalse(app.contains("shadow(8.dp, CircleShape"))
         assertTrue(app.contains("item(key = \"phone-directory\")"))
         assertTrue(app.contains("ReferenceGlyph.Home"))
-        assertTrue(app.contains("Text(\"新建\""))
+        assertTrue(app.contains("Text(\"新聊天\""))
         assertTrue(app.contains("ReferenceGlyph.Settings"))
         assertTrue(app.contains("ReferenceGlyph.Search"))
         assertFalse(app.contains("0xFF21B99F"))

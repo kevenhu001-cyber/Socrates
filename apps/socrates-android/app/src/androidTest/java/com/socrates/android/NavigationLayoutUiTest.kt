@@ -62,7 +62,7 @@ class NavigationLayoutUiTest {
         compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
     }
 
-    @Test fun conversationHeaderDisplaysCenteredThreadTitle() {
+    @Test fun conversationHeaderKeepsTheReadingCanvasQuiet() {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
@@ -70,7 +70,7 @@ class NavigationLayoutUiTest {
                 }
             }
         }
-        compose.onNodeWithText("产品计划").assertIsDisplayed()
+        compose.onNodeWithText("产品计划").assertDoesNotExist()
         compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
     }
 
@@ -153,7 +153,7 @@ class NavigationLayoutUiTest {
         compose.onNode(hasSetTextAction()).performImeAction()
         compose.waitForIdle()
         compose.onNodeWithContentDescription("设置").assertIsDisplayed().performClick()
-        compose.onNodeWithText("新建").assertIsDisplayed().performClick()
+        compose.onNodeWithText("新聊天").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, profile); assertEquals(1, newChat) }
     }
 
@@ -174,7 +174,7 @@ class NavigationLayoutUiTest {
         val last = compose.onNodeWithText("回归夹具 50")
         assertTrue(last.assertIsDisplayed().fetchSemanticsNode().boundsInRoot.bottom <= footerTop)
         assertEquals(footerTop, settings.fetchSemanticsNode().boundsInRoot.top, 1f)
-        compose.onNodeWithText("新建").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithText("新聊天").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithContentDescription("搜索对话").performClick()
         compose.waitUntilExactlyOneExists(hasSetTextAction(), timeoutMillis = 2_000)
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performImeAction()
@@ -271,7 +271,7 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("已完成 2 项").assertIsDisplayed()
     }
 
-    @Test fun existingConversationShowsItsTitleVoiceAndActions() {
+    @Test fun existingConversationKeepsNewChatAndActions() {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
@@ -279,8 +279,8 @@ class NavigationLayoutUiTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("语音输入").assertIsDisplayed()
-        compose.onNodeWithText("论文分析").assertIsDisplayed()
+        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed()
+        compose.onNodeWithText("论文分析").assertDoesNotExist()
         compose.onNodeWithContentDescription("对话菜单").performClick()
         compose.onNodeWithText("新建对话").assertDoesNotExist()
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()

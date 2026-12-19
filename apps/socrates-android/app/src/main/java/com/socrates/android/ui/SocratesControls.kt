@@ -1,5 +1,8 @@
 package com.socrates.android.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -49,6 +53,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.math.roundToInt
 
 /** Native reference geometry, normalized from 701 px captures to a 390 dp viewport.
@@ -61,7 +67,7 @@ object SocratesDesign {
     var Ink = Color(0xFF0D0D0D); private set
     var Muted = Color(0xFF5D5D5D); private set
     var Faint = Color(0xFF8F8F8F); private set
-    var Accent = Color(0xFF3A83F7); private set
+    var Accent = Color(0xFF4165E4); private set
     var Link = Color(0xFF0169CC); private set
     var Danger = Color(0xFF911E1B); private set
     var ToneInfo = Color(0xFF1874CC); private set
@@ -70,7 +76,7 @@ object SocratesDesign {
     var ToneDanger = Color(0xFFC92A2A); private set
     var Page = Color.White; private set
     var ChatPage = Color.White; private set
-    var ConversationPage = Color(0xFFF9F9F9); private set
+    var ConversationPage = Color.White; private set
     var ChatInk = Color(0xFF1A1C1F); private set
     var Selected = Color(0x1F0D0D0D); private set
     var PillSelected = Color(0x1F0D0D0D); private set
@@ -80,26 +86,26 @@ object SocratesDesign {
     var Focus = Color(0xFF7D7D7D); private set
     var Disabled = Color(0xFF8F8F8F); private set
     var Placeholder = Color(0xFF8F8F8F); private set
-    var Avatar = Color(0xFF0F7F6B); private set
+    var Avatar = Color(0xFF6B6B6B); private set
     var ActivityAccent = Color(0xFF3A83F7); private set
     var Surface = Color.White; private set
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
-    var ComposerSurface = Color(0xFFF4F4F4); private set
-    var ComposerBorder = Color(0x00000000); private set
-    var ComposerBorderFocus = Color(0xFFDADADA); private set
+    var ComposerSurface = Color.White; private set
+    var ComposerBorder = Color(0x10000000); private set
+    var ComposerBorderFocus = Color(0x24000000); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFE3EDFF); private set
+    var UserBubble = Color(0xFFEBF0FA); private set
     var OnUserBubble = Color(0xFF0D0D0D); private set
-    var SidebarSurface = Color(0xFFF9F9F9); private set
+    var SidebarSurface = Color.White; private set
     var PhoneBackdrop = Color.White; private set
     var PhoneControl = Color(0xFFF3F3F3); private set
-    var PhoneNew = Color(0xFF4AA2EA); private set
+    var PhoneNew = Color(0xFF4165E4); private set
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
     val UserBubbleRadius = 24.dp
-    val Touch = 44.dp
+    val Touch = 48.dp
     val PageGutter = 16.dp
     val HeaderHeight = 64.dp
     val ComposerInset = 34.dp
@@ -115,37 +121,37 @@ object SocratesDesign {
     internal fun applyPalette(dark: Boolean) {
         if (dark) {
             Ink = Color(0xFFECECEC); Muted = Color(0xFFB4B4B4); Faint = Color(0xFF707070)
-            Accent = Color(0xFF3A83F7); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
+            Accent = Color(0xFF4165E4); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
             ToneInfo = Color(0xFFA5D8FF); ToneSuccess = Color(0xFF8CE99A)
             ToneWarning = Color(0xFFFFC078); ToneDanger = Color(0xFFFFA8A8)
             ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color(0xFFECECEC)
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF858585); Placeholder = Color(0xFF9A9A9A)
-            Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
+            Avatar = Color(0xFF777777); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Mobile ChatGPT uses a quiet blue user bubble; keep it darker than the send accent.
             UserBubble = Color(0xFF0C2434); OnUserBubble = Color(0xFFECECEC)
             SidebarSurface = Color(0xFF171717); PhoneBackdrop = Color.Black
-            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x24FFFFFF)
+            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4165E4); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFECECEC.toInt(), 0xFFB4B4B4.toInt(), 0xFF707070.toInt(),
                 0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
             )
         } else {
             Ink = Color(0xFF0D0D0D); Muted = Color(0xFF5D5D5D); Faint = Color(0xFF8F8F8F)
-            Accent = Color(0xFF3A83F7); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
+            Accent = Color(0xFF4165E4); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
             ToneInfo = Color(0xFF1874CC); ToneSuccess = Color(0xFF2B8A3E)
             ToneWarning = Color(0xFFD9480F); ToneDanger = Color(0xFFC92A2A)
-            ChatPage = Color.White; ConversationPage = Color(0xFFF9F9F9); ChatInk = Color(0xFF1A1C1F)
+            ChatPage = Color.White; ConversationPage = Color.White; ChatInk = Color(0xFF1A1C1F)
             Page = Color.White; Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF8F8F8F)
-            Avatar = Color(0xFF0F7F6B); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color.White; ComposerSurface = Color(0xFFF4F4F4); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0xFFDADADA)
-            UserBubble = Color(0xFFE3EDFF); OnUserBubble = Color(0xFF0D0D0D)
-            SidebarSurface = Color(0xFFF9F9F9); PhoneBackdrop = Color.White
-            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4AA2EA); PhoneEdge = Color(0x240D0D0D)
+            Avatar = Color(0xFF6B6B6B); Surface = Color.White; FloatSurface = Color.White
+            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
+            UserBubble = Color(0xFFEBF0FA); OnUserBubble = Color(0xFF0D0D0D)
+            SidebarSurface = Color.White; PhoneBackdrop = Color.White
+            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4165E4); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
                 0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),
@@ -173,7 +179,7 @@ fun SocratesButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: 
     var focused by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides foreground) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Row(modifier.heightIn(min = 44.dp).clip(shape).background(background)
+            Row(modifier.heightIn(min = 48.dp).clip(shape).background(background)
                 .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, shape)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -191,7 +197,7 @@ fun SocratesTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabl
     var focused by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides if (enabled) SocratesDesign.Ink else SocratesDesign.Disabled) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Row(modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
+            Row(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
                 .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, RoundedCornerShape(SocratesDesign.ControlRadius))
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -210,7 +216,7 @@ fun SocratesOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, e
 @Composable
 fun SocratesIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Box(modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp).clip(CircleShape)
+    Box(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
         .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, CircleShape)
         .onFocusChanged { focused = it.isFocused }
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -292,7 +298,7 @@ fun SocratesFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composabl
     modifier: Modifier = Modifier, enabled: Boolean = true) {
     CompositionLocalProvider(LocalContentColor provides if (selected) SocratesDesign.Ink else SocratesDesign.Muted) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Box(modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (selected) SocratesDesign.PillSelected else Color.Transparent)
+            Box(modifier.heightIn(min = 48.dp).clip(CircleShape).background(if (selected) SocratesDesign.PillSelected else Color.Transparent)
                 .selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp), contentAlignment = Alignment.Center) { label() }
         }
     }
@@ -401,6 +407,26 @@ fun SocratesAlert(onDismissRequest: () -> Unit, confirmButton: @Composable () ->
     }
 }
 
+private tailrec fun findActivity(context: Context): Activity? = when (context) {
+    is Activity -> context
+    is ContextWrapper -> findActivity(context.baseContext)
+    else -> null
+}
+
+// Attached dialog windows can miss the navigation-bar inset that the host activity reports.
+@Composable
+private fun dialogMissingBottomInset(): Dp {
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val dialogInset = AppSafeInsets.only(WindowInsetsSides.Bottom).getBottom(density)
+    val activityInset = remember(context) {
+        val activity = findActivity(context)
+        activity?.window?.decorView?.let(ViewCompat::getRootWindowInsets)
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+    }
+    return with(density) { (activityInset - dialogInset).coerceAtLeast(0).toDp() }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
@@ -414,15 +440,18 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = "关闭面板", onClick = onDismissRequest))
-            NativeSurfaceEntrance(distance = 24.dp, initialAlpha = .72f) {
-                val shape = if (floating) RoundedCornerShape(SocratesDesign.DialogRadius)
-                    else RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius)
-                Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
-                    .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp) else Modifier)
-                    .clip(shape)
-                    .background(containerColor).blockPointerFallthrough()
-                    .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 10.dp else 0.dp)) {
-                    content()
+            val missingBottomInset = dialogMissingBottomInset()
+            Box(Modifier.then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp + missingBottomInset) else Modifier),
+                contentAlignment = Alignment.BottomCenter) {
+                NativeSurfaceEntrance(distance = 24.dp, initialAlpha = .72f) {
+                    val shape = if (floating) RoundedCornerShape(SocratesDesign.DialogRadius)
+                        else RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius)
+                    Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
+                        .clip(shape)
+                        .background(containerColor).blockPointerFallthrough()
+                        .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
+                        content()
+                    }
                 }
             }
         }
@@ -541,7 +570,7 @@ fun rememberSocratesDrawerState(): SocratesDrawerState = remember { SocratesDraw
 
 @Composable
 fun SocratesNavigationDrawer(drawerState: SocratesDrawerState, gesturesEnabled: Boolean = true,
-    scrimColor: Color = Color.Black.copy(alpha = .22f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
+    scrimColor: Color = Color.Black.copy(alpha = .48f), drawerContent: @Composable () -> Unit, content: @Composable () -> Unit) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current

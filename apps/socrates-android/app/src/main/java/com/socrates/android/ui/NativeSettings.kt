@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -40,8 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
 import com.socrates.android.BuildConfig
 
 /** Scoped to these screens: chat and existing settings editors keep their colors. */
@@ -119,53 +118,58 @@ internal fun NativeSettingsDialog(
         }
     }
 
-    Dialog(onDismissRequest = back, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false,
-    )) {
-        SyncDialogSystemBars()
-        val focus = LocalFocusManager.current
-        fun open(action: () -> Unit): () -> Unit = { focus.clearFocus(); action() }
-        val details = generalSections(baseUrl, open(onConnection))
-        val customize = if (!signedIn) emptyList() else listOf(
-            SettingsSection("personal", rows = buildList {
-                add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories", open = open(onMemory)))
-                if (onPlugins != null) add(SettingsEntry("插件", ReferenceGlyph.Plugin, keywords = "扩展 plugins connectors", open = open(onPlugins)))
-            })
-        )
-        val index = indexSections(
-            signedIn, accountName,
-            onAccount = open(onAccount),
-            onSwitch = onSwitchAccount?.let { open { prompt = SettingsPrompt.Switch } },
-            onProviders = open(onProviders),
-            onCustomize = open { page = SettingsPage.Customize },
-            customizeHint = customize.flatMap { it.rows }.joinToString("、") { it.title },
-            onVoice = open(onVoice),
-            onAuth = open { if (signedIn) prompt = SettingsPrompt.Logout else onAuth() },
-            onGeneral = open { page = SettingsPage.General },
-        )
-        val visible = when {
-            general -> details
-            page == SettingsPage.Customize -> customize
-            query.isBlank() -> index
-            else -> (index + details + customize).mapNotNull { section ->
-                val matches = section.rows.filter {
-                    settingsQueryMatches(query, section.heading.orEmpty(), it.title, it.value.orEmpty(), it.keywords)
-                }
-                if (matches.isEmpty()) null else section.copy(
-                    heading = when (section) {
-                        in details -> "常规 · ${section.heading}"
-                        in customize -> SettingsPage.Customize.title
-                        else -> section.heading
-                    },
-                    rows = matches, note = null,
-                )
+    BackHandler { back() }
+    val focus = LocalFocusManager.current
+    fun open(action: () -> Unit): () -> Unit = { focus.clearFocus(); action() }
+    val details = generalSections(baseUrl, open(onConnection))
+    val customize = if (!signedIn) emptyList() else listOf(
+        SettingsSection("personal", rows = buildList {
+            add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories", open = open(onMemory)))
+            if (onPlugins != null) add(SettingsEntry("插件", ReferenceGlyph.Plugin, keywords = "扩展 plugins connectors", open = open(onPlugins)))
+        })
+    )
+    val index = indexSections(
+        signedIn, accountName,
+        onAccount = open(onAccount),
+        onSwitch = onSwitchAccount?.let { open { prompt = SettingsPrompt.Switch } },
+        onProviders = open(onProviders),
+        onCustomize = open { page = SettingsPage.Customize },
+        customizeHint = customize.flatMap { it.rows }.joinToString("、") { it.title },
+        onVoice = open(onVoice),
+        onAuth = open { if (signedIn) prompt = SettingsPrompt.Logout else onAuth() },
+        onGeneral = open { page = SettingsPage.General },
+        onAbout = open { prompt = SettingsPrompt.About },
+    )
+    val visible = when {
+        general -> details
+        page == SettingsPage.Customize -> customize
+        query.isBlank() -> index
+        else -> (index + details + customize).mapNotNull { section ->
+            val matches = section.rows.filter {
+                settingsQueryMatches(query, section.heading.orEmpty(), it.title, it.value.orEmpty(), it.keywords)
             }
+            if (matches.isEmpty()) null else section.copy(
+                heading = when (section) {
+                    in details -> "常规 · ${section.heading}"
+                    in customize -> SettingsPage.Customize.title
+                    else -> section.heading
+                },
+                rows = matches, note = null,
+            )
         }
-        Box(Modifier.fillMaxSize().background(paint.page).windowInsetsPadding(AppSafeInsets).imePadding(),
+    }
+    Box(Modifier.fillMaxSize().background(paint.page)) {
+        Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(),
             contentAlignment = Alignment.TopCenter) {
-            NativeSurfaceEntrance(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+            Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
                 Column(Modifier.fillMaxSize().semantics { paneTitle = page.title }.testTag(page.tag)) {
-                    SettingsHeader(page.title, paint, open(back), open { prompt = SettingsPrompt.About })
+                    SettingsHeader(page.title, paint, open(back))
+                    if (page == SettingsPage.Index) {
+                        DirectorySearch(query, {
+                            query = it
+                            searchScroll.requestScrollToItem(0)
+                        }, "搜索设置", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("native-settings-search"))
+                    }
                     // Transition only the changed content. Typing never remounts the field or the list.
                     key(page) {
                         NativeSurfaceEntrance(Modifier.weight(1f).fillMaxWidth(), distance = 4.dp,
@@ -174,16 +178,6 @@ internal fun NativeSettingsDialog(
                                 SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))
                             }
                         }
-                    }
-                }
-                if (page == SettingsPage.Index) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                        paint.page.copy(alpha = 0f), paint.page.copy(alpha = .9f), paint.page,
-                    ))).padding(start = 20.dp, end = 20.dp, top = 36.dp, bottom = 32.dp)) {
-                        DirectorySearch(query, {
-                            query = it
-                            searchScroll.requestScrollToItem(0)
-                        }, "搜索设置", Modifier.fillMaxWidth().testTag("native-settings-search"), floating = true)
                     }
                 }
             }
@@ -229,6 +223,7 @@ private fun indexSections(
     onVoice: () -> Unit,
     onAuth: () -> Unit,
     onGeneral: () -> Unit,
+    onAbout: () -> Unit,
 ): List<SettingsSection> = buildList {
     add(SettingsSection("account", rows = buildList {
         if (signedIn) {
@@ -247,6 +242,7 @@ private fun indexSections(
     )))
     add(SettingsSection("preferences", rows = buildList {
         add(SettingsEntry("常规", ReferenceGlyph.Settings, keywords = "偏好设置 通用 general", open = onGeneral))
+        add(SettingsEntry("关于 Socrates", ReferenceGlyph.Info, keywords = "版本 应用信息 about version", open = onAbout))
         if (signedIn) add(SettingsEntry("语音", ReferenceGlyph.VoiceWave,
             keywords = "语音输入偏好 录音 麦克风 听写 识别语言 voice dictation microphone", open = onVoice))
     }))
@@ -266,13 +262,15 @@ private fun generalSections(baseUrl: String, onConnection: () -> Unit): List<Set
 )
 
 @Composable
-private fun SettingsHeader(title: String, paint: SettingsPaint, back: () -> Unit, about: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp)) {
-        SettingsHeaderButton(ReferenceGlyph.Back, "返回", back, Modifier.align(Alignment.CenterStart))
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 56.dp).semantics { heading() },
-            color = paint.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center)
-        SettingsHeaderButton(ReferenceGlyph.Info, "关于 Socrates", about, Modifier.align(Alignment.CenterEnd))
+private fun SettingsHeader(title: String, paint: SettingsPaint, back: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        val tag = "native-settings-back"
+        SocratesIconButton(back, Modifier.size(48.dp).testTag(tag).semantics { contentDescription = "返回" }) {
+            ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(26.dp), tint = paint.ink)
+        }
+        Text(title, Modifier.padding(start = 8.dp).semantics { heading() },
+            color = paint.ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -283,22 +281,10 @@ private fun Modifier.floatingControl(): Modifier {
 }
 
 @Composable
-private fun SettingsHeaderButton(glyph: ReferenceGlyph, label: String, action: () -> Unit, modifier: Modifier) {
-    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(44.dp).floatingControl())
-        val tag = if (glyph == ReferenceGlyph.Back) "native-settings-back" else "native-settings-about"
-        SocratesIconButton(action, Modifier.fillMaxSize().testTag(tag).semantics { contentDescription = label }) {
-            val size = if (glyph == ReferenceGlyph.Back) 30.dp else 24.dp
-            ReferenceIcon(glyph, null, Modifier.size(size), tint = SocratesDesign.Ink)
-        }
-    }
-}
-
-@Composable
 private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, state: LazyListState, modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), state = state,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 88.dp),
-        verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(26.dp)) {
         if (sections.isEmpty()) {
             item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 16.dp)
@@ -323,14 +309,8 @@ internal fun DirectoryGroup(headingText: String?, rows: List<SettingsEntry>, not
             Text(it, Modifier.padding(horizontal = 12.dp).semantics { heading() },
                 color = paint.muted, style = MaterialTheme.typography.labelMedium)
         }
-        val shape = RoundedCornerShape(26.dp)
-        Column(Modifier.fillMaxWidth().clip(shape).background(paint.group).border(1.dp, paint.line, shape)) {
-            rows.forEachIndexed { index, row ->
-                Box {
-                    SettingsRow(row, paint)
-                    if (index > 0) SocratesDivider(color = paint.line)
-                }
-            }
+        Column(Modifier.fillMaxWidth()) {
+            rows.forEach { row -> SettingsRow(row, paint) }
         }
         note?.let {
             Text(it, Modifier.padding(horizontal = 12.dp), color = paint.muted,
@@ -347,9 +327,9 @@ private fun accountInitials(name: String): String =
 private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
     val color = if (row.destructive) paint.danger else paint.ink
     val action = row.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    val minHeight = if (row.subtitle == null) 54.dp else 70.dp
-    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).then(action).padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val minHeight = if (row.subtitle == null) 56.dp else 72.dp
+    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).clip(RoundedCornerShape(12.dp)).then(action).padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         row.icon?.let { glyph ->
             if (row.identity && row.value != null) {
                 val initials = remember(row.value) { accountInitials(row.value) }
@@ -368,8 +348,6 @@ private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
             }
             else -> Text(row.title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
         }
-        // A destructive action is not another destination.
-        if (row.open != null && !row.destructive) ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(16.dp), tint = SocratesDesign.Faint)
     }
 }
 
