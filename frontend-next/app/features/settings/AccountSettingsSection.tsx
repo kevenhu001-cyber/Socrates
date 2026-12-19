@@ -16,6 +16,7 @@ import { AlertIcon, PencilIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useLanguage } from '../../lib/language';
 import { ChangePasswordModal, DeleteAccountModal, SignOutModal } from './AccountSecurityModals';
+import { PasskeysModal, SessionsModal, TotpModal } from './SecurityModals';
 import { PreferenceRow, QueryBoundary, SettingsSection } from './SettingsShared';
 import {
   useAccountQuery,
@@ -222,6 +223,9 @@ export function AccountSettingsSection() {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [passkeysOpen, setPasskeysOpen] = useState(false);
+  const [totpOpen, setTotpOpen] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState(false);
 
   if (account.isPending) {
@@ -351,6 +355,39 @@ export function AccountSettingsSection() {
             </p>
           )}
           <PreferenceRow
+            title={t({ en: 'Two-factor authentication', zh: '两步验证' })}
+            description={t({
+              en: 'Add an authenticator app as a second sign-in step.',
+              zh: '添加验证器应用作为登录第二重验证。',
+            })}
+          >
+            <Button color="secondary" variant="soft" onClick={() => setTotpOpen(true)}>
+              {t({ en: 'Manage', zh: '管理' })}
+            </Button>
+          </PreferenceRow>
+          <PreferenceRow
+            title={t({ en: 'Passkeys', zh: '通行密钥' })}
+            description={t({
+              en: 'Sign in with your device’s biometrics or PIN.',
+              zh: '使用设备的生物识别或 PIN 码登录。',
+            })}
+          >
+            <Button color="secondary" variant="soft" onClick={() => setPasskeysOpen(true)}>
+              {t({ en: 'Manage', zh: '管理' })}
+            </Button>
+          </PreferenceRow>
+          <PreferenceRow
+            title={t({ en: 'Signed-in devices', zh: '已登录设备' })}
+            description={t({
+              en: 'Review and sign out sessions on other devices.',
+              zh: '查看并退出其他设备上的会话。',
+            })}
+          >
+            <Button color="secondary" variant="soft" onClick={() => setSessionsOpen(true)}>
+              {t({ en: 'Manage', zh: '管理' })}
+            </Button>
+          </PreferenceRow>
+          <PreferenceRow
             title={t({ en: 'This device', zh: '当前设备' })}
             description={t({
               en: 'Other devices stay signed in.',
@@ -388,6 +425,9 @@ export function AccountSettingsSection() {
         onSaved={() => setPasswordNotice(true)}
       />
       <SignOutModal opened={signOutOpen} onClose={() => setSignOutOpen(false)} />
+      <SessionsModal opened={sessionsOpen} onClose={() => setSessionsOpen(false)} />
+      <PasskeysModal opened={passkeysOpen} onClose={() => setPasskeysOpen(false)} />
+      <TotpModal opened={totpOpen} onClose={() => setTotpOpen(false)} />
       <DeleteAccountModal
         opened={deleteOpen}
         email={user.email}

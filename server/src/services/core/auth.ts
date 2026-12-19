@@ -1,4 +1,4 @@
-import { eq, and, gte, ne, sql, like } from 'drizzle-orm';
+import { eq, and, or, not, gte, ne, sql, inArray, isNull, isNotNull, desc } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -10,6 +10,9 @@ import {
   pendingRegistrations,
   files,
   loginFailures,
+  userIdentities,
+  webauthnCredentials,
+  userTotp,
 } from '../../db/schema/index.js';
 import type { User } from '../../types/http.js';
 import {
@@ -18,11 +21,14 @@ import {
   generateSessionToken,
   generateShortToken,
   generateLoginCode,
+  sha256Hex,
 } from '../../lib/crypto.js';
 import { BadRequest, Unauthorized, Forbidden, NotFound, Conflict } from '../../lib/errors.js';
 import { invalidateAuthCache, invalidateAuthCacheForUser } from '../../lib/authCache.js';
 import { sanitizeLogValue } from '../../lib/logRedaction.js';
 import { isEmail } from '../../lib/validate.js';
+import { assertPasswordNotBreached } from './pwnedPasswords.js';
+import { issueMfaToken, totpStatus } from './mfa.js';
 import {
   sendVerificationEmail,
   sendPasswordResetEmail,
@@ -45,15 +51,22 @@ function maskEmail(e: string): string {
 }
 
 const SESSION_TTL_DAYS = 30;
-/* Mobile access credentials are deliberately short lived.  The refresh
- * credential is an opaque, rotating session-row token and never doubles as
- * an API bearer credential. */
+/* ADR 0029 browser session model: the sid cookie is a short-lived access
+ * credential (7 days) and `socrates_rt` is a rotating refresh credential
+ * whose absolute lifetime is fixed at login (90 days). Rotations copy the
+ * consumed row's expiresAt so refresh can never extend the family's
+ * absolute window. Mobile access/refresh TTLs are unchanged. */
+const BROWSER_ACCESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const BROWSER_REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const MOBILE_ACCESS_TTL_MS = 15 * 60 * 1000;
 const MOBILE_REFRESH_TTL_MS = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000;
 const VERIFY_TTL_HOURS = 24;
 const RESET_TTL_HOURS = 1;
 const CODE_TTL_MINUTES = 10;
 const MOBILE_OAUTH_EXCHANGE_TTL_HOURS = 5 / 60;
+/* last_seen_at is display metadata for the session list — throttled so a
+ * busy client cannot turn every authenticated request into a write. */
+const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
 
 export type MobileTokenPair = {
   accessToken: string;
@@ -158,25 +171,391 @@ export function publicUser(user: User) {
   };
 }
 
-/** Create the existing browser-cookie session.  Exported only for the
- * one-time mobile WebView hand-off; mobile API requests use token pairs. */
+/* ── Credential storage forms (ADR 0029) ──────────────────────────
+ *
+ * New auth_sessions / verification_tokens / pending_registrations rows
+ * store sha256Hex(rawCredential) in the token column. Rows written before
+ * the migration still hold the plaintext credential. Every lookup must
+ * therefore try BOTH forms; they can never collide in practice because a
+ * match requires either the exact legacy secret or its SHA-256 preimage.
+ * The `nh.` native-handoff rows are the documented plaintext exception —
+ * routes/auth/auth.ts reconstructs the composite token in SQL. */
+export function storedTokenCandidates(rawCredential: string): string[] {
+  const hashed = sha256Hex(rawCredential);
+  return hashed === rawCredential ? [hashed] : [hashed, rawCredential];
+}
+
+/** Throttled last_seen_at bump for session-management display. Fire and
+ * forget — auth must never fail because a metadata write did. */
+export function touchSessionLastSeen(
+  tokenCandidates: string[],
+  lastSeenAt: Date | null | undefined,
+) {
+  if (lastSeenAt && Date.now() - lastSeenAt.getTime() < LAST_SEEN_THROTTLE_MS) return;
+  const db = getDb();
+  void db
+    .update(authSessions)
+    .set({ lastSeenAt: new Date() })
+    .where(inArray(authSessions.token, tokenCandidates))
+    .catch(() => {});
+}
+
+export type BrowserSessionMeta = {
+  userAgent?: string | null;
+  ip?: string | null;
+};
+
+export type IssuedBrowserSession = {
+  /** Raw sid — goes into the sid cookie, never stored. */
+  sid: string;
+  /** Raw rt.* refresh credential — goes into the socrates_rt cookie. */
+  refreshToken: string;
+  familyId: string;
+  accessExpiresAt: Date;
+  refreshExpiresAt: Date;
+};
+
+/** Mint a browser login: a 7-day sid access row plus a 90-day absolute
+ * refresh row sharing one family_id. The refresh endpoint rotates both
+ * credentials inside the family; reuse of a consumed refresh token
+ * revokes every row in it. Exported for the one-time mobile WebView
+ * hand-off which converts a capability into this same session shape. */
 export async function createBrowserSession(
   userId: string,
-  ttlMs = SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
-) {
+  meta: BrowserSessionMeta = {},
+): Promise<IssuedBrowserSession> {
   const db = getDb();
   // Opportunistic cleanup — drop any expired sessions for this user
-  // so the table doesn't grow unbounded. Done in the same await
-  // chain as the insert so the new session is created atomically
-  // with the cleanup.
+  // so the table doesn't grow unbounded.
   await db
     .delete(authSessions)
     .where(and(eq(authSessions.userId, userId), sql`${authSessions.expiresAt} < NOW()`));
 
-  const token = generateSessionToken();
-  const expiresAt = new Date(Date.now() + ttlMs);
-  await db.insert(authSessions).values({ token, userId, expiresAt });
-  return token;
+  const sid = generateSessionToken();
+  const refreshToken = `rt.${generateSessionToken()}`;
+  const familyId = crypto.randomUUID();
+  const accessExpiresAt = new Date(Date.now() + BROWSER_ACCESS_TTL_MS);
+  const refreshExpiresAt = new Date(Date.now() + BROWSER_REFRESH_TTL_MS);
+  const now = new Date();
+  await db.insert(authSessions).values([
+    {
+      token: sha256Hex(sid),
+      userId,
+      kind: 'browser_access',
+      familyId,
+      userAgent: meta.userAgent ?? null,
+      ip: meta.ip ?? null,
+      lastSeenAt: now,
+      expiresAt: accessExpiresAt,
+    },
+    {
+      token: sha256Hex(refreshToken),
+      userId,
+      kind: 'browser_refresh',
+      familyId,
+      expiresAt: refreshExpiresAt,
+    },
+  ]);
+  return { sid, refreshToken, familyId, accessExpiresAt, refreshExpiresAt };
+}
+
+/** Rotate a browser refresh credential exactly once.
+ *
+ * The consume is an atomic UPDATE ... WHERE consumed_at IS NULL keyed on
+ * the row id, so two concurrent refreshes cannot both mint successors —
+ * the loser gets a plain 401 and the winner's fresh cookies take over
+ * (the cookie jar is shared across tabs, so no client retry is needed).
+ *
+ * Reuse detection: presenting an already-consumed refresh token means the
+ * credential leaked — but ONLY when the consumption is older than
+ * REUSE_GRACE_MS. Inside the grace window a concurrent loser gets a 401
+ * without revoking; outside it the whole family is deleted so thief and
+ * victim must both sign in again. */
+const REUSE_GRACE_MS = 30 * 1000;
+
+export async function refreshBrowserSession(
+  refreshToken: unknown,
+  meta: BrowserSessionMeta = {},
+): Promise<IssuedBrowserSession> {
+  if (typeof refreshToken !== 'string' || !refreshToken.startsWith('rt.')) {
+    throw new Unauthorized('Invalid refresh token');
+  }
+  const db = getDb();
+  const candidates = storedTokenCandidates(refreshToken);
+  const now = new Date();
+
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: authSessions.id,
+        userId: authSessions.userId,
+        familyId: authSessions.familyId,
+        expiresAt: authSessions.expiresAt,
+        consumedAt: authSessions.consumedAt,
+      })
+      .from(authSessions)
+      .where(
+        and(
+          inArray(authSessions.token, candidates),
+          eq(authSessions.kind, 'browser_refresh'),
+        ),
+      )
+      .limit(1);
+
+    if (!row || !row.familyId) throw new Unauthorized('Invalid refresh token');
+
+    if (row.consumedAt) {
+      const replayed = now.getTime() - row.consumedAt.getTime() > REUSE_GRACE_MS;
+      if (replayed) {
+        await tx
+          .delete(authSessions)
+          .where(eq(authSessions.familyId, row.familyId));
+        invalidateAuthCacheForUser(row.userId);
+      }
+      throw new Unauthorized('Invalid refresh token');
+    }
+    if (row.expiresAt.getTime() <= now.getTime()) {
+      throw new Unauthorized('Invalid refresh token');
+    }
+
+    const [consumed] = await tx
+      .update(authSessions)
+      .set({ consumedAt: now })
+      .where(and(eq(authSessions.id, row.id), isNull(authSessions.consumedAt)))
+      .returning({ userId: authSessions.userId, familyId: authSessions.familyId, expiresAt: authSessions.expiresAt });
+    if (!consumed || !consumed.familyId) throw new Unauthorized('Invalid refresh token');
+
+    const sid = generateSessionToken();
+    const nextRefresh = `rt.${generateSessionToken()}`;
+    const accessExpiresAt = new Date(
+      Math.min(now.getTime() + BROWSER_ACCESS_TTL_MS, consumed.expiresAt.getTime()),
+    );
+    await tx
+      .delete(authSessions)
+      .where(
+        and(
+          eq(authSessions.familyId, consumed.familyId),
+          eq(authSessions.kind, 'browser_access'),
+        ),
+      );
+    await tx.insert(authSessions).values([
+      {
+        token: sha256Hex(sid),
+        userId: consumed.userId,
+        kind: 'browser_access',
+        familyId: consumed.familyId,
+        userAgent: meta.userAgent ?? null,
+        ip: meta.ip ?? null,
+        lastSeenAt: now,
+        expiresAt: accessExpiresAt,
+      },
+      {
+        token: sha256Hex(nextRefresh),
+        userId: consumed.userId,
+        kind: 'browser_refresh',
+        familyId: consumed.familyId,
+        expiresAt: consumed.expiresAt,
+      },
+    ]);
+    invalidateAuthCacheForUser(consumed.userId);
+    return {
+      sid,
+      refreshToken: nextRefresh,
+      familyId: consumed.familyId,
+      accessExpiresAt,
+      refreshExpiresAt: consumed.expiresAt,
+    };
+  });
+}
+
+/* ── Session management (ADR 0029 §会话管理) ────────────────────── */
+
+export type BrowserSessionInfo = {
+  /** family_id for family sessions; the row id for legacy `browser` rows. */
+  id: string;
+  createdAt: Date;
+  lastSeenAt: Date | null;
+  expiresAt: Date;
+  userAgent: string | null;
+  ip: string | null;
+  current: boolean;
+};
+
+const BROWSER_SESSION_KINDS = ['browser', 'browser_access', 'browser_refresh'] as const;
+
+/** List the caller's browser sessions, one entry per family (legacy
+ * pre-family rows surface individually). Only unexpired rows appear. */
+export async function listBrowserSessions(
+  userId: string,
+  currentCredential?: string | null,
+): Promise<BrowserSessionInfo[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: authSessions.id,
+      kind: authSessions.kind,
+      familyId: authSessions.familyId,
+      token: authSessions.token,
+      userAgent: authSessions.userAgent,
+      ip: authSessions.ip,
+      createdAt: authSessions.createdAt,
+      lastSeenAt: authSessions.lastSeenAt,
+      expiresAt: authSessions.expiresAt,
+    })
+    .from(authSessions)
+    .where(
+      and(
+        eq(authSessions.userId, userId),
+        inArray(authSessions.kind, [...BROWSER_SESSION_KINDS]),
+        gte(authSessions.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(authSessions.createdAt));
+
+  const currentToken = currentCredential ? storedTokenCandidates(currentCredential) : null;
+  const byFamily = new Map<string, typeof rows>();
+  const legacy: typeof rows = [];
+  for (const row of rows) {
+    if (row.kind === 'browser' || !row.familyId) {
+      legacy.push(row);
+      continue;
+    }
+    const list = byFamily.get(row.familyId) ?? [];
+    list.push(row);
+    byFamily.set(row.familyId, list);
+  }
+
+  const isCurrent = (row: (typeof rows)[number]) =>
+    !!currentToken && currentToken.includes(row.token);
+
+  const sessions: BrowserSessionInfo[] = [];
+  for (const row of legacy) {
+    sessions.push({
+      id: row.id,
+      createdAt: row.createdAt,
+      lastSeenAt: row.lastSeenAt,
+      expiresAt: row.expiresAt,
+      userAgent: row.userAgent,
+      ip: row.ip,
+      current: isCurrent(row),
+    });
+  }
+  for (const [familyId, familyRows] of byFamily) {
+    const access = familyRows.find((row) => row.kind === 'browser_access');
+    const newest = familyRows.reduce((a, b) =>
+      a.createdAt >= b.createdAt ? a : b,
+    );
+    sessions.push({
+      id: familyId,
+      createdAt: familyRows.reduce(
+        (min, row) => (row.createdAt < min ? row.createdAt : min),
+        familyRows[0].createdAt,
+      ),
+      lastSeenAt: access?.lastSeenAt ?? newest.lastSeenAt,
+      expiresAt: familyRows.reduce(
+        (max, row) => (row.expiresAt > max ? row.expiresAt : max),
+        familyRows[0].expiresAt,
+      ),
+      userAgent: access?.userAgent ?? newest.userAgent,
+      ip: access?.ip ?? newest.ip,
+      current: familyRows.some(isCurrent),
+    });
+  }
+  return sessions;
+}
+
+/** Resolve the session row behind a presented browser credential — used
+ * by logout and session revocation to map a credential onto its family. */
+export async function findSessionRowForCredential(rawCredential: string) {
+  const db = getDb();
+  const [row] = await db
+    .select({
+      id: authSessions.id,
+      kind: authSessions.kind,
+      familyId: authSessions.familyId,
+      pairId: authSessions.pairId,
+      userId: authSessions.userId,
+    })
+    .from(authSessions)
+    .where(inArray(authSessions.token, storedTokenCandidates(rawCredential)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Delete one session: a whole family when `id` is a family_id, a single
+ * legacy row otherwise. Returns true when something was removed. */
+export async function revokeBrowserSession(
+  userId: string,
+  sessionId: string,
+): Promise<boolean> {
+  const db = getDb();
+  const familyDelete = await db
+    .delete(authSessions)
+    .where(
+      and(
+        eq(authSessions.userId, userId),
+        eq(authSessions.familyId, sessionId),
+        inArray(authSessions.kind, [...BROWSER_SESSION_KINDS]),
+      ),
+    )
+    .returning({ id: authSessions.id });
+  if (familyDelete.length > 0) {
+    invalidateAuthCacheForUser(userId);
+    return true;
+  }
+  const rowDelete = await db
+    .delete(authSessions)
+    .where(
+      and(
+        eq(authSessions.userId, userId),
+        eq(authSessions.id, sessionId),
+        eq(authSessions.kind, 'browser'),
+      ),
+    )
+    .returning({ id: authSessions.id });
+  if (rowDelete.length > 0) invalidateAuthCacheForUser(userId);
+  return rowDelete.length > 0;
+}
+
+/** Sign out every browser session except the caller's current one. */
+export async function revokeOtherBrowserSessions(
+  userId: string,
+  currentCredential: string | null | undefined,
+): Promise<number> {
+  const db = getDb();
+  const current = currentCredential
+    ? await findSessionRowForCredential(currentCredential)
+    : null;
+  const keepFamily = current?.familyId ?? null;
+  const keepRow = current && !current.familyId ? current.id : null;
+
+  /* Family sessions die as a unit; legacy `browser` rows have no family
+   * and are deleted individually, sparing the caller's own row. */
+  const familyDelete = await db
+    .delete(authSessions)
+    .where(
+      and(
+        eq(authSessions.userId, userId),
+        inArray(authSessions.kind, [...BROWSER_SESSION_KINDS]),
+        isNotNull(authSessions.familyId),
+        ...(keepFamily ? [ne(authSessions.familyId, keepFamily)] : []),
+      ),
+    )
+    .returning({ id: authSessions.id });
+  const legacyDelete = await db
+    .delete(authSessions)
+    .where(
+      and(
+        eq(authSessions.userId, userId),
+        eq(authSessions.kind, 'browser'),
+        isNull(authSessions.familyId),
+        ...(keepRow ? [ne(authSessions.id, keepRow)] : []),
+      ),
+    )
+    .returning({ id: authSessions.id });
+  const deleted = familyDelete.length + legacyDelete.length;
+  if (deleted > 0) invalidateAuthCacheForUser(userId);
+  return deleted;
 }
 
 /** Create a short-lived API credential plus a rotating refresh credential.
@@ -184,9 +563,8 @@ export async function createBrowserSession(
  * The existing auth_sessions table is intentionally reused: both values are
  * high-entropy opaque secrets, inherit the existing user cascade/expiry
  * cleanup, and their prefixes make a refresh credential unusable as a bearer
- * credential.  We do not store a plaintext-derived hash because legacy sid
- * sessions are already stored as opaque values in this table; changing only
- * mobile rows would not materially improve the table's compromise model.
+ * credential. Since ADR 0029 both rows store sha256(raw) with the shared
+ * pair_id column carrying the rotation/revocation linkage.
  */
 export async function createMobileTokenPair(userId: string): Promise<MobileTokenPair> {
   const db = getDb();
@@ -197,8 +575,20 @@ export async function createMobileTokenPair(userId: string): Promise<MobileToken
       .delete(authSessions)
       .where(and(eq(authSessions.userId, userId), sql`${authSessions.expiresAt} < NOW()`));
     await tx.insert(authSessions).values([
-      { token: pair.accessToken, userId, expiresAt: pair.accessExpiresAt },
-      { token: pair.refreshToken, userId, expiresAt: pair.refreshExpiresAtDate },
+      {
+        token: sha256Hex(pair.accessToken),
+        userId,
+        kind: 'mobile_access',
+        pairId: pair.pairId,
+        expiresAt: pair.accessExpiresAt,
+      },
+      {
+        token: sha256Hex(pair.refreshToken),
+        userId,
+        kind: 'mobile_refresh',
+        pairId: pair.pairId,
+        expiresAt: pair.refreshExpiresAtDate,
+      },
     ]);
   });
 
@@ -210,13 +600,25 @@ export async function createMobileTokenPair(userId: string): Promise<MobileToken
   };
 }
 
-function mobileAccessPattern(pairId: string) {
-  return `ma.${pairId}.%`;
+/** Delete every mobile row belonging to one pair — access and refresh
+ * share pair_id, so rotation and logout never need LIKE on token text. */
+async function deleteMobilePairRows(
+  tx: Pick<ReturnType<typeof getDb>, 'delete'>,
+  pairId: string,
+) {
+  await tx
+    .delete(authSessions)
+    .where(
+      and(
+        eq(authSessions.pairId, pairId),
+        inArray(authSessions.kind, ['mobile_access', 'mobile_refresh']),
+      ),
+    );
 }
 
-/** Rotate a refresh credential exactly once.  DELETE ... RETURNING is the
- * replay guard: concurrent refresh requests race to consume the old token,
- * and only one can mint a successor pair. */
+/** Rotate a refresh credential exactly once.  The consume is a
+ * DELETE ... RETURNING on the hashed token, so concurrent refresh
+ * requests race and only one can mint a successor pair. */
 export async function refreshMobileTokenPair(refreshToken: unknown): Promise<MobileTokenPair> {
   const parsed = mobileTokenParts(refreshToken);
   if (!parsed || parsed.kind !== 'mr' || typeof refreshToken !== 'string') {
@@ -228,7 +630,12 @@ export async function refreshMobileTokenPair(refreshToken: unknown): Promise<Mob
   return db.transaction(async (tx) => {
     const [refresh] = await tx
       .delete(authSessions)
-      .where(eq(authSessions.token, refreshToken))
+      .where(
+        and(
+          inArray(authSessions.token, storedTokenCandidates(refreshToken)),
+          eq(authSessions.kind, 'mobile_refresh'),
+        ),
+      )
       .returning({ userId: authSessions.userId, expiresAt: authSessions.expiresAt });
 
     if (!refresh || refresh.expiresAt < new Date()) {
@@ -236,29 +643,28 @@ export async function refreshMobileTokenPair(refreshToken: unknown): Promise<Mob
     }
 
     // Revoke the prior short-lived bearer for this pair as soon as refresh is
-    // consumed.  The pair id is hex and the dot separators are literal in SQL
-    // LIKE, so this cannot accidentally match a different pair.
-    await tx
-      .delete(authSessions)
-      .where(
-        and(
-          eq(authSessions.userId, refresh.userId),
-          like(authSessions.token, mobileAccessPattern(parsed.pairId)),
-        ),
-      );
+    // consumed. pair_id is populated for legacy rows by migration 0051.
+    await deleteMobilePairRows(tx, parsed.pairId);
     await tx.insert(authSessions).values([
-      { token: nextPair.accessToken, userId: refresh.userId, expiresAt: nextPair.accessExpiresAt },
       {
-        token: nextPair.refreshToken,
+        token: sha256Hex(nextPair.accessToken),
         userId: refresh.userId,
+        kind: 'mobile_access',
+        pairId: nextPair.pairId,
+        expiresAt: nextPair.accessExpiresAt,
+      },
+      {
+        token: sha256Hex(nextPair.refreshToken),
+        userId: refresh.userId,
+        kind: 'mobile_refresh',
+        pairId: nextPair.pairId,
         expiresAt: nextPair.refreshExpiresAtDate,
       },
     ]);
 
     /* P1-auth-lookup — the prior ma.* bearer just got revoked by the DELETE
-       above, and the LIKE only names the pair, not the exact tokens. Drop the
-       user's whole cached set; the next request re-resolves from the rows that
-       survive this transaction. */
+       above. Drop the user's whole cached set; the next request re-resolves
+       from the rows that survive this transaction. */
     invalidateAuthCacheForUser(refresh.userId);
 
     return {
@@ -281,17 +687,15 @@ export async function logoutMobile(refreshToken: unknown) {
   await db.transaction(async (tx) => {
     const [refresh] = await tx
       .delete(authSessions)
-      .where(eq(authSessions.token, refreshToken))
-      .returning({ userId: authSessions.userId });
-    if (!refresh) return;
-    await tx
-      .delete(authSessions)
       .where(
         and(
-          eq(authSessions.userId, refresh.userId),
-          like(authSessions.token, mobileAccessPattern(parsed.pairId)),
+          inArray(authSessions.token, storedTokenCandidates(refreshToken)),
+          eq(authSessions.kind, 'mobile_refresh'),
         ),
-      );
+      )
+      .returning({ userId: authSessions.userId });
+    if (!refresh) return;
+    await deleteMobilePairRows(tx, parsed.pairId);
     /* P1-auth-lookup — the ma.* bearer this call just revoked is a live
        credential until this commit; the cache must not outlive it. */
     invalidateAuthCacheForUser(refresh.userId);
@@ -352,7 +756,12 @@ export async function createMobileWebSession(userId: string, target: unknown) {
   const token = `mw.${target}.${generateSessionToken()}`;
   const expiresAt = new Date(Date.now() + MOBILE_OAUTH_EXCHANGE_TTL_HOURS * 60 * 60 * 1000);
   const db = getDb();
-  await db.insert(authSessions).values({ token, userId, expiresAt });
+  await db.insert(authSessions).values({
+    token: sha256Hex(token),
+    userId,
+    kind: 'web_session',
+    expiresAt,
+  });
   return { token, expiresAt, target };
 }
 
@@ -363,7 +772,12 @@ export async function consumeMobileWebSession(token: unknown) {
   const db = getDb();
   const [row] = await db
     .delete(authSessions)
-    .where(eq(authSessions.token, token))
+    .where(
+      and(
+        inArray(authSessions.token, storedTokenCandidates(token)),
+        eq(authSessions.kind, 'web_session'),
+      ),
+    )
     .returning({ userId: authSessions.userId, expiresAt: authSessions.expiresAt });
   if (!row || row.expiresAt < new Date()) throw new Unauthorized('Web session expired');
   return { userId: row.userId, target };
@@ -375,7 +789,12 @@ export async function createMobileOAuthExchangeToken(userId: string) {
   const token = `mo.${generateSessionToken()}`;
   const expiresAt = new Date(Date.now() + MOBILE_OAUTH_EXCHANGE_TTL_HOURS * 60 * 60 * 1000);
   const db = getDb();
-  await db.insert(authSessions).values({ token, userId, expiresAt });
+  await db.insert(authSessions).values({
+    token: sha256Hex(token),
+    userId,
+    kind: 'oauth_exchange',
+    expiresAt,
+  });
   return { token, expiresAt };
 }
 
@@ -386,7 +805,12 @@ export async function exchangeMobileOAuthToken(token: unknown): Promise<MobileTo
   const db = getDb();
   const [exchange] = await db
     .delete(authSessions)
-    .where(eq(authSessions.token, token))
+    .where(
+      and(
+        inArray(authSessions.token, storedTokenCandidates(token)),
+        eq(authSessions.kind, 'oauth_exchange'),
+      ),
+    )
     .returning({ userId: authSessions.userId, expiresAt: authSessions.expiresAt });
   if (!exchange || exchange.expiresAt < new Date())
     throw new Unauthorized('OAuth exchange token expired');
@@ -397,7 +821,12 @@ async function createVerificationToken(userId: string, kind: string, ttlHours: n
   const token = generateShortToken() + generateShortToken(); // 32 hex chars
   const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
   const db = getDb();
-  await db.insert(verificationTokens).values({ token, userId, kind, expiresAt });
+  await db.insert(verificationTokens).values({
+    token: sha256Hex(token),
+    userId,
+    kind,
+    expiresAt,
+  });
   return token;
 }
 
@@ -423,6 +852,7 @@ export async function register(email: string, password: string) {
     throw new BadRequest('Password must be at least 8 characters');
   if (password.length > MAX_PASSWORD_LENGTH)
     throw new BadRequest('Password is too long (maximum 64 characters)');
+  await assertPasswordNotBreached(password);
 
   const db = getDb();
 
@@ -455,13 +885,24 @@ export async function register(email: string, password: string) {
       // Expired — clear it so we can re-create below with a fresh token.
       await db.delete(pendingRegistrations).where(eq(pendingRegistrations.id, existingPending.id));
     } else {
-      // Still valid — re-send the verification email with the existing token.
-      await sendVerificationEmail(normalizedEmail, existingPending.token);
+      /* The stored token is a SHA-256 digest (ADR 0029) — the raw link
+       * secret cannot be reconstructed, so a resend mints a fresh
+       * credential and invalidates the previous link. */
+      const resendToken = generateShortToken() + generateShortToken();
+      await db
+        .update(pendingRegistrations)
+        .set({
+          token: sha256Hex(resendToken),
+          expiresAt: new Date(Date.now() + VERIFY_TTL_HOURS * 60 * 60 * 1000),
+        })
+        .where(eq(pendingRegistrations.id, existingPending.id));
+      await sendVerificationEmail(normalizedEmail, resendToken);
       return { ok: true };
     }
   }
 
-  // Hash password and create pending registration
+  // Hash password and create pending registration. Only the digest is
+  // persisted; the raw token exists solely inside the emailed link.
   const passwordHash = await hashPassword(password);
   const verToken = generateShortToken() + generateShortToken(); // 32 hex chars
   const expiresAt = new Date(Date.now() + VERIFY_TTL_HOURS * 60 * 60 * 1000);
@@ -469,7 +910,7 @@ export async function register(email: string, password: string) {
   await db.insert(pendingRegistrations).values({
     email: normalizedEmail,
     passwordHash,
-    token: verToken,
+    token: sha256Hex(verToken),
     expiresAt,
   });
 
@@ -528,7 +969,17 @@ export async function resendVerification(email: string) {
     return { ok: true };
   }
 
-  await sendVerificationEmail(normalizedEmail, pending.token);
+  /* Stored token is a digest — mint a fresh link credential, rotate the
+   * row, and email the raw value (same contract as register's resend). */
+  const resendToken = generateShortToken() + generateShortToken();
+  await db
+    .update(pendingRegistrations)
+    .set({
+      token: sha256Hex(resendToken),
+      expiresAt: new Date(Date.now() + VERIFY_TTL_HOURS * 60 * 60 * 1000),
+    })
+    .where(eq(pendingRegistrations.id, pending.id));
+  await sendVerificationEmail(normalizedEmail, resendToken);
   return { ok: true };
 }
 
@@ -571,16 +1022,48 @@ async function authenticatePassword(email: string, password: string) {
   return user;
 }
 
-/** Browser-cookie login. Mobile clients use `loginMobile` so they never
- * allocate a transient sid row before receiving their token pair. */
-export async function login(email: string, password: string) {
-  const user = await authenticatePassword(email, password);
-  const sid = await createBrowserSession(user.id);
-  return { user: publicUser(user), sid };
+/** Result of a primary-credential login. When the account has TOTP
+ * enabled the caller gets `mfaToken` instead of a session — the session
+ * is only minted by /auth/mfa/verify after the second factor passes. */
+export type PrimaryLoginResult = {
+  user: ReturnType<typeof publicUser>;
+  session?: IssuedBrowserSession;
+  mfaToken?: string;
+};
+
+async function completePrimaryLogin(
+  user: User,
+  meta: BrowserSessionMeta,
+): Promise<PrimaryLoginResult> {
+  const { enabled } = await totpStatus(user.id);
+  if (enabled) {
+    return { user: publicUser(user), mfaToken: issueMfaToken(user.id) };
+  }
+  const session = await createBrowserSession(user.id, meta);
+  return { user: publicUser(user), session };
 }
 
-export async function loginMobile(email: string, password: string) {
+/** Browser-cookie login. Mobile clients use `loginMobile` so they never
+ * allocate a session row before receiving their token pair. Returns the
+ * issued family so the route can set BOTH the sid and rt cookies. */
+export async function login(
+  email: string,
+  password: string,
+  meta: BrowserSessionMeta = {},
+): Promise<PrimaryLoginResult> {
   const user = await authenticatePassword(email, password);
+  return completePrimaryLogin(user, meta);
+}
+
+/** Mobile variant: returns the user plus an optional mfaToken; the
+ * route mints the token pair only when no second factor is pending. */
+export async function loginMobile(
+  email: string,
+  password: string,
+): Promise<{ user: ReturnType<typeof publicUser>; mfaToken?: string }> {
+  const user = await authenticatePassword(email, password);
+  const { enabled } = await totpStatus(user.id);
+  if (enabled) return { user: publicUser(user), mfaToken: issueMfaToken(user.id) };
   return { user: publicUser(user) };
 }
 
@@ -609,11 +1092,23 @@ export async function getMe(userId: string) {
 
 /**
  * POST /api/auth/logout
+ *
+ * Revokes the caller's whole session family (or the single legacy row for
+ * pre-family credentials) so the refresh token dies with the access sid.
  */
 export async function logout(sid: string | null | undefined) {
   if (!sid) return;
   const db = getDb();
-  await db.delete(authSessions).where(eq(authSessions.token, sid));
+  const row = await findSessionRowForCredential(sid);
+  if (row?.familyId) {
+    await db
+      .delete(authSessions)
+      .where(eq(authSessions.familyId, row.familyId));
+  } else {
+    await db
+      .delete(authSessions)
+      .where(inArray(authSessions.token, storedTokenCandidates(sid)));
+  }
   /* P1-auth-lookup — this is the revocation the user is waiting on: without
      the drop, the very next request with the same cookie would be served from
      cache and appear to have succeeded. */
@@ -634,7 +1129,10 @@ async function verifyPendingEmail(token: string) {
     .select()
     .from(pendingRegistrations)
     .where(
-      and(eq(pendingRegistrations.token, token), gte(pendingRegistrations.expiresAt, new Date())),
+      and(
+        inArray(pendingRegistrations.token, storedTokenCandidates(token)),
+        gte(pendingRegistrations.expiresAt, new Date()),
+      ),
     )
     .limit(1);
 
@@ -663,10 +1161,10 @@ async function verifyPendingEmail(token: string) {
   return user;
 }
 
-export async function verifyEmail(token: string) {
+export async function verifyEmail(token: string, meta: BrowserSessionMeta = {}) {
   const user = await verifyPendingEmail(token);
-  const sid = await createBrowserSession(user.id);
-  return { user: publicUser(user), sid };
+  const session = await createBrowserSession(user.id, meta);
+  return { user: publicUser(user), session };
 }
 
 export async function verifyEmailMobile(token: string) {
@@ -695,9 +1193,23 @@ export async function sendCode(email: string) {
   const code = generateLoginCode();
   const expiresAt = new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000);
 
-  // Store the code as a verification token
+  /* ADR 0029 hygiene: only ONE live login code per user — issuing a new
+   * code retires every previous one so an older email cannot outlive a
+   * fresher request. The stored token is namespaced by user id because
+   * verification_tokens.token is a global PRIMARY KEY and an 8-char code
+   * has a small enough space that two users could collide on the digest;
+   * `${userId}:${code}` keeps the PK unique per account while remaining
+   * unrecoverable without the code itself. */
+  await db
+    .delete(verificationTokens)
+    .where(
+      and(
+        eq(verificationTokens.userId, user.id),
+        eq(verificationTokens.kind, 'login_code'),
+      ),
+    );
   await db.insert(verificationTokens).values({
-    token: code,
+    token: sha256Hex(`${user.id}:${code}`),
     userId: user.id,
     kind: 'login_code',
     expiresAt,
@@ -742,12 +1254,19 @@ async function consumeLoginCode(email: string, code: string) {
   const [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
   if (!user) throw new Unauthorized('Invalid or expired code');
 
+  /* Candidates cover: namespaced digest (current), bare digest and raw
+   * code (rows written before ADR 0029 inside their 10-minute window). */
+  const codeCandidates = [
+    sha256Hex(`${user.id}:${normalizedCode}`),
+    sha256Hex(normalizedCode),
+    normalizedCode,
+  ];
   const [vt] = await db
     .select()
     .from(verificationTokens)
     .where(
       and(
-        eq(verificationTokens.token, normalizedCode),
+        inArray(verificationTokens.token, codeCandidates),
         eq(verificationTokens.kind, 'login_code'),
         eq(verificationTokens.userId, user.id),
         gte(verificationTokens.expiresAt, new Date()),
@@ -758,19 +1277,29 @@ async function consumeLoginCode(email: string, code: string) {
   if (!vt) throw new Unauthorized('Invalid or expired code');
 
   // Consume the code
-  await db.delete(verificationTokens).where(eq(verificationTokens.token, normalizedCode));
+  await db
+    .delete(verificationTokens)
+    .where(inArray(verificationTokens.token, codeCandidates));
 
   return user;
 }
 
-export async function loginWithCode(email: string, code: string) {
+export async function loginWithCode(
+  email: string,
+  code: string,
+  meta: BrowserSessionMeta = {},
+): Promise<PrimaryLoginResult> {
   const user = await consumeLoginCode(email, code);
-  const sid = await createBrowserSession(user.id);
-  return { user: publicUser(user), sid };
+  return completePrimaryLogin(user, meta);
 }
 
-export async function loginWithCodeMobile(email: string, code: string) {
+export async function loginWithCodeMobile(
+  email: string,
+  code: string,
+): Promise<{ user: ReturnType<typeof publicUser>; mfaToken?: string }> {
   const user = await consumeLoginCode(email, code);
+  const { enabled } = await totpStatus(user.id);
+  if (enabled) return { user: publicUser(user), mfaToken: issueMfaToken(user.id) };
   return { user: publicUser(user) };
 }
 
@@ -808,7 +1337,7 @@ export async function getResetInfo(token: string) {
     .from(verificationTokens)
     .where(
       and(
-        eq(verificationTokens.token, token),
+        inArray(verificationTokens.token, storedTokenCandidates(token)),
         eq(verificationTokens.kind, 'password_reset'),
         gte(verificationTokens.expiresAt, new Date()),
       ),
@@ -839,6 +1368,7 @@ export async function resetPassword(token: string, newPassword: string) {
     throw new BadRequest('Password must be at least 8 characters');
   if (newPassword.length > MAX_PASSWORD_LENGTH)
     throw new BadRequest('Password is too long (maximum 64 characters)');
+  await assertPasswordNotBreached(newPassword);
 
   const db = getDb();
 
@@ -847,7 +1377,7 @@ export async function resetPassword(token: string, newPassword: string) {
     .from(verificationTokens)
     .where(
       and(
-        eq(verificationTokens.token, token),
+        inArray(verificationTokens.token, storedTokenCandidates(token)),
         eq(verificationTokens.kind, 'password_reset'),
         gte(verificationTokens.expiresAt, new Date()),
       ),
@@ -865,8 +1395,13 @@ export async function resetPassword(token: string, newPassword: string) {
    * the attacker's session is still alive". Wrap in a transaction
    * so any error rolls back the whole reset. */
   await db.transaction(async (tx) => {
-    await tx.update(users).set({ passwordHash }).where(eq(users.id, vt.userId));
-    await tx.delete(verificationTokens).where(eq(verificationTokens.token, token));
+    await tx
+      .update(users)
+      .set({ passwordHash, hasPassword: true })
+      .where(eq(users.id, vt.userId));
+    await tx
+      .delete(verificationTokens)
+      .where(inArray(verificationTokens.token, storedTokenCandidates(token)));
     // Invalidate every session for this user. The user will need to
     // sign back in (the standard "you've been signed out for security"
     // flow) but no attacker who may have had a session can continue.
@@ -897,6 +1432,7 @@ export async function changePassword(
     throw new BadRequest('Password must be at least 8 characters');
   if (newPassword.length > MAX_PASSWORD_LENGTH)
     throw new BadRequest('Password is too long (maximum 64 characters)');
+  await assertPasswordNotBreached(newPassword);
 
   const db = getDb();
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -907,33 +1443,39 @@ export async function changePassword(
 
   const passwordHash = await hashPassword(newPassword);
   await db.update(users).set({ passwordHash }).where(eq(users.id, userId));
-  // Drop every session for this user except the credential making the
-  // change. A mobile access token is one half of a rotating pair, so keep
-  // its paired refresh token as well; preserving only ma.* would leave the
-  // mobile client signed in until the first refresh and then abruptly fail.
-  const mobilePair = mobileTokenParts(currentSid);
-  if (mobilePair?.kind === 'ma' && currentSid) {
-    await db.delete(authSessions).where(
-      and(
-        eq(authSessions.userId, userId),
-        sql`${authSessions.token} NOT LIKE ${`ma.${mobilePair.pairId}.%`}
-        AND ${authSessions.token} NOT LIKE ${`mr.${mobilePair.pairId}.%`}`,
-      ),
+  /* Drop every session for this user except the credential making the
+   * change — resolved through its stored form so hashed rows match.
+   * A browser family keeps BOTH its access and refresh rows; a mobile
+   * access token keeps its whole ma./mr. pair (preserving only the
+   * access half would leave the client signed in until the first
+   * refresh and then abruptly fail). */
+  const currentRow = currentSid ? await findSessionRowForCredential(currentSid) : null;
+  /* Each keep condition must be NULL-safe: `family_id = $1` evaluates to
+   * NULL (not false) on rows without a family, which would make
+   * `NOT (...)` NULL as well and silently spare every other session.
+   * The isNotNull guards turn those comparisons into proper FALSE. */
+  const keepConds = [];
+  if (currentRow?.familyId) {
+    keepConds.push(
+      and(isNotNull(authSessions.familyId), eq(authSessions.familyId, currentRow.familyId)),
     );
-  } else if (currentSid) {
-    await db.delete(authSessions).where(
-      and(
-        eq(authSessions.userId, userId),
-        // Drizzle's `ne` is the NOT-EQUALS operator; imported below.
-        ne(authSessions.token, currentSid),
-      ),
-    );
-  } else {
-    // Fallback: we don't know the calling sid (defensive). Drop
-    // everything — the client will get a 401 on the next request
-    // and have to log in again.
-    await db.delete(authSessions).where(eq(authSessions.userId, userId));
   }
+  if (currentRow?.pairId) {
+    keepConds.push(
+      and(
+        isNotNull(authSessions.pairId),
+        eq(authSessions.pairId, currentRow.pairId),
+        inArray(authSessions.kind, ['mobile_access', 'mobile_refresh']),
+      ),
+    );
+  }
+  if (currentRow && !currentRow.familyId && !currentRow.pairId) {
+    keepConds.push(eq(authSessions.id, currentRow.id));
+  }
+  const keep = keepConds.length ? or(...keepConds) : undefined;
+  await db.delete(authSessions).where(
+    and(eq(authSessions.userId, userId), keep ? not(keep) : undefined),
+  );
   /* P1-auth-lookup — SECURITY: this is the "invalidate every OTHER session"
      path, so a stolen cookie must not keep working out of the cache. The
      calling session is re-resolved on its next request (one join), which is
@@ -1010,4 +1552,76 @@ export async function deleteAccount(userId: string, email?: string | null) {
       /* empty-catch: intentional — an orphaned lockout row is bounded harm; login already succeeded */
     }
   }
+}
+
+/* ──────────────────────────────────────────────
+   Identifier-first login discovery (ADR 0029)
+   ────────────────────────────────────────────── */
+
+export type LoginMethods = {
+  /** False → the client should offer registration, not sign-in. */
+  exists: boolean;
+  methods: {
+    password: boolean;
+    /** Email code works for every verified account. */
+    emailCode: boolean;
+    passkey: boolean;
+    /** Linked OAuth providers, e.g. ['github', 'google']. */
+    providers: string[];
+    /** TOTP MFA enrolled — the client renders the second step after
+     * the primary credential succeeds. */
+    totp: boolean;
+  };
+};
+
+const NO_METHODS: LoginMethods['methods'] = {
+  password: false,
+  emailCode: false,
+  passkey: false,
+  providers: [],
+  totp: false,
+};
+
+export async function getLoginMethods(email: unknown): Promise<LoginMethods> {
+  if (typeof email !== 'string' || !isEmail(email.toLowerCase().trim())) {
+    throw new BadRequest('Valid email is required');
+  }
+  const normalized = email.toLowerCase().trim();
+  const db = getDb();
+  const [user] = await db
+    .select({ id: users.id, verifiedAt: users.verifiedAt, hasPassword: users.hasPassword })
+    .from(users)
+    .where(eq(users.email, normalized))
+    .limit(1);
+  if (!user) return { exists: false, methods: { ...NO_METHODS } };
+
+  const [identities, passkey, totp] = await Promise.all([
+    db
+      .select({ provider: userIdentities.provider })
+      .from(userIdentities)
+      .where(eq(userIdentities.userId, user.id)),
+    db
+      .select({ id: webauthnCredentials.id })
+      .from(webauthnCredentials)
+      .where(eq(webauthnCredentials.userId, user.id))
+      .limit(1),
+    db
+      .select({ userId: userTotp.userId })
+      .from(userTotp)
+      .where(eq(userTotp.userId, user.id))
+      .limit(1),
+  ]);
+
+  return {
+    exists: true,
+    methods: {
+      password: user.hasPassword,
+      /* Unverified accounts cannot use any method — surface that by
+       * reporting only what a verified login could actually use. */
+      emailCode: !!user.verifiedAt,
+      passkey: passkey.length > 0,
+      providers: [...new Set(identities.map((row) => row.provider))],
+      totp: totp.length > 0,
+    },
+  };
 }

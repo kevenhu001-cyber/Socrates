@@ -155,15 +155,19 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
     @Volatile private var activeStream: okhttp3.Call? = null
     private val streamCancelGeneration = AtomicLong(0)
     private fun configuredBaseUrl(initialBaseUrl: String): String {
-        val userConfigured = connectionPreferences.getString("baseUrl", null)
-        val legacyEncrypted = prefs.getString(BASE_URL_KEY, null)
-        return validateBaseUrl(userConfigured ?: legacyEncrypted ?: initialBaseUrl)
+        /* ADR 0029 — the app only talks to the official backend. A
+         * previously persisted custom-server URL is ignored (and cleared
+         * below on first write) so credentials can never be replayed
+         * against a self-hosted deployment. `initialBaseUrl` remains the
+         * test/debug override; production callers pass nothing. */
+        connectionPreferences.edit().remove("baseUrl").apply()
+        return validateBaseUrl(initialBaseUrl)
     }
     @Volatile var baseUrl: String = configuredBaseUrl(initialBaseUrl)
         set(value) {
             val valid = validateBaseUrl(value)
             if (valid != field) synchronized(this) {
-                if (valid != field) { authGeneration++; cancelActiveStream(); prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); connectionPreferences.edit().putString("baseUrl", valid).apply(); field = valid }
+                if (valid != field) { authGeneration++; cancelActiveStream(); prefs.edit().remove(TOKEN_KEY).putString(BASE_URL_KEY, valid).apply(); connectionPreferences.edit().remove("baseUrl").apply(); field = valid }
             }
         }
     val isLoggedIn: Boolean get() = try { tokens().optString("accessToken").isNotBlank() } catch (_: Exception) { false }
@@ -222,23 +226,39 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         return result.optJSONObject("user") ?: JSONObject()
     }
 
+    /* ADR 0029 — when the account has TOTP enabled the primary endpoints
+     * answer {user, mfaRequired, mfaToken} instead of a token pair. The
+     * caller inspects mfaRequired and completes via verifyMfa; only a
+     * fully authenticated result saves credentials. */
+    private fun saveLoginResult(result: JSONObject): JSONObject {
+        if (result.optBoolean("mfaRequired")) return result
+        requireTokens(result); saveTokens(result, newSession = true)
+        return result.optJSONObject("user") ?: JSONObject()
+    }
     fun login(email: String, password: String): JSONObject {
         val generation = authGeneration
         val result = jsonRequest("POST", "/auth/mobile/login", JSONObject().put("email", email).put("password", password), authenticated = false)
         synchronized(this) {
             if (generation != authGeneration) throw ApiException(409, "连接或登录状态已改变，请重试。")
-            requireTokens(result); saveTokens(result, newSession = true)
+            return saveLoginResult(result)
         }
-        return result.optJSONObject("user") ?: JSONObject()
     }
     fun loginWithCode(email: String, code: String): JSONObject {
         val generation = authGeneration
         val result = jsonRequest("POST", "/auth/mobile/login-with-code", JSONObject().put("email", email).put("code", code), authenticated = false)
         synchronized(this) {
             if (generation != authGeneration) throw ApiException(409, "连接或登录状态已改变，请重试。")
-            requireTokens(result); saveTokens(result, newSession = true)
+            return saveLoginResult(result)
         }
-        return result.optJSONObject("user") ?: JSONObject()
+    }
+    fun verifyMfa(mfaToken: String, code: String): JSONObject {
+        val generation = authGeneration
+        val result = jsonRequest("POST", "/auth/mobile/mfa/verify", JSONObject().put("mfaToken", mfaToken).put("code", code), authenticated = false)
+        synchronized(this) {
+            if (generation != authGeneration) throw ApiException(409, "连接或登录状态已改变，请重试。")
+            requireTokens(result); saveTokens(result, newSession = true)
+            return result.optJSONObject("user") ?: JSONObject()
+        }
     }
     fun sendLoginCode(email: String): JSONObject = jsonRequest("POST", "/auth/send-code", JSONObject().put("email", email), authenticated = false)
     fun currentUser(): JSONObject = jsonRequest("GET", "/auth/me").optJSONObject("user") ?: JSONObject()

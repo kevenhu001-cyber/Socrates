@@ -13,11 +13,13 @@ test('Vercel API adapter restores API paths and preserves query parameters', () 
   assert.equal(cloudApiPath('//example.com/api/health'), null);
 });
 
-test('cloud runtime fails closed on unsupported local file and legacy auth routes', () => {
-  assert.equal(cloudUnsupportedPath('/api/v2/auth/clerk/session', 'POST'), null);
+test('cloud runtime fails closed on unsupported local file and agent routes', () => {
+  // ADR 0029 — self-hosted auth is DB-backed, so every auth route is allowed.
+  assert.equal(cloudUnsupportedPath('/api/v2/auth/login', 'POST'), null);
   assert.equal(cloudUnsupportedPath('/api/v2/auth/me'), null);
+  assert.equal(cloudUnsupportedPath('/api/v2/auth/mobile/mfa/verify', 'POST'), null);
   assert.equal(cloudUnsupportedPath('/api/v2/chat/stream', 'POST'), null);
-  assert.ok(cloudUnsupportedPath('/api/v2/Auth/Register', 'POST'));
+  assert.equal(cloudUnsupportedPath('/api/v2/auth/register', 'POST'), null);
   assert.ok(cloudUnsupportedPath('/api/v2/files/123/raw'));
   assert.ok(cloudUnsupportedPath('/api/v2/scheduled-tasks', 'POST'));
   assert.equal(cloudUnsupportedPath('/api/v2/files'), null);

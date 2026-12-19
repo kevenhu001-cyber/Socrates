@@ -5,7 +5,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { appRouteFixture } from './_appRouteFixture.js';
 import { users, authSessions, pendingRegistrations } from '../src/db/schema/index.js';
-import { hashPassword, comparePassword } from '../src/lib/crypto.js';
+import { hashPassword, comparePassword, sha256Hex } from '../src/lib/crypto.js';
 
 const f = appRouteFixture();
 const createdUserIds = [];
@@ -89,11 +89,22 @@ test('login rejects wrong credentials without creating a session, and valid HTTP
   assert.equal(login.body.user.id, testAccount.id);
   assert.equal('passwordHash' in login.body.user, false);
   const sid = cookieValue(login, 'sid');
+  const rt = cookieValue(login, 'socrates_rt');
   const csrf = cookieValue(login, 'csrf');
   assert.ok(login.setCookies.find((item) => item.startsWith('sid=') && /HttpOnly/i.test(item)));
   createdTokens.push(sid);
-  assert.ok(
-    (await f.db.select().from(authSessions).where(eq(authSessions.token, sid))).length === 1,
+  /* ADR 0029 — the access row stores sha256(sid); the refresh row is a
+   * second credential in the same family. */
+  assert.ok(rt, 'expected socrates_rt refresh cookie');
+  assert.equal(
+    (await f.db.select().from(authSessions).where(eq(authSessions.token, sha256Hex(sid))))
+      .length,
+    1,
+  );
+  assert.equal(
+    (await f.db.select().from(authSessions).where(eq(authSessions.token, sha256Hex(rt))))
+      .length,
+    1,
   );
   testAccount = { ...testAccount, sid, csrf };
 });
@@ -142,7 +153,12 @@ test('password change verifies old password, preserves current session, revokes 
   });
   assert.equal(changed.status, 200);
   assert.equal(
-    (await f.db.select().from(authSessions).where(eq(authSessions.token, testAccount.sid))).length,
+    (
+      await f.db
+        .select()
+        .from(authSessions)
+        .where(eq(authSessions.token, sha256Hex(testAccount.sid)))
+    ).length,
     1,
   );
   assert.equal(
@@ -193,7 +209,12 @@ test('logout revokes only the presented session and clears session and CSRF cook
     ),
   );
   assert.equal(
-    (await f.db.select().from(authSessions).where(eq(authSessions.token, testAccount.sid))).length,
+    (
+      await f.db
+        .select()
+        .from(authSessions)
+        .where(eq(authSessions.token, sha256Hex(testAccount.sid)))
+    ).length,
     0,
   );
   assert.equal(

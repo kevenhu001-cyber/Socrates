@@ -32,17 +32,14 @@ class NativeSettingsUiTest {
     private fun searchField() = compose.onNode(hasSetTextAction() and (hasTestTag("native-settings-search") or hasAnyAncestor(hasTestTag("native-settings-search"))), useUnmergedTree = true)
 
     @Test fun searchOpensGeneralAndReturningPreservesTheQuery() {
-        var connectionOpens = 0
-        launch(signedIn = true, onConnection = { connectionOpens++ })
+        launch(signedIn = true)
 
         compose.onNodeWithTag("native-settings-index").assertIsDisplayed()
         searchField().performTextInput("general")
         compose.onNodeWithText("常规").performClick()
         compose.onNodeWithTag("native-settings-general").assertIsDisplayed()
-        compose.onNodeWithText("socrates.example").assertIsDisplayed()
         compose.onNodeWithText("应用版本").assertIsDisplayed()
-        compose.onNodeWithText("连接设置").assertIsDisplayed().assertHasClickAction().performClick()
-        compose.runOnIdle { assertEquals(1, connectionOpens) }
+        compose.onNodeWithText("连接设置").assertDoesNotExist()
         compose.onNodeWithTag("native-settings-back").performClick()
         searchField().assertTextEquals("general")
         compose.onNodeWithText("模型与服务商").assertDoesNotExist()
@@ -50,31 +47,16 @@ class NativeSettingsUiTest {
         compose.onNodeWithText("模型与服务商").assertIsDisplayed()
     }
 
-    @Test fun signedOutSettingsKeepConnectionAndLoginWithoutShowingPrivatePreferences() {
+    @Test fun signedOutSettingsKeepGeneralAndLoginWithoutShowingPrivatePreferences() {
         var loginOpens = 0
         launch(signedIn = false, onAuth = { loginOpens++ })
 
         compose.onNodeWithText("账号资料与安全").assertDoesNotExist()
         compose.onNodeWithText("记忆").assertDoesNotExist()
         compose.onNodeWithText("常规").assertIsDisplayed()
+        compose.onNodeWithText("连接设置").assertDoesNotExist()
         compose.onNodeWithText("登录 Socrates").performClick()
         compose.runOnIdle { assertEquals(1, loginOpens) }
-    }
-
-    @Test fun aServerSearchOpensTheRealEditorWithoutOpeningGeneral() {
-        var opens = 0
-        var closes = 0
-        launch(signedIn = false, onConnection = { opens++ }, onClose = { closes++ })
-        searchField().performTextInput("SERVER example")
-        compose.onNodeWithText("常规 · 服务连接").assertIsDisplayed()
-        compose.onNodeWithText("连接设置").assertHasClickAction().performClick()
-        compose.runOnIdle { assertEquals(1, opens) }
-        compose.onNodeWithTag("native-settings-general").assertDoesNotExist()
-        compose.onNodeWithTag("native-settings-back").performClick()
-        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
-        compose.runOnIdle { assertEquals(0, closes) }
-        compose.onNodeWithTag("native-settings-back").performClick()
-        compose.runOnIdle { assertEquals(1, closes) }
     }
 
     @Test fun aLargeFontStacksAccountMetadataUnderItsLabel() {
@@ -100,15 +82,15 @@ class NativeSettingsUiTest {
     }
 
     private fun launch(
-        signedIn: Boolean, onConnection: () -> Unit = {}, onAuth: () -> Unit = {},
+        signedIn: Boolean, onAuth: () -> Unit = {},
         onClose: () -> Unit = {},
     ) {
         compose.setContent {
             SocratesTheme {
                 NativeSettingsDialog(
-                    signedIn = signedIn, accountName = "测试账号", baseUrl = "https://socrates.example/api/v2",
+                    signedIn = signedIn, accountName = "测试账号",
                     onClose = onClose, onAccount = {}, onProviders = {}, onMemory = {}, onVoice = {},
-                    onConnection = onConnection, onAuth = onAuth,
+                    onAuth = onAuth,
                 )
             }
         }

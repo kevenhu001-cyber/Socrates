@@ -110,7 +110,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         composerDirective = storedComposerDirective(),
     ))
     val state = _state.asStateFlow()
-    private val api: ApiClient = ApiClient(application, preferences.getString("baseUrl", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL) {
+    private val api: ApiClient = ApiClient(application) {
         turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
@@ -185,7 +185,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val tab = withContext(Dispatchers.IO) { BrowserLogin.customTab(getApplication(), before.baseUrl) }
                 if (tab == null) {
-                    _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器，或使用邮箱登录。") }
+                    _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器后重试。") }
                     return@launch
                 }
                 browserState = tab.data?.getQueryParameter("state")
@@ -194,7 +194,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancelled
             } catch (_: Exception) {
                 clearLoginAttempt()
-                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试或使用邮箱登录。") }
+                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试。") }
             }
         }
     }
@@ -203,7 +203,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // A tab result is not authentication. It can precede the App Link in onNewIntent;
         // keep the pending verifier until that callback, explicit dismissal, retry or expiry.
         if (browserState != null) _state.update {
-            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置，或使用邮箱登录。")
+            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置后重试。")
         }
     }
 
@@ -235,21 +235,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun login(email: String, password: String) {
-        if (_state.value.authBusy) return
-        clearLoginAttempt()
-        _state.update { it.copy(authBusy = true, sheetError = null) }
-        viewModelScope.launch {
-            try {
-                val user = withContext(Dispatchers.IO) { api.login(email, password) }
-                authenticated(user)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _state.update { it.copy(authBusy = false, sheetError = "登录失败，请检查邮箱、密码或网络。") }
-            }
-        }
-    }
     /** Called only after the shared ApiClient has persisted a successful token pair. */
     fun authenticated(user: JSONObject) {
         stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; loadEpoch++
@@ -438,32 +423,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try { withContext(Dispatchers.IO) { api.logout() } }
             finally { _state.update { it.copy(authBusy = false) } }
-        }
-    }
-    fun configure(url: String, onSaved: () -> Unit) {
-        if (_state.value.authBusy) return
-        clearLoginAttempt()
-        if (_state.value.streaming) { _state.update { it.copy(sheetError = "请先停止当前回复，再切换服务器。") }; return }
-        _state.update { it.copy(authBusy = true, sheetError = null) }
-        viewModelScope.launch {
-            try {
-                val changed = url.trimEnd('/') != api.baseUrl
-                if (changed) {
-                    stop(); turnEpoch++; loadEpoch++; accountEpoch++
-                    globalSearch.clear()
-                    AndroidWidgetContext.clear()
-                    transcriptExport.clear()
-                    voicePreferences.clear()
-                    withContext(Dispatchers.IO) {
-                        api.baseUrl = url
-                        preferences.edit().putString("baseUrl", api.baseUrl).apply()
-                    }
-                    val before = _state.value
-                    _state.value = ChatUiState(baseUrl = api.baseUrl,
-                        reasoningEffort = before.reasoningEffort, composerDirective = before.composerDirective)
-                } else _state.update { it.copy(authBusy = false) }
-                onSaved()
-            } catch (e: Exception) { _state.update { it.copy(authBusy = false, sheetError = userFacingError(e, "地址无效")) } }
         }
     }
     fun refresh() {

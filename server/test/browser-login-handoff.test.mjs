@@ -5,6 +5,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { appRouteFixture } from './_appRouteFixture.js';
 import { authSessions } from '../src/db/schema/index.js';
+import { sha256Hex } from '../src/lib/crypto.js';
 
 const f = appRouteFixture();
 const state = 'a'.repeat(64);
@@ -128,11 +129,14 @@ test('only the hash is stored; wrong verifier does not consume; exchange is cook
   privacy(pair);
   assert.match(pair.body.accessToken, /^ma\.[a-f0-9]{32}\.[a-f0-9]{64}$/);
   assert.match(pair.body.refreshToken, /^mr\.[a-f0-9]{32}\.[a-f0-9]{64}$/);
+  /* ADR 0029 — mobile pair rows persist sha256(raw), never the bearer. */
   const persisted = await f.db
     .select()
     .from(authSessions)
-    .where(eq(authSessions.token, pair.body.accessToken));
+    .where(eq(authSessions.token, sha256Hex(pair.body.accessToken)));
   assert.equal(persisted[0].userId, f.owner.id);
+  assert.equal(persisted[0].kind, 'mobile_access');
+  assert.equal(persisted[0].pairId, pair.body.accessToken.split('.')[1]);
   assert.equal((await exchange(code)).status, 400);
 });
 

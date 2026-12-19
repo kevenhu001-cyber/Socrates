@@ -144,7 +144,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     val keyboard = LocalSoftwareKeyboardController.current
     val snackbar = remember { SnackbarHostState() }
     var work by rememberSaveable { mutableStateOf(false) }
-    var settings by rememberSaveable { mutableStateOf(false) }
     var resource by rememberSaveable { mutableStateOf<String?>(null) }
     var profile by rememberSaveable { mutableStateOf(false) }
     var account by remember { mutableStateOf(false) }
@@ -421,7 +420,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                     )
                 }
                 if (work) NativeSurfaceEntrance(Modifier.weight(1f).fillMaxWidth()) {
-                    WorkSpace(onOpenChat = { work = false }, onAttach = { work = false; attach() }, onSettings = { settings = true }, onFeature = { title -> openResource(title, "", "") })
+                    WorkSpace(onOpenChat = { work = false }, onAttach = { work = false; attach() }, onSettings = { profile = true }, onFeature = { title -> openResource(title, "", "") })
                 }
                 else {
                     Transcript(ui, Modifier.weight(1f), jumpId, speech, followRequest, highlightId = if (find) findTarget else null,
@@ -505,7 +504,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
             onAuthenticated = vm::authenticated,
             onBrowserLogin = { vm.startBrowserLogin { tab.launch(it) } },
             onReset = vm::clearLoginAttempt,
-            baseUrl = ui.baseUrl,
             busy = ui.authBusy,
             error = ui.sheetError,
         )
@@ -513,20 +511,15 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     if (profile) NativeSettingsDialog(
         signedIn = ui.loggedIn,
         accountName = ui.accountName,
-        baseUrl = ui.baseUrl,
         onClose = { profile = false },
         onAccount = { profile = false; account = true },
         onProviders = { profile = false; resource = "模型与服务商" },
         onMemory = { profile = false; resource = "记忆" },
         onVoice = { profile = false; voiceSettings = true; vm.voicePreferences.load() },
-        onConnection = { settings = true },
         onAuth = { profile = false; if (ui.loggedIn) vm.logout() else vm.showAuth(true) },
         onSwitchAccount = { profile = false; vm.logout(); vm.showAuth(true) },
         onPlugins = { profile = false; resource = "插件" },
     )
-    // The real connection editor opens above General. Dismissing it returns
-    // to General instead of resetting the settings route or navigation.
-    if (settings) ConnectionSheet(ui.baseUrl, ui.authBusy, ui.sheetError, { vm.configure(it) { settings = false } }, { settings = false })
     if (voiceSettings && ui.loggedIn) VoicePreferencesSheet(voicePreferences, vm.voicePreferences::edit,
         vm.voicePreferences::save, vm.voicePreferences::load, { voiceSettings = false })
     if (account) AccountProfileSheet(onDismiss = { account = false })

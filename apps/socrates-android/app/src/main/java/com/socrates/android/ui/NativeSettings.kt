@@ -85,13 +85,11 @@ private enum class SettingsPrompt { About, Switch, Logout }
 internal fun NativeSettingsDialog(
     signedIn: Boolean,
     accountName: String,
-    baseUrl: String,
     onClose: () -> Unit,
     onAccount: () -> Unit,
     onProviders: () -> Unit,
     onMemory: () -> Unit,
     onVoice: () -> Unit,
-    onConnection: () -> Unit,
     onAuth: () -> Unit,
     onSwitchAccount: (() -> Unit)? = null,
     onPlugins: (() -> Unit)? = null,
@@ -121,7 +119,7 @@ internal fun NativeSettingsDialog(
     BackHandler { back() }
     val focus = LocalFocusManager.current
     fun open(action: () -> Unit): () -> Unit = { focus.clearFocus(); action() }
-    val details = generalSections(baseUrl, open(onConnection))
+    val details = generalSections()
     val customize = if (!signedIn) emptyList() else listOf(
         SettingsSection("personal", rows = buildList {
             add(SettingsEntry("记忆", ReferenceGlyph.Memory, keywords = "个性化 memory memories", open = open(onMemory)))
@@ -251,11 +249,7 @@ private fun indexSections(
     )))
 }
 
-private fun generalSections(baseUrl: String, onConnection: () -> Unit): List<SettingsSection> = listOf(
-    SettingsSection("connection", "服务连接", listOf(SettingsEntry(
-        "连接设置", value = runCatching { java.net.URI(baseUrl).host }.getOrNull() ?: baseUrl,
-        keywords = "服务器 地址 域名 server url host endpoint api", open = onConnection,
-    )), note = "切换服务器会退出当前原生账号。"),
+private fun generalSections(): List<SettingsSection> = listOf(
     SettingsSection("about", "关于", listOf(
         SettingsEntry("应用版本", value = BuildConfig.VERSION_NAME, keywords = "版本号 version about"),
     )),

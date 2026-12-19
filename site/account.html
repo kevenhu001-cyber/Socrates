@@ -270,15 +270,15 @@
           '<form id="loginForm" class="ed-auth-form" onsubmit="return doLogin(event)">' +
             '<div class="ed-field"><label for="loginEmail">Email</label><input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email"></div>' +
             '<div class="ed-field"><label for="loginPass">Password</label><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"></div>' +
-            '<div id="captchaWrap" class="ed-field" style="display:none">' +
-              '<label>Verify you\'re human: <span id="captchaQuestion" style="color:var(--ed-clay)"></span></label>' +
-              '<input type="hidden" id="captchaToken">' +
-              '<input type="text" id="captchaAnswer" placeholder="Answer" autocomplete="off">' +
-            '</div>' +
+            '<div id="turnstileWrap" class="ed-field" style="display:none"><div id="turnstileBox"></div></div>' +
             '<div id="loginError" class="ed-app-msg err" style="margin-bottom:14px"></div>' +
             '<button class="ed-button" type="submit" style="width:100%">Sign in</button>' +
             '<div class="ed-auth-divider"><span>or</span></div>' +
-            '<a class="ed-button-quiet" href="/api/auth/oauth/github/start?return_to=/account" style="width:100%;justify-content:center">' +
+            '<a class="ed-button-quiet" href="/api/auth/oauth/google/start?return_to=/account" style="width:100%;justify-content:center;margin-top:10px">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>' +
+              '<span>Continue with Google</span>' +
+            '</a>' +
+            '<a class="ed-button-quiet" href="/api/auth/oauth/github/start?return_to=/account" style="width:100%;justify-content:center;margin-top:10px">' +
               '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.92.58.1.79-.25.79-.56v-2.16c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.39.97.1-.76.4-1.27.74-1.56-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.28 1.2-3.09-.12-.3-.52-1.49.11-3.1 0 0 .98-.31 3.2 1.18a11.2 11.2 0 015.84 0c2.22-1.49 3.2-1.18 3.2-1.18.63 1.61.23 2.8.11 3.1.75.81 1.2 1.83 1.2 3.09 0 4.43-2.7 5.4-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.55C20.21 21.39 23.5 17.08 23.5 12 23.5 5.65 18.35.5 12 .5z"/></svg>' +
               '<span>Continue with GitHub</span>' +
             '</a>' +
@@ -457,14 +457,22 @@
                 '</div>';
               Promise.all([
                 fetch('/api/auth/csrf-token', { credentials: 'same-origin' }).catch(function(){}),
-                fetch('/api/captcha/generate', { credentials: 'same-origin' }).then(function(r){return r.json();}).catch(function(){return null;})
+                fetch('/api/auth/turnstile-config', { credentials: 'same-origin' }).then(function(r){return r.json();}).catch(function(){return null;})
               ]).then(function(results) {
-                var captcha = results[1];
+                var turnstileCfg = results[1];
                 grid.innerHTML = loginHTML;
-                if (captcha && captcha.token) {
-                  document.getElementById('captchaToken').value = captcha.token;
-                  document.getElementById('captchaQuestion').textContent = captcha.question || 'Math challenge';
-                  document.getElementById('captchaWrap').style.display = '';
+                if (turnstileCfg && turnstileCfg.siteKey) {
+                  document.getElementById('turnstileWrap').style.display = '';
+                  var s = document.createElement('script');
+                  s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                  s.async = true;
+                  s.onload = function() {
+                    window.turnstile && window.turnstile.render('#turnstileBox', {
+                      sitekey: turnstileCfg.siteKey,
+                      callback: function(token) { window.__turnstileToken = token; }
+                    });
+                  };
+                  document.head.appendChild(s);
                 }
               });
               return null;
@@ -510,8 +518,6 @@
       e.preventDefault();
       var email = document.getElementById('loginEmail').value.trim();
       var pass = document.getElementById('loginPass').value;
-      var captchaToken = document.getElementById('captchaToken').value;
-      var captchaAns = document.getElementById('captchaAnswer').value.trim();
       var errEl = document.getElementById('loginError');
       var btn = document.querySelector('#loginForm button[type="submit"]');
 
@@ -528,21 +534,21 @@
       if (!csrfToken) {
         fetch('/api/auth/csrf-token', { credentials: 'same-origin' }).then(function() {
           csrfToken = getCookie('csrf');
-          submitLogin(email, pass, captchaToken, captchaAns, csrfToken, errEl, btn);
+          submitLogin(email, pass, csrfToken, errEl, btn);
         }).catch(function() {
-          submitLogin(email, pass, captchaToken, captchaAns, '', errEl, btn);
+          submitLogin(email, pass, '', errEl, btn);
         });
         return false;
       }
-      submitLogin(email, pass, captchaToken, captchaAns, csrfToken, errEl, btn);
+      submitLogin(email, pass, csrfToken, errEl, btn);
       return false;
     }
 
-    function submitLogin(email, pass, captchaToken, captchaAns, csrfToken, errEl, btn) {
+    function submitLogin(email, pass, csrfToken, errEl, btn) {
       fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken || '' },
-        body: JSON.stringify({ email: email, password: pass, captchaToken: captchaToken || undefined, captchaAnswer: captchaAns || undefined }),
+        body: JSON.stringify({ email: email, password: pass, turnstileToken: window.__turnstileToken || undefined }),
         credentials: 'same-origin'
       }).then(function(r) {
         return r.json().then(function(d) { return { status: r.status, data: d }; });
@@ -555,6 +561,8 @@
           errEl.style.display = 'block';
           btn.textContent = 'Sign in';
           btn.disabled = false;
+          window.__turnstileToken = null;
+          if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
           return;
         }
         window.location.reload();
@@ -563,6 +571,8 @@
         errEl.style.display = 'block';
         btn.textContent = 'Sign in';
         btn.disabled = false;
+        window.__turnstileToken = null;
+        if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
       });
       return false;
     }

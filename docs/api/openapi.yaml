@@ -3023,10 +3023,6 @@ paths:
     post:
       tags: [users]
       summary: EXISTING
-  /api/auth/clerk/session:
-    post:
-      tags: [users]
-      summary: Exchange a verified Clerk session for a short-lived Socrates browser session (opt-in)
   /api/auth/register:
     post:
       tags: [users]
@@ -3132,6 +3128,275 @@ paths:
                 type: object
                 properties:
                   ok: { type: boolean }
+  /api/auth/methods:
+    post:
+      tags: [users]
+      summary: Identifier-first — report which sign-in methods an email can use
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Available methods (password, code, passkey, OAuth providers)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  methods: { type: array, items: { type: string } }
+                  passkeyEligible: { type: boolean }
+  /api/auth/providers:
+    get:
+      tags: [users]
+      summary: Public auth provider configuration (which OAuth providers are enabled)
+      security: []
+      responses:
+        '200':
+          description: Provider availability flags
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  google: { type: boolean }
+                  github: { type: boolean }
+  /api/auth/turnstile-config:
+    get:
+      tags: [users]
+      summary: Public Turnstile site key for auth forms (null when bot protection is off)
+      security: []
+      responses:
+        '200':
+          description: Site key or null
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  siteKey: { type: string, nullable: true }
+  /api/auth/refresh:
+    post:
+      tags: [users]
+      summary: Rotate the browser refresh cookie into a fresh sid cookie pair
+      description: Reads the HttpOnly refresh cookie, rotates the session family, and sets new sid + refresh cookies. On reuse detection the whole family is revoked.
+      security: []
+      responses:
+        '200': { description: Rotated — new cookies set }
+        '401': { description: No valid refresh cookie }
+  /api/auth/sessions:
+    get:
+      tags: [users]
+      summary: List the caller's browser sessions (device, IP, last seen)
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Session list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions: { type: array, items: { type: object } }
+    delete:
+      tags: [users]
+      summary: Revoke every other browser session (keep current)
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: Other sessions revoked }
+  /api/auth/sessions/{id}:
+    delete:
+      tags: [users]
+      summary: Revoke a single browser session by id
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Session revoked }
+        '404': { description: Session not found }
+  /api/auth/passkeys:
+    get:
+      tags: [users]
+      summary: List the caller's registered passkeys
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: Passkey list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  passkeys: { type: array, items: { type: object } }
+  /api/auth/passkey/register/options:
+    post:
+      tags: [users]
+      summary: Begin passkey registration (WebAuthn creation options)
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: PublicKeyCredentialCreationOptions + challenge cookie }
+  /api/auth/passkey/register/verify:
+    post:
+      tags: [users]
+      summary: Finish passkey registration (WebAuthn attestation verify)
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: Passkey stored }
+        '400': { description: Verification failed }
+  /api/auth/passkeys/{id}:
+    delete:
+      tags: [users]
+      summary: Delete a registered passkey
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Passkey deleted }
+        '404': { description: Passkey not found }
+  /api/auth/passkey/login/options:
+    post:
+      tags: [users]
+      summary: Begin passwordless sign-in (WebAuthn request options)
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: PublicKeyCredentialRequestOptions + challenge cookie }
+  /api/auth/passkey/login/verify:
+    post:
+      tags: [users]
+      summary: Finish passwordless sign-in; establishes a browser session
+      security: []
+      responses:
+        '200': { description: Session cookie set }
+        '400': { description: Verification failed }
+        '401': { description: Unknown credential }
+  /api/auth/mfa/status:
+    get:
+      tags: [users]
+      summary: TOTP enrollment status for the caller
+      security:
+        - cookieAuth: []
+      responses:
+        '200':
+          description: MFA status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled: { type: boolean }
+                  enrolledAt: { type: string, format: date-time, nullable: true }
+  /api/auth/mfa/totp/enroll:
+    post:
+      tags: [users]
+      summary: Start TOTP enrollment — returns secret + otpauth URL (not yet active)
+      security:
+        - cookieAuth: []
+      responses:
+        '200': { description: Enrollment payload }
+  /api/auth/mfa/totp/confirm:
+    post:
+      tags: [users]
+      summary: Confirm TOTP enrollment with a valid code — returns one-time recovery codes
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200': { description: Recovery codes (shown once) }
+        '400': { description: Invalid code }
+  /api/auth/mfa/totp:
+    delete:
+      tags: [users]
+      summary: Disable TOTP — requires a valid current code
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200': { description: TOTP disabled }
+        '400': { description: Invalid code }
+  /api/auth/mfa/verify:
+    post:
+      tags: [users]
+      summary: Complete a pending MFA challenge for a browser session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfaToken, code]
+              properties:
+                mfaToken: { type: string }
+                code: { type: string, description: '6-digit TOTP or xxxx-xxxx recovery code' }
+      responses:
+        '200': { description: Session established }
+        '401': { description: Invalid or expired mfaToken/code }
+  /api/auth/mobile/mfa/verify:
+    post:
+      tags: [mobile]
+      summary: Complete a pending MFA challenge for a mobile token pair
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mfaToken, code]
+              properties:
+                mfaToken: { type: string }
+                code: { type: string }
+      responses:
+        '200':
+          description: Mobile token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileAuthResponse'
+        '401': { description: Invalid or expired mfaToken/code }
   /api/auth/oauth/github/start:
     get:
       tags: [users]
@@ -3152,6 +3417,43 @@ paths:
       responses:
         '302':
           description: Redirects to target or home with session cookie established
+  /api/auth/oauth/google/start:
+    get:
+      tags: [users]
+      summary: Begin Google OAuth (state + PKCE), redirects to Google
+      security: []
+      responses:
+        '302': { description: Redirect to accounts.google.com }
+  /api/auth/oauth/google/mobile/start:
+    get:
+      tags: [mobile]
+      summary: Begin Google OAuth for the native app; callback redirects to the app's redirect_uri with an exchange code
+      security: []
+      parameters:
+        - in: query
+          name: redirect_uri
+          required: true
+          schema: { type: string }
+      responses:
+        '302': { description: Redirect to accounts.google.com }
+        '400': { description: Google mobile OAuth is not configured }
+  /api/auth/oauth/google/callback:
+    get:
+      tags: [users]
+      summary: Google OAuth callback — links/creates the account and establishes a session
+      security: []
+      parameters:
+        - in: query
+          name: code
+          required: true
+          schema: { type: string }
+        - in: query
+          name: state
+          required: true
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirects to target/home (browser) or the Android callback with an exchange code
   /api/auth/mobile/browser/authorize:
     post:
       tags: [mobile]

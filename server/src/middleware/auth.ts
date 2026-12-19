@@ -4,14 +4,18 @@ import { Unauthorized } from '../lib/errors.js';
 import { getDb } from '../db/index.js';
 import { users, authSessions } from '../db/schema/index.js';
 import { authCacheGet, authCacheSet } from '../lib/authCache.js';
-import { isMobileAccessToken } from '../services/core/auth.js';
+import {
+  isMobileAccessToken,
+  storedTokenCandidates,
+  touchSessionLastSeen,
+} from '../services/core/auth.js';
 import { verifyAgentKey, AGENT_KEY_RE } from '../services/core/agentKeys.js';
 import {
   verifyOAuthAccessToken,
   OAUTH_ACCESS_TOKEN_RE,
 } from '../services/integrations/oauthTokens.js';
 import { ALL_SCOPES_SET } from '../lib/authScopes.js';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 /* Browser sessions and mobile credentials deliberately use different token
  * grammars.  A refresh/capability token must never authenticate an API call
@@ -71,16 +75,32 @@ async function findAuthenticatedUser(token: string) {
   const cached = authCacheGet(token, now);
   if (cached) return cached;
 
+  /* ADR 0029 — the token column stores sha256(raw) for new rows and the
+   * plaintext credential for pre-migration rows; try both. Only kinds
+   * that may authenticate an API call are eligible: refresh tokens,
+   * one-time capabilities and hand-off rows share the table but must
+   * never resolve here. */
+  const candidates = storedTokenCandidates(token);
   const db = getDb();
   const [row] = await db
-    .select({ user: users, sessionExpiresAt: authSessions.expiresAt })
+    .select({
+      user: users,
+      sessionExpiresAt: authSessions.expiresAt,
+      sessionLastSeenAt: authSessions.lastSeenAt,
+    })
     .from(authSessions)
     .innerJoin(users, eq(users.id, authSessions.userId))
-    .where(eq(authSessions.token, token))
+    .where(
+      and(
+        inArray(authSessions.token, candidates),
+        inArray(authSessions.kind, ['browser', 'browser_access', 'mobile_access']),
+      ),
+    )
     .limit(1);
 
   if (!row || row.sessionExpiresAt < new Date()) return null;
 
+  touchSessionLastSeen(candidates, row.sessionLastSeenAt);
   authCacheSet(token, row.user, row.sessionExpiresAt, now);
   return row.user;
 }
