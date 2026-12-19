@@ -66,7 +66,7 @@ class NavigationLayoutUiTest {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
-                    ChatHeader(false, false, true, ChatSession(title = "产品计划"), {}, {}, {})
+                    ChatHeader(false, false, ChatSession(title = "产品计划"), {}, {}, {})
                 }
             }
         }
@@ -80,7 +80,7 @@ class NavigationLayoutUiTest {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
-                    ChatHeader(false, false, true, ChatSession(id = "fork", title = "分支对话", wire = wire), { action = it }, {}, {})
+                    ChatHeader(false, false, ChatSession(id = "fork", title = "分支对话", wire = wire), { action = it }, {}, {})
                 }
             }
         }
@@ -99,14 +99,14 @@ class NavigationLayoutUiTest {
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
                 SocratesTheme {
                     Box(Modifier.requiredSize(400.dp, 180.dp)) {
-                        ChatHeader(false, false, false, null, {}, { menu++ }, {}, { work = it })
+                        ChatHeader(true, false, null, {}, { menu++ }, {}, onWorkChange = { work = it })
                     }
                 }
             }
         }
         val header = compose.onNodeWithTag("chat-header").fetchSemanticsNode().boundsInRoot
         val left = compose.onNodeWithContentDescription("打开侧边栏").fetchSemanticsNode().boundsInRoot
-        val right = compose.onNodeWithContentDescription("模型设置").fetchSemanticsNode().boundsInRoot
+        val right = compose.onNodeWithContentDescription("对话菜单").fetchSemanticsNode().boundsInRoot
         assertTrue(left.left >= header.left)
         assertTrue(right.right <= header.right)
         assertTrue(left.right <= right.left)
@@ -115,8 +115,8 @@ class NavigationLayoutUiTest {
             assertTrue(bounds.height >= 44f * density - 1f)
         }
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("工作").performClick()
-        compose.runOnIdle { assertEquals(1, menu); assertTrue(work) }
+        compose.onNodeWithText("聊天").performClick()
+        compose.runOnIdle { assertEquals(1, menu); assertFalse(work) }
     }
 
     @Test fun conversationHeaderKeepsNewChatAndMenuInsteadOfInventingRoutes() {
@@ -124,7 +124,7 @@ class NavigationLayoutUiTest {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 180.dp)) {
-                    ChatHeader(false, false, true, null, {}, {}, { newChat++ })
+                    ChatHeader(false, false, null, {}, {}, { newChat++ })
                 }
             }
         }
@@ -157,6 +157,7 @@ class NavigationLayoutUiTest {
         compose.runOnIdle { assertEquals(1, profile); assertEquals(1, newChat) }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun longHistoryScrollsAboveFixedControlsAndSearchRestoresPosition() {
         compose.setContent {
             SocratesTheme {
@@ -175,6 +176,7 @@ class NavigationLayoutUiTest {
         assertEquals(footerTop, settings.fetchSemanticsNode().boundsInRoot.top, 1f)
         compose.onNodeWithText("新建").assertIsDisplayed().assertHasClickAction()
         compose.onNodeWithContentDescription("搜索对话").performClick()
+        compose.waitUntilExactlyOneExists(hasSetTextAction(), timeoutMillis = 2_000)
         compose.onNode(hasSetTextAction()).assertIsDisplayed().performImeAction()
         compose.onNodeWithContentDescription("退出搜索").performClick()
         last.assertIsDisplayed()
@@ -190,7 +192,7 @@ class NavigationLayoutUiTest {
                 NativeSidebarSurface(ui = ChatUiState(loggedIn = true, sessions = listOf(item)),
                     onNew = {}, onSelect = { opened = it.id }, onClose = {}, onHome = {}, onLearning = {},
                     onMore = {}, onProfile = {}, onRefresh = {},
-                    onSessionMenu = { managed = it.id }, onRestore = {}, onGlobalSearch = { search = it })
+                    onSessionMenu = { managed = it.id }, onRestore = {}, onGlobalSearch = { search = it }, onAuth = {})
             }
         }
         val list = compose.onNodeWithTag("sidebar-list")
@@ -209,6 +211,20 @@ class NavigationLayoutUiTest {
         list.performScrollToNode(hasText("在服务器搜索消息全文"))
         compose.onNodeWithText("在服务器搜索消息全文").performClick()
         compose.runOnIdle { assertEquals("课程", search) }
+    }
+
+    @Test fun guestSidebarExplainsSyncAndOffersDirectSignIn() {
+        var auth = 0
+        compose.setContent {
+            SocratesTheme {
+                NativeSidebarSurface(ChatUiState(loggedIn = false), onNew = {}, onSelect = {}, onClose = {}, onHome = {}, onLearning = {},
+                    onMore = {}, onProfile = {}, onRefresh = {}, onSessionMenu = {}, onRestore = {}, onGlobalSearch = {}, onAuth = { auth++ })
+            }
+        }
+        compose.onNodeWithTag("sidebar-guest-state").assertIsDisplayed()
+        compose.onNodeWithText("登录后同步聊天历史").assertIsDisplayed()
+        compose.onNodeWithText("登录或创建账户").performClick()
+        compose.runOnIdle { assertEquals(1, auth) }
     }
 
     @Test fun drawerOverlayCoversTheHostWindowAndKeepsItsFooterOnScreen() {
@@ -255,19 +271,56 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("已完成 2 项").assertIsDisplayed()
     }
 
-    @Test fun existingConversationShowsItsTitleAndActions() {
+    @Test fun existingConversationShowsItsTitleVoiceAndActions() {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
-                    ChatHeader(false, false, true, ChatSession(id = "title", title = "论文分析"), {}, {}, {})
+                    ChatHeader(false, false, ChatSession(id = "title", title = "论文分析"), {}, {}, {})
                 }
             }
         }
-        compose.onNodeWithContentDescription("新建对话").assertIsDisplayed()
+        compose.onNodeWithContentDescription("语音输入").assertIsDisplayed()
         compose.onNodeWithText("论文分析").assertIsDisplayed()
         compose.onNodeWithContentDescription("对话菜单").performClick()
         compose.onNodeWithText("新建对话").assertDoesNotExist()
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
+    }
+
+    @Test fun workspaceConversationHidesVoiceEntryWithoutRecordingControls() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(true, false, ChatSession(id = "workspace", title = "工作区"), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
+        compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
+    }
+
+    @Test fun unpersistedConversationHidesShareLinkButKeepsTextExport() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, ChatSession(id = "private", title = "隐秘"), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("分享会话链接").assertDoesNotExist()
+        compose.onNodeWithText("分享聊天文本").assertIsDisplayed()
+    }
+
+    @Test fun persistedConversationShowsShareLink() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, false, ChatSession(id = "saved", title = "已保存", persisted = true), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("分享会话链接").assertIsDisplayed()
     }
 
     @Test fun providerDetailsAndActivationAreSeparateActions() {
@@ -292,6 +345,6 @@ class NavigationLayoutUiTest {
     @Composable
     private fun Sidebar(ui: ChatUiState = ChatUiState(), onNew: () -> Unit = {}, onProfile: () -> Unit = {}) {
         NativeSidebarSurface(ui, onNew = onNew, onSelect = {}, onClose = {}, onHome = {}, onLearning = {},
-            onMore = {}, onProfile = onProfile, onRefresh = {}, onSessionMenu = {}, onRestore = {}, onGlobalSearch = {})
+            onMore = {}, onProfile = onProfile, onRefresh = {}, onSessionMenu = {}, onRestore = {}, onGlobalSearch = {}, onAuth = {})
     }
 }

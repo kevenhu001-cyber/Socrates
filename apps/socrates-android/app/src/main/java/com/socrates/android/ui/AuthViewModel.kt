@@ -26,8 +26,12 @@ data class AuthUiState(
 )
 
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
+    private val connectionPreferences = app.getSharedPreferences("socrates_native_settings", 0)
     // Recreate the lightweight facade per operation: the persisted base URL may change while this ViewModel lives.
-    private val ops get() = AuthOperations(ApiClient(getApplication<Application>()))
+    // Auth must target the same user-configured connection as chat; otherwise the screen can advertise a
+    // custom server while credentials are sent to production.
+    private val ops get() = AuthOperations(ApiClient(getApplication<Application>(),
+        connectionPreferences.getString("baseUrl", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL))
     private val mutable = MutableStateFlow(AuthUiState())
     val state = mutable.asStateFlow()
 

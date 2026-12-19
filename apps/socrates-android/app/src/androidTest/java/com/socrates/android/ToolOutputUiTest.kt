@@ -123,13 +123,11 @@ class ToolOutputUiTest {
         val raw = "```python\nif True: print('<script>') # note\n```"
         show { ToolOutputValue("结果", raw) }
         compose.onNodeWithText("代码 · python · 词法着色").assertExists()
-        compose.onNodeWithText("颜色仅辅助阅读", substring = true).assertExists()
         assertTrue(readerSpanCount() > 0)
         compose.onNodeWithTag("tool-output-text").assertTextEquals("if True: print('<script>') # note")
         click("查看原文")
         compose.onNodeWithTag("tool-output-text").assertTextEquals(raw)
         assertEquals(0, readerSpanCount())
-        compose.onNodeWithText("颜色仅辅助阅读", substring = true).assertDoesNotExist()
         click("返回预览")
         assertTrue(readerSpanCount() > 0)
     }

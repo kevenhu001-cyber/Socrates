@@ -73,20 +73,18 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     onFileSources: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
-    SocratesSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            AttachmentMenuLabel("添加")
+    SocratesSheet(onDismissRequest = onDismiss, floating = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp)) {
             val attachmentHint = if (incognito) "隐秘聊天不可用" else null
-            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources, enabled = !incognito, hint = attachmentHint)
-            AttachmentMenuLabel("对话模式")
             ChatModePresets.all.forEach { preset ->
                 val modeEnabled = !incognito || preset.ephemeral
                 AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
-                    active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
+                    active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用",
+                    enabled = modeEnabled, tint = attachmentMenuAccent(preset.id))
             }
-            AttachmentMenuLabel("更多")
+            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
             AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
         }
@@ -110,26 +108,40 @@ private fun AttachmentMenuLabel(title: String) {
         style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted)
 }
 
+private val attachmentMenuAccents = mapOf(
+    "image" to Color(0xFF7F9CF5),
+    "research" to Color(0xFF54B4C9),
+    "site" to Color(0xFF68A5F8),
+    "write" to Color(0xFFE5A45B),
+    "analyze" to Color(0xFF7CC98F),
+    "explore" to Color(0xFFB490E8),
+    "study" to Color(0xFFF28BA0),
+)
+
+private fun attachmentMenuAccent(id: String): Color? = attachmentMenuAccents[id]
+
 @Composable
-private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null, enabled: Boolean = true) {
+private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () -> Unit, active: Boolean = false, hint: String? = null, enabled: Boolean = true, tint: Color? = null) {
     val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
     val contentColor = when {
         !enabled -> disabledContent
-        active -> SocratesDesign.Accent
         else -> SocratesDesign.Ink
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val well = SocratesDesign.Selected
-        Box(Modifier.size(44.dp).background(if (enabled) well else well.copy(alpha = well.alpha * .45f), CircleShape), contentAlignment = Alignment.Center) {
-            ReferenceIcon(icon, tint = contentColor)
-        }
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+        .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
+        .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(icon, modifier = Modifier.size(19.dp), tint = if (enabled) tint ?: contentColor else disabledContent)
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = contentColor)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+            color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (hint != null) {
+            Spacer(Modifier.width(12.dp))
+            Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Accent)
     }
 }
 
@@ -176,7 +188,7 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
                     exit = fadeOut(SocratesMotion.exit()) + scaleOut(targetScale = .97f, animationSpec = SocratesMotion.exit())) {
                     var details by remember { mutableStateOf(active < 0) }
                     val shape = RoundedCornerShape(SocratesDesign.MenuRadius)
-                    Column(Modifier.padding(8.dp).width(255.dp).shadow(9.dp, shape).clip(shape)
+                    Column(Modifier.padding(8.dp).width(255.dp).shadow(4.dp, shape).clip(shape)
                         .background(if (dark) Color(0xFF2A2A2C) else SocratesDesign.FloatSurface)
                         .border(1.dp, SocratesDesign.Line, shape)
                         .animateContentSize(SocratesMotion.enter(180))
@@ -198,6 +210,7 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
 
 @Composable
 private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit, onSelect: (Int) -> Unit) {
+    val effortTrackFill = if (isSystemInDarkTheme()) Color(0xFF76767C) else Color(0xFFC1C1C6)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
     val select by rememberUpdatedState(onSelect)
@@ -270,7 +283,7 @@ private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit,
         }
         val start = center(0f)
         val knob = center(thumb)
-        val accent = Color(0xFF0285FF)
+        val accent = effortTrackFill
         drawLine(SocratesDesign.LineStrong, start, center(end.toFloat()), 24.dp.toPx(), StrokeCap.Round)
         drawLine(accent, start, knob, 24.dp.toPx(), StrokeCap.Round)
         for (i in 0..end) drawCircle(if (i <= thumb) Color.White.copy(alpha = .33f) else SocratesDesign.Faint, 2.dp.toPx(), center(i.toFloat()))

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -156,45 +157,42 @@ fun AuthFlowSheet(
                             when (mode) {
                                 AuthMode.Email -> {
                                     AuthIntro("欢迎使用 Socrates", "登录或创建账户，让思考继续。")
-                                    Spacer(Modifier.height(28.dp))
+                                    Spacer(Modifier.height(32.dp))
                                     AuthFeedback(displayError, authState.message)
+                                    if (browserAvailable) {
+                                        SocratesOutlinedButton(
+                                            onClick = { startBrowserHandoff() },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("auth-browser-option"),
+                                            enabled = !authState.busy,
+                                            shape = CircleShape,
+                                        ) {
+                                            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(19.dp), tint = SocratesDesign.Ink)
+                                            Spacer(Modifier.width(10.dp))
+                                            Text("使用浏览器继续", textAlign = TextAlign.Center)
+                                        }
+                                        Spacer(Modifier.height(24.dp))
+                                        AuthDivider("或")
+                                        Spacer(Modifier.height(24.dp))
+                                    }
                                     SocratesField(
                                         email,
                                         { email = it; formError = null },
                                         Modifier.fillMaxWidth().testTag("auth-email-input"),
                                         enabled = !authState.busy,
-                                        label = { Text("邮箱") },
-                                        placeholder = { Text("name@example.com") },
+                                        placeholder = { Text("输入你的邮箱") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(onDone = { submitEmail() }),
+                                        shape = CircleShape,
+                                        minHeight = 56.dp,
+                                        filled = false,
                                     )
-                                    Spacer(Modifier.height(16.dp))
-                                    AuthPrimaryButton("继续", authState.busy, email.isNotBlank(), Modifier.fillMaxWidth().testTag("auth-continue")) { submitEmail() }
                                     Spacer(Modifier.height(24.dp))
-                                    AuthDivider("或")
-                                    Spacer(Modifier.height(16.dp))
-                                    if (browserAvailable) {
-                                        SocratesOutlinedButton(
-                                            onClick = { startBrowserHandoff() },
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("auth-browser-option"),
-                                            enabled = !authState.busy,
-                                        ) {
-                                            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(19.dp), tint = SocratesDesign.Muted)
-                                            Spacer(Modifier.width(10.dp))
-                                            Text("使用浏览器登录状态", textAlign = TextAlign.Center)
-                                        }
-                                        Spacer(Modifier.height(12.dp))
+                                    AuthPrimaryButton("继续", authState.busy, email.isNotBlank(), Modifier.fillMaxWidth().testTag("auth-continue")) { submitEmail() }
+                                    if (!browserAvailable) {
+                                        Spacer(Modifier.height(16.dp))
                                         Text(
-                                            "仅在复用网页已登录状态时打开安全浏览器交接；密码和验证码也可以直接在本页完成。",
-                                            Modifier.fillMaxWidth(),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = SocratesDesign.Muted,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    } else {
-                                        Text(
-                                            "当前连接为自定义服务器，可直接使用邮箱登录；浏览器登录状态仅在生产服务器可用。",
+                                            "自定义服务器仅支持邮箱登录。",
                                             Modifier.fillMaxWidth().testTag("auth-browser-unavailable"),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = SocratesDesign.Muted,
@@ -231,8 +229,9 @@ fun AuthFlowSheet(
                                     Spacer(Modifier.height(12.dp))
                                     SocratesOutlinedButton(
                                         onClick = { startCodeLogin() },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("auth-use-code"),
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("auth-use-code"),
                                         enabled = !authState.busy,
+                                        shape = CircleShape,
                                     ) { Text("使用邮箱验证码", textAlign = TextAlign.Center) }
                                     Spacer(Modifier.height(14.dp))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +253,6 @@ fun AuthFlowSheet(
                                         { input -> code = input.filter(::asciiAlphaNumeric).take(8).uppercase(Locale.ROOT) },
                                         Modifier.fillMaxWidth().testTag("auth-code-input"),
                                         enabled = !authState.busy,
-                                        label = { Text("验证码") },
                                         placeholder = { Text("8 位验证码") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(
@@ -263,6 +261,9 @@ fun AuthFlowSheet(
                                             imeAction = ImeAction.Done,
                                         ),
                                         keyboardActions = KeyboardActions(onDone = { authViewModel.loginCode(email.trim(), code, onAuthenticated) }),
+                                        shape = CircleShape,
+                                        minHeight = 56.dp,
+                                        filled = false,
                                     )
                                     Spacer(Modifier.height(16.dp))
                                     AuthPrimaryButton("验证并登录", authState.busy, code.length == 8, Modifier.fillMaxWidth().testTag("auth-code-continue")) {
@@ -406,21 +407,21 @@ private fun AuthHeader(canGoBack: Boolean, onBack: () -> Unit, onClose: () -> Un
 @Composable
 private fun AuthIntro(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BrandMark(Modifier.size(44.dp).testTag("auth-brand"), tint = SocratesDesign.Ink)
-        Spacer(Modifier.height(18.dp))
+        BrandMark(Modifier.size(40.dp).testTag("auth-brand"), tint = SocratesDesign.Ink)
+        Spacer(Modifier.height(16.dp))
         Text(
             title,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp, lineHeight = 38.sp),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
             fontWeight = FontWeight.SemiBold,
             color = SocratesDesign.Ink,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             subtitle,
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
             color = SocratesDesign.Muted,
             textAlign = TextAlign.Center,
         )
@@ -436,7 +437,7 @@ private fun AuthFeedback(error: String?, message: String?) {
                 .semantics { liveRegion = LiveRegionMode.Assertive },
             style = MaterialTheme.typography.bodyMedium,
             color = SocratesDesign.Danger,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     } else if (message != null) {
         Text(
@@ -445,7 +446,7 @@ private fun AuthFeedback(error: String?, message: String?) {
                 .semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             color = SocratesDesign.Link,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
         )
     }
 }
@@ -460,13 +461,15 @@ private fun AuthPrimaryButton(
 ) {
     SocratesButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 52.dp),
+        modifier = modifier.heightIn(min = 56.dp),
         enabled = enabled && !busy,
         shape = CircleShape,
+        containerColor = SocratesDesign.Ink,
+        contentColor = SocratesDesign.Page,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (busy) {
-            SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.OnAccent)
+            SocratesSpinner(Modifier.size(18.dp), color = SocratesDesign.Page)
             Spacer(Modifier.width(10.dp))
         }
         Text(label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -498,11 +501,14 @@ private fun AuthPasswordField(
         onValueChange,
         Modifier.fillMaxWidth().testTag(testTag),
         enabled = enabled,
-        label = { Text(label) },
+        placeholder = { Text(label) },
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+        shape = CircleShape,
+        minHeight = 56.dp,
+        filled = false,
         trailingIcon = {
             SocratesIconButton(onClick = { visible = !visible }, enabled = enabled) {
                 ReferenceIcon(
