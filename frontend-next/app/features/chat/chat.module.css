@@ -1006,6 +1006,7 @@
   border-color: transparent;
 }
 .composeArea:has(.composer[data-voice]) .starter,
+.composeArea:has(.composer[data-voice]) .homeActions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -2437,6 +2438,8 @@
     width: 34px;
     height: 34px;
     min-width: 34px;
+  }
+  .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
@@ -2570,7 +2573,7 @@
 
 @media (forced-colors: none) {
   :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
-    --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
+    --sc-composer-bg: var(--sc-group);
     --sc-shadow-composer: none;
   }
 
@@ -6060,5 +6063,53 @@
 @media (prefers-reduced-motion: no-preference) {
   .starter {
     animation: greeting-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+}
+
+/* Quick actions sit beneath the empty composer without changing the optical
+   centering of the greeting and composer above them. */
+.homeActions {
+  position: absolute;
+  inset-block-start: calc(100% + var(--sc-sp-3-5));
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-inline: var(--sc-sp-3);
+}
+.homeAction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-2-5);
+  min-height: var(--sc-control);
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: var(--sc-fs-ui);
+  line-height: var(--sc-leading-snug);
+  font-weight: var(--sc-weight-regular);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.homeAction > svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: currentColor;
+}
+.homeAction:is(:hover, :focus-visible) {
+  color: var(--sc-text);
+  background: var(--sc-hover);
+}
+@media (max-width: 47.999em) {
+  .homeActions {
+    display: none;
   }
 }

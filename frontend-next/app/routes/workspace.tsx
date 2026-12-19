@@ -694,7 +694,7 @@ function Navigation({
   const mode = useChatOptions((state) => state.mode);
   const location = useLocation();
   const reduceMotion = useMotionSuppressed();
-  const primaryNavigation = [...navigation, pluginNavigation];
+  const primaryNavigation = [libraryNavigation, pluginNavigation];
   if (mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path))
     primaryNavigation.push(tutorNavigation);
   const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
@@ -847,10 +847,10 @@ function Navigation({
               <span>{more}</span>
             </NavLink>
           </nav>
+          {account && <SidebarProjects user={account.id} close={onNavigate} />}
           {(account || loading) && (
             <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile />
           )}
-          {account && <DrawerProjects user={account.id} close={onNavigate} />}
         </div>
         <div className={styles.navFooter}>
           <ButtonLink
@@ -973,11 +973,26 @@ function Navigation({
             </button>,
           )}
         {directoryRows}
+        {collapsed &&
+          rowTip(
+            t(projectNavigation.title),
+            <NavLink
+              to={projectNavigation.path}
+              prefetch="intent"
+              onClick={onNavigate}
+              className={styles.navLink}
+              aria-label={t(projectNavigation.title)}
+            >
+              <ProjectsIcon size={20} />
+              <span>{t(projectNavigation.title)}</span>
+            </NavLink>,
+          )}
       </div>
       <div className={styles.navScroll}>
         {!collapsed && location.pathname.startsWith('/library/studio/') && (
           <ActiveStudioDocument id={location.pathname.split('/')[3]} />
         )}
+        {account && <SidebarProjects user={account.id} close={onNavigate} />}
         {(account || loading) && (
           <RecentConversations user={account?.id ?? ''} close={onNavigate} mobile={false} />
         )}
@@ -1563,7 +1578,7 @@ function RecentLoading() {
   );
 }
 
-function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
+function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
   const projects = useQuery(sidebarProjects(user));
   const [byName, setByName] = useState(false);
@@ -1628,6 +1643,9 @@ function DrawerProjects({ user, close }: Readonly<{ user: string; close: () => v
         <UnstyledButton className={styles.showMore} onClick={() => void projects.refetch()}>
           {t({ en: 'Retry projects', zh: '重新加载项目' })}
         </UnstyledButton>
+      )}
+      {!projects.isPending && !projects.isError && !ordered.length && (
+        <p className={styles.sidebarEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
       {ordered.map((project) => (
         <NavLink
@@ -2222,16 +2240,17 @@ function AccountTriggerContent({
   mobile: boolean;
 }>) {
   const words = name.trim().split(/\s+/);
-  const initials = mobile && words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
+  const initials = words.length > 1 ? words[0]![0]! + words[words.length - 1]![0]! : name;
   return (
     <>
-      {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 28} /> : <AccountIcon />}
+      {account ? <ProfileAvatar name={initials} size={mobile ? 24 : 32} /> : <AccountIcon />}
       {!mobile && (
         <>
           <span className={styles.accountIdentity}>
             <strong>{name}</strong>
+            {account?.tier && <span className={styles.accountPlan}>{account.tier}</span>}
           </span>
-          <ChevronDownIcon className={styles.accountChevron} size={12} />
+          <ChevronDownIcon className={styles.accountChevron} size={14} />
         </>
       )}
     </>

@@ -447,8 +447,8 @@
   --sc-sidebar: #171717;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
-  --sc-sidebar-hover: var(--alpha-12);
-  --sc-sidebar-fill: var(--alpha-20);
+  --sc-sidebar-hover: var(--alpha-08);
+  --sc-sidebar-fill: var(--alpha-12);
   /* 3:1 against even the lighter phone track; white labels stay above 5:1. */
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
   --segmented-control-thumb-background: var(--sc-segment-selected);

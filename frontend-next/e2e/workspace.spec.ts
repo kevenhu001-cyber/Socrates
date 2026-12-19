@@ -269,6 +269,8 @@ async function fixture(
       }
       case '/api/v2/scheduled-tasks':
         return route.fulfill({ json: { tasks: [] } });
+      case '/api/v2/projects':
+        return route.fulfill({ json: { projects: [] } });
       case '/api/v2/project-connectors':
         return route.fulfill({ json: { configured: true, connectors: [], openConnector: false } });
       case '/api/v2/files':
@@ -2809,7 +2811,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(
-        page.getByRole('heading', { name: '嗨，Student，准备好开始了吗？', exact: true }),
+        page.getByRole('heading', { name: '随时可以开始。', exact: true }),
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
@@ -2826,6 +2828,34 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       });
     }
   }
+});
+
+test('home quick actions start a real mode and the sidebar lists projects', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(composer).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByText('No projects', { exact: true })).toBeVisible();
+  const actions = page.getByRole('group', { name: 'Quick actions' });
+  for (const name of ['Create image or sticker', 'Write or edit', 'Deep research']) {
+    await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await actions.getByRole('button', { name: 'Create image or sticker', exact: true }).click();
+  await expect(actions).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Clear mode', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Paint a watercolor of a seaside lighthouse at sunrise' }),
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('home-quick-action.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Clear mode', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Write or edit', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('desktop model picker opens below the composer', async ({ page }, testInfo) => {
