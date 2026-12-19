@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 
 import authRouter from './auth/auth.js';
+import securityRouter from './auth/security.js';
 import sessionRouter from './sessions/index.js';
 import suggestionsRouter from './chat/suggestions.js';
 import intelligentUiMediaRouter from './media/intelligentUiMedia.js';
@@ -52,6 +53,7 @@ import publicArtifactsRouter from './content/publicArtifacts.js';
 export function mountDomainRoutes(app: Express): void {
   // Auth & Admin
   app.use('/api/auth', authRouter);
+  app.use('/api/auth', securityRouter);
   app.use('/api/admin-auth', adminAuthRouter);
   app.use('/api/users', userRouter);
   app.use('/api/account', accountRouter);

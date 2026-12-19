@@ -89,6 +89,15 @@
 :is(.headerMode, .homeMode) :is([role='radio'][data-state='on']) {
   color: var(--sc-text);
 }
+/* Dark desktop: keep the selected thumb one step above the track instead of
+   the brighter shared segmented fill. Phone home keeps its own track/thumb. */
+:global([data-mantine-color-scheme='dark']) :is(.headerMode, .homeMode) {
+  --segmented-control-thumb-background: color-mix(
+    in srgb,
+    var(--sc-segment-selected) 50%,
+    var(--sc-desktop-track)
+  );
+}
 
 .threadActions {
   grid-column: 3;

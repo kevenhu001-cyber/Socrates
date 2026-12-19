@@ -31,7 +31,6 @@ execFileSync(
       NODE_ENV: 'production',
       SESSION_SECRET: 'build-smoke-test-not-a-production-secret',
       DATABASE_URL: 'postgresql://local:local@127.0.0.1:5432/local',
-      CLERK_SECRET_KEY: 'sk_live_build_smoke_test',
       UPLOAD_DIR: '/tmp/socrates-uploads',
       EXEC_SCRATCH_DIR: '/tmp/socrates-exec',
       EXEC_PYODIDE_PACKAGE_CACHE_DIR: '/tmp/socrates-pyodide-packages',

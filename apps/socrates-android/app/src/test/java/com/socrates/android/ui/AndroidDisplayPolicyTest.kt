@@ -13,6 +13,11 @@ class AndroidDisplayPolicyTest {
         assertEquals("我\n总结\n\nSocrates\n结果", result)
     }
 
+    @Test fun assistantShareOmitsInternalProtocolSentinels() {
+        val result = VisibleChatText.share(sequenceOf("assistant" to "回答\n::browser-complete{title=\"查看了页面\"}\n继续"))
+        assertEquals("Socrates\n回答\n继续", result)
+    }
+
     @Test fun tooLongReturnsNoPartialShare() {
         val room = VisibleChatText.MAX_SHARE_CHARS - "我\n".length
         assertEquals(VisibleChatText.MAX_SHARE_CHARS, VisibleChatText.share(sequenceOf("user" to "中".repeat(room)))!!.length)

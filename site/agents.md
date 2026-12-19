@@ -38,12 +38,14 @@ For programmatic integrations, start with the public API reference:
 
 ## Authentication
 
-Socrates does not currently expose an OAuth client-credentials flow. The supported auth schemes are:
+Socrates does not currently expose an OAuth client-credentials flow for end users. The supported auth schemes are:
 
-- **Browser session cookie (`sid`):** issued by `POST /api/auth/login`. HttpOnly, SameSite=Lax.
-- **Mobile bearer (`ma.<pairId>.<hex>`):** issued by `POST /api/mobile/login` with a 15-minute TTL. Refresh with `POST /api/mobile/refresh` using the matching `mr.*` refresh token.
+- **Browser session cookies (`sid` + refresh cookie):** issued by `POST /api/auth/login` (and rotated via `POST /api/auth/refresh`). HttpOnly, SameSite=Lax. When the account has TOTP MFA enabled, primary login returns `{user, mfaRequired, mfaToken}` and the client completes via `POST /api/auth/mfa/verify`.
+- **Mobile bearer (`ma.<pairId>.<hex>`):** issued by `POST /api/auth/mobile/login` with a 15-minute TTL. Refresh with `POST /api/auth/mobile/refresh` using the matching `mr.*` refresh token. MFA-gated accounts complete via `POST /api/auth/mobile/mfa/verify`.
 - **CSRF token (`X-CSRF-Token`):** issued by `GET /api/auth/csrf-token`. Required for state-changing browser routes.
-- **GitHub OAuth (third-party):** initiated by `POST /api/auth/oauth/github/start`, completed at `POST /api/auth/oauth/github/callback`.
+- **GitHub / Google OAuth (third-party):** initiated by `GET /api/auth/oauth/{github,google}/start`, completed at the matching `callback`. Google mobile handoff uses `/api/auth/oauth/google/mobile/start`.
+- **Passkeys (WebAuthn):** passwordless sign-in via `/api/auth/passkey/login/{options,verify}`; management under `/api/auth/passkeys*`.
+- **Session management:** `GET/DELETE /api/auth/sessions` lists and revokes browser sessions.
 
 Treat the resulting `sid` cookie as any other browser session. There is no public client_credentials grant yet.
 

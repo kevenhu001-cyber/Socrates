@@ -12,6 +12,25 @@ export class ApiError extends Error {
 }
 
 const csrfEndpoint = '/api/v2/auth/csrf-token';
+const refreshEndpoint = '/api/v2/auth/refresh';
+/* Pre-auth endpoints must never trigger a refresh attempt — a 401 there
+ * is the answer itself (bad credentials, expired MFA token, …), and
+ * letting it recurse would turn every failed login into two requests.
+ * Authenticated account endpoints (/me, /sessions, /passkeys, …) are NOT
+ * listed: an expired sid there should rotate the family and retry. */
+const noRefreshPaths = new Set([
+  '/api/v2/auth/refresh',
+  '/api/v2/auth/login',
+  '/api/v2/auth/login-with-code',
+  '/api/v2/auth/register',
+  '/api/v2/auth/send-code',
+  '/api/v2/auth/forgot-password',
+  '/api/v2/auth/reset-password',
+  '/api/v2/auth/methods',
+  '/api/v2/auth/mfa/verify',
+  '/api/v2/auth/verify',
+]);
+const noRefreshPrefixes = ['/api/v2/auth/passkey/login/', '/api/v2/auth/oauth/'];
 const legacyApiPaths = [
   '/api/mistakes',
   '/api/knowledge-boundary',
@@ -49,6 +68,28 @@ async function readError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, detail || body.message || response.statusText, code);
 }
 
+let refreshRequest: Promise<boolean> | undefined;
+
+/* ADR 0029 — browser sessions are sid(7d) + rt(90d, rotating). When an
+ * API call 401s on an expired sid, rotate the family once and retry the
+ * original request. Concurrent 401s share a single refresh call; a
+ * failed refresh means the session is genuinely gone and the original
+ * 401 propagates to the caller. */
+function refreshSession(): Promise<boolean> {
+  refreshRequest ??= fetch(refreshEndpoint, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshRequest = undefined;
+    });
+  return refreshRequest;
+}
+
 async function requestApi(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
@@ -75,6 +116,13 @@ async function requestApi(path: string, init: RequestInit): Promise<Response> {
       return response;
     await initializeCsrf();
     response = await request();
+  }
+  if (
+    response.status === 401 &&
+    !noRefreshPaths.has(path.split('?')[0]) &&
+    !noRefreshPrefixes.some((prefix) => path.startsWith(prefix))
+  ) {
+    if (await refreshSession()) response = await request();
   }
   return response;
 }

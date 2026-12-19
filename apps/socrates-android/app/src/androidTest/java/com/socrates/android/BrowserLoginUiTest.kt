@@ -11,45 +11,32 @@ import org.junit.Test
 class BrowserLoginUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun productionLoginStartsWithNativeEmailEntryAndNoWebView() {
-        compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = {}) }
-        }
-
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
-        compose.onNodeWithTag("auth-email-input").assertIsDisplayed()
-        compose.onNodeWithTag("auth-continue").assertIsDisplayed()
-        compose.onNodeWithTag("auth-browser-option").assertExists()
-        compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
-    }
-
-    @Test fun browserLoginStateRequiresAnExplicitChoice() {
+    @Test fun openingTheSheetLaunchesBrowserLoginWithoutAnyCredentialUI() {
         var launches = 0
         compose.setContent {
             SocratesTheme { AuthFlowSheet(onDismiss = {}, onBrowserLogin = { launches++ }) }
         }
 
-        compose.runOnIdle { assertEquals(0, launches) }
-        compose.onNodeWithTag("auth-browser-option").performClick()
-        compose.runOnIdle { assertEquals(1, launches) }
         compose.onNodeWithTag("custom-tab-login-surface").assertIsDisplayed()
         compose.onNodeWithText("浏览器 Cookie 不会进入应用", substring = true).assertExists()
         compose.onNodeWithTag("auth-email-input").assertDoesNotExist()
+        compose.onNodeWithTag("auth-password-input").assertDoesNotExist()
         compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, launches) }
     }
 
-    @Test fun customServersUseNativeLoginAndExplainBrowserHandoffIsUnavailable() {
+    @Test fun retryReopensTheBrowserHandoff() {
+        var launches = 0
         compose.setContent {
-            SocratesTheme { AuthFlowSheet(onDismiss = {}, baseUrl = "http://10.0.2.2:3000/api/v2") }
+            SocratesTheme { AuthFlowSheet(onDismiss = {}, onBrowserLogin = { launches++ }) }
         }
 
-        compose.onNodeWithTag("auth-email-input").assertIsDisplayed()
-        compose.onNodeWithTag("auth-browser-unavailable").assertExists()
-        compose.onNodeWithTag("auth-browser-option").assertDoesNotExist()
-        compose.onNodeWithTag("embedded-login-webview").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, launches) }
+        compose.onNodeWithTag("custom-tab-login-retry").performClick()
+        compose.runOnIdle { assertEquals(2, launches) }
     }
 
-    @Test fun closeDismissesAndResetsTheNativeFlow() {
+    @Test fun closeDismissesAndResetsTheFlow() {
         var dismissed = 0
         var resets = 0
         compose.setContent {

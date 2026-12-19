@@ -65,7 +65,8 @@ class FeatureScreensContractTest {
         assertTrue("The account entry must route to the native Settings dialog",
             app.contains("if (profile) NativeSettingsDialog("))
         val settings = source("NativeSettings.kt")
-        assertTrue(settings.contains("decorFitsSystemWindows = false"))
+        assertTrue(settings.contains("BackHandler { back() }"))
+        assertTrue(settings.contains(".blockPointerFallthrough()"))
         assertTrue(settings.contains("windowInsetsPadding(AppSafeInsets).imePadding()"))
         assertTrue(settings.contains("LazyColumn(modifier.fillMaxWidth(), state = state"))
         assertTrue(settings.contains("SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))"))
@@ -122,7 +123,13 @@ class FeatureScreensContractTest {
     @Test fun attachmentsAreLabeledOnceAndMissingRunDetailsAreExplained() {
         assertFalse("MessageDetails must not repeat MessageAttachmentList labels", source("MessageDetails.kt").contains("\"附件 · \""))
         assertTrue(source("TaskExecutionSheet.kt").contains("尚未获取到最近一次运行记录详情"))
-        assertTrue(source("ChatActions.kt").contains("heightIn(min = 58.dp)"))
+        val actions = source("ChatActions.kt")
+        assertTrue(actions.contains("heightIn(min = 52.dp)"))
+        assertTrue(actions.contains("ChatModePresets.all.forEach"))
+        assertFalse(actions.contains("chunked(2)"))
+        assertTrue(actions.contains("floatingOffset = -composerLift"))
+        assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
+        assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }
 }
