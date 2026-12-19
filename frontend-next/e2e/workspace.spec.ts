@@ -1019,6 +1019,68 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
+test('mobile reference chrome keeps the title clear and the reading surface quiet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.goto(`/chat/${richId}`);
+  const options = page.getByRole('button', { name: 'Conversation options' });
+  const share = page.getByRole('button', { name: 'Share this conversation' });
+  const openNav = page.getByRole('button', { name: 'Open navigation' });
+  await expect(options).toBeVisible();
+  await expect(share).toBeVisible();
+  const [titleBox, shareBox, navBox] = await Promise.all([
+    options.boundingBox(),
+    share.boundingBox(),
+    openNav.boundingBox(),
+  ]);
+  expect(titleBox!.x).toBeGreaterThan(navBox!.x + navBox!.width);
+  expect(titleBox!.x + titleBox!.width).toBeLessThan(shareBox!.x);
+  const threadActions = page.locator('[data-thread-actions]');
+  await expect(threadActions.getByRole('button', { name: 'New chat', exact: true })).toHaveCount(0);
+  await options.click();
+  await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const assistant = page.locator('[data-author="assistant"]').last();
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26.4px');
+  await expect(assistant.locator('blockquote').first()).toHaveCSS('border-left-width', '2px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', 'rgb(10, 10, 10)');
+  await expect(page.locator('[data-author="user"]').first()).toHaveCSS('max-width', '85%');
+  const tableMetrics = await assistant
+    .locator('[data-slot="markdown-table"]')
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const header = element.querySelector('th');
+      const headerStyle = header ? getComputedStyle(header) : null;
+      return {
+        background: style.backgroundColor,
+        borderWidth: style.borderTopWidth,
+        headerBackground: headerStyle?.backgroundColor,
+        headerPosition: headerStyle?.position,
+        headerMinWidth: headerStyle?.minWidth,
+      };
+    });
+  expect(tableMetrics).toEqual({
+    background: 'rgba(0, 0, 0, 0)',
+    borderWidth: '0px',
+    headerBackground: 'rgba(0, 0, 0, 0)',
+    headerPosition: 'static',
+    headerMinWidth: '0px',
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  await openNav.click();
+  const drawer = page.getByRole('dialog', { name: 'Navigation' });
+  const home = drawer.getByRole('link', { name: 'Home', exact: true });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(errors).toEqual([]);
+});
+
 test('find keeps its match and scroll position during streamed updates in forced colors', async ({
   page,
 }) => {
@@ -4276,6 +4338,10 @@ test('OpenUI repair drafts use the latest state after a runtime failure', async 
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
   await page.getByRole('button', { name: 'Break date' }).click();
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  const failure = page
+    .getByRole('alert')
+    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 
   await slider.press('ArrowRight');
@@ -4522,6 +4588,10 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   expect(wasSent()).toBe(sentBeforeAction);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  const failure = page
+    .getByRole('alert')
+    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });
   await expect(badSource).toHaveCount(1);
   await badSource.locator('summary').click();
@@ -4843,6 +4913,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(
     brokenCard.getByText('This simulation could not be rendered.', { exact: true }),
   ).toBeVisible();
+  await expect(brokenCard.getByRole('alert')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(
     page.getByText('Sibling note survives the broken simulation.', { exact: true }),
   ).toBeVisible();

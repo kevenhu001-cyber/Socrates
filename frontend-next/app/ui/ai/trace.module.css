@@ -121,13 +121,11 @@
     block-size: 0;
     overflow: hidden;
     opacity: 0;
-    translate: 0 -2px;
   }
   to {
     block-size: var(--radix-collapsible-content-height);
     overflow: hidden;
     opacity: 1;
-    translate: 0 0;
   }
 }
 @keyframes traceClose {

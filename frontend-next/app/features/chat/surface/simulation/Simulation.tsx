@@ -1,13 +1,12 @@
-import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Group, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
 import styles from '../../chat.module.css';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
-import { FigureCard, FigureStatus } from '../../viz/FigureCard';
+import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
 import SurfaceSlider from '../SurfaceSlider';
 import { SimulationView } from './SimulationViews';
 import type {
@@ -504,39 +503,25 @@ function SimulationCard({
         <FigureCard title={sessionTitle} caption={ready?.caption}>
           <Stack gap={12}>
             {error ? (
-              <Alert
-                color="danger"
-                variant="soft"
-                title={t({
-                  en: 'This simulation could not be rendered.',
-                  zh: '无法渲染此模拟。',
-                })}
-                description={error}
+              <FigureFailure
                 actions={
                   <>
-                    <Action
-                      type="button"
-                      color="secondary"
-                      variant="soft"
-                      size="sm"
-                      onClick={retrySimulation}
-                    >
+                    <Button size="compact-xs" variant="subtle" onClick={retrySimulation}>
                       {t({ en: 'Retry simulation', zh: '重试模拟' })}
-                    </Action>
+                    </Button>
                     {!readOnly && (
-                      <Action
-                        type="button"
-                        color="secondary"
-                        variant="ghost"
-                        size="sm"
-                        onClick={repairSimulation}
-                      >
+                      <Button size="compact-xs" variant="subtle" onClick={repairSimulation}>
                         {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-                      </Action>
+                      </Button>
                     )}
                   </>
                 }
-              />
+              >
+                {t({
+                  en: 'This simulation could not be rendered.',
+                  zh: '无法渲染此模拟。',
+                })}
+              </FigureFailure>
             ) : null}
             {!ready && !error ? (
               <FigureStatus>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</FigureStatus>

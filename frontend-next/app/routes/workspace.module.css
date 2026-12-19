@@ -904,6 +904,15 @@ html[data-show-grid='true'] .main {
     height: 20px;
     color: inherit;
   }
+  /* In the phone drawer the filled selection belongs to the open conversation
+     row; section shortcuts stay quiet even when they are the current route. */
+  .drawer .phoneDirectory .navLink[aria-current='page'] {
+    background-color: transparent;
+    color: inherit;
+  }
+  .drawer .phoneDirectory .navLink[aria-current='page']:is(:hover, :focus-visible) {
+    background-color: var(--sc-nav-hover);
+  }
   .recents {
     gap: 0;
   }

@@ -475,7 +475,7 @@
   --sc-phone-text: #ececec;
   --sc-phone-muted: #b4b4b4;
   --sc-phone-dimmed: #b0b0b0;
-  --sc-phone-bubble: #112b3a;
+  --sc-phone-bubble: color-mix(in srgb, var(--sc-phone-send) 35%, var(--sc-phone-chat));
   --sc-phone-track: #131313;
   --sc-phone-segment-thumb: #1b1b1b;
   --sc-phone-selected: #303030;

@@ -102,6 +102,5 @@
 @keyframes activity-in {
   from {
     opacity: 0;
-    translate: 0 var(--sc-sp-0-5);
   }
 }

@@ -26,6 +26,23 @@ export function FigureStatus({
   );
 }
 
+export function FigureFailure({
+  children,
+  actions,
+}: Readonly<{
+  children: ReactNode;
+  actions?: ReactNode;
+}>) {
+  return (
+    <div className={styles.figureStatusRow} role="alert">
+      <Text component="span" size="xs" c="dimmed">
+        {children}
+      </Text>
+      {actions}
+    </div>
+  );
+}
+
 /* Menu's focus trap can lose the race when a sandboxed iframe keeps focus after
    opening its context menu. Poll briefly and put keyboard focus on a real item;
    otherwise Escape is delivered inside the iframe and the menu stays open. The
