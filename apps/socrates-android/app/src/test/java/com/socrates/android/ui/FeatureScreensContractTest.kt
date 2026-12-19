@@ -79,7 +79,7 @@ class FeatureScreensContractTest {
         assertTrue(text.contains("key = \"providers-\$accountKey-\$server\""))
         assertTrue(text.contains("decorFitsSystemWindows = false"))
         assertTrue(text.contains("windowInsetsPadding(AppSafeInsets)"))
-        assertTrue(text.contains("heightIn(min = 56.dp)"))
+        assertTrue(text.contains("heightIn(min = 60.dp)"))
         val dialogBody = text.substringAfter("Dialog(onDismissRequest = onDismiss").substringBefore("deleting?.let")
         assertTrue("BackHandler must live in the dialog window to receive back", dialogBody.contains("BackHandler"))
     }
