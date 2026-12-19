@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import { useRef, useState } from 'react';
 import {
   Alert,
@@ -31,7 +32,7 @@ function DisplayNameForm({ user }: { user: AccountUser }) {
   const t = useLanguage();
   const updateProfile = useUpdateProfileMutation();
   const [draft, setDraft] = useState<string | null>(null);
-  const label = t({ en: 'Display name', zh: '显示名称' });
+  const label = t(settingFields.displayName.label);
   const editLabel = t({ en: 'Edit display name', zh: '编辑显示名称' });
   const editButton = useRef<HTMLButtonElement>(null);
   const finishEditing = () => {
@@ -138,7 +139,7 @@ function UsageSection({ enabled }: { enabled: boolean }) {
 
   return (
     <SettingsSection
-      title={t({ en: 'Plan & usage', zh: '方案与用量' })}
+      title={t(settingFields.planUsage.label)}
       description={t({
         en: 'Current plan and this month’s built-in model usage.',
         zh: '当前方案及本月内置模型用量。',
@@ -243,7 +244,7 @@ export function AccountSettingsSection() {
 
   if (!account.data) {
     return (
-      <SettingsSection title={t({ en: 'Account status', zh: '账户状态' })}>
+      <SettingsSection title={t(settingFields.accountStatus.label)}>
         <Alert color="gray" variant="light" icon={<AlertIcon size={18} />}>
           <Stack gap="sm" align="flex-start">
             <Text size="sm">
@@ -276,7 +277,7 @@ export function AccountSettingsSection() {
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Details', zh: '详细信息' })}
+        title={t(settingFields.details.label)}
         action={
           <span className={styles.detailValue}>
             {isGuest
@@ -288,7 +289,7 @@ export function AccountSettingsSection() {
         <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           {isGuest ? (
             <PreferenceRow
-              title={t({ en: 'Display name', zh: '显示名称' })}
+              title={t(settingFields.displayName.label)}
               description={t({
                 en: 'Sign in to manage your profile.',
                 zh: '登录后可管理个人资料。',
@@ -302,7 +303,7 @@ export function AccountSettingsSection() {
             <DisplayNameForm key={user.id} user={user} />
           )}
           <PreferenceRow
-            title={t({ en: 'Email', zh: '电子邮箱' })}
+            title={t(settingFields.email.label)}
             description={
               user.email
                 ? user.verifiedAt
@@ -313,13 +314,13 @@ export function AccountSettingsSection() {
           >
             <span className={styles.detailValue}>{user.email || '—'}</span>
           </PreferenceRow>
-          <PreferenceRow title={t({ en: 'Plan tier', zh: '方案等级' })}>
+          <PreferenceRow title={t(settingFields.planTier.label)}>
             <span className={styles.detailValue}>{tierLabel}</span>
           </PreferenceRow>
-          <PreferenceRow title={t({ en: 'Joined', zh: '加入时间' })}>
+          <PreferenceRow title={t(settingFields.joined.label)}>
             <span className={styles.detailValue}>{formatDate(user.createdAt)}</span>
           </PreferenceRow>
-          <PreferenceRow title={t({ en: 'User ID', zh: '用户 ID' })}>
+          <PreferenceRow title={t(settingFields.userId.label)}>
             <span className={styles.detailValue}>{user.id}</span>
           </PreferenceRow>
         </div>
@@ -327,7 +328,7 @@ export function AccountSettingsSection() {
 
       <UsageSection enabled={!isGuest} />
 
-      <SettingsSection title={t({ en: 'Account security', zh: '账户安全' })}>
+      <SettingsSection title={t(settingFields.accountSecurity.label)}>
         <div className={styles.preferenceGroup}>
           {isGuest ? (
             <Text size="sm" c="dimmed">
@@ -338,7 +339,7 @@ export function AccountSettingsSection() {
             </Text>
           ) : (
             <PreferenceRow
-              title={t({ en: 'Password', zh: '密码' })}
+              title={t(settingFields.password.label)}
               description={t({
                 en: 'Changing it signs out every other device.',
                 zh: '修改后其他设备会被退出登录。',
@@ -355,7 +356,7 @@ export function AccountSettingsSection() {
             </p>
           )}
           <PreferenceRow
-            title={t({ en: 'Two-factor authentication', zh: '两步验证' })}
+            title={t(settingFields.twoFactorAuthentication.label)}
             description={t({
               en: 'Add an authenticator app as a second sign-in step.',
               zh: '添加验证器应用作为登录第二重验证。',
@@ -366,7 +367,7 @@ export function AccountSettingsSection() {
             </Button>
           </PreferenceRow>
           <PreferenceRow
-            title={t({ en: 'Passkeys', zh: '通行密钥' })}
+            title={t(settingFields.passkeys.label)}
             description={t({
               en: 'Sign in with your device’s biometrics or PIN.',
               zh: '使用设备的生物识别或 PIN 码登录。',
@@ -377,7 +378,7 @@ export function AccountSettingsSection() {
             </Button>
           </PreferenceRow>
           <PreferenceRow
-            title={t({ en: 'Signed-in devices', zh: '已登录设备' })}
+            title={t(settingFields.signedInDevices.label)}
             description={t({
               en: 'Review and sign out sessions on other devices.',
               zh: '查看并退出其他设备上的会话。',
@@ -388,7 +389,7 @@ export function AccountSettingsSection() {
             </Button>
           </PreferenceRow>
           <PreferenceRow
-            title={t({ en: 'This device', zh: '当前设备' })}
+            title={t(settingFields.thisDevice.label)}
             description={t({
               en: 'Other devices stay signed in.',
               zh: '退出后，其他设备仍保持登录。',
@@ -400,7 +401,7 @@ export function AccountSettingsSection() {
           </PreferenceRow>
           {!isGuest && (
             <PreferenceRow
-              title={t({ en: 'Delete account', zh: '删除账户' })}
+              title={t(settingFields.deleteAccount.label)}
               description={t({
                 en: 'Permanently removes this account and its data.',
                 zh: '永久删除此账户及其全部数据。',
@@ -409,7 +410,7 @@ export function AccountSettingsSection() {
               <Button
                 color="danger"
                 variant="soft"
-                aria-label={t({ en: 'Delete account', zh: '删除账户' })}
+                aria-label={t(settingFields.deleteAccount.label)}
                 onClick={() => setDeleteOpen(true)}
               >
                 {t({ en: 'Delete', zh: '删除' })}

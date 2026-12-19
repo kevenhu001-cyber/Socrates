@@ -99,6 +99,8 @@
   text-overflow: ellipsis;
 }
 .rowName {
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: var(--sc-fs-ui);
   font-weight: var(--sc-weight-medium);
   line-height: 1.35;

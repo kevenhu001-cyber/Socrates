@@ -418,7 +418,9 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
     ? (projects.find((project) => project.id === projectId) ?? null)
     : null;
 
+  const [initialName, setInitialName] = useState('');
   function openCreate() {
+    setInitialName('');
     setEditing(null);
     setFormOpen(true);
   }
@@ -540,8 +542,8 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                   icon={<ProjectsIcon size={24} />}
                   title={t({ en: 'No projects yet', zh: '还没有项目' })}
                   description={t({
-                    en: 'Create a project to group related chats and keep instructions in one place.',
-                    zh: '创建项目，把相关对话分组，并将指令集中保存。',
+                    en: 'Keep related chats, files and instructions together.',
+                    zh: '把同一主题的对话、文件和指令放在一起。',
                   })}
                   action={
                     <SdkButton color="primary" pill size="lg" onClick={openCreate}>
@@ -559,9 +561,19 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
                     zh: '请尝试其他关键词。',
                   })}
                   action={
-                    <Button variant="light" onClick={() => setQuery('')}>
-                      {t({ en: 'Clear search', zh: '清除搜索' })}
-                    </Button>
+                    <Group justify="center" gap="xs">
+                      {query.trim().length <= 80 && (
+                        <Button onClick={() => {
+                          openCreate();
+                          setInitialName(query.trim());
+                        }}>
+                          {t({ en: 'Create with this name', zh: '用此名称创建项目' })}
+                        </Button>
+                      )}
+                      <Button variant="subtle" onClick={() => setQuery('')}>
+                        {t({ en: 'Clear search', zh: '清除搜索' })}
+                      </Button>
+                    </Group>
                   }
                 />
               ) : (
@@ -583,6 +595,7 @@ export default function ProjectsPage({ projectId: projectIdProp }: { projectId?:
       </Stack>
 
       <ProjectFormModal
+        initialName={creatingFromSidebar || editing ? '' : initialName}
         opened={formOpen || creatingFromSidebar}
         project={creatingFromSidebar ? null : editing}
         t={t}

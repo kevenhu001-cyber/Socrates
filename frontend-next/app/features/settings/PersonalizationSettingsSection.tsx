@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import { useEffect, useRef, useState } from 'react';
 import { Stack, Text } from '@mantine/core';
 import { Textarea } from '@openai/apps-sdk-ui/components/Textarea';
@@ -140,7 +141,7 @@ export function PersonalizationSettingsSection() {
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Responses', zh: '回答方式' })}
+        title={t(settingFields.responses.label)}
         description={t({
           en: 'The selected tone applies on this device.',
           zh: '回答语气仅对当前设备生效。',
@@ -149,13 +150,13 @@ export function PersonalizationSettingsSection() {
         <Stack gap="md">
           <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
-              title={t({ en: 'Response tone', zh: '回答语气' })}
+              title={t(settingFields.responseTone.label)}
               htmlFor="settings-tone"
               description={t(selectedTone.description)}
             >
               <PreferenceSelect
                 id="settings-tone"
-                label={t({ en: 'Response tone', zh: '回答语气' })}
+                label={t(settingFields.responseTone.label)}
                 value={tone}
                 options={TONE_OPTIONS.map((option) => ({
                   value: option.value,
@@ -174,7 +175,7 @@ export function PersonalizationSettingsSection() {
       </SettingsSection>
 
       <SettingsSection
-        title={t({ en: 'Custom instructions', zh: '自定义指令' })}
+        title={t(settingFields.customInstructions.label)}
         description={t({
           en: 'Used in future conversations. Changes save automatically when you pause or leave the field.',
           zh: '用于之后的对话。暂停输入或离开输入框后会自动保存。',

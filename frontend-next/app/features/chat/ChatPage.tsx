@@ -243,9 +243,9 @@ function HomeTitle({ name }: Readonly<{ name?: string }>) {
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const chat = useChatOptions((state) => state.mode === 'chat');
   const greeting = chat
-    ? name
+    ? name && !mobile
       ? t({ en: `Hi, ${name}. Ready to get started?`, zh: `嗨，${name}，准备好开始了吗？` })
-      : t({ en: 'What would you like to chat about?', zh: '今天想聊点什么？' })
+      : t({ en: 'How can I help?', zh: '今天想聊点什么？' })
     : name && !mobile
       ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
       : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
@@ -2360,7 +2360,11 @@ function AttachmentMenu({
         </Menu.Target>
         <Menu.Dropdown inert={!toolsOpen} data-composer-popup>
           {mobile ? (
-            <>
+            <div
+              className={styles.deviceTools}
+              role="group"
+              aria-label={t({ en: 'Add from device', zh: '从设备添加' })}
+            >
               <Menu.Item
                 leftSection={<PhotosIcon size={20} />}
                 disabled={incognito}
@@ -2375,7 +2379,14 @@ function AttachmentMenu({
               >
                 {t({ en: 'Files', zh: '文件' })}
               </Menu.Item>
-            </>
+              <Menu.Item
+                leftSection={<CameraIcon size={20} />}
+                disabled={incognito}
+                onClick={() => camera.current?.click()}
+              >
+                {t({ en: 'Camera', zh: '相机' })}
+              </Menu.Item>
+            </div>
           ) : (
             <Menu.Item
               leftSection={<PaperclipIcon size={20} />}
@@ -2392,18 +2403,9 @@ function AttachmentMenu({
             </Menu.Item>
           )}
           {libraryItem}
+          <Menu.Divider />
+          <Menu.Label>{t({ en: 'Tools', zh: '使用工具' })}</Menu.Label>
           {preset('image')}
-          <Menu.Item
-            component={Link}
-            to="/projects"
-            leftSection={<ProjectsIcon size={20} />}
-            disabled={incognito}
-          >
-            {menuText(
-              t({ en: 'Work in a project', zh: '在项目中工作' }),
-              t({ en: 'Organize chats', zh: '整理对话' }),
-            )}
-          </Menu.Item>
           <Menu.CheckboxItem
             checked={research}
             closeMenuOnClick
@@ -2426,15 +2428,6 @@ function AttachmentMenu({
               )}
             </span>
           </Menu.CheckboxItem>
-          {mobile && (
-            <Menu.Item
-              leftSection={<CameraIcon size={20} />}
-              disabled={incognito}
-              onClick={() => camera.current?.click()}
-            >
-              {t({ en: 'Camera', zh: '相机' })}
-            </Menu.Item>
-          )}
           {preset('site')}
           <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
             {menuText(t({ en: 'Canvas', zh: '画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
@@ -2456,6 +2449,19 @@ function AttachmentMenu({
                 : examContext?.source === 'reply'
                   ? t({ en: 'Latest reply', zh: '围绕回答' })
                   : t({ en: 'Scored quiz', zh: '评分练习' }),
+            )}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Label>{t({ en: 'More', zh: '更多' })}</Menu.Label>
+          <Menu.Item
+            component={Link}
+            to="/projects"
+            leftSection={<ProjectsIcon size={20} />}
+            disabled={incognito}
+          >
+            {menuText(
+              t({ en: 'Work in a project', zh: '在项目中工作' }),
+              t({ en: 'Organize chats', zh: '整理对话' }),
             )}
           </Menu.Item>
           {mobile && (

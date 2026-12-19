@@ -3,7 +3,7 @@ import directory from '../workspace/directory.module.css';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import styles from './library.module.css';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Alert,
   Checkbox,
@@ -99,10 +99,7 @@ const TYPE_FILTERS = [
   { value: 'other', en: 'Other', zh: '其他' },
 ] as const;
 
-const TABS = [
-  { value: 'recommended', en: 'Suggested', zh: '推荐' },
-  ...TYPE_FILTERS.slice(0, 5),
-] as const;
+const TABS = TYPE_FILTERS.slice(0, 5);
 
 function categoryOf(entry: LibraryEntry): Category {
   if (entry.kind === STUDIO_TYPES.slides) return 'presentation';
@@ -229,7 +226,11 @@ function TemplateShelf({
   );
 }
 
-function LibraryFirstUse({ t, pending, onFiles }: {
+function LibraryFirstUse({
+  t,
+  pending,
+  onFiles,
+}: {
   t: Translate;
   pending: boolean;
   onFiles: (files: File[]) => void;
@@ -239,14 +240,26 @@ function LibraryFirstUse({ t, pending, onFiles }: {
       <p className={styles.firstUseLabel}>{t({ en: 'Start with an upload', zh: '从上传开始' })}</p>
       <div className={styles.firstUseCard} data-slot="library-first-use-card">
         <div className={styles.firstUseSheet}>
-          <span className={styles.firstUseGlyph} aria-hidden="true"><UploadIcon size={22} /></span>
+          <span className={styles.firstUseGlyph} aria-hidden="true">
+            <UploadIcon size={22} />
+          </span>
           <span className={styles.firstUseDoc} aria-hidden="true">
             <FileTextIcon size={20} />
-            <span className={styles.firstUseDocCopy}><i /><i /></span>
+            <span className={styles.firstUseDocCopy}>
+              <i />
+              <i />
+            </span>
           </span>
           <FileButton multiple onChange={onFiles}>
             {(props) => (
-              <Button {...props} className={styles.firstUseUpload} color="primary" pill size="lg" loading={pending}>
+              <Button
+                {...props}
+                className={styles.firstUseUpload}
+                color="primary"
+                pill
+                size="lg"
+                loading={pending}
+              >
                 {t({ en: 'Upload files', zh: '上传文件' })}
               </Button>
             )}
@@ -257,7 +270,10 @@ function LibraryFirstUse({ t, pending, onFiles }: {
         {t({ en: 'Your library is ready', zh: '你的资料空间已就绪' })}
       </h2>
       <p className={styles.firstUseDesc}>
-        {t({ en: 'Upload files, or add attachments in a conversation.', zh: '上传文件，或在对话中添加附件。' })}
+        {t({
+          en: 'Upload files, or add attachments in a conversation.',
+          zh: '上传文件，或在对话中添加附件。',
+        })}
       </p>
     </section>
   );
@@ -436,7 +452,7 @@ function LibraryScreen() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [scope, setScope] = useState<LibrarySource | 'all'>('all');
-  const [tab, setTab] = useState<Category | 'recommended'>('recommended');
+  const [tab, setTab] = useState<Category>('all');
   const [templatesVisible, setTemplatesVisible] = useState(true);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -447,11 +463,11 @@ function LibraryScreen() {
   const templates = libraryTemplates(t);
   const structuredTemplates = studioTemplates(t);
   const [view, setView] = useState<ViewMode>('list');
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const keyword = query.trim().normalize('NFC');
   const [debouncedQuery] = useDebouncedValue(keyword, 200);
   const searching = Boolean(keyword) && keyword !== debouncedQuery;
-  const typeFilter = tab === 'recommended' ? 'all' : tab;
   const [dateFilter, setDateFilter] = useState<LibraryDateFilter>('any');
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -582,17 +598,20 @@ function LibraryScreen() {
     const dateCutoff = libraryDateCutoff(dateFilter);
     return entries.filter((entry) => {
       if (scope !== 'all' && entry.source !== scope) return false;
-      if (typeFilter !== 'all' && categoryOf(entry) !== typeFilter) return false;
+      if (tab !== 'all' && categoryOf(entry) !== tab) return false;
       return !dateCutoff || entryTimestamp(entry) >= dateCutoff;
     });
-  }, [entries, scope, typeFilter, dateFilter]);
+  }, [entries, scope, tab, dateFilter]);
 
-  const filtersActive = typeFilter !== 'all' || dateFilter !== 'any';
-  const showTemplates =
-    tab === 'recommended' && templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
+  const filtersActive = tab !== 'all' || dateFilter !== 'any';
+  const showTemplates = templatesVisible && !query.trim() && scope === 'all' && !filtersActive;
+  useEffect(() => {
+    setSelection(new Set());
+    setBulkDeleteOpen(false);
+  }, [scope, tab, dateFilter, keyword]);
   const selectedEntries = useMemo(
-    () => entries.filter((entry) => selection.has(entry.key)),
-    [entries, selection],
+    () => visibleEntries.filter((entry) => selection.has(entry.key)),
+    [visibleEntries, selection],
   );
   const allVisibleSelected =
     visibleEntries.length > 0 && visibleEntries.every((entry) => selection.has(entry.key));
@@ -692,6 +711,18 @@ function LibraryScreen() {
   const searchLabel = t({ en: 'Search library', zh: '搜索资料空间' });
   const browseLabel = t({ en: 'Browse all templates', zh: '浏览所有模板' });
   const createLabel = t({ en: 'Create', zh: '创建' });
+  const templateShelf = (
+    <TemplateShelf
+      templates={structuredTemplates}
+      t={t}
+      onChoose={startTemplate}
+      pending={createProject.isPending}
+      onBrowse={() => setBrowseOpen(true)}
+      onHide={() => {
+        setTemplatesVisible(false);
+      }}
+    />
+  );
   const selected = selectedEntries.length;
   const studioError = projectError && (
     <Alert
@@ -718,7 +749,24 @@ function LibraryScreen() {
         <header className={`${directory.header} ${styles.header}`}>
           <h1 className={directory.title}>{t({ en: 'Library', zh: '资料空间' })}</h1>
           <Input
+            ref={searchInput}
             className={styles.search}
+            enterKeyHint="search"
+            endAdornment={
+              query && (
+                <IconButton
+                  compact
+                  aria-label={t({ en: 'Clear search', zh: '清空搜索' })}
+                  onClick={() => {
+                    setQuery('');
+                    setSelection(new Set());
+                    searchInput.current?.focus();
+                  }}
+                >
+                  <XmarkIcon size={16} />
+                </IconButton>
+              )
+            }
             type="search"
             autoComplete="off"
             variant="soft"
@@ -734,116 +782,112 @@ function LibraryScreen() {
               setSelection(new Set());
             }}
           />
-          <FileButton
-            multiple
-            onChange={(files) => {
-              if (files.length) uploadMutation.mutate(files, { onSuccess: clearFilters });
-            }}
-          >
+          <FileButton multiple onChange={handleFiles}>
             {(fileProps) => (
-              <Menu
-                position="bottom-end"
-                withinPortal
-                opened={createIntent.requested || createMenuOpen}
-                onChange={(opened) => {
-                  setCreateMenuOpen(opened);
-                  if (!opened) createIntent.clear();
-                }}
-              >
-                <Menu.Target>
-                  <Button
-                    color="primary"
-                    pill
-                    size="lg"
-                    loading={(uploadMutation.isPending && !draft) || isStudioPending}
-                  >
-                    <PlusIcon size={17} />
-                    {createLabel}
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item {...fileProps} leftSection={<UploadIcon size={18} />}>
-                    {t({ en: 'Upload files', zh: '上传文件' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<FileTextIcon size={18} />}
-                    onClick={() =>
-                      createOffice.mutate({
-                        kind: 'docx',
-                        title: t({ en: 'Untitled document', zh: '未命名文档' }),
-                      })
-                    }
-                  >
-                    {t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<FileTextIcon size={18} />}
-                    onClick={() =>
-                      createProject.mutate({
-                        kind: 'writing',
-                        title: t({ en: 'Untitled note', zh: '未命名笔记' }),
-                        body: '',
-                      })
-                    }
-                  >
-                    {t({ en: 'Markdown note', zh: 'Markdown 笔记' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<FileTextIcon size={18} />}
-                    onClick={editQuickDocument}
-                  >
-                    {quickDraft
-                      ? t({ en: 'Resume draft', zh: '继续草稿' })
-                      : t({ en: 'New document', zh: '新建文档' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<FileTextIcon size={18} />}
-                    onClick={() =>
-                      createProject.mutate({
-                        kind: 'checklist',
-                        title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
-                        sections: [
-                          {
-                            id: crypto.randomUUID(),
-                            title: t({ en: 'Today', zh: '今天' }),
-                            items: [],
-                          },
-                        ],
-                      })
-                    }
-                  >
-                    {t({ en: 'New checklist', zh: '新建清单' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<FilePresentationIcon size={18} />}
-                    onClick={() =>
-                      createOffice.mutate({
-                        kind: 'pptx',
-                        title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
-                      })
-                    }
-                  >
-                    {t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<MoreAppsIcon size={18} />}
-                    onClick={() => setBrowseOpen(true)}
-                  >
-                    {browseLabel}
-                  </Menu.Item>
-                  {!templatesVisible && (
-                    <Menu.Item
-                      onClick={() => {
-                        clearFilters();
-                        setTemplatesVisible(true);
-                        setTab('recommended');
-                      }}
+              <>
+                <IconButton
+                  {...fileProps}
+                  aria-label={t({ en: 'Upload', zh: '上传' })}
+                  disabled={uploadMutation.isPending}
+                >
+                  <UploadIcon size={18} />
+                </IconButton>
+                <Menu
+                  position="bottom-end"
+                  withinPortal
+                  opened={createIntent.requested || createMenuOpen}
+                  onChange={(opened) => {
+                    setCreateMenuOpen(opened);
+                    if (!opened) createIntent.clear();
+                  }}
+                >
+                  <Menu.Target>
+                    <Button
+                      color="primary"
+                      pill
+                      size="lg"
+                      loading={(uploadMutation.isPending && !draft) || isStudioPending}
                     >
-                      {t({ en: 'Show templates', zh: '显示模板' })}
+                      <PlusIcon size={17} />
+                      {createLabel}
+                    </Button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item
+                      leftSection={<FileTextIcon size={18} />}
+                      onClick={() =>
+                        createOffice.mutate({
+                          kind: 'docx',
+                          title: t({ en: 'Untitled document', zh: '未命名文档' }),
+                        })
+                      }
+                    >
+                      {t({ en: 'Word document (.docx)', zh: 'Word 文档 (.docx)' })}
                     </Menu.Item>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
+                    <Menu.Item
+                      leftSection={<FileTextIcon size={18} />}
+                      onClick={() =>
+                        createProject.mutate({
+                          kind: 'writing',
+                          title: t({ en: 'Untitled note', zh: '未命名笔记' }),
+                          body: '',
+                        })
+                      }
+                    >
+                      {t({ en: 'Markdown note', zh: 'Markdown 笔记' })}
+                    </Menu.Item>
+                    <Menu.Item leftSection={<FileTextIcon size={18} />} onClick={editQuickDocument}>
+                      {quickDraft
+                        ? t({ en: 'Resume draft', zh: '继续草稿' })
+                        : t({ en: 'New document', zh: '新建文档' })}
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<FileTextIcon size={18} />}
+                      onClick={() =>
+                        createProject.mutate({
+                          kind: 'checklist',
+                          title: t({ en: 'Untitled checklist', zh: '未命名清单' }),
+                          sections: [
+                            {
+                              id: crypto.randomUUID(),
+                              title: t({ en: 'Today', zh: '今天' }),
+                              items: [],
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      {t({ en: 'New checklist', zh: '新建清单' })}
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<FilePresentationIcon size={18} />}
+                      onClick={() =>
+                        createOffice.mutate({
+                          kind: 'pptx',
+                          title: t({ en: 'Untitled slides', zh: '未命名幻灯片' }),
+                        })
+                      }
+                    >
+                      {t({ en: 'PowerPoint (.pptx)', zh: 'PowerPoint (.pptx)' })}
+                    </Menu.Item>
+                    <Menu.Item
+                      leftSection={<MoreAppsIcon size={18} />}
+                      onClick={() => setBrowseOpen(true)}
+                    >
+                      {browseLabel}
+                    </Menu.Item>
+                    {!templatesVisible && (
+                      <Menu.Item
+                        onClick={() => {
+                          setTemplatesVisible(true);
+                        }}
+                      >
+                        {t({ en: 'Show templates', zh: '显示模板' })}
+                      </Menu.Item>
+                    )}
+                  </Menu.Dropdown>
+                </Menu>
+              </>
             )}
           </FileButton>
         </header>
@@ -887,12 +931,6 @@ function LibraryScreen() {
                     checked={tab === option.value}
                     onChange={() => {
                       setTab(option.value);
-                      if (option.value === 'recommended') {
-                        setScope('all');
-                        setQuery('');
-                        setDateFilter('any');
-                        setTemplatesVisible(true);
-                      }
                     }}
                   />
                   {t(option)}
@@ -915,15 +953,17 @@ function LibraryScreen() {
                 </Menu.Target>
                 <Menu.Dropdown className={styles.filters}>
                   <Menu.Label>{t({ en: 'Type', zh: '类型' })}</Menu.Label>
-                  {TYPE_FILTERS.map((option) => (
-                    <Menu.Item
-                      key={option.value}
-                      rightSection={typeFilter === option.value && <CheckIcon size={16} />}
-                      onClick={() => setTab(option.value)}
-                    >
-                      {t(option)}
-                    </Menu.Item>
-                  ))}
+                  {TYPE_FILTERS.filter((item) => item.value === 'all' || !TABS.includes(item)).map(
+                    (option) => (
+                      <Menu.Item
+                        key={option.value}
+                        rightSection={tab === option.value && <CheckIcon size={16} />}
+                        onClick={() => setTab(option.value)}
+                      >
+                        {t(option)}
+                      </Menu.Item>
+                    ),
+                  )}
                   <Menu.Divider />
                   <Menu.Label>{t({ en: 'Date', zh: '日期' })}</Menu.Label>
                   {DATE_FILTERS.map((option) => (
@@ -954,19 +994,34 @@ function LibraryScreen() {
               </IconButton>
             </div>
           </div>
-          {showTemplates && (
-            <TemplateShelf
-              templates={structuredTemplates}
-              t={t}
-              onChoose={startTemplate}
-              pending={createProject.isPending}
-              onBrowse={() => setBrowseOpen(true)}
-              onHide={() => {
-                setTemplatesVisible(false);
-                setTab('all');
-              }}
-            />
+          {(dateFilter !== 'any' || !TABS.some((item) => item.value === tab)) && (
+            <Group gap="xs">
+              {tab !== 'all' && !TABS.some((item) => item.value === tab) && (
+                <Button
+                  color="secondary"
+                  variant="soft"
+                  pill
+                  size="sm"
+                  onClick={() => setTab('all')}
+                >
+                  {t(TYPE_FILTERS.find((item) => item.value === tab)!)} <XmarkIcon size={14} />
+                </Button>
+              )}
+              {dateFilter !== 'any' && (
+                <Button
+                  color="secondary"
+                  variant="soft"
+                  pill
+                  size="sm"
+                  onClick={() => setDateFilter('any')}
+                >
+                  {t(DATE_FILTERS.find((item) => item.value === dateFilter)!)}{' '}
+                  <XmarkIcon size={14} />
+                </Button>
+              )}
+            </Group>
           )}
+          {showTemplates && entries.length > 0 && templateShelf}
           {selected > 0 && (
             <div
               className={styles.selectionBar}
@@ -1052,7 +1107,14 @@ function LibraryScreen() {
               </Stack>
             </Alert>
           ) : !keyword && entries.length === 0 ? (
-            <LibraryFirstUse t={t} pending={uploadMutation.isPending && !draft} onFiles={handleFiles} />
+            <>
+              <LibraryFirstUse
+                t={t}
+                pending={uploadMutation.isPending && !draft}
+                onFiles={handleFiles}
+              />
+              {showTemplates && templateShelf}
+            </>
           ) : visibleEntries.length === 0 ? (
             <DirectoryEmpty
               icon={<SearchIcon size={24} />}
@@ -1396,6 +1458,18 @@ function LibraryScreen() {
               zh: `${selectedEntries.length} 个项目将被永久删除。此操作无法撤销。`,
             })}
           </Text>
+          <Stack gap="xs">
+            {selectedEntries.slice(0, 3).map((entry) => (
+              <Text key={entry.key} size="sm" truncate>
+                {entry.name}
+              </Text>
+            ))}
+            {selected > 3 && (
+              <Text size="sm" c="dimmed">
+                {t({ en: `And ${selected - 3} more`, zh: `另有 ${selected - 3} 项` })}
+              </Text>
+            )}
+          </Stack>
           {bulkDeleteMutation.isError ? (
             <Alert color="red" icon={<AlertIcon size={18} />}>
               {readableError(bulkDeleteMutation.error, t)}
@@ -1416,6 +1490,7 @@ function LibraryScreen() {
             <Button
               color="danger"
               pill
+              disabled={!selected}
               loading={bulkDeleteMutation.isPending}
               onClick={() => bulkDeleteMutation.mutate(selectedEntries)}
             >

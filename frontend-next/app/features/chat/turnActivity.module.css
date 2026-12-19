@@ -105,3 +105,41 @@
     translate: 0 var(--sc-sp-0-5);
   }
 }
+
+.history {
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  margin-block-start: var(--sc-sp-2);
+}
+.history summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: var(--sc-sp-1-5);
+}
+.history summary:is(:hover, :focus-visible),
+.history [role='status'] {
+  color: var(--sc-text);
+}
+.history ol {
+  margin: var(--sc-sp-1) 0;
+  padding-inline-start: var(--sc-sp-3);
+  border-inline-start: 1px solid var(--sc-line);
+  max-block-size: 36dvh;
+  overflow: auto;
+}
+.history li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-sp-3);
+  padding-block: var(--sc-sp-1);
+  overflow-wrap: anywhere;
+}
+.history li span:last-child {
+  flex: none;
+}
+@media (pointer: coarse) {
+  .history summary {
+    min-block-size: var(--sc-control-touch);
+    align-content: center;
+  }
+}

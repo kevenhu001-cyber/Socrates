@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 import {
@@ -65,7 +66,7 @@ export function MemorySettingsSection() {
 
   return (
     <SettingsSection
-      title={t({ en: 'Cross-session memory', zh: '跨会话记忆' })}
+      title={t(settingFields.crossSessionMemory.label)}
       description={t({
         en: 'These notes can be referenced by the assistant in later chats.',
         zh: '助手可在之后的对话中参考这些记忆。',

@@ -20,7 +20,6 @@ import {
   TextInput,
   Title,
   UnstyledButton,
-  VisuallyHidden,
 } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -169,10 +168,9 @@ function ConnectorRow({
         <span className={styles.rowText}>
           <span className={styles.rowName}>
             {name}
-            {status && !connected && <small> · {status}</small>}
+            {status && <small> · {status}</small>}
           </span>
           <span className={styles.description}>{summary(connector, t)}</span>
-          {status && <VisuallyHidden>{status}</VisuallyHidden>}
         </span>
       </UnstyledButton>
       <IconButton

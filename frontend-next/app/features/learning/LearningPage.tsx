@@ -1,4 +1,6 @@
+import '@mantine/core/styles/Accordion.css';
 import {
+  Accordion,
   Alert,
   Badge,
   Button,
@@ -18,6 +20,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon,
+  CalendarIcon,
+  ScheduledIcon,
+  ShareNetworkIcon,
   CheckCircleIcon,
   HelpIcon,
   LearningIcon,
@@ -41,6 +46,10 @@ import {
 import directory from '../workspace/directory.module.css';
 import { RichText } from '../chat/RichText';
 import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
+
+import { StudyTools } from './StudyTools';
+import { FocusRound, type ReviewCard } from './FocusRound';
+import styles from './learning.module.css';
 
 type Section = 'mistakes' | 'knowledge';
 type Mistake = {
@@ -157,7 +166,7 @@ function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
         <Text size="sm" c="dimmed">
           {t({
             en: 'Name a topic and the tutor will probe it one question at a time, then write what it finds into your knowledge network.',
-            zh: '输入一个主题，导师会逐题探查你的理解，并把结论写入知识网络。',
+            zh: '输入想弄懂的主题。导师会逐题提问，记录薄弱知识点，帮你安排复习。',
           })}
         </Text>
         <Group align="flex-end" justify="flex-end">
@@ -169,7 +178,8 @@ function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
             onChange={(e) => setTopic(e.currentTarget.value)}
             style={{ flex: '1 1 14rem' }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && topic.trim()) onStart(topic.trim());
+              if (!e.nativeEvent.isComposing && e.key === 'Enter' && topic.trim())
+                onStart(topic.trim());
             }}
           />
           <Button
@@ -318,7 +328,7 @@ function StudyPlan({
                   {node.status === 'fuzzy'
                     ? t({
                         en: `Confidence ${node.confidenceScore}/5`,
-                        zh: `信心 ${node.confidenceScore}/5`,
+                        zh: `自评信心 ${node.confidenceScore}/5`,
                       })
                     : t({ en: 'Not assessed yet', zh: '尚未评估' })}
                   {node.sessionTitle ? (
@@ -342,116 +352,6 @@ function StudyPlan({
             </Button>
           </Group>
         ))}
-      </Stack>
-    </Paper>
-  );
-}
-
-/** Recall deck: flashcard self-test over the shaky end of the knowledge
- *  network. Flipping reveals the working definition; grading writes the
- *  confidence score back through the same node patch the cards use. */
-function RecallDeck({
-  items,
-  onGrade,
-}: {
-  items: KnowledgeNode[];
-  onGrade: (item: KnowledgeNode, confidenceScore: number) => void;
-}) {
-  const t = useLanguage();
-  const [deck] = useState<KnowledgeNode[]>(() =>
-    items
-      .filter((item) => item.nodeName && item.status !== 'internalized')
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 20),
-  );
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [done, setDone] = useState(0);
-  const current = deck[index];
-  if (!deck.length) return null;
-  const grade = (score: number) => {
-    if (!current) return;
-    onGrade(current, score);
-    setDone((value) => value + 1);
-    setFlipped(false);
-    setIndex((value) => value + 1);
-  };
-  return (
-    <Paper withBorder radius="md" p="md">
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Text fw={600}>{t({ en: 'Recall deck', zh: '回忆牌组' })}</Text>
-          <Text size="xs" c="dimmed">
-            {Math.min(index + 1, deck.length)}/{deck.length}
-          </Text>
-        </Group>
-        {current ? (
-          <>
-            <Paper
-              withBorder
-              radius="md"
-              p="lg"
-              onClick={() => setFlipped(true)}
-              role="button"
-              tabIndex={0}
-              aria-label={t({ en: 'Reveal answer', zh: '显示答案' })}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setFlipped(true);
-                }
-              }}
-              style={{ cursor: flipped ? 'default' : 'pointer', textAlign: 'center' }}
-            >
-              <Stack gap="xs" align="center">
-                <Text size="lg" fw={600}>
-                  <RichText inline text={current.nodeName ?? ''} />
-                </Text>
-                {flipped ? (
-                  <>
-                    <Text component="div" size="sm">
-                      {current.definition ? (
-                        <RichText text={current.definition} />
-                      ) : (
-                        t({ en: 'No working definition saved yet.', zh: '尚无保存的定义。' })
-                      )}
-                    </Text>
-                    {current.lastEvidence && (
-                      <Text component="div" size="xs" c="dimmed">
-                        <RichText text={current.lastEvidence} />
-                      </Text>
-                    )}
-                  </>
-                ) : (
-                  <Text size="xs" c="dimmed">
-                    {t({
-                      en: 'Tap to reveal, then grade yourself honestly.',
-                      zh: '点开看答案，然后诚实评分。',
-                    })}
-                  </Text>
-                )}
-              </Stack>
-            </Paper>
-            <Group grow>
-              <Button variant="light" color="red" disabled={!flipped} onClick={() => grade(1)}>
-                {t({ en: 'Again', zh: '不会' })}
-              </Button>
-              <Button variant="light" color="yellow" disabled={!flipped} onClick={() => grade(3)}>
-                {t({ en: 'Hard', zh: '勉强' })}
-              </Button>
-              <Button variant="light" color="teal" disabled={!flipped} onClick={() => grade(5)}>
-                {t({ en: 'Got it', zh: '掌握' })}
-              </Button>
-            </Group>
-          </>
-        ) : (
-          <Text size="sm" c="dimmed">
-            {t({
-              en: `Deck complete — ${done} card${done === 1 ? '' : 's'} graded.`,
-              zh: `牌组完成 — 已评分 ${done} 张。`,
-            })}
-          </Text>
-        )}
       </Stack>
     </Paper>
   );
@@ -491,6 +391,7 @@ export default function LearningPage() {
   });
   const setMode = useChatOptions((state) => state.setMode);
   const queryClient = useQueryClient();
+  const [round, setRound] = useState<ReviewCard[] | null>(null);
   const [scope, setScope] = useState<'open' | 'resolved' | 'favorite' | 'all'>('open');
   const [query, setQuery] = useState('');
   const [selectedMistakeIds, setSelectedMistakeIds] = useState<string[]>([]);
@@ -561,7 +462,7 @@ export default function LearningPage() {
     }: {
       item: KnowledgeNode;
       confidenceScore: number;
-      userNote: string;
+      userNote?: string;
     }) =>
       apiLegacy<KnowledgeNode>('/api/knowledge-boundary/node', {
         method: 'PATCH',
@@ -601,7 +502,7 @@ export default function LearningPage() {
     return (knowledge.data?.items ?? []).filter(
       (item) =>
         !needle ||
-        `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
+        `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.definition ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
           .toLocaleLowerCase()
           .includes(needle),
     );
@@ -610,6 +511,50 @@ export default function LearningPage() {
   useEffect(() => {
     setSelectedMistakeIds([]);
   }, [activeSection, query, scope]);
+
+  // Freeze the queue on launch so refetches cannot move or remove the active card.
+  const concepts = visibleKnowledge
+    .filter(
+      (item) =>
+        item.nodeName?.trim() &&
+        (item.definition?.trim() || item.systemNote?.trim()) &&
+        item.status !== 'internalized',
+    )
+    .sort((a, b) => a.confidenceScore - b.confidenceScore);
+  const exercises = (selectedMistakes.length ? selectedMistakes : visibleMistakes).filter((item) =>
+    item.correctAnswer?.trim(),
+  );
+  const today =
+    activeSection === 'mistakes' && scope === 'open' && !query.trim() && !selectedMistakes.length;
+  // Reserve room for recall when both types are available. Never mix in filtered or selected rounds.
+  const practice = exercises.slice(0, Math.max(3, 5 - concepts.length));
+  const batch = (
+    activeSection === 'knowledge' ? concepts : today ? [...practice, ...concepts] : exercises
+  ).slice(0, 5);
+  const newLearner = today && mistakes.data?.total === 0 && knowledge.data?.summary.total === 0;
+  const startRound = (cards: (KnowledgeNode | Mistake)[]) =>
+    setRound(
+      cards.map((item) =>
+        'questionContent' in item
+          ? {
+              question: item.questionContent,
+              answer: item.correctAnswer!,
+              context: item.nodeName || t({ en: 'Exercise', zh: '习题' }),
+              save: async (score: number) => {
+                if (score === 5 && !item.isResolved)
+                  await markMistake.mutateAsync({ id: item.id, isResolved: true });
+              },
+            }
+          : {
+              question: item.nodeName!,
+              answer: item.definition?.trim() || item.systemNote!,
+              context: item.sessionTitle || t({ en: 'Knowledge', zh: '知识点' }),
+              graded: true,
+              save: (confidenceScore: number) =>
+                updateKnowledge.mutateAsync({ item, confidenceScore }),
+            },
+      ),
+    );
 
   const startTutor = () => {
     setMode('tutor');
@@ -761,29 +706,85 @@ export default function LearningPage() {
       </Modal>
       <Stack gap="lg">
         <DirectoryHeader
-          title={
-            activeSection === 'mistakes'
-              ? t({ en: 'Exercise center', zh: '习题中心' })
-              : t({ en: 'Learning', zh: '学习中心' })
-          }
+          title={t({ en: 'Learning', zh: '学习中心' })}
           action={
-            <Button radius="xl" leftSection={<LearningIcon size={16} />} onClick={startTutor}>
+            <Button
+              variant="default"
+              radius="xl"
+              leftSection={<LearningIcon size={16} />}
+              onClick={startTutor}
+            >
               {t({ en: 'Start tutoring', zh: '开始辅导' })}
             </Button>
           }
         />
         <div className={directory.phoneSheet}>
-          <Text c="dimmed" size="sm">
-            {activeSection === 'mistakes'
-              ? t({
-                  en: 'Choose exercises to retry, keep favorites, and clear items you no longer need.',
-                  zh: '选择习题重新练习、收藏常用题目，或删除不再需要的内容。',
-                })
-              : t({
-                  en: 'Track confidence and the evidence behind what you understand from tutor sessions.',
-                  zh: '跟踪知识点掌握程度，以及导师对话中的理解依据。',
-                })}
-          </Text>
+          {round && (
+            <FocusRound
+              cards={round}
+              onClose={() => {
+                setRound(null);
+                updateKnowledge.reset();
+                markMistake.reset();
+              }}
+            />
+          )}
+          {newLearner && <DiagnoseStarter onStart={startDiagnosis} />}
+          {!loading && !loadError && batch.length > 0 && (
+            <div className={styles.focus}>
+              <div>
+                <Title order={2} size="lg">
+                  {today
+                    ? t({ en: 'Today’s review', zh: '今日复习' })
+                    : activeSection === 'knowledge'
+                      ? t({ en: 'Recall your weakest concepts', zh: '先巩固薄弱知识点' })
+                      : selectedMistakes.length
+                        ? t({ en: 'Review selection', zh: '复习所选习题' })
+                        : t({ en: 'Try without hints', zh: '不看提示，重新作答' })}
+                </Title>
+                <Text size="sm" c="dimmed">
+                  {today
+                    ? [
+                        practice.length > 0 &&
+                          t({
+                            en:
+                              practice.length === 1 ? '1 exercise' : practice.length + ' exercises',
+                            zh: practice.length + ' 道待练习题',
+                          }),
+                        batch.length > practice.length &&
+                          t({
+                            en:
+                              batch.length - practice.length === 1
+                                ? '1 concept'
+                                : batch.length - practice.length + ' concepts',
+                            zh: batch.length - practice.length + ' 个薄弱知识点',
+                          }),
+                        t({
+                          en: 'Try from memory, then check your answer.',
+                          zh: '先凭记忆作答，再对照答案。',
+                        }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : activeSection === 'knowledge'
+                      ? t({
+                          en: 'Explain each concept from memory, then compare and rate it.',
+                          zh: '按信心从低到高，先凭记忆解释，再对照定义自评。',
+                        })
+                      : t({
+                          en: 'Only exercises with answers. Got it marks an exercise reviewed.',
+                          zh: '仅练有答案的题，掌握后自动标为已复习。',
+                        })}
+                </Text>
+              </div>
+              <Button
+                onClick={() => startRound(batch)}
+                disabled={updateKnowledge.isPending || markMistake.isPending}
+              >
+                {t({ en: `Start review (${batch.length})`, zh: `开始复习（${batch.length}）` })}
+              </Button>
+            </div>
+          )}
           <Group justify="space-between" align="center" wrap="wrap">
             <DirectorySegments
               value={activeSection}
@@ -809,45 +810,81 @@ export default function LearningPage() {
             {activeSection === 'knowledge' &&
               knowledge.data &&
               knowledge.data.summary.total > 0 && (
-                <Group gap="xs">
-                  <Badge color="teal" variant="light">
-                    {t({ en: 'Internalized', zh: '已掌握' })} {knowledge.data.summary.internalized}
-                  </Badge>
-                  <Badge color="yellow" variant="light">
-                    {t({ en: 'Unclear', zh: '待巩固' })} {knowledge.data.summary.fuzzy}
-                  </Badge>
-                  <Badge color="gray" variant="light">
-                    {t({ en: 'Not assessed', zh: '未评估' })} {knowledge.data.summary.blank}
-                  </Badge>
-                </Group>
+                <Text size="sm" c="dimmed">
+                  {t({
+                    en: `${knowledge.data.summary.internalized} mastered · ${knowledge.data.summary.fuzzy} developing · ${knowledge.data.summary.blank} unassessed`,
+                    zh: `已掌握 ${knowledge.data.summary.internalized} · 待巩固 ${knowledge.data.summary.fuzzy} · 未评估 ${knowledge.data.summary.blank}`,
+                  })}
+                </Text>
               )}
           </Group>
-
-          {activeSection === 'knowledge' && account.data && (
-            <DiagnoseStarter onStart={startDiagnosis} />
-          )}
           {activeSection === 'knowledge' &&
             account.data &&
             knowledge.data &&
-            knowledge.data.summary.total > 0 && (
-              <SnapshotJournal
-                userId={account.data.id}
-                summary={knowledge.data.summary}
-                items={knowledge.data.items}
-              />
-            )}
-          {activeSection === 'knowledge' && knowledge.data && (
-            <StudyPlan items={knowledge.data.items} onPractice={practiceKnowledgeNode} />
+            (knowledge.data.summary.total === 0 ? (
+              <DiagnoseStarter onStart={startDiagnosis} />
+            ) : (
+              <Accordion className={styles.tools}>
+                <Accordion.Item value="diagnosis">
+                  <Accordion.Control icon={<HelpIcon size={18} />}>
+                    {t({ en: 'Diagnose a new topic', zh: '诊断新主题' })}
+                  </Accordion.Control>
+                  <Accordion.Panel>
+                    <DiagnoseStarter onStart={startDiagnosis} />
+                  </Accordion.Panel>
+                </Accordion.Item>
+                {knowledge.data.items.some(
+                  (item) => item.nodeName && ['fuzzy', 'blank'].includes(item.status),
+                ) && (
+                  <Accordion.Item value="plan">
+                    <Accordion.Control icon={<CalendarIcon size={18} />}>
+                      {t({ en: 'Today’s practice plan', zh: '今日练习计划' })}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <StudyPlan items={knowledge.data.items} onPractice={practiceKnowledgeNode} />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                )}
+                <Accordion.Item value="journal">
+                  <Accordion.Control icon={<ScheduledIcon size={18} />}>
+                    {t({ en: 'Progress snapshots', zh: '进步快照' })}
+                  </Accordion.Control>
+                  <Accordion.Panel>
+                    <SnapshotJournal
+                      userId={account.data.id}
+                      summary={knowledge.data.summary}
+                      items={knowledge.data.items}
+                    />
+                  </Accordion.Panel>
+                </Accordion.Item>
+              </Accordion>
+            ))}
+          <StudyTools
+            key={account.data?.id}
+            nodes={knowledge.data?.items ?? []}
+            exercises={mistakes.data?.items ?? []}
+            partial={(mistakes.data?.total ?? 0) > (mistakes.data?.items.length ?? 0)}
+            loading={knowledge.isPending || mistakes.isPending}
+            failed={knowledge.isError || mistakes.isError}
+            reload={() => {
+              void knowledge.refetch();
+              void mistakes.refetch();
+            }}
+            onReview={(item) => startRound([item])}
+            onRedo={redoExercise}
+            onTeach={(prompt) => {
+              setMode('tutor');
+              void navigate('/', { state: { composePrompt: prompt } });
+            }}
+          />
+          {activeSection === 'knowledge' && updateKnowledge.isError && !round && (
+            <Alert color="red">
+              {t({
+                en: 'Save failed. Try saving your changes again.',
+                zh: '保存失败，请重新保存修改。',
+              })}
+            </Alert>
           )}
-          {activeSection === 'knowledge' && knowledge.data && (
-            <RecallDeck
-              items={knowledge.data.items}
-              onGrade={(item, confidenceScore) =>
-                updateKnowledge.mutate({ item, confidenceScore, userNote: item.userNote ?? '' })
-              }
-            />
-          )}
-
           {loadError && (
             <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               <Stack gap="xs" align="flex-start">
@@ -1127,28 +1164,45 @@ export default function LearningPage() {
                     </Paper>
                   ))}
                 </Stack>
-              ) : (
+              ) : newLearner || (today && batch.length > 0 && !visibleMistakes.length) ? null : (
                 <DirectoryEmpty
+                  action={
+                    !query &&
+                    scope === 'open' && (
+                      <Button variant="default" component={Link} to="/learning/knowledge">
+                        {knowledge.data?.summary.total
+                          ? t({ en: 'Review concepts', zh: '复习知识点' })
+                          : t({ en: 'Diagnose a topic', zh: '诊断新主题' })}
+                      </Button>
+                    )
+                  }
                   icon={scope === 'open' ? <CheckCircleIcon size={24} /> : <HelpIcon size={24} />}
                   title={
                     query
                       ? t({ en: 'No matching exercises', zh: '没有匹配的习题' })
-                      : scope === 'favorite'
-                        ? t({ en: 'No favorite exercises yet', zh: '还没有收藏的习题' })
-                        : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })
+                      : scope === 'resolved'
+                        ? t({ en: 'No reviewed exercises yet', zh: '还没有已复习的习题' })
+                        : scope === 'favorite'
+                          ? t({ en: 'No favorite exercises yet', zh: '还没有收藏的习题' })
+                          : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })
                   }
                   description={
                     query
                       ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
-                      : scope === 'favorite'
+                      : scope === 'resolved'
                         ? t({
-                            en: 'Star an exercise to keep it here for later.',
-                            zh: '点击星标收藏习题，之后可以在这里继续练习。',
+                            en: 'Mark an exercise reviewed to see it here.',
+                            zh: '标记为已复习的习题会出现在这里。',
                           })
-                        : t({
-                            en: 'Incorrect answers in tutor quizzes will appear here automatically.',
-                            zh: '导师测验中的错误答案会自动收录在这里。',
-                          })
+                        : scope === 'favorite'
+                          ? t({
+                              en: 'Star an exercise to keep it here for later.',
+                              zh: '点击星标收藏习题，之后可以在这里继续练习。',
+                            })
+                          : t({
+                              en: 'Incorrect answers in tutor quizzes will appear here automatically.',
+                              zh: '导师测验中的错误答案会自动收录在这里。',
+                            })
                   }
                 />
               )}
@@ -1165,14 +1219,23 @@ export default function LearningPage() {
                 />
               )}
               {visibleKnowledge.length > 0 && (
-                <KnowledgeNetwork
-                  items={visibleKnowledge}
-                  onPractice={practiceKnowledgeNode}
-                  onEvidence={(node, button) => {
-                    explanationButton.current = button;
-                    setExplanation(node);
-                  }}
-                />
+                <Accordion className={styles.tools}>
+                  <Accordion.Item value="graph">
+                    <Accordion.Control icon={<ShareNetworkIcon size={18} />}>
+                      {t({ en: 'Knowledge map', zh: '知识图谱' })}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <KnowledgeNetwork
+                        items={visibleKnowledge}
+                        onPractice={practiceKnowledgeNode}
+                        onEvidence={(node, button) => {
+                          explanationButton.current = button;
+                          setExplanation(node);
+                        }}
+                      />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
               )}
               {visibleKnowledge.length ? (
                 <Stack gap={0}>
@@ -1191,24 +1254,13 @@ export default function LearningPage() {
                     />
                   ))}
                 </Stack>
-              ) : (
+              ) : knowledge.data?.summary.total ? (
                 <DirectoryEmpty
                   icon={<LearningIcon size={24} />}
-                  title={
-                    query
-                      ? t({ en: 'No matching topics', zh: '没有匹配的知识点' })
-                      : t({ en: 'No knowledge notes yet', zh: '暂无知识边界记录' })
-                  }
-                  description={
-                    query
-                      ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
-                      : t({
-                          en: 'Knowledge notes appear as you study topics with the tutor.',
-                          zh: '开始与导师学习后，知识点记录会显示在这里。',
-                        })
-                  }
+                  title={t({ en: 'No matching topics', zh: '没有匹配的知识点' })}
+                  description={t({ en: 'Try another search term.', zh: '试试其他搜索词。' })}
                 />
-              )}
+              ) : null}
             </>
           )}
         </div>
@@ -1309,8 +1361,10 @@ function KnowledgeCard({
   const [note, setNote] = useState(item.userNote ?? '');
   useEffect(() => {
     setConfidence(item.confidenceScore);
+  }, [item.confidenceScore]);
+  useEffect(() => {
     setNote(item.userNote ?? '');
-  }, [item.confidenceScore, item.userNote]);
+  }, [item.userNote]);
   const validConfidence = typeof confidence === 'number' && confidence >= 0 && confidence <= 5;
   const dirty =
     validConfidence && (confidence !== item.confidenceScore || note !== (item.userNote ?? ''));
@@ -1369,39 +1423,50 @@ function KnowledgeCard({
             <RichText inline text={item.lastEvidence} />
           </Text>
         )}
-        <Stack gap="sm">
-          <NumberInput
-            w={180}
-            label={t({ en: 'Confidence (0–5)', zh: '掌握程度（0–5）' })}
-            min={0}
-            max={5}
-            step={1}
-            allowDecimal={false}
-            value={confidence}
-            onChange={setConfidence}
-          />
-          <Textarea
-            label={t({ en: 'Your note', zh: '个人笔记' })}
-            placeholder={t({ en: 'Add a note about this topic', zh: '记录这个知识点的理解或疑问' })}
-            maxLength={20000}
-            autosize
-            minRows={1}
-            maxRows={4}
-            value={note}
-            onChange={(event) => setNote(event.currentTarget.value)}
-          />
-          <Group justify="flex-end">
-            <Button
-              disabled={!dirty}
-              loading={saving}
-              onClick={() => {
-                if (typeof confidence === 'number') onSave(confidence, note);
-              }}
-            >
-              {t({ en: 'Save', zh: '保存' })}
-            </Button>
-          </Group>
-        </Stack>
+        <details className={styles.edit}>
+          <summary>
+            {t({
+              en: `Confidence ${item.confidenceScore}/5 · Edit note`,
+              zh: `自评信心 ${item.confidenceScore}/5 · 编辑笔记`,
+            })}
+          </summary>
+          <Stack gap="sm">
+            <NumberInput
+              w={180}
+              label={t({ en: 'Confidence (0–5)', zh: '自评信心（0–5）' })}
+              min={0}
+              max={5}
+              step={1}
+              allowDecimal={false}
+              value={confidence}
+              onChange={setConfidence}
+            />
+            <Textarea
+              label={t({ en: 'Your note', zh: '个人笔记' })}
+              placeholder={t({
+                en: 'Add a note about this topic',
+                zh: '记录这个知识点的理解或疑问',
+              })}
+              maxLength={20000}
+              autosize
+              minRows={1}
+              maxRows={4}
+              value={note}
+              onChange={(event) => setNote(event.currentTarget.value)}
+            />
+            <Group justify="flex-end">
+              <Button
+                disabled={!dirty}
+                loading={saving}
+                onClick={() => {
+                  if (typeof confidence === 'number') onSave(confidence, note);
+                }}
+              >
+                {t({ en: 'Save', zh: '保存' })}
+              </Button>
+            </Group>
+          </Stack>
+        </details>
       </Stack>
     </Paper>
   );
