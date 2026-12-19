@@ -223,7 +223,7 @@ html[data-show-grid='true'] .main {
   border-radius: var(--sc-radius-pill);
   background: transparent;
   background-clip: padding-box;
-  color: inherit;
+  color: var(--sc-sidebar-muted);
   text-decoration: none;
   text-align: start;
   font: inherit;
@@ -231,7 +231,13 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   font-weight: var(--sc-weight-regular);
   cursor: pointer;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+
+.newChat {
+  color: var(--sc-nav-text);
 }
 
 .navLink > svg,
@@ -240,8 +246,12 @@ html[data-show-grid='true'] .main {
   height: 18px;
   flex: none;
   stroke-width: 1.6;
-  color: var(--sc-text);
+  color: currentColor;
   transition: color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']) {
+  color: var(--sc-nav-active-text);
 }
 .navLink:hover > svg,
 .newChat:hover > svg,
@@ -278,6 +288,75 @@ html[data-show-grid='true'] .main {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+.navScroll > .recents + .recents {
+  margin-block-start: var(--sc-sp-4);
+}
+.drawerHeading {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--sc-control);
+}
+.drawerHeading .sectionLabel {
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+}
+.drawerHeading a.sectionLabel {
+  cursor: pointer;
+}
+.drawerHeading a.sectionLabel:is(:hover, :focus-visible, [aria-current]) {
+  color: var(--sc-nav-text);
+}
+.drawerAction {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--sc-control-small);
+  height: var(--sc-control-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: transparent;
+  color: var(--sc-sidebar-muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+.drawerAction:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--sc-nav-hover);
+  color: var(--sc-nav-text);
+}
+.sidebarEmpty {
+  margin: 0;
+  padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-2);
+  color: var(--sc-sidebar-muted);
+  font-size: var(--sc-fs-md);
+  line-height: var(--sc-leading-snug);
+}
+.showMore {
+  align-self: flex-start;
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+  color: var(--sc-sidebar-muted);
+  font: inherit;
+  font-size: var(--sc-fs-md);
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+.showMore:is(:hover, :focus-visible) {
+  color: var(--sc-nav-text);
+  background: var(--sc-nav-hover);
+}
+.recents > :global(.scSkeletonGroup) {
+  padding: var(--sc-sp-2) var(--sc-sp-2-5);
 }
 .recentFilter {
   border-radius: var(--sc-radius-control);
@@ -391,11 +470,16 @@ html[data-show-grid='true'] .main {
   border: 0 solid transparent;
   background-clip: padding-box;
   border-radius: var(--sc-radius-pill);
-  color: inherit;
+  color: var(--sc-sidebar-muted);
   text-decoration: none;
   font-size: var(--sc-fs-md);
   line-height: 1.25rem;
-  transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+.recentRow:is(:hover, :focus-within) .recentLink {
+  color: var(--sc-nav-active-text);
 }
 
 .recentTitle {
@@ -470,44 +554,57 @@ html[data-show-grid='true'] .main {
   align-items: center;
   gap: 4px;
   flex: none;
-  min-height: 56px;
-  padding: 6px 8px;
-  border-block-start: 1px solid var(--sc-line-soft);
+  min-height: 60px;
+  padding: 6px 10px;
+  border-block-start: 0;
 }
 
 .accountTrigger {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: var(--sc-control);
+  min-height: 48px;
   padding-inline: 8px 6px;
   border: 0;
-  border-radius: var(--sc-radius-pill);
+  border-radius: var(--sc-radius-control);
   background: transparent;
   color: inherit;
   text-align: start;
   font: inherit;
   font-size: var(--sc-fs-md);
-  line-height: 1.25rem;
+  line-height: var(--sc-leading-tight);
   font-weight: var(--sc-weight-regular);
   transition: background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
 }
 
 .accountIdentity {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
   flex: 1 1 auto;
   min-width: 0;
 }
 .accountIdentity > strong {
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: var(--sc-weight-medium);
+}
+.accountPlan {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--sc-sidebar-muted);
+  font-size: var(--sc-fs-xs);
+  line-height: var(--sc-leading-snug);
+  text-transform: capitalize;
 }
 
 .accountMenuIdentity {
@@ -602,6 +699,9 @@ html[data-show-grid='true'] .main {
   gap: 0;
   justify-content: center;
   border-radius: var(--sc-radius-circle);
+}
+.nav[data-collapsed] .navLink {
+  color: var(--sc-nav-text);
 }
 .nav[data-collapsed] .navLink > span,
 .nav[data-collapsed] .newChat > span {
@@ -904,8 +1004,20 @@ html[data-show-grid='true'] .main {
     height: 20px;
     color: inherit;
   }
+  /* In the phone drawer the filled selection belongs to the open conversation
+     row; section shortcuts stay quiet even when they are the current route. */
+  .drawer .phoneDirectory .navLink[aria-current='page'] {
+    background-color: transparent;
+    color: inherit;
+  }
+  .drawer .phoneDirectory .navLink[aria-current='page']:is(:hover, :focus-visible) {
+    background-color: var(--sc-nav-hover);
+  }
   .recents {
     gap: 0;
+  }
+  .recents .sidebarEmpty {
+    padding-inline: var(--sc-sp-3);
   }
   .drawerHeading {
     display: flex;

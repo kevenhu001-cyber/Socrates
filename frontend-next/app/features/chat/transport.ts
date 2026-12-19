@@ -93,6 +93,9 @@ export interface ChatStreamRequest {
   extra_body?: Record<string, unknown>;
   learningMode?: string;
   learningFocus?: string;
+  /** The mistake being reworked in a tutor redo conversation; the server
+      links it to the session and closes the loop via resolve_mistake. */
+  redoMistakeId?: string;
   clientTimeZone?: string;
   /** The device's answer-language preference; `auto` follows the message. */
   replyLanguage?: 'auto' | 'zh' | 'en';

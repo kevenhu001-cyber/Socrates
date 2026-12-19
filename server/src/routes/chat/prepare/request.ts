@@ -30,6 +30,7 @@ import {
   buildLearningModeTurn,
   buildReplyLanguageTurn,
   estimateToolSchemaTokens,
+  resolveRedoMistakeContext,
   resolveTutorKnowledgeMapContext,
   resolveMemoryContext,
   resolveRagContext,
@@ -130,6 +131,10 @@ export async function prepareChatRequest(
     mode === 'tutor' && parsed.ephemeral !== true
       ? resolveTutorKnowledgeMapContext(sessionId, req.userId ?? undefined)
       : Promise.resolve(null);
+  const redoMistakePromise =
+    mode === 'tutor' && parsed.ephemeral !== true
+      ? resolveRedoMistakeContext(sessionId, req.userId ?? undefined, parsed.redoMistakeId)
+      : Promise.resolve(null);
   const teacherPromise = mode === 'tutor' ? getTeacherModePrompt() : Promise.resolve(null);
   const assistantPromise = resolveAssistantInstructions(
     parsed.assistantId,
@@ -154,6 +159,7 @@ export async function prepareChatRequest(
     learningTurn,
     memoryBlock,
     tutorMap,
+    redoMistakeBlock,
     teacherPrompt,
     assistantPrompt,
   ] = await Promise.all([
@@ -164,6 +170,7 @@ export async function prepareChatRequest(
     learningPromise.catch(() => null),
     memoryPromise,
     tutorMapPromise,
+    redoMistakePromise,
     teacherPromise,
     assistantPromise,
   ]);
@@ -201,7 +208,7 @@ export async function prepareChatRequest(
     reasoningEffort: reasoning_effort,
     teacherPrompt,
     assistantPrompt,
-    recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap],
+    recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap, redoMistakeBlock],
     learningTurn:
       [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||
       null,

@@ -133,9 +133,6 @@
   gap: 2px;
   pointer-events: auto;
 }
-.mobileThreadBar .threadCompose {
-  color: var(--sc-dimmed);
-}
 .mobileThreadTitleButton {
   position: absolute;
   inset-block-start: 50%;
@@ -145,7 +142,7 @@
   align-items: center;
   gap: 2px;
   min-width: 0;
-  max-width: min(60vw, calc(100% - 5 * var(--sc-control-touch) - var(--sc-sp-4)));
+  max-width: min(64vw, calc(100% - 140px));
   min-height: var(--sc-control-touch);
   padding-inline: 8px;
   border: 0;
@@ -175,6 +172,12 @@
 .mobileThreadTitleButton > svg {
   flex: none;
   color: var(--sc-dimmed);
+}
+/* Generated-file access can add a second trailing action. Keep the centred
+   title inside the narrower safe lane instead of letting it slide beneath
+   those controls. */
+.mobileThreadBar:has(.mobileThreadTrail > *:nth-child(2)) .mobileThreadTitleButton {
+  max-width: min(56vw, calc(100% - 208px));
 }
 .mobileThreadTrail {
   display: flex;
@@ -1027,6 +1030,7 @@
   border-color: transparent;
 }
 .composeArea:has(.composer[data-voice]) .starter,
+.composeArea:has(.composer[data-voice]) .homeActions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -1089,8 +1093,7 @@
   opacity: 1;
   transition:
     max-width var(--sc-motion-standard) var(--sc-ease-out),
-    opacity var(--sc-motion-fast) var(--sc-ease-out),
-    transform var(--sc-motion-standard) var(--sc-ease-out);
+    opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .chipSlot:not([data-hidden], [data-mode-entrance]) {
@@ -1101,13 +1104,11 @@
   from {
     max-width: 0;
     opacity: 0;
-    transform: translateX(-6px) scale(0.92);
   }
 }
 .chipSlot[data-hidden] {
   max-width: 0;
   opacity: 0;
-  transform: translateX(-6px) scale(0.92);
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce), (forced-colors: active) {
@@ -1405,7 +1406,6 @@
 @keyframes find-in {
   from {
     opacity: 0;
-    translate: 0 -2px;
   }
 }
 
@@ -1673,7 +1673,7 @@
 .markdown blockquote {
   margin-inline: 0;
   padding: var(--sc-sp-0-5) 0 var(--sc-sp-0-5) var(--sc-sp-4);
-  border-inline-start: 3px solid var(--sc-line-strong);
+  border-inline-start: 2px solid var(--sc-line-strong);
   color: var(--sc-dimmed);
 }
 .markdown blockquote > :first-child {
@@ -1786,11 +1786,6 @@
   font-size: 0.875em;
   overflow-wrap: anywhere;
 }
-.markdown .tableScroll {
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-panel);
-  background: var(--sc-panel);
-}
 .markdown .tableScroll:focus-visible {
   outline: 2px solid var(--sc-focus);
   outline-offset: 2px;
@@ -1801,15 +1796,13 @@
   border-spacing: 0;
 }
 .markdown :where(th, td) {
-  min-width: 5.5rem;
   padding: var(--sc-sp-2-5) var(--sc-sp-3);
   border-block-end: 1px solid var(--sc-line-soft);
   text-align: start;
   vertical-align: top;
 }
 .markdown th {
-  background: var(--sc-soft);
-  font-size: 0.92em;
+  border-block-end-color: var(--sc-line-strong);
   font-weight: var(--sc-weight-bold);
   white-space: nowrap;
 }
@@ -1820,19 +1813,10 @@
   border-block-end: 0;
 }
 .markdown .tableScroll :where(th, td):first-child {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 1;
-  background: var(--sc-panel);
-  box-shadow: inset -1px 0 0 var(--sc-line-soft);
-  padding-inline-start: var(--sc-sp-4);
-}
-.markdown .tableScroll th:first-child {
-  z-index: 2;
-  background: var(--sc-soft);
+  padding-inline-start: 0;
 }
 .markdown :where(th, td):last-child {
-  padding-inline-end: var(--sc-sp-4);
+  padding-inline-end: 0;
 }
 .markdown img {
   max-width: 100%;
@@ -2478,6 +2462,8 @@
     width: 34px;
     height: 34px;
     min-width: 34px;
+  }
+  .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
@@ -2611,7 +2597,7 @@
 
 @media (forced-colors: none) {
   :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
-    --sc-composer-bg: color-mix(in srgb, var(--sc-edit-surface) 98%, var(--sc-text));
+    --sc-composer-bg: var(--sc-group);
     --sc-shadow-composer: none;
   }
 
@@ -2895,8 +2881,6 @@
   }
   .userMessage {
     font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-normal);
-    padding-block: var(--sc-sp-3);
   }
   /* Centered day/time divider between message groups: the divider lives
      inside the right-aligned fit-content message box, so it asks its own
@@ -2915,12 +2899,11 @@
   }
   .message[data-author='user']:has(> .dayDivider) .userMessage {
     width: fit-content;
-    max-width: min(78%, 42rem);
+    max-width: min(85%, 42rem);
     margin-inline-start: auto;
   }
   .assistantMessage .markdown:not([data-rich-text]) {
     font-size: var(--sc-fs-base);
-    line-height: var(--sc-leading-normal);
   }
   .assistantMessage .markdown :not(pre) > code {
     padding: 0;
@@ -2938,15 +2921,11 @@
     line-height: var(--sc-leading-normal);
   }
   .assistantMessage .markdown .tableScroll :where(th, td) {
-    width: 9rem;
-    min-width: 9rem;
     padding-block: 0.65em;
     padding-inline: var(--sc-sp-2-5);
   }
   .assistantMessage .markdown .tableScroll :where(th, td):first-child {
-    width: 6.5rem;
-    min-width: 6.5rem;
-    padding-inline-start: var(--sc-sp-3);
+    padding-inline-start: 0;
   }
   .assistantMessage .markdown .tableScroll :is(th, td):last-child {
     padding-inline-end: 0;
@@ -2958,7 +2937,7 @@
     padding-block: 0.25em;
   }
   .message[data-author='user'] {
-    max-width: 78%;
+    max-width: 85%;
   }
   .waiting {
     min-height: var(--sc-control-touch);
@@ -3300,8 +3279,10 @@
   white-space: pre;
 }
 
-:global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
-  --sc-code: var(--sc-group);
+@media (min-width: 48em) {
+  :global([data-mantine-color-scheme='dark']) :is(.markdown, .expandedCode) {
+    --sc-code: var(--sc-group);
+  }
 }
 
 .mermaidHost {
@@ -5587,6 +5568,12 @@
   margin-block-start: 6px;
 }
 
+@media (max-width: 47.999em), (pointer: coarse) {
+  .figureStatusRow :is(button, a) {
+    min-block-size: var(--sc-control-touch);
+  }
+}
+
 /* Data and source views preserve the measured stage. */
 .figureViews {
   position: relative;
@@ -6100,6 +6087,54 @@
 @media (prefers-reduced-motion: no-preference) {
   .starter {
     animation: greeting-in var(--sc-motion-standard) var(--sc-ease-out) both;
+  }
+}
+
+/* Quick actions sit beneath the empty composer without changing the optical
+   centering of the greeting and composer above them. */
+.homeActions {
+  position: absolute;
+  inset-block-start: calc(100% + var(--sc-sp-3-5));
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-inline: var(--sc-sp-3);
+}
+.homeAction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-2-5);
+  min-height: var(--sc-control);
+  padding: var(--sc-sp-1) var(--sc-sp-2-5);
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font: inherit;
+  font-size: var(--sc-fs-ui);
+  line-height: var(--sc-leading-snug);
+  font-weight: var(--sc-weight-regular);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.homeAction > svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  color: currentColor;
+}
+.homeAction:is(:hover, :focus-visible) {
+  color: var(--sc-text);
+  background: var(--sc-hover);
+}
+@media (max-width: 47.999em) {
+  .homeActions {
+    display: none;
   }
 }
 

@@ -8,6 +8,7 @@ import { WEB_FETCH_TOOL } from '../util/fetchBatch.js';
 import { READ_ATTACHMENT_TOOL } from '../embeddings/attachmentReader.js';
 import { SAVE_MEMORY_TOOL } from '../memoryTool.js';
 import { UPDATE_KNOWLEDGE_MAP_TOOL } from '../knowledgeMapTool.js';
+import { RESOLVE_MISTAKE_TOOL } from '../mistakeResolutionTool.js';
 import { DOCUMENT_TOOL } from '../core/planning.js';
 import { CREATE_SITE_TOOL } from '../siteCreation.js';
 import { SCHEDULE_TASK_TOOL } from '../core/scheduledTaskCreation.js';
@@ -125,6 +126,14 @@ export function createToolRegistry({
     },
     {
       modelDefinition: UPDATE_KNOWLEDGE_MAP_TOOL,
+      enabled: mode === 'tutor',
+      pure: false,
+      sessionSerial: 'durable-writes',
+    },
+    /* Closes the mistake-redo loop: only meaningful where the per-turn
+       retry context can inject mistake ids, which is Tutor mode only. */
+    {
+      modelDefinition: RESOLVE_MISTAKE_TOOL,
       enabled: mode === 'tutor',
       pure: false,
       sessionSerial: 'durable-writes',

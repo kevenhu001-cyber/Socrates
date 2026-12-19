@@ -1,13 +1,10 @@
-import '@mantine/core/styles/Accordion.css';
 import {
-  Accordion,
   Alert,
   Badge,
   Button,
   Checkbox,
   Group,
   Modal,
-  NumberInput,
   Paper,
   Stack,
   Text,
@@ -17,13 +14,12 @@ import {
 } from '@mantine/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { groupMistakesByTopic, nextConfidence, rankRecallItems } from '@socrates/core/studyModel';
 import { IconButton } from '../../ui/IconButton';
 import {
   AlertIcon,
-  CalendarIcon,
-  ScheduledIcon,
-  ShareNetworkIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   HelpIcon,
   LearningIcon,
   StarFilledIcon,
@@ -44,14 +40,14 @@ import {
   DirectorySegments,
 } from '../workspace/DirectoryFrame';
 import directory from '../workspace/directory.module.css';
+import styles from './learning.module.css';
 import { RichText } from '../chat/RichText';
-import { KnowledgeGraph, type KnowledgeGraphNode } from './KnowledgeGraph';
-
+import { KnowledgeGraph, mergeGraphTopics, type KnowledgeGraphNode } from './KnowledgeGraph';
 import { StudyTools } from './StudyTools';
 import { FocusRound, type ReviewCard } from './FocusRound';
-import styles from './learning.module.css';
 
 type Section = 'mistakes' | 'knowledge';
+type KnowledgeStatus = 'internalized' | 'fuzzy' | 'blank';
 type Mistake = {
   id: string;
   sessionId: string | null;
@@ -77,6 +73,7 @@ type KnowledgeNode = {
   definition: string | null;
   lastEvidence: string | null;
   lastAssessedAt: string | null;
+  lastReviewedAt: string | null;
   links: Array<{ target: string; relation: string; why: string }>;
   systemNote: string | null;
   userNote: string | null;
@@ -113,6 +110,26 @@ function normalizeKnowledgeList(data: Partial<KnowledgeList> | null | undefined)
 const mistakeKey = ['learning', 'mistakes'] as const;
 const knowledgeKey = ['learning', 'knowledge'] as const;
 
+/* One status vocabulary across the whole learning surface: summary badges,
+   the network legend, topic cards and the prompts handed to the tutor. */
+function useStatusStrings() {
+  const t = useLanguage();
+  return useMemo(
+    () => ({
+      internalized: t({ en: 'Mastered', zh: '已掌握' }),
+      fuzzy: t({ en: 'Developing', zh: '待巩固' }),
+      blank: t({ en: 'Not assessed', zh: '未评估' }),
+    }),
+    [t],
+  );
+}
+
+function statusColor(status: string): string {
+  if (status === 'internalized') return 'teal';
+  if (status === 'fuzzy') return 'yellow';
+  return 'gray';
+}
+
 function formatDate(value: string, locale: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
@@ -123,10 +140,10 @@ function formatDate(value: string, locale: string): string {
       }).format(date);
 }
 
-/** One knowledge-boundary snapshot. The server keeps only current node
+/** One knowledge-network snapshot. The server keeps only current node
  *  state, so the journal lives on this device per account (latest 30);
- *  each entry freezes the status counts plus the shakiest concept names
- *  so progress stays comparable over time. */
+ *  entries are written automatically once a day when the status counts
+ *  move, so progress stays comparable without a manual save action. */
 interface KnowledgeSnapshot {
   at: string;
   internalized: number;
@@ -153,140 +170,63 @@ function readSnapshots(userId: string): KnowledgeSnapshot[] {
   }
 }
 
+function writeSnapshots(userId: string, snapshots: KnowledgeSnapshot[]) {
+  try {
+    localStorage.setItem(snapshotKey(userId), JSON.stringify(snapshots));
+  } catch {
+    /* empty-catch: intentional — snapshot persistence is best-effort */
+  }
+}
+
 function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
   const t = useLanguage();
   const [topic, setTopic] = useState('');
   return (
     <Paper withBorder radius="md" p="md">
       <Stack gap="sm">
-        <Group gap="xs">
+        <Group gap="xs" wrap="nowrap">
           <HelpIcon size={18} />
-          <Text fw={600}>{t({ en: 'Diagnose a topic', zh: '诊断一个主题' })}</Text>
+          <Text fw={500} size="sm">
+            {t({ en: 'Diagnose a new topic', zh: '诊断一个新主题' })}
+          </Text>
         </Group>
-        <Text size="sm" c="dimmed">
-          {t({
-            en: 'Name a topic and the tutor will probe it one question at a time, then write what it finds into your knowledge network.',
-            zh: '输入想弄懂的主题。导师会逐题提问，记录薄弱知识点，帮你安排复习。',
-          })}
-        </Text>
-        <Group align="flex-end" justify="flex-end">
+        <div className={styles.diagnoseRow}>
           <TextInput
-            label={t({ en: 'Topic', zh: '主题' })}
-            placeholder={t({ en: 'e.g. limits and continuity', zh: '例如：极限与连续' })}
+            className={styles.diagnoseField}
+            aria-label={t({ en: 'Topic', zh: '主题' })}
+            placeholder={t({
+              en: 'A topic to probe, e.g. limits and continuity',
+              zh: '想探查的主题，例如：极限与连续',
+            })}
             value={topic}
             maxLength={200}
             onChange={(e) => setTopic(e.currentTarget.value)}
-            style={{ flex: '1 1 14rem' }}
             onKeyDown={(e) => {
               if (!e.nativeEvent.isComposing && e.key === 'Enter' && topic.trim())
                 onStart(topic.trim());
             }}
           />
           <Button
+            className={styles.diagnoseButton}
             disabled={!topic.trim()}
             onClick={() => onStart(topic.trim())}
-            style={{ flex: 'none' }}
           >
             {t({ en: 'Start diagnosis', zh: '开始诊断' })}
           </Button>
-        </Group>
-      </Stack>
-    </Paper>
-  );
-}
-
-function SnapshotJournal({
-  userId,
-  summary,
-  items,
-}: {
-  userId: string;
-  summary: KnowledgeList['summary'];
-  items: KnowledgeNode[];
-}) {
-  const t = useLanguage();
-  const locale = t({ en: 'en', zh: 'zh' });
-  const [snapshots, setSnapshots] = useState<KnowledgeSnapshot[]>(() => readSnapshots(userId));
-  const save = () => {
-    const shakiest = items
-      .filter((item) => item.status !== 'internalized')
-      .sort((a, b) => a.confidenceScore - b.confidenceScore)
-      .slice(0, 5)
-      .map((item) => item.nodeName)
-      .filter((name): name is string => Boolean(name));
-    const next: KnowledgeSnapshot = {
-      at: new Date().toISOString(),
-      internalized: summary.internalized,
-      fuzzy: summary.fuzzy,
-      blank: summary.blank,
-      total: summary.total,
-      shakiest,
-    };
-    const updated = [next, ...snapshots].slice(0, 30);
-    setSnapshots(updated);
-    try {
-      localStorage.setItem(snapshotKey(userId), JSON.stringify(updated));
-    } catch {
-      /* empty-catch: intentional — snapshot persistence is best-effort */
-    }
-  };
-  const delta = (current: number, previous: number | undefined) =>
-    previous == null ? '' : ` (${current >= previous ? '+' : ''}${current - previous})`;
-  return (
-    <Paper withBorder radius="md" p="md">
-      <Stack gap="sm">
-        <Group justify="space-between" gap="sm">
-          <Text fw={600}>{t({ en: 'Progress snapshots', zh: '进步快照' })}</Text>
-          <Button variant="light" size="compact-sm" onClick={save}>
-            {t({ en: 'Save snapshot', zh: '保存快照' })}
-          </Button>
-        </Group>
-        {snapshots.length === 0 ? (
-          <Text size="sm" c="dimmed">
-            {t({
-              en: 'No snapshots yet. Save one now and compare later as concepts move between states.',
-              zh: '暂无快照。先保存一份，日后即可对比各状态如何迁移。',
-            })}
-          </Text>
-        ) : (
-          <Stack gap={4}>
-            {snapshots.slice(0, 5).map((snapshot, index) => {
-              const previous = snapshots[index + 1];
-              return (
-                <Group key={snapshot.at} gap="xs" wrap="wrap">
-                  <Text size="sm" c="dimmed">
-                    {formatDate(snapshot.at, locale)}
-                  </Text>
-                  <Badge color="teal" variant="light">
-                    {t({ en: 'Internalized', zh: '已掌握' })} {snapshot.internalized}
-                    {delta(snapshot.internalized, previous?.internalized)}
-                  </Badge>
-                  <Badge color="yellow" variant="light">
-                    {t({ en: 'Unclear', zh: '待巩固' })} {snapshot.fuzzy}
-                    {delta(snapshot.fuzzy, previous?.fuzzy)}
-                  </Badge>
-                  <Badge color="gray" variant="light">
-                    {t({ en: 'Not assessed', zh: '未评估' })} {snapshot.blank}
-                    {delta(snapshot.blank, previous?.blank)}
-                  </Badge>
-                  {snapshot.shakiest.length > 0 && (
-                    <Text size="xs" c="dimmed">
-                      {t({ en: 'Shakiest: ', zh: '最不稳固：' })}
-                      {snapshot.shakiest.join('、')}
-                    </Text>
-                  )}
-                </Group>
-              );
-            })}
-          </Stack>
-        )}
+        </div>
+        <Text size="xs" c="dimmed">
+          {t({
+            en: 'The tutor probes your understanding one question at a time and writes the outcome into your knowledge network.',
+            zh: '导师会逐题探查你的理解，并把结论写入知识网络。',
+          })}
+        </Text>
       </Stack>
     </Paper>
   );
 }
 
 /** Study plan derived from the knowledge network itself: the shakiest
- *  concepts first (fuzzy by ascending confidence, then unassessed),
+ *  concepts first (developing by ascending confidence, then unassessed),
  *  capped at five so the plan stays a today-list, not a syllabus. */
 function StudyPlan({
   items,
@@ -296,6 +236,7 @@ function StudyPlan({
   onPractice: (node: KnowledgeNode) => void;
 }) {
   const t = useLanguage();
+  const status = useStatusStrings();
   const plan = [
     ...items
       .filter((item) => item.status === 'fuzzy')
@@ -308,7 +249,7 @@ function StudyPlan({
   return (
     <Paper withBorder radius="md" p="md">
       <Stack gap="sm">
-        <Text fw={600}>{t({ en: 'Today\u2019s study plan', zh: '今日学习计划' })}</Text>
+        <Text fw={600}>{t({ en: 'Today’s study plan', zh: '今日学习计划' })}</Text>
         {plan.map((node, index) => (
           <Group
             key={`${node.sessionId}-${node.nodeIndex}`}
@@ -328,9 +269,9 @@ function StudyPlan({
                   {node.status === 'fuzzy'
                     ? t({
                         en: `Confidence ${node.confidenceScore}/5`,
-                        zh: `自评信心 ${node.confidenceScore}/5`,
+                        zh: `掌握程度 ${node.confidenceScore}/5`,
                       })
-                    : t({ en: 'Not assessed yet', zh: '尚未评估' })}
+                    : status.blank}
                   {node.sessionTitle ? (
                     <>
                       {' '}
@@ -357,14 +298,396 @@ function StudyPlan({
   );
 }
 
-function statusColor(status: string): string {
-  if (status === 'internalized') return 'teal';
-  if (status === 'fuzzy') return 'yellow';
-  return 'gray';
+/** Recall deck: flashcard self-test over the shaky end of the knowledge
+ *  network. Flipping reveals the working definition; grading writes the
+ *  confidence score back through the same node path the detail editor uses. */
+function RecallDeck({
+  items,
+  onGrade,
+}: {
+  items: KnowledgeNode[];
+  onGrade: (item: KnowledgeNode, confidenceScore: number) => void;
+}) {
+  const t = useLanguage();
+  /* Spaced repetition replaces the old random shuffle: the most overdue
+     concepts come first, never-reviewed ones are due immediately, and
+     recently solid recalls wait their turn. Mastered concepts stay in the
+     deck on purpose — spacing only works if they come back. */
+  const [deck] = useState<KnowledgeNode[]>(() =>
+    rankRecallItems(items.filter((item) => item.nodeName)).slice(0, 20),
+  );
+  const [index, setIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [done, setDone] = useState(0);
+  const current = deck[index];
+  if (!deck.length) return null;
+  const grade = (score: number) => {
+    if (!current) return;
+    onGrade(current, score);
+    setDone((value) => value + 1);
+    setFlipped(false);
+    setIndex((value) => value + 1);
+  };
+  return (
+    <Paper withBorder radius="md" p="md">
+      <Stack gap="sm">
+        <Group justify="space-between">
+          <Text fw={600}>{t({ en: 'Recall deck', zh: '回忆牌组' })}</Text>
+          <Text size="xs" c="dimmed">
+            {Math.min(index + 1, deck.length)}/{deck.length}
+          </Text>
+        </Group>
+        {current ? (
+          <>
+            <Paper
+              withBorder
+              radius="md"
+              p="lg"
+              onClick={() => setFlipped(true)}
+              role="button"
+              tabIndex={0}
+              aria-label={t({ en: 'Reveal answer', zh: '显示答案' })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setFlipped(true);
+                }
+              }}
+              style={{ cursor: flipped ? 'default' : 'pointer', textAlign: 'center' }}
+            >
+              <Stack gap="xs" align="center">
+                <Text size="lg" fw={600}>
+                  <RichText inline text={current.nodeName ?? ''} />
+                </Text>
+                {flipped ? (
+                  <>
+                    <Text component="div" size="sm">
+                      {current.definition ? (
+                        <RichText text={current.definition} />
+                      ) : (
+                        t({ en: 'No working definition saved yet.', zh: '尚无保存的定义。' })
+                      )}
+                    </Text>
+                    {current.lastEvidence && (
+                      <Text component="div" size="xs" c="dimmed">
+                        <RichText text={current.lastEvidence} />
+                      </Text>
+                    )}
+                  </>
+                ) : (
+                  <Text size="xs" c="dimmed">
+                    {t({
+                      en: 'Tap to reveal, then grade yourself honestly.',
+                      zh: '点开看答案，然后诚实评分。',
+                    })}
+                  </Text>
+                )}
+              </Stack>
+            </Paper>
+            <Group grow>
+              <Button variant="light" color="red" disabled={!flipped} onClick={() => grade(1)}>
+                {t({ en: 'Again', zh: '不会' })}
+              </Button>
+              <Button variant="light" color="yellow" disabled={!flipped} onClick={() => grade(3)}>
+                {t({ en: 'Hard', zh: '勉强' })}
+              </Button>
+              <Button variant="light" color="teal" disabled={!flipped} onClick={() => grade(5)}>
+                {t({ en: 'Got it', zh: '掌握' })}
+              </Button>
+            </Group>
+          </>
+        ) : (
+          <Text size="sm" c="dimmed">
+            {t({
+              en: `Deck complete — ${done} card${done === 1 ? '' : 's'} graded.`,
+              zh: `牌组完成 — 已评分 ${done} 张。`,
+            })}
+          </Text>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/** Automatic progress journal: writes one snapshot per day when the status
+ *  counts move, rendered inside a collapsed disclosure so the journal stays
+ *  available without competing with the actionable modules. */
+function SnapshotJournal({
+  userId,
+  summary,
+  items,
+}: {
+  userId: string;
+  summary: KnowledgeList['summary'];
+  items: KnowledgeNode[];
+}) {
+  const t = useLanguage();
+  const status = useStatusStrings();
+  const locale = t({ en: 'en', zh: 'zh' });
+  const [open, setOpen] = useState(false);
+  const [snapshots, setSnapshots] = useState<KnowledgeSnapshot[]>(() => readSnapshots(userId));
+
+  useEffect(() => {
+    if (!summary.total) return;
+    const current = readSnapshots(userId);
+    const latest = current[0];
+    const unchanged =
+      latest &&
+      latest.internalized === summary.internalized &&
+      latest.fuzzy === summary.fuzzy &&
+      latest.blank === summary.blank &&
+      latest.total === summary.total;
+    if (unchanged) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const shakiest = items
+      .filter((item) => item.status !== 'internalized')
+      .sort((a, b) => a.confidenceScore - b.confidenceScore)
+      .slice(0, 5)
+      .map((item) => item.nodeName)
+      .filter((name): name is string => Boolean(name))
+      .filter((name, index, names) => names.indexOf(name) === index);
+    const next: KnowledgeSnapshot = {
+      at: new Date().toISOString(),
+      internalized: summary.internalized,
+      fuzzy: summary.fuzzy,
+      blank: summary.blank,
+      total: summary.total,
+      shakiest,
+    };
+    const rest = latest && latest.at.slice(0, 10) === today ? current.slice(1) : current;
+    const updated = [next, ...rest].slice(0, 30);
+    writeSnapshots(userId, updated);
+    setSnapshots(updated);
+  }, [userId, summary.internalized, summary.fuzzy, summary.blank, summary.total, items]);
+
+  if (!snapshots.length) return null;
+  const delta = (current: number, previous: number | undefined) =>
+    previous == null ? '' : ` (${current >= previous ? '+' : ''}${current - previous})`;
+  return (
+    <div>
+      <button
+        type="button"
+        className={styles.disclosureSummary}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ChevronDownIcon size={16} />
+        {t({ en: 'Progress journal', zh: '进步记录' })}
+        <Text component="span" size="xs" c="dimmed">
+          {t({
+            en: `${snapshots.length} snapshots on this device`,
+            zh: `本设备已记录 ${snapshots.length} 份`,
+          })}
+        </Text>
+      </button>
+      {open && (
+        <Stack gap={4} pt="xs">
+          {snapshots.slice(0, 5).map((snapshot, index) => {
+            const previous = snapshots[index + 1];
+            return (
+              <Group key={snapshot.at} gap="xs" wrap="wrap">
+                <Text size="sm" c="dimmed">
+                  {formatDate(snapshot.at, locale)}
+                </Text>
+                <Badge color="teal" variant="light">
+                  {status.internalized} {snapshot.internalized}
+                  {delta(snapshot.internalized, previous?.internalized)}
+                </Badge>
+                <Badge color="yellow" variant="light">
+                  {status.fuzzy} {snapshot.fuzzy}
+                  {delta(snapshot.fuzzy, previous?.fuzzy)}
+                </Badge>
+                <Badge color="gray" variant="light">
+                  {status.blank} {snapshot.blank}
+                  {delta(snapshot.blank, previous?.blank)}
+                </Badge>
+                {snapshot.shakiest.length > 0 && (
+                  <Text size="xs" c="dimmed">
+                    {t({ en: 'Shakiest: ', zh: '最不稳固：' })}
+                    {snapshot.shakiest.join('、')}
+                  </Text>
+                )}
+              </Group>
+            );
+          })}
+        </Stack>
+      )}
+    </div>
+  );
+}
+
+/** Instant-apply confidence editor: five native radio dots. Pressing the
+ *  current step clears back to 0 (the shared `nextConfidence` contract);
+ *  every change saves immediately, so there is no stale dirty state. */
+function ConfidenceRating({
+  name,
+  value,
+  saving,
+  onSave,
+}: {
+  name: string;
+  value: number;
+  saving: boolean;
+  onSave: (confidenceScore: number) => void;
+}) {
+  const t = useLanguage();
+  return (
+    <Group gap="xs" align="center" wrap="nowrap">
+      <div
+        className={styles.rating}
+        data-saving={saving || undefined}
+        role="radiogroup"
+        aria-label={t({ en: 'Confidence (0–5)', zh: '掌握程度（0–5）' })}
+      >
+        {[1, 2, 3, 4, 5].map((step) => (
+          <label key={step} className={styles.ratingDot} data-filled={step <= value || undefined}>
+            <input
+              type="radio"
+              name={name}
+              checked={value === step}
+              aria-label={t({ en: `Set confidence to ${step} of 5`, zh: `掌握程度设为 ${step}/5` })}
+              onChange={() => onSave(step)}
+              onClick={() => {
+                if (value === step) onSave(nextConfidence(value, step));
+              }}
+            />
+          </label>
+        ))}
+      </div>
+      <Text size="xs" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {value}/5
+      </Text>
+    </Group>
+  );
+}
+
+function KnowledgeCard({
+  item,
+  saving,
+  onSave,
+}: {
+  item: KnowledgeNode;
+  saving: boolean;
+  onSave: (confidenceScore: number, userNote: string) => void;
+}) {
+  const t = useLanguage();
+  const status = useStatusStrings();
+  const [note, setNote] = useState(item.userNote ?? '');
+  const [editorOpen, setEditorOpen] = useState(false);
+  useEffect(() => {
+    setNote(item.userNote ?? '');
+  }, [item.userNote]);
+  const noteDirty = note !== (item.userNote ?? '');
+  const showEditor = editorOpen || Boolean(item.userNote) || noteDirty;
+  const statusText =
+    item.status === 'internalized'
+      ? status.internalized
+      : item.status === 'fuzzy'
+        ? status.fuzzy
+        : status.blank;
+  return (
+    <Paper className={directory.row}>
+      <Stack gap="sm">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
+          <Stack gap={4} style={{ minWidth: 0, flex: '1 1 16rem' }}>
+            <Title order={3} size="md">
+              {item.nodeName ? (
+                <RichText inline text={item.nodeName} />
+              ) : (
+                t({ en: 'Untitled topic', zh: '未命名知识点' })
+              )}
+            </Title>
+            <Group gap="xs">
+              <Badge color={statusColor(item.status)} variant="light">
+                {statusText}
+              </Badge>
+              <Text size="xs" c="dimmed">
+                {t({
+                  en: `${item.verifiedCount} demonstrations · ${item.questions} observations`,
+                  zh: `独立展示 ${item.verifiedCount} 次 · 观察 ${item.questions} 次`,
+                })}
+              </Text>
+              {item.sessionId && (
+                <Button
+                  component={Link}
+                  to={`/chat/${encodeURIComponent(item.sessionId)}`}
+                  variant="subtle"
+                  size="compact-xs"
+                  px={0}
+                >
+                  {item.sessionTitle ? (
+                    <RichText inline text={item.sessionTitle} />
+                  ) : (
+                    t({ en: 'Open conversation', zh: '打开对话' })
+                  )}
+                </Button>
+              )}
+            </Group>
+          </Stack>
+          <ConfidenceRating
+            name={`confidence-${item.sessionId}-${item.nodeIndex}`}
+            value={item.confidenceScore}
+            saving={saving}
+            onSave={(confidenceScore) => onSave(confidenceScore, note)}
+          />
+        </Group>
+        {(item.definition || item.systemNote) && (
+          <Text component="div" size="sm" c="dimmed">
+            <RichText text={item.definition || item.systemNote || ''} />
+          </Text>
+        )}
+        {item.lastEvidence && (
+          <Text component="div" size="xs" c="dimmed">
+            <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong>{' '}
+            <RichText inline text={item.lastEvidence} />
+          </Text>
+        )}
+        {showEditor ? (
+          <Stack gap="xs">
+            <Textarea
+              label={t({ en: 'Your note', zh: '个人笔记' })}
+              placeholder={t({
+                en: 'Add a note about this topic',
+                zh: '记录这个知识点的理解或疑问',
+              })}
+              maxLength={20000}
+              autosize
+              minRows={1}
+              maxRows={4}
+              value={note}
+              onChange={(event) => setNote(event.currentTarget.value)}
+            />
+            {noteDirty && (
+              <Group justify="flex-end">
+                <Button
+                  size="compact-sm"
+                  loading={saving}
+                  onClick={() => onSave(item.confidenceScore, note)}
+                >
+                  {t({ en: 'Save note', zh: '保存笔记' })}
+                </Button>
+              </Group>
+            )}
+          </Stack>
+        ) : (
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            px={0}
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => setEditorOpen(true)}
+          >
+            {t({ en: 'Add a note', zh: '添加笔记' })}
+          </Button>
+        )}
+      </Stack>
+    </Paper>
+  );
 }
 
 export default function LearningPage() {
   const t = useLanguage();
+  const status = useStatusStrings();
   const { section } = useParams<{ section?: string }>();
   const navigate = useNavigate();
   const [explanation, setExplanation] = useState<KnowledgeGraphNode | null>(null);
@@ -397,6 +720,12 @@ export default function LearningPage() {
   const [selectedMistakeIds, setSelectedMistakeIds] = useState<string[]>([]);
   const [revealedAnswerIds, setRevealedAnswerIds] = useState<string[]>([]);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<KnowledgeStatus[]>([
+    'internalized',
+    'fuzzy',
+    'blank',
+  ]);
   const activeSection: Section = section === 'knowledge' ? 'knowledge' : 'mistakes';
 
   useEffect(() => {
@@ -459,10 +788,14 @@ export default function LearningPage() {
       item,
       confidenceScore,
       userNote,
+      recordReview,
     }: {
       item: KnowledgeNode;
       confidenceScore: number;
-      userNote?: string;
+      userNote: string;
+      /* Deck grades are genuine recall events and reschedule the concept;
+         manual rating edits are not, so only the deck passes this. */
+      recordReview?: boolean;
     }) =>
       apiLegacy<KnowledgeNode>('/api/knowledge-boundary/node', {
         method: 'PATCH',
@@ -471,9 +804,40 @@ export default function LearningPage() {
           nodeIndex: item.nodeIndex,
           confidenceScore,
           userNote,
+          ...(recordReview ? { recordReview: true } : {}),
         }),
       }),
-    onSuccess: () => {
+    /* Confidence dots are instant-apply controls, so the edit paints before
+       the roundtrip: patch the cached node optimistically and roll back if
+       the write fails. */
+    onMutate: async ({ item, confidenceScore, userNote, recordReview }) => {
+      await queryClient.cancelQueries({ queryKey: knowledgeKey });
+      const previous = queryClient.getQueryData<KnowledgeList>(knowledgeKey);
+      queryClient.setQueryData<KnowledgeList>(knowledgeKey, (current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.map((entry) =>
+                entry.sessionId === item.sessionId && entry.nodeIndex === item.nodeIndex
+                  ? {
+                      ...entry,
+                      confidenceScore,
+                      userNote,
+                      ...(recordReview
+                        ? { lastReviewedAt: new Date().toISOString() }
+                        : {}),
+                    }
+                  : entry,
+              ),
+            }
+          : current,
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(knowledgeKey, context.previous);
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: knowledgeKey });
     },
   });
@@ -492,6 +856,13 @@ export default function LearningPage() {
       );
     });
   }, [mistakes.data?.items, query, scope]);
+  const mistakeGroups = useMemo(
+    () =>
+      groupMistakesByTopic(
+        visibleMistakes.map((item) => ({ ...item, topic: item.nodeName ?? '' })),
+      ),
+    [visibleMistakes],
+  );
   const selectedMistakes = visibleMistakes.filter((item) => selectedMistakeIds.includes(item.id));
   const allVisibleSelected =
     visibleMistakes.length > 0 && selectedMistakes.length === visibleMistakes.length;
@@ -501,12 +872,31 @@ export default function LearningPage() {
     const needle = query.trim().toLocaleLowerCase();
     return (knowledge.data?.items ?? []).filter(
       (item) =>
-        !needle ||
-        `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.definition ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
-          .toLocaleLowerCase()
-          .includes(needle),
+        statusFilter.includes(item.status as KnowledgeStatus) &&
+        (!needle ||
+          `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.definition ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
+            .toLocaleLowerCase()
+            .includes(needle)),
     );
-  }, [knowledge.data?.items, query]);
+  }, [knowledge.data?.items, query, statusFilter]);
+  /* Attention-first banding: developing concepts, then unassessed, then
+     mastered. Within a band the server order is kept — crucially the order
+     never depends on the confidence score, so editing a card's rating can
+     not pull it out from under the user's pointer. */
+  const sortedKnowledge = useMemo(() => {
+    const band = (item: KnowledgeNode) =>
+      item.status === 'fuzzy' ? 0 : item.status === 'blank' ? 1 : 2;
+    /* One row per topic, matching the plan and the concept map: duplicates
+       tracked in separate sessions merge into their latest assessment. */
+    return mergeGraphTopics(visibleKnowledge).sort((a, b) => band(a) - band(b));
+  }, [visibleKnowledge]);
+
+  /* Plan and deck work on merged topics: one row per concept even when
+     the tutor tracked it in several sessions. */
+  const studyTopics = useMemo(
+    () => mergeGraphTopics(knowledge.data?.items ?? []),
+    [knowledge.data?.items],
+  );
 
   useEffect(() => {
     setSelectedMistakeIds([]);
@@ -551,7 +941,12 @@ export default function LearningPage() {
               context: item.sessionTitle || t({ en: 'Knowledge', zh: '知识点' }),
               graded: true,
               save: (confidenceScore: number) =>
-                updateKnowledge.mutateAsync({ item, confidenceScore }),
+                updateKnowledge.mutateAsync({
+                  item,
+                  confidenceScore,
+                  userNote: item.userNote ?? '',
+                  recordReview: true,
+                }),
             },
       ),
     );
@@ -563,12 +958,12 @@ export default function LearningPage() {
 
   const practiceKnowledgeNode = (node: KnowledgeGraphNode) => {
     const concept = node.nodeName || t({ en: 'this concept', zh: '这个知识点' });
-    const status =
+    const nodeStatus =
       node.status === 'internalized'
-        ? t({ en: 'Able to explain or apply', zh: '已能解释或应用' })
+        ? status.internalized
         : node.status === 'fuzzy'
-          ? t({ en: 'Still developing', zh: '正在建立' })
-          : t({ en: 'Not yet familiar', zh: '尚不熟悉' });
+          ? status.fuzzy
+          : status.blank;
     const relations = node.links.map(
       (link) => `${concept} — ${link.relation} — ${link.target}${link.why ? `: ${link.why}` : ''}`,
     );
@@ -578,7 +973,7 @@ export default function LearningPage() {
         zh: '请围绕下面的知识点带我进行一轮针对性练习。根据我目前的掌握情况选择难度，每次只问一个问题并等待我作答，不要在我尝试前透露答案或完整解法。收到回答后判断掌握情况，必要时给提示或讲解，并把新证据补充到知识网络。',
       }),
       `${t({ en: 'Concept', zh: '知识点' })}: ${concept}`,
-      `${t({ en: 'Current mastery', zh: '当前掌握情况' })}: ${status} (${node.confidenceScore}/5)`,
+      `${t({ en: 'Current mastery', zh: '当前掌握情况' })}: ${nodeStatus} (${node.confidenceScore}/5)`,
       node.definition
         ? `${t({ en: 'Working definition', zh: '当前定义' })}: ${node.definition}`
         : '',
@@ -625,7 +1020,13 @@ export default function LearningPage() {
       .filter(Boolean)
       .join('\n\n');
     setMode('tutor');
-    void navigate('/', { state: { composePrompt: prompt } });
+    void navigate('/', { state: { composePrompt: prompt, redoMistakeId: item.id } });
+  };
+
+  const inspectKnowledgeTopic = (nodeName: string) => {
+    setQuery(nodeName);
+    setStatusFilter(['internalized', 'fuzzy', 'blank']);
+    void navigate('/learning/knowledge');
   };
 
   const toggleSelectedMistake = (id: string) => {
@@ -640,6 +1041,18 @@ export default function LearningPage() {
       allVisibleSelected
         ? current.filter((id) => !visibleIds.has(id))
         : [...new Set([...current, ...visibleIds])],
+    );
+  };
+
+  const toggleGroup = (topic: string) => {
+    setCollapsedGroups((current) =>
+      current.includes(topic) ? current.filter((entry) => entry !== topic) : [...current, topic],
+    );
+  };
+
+  const toggleStatusFilter = (value: KnowledgeStatus) => {
+    setStatusFilter((current) =>
+      current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value],
     );
   };
 
@@ -673,6 +1086,9 @@ export default function LearningPage() {
   const loading = activeSection === 'mistakes' ? mistakes.isPending : knowledge.isPending;
   const actionError = markMistake.error || setMistakesFavorite.error || deleteMistakes.error;
 
+  const mistakeCount = mistakes.data?.total ?? 0;
+  const knowledgeTotal = knowledge.data?.summary.total ?? 0;
+
   return (
     <div className={directory.page} data-phone-directory>
       <Modal
@@ -684,8 +1100,8 @@ export default function LearningPage() {
         <Stack gap="md">
           <Text size="sm" c="dimmed">
             {t({
-              en: `${selectedMistakes.length} exercises will be permanently removed from your practice library.`,
-              zh: `将从习题中心永久删除 ${selectedMistakes.length} 道习题。`,
+              en: `${selectedMistakes.length} exercises will be permanently removed from your mistake book.`,
+              zh: `将从错题本永久删除 ${selectedMistakes.length} 道习题。`,
             })}
           </Text>
           <Group justify="flex-end">
@@ -729,6 +1145,17 @@ export default function LearningPage() {
               }}
             />
           )}
+          <Text c="dimmed" size="sm">
+            {activeSection === 'mistakes'
+              ? t({
+                  en: 'Incorrect quiz answers collect here. Retry them, star frequent ones, and clear what you no longer need.',
+                  zh: '测验中答错的题会自动收录在这里。重新练习、收藏或清理不再需要的内容。',
+                })
+              : t({
+                  en: 'Your knowledge network across tutor sessions — what is solid, what is developing, and the evidence behind it.',
+                  zh: '跨导师对话累积的知识网络：哪些已掌握、哪些待巩固，以及背后的依据。',
+                })}
+          </Text>
           {newLearner && <DiagnoseStarter onStart={startDiagnosis} />}
           {!loading && !loadError && batch.length > 0 && (
             <div className={styles.focus}>
@@ -795,70 +1222,50 @@ export default function LearningPage() {
               aria-label={t({ en: 'Learning section', zh: '学习分区' })}
             >
               <DirectorySegments.Option value="mistakes">
-                {t({
-                  en: `Exercises (${mistakes.data?.total ?? 0})`,
-                  zh: `习题中心（${mistakes.data?.total ?? 0}）`,
-                })}
+                {mistakeCount > 0
+                  ? t({ en: `Mistakes (${mistakeCount})`, zh: `错题本（${mistakeCount}）` })
+                  : t({ en: 'Mistakes', zh: '错题本' })}
               </DirectorySegments.Option>
               <DirectorySegments.Option value="knowledge">
-                {t({
-                  en: `Knowledge (${knowledge.data?.summary.total ?? 0})`,
-                  zh: `知识边界（${knowledge.data?.summary.total ?? 0}）`,
-                })}
+                {knowledgeTotal > 0
+                  ? t({ en: `Knowledge (${knowledgeTotal})`, zh: `知识网络（${knowledgeTotal}）` })
+                  : t({ en: 'Knowledge', zh: '知识网络' })}
               </DirectorySegments.Option>
             </DirectorySegments>
-            {activeSection === 'knowledge' &&
-              knowledge.data &&
-              knowledge.data.summary.total > 0 && (
-                <Text size="sm" c="dimmed">
-                  {t({
-                    en: `${knowledge.data.summary.internalized} mastered · ${knowledge.data.summary.fuzzy} developing · ${knowledge.data.summary.blank} unassessed`,
-                    zh: `已掌握 ${knowledge.data.summary.internalized} · 待巩固 ${knowledge.data.summary.fuzzy} · 未评估 ${knowledge.data.summary.blank}`,
-                  })}
-                </Text>
-              )}
+            {activeSection === 'knowledge' && knowledge.data && knowledgeTotal > 0 && (
+              <Group gap="xs">
+                <Badge color="teal" variant="light">
+                  {status.internalized} {knowledge.data.summary.internalized}
+                </Badge>
+                <Badge color="yellow" variant="light">
+                  {status.fuzzy} {knowledge.data.summary.fuzzy}
+                </Badge>
+                <Badge color="gray" variant="light">
+                  {status.blank} {knowledge.data.summary.blank}
+                </Badge>
+              </Group>
+            )}
           </Group>
-          {activeSection === 'knowledge' &&
-            account.data &&
-            knowledge.data &&
-            (knowledge.data.summary.total === 0 ? (
-              <DiagnoseStarter onStart={startDiagnosis} />
-            ) : (
-              <Accordion className={styles.tools}>
-                <Accordion.Item value="diagnosis">
-                  <Accordion.Control icon={<HelpIcon size={18} />}>
-                    {t({ en: 'Diagnose a new topic', zh: '诊断新主题' })}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <DiagnoseStarter onStart={startDiagnosis} />
-                  </Accordion.Panel>
-                </Accordion.Item>
-                {knowledge.data.items.some(
-                  (item) => item.nodeName && ['fuzzy', 'blank'].includes(item.status),
-                ) && (
-                  <Accordion.Item value="plan">
-                    <Accordion.Control icon={<CalendarIcon size={18} />}>
-                      {t({ en: 'Today’s practice plan', zh: '今日练习计划' })}
-                    </Accordion.Control>
-                    <Accordion.Panel>
-                      <StudyPlan items={knowledge.data.items} onPractice={practiceKnowledgeNode} />
-                    </Accordion.Panel>
-                  </Accordion.Item>
-                )}
-                <Accordion.Item value="journal">
-                  <Accordion.Control icon={<ScheduledIcon size={18} />}>
-                    {t({ en: 'Progress snapshots', zh: '进步快照' })}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <SnapshotJournal
-                      userId={account.data.id}
-                      summary={knowledge.data.summary}
-                      items={knowledge.data.items}
-                    />
-                  </Accordion.Panel>
-                </Accordion.Item>
-              </Accordion>
-            ))}
+
+          {activeSection === 'knowledge' && knowledge.data && (
+            <StudyPlan items={studyTopics} onPractice={practiceKnowledgeNode} />
+          )}
+          {activeSection === 'knowledge' && knowledge.data && (
+            <RecallDeck
+              items={studyTopics}
+              onGrade={(item, confidenceScore) =>
+                updateKnowledge.mutate({
+                  item,
+                  confidenceScore,
+                  userNote: item.userNote ?? '',
+                  recordReview: true,
+                })
+              }
+            />
+          )}
+          {activeSection === 'knowledge' && account.data && (
+            <DiagnoseStarter onStart={startDiagnosis} />
+          )}
           <StudyTools
             key={account.data?.id}
             nodes={knowledge.data?.items ?? []}
@@ -885,6 +1292,7 @@ export default function LearningPage() {
               })}
             </Alert>
           )}
+
           {loadError && (
             <Alert color="red" variant="light" icon={<AlertIcon size={18} />}>
               <Stack gap="xs" align="flex-start">
@@ -921,7 +1329,7 @@ export default function LearningPage() {
 
           {!loading && !loadError && activeSection === 'mistakes' && (
             <>
-              {(mistakes.data?.total ?? 0) > 0 && (
+              {mistakeCount > 0 && (
                 <Group className={directory.toolbar}>
                   <DirectorySearch
                     label={t({ en: 'Search exercises', zh: '搜索习题' })}
@@ -950,219 +1358,281 @@ export default function LearningPage() {
               )}
               {visibleMistakes.length > 0 && (
                 <Stack gap="sm">
-                  <Checkbox
-                    checked={allVisibleSelected}
-                    indeterminate={selectedMistakes.length > 0 && !allVisibleSelected}
-                    onChange={toggleVisibleMistakes}
-                    label={t({
-                      en: `Select visible (${visibleMistakes.length})`,
-                      zh: `选择当前列表（${visibleMistakes.length}）`,
-                    })}
-                  />
-                  {selectedMistakes.length > 0 && (
-                    <Paper withBorder radius="md" p="sm" bg="var(--sc-soft)">
-                      <Group justify="space-between" align="center" wrap="wrap">
-                        <Text size="sm" fw={500}>
+                  <Group justify="space-between" align="center" wrap="wrap">
+                    <Checkbox
+                      checked={allVisibleSelected}
+                      indeterminate={selectedMistakes.length > 0 && !allVisibleSelected}
+                      onChange={toggleVisibleMistakes}
+                      label={t({ en: 'Select all', zh: '全选' })}
+                    />
+                    {selectedMistakes.length > 0 && (
+                      <Group gap="xs">
+                        <Text size="sm" c="dimmed">
                           {t({
                             en: `${selectedMistakes.length} selected`,
                             zh: `已选择 ${selectedMistakes.length} 道`,
                           })}
                         </Text>
-                        <Group gap="xs">
-                          <Button
-                            size="compact-sm"
-                            variant="subtle"
-                            color="gray"
-                            leftSection={
-                              allSelectedFavorite ? (
-                                <StarFilledIcon size={16} />
-                              ) : (
-                                <StarIcon size={16} />
-                              )
-                            }
-                            loading={setMistakesFavorite.isPending}
-                            onClick={() =>
-                              setMistakesFavorite.mutate({
-                                ids: selectedMistakes.map((item) => item.id),
-                                isFavorite: !allSelectedFavorite,
-                              })
-                            }
-                          >
-                            {allSelectedFavorite
-                              ? t({ en: 'Remove from favorites', zh: '取消收藏' })
-                              : t({ en: 'Add to favorites', zh: '收藏所选' })}
-                          </Button>
-                          <Button
-                            size="compact-sm"
-                            variant="light"
-                            color="red"
-                            leftSection={<TrashIcon size={16} />}
-                            onClick={() => setDeleteDialogOpen(true)}
-                          >
-                            {t({ en: 'Delete selected', zh: '删除所选' })}
-                          </Button>
-                        </Group>
+                        <Button
+                          size="compact-sm"
+                          variant="subtle"
+                          color="gray"
+                          leftSection={
+                            allSelectedFavorite ? (
+                              <StarFilledIcon size={16} />
+                            ) : (
+                              <StarIcon size={16} />
+                            )
+                          }
+                          loading={setMistakesFavorite.isPending}
+                          onClick={() =>
+                            setMistakesFavorite.mutate({
+                              ids: selectedMistakes.map((item) => item.id),
+                              isFavorite: !allSelectedFavorite,
+                            })
+                          }
+                        >
+                          {allSelectedFavorite
+                            ? t({ en: 'Unstar', zh: '取消收藏' })
+                            : t({ en: 'Star', zh: '收藏' })}
+                        </Button>
+                        <Button
+                          size="compact-sm"
+                          variant="subtle"
+                          color="red"
+                          leftSection={<TrashIcon size={16} />}
+                          onClick={() => setDeleteDialogOpen(true)}
+                        >
+                          {t({ en: 'Delete', zh: '删除' })}
+                        </Button>
                       </Group>
-                    </Paper>
-                  )}
+                    )}
+                  </Group>
                 </Stack>
               )}
               {visibleMistakes.length ? (
-                <Stack gap={0}>
-                  {visibleMistakes.map((item) => (
-                    <Paper key={item.id} className={directory.row}>
-                      <Stack gap="xs">
-                        <Group gap="xs" wrap="wrap" align="center">
-                          <Checkbox
-                            checked={selectedMistakeIds.includes(item.id)}
-                            aria-label={t({
-                              en: `Select exercise: ${item.questionContent.slice(0, 80)}`,
-                              zh: `选择习题：${item.questionContent.slice(0, 40)}`,
-                            })}
-                            onChange={() => toggleSelectedMistake(item.id)}
-                          />
-                          <Badge color={item.isResolved ? 'teal' : 'orange'} variant="light">
-                            {item.isResolved
-                              ? t({ en: 'Reviewed', zh: '已复习' })
-                              : t({ en: 'To practice', zh: '待练习' })}
-                          </Badge>
-                          {item.isFavorite && (
-                            <Badge
-                              color="yellow"
-                              variant="light"
-                              leftSection={<StarFilledIcon size={12} />}
-                            >
-                              {t({ en: 'Favorite', zh: '已收藏' })}
-                            </Badge>
-                          )}
-                          {item.nodeName && (
-                            <Text size="sm" fw={600}>
-                              <RichText inline text={item.nodeName} />
-                            </Text>
-                          )}
-                          <Text size="xs" c="dimmed" style={{ marginInlineStart: 'auto' }}>
-                            {formatDate(item.collectedAt, t({ en: 'en-US', zh: 'zh-CN' }))}
-                          </Text>
-                        </Group>
-                        <Text component="div" fw={500}>
-                          <RichText text={item.questionContent} />
-                        </Text>
-                        {item.userAnswer && (
-                          <Text component="div" size="sm" c="dimmed">
-                            <strong>{t({ en: 'Your answer', zh: '你的答案' })}:</strong>{' '}
-                            <RichText inline text={item.userAnswer} />
-                          </Text>
-                        )}
-                        {item.correctAnswer && (
-                          <Stack gap={4} align="flex-start">
+                <Stack gap="md">
+                  {mistakeGroups.map((group) => {
+                    const collapsed = collapsedGroups.includes(group.topic);
+                    const groupKey = group.topic || '∅';
+                    return (
+                      <div key={groupKey}>
+                        <Group gap="xs" wrap="nowrap">
+                          <button
+                            type="button"
+                            className={styles.groupHeader}
+                            aria-expanded={!collapsed}
+                            onClick={() => toggleGroup(group.topic)}
+                          >
+                            <ChevronDownIcon size={16} />
+                            <span className={styles.groupTitle}>
+                              {group.topic ? (
+                                <RichText inline text={group.topic} />
+                              ) : (
+                                t({ en: 'Other exercises', zh: '其他习题' })
+                              )}
+                            </span>
+                            <span className={styles.groupCount}>
+                              {t({
+                                en: `${group.items.length}`,
+                                zh: `${group.items.length} 道`,
+                              })}
+                            </span>
+                          </button>
+                          {group.topic && (
                             <Button
                               variant="subtle"
                               size="compact-xs"
-                              px={0}
-                              onClick={() =>
-                                setRevealedAnswerIds((current) =>
-                                  current.includes(item.id)
-                                    ? current.filter((id) => id !== item.id)
-                                    : [...current, item.id],
-                                )
-                              }
+                              px={4}
+                              style={{ flex: 'none' }}
+                              onClick={() => inspectKnowledgeTopic(group.topic)}
                             >
-                              {revealedAnswerIds.includes(item.id)
-                                ? t({ en: 'Hide answer', zh: '隐藏答案' })
-                                : t({ en: 'Show answer', zh: '查看答案' })}
+                              {t({ en: 'View in network', zh: '查看知识点' })}
                             </Button>
-                            {revealedAnswerIds.includes(item.id) && (
-                              <Text component="div" size="sm">
-                                <strong>{t({ en: 'Correct answer', zh: '正确答案' })}:</strong>{' '}
-                                <RichText inline text={item.correctAnswer} />
-                              </Text>
-                            )}
+                          )}
+                        </Group>
+                        {!collapsed && (
+                          <Stack gap={0}>
+                            {group.items.map((item) => (
+                              <Paper key={item.id} className={directory.row}>
+                                <Stack gap="xs">
+                                  <Group gap="xs" wrap="wrap" align="center">
+                                    <Checkbox
+                                      checked={selectedMistakeIds.includes(item.id)}
+                                      aria-label={t({
+                                        en: `Select exercise: ${item.questionContent.slice(0, 80)}`,
+                                        zh: `选择习题：${item.questionContent.slice(0, 40)}`,
+                                      })}
+                                      onChange={() => toggleSelectedMistake(item.id)}
+                                    />
+                                    <Badge
+                                      color={item.isResolved ? 'teal' : 'orange'}
+                                      variant="light"
+                                    >
+                                      {item.isResolved
+                                        ? t({ en: 'Reviewed', zh: '已复习' })
+                                        : t({ en: 'To practice', zh: '待练习' })}
+                                    </Badge>
+                                    {item.isFavorite && (
+                                      <Badge
+                                        color="yellow"
+                                        variant="light"
+                                        leftSection={<StarFilledIcon size={12} />}
+                                      >
+                                        {t({ en: 'Starred', zh: '已收藏' })}
+                                      </Badge>
+                                    )}
+                                    <Text
+                                      size="xs"
+                                      c="dimmed"
+                                      style={{ marginInlineStart: 'auto' }}
+                                    >
+                                      {formatDate(
+                                        item.collectedAt,
+                                        t({ en: 'en-US', zh: 'zh-CN' }),
+                                      )}
+                                    </Text>
+                                  </Group>
+                                  <Text component="div" fw={500}>
+                                    <RichText text={item.questionContent} />
+                                  </Text>
+                                  {revealedAnswerIds.includes(item.id) ? (
+                                    <Stack gap={4}>
+                                      {item.userAnswer && (
+                                        <Text component="div" size="sm" c="dimmed">
+                                          <strong>
+                                            {t({ en: 'Your answer', zh: '你的作答' })}:
+                                          </strong>{' '}
+                                          <RichText inline text={item.userAnswer} />
+                                        </Text>
+                                      )}
+                                      {item.correctAnswer && (
+                                        <Text component="div" size="sm">
+                                          <strong>
+                                            {t({ en: 'Correct answer', zh: '正确答案' })}:
+                                          </strong>{' '}
+                                          <RichText inline text={item.correctAnswer} />
+                                        </Text>
+                                      )}
+                                      <Button
+                                        variant="subtle"
+                                        size="compact-xs"
+                                        px={0}
+                                        style={{ alignSelf: 'flex-start' }}
+                                        onClick={() =>
+                                          setRevealedAnswerIds((current) =>
+                                            current.filter((entry) => entry !== item.id),
+                                          )
+                                        }
+                                      >
+                                        {t({ en: 'Hide answer', zh: '隐藏答案' })}
+                                      </Button>
+                                    </Stack>
+                                  ) : (
+                                    <Button
+                                      variant="subtle"
+                                      size="compact-xs"
+                                      px={0}
+                                      style={{ alignSelf: 'flex-start' }}
+                                      onClick={() =>
+                                        setRevealedAnswerIds((current) => [...current, item.id])
+                                      }
+                                    >
+                                      {t({ en: 'Show answer', zh: '查看答案' })}
+                                    </Button>
+                                  )}
+                                  <Group justify="space-between" wrap="wrap" gap="xs">
+                                    <Group gap="xs" align="center">
+                                      {item.sessionId && (
+                                        <Button
+                                          component={Link}
+                                          to={`/chat/${encodeURIComponent(item.sessionId)}`}
+                                          variant="subtle"
+                                          size="compact-xs"
+                                          px={0}
+                                        >
+                                          {t({ en: 'Open conversation', zh: '打开对话' })}
+                                        </Button>
+                                      )}
+                                      {item.source && (
+                                        <Text size="xs" c="dimmed">
+                                          {t({ en: 'Source', zh: '来源' })}:{' '}
+                                          {item.source === 'quiz'
+                                            ? t({ en: 'Quiz', zh: '测验' })
+                                            : item.source}
+                                        </Text>
+                                      )}
+                                    </Group>
+                                    <Group gap="xs" align="center">
+                                      <IconButton
+                                        compact
+                                        color={item.isFavorite ? 'yellow' : undefined}
+                                        aria-label={
+                                          item.isFavorite
+                                            ? t({ en: 'Remove from favorites', zh: '取消收藏' })
+                                            : t({ en: 'Add to favorites', zh: '加入收藏' })
+                                        }
+                                        loading={
+                                          setMistakesFavorite.isPending &&
+                                          setMistakesFavorite.variables?.ids.includes(item.id)
+                                        }
+                                        onClick={() =>
+                                          setMistakesFavorite.mutate({
+                                            ids: [item.id],
+                                            isFavorite: !item.isFavorite,
+                                          })
+                                        }
+                                      >
+                                        {item.isFavorite ? (
+                                          <StarFilledIcon size={18} />
+                                        ) : (
+                                          <StarIcon size={18} />
+                                        )}
+                                      </IconButton>
+                                      <Button
+                                        variant="light"
+                                        size="compact-sm"
+                                        leftSection={<UndoIcon size={16} />}
+                                        onClick={() => redoExercise(item)}
+                                      >
+                                        {t({ en: 'Redo', zh: '重做' })}
+                                      </Button>
+                                      <Button
+                                        variant="subtle"
+                                        color="gray"
+                                        size="compact-sm"
+                                        leftSection={
+                                          item.isResolved ? (
+                                            <UndoIcon size={16} />
+                                          ) : (
+                                            <CheckCircleIcon size={16} />
+                                          )
+                                        }
+                                        loading={
+                                          markMistake.isPending &&
+                                          markMistake.variables?.id === item.id
+                                        }
+                                        onClick={() =>
+                                          markMistake.mutate({
+                                            id: item.id,
+                                            isResolved: !item.isResolved,
+                                          })
+                                        }
+                                      >
+                                        {item.isResolved
+                                          ? t({ en: 'Reopen', zh: '重新练习' })
+                                          : t({ en: 'Mark reviewed', zh: '标记已复习' })}
+                                      </Button>
+                                    </Group>
+                                  </Group>
+                                </Stack>
+                              </Paper>
+                            ))}
                           </Stack>
                         )}
-                        <Group justify="space-between" align="center" wrap="wrap" gap="xs">
-                          <Group gap="sm" align="center">
-                            {item.sessionId && (
-                              <Button
-                                component={Link}
-                                to={`/chat/${encodeURIComponent(item.sessionId)}`}
-                                variant="subtle"
-                                size="compact-xs"
-                                px={0}
-                              >
-                                {t({ en: 'Open conversation', zh: '打开对话' })}
-                              </Button>
-                            )}
-                            {item.source && (
-                              <Text size="xs" c="dimmed">
-                                {t({ en: 'Source', zh: '来源' })}:{' '}
-                                {item.source === 'quiz'
-                                  ? t({ en: 'Quiz', zh: '测验' })
-                                  : item.source}
-                              </Text>
-                            )}
-                          </Group>
-                          <Group gap="xs" align="center">
-                            <IconButton
-                              compact
-                              color={item.isFavorite ? 'yellow' : undefined}
-                              aria-label={
-                                item.isFavorite
-                                  ? t({ en: 'Remove from favorites', zh: '取消收藏' })
-                                  : t({ en: 'Add to favorites', zh: '加入收藏' })
-                              }
-                              loading={
-                                setMistakesFavorite.isPending &&
-                                setMistakesFavorite.variables?.ids.includes(item.id)
-                              }
-                              onClick={() =>
-                                setMistakesFavorite.mutate({
-                                  ids: [item.id],
-                                  isFavorite: !item.isFavorite,
-                                })
-                              }
-                            >
-                              {item.isFavorite ? (
-                                <StarFilledIcon size={18} />
-                              ) : (
-                                <StarIcon size={18} />
-                              )}
-                            </IconButton>
-                            <Button
-                              variant="subtle"
-                              color="blue"
-                              size="compact-sm"
-                              leftSection={<UndoIcon size={16} />}
-                              onClick={() => redoExercise(item)}
-                            >
-                              {t({ en: 'Redo', zh: '重做' })}
-                            </Button>
-                            <Button
-                              variant="subtle"
-                              color={item.isResolved ? 'gray' : 'teal'}
-                              size="compact-sm"
-                              leftSection={
-                                item.isResolved ? (
-                                  <UndoIcon size={16} />
-                                ) : (
-                                  <CheckCircleIcon size={16} />
-                                )
-                              }
-                              loading={
-                                markMistake.isPending && markMistake.variables?.id === item.id
-                              }
-                              onClick={() =>
-                                markMistake.mutate({ id: item.id, isResolved: !item.isResolved })
-                              }
-                            >
-                              {item.isResolved
-                                ? t({ en: 'Reopen', zh: '重新练习' })
-                                : t({ en: 'Mark reviewed', zh: '标记已复习' })}
-                            </Button>
-                          </Group>
-                        </Group>
-                      </Stack>
-                    </Paper>
-                  ))}
+                      </div>
+                    );
+                  })}
                 </Stack>
               ) : newLearner || (today && batch.length > 0 && !visibleMistakes.length) ? null : (
                 <DirectoryEmpty
@@ -1183,7 +1653,7 @@ export default function LearningPage() {
                       : scope === 'resolved'
                         ? t({ en: 'No reviewed exercises yet', zh: '还没有已复习的习题' })
                         : scope === 'favorite'
-                          ? t({ en: 'No favorite exercises yet', zh: '还没有收藏的习题' })
+                          ? t({ en: 'No starred exercises yet', zh: '还没有收藏的习题' })
                           : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })
                   }
                   description={
@@ -1211,35 +1681,80 @@ export default function LearningPage() {
 
           {!loading && !loadError && activeSection === 'knowledge' && (
             <>
-              {(knowledge.data?.summary.total ?? 0) > 0 && (
-                <DirectorySearch
-                  label={t({ en: 'Search knowledge topics', zh: '搜索知识点' })}
-                  value={query}
-                  onChange={setQuery}
-                />
+              {knowledgeTotal > 0 && (
+                <Group className={directory.toolbar}>
+                  <DirectorySearch
+                    label={t({ en: 'Search topics', zh: '搜索知识点' })}
+                    value={query}
+                    onChange={setQuery}
+                  />
+                  <div
+                    className={styles.filters}
+                    role="group"
+                    aria-label={t({ en: 'Filter by status', zh: '按状态筛选' })}
+                  >
+                    {(['internalized', 'fuzzy', 'blank'] as const).map((value) => {
+                      const count =
+                        value === 'internalized'
+                          ? (knowledge.data?.summary.internalized ?? 0)
+                          : value === 'fuzzy'
+                            ? (knowledge.data?.summary.fuzzy ?? 0)
+                            : (knowledge.data?.summary.blank ?? 0);
+                      const active = statusFilter.includes(value);
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          className={styles.filterChip}
+                          aria-pressed={active}
+                          onClick={() => toggleStatusFilter(value)}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`${styles.swatch} ${
+                              value === 'internalized'
+                                ? styles.swatchInternalized
+                                : value === 'fuzzy'
+                                  ? styles.swatchFuzzy
+                                  : styles.swatchBlank
+                            }`}
+                          />
+                          {status[value]}
+                          <span className={styles.filterCount}>{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Group>
               )}
               {visibleKnowledge.length > 0 && (
-                <Accordion className={styles.tools}>
-                  <Accordion.Item value="graph">
-                    <Accordion.Control icon={<ShareNetworkIcon size={18} />}>
-                      {t({ en: 'Knowledge map', zh: '知识图谱' })}
-                    </Accordion.Control>
-                    <Accordion.Panel>
-                      <KnowledgeNetwork
-                        items={visibleKnowledge}
-                        onPractice={practiceKnowledgeNode}
-                        onEvidence={(node, button) => {
-                          explanationButton.current = button;
-                          setExplanation(node);
-                        }}
-                      />
-                    </Accordion.Panel>
-                  </Accordion.Item>
-                </Accordion>
+                <Paper withBorder radius="lg" p="md">
+                  <Stack gap="md">
+                    <div>
+                      <Title order={2} size="md">
+                        {t({ en: 'Concept map', zh: '概念图谱' })}
+                      </Title>
+                      <Text size="sm" c="dimmed">
+                        {t({
+                          en: 'One network across all tutor sessions, updated as your understanding develops.',
+                          zh: '跨所有导师对话的同一张网络，随理解进展逐步更新。',
+                        })}
+                      </Text>
+                    </div>
+                    <KnowledgeGraph
+                      nodes={visibleKnowledge}
+                      onPractice={practiceKnowledgeNode}
+                      onEvidence={(node, button) => {
+                        explanationButton.current = button;
+                        setExplanation(node);
+                      }}
+                    />
+                  </Stack>
+                </Paper>
               )}
-              {visibleKnowledge.length ? (
+              {sortedKnowledge.length ? (
                 <Stack gap={0}>
-                  {visibleKnowledge.map((item) => (
+                  {sortedKnowledge.map((item) => (
                     <KnowledgeCard
                       key={`${item.sessionId}:${item.nodeIndex}`}
                       item={item}
@@ -1254,13 +1769,34 @@ export default function LearningPage() {
                     />
                   ))}
                 </Stack>
-              ) : knowledge.data?.summary.total ? (
+              ) : (
                 <DirectoryEmpty
                   icon={<LearningIcon size={24} />}
-                  title={t({ en: 'No matching topics', zh: '没有匹配的知识点' })}
-                  description={t({ en: 'Try another search term.', zh: '试试其他搜索词。' })}
+                  title={
+                    query || statusFilter.length < 3
+                      ? t({ en: 'No matching topics', zh: '没有匹配的知识点' })
+                      : t({ en: 'No knowledge notes yet', zh: '暂无知识网络记录' })
+                  }
+                  description={
+                    query || statusFilter.length < 3
+                      ? t({
+                          en: 'Try another search term or status filter.',
+                          zh: '试试其他搜索词或状态筛选。',
+                        })
+                      : t({
+                          en: 'Knowledge notes appear as you study topics with the tutor.',
+                          zh: '开始与导师学习后，知识点记录会显示在这里。',
+                        })
+                  }
                 />
-              ) : null}
+              )}
+              {account.data && knowledge.data && knowledgeTotal > 0 && (
+                <SnapshotJournal
+                  userId={account.data.id}
+                  summary={knowledge.data.summary}
+                  items={knowledge.data.items}
+                />
+              )}
             </>
           )}
         </div>
@@ -1296,178 +1832,5 @@ export default function LearningPage() {
         </Modal>
       </Stack>
     </div>
-  );
-}
-
-function KnowledgeNetwork({
-  items,
-  onPractice,
-  onEvidence,
-}: {
-  items: KnowledgeNode[];
-  onPractice: (node: KnowledgeGraphNode) => void;
-  onEvidence: (node: KnowledgeGraphNode, button: HTMLButtonElement) => void;
-}) {
-  const t = useLanguage();
-  const groups = useMemo(() => {
-    const bySession = new Map<string, KnowledgeNode[]>();
-    for (const item of items) {
-      const group = bySession.get(item.sessionId) ?? [];
-      group.push(item);
-      bySession.set(item.sessionId, group);
-    }
-    return [...bySession].map(([sessionId, nodes]) => ({ sessionId, nodes }));
-  }, [items]);
-  return (
-    <Paper withBorder radius="lg" p="md">
-      <Stack gap="md">
-        <div>
-          <Title order={2} size="md">
-            {t({ en: 'Your evolving knowledge network', zh: '持续构建的知识网络' })}
-          </Title>
-          <Text size="sm" c="dimmed">
-            {t({
-              en: 'Concepts and relationships are updated from your tutor dialogue.',
-              zh: '概念与关系会根据导师对话逐步更新。',
-            })}
-          </Text>
-        </div>
-        {groups.map(({ sessionId, nodes }) => {
-          return (
-            <Stack key={sessionId} gap="sm">
-              <Text size="xs" c="dimmed" fw={600}>
-                {nodes[0]?.sessionTitle || t({ en: 'Tutor session', zh: '导师对话' })}
-              </Text>
-              <KnowledgeGraph nodes={nodes} onPractice={onPractice} onEvidence={onEvidence} />
-            </Stack>
-          );
-        })}
-      </Stack>
-    </Paper>
-  );
-}
-
-function KnowledgeCard({
-  item,
-  saving,
-  onSave,
-}: {
-  item: KnowledgeNode;
-  saving: boolean;
-  onSave: (confidenceScore: number, userNote: string) => void;
-}) {
-  const t = useLanguage();
-  const [confidence, setConfidence] = useState<number | string>(item.confidenceScore);
-  const [note, setNote] = useState(item.userNote ?? '');
-  useEffect(() => {
-    setConfidence(item.confidenceScore);
-  }, [item.confidenceScore]);
-  useEffect(() => {
-    setNote(item.userNote ?? '');
-  }, [item.userNote]);
-  const validConfidence = typeof confidence === 'number' && confidence >= 0 && confidence <= 5;
-  const dirty =
-    validConfidence && (confidence !== item.confidenceScore || note !== (item.userNote ?? ''));
-  const statusText =
-    item.status === 'internalized'
-      ? t({ en: 'Able to explain/apply', zh: '已能解释或应用' })
-      : item.status === 'fuzzy'
-        ? t({ en: 'Unclear', zh: '尚有疑问' })
-        : t({ en: 'Not assessed', zh: '未评估' });
-  return (
-    <Paper className={directory.row}>
-      <Stack gap="sm">
-        <Stack gap={4}>
-          <Title order={3} size="md">
-            {item.nodeName ? (
-              <RichText inline text={item.nodeName} />
-            ) : (
-              t({ en: 'Untitled topic', zh: '未命名知识点' })
-            )}
-          </Title>
-          <Group gap="xs">
-            <Badge color={statusColor(item.status)} variant="light">
-              {statusText}
-            </Badge>
-            <Text size="xs" c="dimmed">
-              {t({
-                en: `${item.verifiedCount} demonstrations · ${item.questions} observations`,
-                zh: `独立展示 ${item.verifiedCount} 次 · 观察 ${item.questions} 次`,
-              })}
-            </Text>
-            {item.sessionId && (
-              <Button
-                component={Link}
-                to={`/chat/${encodeURIComponent(item.sessionId)}`}
-                variant="subtle"
-                size="compact-xs"
-                px={0}
-              >
-                {item.sessionTitle ? (
-                  <RichText inline text={item.sessionTitle} />
-                ) : (
-                  t({ en: 'Open conversation', zh: '打开对话' })
-                )}
-              </Button>
-            )}
-          </Group>
-        </Stack>
-        {(item.definition || item.systemNote) && (
-          <Text component="div" size="sm" c="dimmed">
-            <RichText text={item.definition || item.systemNote || ''} />
-          </Text>
-        )}
-        {item.lastEvidence && (
-          <Text component="div" size="xs" c="dimmed">
-            <strong>{t({ en: 'Recent evidence', zh: '近期依据' })}:</strong>{' '}
-            <RichText inline text={item.lastEvidence} />
-          </Text>
-        )}
-        <details className={styles.edit}>
-          <summary>
-            {t({
-              en: `Confidence ${item.confidenceScore}/5 · Edit note`,
-              zh: `自评信心 ${item.confidenceScore}/5 · 编辑笔记`,
-            })}
-          </summary>
-          <Stack gap="sm">
-            <NumberInput
-              w={180}
-              label={t({ en: 'Confidence (0–5)', zh: '自评信心（0–5）' })}
-              min={0}
-              max={5}
-              step={1}
-              allowDecimal={false}
-              value={confidence}
-              onChange={setConfidence}
-            />
-            <Textarea
-              label={t({ en: 'Your note', zh: '个人笔记' })}
-              placeholder={t({
-                en: 'Add a note about this topic',
-                zh: '记录这个知识点的理解或疑问',
-              })}
-              maxLength={20000}
-              autosize
-              minRows={1}
-              maxRows={4}
-              value={note}
-              onChange={(event) => setNote(event.currentTarget.value)}
-            />
-            <Group justify="flex-end">
-              <Button
-                disabled={!dirty}
-                loading={saving}
-                onClick={() => {
-                  if (typeof confidence === 'number') onSave(confidence, note);
-                }}
-              >
-                {t({ en: 'Save', zh: '保存' })}
-              </Button>
-            </Group>
-          </Stack>
-        </details>
-      </Stack>
-    </Paper>
   );
 }

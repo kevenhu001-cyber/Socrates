@@ -21,6 +21,7 @@ export const TOOL_NAMES = {
   readAttachment: 'read_attachment',
   saveMemory: 'save_memory',
   updateKnowledgeMap: 'update_knowledge_map',
+  resolveMistake: 'resolve_mistake',
   renderIntelligentUi: 'render_intelligent_ui',
   getUiContract: 'get_ui_contract',
   patchIntelligentUi: 'patch_intelligent_ui',

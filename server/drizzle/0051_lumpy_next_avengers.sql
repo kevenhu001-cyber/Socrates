@@ -1,4 +1,4 @@
-CREATE TABLE "user_identities" (
+CREATE TABLE IF NOT EXISTS "user_identities" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"provider" text NOT NULL,
@@ -9,7 +9,7 @@ CREATE TABLE "user_identities" (
 	"last_used_at" timestamp with time zone
 );
 --> statement-breakpoint
-CREATE TABLE "user_totp" (
+CREATE TABLE IF NOT EXISTS "user_totp" (
 	"user_id" uuid PRIMARY KEY NOT NULL,
 	"secret_ciphertext" text NOT NULL,
 	"enabled_at" timestamp with time zone,
@@ -18,7 +18,7 @@ CREATE TABLE "user_totp" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "webauthn_credentials" (
+CREATE TABLE IF NOT EXISTS "webauthn_credentials" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"credential_id" text NOT NULL,
@@ -31,24 +31,48 @@ CREATE TABLE "webauthn_credentials" (
 	CONSTRAINT "webauthn_credentials_credential_id_unique" UNIQUE("credential_id")
 );
 --> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "kind" text DEFAULT 'browser' NOT NULL;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "pair_id" text;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "family_id" uuid;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "user_agent" text;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "ip" text;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "last_seen_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "auth_sessions" ADD COLUMN "consumed_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "user_identities" ADD CONSTRAINT "user_identities_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "user_totp" ADD CONSTRAINT "user_totp_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "webauthn_credentials" ADD CONSTRAINT "webauthn_credentials_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "user_identities_provider_uid_idx" ON "user_identities" USING btree ("provider","provider_uid");--> statement-breakpoint
-CREATE INDEX "user_identities_user_id_idx" ON "user_identities" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "webauthn_credentials_user_id_idx" ON "webauthn_credentials" USING btree ("user_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "auth_sessions_id_idx" ON "auth_sessions" USING btree ("id");--> statement-breakpoint
-CREATE INDEX "auth_sessions_family_id_idx" ON "auth_sessions" USING btree ("family_id");--> statement-breakpoint
-CREATE INDEX "auth_sessions_pair_id_idx" ON "auth_sessions" USING btree ("pair_id");--> statement-breakpoint
-CREATE INDEX "auth_sessions_kind_idx" ON "auth_sessions" USING btree ("kind");--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "kind" text DEFAULT 'browser' NOT NULL;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "pair_id" text;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "family_id" uuid;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "user_agent" text;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "ip" text;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "last_seen_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "auth_sessions" ADD COLUMN IF NOT EXISTS "consumed_at" timestamp with time zone;--> statement-breakpoint
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'user_identities'::regclass AND conname = 'user_identities_user_id_users_id_fk'
+  ) THEN
+    ALTER TABLE "user_identities" ADD CONSTRAINT "user_identities_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  END IF;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'user_totp'::regclass AND conname = 'user_totp_user_id_users_id_fk'
+  ) THEN
+    ALTER TABLE "user_totp" ADD CONSTRAINT "user_totp_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  END IF;
+END $$;
+--> statement-breakpoint
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'webauthn_credentials'::regclass AND conname = 'webauthn_credentials_user_id_users_id_fk'
+  ) THEN
+    ALTER TABLE "webauthn_credentials" ADD CONSTRAINT "webauthn_credentials_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  END IF;
+END $$;
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "user_identities_provider_uid_idx" ON "user_identities" USING btree ("provider","provider_uid");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "user_identities_user_id_idx" ON "user_identities" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "webauthn_credentials_user_id_idx" ON "webauthn_credentials" USING btree ("user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "auth_sessions_id_idx" ON "auth_sessions" USING btree ("id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "auth_sessions_family_id_idx" ON "auth_sessions" USING btree ("family_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "auth_sessions_pair_id_idx" ON "auth_sessions" USING btree ("pair_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "auth_sessions_kind_idx" ON "auth_sessions" USING btree ("kind");--> statement-breakpoint
 -- Backfill kind + pair_id for pre-ADR-0029 credential rows. The column
 -- default 'browser' is correct only for legacy sid rows; every prefixed
 -- grammar gets its real kind so session management and pair operations
@@ -67,7 +91,7 @@ FROM "users"
 WHERE "clerk_user_id" IS NOT NULL
 ON CONFLICT ("provider", "provider_uid") DO NOTHING;
 --> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "has_password" boolean DEFAULT true NOT NULL;
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "has_password" boolean DEFAULT true NOT NULL;
 --> statement-breakpoint
-ALTER TABLE "webauthn_credentials" ADD COLUMN "device_type" text;--> statement-breakpoint
-ALTER TABLE "webauthn_credentials" ADD COLUMN "backed_up" boolean;
+ALTER TABLE "webauthn_credentials" ADD COLUMN IF NOT EXISTS "device_type" text;--> statement-breakpoint
+ALTER TABLE "webauthn_credentials" ADD COLUMN IF NOT EXISTS "backed_up" boolean;

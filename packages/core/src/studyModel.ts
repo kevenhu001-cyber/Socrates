@@ -136,6 +136,7 @@ export function separateBoxes(boxes: GraphNodeBox[], rounds = 60): GraphNodeBox[
 export function buildKnowledgeGraph(
   nodes: readonly KnowledgeNodeInput[],
   activeIndex = -1,
+  labelMax = 8,
 ): KnowledgeGraphModel {
   if (!nodes.length) return { nodes: [], edges: [], edgeKind: 'path', width: 0, height: 0 };
   const count = nodes.length;
@@ -144,7 +145,7 @@ export function buildKnowledgeGraph(
   const points = layoutKnowledgeGraph(nodes, canvasWidth, canvasHeight);
   let boxes: GraphNodeBox[] = nodes.map((node, index) => {
     const name = knowledgeNodeName(node, index);
-    const label = truncateLabel(name, 8);
+    const label = truncateLabel(name, labelMax);
     const width = estimateLabelWidth(label);
     const point = points[index]!;
     return {
@@ -530,15 +531,17 @@ export function mistakeView(row: MistakeRowInput): MistakeView {
   };
 }
 
-export interface MistakeGroup {
+export interface MistakeGroup<T = MistakeView> {
   topic: string;
-  items: MistakeView[];
+  items: T[];
 }
 
 /** Topic groups in first-seen order (the list is newest first, so the
  * freshest topic leads). Rows without a topic share one trailing group. */
-export function groupMistakesByTopic(rows: readonly MistakeView[]): MistakeGroup[] {
-  const groups = new Map<string, MistakeView[]>();
+export function groupMistakesByTopic<T extends { topic: string }>(
+  rows: readonly T[],
+): Array<MistakeGroup<T>> {
+  const groups = new Map<string, T[]>();
   for (const row of rows) {
     const key = row.topic.trim();
     const list = groups.get(key);
@@ -621,4 +624,55 @@ export function mergeSessionMistakes<T extends MistakeRowInput>(
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => (b.entry.timestamp ?? 0) - (a.entry.timestamp ?? 0) || a.index - b.index)
     .map(({ entry }) => entry);
+}
+
+/* ------------------------------------------- spaced repetition scheduling */
+
+/** Days until a reviewed concept is due again, indexed by self-grade 0–5.
+ *  Failed or shaky recall comes back within a day; solid recall stretches
+ *  the interval. A static table on purpose: the learner can see the grade
+ *  on the card, and predictable intervals beat opaque scheduler state. */
+export const REVIEW_INTERVAL_DAYS: readonly number[] = [0, 0, 1, 3, 7, 14];
+
+export function reviewIntervalDays(grade: number | null | undefined): number {
+  const value = Math.max(0, Math.min(5, Math.round(Number(grade) || 0)));
+  return REVIEW_INTERVAL_DAYS[value] ?? 0;
+}
+
+export interface RecallSchedulingInput {
+  lastReviewedAt?: string | null;
+  lastAssessedAt?: string | null;
+  confidenceScore?: number;
+  status?: string;
+}
+
+const DAY_MS = 86_400_000;
+
+/** Recall urgency in days: positive means overdue, zero due now, negative
+ *  the days still ahead. A concept never self-reviewed anchors on its last
+ *  tutor assessment — conversational verification is recall evidence too —
+ *  and one with neither is due immediately. */
+export function reviewUrgencyDays(item: RecallSchedulingInput, now = Date.now()): number {
+  const reviewed = item.lastReviewedAt ? Date.parse(item.lastReviewedAt) : NaN;
+  const assessed = item.lastAssessedAt ? Date.parse(item.lastAssessedAt) : NaN;
+  const anchor = Math.max(
+    Number.isFinite(reviewed) ? reviewed : 0,
+    Number.isFinite(assessed) ? assessed : 0,
+  );
+  if (!anchor) return 0;
+  const elapsed = (now - anchor) / DAY_MS;
+  return elapsed - reviewIntervalDays(item.confidenceScore);
+}
+
+/** Order recall candidates for a deck: most overdue first, then never-seen
+ *  and due-now, with not-yet-due concepts as filler sorted nearest-first.
+ *  Stable within equal urgency so the deck does not reshuffle on refetch. */
+export function rankRecallItems<T extends RecallSchedulingInput>(
+  items: readonly T[],
+  now = Date.now(),
+): T[] {
+  return items
+    .map((item, index) => ({ item, index, urgency: reviewUrgencyDays(item, now) }))
+    .sort((a, b) => b.urgency - a.urgency || a.index - b.index)
+    .map(({ item }) => item);
 }

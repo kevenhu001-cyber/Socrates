@@ -425,6 +425,11 @@ export const mistakes = pgTable(
     isResolved: boolean('is_resolved').notNull().default(false),
     isFavorite: boolean('is_favorite').notNull().default(false),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /* The tutor session the learner is reworking this mistake in. Set when
+       a redo turn carries the mistake id, so later turns of that session
+       (including after a reload) keep the resolution context until the
+       tutor verifies the retry and marks it resolved. */
+    redoSessionId: uuid('redo_session_id').references(() => sessions.id, { onDelete: 'set null' }),
     collectedAt: timestamp('collected_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -432,5 +437,6 @@ export const mistakes = pgTable(
     index('mistakes_user_id_idx').on(table.userId),
     index('mistakes_user_resolved_idx').on(table.userId, table.isResolved),
     index('mistakes_user_favorite_idx').on(table.userId, table.isFavorite),
+    index('mistakes_redo_session_idx').on(table.redoSessionId),
   ],
 );

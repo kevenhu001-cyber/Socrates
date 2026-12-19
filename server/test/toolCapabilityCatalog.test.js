@@ -71,6 +71,9 @@ test('tool registry exposes the same native search and visual tools in tutor mod
       /* Tutor-only durable write: the AI-maintained concept map. Chat mode
          does not expose it — the chat assertion above stays without it. */
       'update_knowledge_map',
+      /* Tutor-only mistake-redo closure: resolution is only meaningful where
+         the retry context can inject mistake ids. */
+      'resolve_mistake',
       'render_intelligent_ui',
       'get_ui_contract',
       'patch_intelligent_ui',

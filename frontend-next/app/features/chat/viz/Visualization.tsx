@@ -40,7 +40,12 @@ import {
   type VisualizationRendererKind,
 } from './rendererKind';
 import { installVisualizationMath, labelMathHtml } from './typesetMath';
-import { FigureCard, FigureErrorBoundary, FigureStatus } from './FigureCard';
+import {
+  FigureCard,
+  FigureErrorBoundary,
+  FigureFailure as FigureFailureRow,
+  FigureStatus,
+} from './FigureCard';
 import { figureData, type FigureData } from './figureData';
 import { sandboxMathScript } from './sandboxMath';
 import { useFrameParking } from './parking';
@@ -1082,7 +1087,7 @@ function visualizationBody({
   return null;
 }
 
-function FigureFailure({
+function FigureOutcome({
   exportFailed,
   chartFailed,
   onReset,
@@ -1096,17 +1101,20 @@ function FigureFailure({
   const t = useLanguage();
   if (chartFailed) {
     return (
-      <output className={styles.figureStatusRow}>
-        <Text component="span" size="xs" c="dimmed">
-          {t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}
-        </Text>
-        <Button size="compact-xs" variant="subtle" onClick={onReset}>
-          {t({ en: 'Retry', zh: '重试' })}
-        </Button>
-        <Button size="compact-xs" variant="subtle" onClick={onRepair}>
-          {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-        </Button>
-      </output>
+      <FigureFailureRow
+        actions={
+          <>
+            <Button size="compact-xs" variant="subtle" onClick={onReset}>
+              {t({ en: 'Retry', zh: '重试' })}
+            </Button>
+            <Button size="compact-xs" variant="subtle" onClick={onRepair}>
+              {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+            </Button>
+          </>
+        }
+      >
+        {t({ en: 'The chart could not be drawn.', zh: '图表无法绘制。' })}
+      </FigureFailureRow>
     );
   }
   if (exportFailed) {
@@ -1369,7 +1377,7 @@ function VisualizationCard({
         </div>
         {table}
       </div>
-      <FigureFailure
+      <FigureOutcome
         exportFailed={exportFailed}
         chartFailed={chartFailed}
         onReset={reset}

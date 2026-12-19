@@ -164,10 +164,13 @@ export default function ChatPage() {
     composeSend?: unknown;
     adoptedFrom?: unknown;
     newDraft?: boolean;
+    redoMistakeId?: unknown;
   } | null;
   const initialPrompt =
     typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
   const initialAutoSend = routeState?.composeSend === true;
+  const redoMistakeId =
+    typeof routeState?.redoMistakeId === 'string' ? routeState.redoMistakeId : undefined;
   const adoptedFrom =
     typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
@@ -228,6 +231,7 @@ export default function ChatPage() {
       }
       initialPrompt={initialPrompt}
       initialAutoSend={initialAutoSend}
+      redoMistakeId={redoMistakeId}
     />
   );
 }
@@ -346,14 +350,6 @@ function ThreadHeader({
           {title}
         </Title>
         <div className={styles.mobileThreadBar} data-thread-actions>
-          <IconButton
-            className={styles.threadCompose}
-            aria-label={newChatLabel}
-            title={newChatLabel}
-            onClick={() => navigate('/', { state: { newDraft: true } })}
-          >
-            <NewChatIcon size={20} />
-          </IconButton>
           <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
             <Menu.Target>
               <button
@@ -477,6 +473,7 @@ function Conversation({
   initialPrompt,
   initialAutoSend = false,
   conversationKey,
+  redoMistakeId,
 }: Readonly<{
   session?: SessionDetail;
   userId: string;
@@ -485,9 +482,17 @@ function Conversation({
   initialPrompt?: string;
   initialAutoSend?: boolean;
   conversationKey: string;
+  redoMistakeId?: string;
 }>) {
   const { model, pending, loadFailure } = useModels();
-  const conversation = useConversation({ session, userId, model, projectId, conversationKey });
+  const conversation = useConversation({
+    session,
+    userId,
+    model,
+    projectId,
+    conversationKey,
+    redoMistakeId,
+  });
   if (session?.kind === 'exam')
     return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return (
@@ -1565,6 +1570,14 @@ function ConversationComposer({
     onManage: templatesDisclosure.open,
   });
   const starter = presetForDirective(directive);
+  const showHomeActions =
+    !mobile &&
+    !followUp &&
+    !directive &&
+    !conversation.running &&
+    !disabled &&
+    !incognito &&
+    mode === 'chat';
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
@@ -1880,6 +1893,32 @@ function ConversationComposer({
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
+      {showHomeActions && (
+        <div
+          className={styles.homeActions}
+          role="group"
+          aria-label={t({ en: 'Quick actions', zh: '快捷操作' })}
+        >
+          {HOME_ACTIONS.map(({ preset, label, Icon }) => (
+            <button
+              key={preset}
+              type="button"
+              className={styles.homeAction}
+              onClick={() => {
+                const item = MODE_PRESETS.find((entry) => entry.id === preset);
+                if (!item) return;
+                setDirective(t(item.instruction));
+                requestAnimationFrame(() =>
+                  root.current?.querySelector('textarea')?.focus({ preventScroll: true }),
+                );
+              }}
+            >
+              <Icon size={19} aria-hidden />
+              <span>{t(label)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2113,6 +2152,24 @@ const MODE_PRESETS = [
       en: "You are in site creation mode. The user describes a page or small site they want to build. Build the request as ONE complete, self-contained HTML document: inline <style> in <head>, no JavaScript, no remote scripts, fonts, images, forms, or credentials. Keep it clean, responsive, and readable in both light and dark browser defaults (declare an explicit color scheme). Match the user's language for all copy. When the brief is clear enough to build, call create_site with a short title and the full HTML source. Save it privately unless the user asks to share or publish. Ask a focused question if the brief is missing an essential detail. Never claim success without a tool result. If a URL is returned, share it as a Markdown link. Otherwise tell the user the site was created. If the call fails, explain that creation failed.",
       zh: '你处于站点创建模式。用户会描述想搭建的页面或小型网站。把需求构建为一个完整自包含的 HTML 文档：<style> 内联在 <head> 中，不使用 JavaScript、远程脚本、字体、图片、表单或凭据；保持简洁、响应式，并在明暗浏览器默认下都可读（声明 color-scheme）。文案使用用户的语言。需求足够明确时，调用 create_site 并给出简短标题和完整 HTML 源码；除非用户要求分享或发布，否则私密保存。若缺少关键信息，提出一个聚焦的问题。没有工具结果绝不声称成功；返回 URL 时以 Markdown 链接分享，否则告知站点已创建。调用失败时说明创建失败。',
     },
+  },
+] as const;
+
+const HOME_ACTIONS = [
+  {
+    preset: 'image',
+    label: { en: 'Create image or sticker', zh: '创建图像或贴纸' },
+    Icon: ImageIcon,
+  },
+  {
+    preset: 'write',
+    label: { en: 'Write or edit', zh: '撰写或编辑' },
+    Icon: PencilIcon,
+  },
+  {
+    preset: 'research',
+    label: { en: 'Deep research', zh: '深度调研' },
+    Icon: ResearchIcon,
   },
 ] as const;
 

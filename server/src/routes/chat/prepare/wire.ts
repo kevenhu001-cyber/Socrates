@@ -36,6 +36,10 @@ export const ChatPayloadSchema = z
      is learner data and travels as untrusted context. Ignored in chat mode. */
     learningMode: z.enum(LEARNING_MODE_IDS).optional(),
     learningFocus: z.string().max(2000).optional(),
+    /* The mistake the learner is reworking in this conversation. Sent by the
+       mistake-book redo flow; the server links it to the session and injects
+       the resolution context, so a stale client simply gets no auto-resolve. */
+    redoMistakeId: z.string().uuid().optional(),
     /* `systemContext` used to be accepted
      here and read by nobody: the client sent it, the server dropped it.
      The schema is .passthrough(), so a stale client that still sends the

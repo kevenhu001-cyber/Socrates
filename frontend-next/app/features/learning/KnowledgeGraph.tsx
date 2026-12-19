@@ -13,9 +13,13 @@ import { ExpandIcon, ZoomInIcon, ZoomOutIcon } from '../../ui/icons';
 import styles from './knowledgeGraph.module.css';
 
 const MAP_HEIGHT = 292;
+/** Pills read full topic names up to this length; longer names truncate but
+ *  stay available in the tooltip and the detail panel. */
+const GRAPH_LABEL_MAX = 14;
 
 export type KnowledgeGraphNode = {
   sessionId?: string;
+  sessionTitle?: string | null;
   evidenceMessageId?: string | null;
   nodeName: string | null;
   status: string;
@@ -25,19 +29,74 @@ export type KnowledgeGraphNode = {
   systemNote: string | null;
   userNote: string | null;
   lastEvidence: string | null;
+  lastAssessedAt?: string | null;
+  lastReviewedAt?: string | null;
+  verifiedCount?: number;
   links: Array<{ target: string; relation: string; why: string }>;
 };
 
 function statusLabel(status: string, t: ReturnType<typeof useLanguage>): string {
-  if (status === 'internalized') return t({ en: 'Able to explain/apply', zh: '已能解释或应用' });
-  if (status === 'fuzzy') return t({ en: 'Developing', zh: '正在建立' });
-  return t({ en: 'Unfamiliar', zh: '尚不熟悉' });
+  if (status === 'internalized') return t({ en: 'Mastered', zh: '已掌握' });
+  if (status === 'fuzzy') return t({ en: 'Developing', zh: '待巩固' });
+  return t({ en: 'Not assessed', zh: '未评估' });
 }
 
 function statusClass(status: string): string {
   if (status === 'internalized') return styles.nodeInternalized;
   if (status === 'fuzzy') return styles.nodeFuzzy;
   return styles.nodeBlank;
+}
+
+/** The network is one graph across every tutor session. Topics the tutor
+ *  tracked separately in different sessions merge into a single pill —
+ *  the strongest assessment represents the topic and the union of the
+ *  concept links keeps every recorded relationship. The per-session
+ *  records still appear individually in the topic list below the map. */
+export function mergeGraphTopics<T extends KnowledgeGraphNode>(nodes: readonly T[]): T[] {
+  const keyOf = (node: T) => (node.nodeName ?? '').trim().toLocaleLowerCase();
+  const linkKey = (link: { target: string; relation: string }) =>
+    `${link.target.trim()}→${link.relation.trim()}`.toLocaleLowerCase();
+  const merged = new Map<string, T>();
+  const order: string[] = [];
+  for (const node of nodes) {
+    const key = keyOf(node) || `unnamed:${node.sessionId ?? ''}:${node.nodeName ?? order.length}`;
+    const existing = merged.get(key);
+    if (!existing) {
+      merged.set(key, { ...node, links: [...node.links] });
+      order.push(key);
+      continue;
+    }
+    /* The freshest assessment represents the merged topic: mastery moves
+       both ways, so the latest evidence is the honest current state. */
+    const assessedAt = (entry: T) => (entry.lastAssessedAt ? Date.parse(entry.lastAssessedAt) : 0);
+    const representative = assessedAt(node) >= assessedAt(existing) ? node : existing;
+    const secondary = representative === node ? existing : node;
+    const seen = new Set<string>();
+    const links = [...representative.links, ...secondary.links].filter((link) => {
+      if (link.target.trim().toLocaleLowerCase() === key) return false;
+      const id = linkKey(link);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    /* Review scheduling looks at the freshest recall anywhere the topic
+       was practiced, regardless of which record represents the merge. */
+    const reviewedAt = (entry: T) => (entry.lastReviewedAt ? Date.parse(entry.lastReviewedAt) : 0);
+    const fresherReview =
+      reviewedAt(node) >= reviewedAt(existing) ? node.lastReviewedAt : existing.lastReviewedAt;
+    merged.set(key, {
+      ...representative,
+      questions: (representative.questions ?? 0) + (secondary.questions ?? 0),
+      verifiedCount: (representative.verifiedCount ?? 0) + (secondary.verifiedCount ?? 0),
+      definition: representative.definition ?? secondary.definition,
+      systemNote: representative.systemNote ?? secondary.systemNote,
+      userNote: representative.userNote ?? secondary.userNote,
+      lastEvidence: representative.lastEvidence ?? secondary.lastEvidence,
+      lastReviewedAt: fresherReview ?? null,
+      links,
+    });
+  }
+  return order.map((key) => merged.get(key)!);
 }
 
 export function KnowledgeGraph({
@@ -54,18 +113,19 @@ export function KnowledgeGraph({
   const [viewportWidth, setViewportWidth] = useState(0);
   const [zoom, setZoom] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const topics = useMemo(() => mergeGraphTopics(nodes), [nodes]);
   const graphNodes = useMemo(
     () =>
-      nodes.map((node) => ({
+      topics.map((node) => ({
         name: node.nodeName || undefined,
         status: node.status,
         questions: node.questions,
         confidence_score: node.confidenceScore,
         links: node.links,
       })),
-    [nodes],
+    [topics],
   );
-  const graph = useMemo(() => buildKnowledgeGraph(graphNodes), [graphNodes]);
+  const graph = useMemo(() => buildKnowledgeGraph(graphNodes, -1, GRAPH_LABEL_MAX), [graphNodes]);
   const viewport = { width: viewportWidth, height: MAP_HEIGHT };
   const fittedZoom = fitZoom(graph, viewport, 0.6);
   const scale = zoom ?? fittedZoom;
@@ -73,12 +133,17 @@ export function KnowledgeGraph({
   const scaledHeight = graph.height * scale;
   const worldWidth = Math.max(viewportWidth, scaledWidth);
   const worldHeight = Math.max(MAP_HEIGHT, scaledHeight);
-  const selectedNode = nodes[selectedIndex] ?? null;
+  const selectedNode = topics[selectedIndex] ?? null;
   const selectedName =
     selectedNode?.nodeName ||
     t({ en: `Node ${selectedIndex + 1}`, zh: `知识点 ${selectedIndex + 1}` });
-  const relations = selectedNode
-    ? nodes.flatMap((sourceNode) =>
+  /* Both directions of a pair describe one relationship — collapse exact
+     duplicates so the list reads each relationship once. */
+  const relations = useMemo(() => {
+    if (!selectedNode) return [];
+    const seen = new Set<string>();
+    return topics
+      .flatMap((sourceNode) =>
         (sourceNode.links ?? [])
           .filter(
             (link) =>
@@ -87,7 +152,15 @@ export function KnowledgeGraph({
           )
           .map((link) => ({ source: sourceNode.nodeName || '', ...link })),
       )
-    : [];
+      .filter((relation) => {
+        const key =
+          [relation.source, relation.target].sort().join('⇔').toLocaleLowerCase() +
+          `:${relation.relation.toLocaleLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [selectedNode, selectedName, topics]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -104,8 +177,8 @@ export function KnowledgeGraph({
   }, []);
 
   useEffect(() => {
-    if (selectedIndex >= nodes.length) setSelectedIndex(Math.max(0, nodes.length - 1));
-  }, [nodes.length, selectedIndex]);
+    if (selectedIndex >= topics.length) setSelectedIndex(Math.max(0, topics.length - 1));
+  }, [topics.length, selectedIndex]);
 
   const fitView = () => {
     setZoom(null);
@@ -118,22 +191,6 @@ export function KnowledgeGraph({
 
   return (
     <Stack gap="sm" className={styles.root}>
-      <Group
-        gap="xs"
-        wrap="wrap"
-        role="list"
-        aria-label={t({ en: 'Knowledge status legend', zh: '知识状态说明' })}
-      >
-        <Badge role="listitem" color="teal" variant="light">
-          {t({ en: 'Able to explain/apply', zh: '已能解释或应用' })}
-        </Badge>
-        <Badge role="listitem" color="yellow" variant="light">
-          {t({ en: 'Developing', zh: '正在建立' })}
-        </Badge>
-        <Badge role="listitem" color="gray" variant="light">
-          {t({ en: 'Unfamiliar', zh: '尚不熟悉' })}
-        </Badge>
-      </Group>
       <div
         ref={stageRef}
         className={styles.stage}
@@ -254,6 +311,11 @@ export function KnowledgeGraph({
             >
               {statusLabel(selectedNode.status, t)}
             </Badge>
+            {selectedNode.sessionTitle && (
+              <Text size="xs" c="dimmed" truncate>
+                <RichText inline text={selectedNode.sessionTitle} />
+              </Text>
+            )}
           </Group>
           {(selectedNode.definition || selectedNode.systemNote) && (
             <Text component="div" size="sm" c="dimmed">
@@ -290,19 +352,21 @@ export function KnowledgeGraph({
               ))}
             </Stack>
           )}
-          {selectedNode.evidenceMessageId && selectedNode.sessionId && (
-            <Button
-              size="compact-sm"
-              variant="subtle"
-              aria-haspopup="dialog"
-              onClick={(event) => onEvidence(selectedNode, event.currentTarget)}
-            >
-              {t({ en: 'View this explanation', zh: '查看这次解释' })}
+          <Group gap="xs" wrap="wrap">
+            <Button size="compact-sm" variant="light" onClick={() => onPractice(selectedNode)}>
+              {t({ en: 'Practice this concept', zh: '练习这个知识点' })}
             </Button>
-          )}
-          <Button size="compact-sm" variant="light" onClick={() => onPractice(selectedNode)}>
-            {t({ en: 'Practice this concept', zh: '练习这个知识点' })}
-          </Button>
+            {selectedNode.evidenceMessageId && selectedNode.sessionId && (
+              <Button
+                size="compact-sm"
+                variant="subtle"
+                aria-haspopup="dialog"
+                onClick={(event) => onEvidence(selectedNode, event.currentTarget)}
+              >
+                {t({ en: 'View this explanation', zh: '查看这次解释' })}
+              </Button>
+            )}
+          </Group>
         </div>
       )}
     </Stack>
