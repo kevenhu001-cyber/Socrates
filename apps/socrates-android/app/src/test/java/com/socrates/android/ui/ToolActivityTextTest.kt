@@ -46,4 +46,13 @@ class ToolActivityTextTest {
         assertFalse(result.contains("::browser"))
     }
 
+    @Test fun compactOutputSkipsWebFetchPaginationMetadata() {
+        val raw = "[title: Example]\n[url: https://example.com]\n[range: 0-100 of 200 available chars]\n[has_more: yes]\n\n正文摘录第一行\n第二行"
+        assertEquals("正文摘录第一行\n第二行", compactToolOutputDisplay(raw))
+    }
+
+    @Test fun compactOutputKeepsOrdinaryTextWithBlankLines() {
+        val raw = "第一段：不是元数据\n\n第二段"
+        assertEquals(raw, compactToolOutputDisplay(raw))
+    }
 }

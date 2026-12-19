@@ -441,9 +441,27 @@ private fun ToolActivityDetailContent(
     }
 }
 
+
+private val compactToolMetadataLine = Regex("\\[[A-Za-z][A-Za-z0-9_]*:.*]")
+
+/** Web fetch output starts with machine pagination fields. Those fields are execution
+ * metadata, not the page excerpt a user expands the activity to read. */
+internal fun compactToolOutputDisplay(value: String): String {
+    val trimmed = value.trim()
+    val separator = trimmed.indexOf("\n\n")
+    if (separator > 0) {
+        val header = trimmed.substring(0, separator)
+        val lines = header.lines().filter { it.isNotBlank() }
+        if (lines.isNotEmpty() && lines.all { compactToolMetadataLine.matches(it) }) {
+            return trimmed.substring(separator + 2).trim().take(1_600)
+        }
+    }
+    return trimmed.take(1_600)
+}
+
 @Composable
 private fun CompactToolOutputText(value: String, error: Boolean) {
-    val text = value.trim().take(1_600)
+    val text = compactToolOutputDisplay(value)
     if (text.isBlank()) return
     Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (error) Text("错误输出", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
