@@ -105,6 +105,7 @@ class NativeControlsParityTest {
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("val compactConversation = !recording && !draftWraps"))
         assertTrue(app.contains("val canDictate = action != ComposerAction.Busy"))
+        assertTrue(app.contains("VoiceComposer(voice, if (ui.streaming) onStop else null)"))
         assertTrue(app.contains("rememberTextMeasurer()") && app.contains("compactTextWidth"))
         assertTrue(app.contains("minWidth = fieldWidth, maxWidth = fieldWidth"))
         assertTrue(app.contains("input.placeRelative(0, 0)"))

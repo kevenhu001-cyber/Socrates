@@ -1337,7 +1337,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
         }
         }
         }
-        if (recording) VoiceComposer(voice) { phrase ->
+        if (recording) VoiceComposer(voice, if (ui.streaming) onStop else null) { phrase ->
             // Dictation is input, not a send command. Keep the original draft and attachments for review.
             onDraftChange(ChatComposerInteraction.withDictation(draft, phrase))
             focusRequester.requestFocus()
@@ -1484,10 +1484,18 @@ private fun VoiceActions(
 }
 
 @Composable
-private fun VoiceComposer(voice: VoiceInput, onInsert: (String) -> Unit) {
+private fun VoiceComposer(voice: VoiceInput, onStopReply: (() -> Unit)?, onInsert: (String) -> Unit) {
     val bars = remember { mutableStateListOf<Float>().apply { repeat(36) { add(0f) } } }
     LaunchedEffect(voice.active) { while (voice.active) { bars.removeAt(0); bars.add(if (voice.listening) voice.amplitude else 0f); delay(75) } }
     Column {
+        if (onStopReply != null) Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+            SocratesButton(onClick = onStopReply, shape = CircleShape, containerColor = SocratesDesign.PhoneControl,
+                contentColor = SocratesDesign.Ink, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                ReferenceIcon(ReferenceGlyph.Stop, null, Modifier.size(13.dp), tint = SocratesDesign.Ink)
+                Spacer(Modifier.width(6.dp))
+                Text("停止回复", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+            }
+        }
         if (voice.transcript.isNotBlank()) Text(voice.transcript, Modifier.padding(12.dp).heightIn(max = 100.dp).verticalScroll(rememberScrollState()), color = SocratesDesign.Muted, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(SocratesDesign.ComposerSurface).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SocratesIconButton(onClick = voice::cancel) { ReferenceIcon(ReferenceGlyph.Close, "取消语音", Modifier.size(24.dp)) }
