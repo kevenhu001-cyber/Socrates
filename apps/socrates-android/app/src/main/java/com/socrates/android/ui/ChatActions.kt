@@ -74,19 +74,16 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
     SocratesSheet(onDismissRequest = onDismiss, floating = true) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
-            AttachmentMenuLabel("添加")
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp)) {
             val attachmentHint = if (incognito) "隐秘聊天不可用" else null
-            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Paperclip, "文件", onFileSources, enabled = !incognito, hint = attachmentHint)
-            AttachmentMenuLabel("对话模式")
             ChatModePresets.all.forEach { preset ->
                 val modeEnabled = !incognito || preset.ephemeral
                 AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
                     active = directive == preset.instruction, hint = if (modeEnabled) preset.hint else "隐秘聊天不可用", enabled = modeEnabled)
             }
-            AttachmentMenuLabel("更多")
+            AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
             AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins)
             AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning, active = reasoning != "none")
         }
@@ -117,17 +114,20 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
         !enabled -> disabledContent
         else -> SocratesDesign.Ink
     }
-    val hintText = hint.takeIf { !enabled }
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp))
+        .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         ReferenceIcon(icon, modifier = Modifier.size(21.dp), tint = contentColor)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = contentColor)
-            if (hintText != null) Text(hintText, style = MaterialTheme.typography.bodySmall, color = disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(15.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (hint != null) {
+            Spacer(Modifier.width(14.dp))
+            Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Ink)
     }
 }
 
