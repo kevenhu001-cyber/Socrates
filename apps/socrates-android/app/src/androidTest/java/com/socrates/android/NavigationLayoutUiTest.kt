@@ -182,6 +182,31 @@ class NavigationLayoutUiTest {
         last.assertIsDisplayed()
     }
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun reopeningSearchStartsAtTop() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(256.dp, 360.dp)) {
+                    Sidebar(ChatUiState(loggedIn = true, sessions = (1..50).map {
+                        ChatSession(id = "search-test-$it", title = "搜索夹具 $it")
+                    }))
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("sidebar-list")
+        compose.onNodeWithContentDescription("搜索对话").performClick()
+        compose.waitUntilExactlyOneExists(hasSetTextAction(), timeoutMillis = 2_000)
+        compose.onNode(hasSetTextAction()).assertIsDisplayed().performImeAction()
+        list.performScrollToIndex(51)
+        compose.onNodeWithText("搜索夹具 50").assertIsDisplayed()
+
+        list.performScrollToIndex(0)
+        compose.onNodeWithContentDescription("退出搜索").performClick()
+        compose.onNodeWithContentDescription("搜索对话").performClick()
+        compose.waitUntilExactlyOneExists(hasSetTextAction(), timeoutMillis = 2_000)
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
     @Test fun historyMenuAndRowOpenDifferentActionsAndCarryLocalQueryIntoFullTextSearch() {
         val item = ChatSession(id = "known-session", title = "课程笔记")
         var managed: String? = null

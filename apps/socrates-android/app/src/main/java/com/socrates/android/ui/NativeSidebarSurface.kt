@@ -76,7 +76,11 @@ internal fun NativeSidebarSurface(
     val history = rememberLazyListState()
     val searchResults = rememberLazyListState()
     val listState = if (searching) searchResults else history
-    LaunchedEffect(searching) { if (searching) searchResults.scrollToItem(0) }
+    val previousSearching = remember { mutableStateOf(searching) }
+    LaunchedEffect(searching) {
+        if (searching && !previousSearching.value) searchResults.scrollToItem(0)
+        previousSearching.value = searching
+    }
     val insets = AppSafeInsets.asPaddingValues()
     val top = if (searching) 12.dp else (53.dp - insets.calculateTopPadding()).coerceAtLeast(12.dp)
     val bottom = (34.dp - insets.calculateBottomPadding()).coerceAtLeast(8.dp)
