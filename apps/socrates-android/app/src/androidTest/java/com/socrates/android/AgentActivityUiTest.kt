@@ -37,9 +37,11 @@ class AgentActivityUiTest {
 
         compose.onNodeWithText("正在搜索 2 个网站").assertIsDisplayed()
         compose.onNodeWithText("example.com").assertIsDisplayed()
-        compose.onNodeWithText("检索网页 · Socrates Android").assertDoesNotExist()
+        compose.onNodeWithText("搜索 Socrates Android").assertDoesNotExist()
         compose.onNodeWithText("正在搜索 2 个网站").performClick()
-        compose.onNodeWithText("检索网页 · Socrates Android").assertIsDisplayed()
-        compose.onNodeWithText("检索网页 · agent UI").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("搜索 Socrates Android").assertIsDisplayed()
+        compose.onNodeWithText("搜索 agent UI").assertIsDisplayed()
+        compose.onNodeWithText("Example").assertIsDisplayed()
+        compose.onNodeWithText("检索网页 · Socrates Android").assertDoesNotExist()
     }
 }

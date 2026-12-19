@@ -164,13 +164,12 @@ fun AuthFlowSheet(
                                         { email = it; formError = null },
                                         Modifier.fillMaxWidth().testTag("auth-email-input"),
                                         enabled = !authState.busy,
-                                        label = { Text("邮箱") },
-                                        placeholder = { Text("name@example.com") },
+                                        placeholder = { Text("邮箱地址") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                                         keyboardActions = KeyboardActions(onDone = { submitEmail() }),
-                                        shape = RoundedCornerShape(14.dp),
-                                        minHeight = 52.dp,
+                                        shape = RoundedCornerShape(16.dp),
+                                        minHeight = 56.dp,
                                     )
                                     Spacer(Modifier.height(16.dp))
                                     AuthPrimaryButton("继续", authState.busy, email.isNotBlank(), Modifier.fillMaxWidth().testTag("auth-continue")) { submitEmail() }
@@ -258,7 +257,6 @@ fun AuthFlowSheet(
                                         { input -> code = input.filter(::asciiAlphaNumeric).take(8).uppercase(Locale.ROOT) },
                                         Modifier.fillMaxWidth().testTag("auth-code-input"),
                                         enabled = !authState.busy,
-                                        label = { Text("验证码") },
                                         placeholder = { Text("8 位验证码") },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(
@@ -410,8 +408,8 @@ private fun AuthHeader(canGoBack: Boolean, onBack: () -> Unit, onClose: () -> Un
 @Composable
 private fun AuthIntro(title: String, subtitle: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        BrandMark(Modifier.size(44.dp).testTag("auth-brand"), tint = SocratesDesign.Ink)
-        Spacer(Modifier.height(18.dp))
+        BrandMark(Modifier.size(40.dp).testTag("auth-brand"), tint = SocratesDesign.Ink)
+        Spacer(Modifier.height(16.dp))
         Text(
             title,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
@@ -420,11 +418,11 @@ private fun AuthIntro(title: String, subtitle: String) {
             color = SocratesDesign.Ink,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             subtitle,
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
             color = SocratesDesign.Muted,
             textAlign = TextAlign.Center,
         )
@@ -466,7 +464,7 @@ private fun AuthPrimaryButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled && !busy,
-        shape = CircleShape,
+        shape = RoundedCornerShape(16.dp),
         containerColor = SocratesDesign.Ink,
         contentColor = SocratesDesign.Page,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
@@ -504,13 +502,13 @@ private fun AuthPasswordField(
         onValueChange,
         Modifier.fillMaxWidth().testTag(testTag),
         enabled = enabled,
-        label = { Text(label) },
+        placeholder = { Text(label) },
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
-        shape = RoundedCornerShape(14.dp),
-        minHeight = 52.dp,
+        shape = RoundedCornerShape(16.dp),
+        minHeight = 56.dp,
         trailingIcon = {
             SocratesIconButton(onClick = { visible = !visible }, enabled = enabled) {
                 ReferenceIcon(

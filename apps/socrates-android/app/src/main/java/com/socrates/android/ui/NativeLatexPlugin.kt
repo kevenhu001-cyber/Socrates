@@ -140,7 +140,7 @@ internal class NativeLatexPlugin(
                 fm.ascent = -half
                 fm.descent = half
                 fm.top = fm.ascent
-                fm.bottom = 0
+                fm.bottom = half
             }
             return bounds.right
         }

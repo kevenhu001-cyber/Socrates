@@ -126,7 +126,7 @@ private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Mar
         val gutter = with(density) { ordinalWidth.toDp() + 8.dp }.coerceAtLeast(26.dp)
             .coerceAtMost(maxWidth / 3)
         val caretItem = if (streamingCaret) list.items.indexOfLast { item -> item.children.any { it.containsProse() } } else -1
-        Column(Modifier.fillMaxWidth().testTag("markdown-list"), verticalArrangement = Arrangement.spacedBy(if (list.tight) 4.dp else 12.dp)) {
+        Column(Modifier.fillMaxWidth().testTag("markdown-list"), verticalArrangement = Arrangement.spacedBy(if (list.tight) 8.dp else 12.dp)) {
             list.items.forEachIndexed { itemIndex, item ->
                 val row: @Composable () -> Unit = {
                     Row(Modifier.fillMaxWidth()) {
@@ -139,7 +139,7 @@ private fun NativeMarkdownList(list: NativeMarkdownBlock.ListBlock, markwon: Mar
                                 is MarkdownContainers.Marker.Task -> TaskMarker(marker.checked)
                             }
                         }
-                        NativeMarkdownBlocks(item.children, markwon, Modifier.weight(1f), spacing = if (list.tight) 4.dp else 12.dp,
+                        NativeMarkdownBlocks(item.children, markwon, Modifier.weight(1f), spacing = if (list.tight) 8.dp else 12.dp,
                                 streamingCaret = streamingCaret && itemIndex == caretItem, animateEntrances = false)
                     }
                 }

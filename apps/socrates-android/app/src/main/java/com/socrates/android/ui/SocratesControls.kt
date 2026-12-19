@@ -121,7 +121,7 @@ object SocratesDesign {
             ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color(0xFFECECEC)
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
-            Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF414141); Placeholder = Color(0xFFB4B4B4)
+            Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF858585); Placeholder = Color(0xFF9A9A9A)
             Avatar = Color(0xFF1FC7A8); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Mobile ChatGPT uses a quiet blue user bubble; keep it darker than the send accent.
@@ -165,7 +165,7 @@ internal val AppSafeInsets: WindowInsets
 @Composable
 fun SocratesButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius), containerColor: Color? = null, contentColor: Color? = null,
-    disabledContainerColor: Color = SocratesDesign.Selected, disabledContentColor: Color = SocratesDesign.Faint,
+    disabledContainerColor: Color = SocratesDesign.Selected, disabledContentColor: Color = SocratesDesign.Disabled,
     contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit) {
     val background = if (enabled) containerColor ?: SocratesDesign.Ink else disabledContainerColor

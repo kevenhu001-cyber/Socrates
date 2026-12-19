@@ -21,6 +21,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -104,7 +105,7 @@ fun LegacyActivityRow(name: String, label: String) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         ReferenceIcon(glyph, null, Modifier.size(20.dp), tint = SocratesDesign.Muted)
         Spacer(Modifier.width(10.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -132,10 +133,12 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
     val failed = aggregate == "failed"
     val running = aggregate == "running"
     val ink = when {
-        !failed -> SocratesDesign.Muted
+        !failed -> SocratesDesign.Ink
         isSystemInDarkTheme() -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.error
     }
+    val iconTint = if (failed) ink else SocratesDesign.Muted
+    val stateTint = if (failed) ink else SocratesDesign.Muted
     val pages = remember(key, calls.toString()) {
         calls.flatMap(::toolActivitySources).distinctBy { it.second.url }.take(8)
     }
@@ -156,12 +159,12 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
         ) {
-            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
+            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
             Spacer(Modifier.width(10.dp))
             Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
-                Text(state, style = MaterialTheme.typography.labelMedium, color = ink)
+                Text(state, style = MaterialTheme.typography.labelMedium, color = stateTint)
             }
             Spacer(Modifier.width(6.dp))
             val rotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "web activity disclosure")
@@ -184,9 +187,51 @@ fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String)
         AnimatedVisibility(expanded,
             enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
             exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
-            Column(Modifier.fillMaxWidth().padding(start = 18.dp)) {
-                calls.forEach { call -> ToolActivityCard(call, onPrompt = onPrompt, toolRecords = toolRecords, baseUrl = baseUrl) }
+            WebActivityDetailRows(kind, calls, pages, baseUrl, onPrompt, toolRecords)
+        }
+    }
+}
+
+
+@Composable
+private fun WebActivityDetailRows(kind: String, calls: List<JSONObject>, pages: List<Pair<String, com.socrates.android.data.SourceLink>>, baseUrl: String, onPrompt: (String) -> Unit, toolRecords: List<JSONObject>) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val steps = calls.mapNotNull { call ->
+            val input = call.optJSONObject("input") ?: return@mapNotNull null
+            val target = listOf("query", "url", "path", "file_path").firstNotNullOfOrNull { key ->
+                input.optString(key).takeIf { it.isNotBlank() }
+            }?.take(96) ?: return@mapNotNull null
+            val verb = if (kind == "read") "读取" else "搜索"
+            verb to target
+        }.distinct()
+        steps.forEach { (verb, target) ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                ReferenceIcon(if (kind == "read") ReferenceGlyph.Globe else ReferenceGlyph.Search, null, Modifier.size(15.dp), tint = SocratesDesign.Muted)
+                Spacer(Modifier.width(10.dp))
+                Text("$verb $target", style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (steps.isNotEmpty() && pages.isNotEmpty()) Spacer(Modifier.height(4.dp))
+        pages.forEach { (title, link) ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClickLabel = "打开来源") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
+                    }
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SourceFavicon(link.host, link.url, baseUrl, size = 20.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(link.host, style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        calls.forEach { call ->
+            ToolActivityDetailContent(call, emptyList(), onPrompt, toolRecords, includeTechnicalDetails = false, includeTextOutput = false)
         }
     }
 }
@@ -230,10 +275,12 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     val label = listOf(action, target).filter { it.isNotBlank() }.joinToString(" · ")
     val running = phase == "running"
     val ink = when {
-        !failed -> SocratesDesign.Muted
+        !failed -> SocratesDesign.Ink
         isSystemInDarkTheme() -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.error
     }
+    val iconTint = if (failed) ink else SocratesDesign.Muted
+    val stateTint = if (failed) ink else SocratesDesign.Muted
     val sheenTransition = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) rememberInfiniteTransition(label = "tool activity") else null
     val runningAlpha = sheenTransition?.animateFloat(
         .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
@@ -264,12 +311,12 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
         ) {
-            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
+            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
             Spacer(Modifier.width(10.dp))
             Text(label, Modifier.weight(1f, fill = false), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
-                Text(state, style = MaterialTheme.typography.labelMedium, color = ink)
+                Text(state, style = MaterialTheme.typography.labelMedium, color = stateTint)
             }
             Spacer(Modifier.width(6.dp))
             val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "tool disclosure")
@@ -300,74 +347,89 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
                 exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
                 Column {
-                Spacer(Modifier.height(6.dp))
-                if (name.isNotBlank()) DetailValue("工具", name)
-                val inputNodes = when {
-                    surfaceNodes.isNotEmpty() -> surfaceNodes
-                    name == "render_intelligent_ui" -> intelligentUiInputNodes(call)
-                    name == "image_search" -> intelligentUiImageSearchNodes(call)
-                    else -> emptyList()
-                }
-                if (inputNodes.isNotEmpty()) {
-                    val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
-                    IntelligentUiDocument(document, onPrompt, toolRecords)
-                }
-                val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
-                    ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
-                if (inputNodes.isEmpty()) arguments?.let { DetailValue("输入", ToolActivityText.structured(it)) }
-                call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", ToolActivityText.structured(it)) }
-                val preview = call.optString("_liveOutput")
-                if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
-                val outputs = toolOutputs(call)
-                outputs.forEachIndexed { index, output ->
-                    when (output.optString("kind")) {
-                        "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
-                        "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
-                        "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
-                            val stderr = output.optString("stream") == "stderr"
-                            ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
-                        }
-                        else -> ToolOutputValue("结果 ${index + 1}", output.optString("raw").ifBlank { ToolActivityText.structured(output) })
-                    }
-                }
-                call.optJSONArray("results")?.takeIf { it.length() > 0 && (name != "image_search" || inputNodes.isEmpty()) }?.let { DetailValue("补充结果", ToolActivityText.structured(it)) }
-                call.optJSONArray("attachments")?.let { attachments ->
-                    for (index in 0 until minOf(attachments.length(), 20)) {
-                        val attachment = attachments.optJSONObject(index)
-                        if (attachment == null) {
-                            DetailValue("附件 ${index + 1}", attachments.opt(index).toString())
-                            continue
-                        }
-                        val fileId = attachment.optString("fileId").ifBlank { attachment.optString("id") }
-                        val mime = attachment.optString("mimeType").ifBlank { attachment.optString("mime") }
-                        val dataUrl = attachment.optString("dataUrl")
-                        when {
-                            fileId.isNotBlank() -> ArtifactResult(fileId, mime, attachment.optString("name"))
-                            dataUrl.startsWith("data:image/") && dataUrl.length <= 2_000_000 -> RichResultView(JSONObject().put("kind", "artifact").put("mimeType", dataUrl.substringAfter("data:").substringBefore(';')).put("content", dataUrl.substringAfter(',', "")).put("name", attachment.optString("name")), "artifact")
-                            else -> DetailValue("附件 · ${attachment.optString("name").ifBlank { "文件" }}", ToolActivityText.structured(attachment))
-                        }
-                    }
-                }
-                if (outputs.isEmpty()) {
-                    call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let { ToolOutputValue("结果", displayJson(it)) }
-                }
-                listOf("errorText" to "错误", "error" to "错误", "stderr" to "错误输出", "detail" to "详情").forEach { (key, label) ->
-                    call.opt(key)?.takeUnless { it == JSONObject.NULL }?.toString()?.takeIf(String::isNotBlank)?.let { ToolOutputValue(label, it, format = false) }
-                }
-                call.optJSONArray("artifacts")?.let { artifacts ->
-                    for (index in 0 until artifacts.length()) {
-                        val artifact = artifacts.optJSONObject(index) ?: continue
-                        if (toolOutputs(call).none { it.optString("kind") == "artifact" && it.optString("fileId") == artifact.optString("id") }) {
-                            ArtifactResult(artifact.optString("id"), artifact.optString("mimeType"), artifact.optString("name"))
-                        }
-                    }
-                }
-                call.opt("plan")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("计划", ToolActivityText.structured(it)) }
-                call.opt("steps")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("步骤", ToolActivityText.structured(it)) }
+                ToolActivityDetailContent(call, surfaceNodes, onPrompt, toolRecords, includeTechnicalDetails = true)
             }
         }
     }
 }
+}
+
+
+@Composable
+private fun ToolActivityDetailContent(
+    call: JSONObject,
+    surfaceNodes: List<JSONObject>,
+    onPrompt: (String) -> Unit,
+    toolRecords: List<JSONObject>,
+    includeTechnicalDetails: Boolean,
+    includeTextOutput: Boolean = true,
+) {
+    Column {
+        val name = call.optString("name")
+        Spacer(Modifier.height(6.dp))
+        val inputNodes = when {
+            surfaceNodes.isNotEmpty() -> surfaceNodes
+            name == "render_intelligent_ui" -> intelligentUiInputNodes(call)
+            name == "image_search" -> intelligentUiImageSearchNodes(call)
+            else -> emptyList()
+        }
+        if (inputNodes.isNotEmpty()) {
+            val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
+            IntelligentUiDocument(document, onPrompt, toolRecords)
+        }
+        val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
+            ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
+        if (includeTechnicalDetails && inputNodes.isEmpty()) arguments?.let { DetailValue("输入", ToolActivityText.structured(it)) }
+        if (includeTechnicalDetails) call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", ToolActivityText.structured(it)) }
+        val preview = call.optString("_liveOutput")
+        if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
+        val outputs = toolOutputs(call)
+        outputs.forEachIndexed { index, output ->
+            when (output.optString("kind")) {
+                "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
+                "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
+                "text" -> if (includeTextOutput && inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
+                    val stderr = output.optString("stream") == "stderr"
+                    ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
+                }
+                else -> ToolOutputValue("结果 ${index + 1}", "该工具返回了暂时不能预览的结构化结果。")
+            }
+        }
+        if (includeTechnicalDetails) call.optJSONArray("results")?.takeIf { it.length() > 0 && (name != "image_search" || inputNodes.isEmpty()) }?.let { DetailValue("补充结果", ToolActivityText.structured(it)) }
+        call.optJSONArray("attachments")?.let { attachments ->
+            for (index in 0 until minOf(attachments.length(), 20)) {
+                val attachment = attachments.optJSONObject(index)
+                if (attachment == null) {
+                    DetailValue("附件 ${index + 1}", ToolActivityText.structured(attachments.opt(index)))
+                    continue
+                }
+                val fileId = attachment.optString("fileId").ifBlank { attachment.optString("id") }
+                val mime = attachment.optString("mimeType").ifBlank { attachment.optString("mime") }
+                val dataUrl = attachment.optString("dataUrl")
+                when {
+                    fileId.isNotBlank() -> ArtifactResult(fileId, mime, attachment.optString("name"))
+                    dataUrl.startsWith("data:image/") && dataUrl.length <= 2_000_000 -> RichResultView(JSONObject().put("kind", "artifact").put("mimeType", dataUrl.substringAfter("data:").substringBefore(';')).put("content", dataUrl.substringAfter(',', "")).put("name", attachment.optString("name")), "artifact")
+                    else -> DetailValue("附件 · ${attachment.optString("name").ifBlank { "文件" }}", ToolActivityText.structured(attachment))
+                }
+            }
+        }
+        if (outputs.isEmpty() && includeTextOutput) {
+            call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let { ToolOutputValue("结果", ToolActivityText.structured(it)) }
+        }
+        listOf("errorText" to "错误", "error" to "错误", "stderr" to "错误输出", "detail" to "详情").forEach { (key, label) ->
+            call.opt(key)?.takeUnless { it == JSONObject.NULL }?.toString()?.takeIf(String::isNotBlank)?.let { ToolOutputValue(label, it, format = false) }
+        }
+        call.optJSONArray("artifacts")?.let { artifacts ->
+            for (index in 0 until artifacts.length()) {
+                val artifact = artifacts.optJSONObject(index) ?: continue
+                if (toolOutputs(call).none { it.optString("kind") == "artifact" && it.optString("fileId") == artifact.optString("id") }) {
+                    ArtifactResult(artifact.optString("id"), artifact.optString("mimeType"), artifact.optString("name"))
+                }
+            }
+        }
+        if (includeTechnicalDetails) call.opt("plan")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("计划", ToolActivityText.structured(it)) }
+        if (includeTechnicalDetails) call.opt("steps")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("步骤", ToolActivityText.structured(it)) }
+    }
 }
 
 @Composable

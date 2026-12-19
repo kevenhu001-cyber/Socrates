@@ -164,7 +164,7 @@ internal fun NativeSidebarSurface(
                             fontSize = 13.sp, lineHeight = 19.sp, color = SocratesDesign.Muted)
                         Spacer(Modifier.height(8.dp))
                         SocratesTextButton(onClick = onAuth, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 6.dp)) {
-                            Text("登录或创建账户", color = SocratesDesign.Accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text("登录或创建账户", color = SocratesDesign.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
