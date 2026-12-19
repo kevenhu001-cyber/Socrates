@@ -73,8 +73,8 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
     onFileSources: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false) {
-    SocratesSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    SocratesSheet(onDismissRequest = onDismiss, floating = true) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
             AttachmentMenuLabel("添加")
             val attachmentHint = if (incognito) "隐秘聊天不可用" else null
             AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera, enabled = !incognito, hint = attachmentHint)
@@ -115,21 +115,19 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
     val disabledContent = SocratesDesign.Muted.copy(alpha = .62f)
     val contentColor = when {
         !enabled -> disabledContent
-        active -> SocratesDesign.Accent
         else -> SocratesDesign.Ink
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val well = SocratesDesign.Selected
-        Box(Modifier.size(44.dp).background(if (enabled) well else well.copy(alpha = well.alpha * .45f), CircleShape), contentAlignment = Alignment.Center) {
-            ReferenceIcon(icon, tint = contentColor)
-        }
-        Spacer(Modifier.width(12.dp))
+    val hintText = hint.takeIf { !enabled }
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp))
+        .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(icon, modifier = Modifier.size(21.dp), tint = contentColor)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = contentColor)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (hintText != null) Text(hintText, style = MaterialTheme.typography.bodySmall, color = disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Accent)
+        if (active) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(20.dp), tint = SocratesDesign.Ink)
     }
 }
 

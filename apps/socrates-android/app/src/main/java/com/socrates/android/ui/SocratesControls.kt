@@ -404,7 +404,8 @@ fun SocratesAlert(onDismissRequest: () -> Unit, confirmButton: @Composable () ->
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
-    containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null, content: @Composable ColumnScope.() -> Unit) {
+    containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null,
+    floating: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
     Dialog(onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -414,9 +415,13 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
             Box(Modifier.matchParentSize().clickable(interactionSource = remember { MutableInteractionSource() },
                 indication = null, onClickLabel = "关闭面板", onClick = onDismissRequest))
             NativeSurfaceEntrance(distance = 24.dp, initialAlpha = .72f) {
+                val shape = if (floating) RoundedCornerShape(SocratesDesign.DialogRadius)
+                    else RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius)
                 Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
-                    .clip(RoundedCornerShape(topStart = SocratesDesign.DialogRadius, topEnd = SocratesDesign.DialogRadius))
-                    .background(containerColor).blockPointerFallthrough().padding(top = 16.dp)) {
+                    .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp) else Modifier)
+                    .clip(shape)
+                    .background(containerColor).blockPointerFallthrough()
+                    .padding(top = 16.dp, bottom = if (floating) 14.dp else 0.dp)) {
                     content()
                 }
             }
