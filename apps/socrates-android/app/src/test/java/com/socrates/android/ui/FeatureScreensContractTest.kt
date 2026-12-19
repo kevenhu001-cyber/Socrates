@@ -66,6 +66,7 @@ class FeatureScreensContractTest {
             app.contains("if (profile) NativeSettingsDialog("))
         val settings = source("NativeSettings.kt")
         assertTrue(settings.contains("BackHandler { back() }"))
+        assertTrue(settings.contains(".blockPointerFallthrough()"))
         assertTrue(settings.contains("windowInsetsPadding(AppSafeInsets).imePadding()"))
         assertTrue(settings.contains("LazyColumn(modifier.fillMaxWidth(), state = state"))
         assertTrue(settings.contains("SettingsList(visible, paint, if (general) generalScroll else indexScroll, Modifier.weight(1f))"))

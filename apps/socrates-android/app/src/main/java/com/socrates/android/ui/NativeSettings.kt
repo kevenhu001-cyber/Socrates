@@ -158,7 +158,7 @@ internal fun NativeSettingsDialog(
             )
         }
     }
-    Box(Modifier.fillMaxSize().background(paint.page)) {
+    Box(Modifier.fillMaxSize().background(paint.page).blockPointerFallthrough()) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets).imePadding(),
             contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
