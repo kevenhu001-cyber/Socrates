@@ -231,7 +231,7 @@ private fun WebActivityDetailRows(kind: String, calls: List<JSONObject>, pages: 
             }
         }
         calls.forEach { call ->
-            ToolActivityDetailContent(call, emptyList(), onPrompt, toolRecords, includeTechnicalDetails = false, includeTextOutput = false)
+            ToolActivityDetailContent(call, emptyList(), onPrompt, toolRecords, includeTechnicalDetails = false, includeTextOutput = false, compactTextOutput = true)
         }
     }
 }
@@ -363,6 +363,7 @@ private fun ToolActivityDetailContent(
     toolRecords: List<JSONObject>,
     includeTechnicalDetails: Boolean,
     includeTextOutput: Boolean = true,
+    compactTextOutput: Boolean = false,
 ) {
     Column {
         val name = call.optString("name")
@@ -388,9 +389,12 @@ private fun ToolActivityDetailContent(
             when (output.optString("kind")) {
                 "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
                 "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
-                "text" -> if (includeTextOutput && inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
+                "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
                     val stderr = output.optString("stream") == "stderr"
-                    ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
+                    when {
+                        includeTextOutput -> ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
+                        compactTextOutput -> CompactToolOutputText(it, stderr)
+                    }
                 }
                 else -> ToolOutputValue("结果 ${index + 1}", "该工具返回了暂时不能预览的结构化结果。")
             }
@@ -413,8 +417,13 @@ private fun ToolActivityDetailContent(
                 }
             }
         }
-        if (outputs.isEmpty() && includeTextOutput) {
-            call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let { ToolOutputValue("结果", ToolActivityText.structured(it)) }
+        if (outputs.isEmpty()) {
+            call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let {
+                when {
+                    includeTextOutput -> ToolOutputValue("结果", ToolActivityText.structured(it))
+                    compactTextOutput -> CompactToolOutputText(ToolActivityText.structured(it), error = false)
+                }
+            }
         }
         listOf("errorText" to "错误", "error" to "错误", "stderr" to "错误输出", "detail" to "详情").forEach { (key, label) ->
             call.opt(key)?.takeUnless { it == JSONObject.NULL }?.toString()?.takeIf(String::isNotBlank)?.let { ToolOutputValue(label, it, format = false) }
@@ -429,6 +438,22 @@ private fun ToolActivityDetailContent(
         }
         if (includeTechnicalDetails) call.opt("plan")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("计划", ToolActivityText.structured(it)) }
         if (includeTechnicalDetails) call.opt("steps")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("步骤", ToolActivityText.structured(it)) }
+    }
+}
+
+@Composable
+private fun CompactToolOutputText(value: String, error: Boolean) {
+    val text = value.trim().take(1_600)
+    if (text.isBlank()) return
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (error) Text("错误输出", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (error) MaterialTheme.colorScheme.error else SocratesDesign.Ink,
+            maxLines = 7,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

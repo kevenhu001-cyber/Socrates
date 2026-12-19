@@ -30,6 +30,7 @@ class AgentActivityUiTest {
             .put("id", "s1").put("name", "web_search").put("status", "completed")
             .put("input", JSONObject().put("query", "Socrates Android"))
             .put("results", JSONArray().put(JSONObject().put("title", "Example").put("url", "https://example.com/a")))
+            .put("output", "匹配：Socrates Android agent 设计")
         val second = JSONObject()
             .put("id", "s2").put("name", "arxiv_search").put("status", "running")
             .put("input", JSONObject().put("query", "agent UI"))
@@ -42,6 +43,7 @@ class AgentActivityUiTest {
         compose.onNodeWithText("搜索 Socrates Android").assertIsDisplayed()
         compose.onNodeWithText("搜索 agent UI").assertIsDisplayed()
         compose.onNodeWithText("Example").assertIsDisplayed()
+        compose.onNodeWithText("匹配：Socrates Android agent 设计").assertIsDisplayed()
         compose.onNodeWithText("检索网页 · Socrates Android").assertDoesNotExist()
     }
 }
