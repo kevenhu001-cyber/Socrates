@@ -1429,10 +1429,10 @@ private fun ComposerActions(draft: String, ui: ChatUiState, onRecord: () -> Unit
         ComposerAction.Record -> "语音选项"
         ComposerAction.Busy -> "正在处理"
     }
-    val ready = action == ComposerAction.Record || action == ComposerAction.Send
+    val canDictate = action != ComposerAction.Busy
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        AnimatedVisibility(ready, enter = fadeIn(SocratesMotion.enter()), exit = fadeOut(SocratesMotion.exit())) {
-            SocratesIconButton(onClick = onRecord, enabled = ready) {
+        AnimatedVisibility(canDictate, enter = fadeIn(SocratesMotion.enter()), exit = fadeOut(SocratesMotion.exit())) {
+            SocratesIconButton(onClick = onRecord, enabled = canDictate) {
                 ReferenceIcon(ReferenceGlyph.Mic, "语音输入", Modifier.size(19.dp), SocratesDesign.ChatInk)
             }
         }
