@@ -79,7 +79,7 @@ class FeatureScreensContractTest {
         assertTrue(text.contains("key = \"providers-\$accountKey-\$server\""))
         assertTrue(text.contains("decorFitsSystemWindows = false"))
         assertTrue(text.contains("windowInsetsPadding(AppSafeInsets)"))
-        assertTrue(text.contains("heightIn(min = 60.dp)"))
+        assertTrue(text.contains("heightIn(min = 56.dp)"))
         val dialogBody = text.substringAfter("Dialog(onDismissRequest = onDismiss").substringBefore("deleting?.let")
         assertTrue("BackHandler must live in the dialog window to receive back", dialogBody.contains("BackHandler"))
     }
@@ -122,7 +122,7 @@ class FeatureScreensContractTest {
     @Test fun attachmentsAreLabeledOnceAndMissingRunDetailsAreExplained() {
         assertFalse("MessageDetails must not repeat MessageAttachmentList labels", source("MessageDetails.kt").contains("\"附件 · \""))
         assertTrue(source("TaskExecutionSheet.kt").contains("尚未获取到最近一次运行记录详情"))
-        assertTrue(source("ChatActions.kt").contains("heightIn(min = 60.dp)"))
+        assertTrue(source("ChatActions.kt").contains("heightIn(min = 56.dp)"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }
 }

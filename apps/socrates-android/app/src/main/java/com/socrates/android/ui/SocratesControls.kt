@@ -421,7 +421,7 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
                     .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp, bottom = 20.dp) else Modifier)
                     .clip(shape)
                     .background(containerColor).blockPointerFallthrough()
-                    .padding(top = 16.dp, bottom = if (floating) 14.dp else 0.dp)) {
+                    .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 10.dp else 0.dp)) {
                     content()
                 }
             }
