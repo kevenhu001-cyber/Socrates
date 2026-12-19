@@ -32,6 +32,7 @@ import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
+  AlertIcon,
   ArrowDownIcon,
   ArrowUpRightIcon,
   BranchIcon,
@@ -388,6 +389,7 @@ function ResponseSources({
           title={count}
           position="bottom"
           size="min(72dvh, 32rem)"
+          classNames={{ close: styles.sourceDrawerClose }}
           closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
         >
           <SourceList sources={pages} />
@@ -1498,10 +1500,10 @@ function useOrderedResponsePages() {
   }, [content, id, metadata?.custom, status, steps, records]);
 }
 
-// Keep execution metadata local to this answer. Only public operation names and
-// outcomes belong in the disclosure, never arguments, diagnostics or raw output.
+// Keep execution metadata local to this answer. Only an incomplete-work notice
+// and retry action stay public; step names, arguments, diagnostics and raw
+// output are never listed in the transcript.
 function ExecutionHistory() {
-  const [expanded, setExpanded] = useState(false);
   const t = useLanguage();
   const { content, id, status, metadata } = useAuiState((state) => state.message);
   const steps = useContext(ToolTraceContext);
@@ -1513,8 +1515,6 @@ function ExecutionHistory() {
   const running = status?.type === 'running';
   const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
   const history = content.flatMap<{
-    id: string;
-    label: string;
     outcome: ActivityState | 'empty' | 'partial';
     web: ReturnType<typeof webActivityKind>;
   }>((part) => {
@@ -1542,38 +1542,11 @@ function ExecutionHistory() {
     const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
     const outcome: ActivityState | 'empty' | 'partial' =
       state === 'done' && misses ? (!received ? 'error' : 'partial') : empty ? 'empty' : state;
-    const action =
-      web === 'search'
-        ? t({ en: 'Web search', zh: '网页搜索' })
-        : web === 'read'
-          ? t({ en: 'Read pages', zh: '阅读网页' })
-          : name === 'code_interpreter'
-            ? t({ en: 'Run code', zh: '运行代码' })
-            : Object.hasOwn(RUNNING_TITLES, name)
-              ? t(RUNNING_TITLES[name as keyof typeof RUNNING_TITLES]).replace(/^正在/, '')
-              : t({ en: 'Tool call', zh: '工具调用' });
-    const host =
-      web === 'read' && typeof record?.url === 'string'
-        ? searchSources([{ url: record.url }])[0]?.host
-        : undefined;
-    const label = host
-      ? action + ' · ' + host
-      : web === 'read' && expected > 1
-        ? t({ en: 'Read pages (' + expected + ')', zh: '阅读网页（' + expected + '）' })
-        : action;
-    return [{ id: part.toolCallId, label, outcome, web }];
+    return [{ outcome, web }];
   });
   if (!history.length) return null;
-  const labels = {
-    done: t({ en: 'Completed', zh: '已完成' }),
-    running: t({ en: 'Running', zh: '进行中' }),
-    stopped: t({ en: 'Stopped', zh: '已停止' }),
-    error: t({ en: 'Failed', zh: '失败' }),
-    unreturned: t({ en: 'No result', zh: '未返回结果' }),
-    partial: t({ en: 'Partial', zh: '部分完成' }),
-    empty: t({ en: 'No matches', zh: '无匹配结果' }),
-  };
   const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
+  if (running || !issues.length) return null;
   const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
   const webOnly = history.every((item) => item.web);
   const retry =
@@ -1604,33 +1577,25 @@ function ExecutionHistory() {
               });
   return (
     <div className={activityStyles.history}>
-      {!running && issues.length > 0 && (
-        <Group gap="xs" role="status">
-          <Text size="sm">{notice}</Text>
-          {retry && (
-            <ActionBarPrimitive.Reload asChild>
-              <Button color="secondary" variant="soft" pill size="sm">
-                {t({ en: 'Retry reply', zh: '重新生成回答' })}
-              </Button>
-            </ActionBarPrimitive.Reload>
-          )}
-        </Group>
-      )}
-      <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary>
-          {t({ en: 'Execution steps', zh: '执行过程' })} · {history.length}
-        </summary>
-        {expanded && (
-          <ol>
-            {history.map((item) => (
-              <li key={item.id}>
-                <span>{item.label}</span>
-                <span>{labels[item.outcome]}</span>
-              </li>
-            ))}
-          </ol>
+      <div className={activityStyles.notice} role="status">
+        <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
+        <Text size="sm" className={activityStyles.noticeText}>
+          {notice}
+        </Text>
+        {retry && (
+          <ActionBarPrimitive.Reload asChild>
+            <Button
+              color="secondary"
+              variant="soft"
+              pill
+              size="sm"
+              className={activityStyles.noticeRetry}
+            >
+              {t({ en: 'Retry reply', zh: '重新生成回答' })}
+            </Button>
+          </ActionBarPrimitive.Reload>
         )}
-      </details>
+      </div>
     </div>
   );
 }

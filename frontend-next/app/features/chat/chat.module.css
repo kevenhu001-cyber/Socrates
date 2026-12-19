@@ -129,6 +129,10 @@
   gap: 2px;
   pointer-events: auto;
 }
+.mobileThreadBar .threadCompose {
+  flex: none;
+  color: var(--sc-dimmed);
+}
 .mobileThreadTitleButton {
   position: absolute;
   inset-block-start: 50%;
@@ -2113,6 +2117,16 @@
 }
 .sourcesPopover .sourceScroll {
   border-radius: var(--sc-radius-panel);
+}
+.sourceDrawerClose:global(.mantine-Drawer-close) {
+  width: 36px;
+  height: 36px;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .sourceDrawerClose:global(.mantine-Drawer-close) {
+    width: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+  }
 }
 
 /* Expanded evidence stays a preview inside the answer: enough rows to scan and

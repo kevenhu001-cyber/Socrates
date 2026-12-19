@@ -352,6 +352,14 @@ function ThreadHeader({
           {title}
         </Title>
         <div className={styles.mobileThreadBar} data-thread-actions>
+          <IconButton
+            className={styles.threadCompose}
+            aria-label={newChatLabel}
+            title={newChatLabel}
+            onClick={() => navigate('/', { state: { newDraft: true } })}
+          >
+            <NewChatIcon size={20} />
+          </IconButton>
           <Menu position="bottom-end" width={244} returnFocus={!findOpen}>
             <Menu.Target>
               <button

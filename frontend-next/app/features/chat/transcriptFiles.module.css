@@ -13,6 +13,27 @@
   margin-block: 0 var(--sc-sp-2);
   margin-inline-start: auto;
 }
+/* Several generated files share one quiet panel instead of stacking a tower
+   of separate cards; each row still previews and downloads on its own. */
+.files[data-grouped] {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-panel);
+  background: var(--sc-panel);
+}
+.files[data-grouped] .tile {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.files[data-grouped] .tile + .tile {
+  border-block-start: 1px solid var(--sc-line-soft);
+}
+.files[data-grouped] .tile :is(.open, .download) {
+  border-radius: 0;
+}
 
 .tile {
   display: flex;
@@ -29,6 +50,10 @@
   text-decoration: none;
   font: inherit;
   -webkit-tap-highlight-color: transparent;
+}
+.tile :is(.open, .download):focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
 }
 
 .tile .open {

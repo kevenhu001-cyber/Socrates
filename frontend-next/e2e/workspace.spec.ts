@@ -2114,15 +2114,15 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   const activity = answer.getByRole('button', { name: 'View activity', exact: true });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(activity).toHaveCount(0);
-  const steps = answer.locator('details').filter({ hasText: 'Execution steps' });
-  await expect(steps).toHaveJSProperty('open', false);
-  await steps.locator('summary').click();
-  await expect(steps.getByText('Failed', { exact: true })).toBeVisible();
-  await expect(steps).not.toContainText(
+  await expect(answer.getByText('Execution steps')).toHaveCount(0);
+  await expect(answer.locator('details')).toHaveCount(0);
+  await expect(
+    answer.getByText('Some steps did not finish. Available results are shown.'),
+  ).toBeVisible();
+  await expect(answer).not.toContainText(
     /private failed attempt|private raw search error|Batch output/,
   );
   await page.screenshot({ path: testInfo.outputPath('expanded.png') });
-  await steps.locator('summary').click();
   await sources.click();
   const mdn = page.getByRole('link', { name: 'MDN — developer.mozilla.org' });
   await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
