@@ -74,7 +74,8 @@ internal fun NativeSidebarSurface(
 
     // Opening search from deep in history must reveal its field without losing the reading position.
     val history = rememberLazyListState()
-    val listState = if (searching) rememberLazyListState() else history
+    val searchResults = rememberLazyListState()
+    val listState = if (searching) searchResults else history
     val insets = AppSafeInsets.asPaddingValues()
     val top = if (searching) 12.dp else (53.dp - insets.calculateTopPadding()).coerceAtLeast(12.dp)
     val bottom = (34.dp - insets.calculateBottomPadding()).coerceAtLeast(8.dp)

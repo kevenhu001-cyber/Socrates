@@ -27,6 +27,8 @@ class NavigationLayoutTest {
         listOf("主页", "学习中心", "更多").forEach {
             assertTrue("Sidebar keeps phone destination $it", sidebar.contains("\"$it\""))
         }
+        assertTrue(sidebar.contains("val searchResults = rememberLazyListState()"))
+        assertTrue(sidebar.contains("val listState = if (searching) searchResults else history"))
     }
 
     @Test fun drawerIsAnInWindowOverlaySoTheScrimAndFooterCoverTheRealWindow() {
