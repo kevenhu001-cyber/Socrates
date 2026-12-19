@@ -123,7 +123,12 @@ class FeatureScreensContractTest {
     @Test fun attachmentsAreLabeledOnceAndMissingRunDetailsAreExplained() {
         assertFalse("MessageDetails must not repeat MessageAttachmentList labels", source("MessageDetails.kt").contains("\"附件 · \""))
         assertTrue(source("TaskExecutionSheet.kt").contains("尚未获取到最近一次运行记录详情"))
-        assertTrue(source("ChatActions.kt").contains("heightIn(min = 48.dp)"))
+        val actions = source("ChatActions.kt")
+        assertTrue(actions.contains("heightIn(min = 52.dp)"))
+        assertTrue(actions.contains("ChatModePresets.all.forEach"))
+        assertFalse(actions.contains("chunked(2)"))
+        assertTrue(actions.contains("floatingOffset = (-145).dp"))
+        assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }
 }

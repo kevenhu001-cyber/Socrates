@@ -47,12 +47,14 @@ class NativeUiTest {
     @Test fun incognitoHomeUsesEphemeralPlaceholderAndHidesDurableModes() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("隐秘聊天")
         compose.onNodeWithText("隐秘聊天").performClick()
         compose.onNodeWithText("隐秘聊天，不会被保存").assertExists()
         compose.onNodeWithContentDescription("聊天工具").performClick()
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("拍照", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("深度调研", substring = true) and isNotEnabled()).fetchSemanticsNodes().isNotEmpty())
         org.junit.Assert.assertTrue(compose.onAllNodes(hasText("写作", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty())
+        revealAttachmentAction("退出隐秘聊天")
         compose.onNodeWithText("退出隐秘聊天").performClick()
         compose.onNodeWithText("询问 Socrates").assertExists()
     }
@@ -172,7 +174,7 @@ class NativeUiTest {
     @Test fun attachmentButtonUsesAuthGateBeforeOpeningPicker() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        compose.onNodeWithText("文件").performClick()
+        compose.onNodeWithText("添加照片和文件").performClick()
         compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
@@ -200,6 +202,7 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("未发送的草稿")
         compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("推理强度")
         compose.onNodeWithText("推理强度").performClick()
         compose.onNodeWithContentDescription("调节思考强度")
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(2f) }
@@ -209,6 +212,7 @@ class NativeUiTest {
         compose.onNodeWithText("不启用").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("未发送的草稿")
         compose.onNodeWithContentDescription("聊天工具").performClick()
+        revealAttachmentAction("推理强度")
         compose.onNodeWithText("推理强度").performClick()
         compose.onNodeWithContentDescription("已选择").assertExists()
         compose.onNodeWithText("高").performClick()
@@ -226,6 +230,20 @@ class NativeUiTest {
 
     @After fun clearNativeSettings() {
         compose.activity.getSharedPreferences("socrates_native_settings", 0).edit().clear().apply()
+    }
+
+    private fun revealAttachmentAction(text: String) {
+        repeat(5) {
+            val sheet = compose.onNodeWithTag("attachment-sheet").fetchSemanticsNode().boundsInRoot
+            val fullyVisible = compose.onAllNodesWithText(text).fetchSemanticsNodes().any { node ->
+                val bounds = node.boundsInRoot
+                bounds.top >= sheet.top && bounds.bottom <= sheet.bottom
+            }
+            if (fullyVisible) return
+            compose.onNodeWithTag("attachment-sheet").performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        compose.onNodeWithText(text).assertIsDisplayed()
     }
 
     private fun waitHome() {

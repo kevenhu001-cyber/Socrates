@@ -87,10 +87,10 @@ class NativeControlsParityTest {
         val sheet = controls.substringAfter("fun SocratesSheet(").substringBefore("fun SocratesSwitch(")
         assertFalse("The shipped phone sheets hide the grabber", sheet.contains("size(34.dp, 4.dp)"))
         assertTrue(sheet.contains("containerColor: Color = SocratesDesign.FloatSurface"))
-        assertTrue(sheet.contains("SyncDialogSystemBars(clearDim = false)"))
+        assertTrue(sheet.contains("SyncDialogSystemBars(clearDim = !dimBehind)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("SocratesSheet(onDismissRequest = onDismiss, containerColor = SocratesDesign.Surface)"))
         assertFalse(uiSource("UtilityScreens.kt").contains("sheetState = sheetState, containerColor = SocratesDesign.Surface"))
-        assertTrue(sheet.contains("topStart = SocratesDesign.DialogRadius"))
+        assertTrue(sheet.contains("topStart = cornerRadius"))
         assertTrue(controls.contains("padding(20.dp).clip(RoundedCornerShape(SocratesDesign.DialogRadius))"))
     }
 
