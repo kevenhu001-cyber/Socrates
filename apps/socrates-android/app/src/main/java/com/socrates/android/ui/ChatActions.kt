@@ -198,6 +198,7 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
 
 @Composable
 private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit, onSelect: (Int) -> Unit) {
+    val effortTrackFill = if (isSystemInDarkTheme()) Color(0xFF76767C) else Color(0xFFC1C1C6)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
     val select by rememberUpdatedState(onSelect)
@@ -270,7 +271,7 @@ private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit,
         }
         val start = center(0f)
         val knob = center(thumb)
-        val accent = Color(0xFF0285FF)
+        val accent = effortTrackFill
         drawLine(SocratesDesign.LineStrong, start, center(end.toFloat()), 24.dp.toPx(), StrokeCap.Round)
         drawLine(accent, start, knob, 24.dp.toPx(), StrokeCap.Round)
         for (i in 0..end) drawCircle(if (i <= thumb) Color.White.copy(alpha = .33f) else SocratesDesign.Faint, 2.dp.toPx(), center(i.toFloat()))
