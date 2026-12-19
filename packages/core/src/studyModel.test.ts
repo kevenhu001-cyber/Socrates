@@ -17,6 +17,9 @@ import {
   mistakeView,
   nextConfidence,
   normalizeKnowledgeStatus,
+  rankRecallItems,
+  reviewIntervalDays,
+  reviewUrgencyDays,
   normalizeMistakeFilter,
   separateBoxes,
   snapshotHistory,
@@ -408,5 +411,70 @@ test('RN-14 mergeSessionMistakes: every session, open session first among equals
     ),
     ['s'],
     'home (no open session) still sees every session',
+  );
+});
+
+test('reviewIntervalDays stretches with the grade and clamps out-of-range input', () => {
+  assert.equal(reviewIntervalDays(0), 0);
+  assert.equal(reviewIntervalDays(1), 0);
+  assert.equal(reviewIntervalDays(2), 1);
+  assert.equal(reviewIntervalDays(3), 3);
+  assert.equal(reviewIntervalDays(5), 14);
+  assert.equal(reviewIntervalDays(9), 14);
+  assert.equal(reviewIntervalDays(undefined), 0);
+});
+
+test('reviewUrgencyDays anchors unreviewed concepts on their last assessment', () => {
+  const now = Date.parse('2026-03-10T00:00:00Z');
+  /* Reviewed 5 days ago with a top grade: not due for another 9 days. */
+  const fresh = reviewUrgencyDays(
+    { lastReviewedAt: '2026-03-05T00:00:00Z', confidenceScore: 5 },
+    now,
+  );
+  assert.ok(Math.abs(fresh - -9) < 0.01);
+  /* Never self-reviewed, assessed 4 days ago at confidence 2: 3 days overdue. */
+  const overdue = reviewUrgencyDays(
+    { lastAssessedAt: '2026-03-06T00:00:00Z', confidenceScore: 2 },
+    now,
+  );
+  assert.ok(Math.abs(overdue - 3) < 0.01);
+  /* Neither reviewed nor assessed: due now. */
+  assert.equal(reviewUrgencyDays({}, now), 0);
+  /* The explicit review wins over an older assessment. */
+  const both = reviewUrgencyDays(
+    {
+      lastReviewedAt: '2026-03-09T00:00:00Z',
+      lastAssessedAt: '2026-02-01T00:00:00Z',
+      confidenceScore: 3,
+    },
+    now,
+  );
+  assert.ok(Math.abs(both - -2) < 0.01);
+});
+
+test('rankRecallItems orders overdue first, due-now next, future filler last', () => {
+  const now = Date.parse('2026-03-10T00:00:00Z');
+  const overdue = {
+    name: 'overdue',
+    lastReviewedAt: '2026-03-01T00:00:00Z',
+    confidenceScore: 3,
+  };
+  const dueNow = { name: 'new' };
+  const future = {
+    name: 'future',
+    lastReviewedAt: '2026-03-09T00:00:00Z',
+    confidenceScore: 5,
+  };
+  const ranked = rankRecallItems([future, dueNow, overdue], now);
+  assert.deepEqual(
+    ranked.map((item) => item.name),
+    ['overdue', 'new', 'future'],
+  );
+  /* Input order is stable within equal urgency: no reshuffle on refetch. */
+  const a = { name: 'a' };
+  const b = { name: 'b' };
+  assert.deepEqual(
+    rankRecallItems([a, b], now).map((item) => item.name),
+    ['a', 'b'],
   );
 });

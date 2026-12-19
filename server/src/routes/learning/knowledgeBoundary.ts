@@ -20,6 +20,10 @@ const UpdateKnowledgeNodeSchema = z.object({
   nodeIndex: z.number().int().nonnegative(),
   confidenceScore: z.number().int().min(0).max(5).optional(),
   userNote: z.string().max(20000).optional(),
+  /* The recall deck passes this when a grade is a genuine self-test;
+     manual confidence edits leave it off so only real recall reschedules
+     the concept's next review. */
+  recordReview: z.boolean().optional(),
 });
 
 /* ─── Aggregate kbNodes across sessions for the current user ───
@@ -91,6 +95,8 @@ router.get('/', async (req, res, next) => {
           definition: typeof node.definition === 'string' ? node.definition : null,
           lastEvidence: typeof node.lastEvidence === 'string' ? node.lastEvidence : null,
           lastAssessedAt: typeof node.lastAssessedAt === 'string' ? node.lastAssessedAt : null,
+          lastReviewedAt:
+            typeof node.last_reviewed_at === 'string' ? node.last_reviewed_at : null,
           links: Array.isArray(node.links)
             ? node.links.slice(0, 24).flatMap((link: unknown) => {
                 if (!link || typeof link !== 'object') return [];
@@ -147,6 +153,7 @@ router.patch('/node', async (req, res, next) => {
     const updated = { ...current } as Record<string, unknown>;
     if (parsed.confidenceScore !== undefined) updated.confidence_score = parsed.confidenceScore;
     if (parsed.userNote !== undefined) updated.user_note = parsed.userNote;
+    if (parsed.recordReview) updated.last_reviewed_at = new Date().toISOString();
     nodes[parsed.nodeIndex] = updated;
 
     await db
@@ -170,6 +177,8 @@ router.patch('/node', async (req, res, next) => {
       confidenceScore: typeof updated.confidence_score === 'number' ? updated.confidence_score : 0,
       systemNote: typeof updated.system_note === 'string' ? updated.system_note : null,
       userNote: typeof updated.user_note === 'string' ? updated.user_note : null,
+      lastReviewedAt:
+        typeof updated.last_reviewed_at === 'string' ? updated.last_reviewed_at : null,
       history: Array.isArray(updated.history) ? updated.history.slice(-30) : [],
     });
   } catch (err) {

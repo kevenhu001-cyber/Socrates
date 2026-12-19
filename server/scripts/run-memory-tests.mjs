@@ -33,6 +33,7 @@ const suites = [
   'oauthFlow.test.js',
   'projectConnectorDisconnect.test.js',
   'protocolDiscoveryRoutes.test.js',
+  'redoMistake.test.mjs',
   'researchJobsDb.test.js',
   'scheduledTaskIntegrityMigration.test.mjs',
   'scheduledTaskRoutes.test.js',
@@ -44,6 +45,7 @@ const suites = [
   'suggestions.test.js',
   'systemModels.test.js',
   'ttsStore.test.js',
+  'tutorKnowledgeContext.test.mjs',
   'workspaceOrganizationRoutes.test.js',
 ];
 

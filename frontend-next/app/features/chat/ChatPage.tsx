@@ -164,10 +164,13 @@ export default function ChatPage() {
     composeSend?: unknown;
     adoptedFrom?: unknown;
     newDraft?: boolean;
+    redoMistakeId?: unknown;
   } | null;
   const initialPrompt =
     typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
   const initialAutoSend = routeState?.composeSend === true;
+  const redoMistakeId =
+    typeof routeState?.redoMistakeId === 'string' ? routeState.redoMistakeId : undefined;
   const adoptedFrom =
     typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
@@ -228,6 +231,7 @@ export default function ChatPage() {
       }
       initialPrompt={initialPrompt}
       initialAutoSend={initialAutoSend}
+      redoMistakeId={redoMistakeId}
     />
   );
 }
@@ -467,6 +471,7 @@ function Conversation({
   initialPrompt,
   initialAutoSend = false,
   conversationKey,
+  redoMistakeId,
 }: Readonly<{
   session?: SessionDetail;
   userId: string;
@@ -475,9 +480,17 @@ function Conversation({
   initialPrompt?: string;
   initialAutoSend?: boolean;
   conversationKey: string;
+  redoMistakeId?: string;
 }>) {
   const { model, pending, loadFailure } = useModels();
-  const conversation = useConversation({ session, userId, model, projectId, conversationKey });
+  const conversation = useConversation({
+    session,
+    userId,
+    model,
+    projectId,
+    conversationKey,
+    redoMistakeId,
+  });
   if (session?.kind === 'exam')
     return <Navigate to={`/exam/${encodeURIComponent(session.id)}`} replace />;
   return (

@@ -3687,6 +3687,12 @@ paths:
         `auto` (and an absent field) answers in the language of the user's
         message; `zh` or `en` pins the answer language for that turn. The
         field is optional and additive.
+        Tutor-mode requests may carry an optional `redoMistakeId` (uuid) naming
+        the mistake-book entry the learner is reworking in this conversation.
+        The server links it to the session, injects the retry context on later
+        turns (so the field need only be sent once), and the tutor closes the
+        loop through the resolve_mistake tool once the learner verifiably
+        corrects the exercise. The field is optional and additive.
         `ephemeral: true` requests an incognito live stream: the server does
         not create a chat turn, mirror turn events, checkpoint content, or write
         session message rows for the stream. The answer exists only while the
@@ -4996,6 +5002,9 @@ paths:
                 nodeIndex: { type: integer, minimum: 0 }
                 confidenceScore: { type: integer, minimum: 0, maximum: 5 }
                 userNote: { type: string, maxLength: 20000 }
+                recordReview:
+                  type: boolean
+                  description: Pass true when this grade is a genuine recall self-test (flashcard deck); manual confidence edits omit it so only real recall reschedules review.
       responses:
         '200':
           description: Updated knowledge node
@@ -5010,6 +5019,7 @@ paths:
                   nodeIndex: { type: integer }
                   confidenceScore: { type: integer }
                   userNote: { type: string, nullable: true }
+                  lastReviewedAt: { type: string, format: date-time, nullable: true }
         '400': { description: Invalid node index or session }
 
 
@@ -5501,6 +5511,11 @@ components:
         status: { type: string, enum: [fuzzy, internalized, blank] }
         sessionId: { type: string, format: uuid }
         sessionTitle: { type: string, nullable: true }
+        lastReviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last genuine recall self-test time; drives spaced-repetition scheduling.
 
     Mistake:
       type: object
@@ -5513,7 +5528,13 @@ components:
         correctAnswer: { type: string, nullable: true }
         source: { type: string, enum: [quiz, practice, manual] }
         isResolved: { type: boolean }
+        isFavorite: { type: boolean }
         resolvedAt: { type: string, format: date-time, nullable: true }
+        redoSessionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Tutor session this mistake is being reworked in, linked by the redo flow.
         collectedAt: { type: string, format: date-time }
 
     FileRef:

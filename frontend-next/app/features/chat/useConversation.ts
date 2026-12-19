@@ -246,12 +246,18 @@ export function useConversation({
   model,
   projectId,
   conversationKey,
+  redoMistakeId,
 }: {
   session?: SessionDetail;
   userId: string;
   model?: Model;
   projectId?: string;
   conversationKey: string;
+  /* The mistake this conversation is reworking (mistake-book redo entry).
+     Captured once on mount — the router state that carried it is cleared
+     after the draft consumes it, while the server keeps the linkage for
+     later turns and reloads. */
+  redoMistakeId?: string;
 }) {
   const t = useLanguage();
   const customInstructions = useAccount().data?.customInstructions;
@@ -302,6 +308,7 @@ export function useConversation({
   const busy = useRef(false);
   const mounted = useRef(false);
   const sessionId = useRef(session?.id);
+  const redoMistakeIdRef = useRef(redoMistakeId);
   const uploadedFiles = useRef(new Map<string, StoredAttachment>());
   // assistant-ui owns the submission and caches successful siblings on retry.
   // Only track results while a batch is pending, keyed by the local file ID.
@@ -772,6 +779,8 @@ export function useConversation({
             mode,
             reasoning_effort: reasoning === 'auto' ? undefined : reasoning,
             learningMode: mode === 'tutor' ? (learningMode ?? undefined) : undefined,
+            redoMistakeId:
+              mode === 'tutor' && !incognito ? redoMistakeIdRef.current : undefined,
             clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             replyLanguage: readReplyLanguage(),
           },

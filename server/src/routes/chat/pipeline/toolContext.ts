@@ -475,6 +475,7 @@ export async function createStreamToolContext(
   if (req.body?.ephemeral === true) {
     unavailableTools.add(TOOL_NAMES.saveMemory);
     unavailableTools.add(TOOL_NAMES.updateKnowledgeMap);
+    unavailableTools.add(TOOL_NAMES.resolveMistake);
     unavailableTools.add(TOOL_NAMES.createSite);
     unavailableTools.add(TOOL_NAMES.scheduleTask);
     unavailableTools.add(TOOL_NAMES.startDeepResearch);

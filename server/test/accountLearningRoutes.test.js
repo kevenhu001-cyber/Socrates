@@ -378,6 +378,17 @@ test('knowledge boundary aggregates and updates only an owned session node', asy
   assert.equal(updated.status, 200);
   assert.equal(updated.body.confidenceScore, 5);
   assert.equal(updated.body.userNote, 'reviewed');
+  /* A manual confidence edit is not a recall event: no review stamp, so the
+     concept's spaced-repetition schedule stays anchored on real recall. */
+  assert.equal(updated.body.lastReviewedAt, null);
+  const graded = await f.request('/api/knowledge-boundary/node', {
+    method: 'PATCH',
+    body: { sessionId: ownerSession, nodeIndex: 0, confidenceScore: 4, recordReview: true },
+  });
+  assert.equal(graded.status, 200);
+  assert.ok(graded.body.lastReviewedAt, 'a deck grade stamps the review time');
+  const stamped = await f.request('/api/knowledge-boundary');
+  assert.equal(stamped.body.items[0].lastReviewedAt, graded.body.lastReviewedAt);
   const forbidden = await f.request('/api/knowledge-boundary/node', {
     method: 'PATCH',
     body: { sessionId: theirs.id, nodeIndex: 0, userNote: 'tamper' },

@@ -22,6 +22,7 @@ import { executeReadToolResult } from './readToolResult.js';
 import { executeReadAttachment } from './readAttachment.js';
 import { executeSaveMemory } from './saveMemory.js';
 import { executeUpdateKnowledgeMap } from './updateKnowledgeMap.js';
+import { executeResolveMistake } from './resolveMistake.js';
 import { executeDocumentTool } from './document.js';
 import { executeCreateSite } from './createSite.js';
 import { executeScheduleTask } from './scheduleTask.js';
@@ -49,6 +50,7 @@ export function createToolExecutorRegistry(): ToolExecutorRegistry {
     [TOOL_NAMES.readToolResult, executeReadToolResult],
     [TOOL_NAMES.saveMemory, executeSaveMemory],
     [TOOL_NAMES.updateKnowledgeMap, executeUpdateKnowledgeMap],
+    [TOOL_NAMES.resolveMistake, executeResolveMistake],
     [TOOL_NAMES.renderIntelligentUi, executeIntelligentUi],
     [TOOL_NAMES.getUiContract, executeGetUiContract],
     [TOOL_NAMES.patchIntelligentUi, executePatchIntelligentUi],
