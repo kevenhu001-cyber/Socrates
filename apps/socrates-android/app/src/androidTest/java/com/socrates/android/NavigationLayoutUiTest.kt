@@ -347,6 +347,18 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("分享会话链接").assertIsDisplayed()
     }
 
+    @Test fun recordingDisablesNewChatInConversationMenu() {
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    ChatHeader(false, true, ChatSession(id = "active", title = "进行中的对话"), {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("对话菜单").performClick()
+        compose.onNodeWithText("新建对话").assertIsNotEnabled()
+    }
+
     @Test fun providerDetailsAndActivationAreSeparateActions() {
         var opened = 0
         var activated = 0

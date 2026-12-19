@@ -684,7 +684,7 @@ internal fun ChatHeader(
                 }
                 SocratesMenu(menu, { menu = false }, modifier = Modifier.width(206.dp)) {
                     fun action(key: String) { menu = false; onConversationAction(key) }
-                    SocratesMenuItem({ Text("新建对话") }, { menu = false; onNew() }, leadingIcon = { ReferenceIcon(ReferenceGlyph.NewChat) })
+                    SocratesMenuItem({ Text("新建对话") }, { menu = false; onNew() }, enabled = !recording, leadingIcon = { ReferenceIcon(ReferenceGlyph.NewChat) })
                     SocratesMenuItem({ Text("隐秘聊天") }, { action("incognito") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.EyeOff) })
                     if (session?.persisted == true) SocratesMenuItem({ Text("分享会话链接") }, { action("link") }, leadingIcon = { ReferenceIcon(ReferenceGlyph.Share) })
                     val parentId = session?.wire?.optJSONObject("branchedFrom")?.optString("sessionId")?.takeIf(String::isNotBlank)

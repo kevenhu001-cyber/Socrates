@@ -23,6 +23,11 @@ class NavigationLayoutTest {
         assertTrue(source("SocratesApp.kt").contains("hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true"))
     }
 
+    @Test fun recordingCannotStartNewChatFromConversationMenu() {
+        val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
+        assertTrue(header.contains("SocratesMenuItem({ Text(\"新建对话\") }, { menu = false; onNew() }, enabled = !recording"))
+    }
+
     @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {
         val app = source("SocratesApp.kt")
         val sidebar = source("NativeSidebarSurface.kt")
