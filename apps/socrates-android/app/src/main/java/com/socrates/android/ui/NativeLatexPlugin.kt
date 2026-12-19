@@ -136,13 +136,34 @@ internal class NativeLatexPlugin(
             if (!inline) return super.getSize(paint, text, start, end, fm)
             val bounds = async.bounds
             if (fm != null) {
-                val half = bounds.bottom / 2
-                fm.ascent = -half
-                fm.descent = half
+                // Reserve exactly the formula's own height/depth so its baseline lands on the
+                // surrounding text baseline, matching real TeX inline alignment.
+                val ratio = inlineBaselineRatio(async)
+                val above = (bounds.height() * ratio + .5f).toInt()
+                val below = bounds.height() - above
+                fm.ascent = -above
+                fm.descent = below
                 fm.top = fm.ascent
-                fm.bottom = half
+                fm.bottom = fm.descent
             }
             return bounds.right
+        }
+
+        override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+            // Inline math aligns its axis (approximately the bitmap center) with the font math
+            // axis above the Latin baseline. The stock center-in-line-box alignment sinks every
+            // formula because CJK glyphs optically ride above the line center.
+            if (!inline || !drawable.hasResult()) {
+                super.draw(canvas, text, start, end, x, top, y, bottom, paint)
+                return
+            }
+            drawable.initWithKnownDimensions(canvas.width, paint.textSize)
+            val bounds = drawable.bounds
+            val translationY = y - bounds.height() * inlineBaselineRatio(drawable)
+            val save = canvas.save()
+            canvas.translate(x, translationY)
+            drawable.draw(canvas)
+            canvas.restoreToCount(save)
         }
     }
 }
@@ -208,6 +229,9 @@ private class NativeLatexBlockParserFactory : org.commonmark.parser.block.Abstra
 private fun copyableLatex(latex: String, block: Boolean): String =
     (if (block) "\\[" else "\\(") + latex.trim() + (if (block) "\\]" else "\\)")
 
+private fun inlineBaselineRatio(async: AsyncDrawable): Float =
+    ((async.result as? RenderedLatexDrawable)?.rendered?.baseLineRatio ?: .75f).coerceIn(0f, 1f)
+
 private const val MATH_PLACEHOLDER = "[公式]"
 private const val MAX_BITMAP_PIXELS = 1_500_000
 private const val RENDER_SCALE = 2
@@ -228,9 +252,9 @@ internal class NativeLatexAsyncDrawable(
 ) : AsyncDrawable(destination, loader, resolver, null)
 
 private data class NativeLatexKey(val latex: String, val block: Boolean, val textSize: Float, val color: Int)
-private class RenderedLatex(val bitmap: Bitmap, val width: Int, val height: Int)
+private class RenderedLatex(val bitmap: Bitmap, val width: Int, val height: Int, val baseLineRatio: Float)
 
-private class RenderedLatexDrawable(private val rendered: RenderedLatex) : Drawable() {
+private class RenderedLatexDrawable(val rendered: RenderedLatex) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     init { setBounds(0, 0, rendered.width, rendered.height) }
     override fun draw(canvas: Canvas) {
@@ -378,7 +402,8 @@ private class NativeLatexLoader(
             canvas.scale(RENDER_SCALE.toFloat(), RENDER_SCALE.toFloat())
             source.setBounds(0, 0, width, height)
             source.draw(canvas)
-            return RenderedLatex(bitmap, width, height)
+            val baseLine = runCatching { source.icon().baseLine }.getOrDefault(.75f).coerceIn(0f, 1f)
+            return RenderedLatex(bitmap, width, height, baseLine)
         }
     }
 
@@ -405,7 +430,7 @@ private class NativeLatexLoader(
         val canvas = Canvas(bitmap)
         canvas.scale(RENDER_SCALE.toFloat(), RENDER_SCALE.toFloat())
         canvas.drawText(label, horizontalPadding, verticalPadding - metrics.ascent, paint)
-        return RenderedLatex(bitmap, width, height)
+        return RenderedLatex(bitmap, width, height, .8f)
     }
 
     private companion object {

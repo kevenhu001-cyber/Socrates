@@ -202,8 +202,9 @@ fun SocratesTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabl
 
 @Composable
 fun SocratesOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius),
     content: @Composable RowScope.() -> Unit) {
-    SocratesTextButton(onClick, modifier.border(1.dp, SocratesDesign.Line, RoundedCornerShape(SocratesDesign.ControlRadius)), enabled, content = content)
+    SocratesTextButton(onClick, modifier.border(1.dp, SocratesDesign.Line, shape), enabled, content = content)
 }
 
 @Composable
@@ -256,6 +257,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     singleLine: Boolean = false, minLines: Int = 1, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius), minHeight: Dp = 44.dp, visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
+    filled: Boolean = true,
     isError: Boolean = false, supportingText: (@Composable () -> Unit)? = null) {
     var focused by remember { mutableStateOf(false) }
     Column(modifier.alpha(if (enabled) 1f else .45f).semantics {
@@ -270,7 +272,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = SocratesDesign.Ink), cursorBrush = SolidColor(SocratesDesign.Ink),
             modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).onFocusChanged { focused = it.isFocused },
             decorationBox = { inner ->
-                Row(Modifier.fillMaxWidth().clip(shape).background(SocratesDesign.ComposerSurface)
+                Row(Modifier.fillMaxWidth().clip(shape).background(if (filled) SocratesDesign.ComposerSurface else Color.Transparent)
                     .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.Focus else SocratesDesign.Line, shape)
                     .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
