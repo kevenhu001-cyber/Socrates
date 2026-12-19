@@ -29,6 +29,7 @@ class NavigationLayoutTest {
         }
         assertTrue(sidebar.contains("val searchResults = rememberLazyListState()"))
         assertTrue(sidebar.contains("val listState = if (searching) searchResults else history"))
+        assertTrue(sidebar.contains("if (searching) searchResults.scrollToItem(0)"))
     }
 
     @Test fun drawerIsAnInWindowOverlaySoTheScrimAndFooterCoverTheRealWindow() {
