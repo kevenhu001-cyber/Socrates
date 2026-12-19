@@ -127,16 +127,16 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
         !enabled -> disabledContent
         else -> SocratesDesign.Ink
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp))
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
         .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ReferenceIcon(icon, modifier = Modifier.size(22.dp), tint = if (enabled) tint ?: contentColor else disabledContent)
-        Spacer(Modifier.width(15.dp))
+        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(icon, modifier = Modifier.size(19.dp), tint = if (enabled) tint ?: contentColor else disabledContent)
+        Spacer(Modifier.width(12.dp))
         Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
             color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (hint != null) {
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
