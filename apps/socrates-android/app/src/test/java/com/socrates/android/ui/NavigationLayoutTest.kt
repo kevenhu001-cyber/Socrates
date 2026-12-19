@@ -19,6 +19,10 @@ class NavigationLayoutTest {
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
     }
 
+    @Test fun savedConversationWithoutMessagesKeepsMenuAvailable() {
+        assertTrue(source("SocratesApp.kt").contains("hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true"))
+    }
+
     @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {
         val app = source("SocratesApp.kt")
         val sidebar = source("NativeSidebarSurface.kt")

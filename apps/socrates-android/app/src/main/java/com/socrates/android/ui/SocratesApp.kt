@@ -398,7 +398,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         "delete" -> ui.current?.let { sessionAction = it; sessionTitle = it.title; rename = false }
                     }
                 }, onMenu = { focus.clearFocus(); keyboard?.hide(); scope.launch { drawer.open() } }, onNew = ::startNewChat,
-                    onVoice = { voiceMenu = true }, hasConversation = ui.messages.isNotEmpty(),
+                    onVoice = { voiceMenu = true }, hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true,
                     onWorkChange = { next ->
                         if (next) { focus.clearFocus(); keyboard?.hide(); closeFind() }
                         work = next
