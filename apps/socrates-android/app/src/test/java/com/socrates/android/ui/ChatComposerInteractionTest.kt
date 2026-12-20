@@ -16,6 +16,7 @@ class ChatComposerInteractionTest {
         assertEquals(ComposerAction.Send, ChatComposerInteraction.action("消息", false, false, false))
         assertEquals(ComposerAction.Send, ChatComposerInteraction.action("追问", false, true, false))
         assertEquals(ComposerAction.Stop, ChatComposerInteraction.action(" ", false, true, false))
+        assertEquals(ComposerAction.Stop, ChatComposerInteraction.action(" ", true, true, false))
         assertEquals(ComposerAction.Record, ChatComposerInteraction.action(" \n", false, false, false))
     }
 

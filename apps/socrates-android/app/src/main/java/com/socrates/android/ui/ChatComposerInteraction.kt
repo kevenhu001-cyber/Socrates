@@ -24,7 +24,7 @@ internal enum class ComposerAction { Stop, Send, Record, Busy }
 internal object ChatComposerInteraction {
     fun action(text: String, hasAttachments: Boolean, streaming: Boolean, busy: Boolean): ComposerAction = when {
         busy -> ComposerAction.Busy
-        text.isNotBlank() || hasAttachments -> ComposerAction.Send
+        text.isNotBlank() || (hasAttachments && !streaming) -> ComposerAction.Send
         streaming -> ComposerAction.Stop
         else -> ComposerAction.Record
     }
