@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -327,6 +328,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     LaunchedEffect(ui.loggedIn, ui.baseUrl) { if (!ui.loggedIn) { globalSearch = false; pendingSearchHit = null; searchOpenError = null; jumpId = null; projectPicker = false; uploadedFiles = false; reasoningMenu = false; resource = null; account = false; shareSession = null; learningId = null; learningKind = null } }
     LaunchedEffect(ui.error) { ui.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
+    LaunchedEffect(ui.loggedIn, ui.accountId, ui.current == null, ui.messages.isEmpty(), ui.incognito) { vm.loadHomeStarterSuggestions() }
     LaunchedEffect(ui.showAuth) { if (ui.showAuth) drawer.close() }
     BackHandler(drawer.isOpen || voice.active || find || work || resource == "教学与测验") {
         when {
@@ -444,7 +446,16 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         focusRequest = composerFocusRequest,
                         reasoningOpen = reasoningMenu, onReasoning = { reasoningMenu = it },
                         onEffort = vm::setReasoningEffort,
-                        onModeStarter = startMode, onClearMode = { vm.setComposerDirective(null) })
+                        onModeStarter = startMode, onClearMode = { vm.setComposerDirective(null) },
+                        onHomePrompt = { prompt ->
+                            vm.cancelOrdinaryOpen()
+                            vm.updateComposerDraft(prompt)
+                            composerFocusRequest++
+                        },
+                        onRemoveQueuedMessage = vm::removeQueuedMessage,
+                        onBeginQueuedMessageEdit = vm::beginQueuedMessageEdit,
+                        onFinishQueuedMessageEdit = vm::finishQueuedMessageEdit,
+                        onResumeQueuedMessages = vm::resumeQueuedMessages)
                 }
             }
             SocratesSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = 88.dp, start = 12.dp, end = 12.dp))
@@ -882,6 +893,14 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
         }
     }
     val scope = rememberCoroutineScope()
+    var recentScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(list.isScrollInProgress) {
+        if (list.isScrollInProgress) recentScroll = true
+        else {
+            delay(1500)
+            recentScroll = false
+        }
+    }
     val edgeColor = if (ui.messages.isEmpty()) SocratesDesign.ChatPage else SocratesDesign.ConversationPage
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -965,6 +984,31 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
             Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(Color.Transparent, edgeColor))))
         }
         if (ui.busy) BrandLoading(Modifier.align(Alignment.TopCenter).padding(12.dp), size = 24.dp)
+        AnimatedVisibility(
+            visible = ui.messages.size >= 4 && follow != TranscriptFollow.Pinned && list.canScrollBackward && recentScroll && !list.isScrollInProgress,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 7.dp),
+            enter = fadeIn(SocratesMotion.enter(SocratesMotion.FastMillis)) + slideInHorizontally(SocratesMotion.enter(SocratesMotion.FastMillis)) { it / 3 },
+            exit = fadeOut(SocratesMotion.exit()) + slideOutHorizontally(SocratesMotion.exit()) { it / 3 },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                TranscriptJumpButton("跳转到第一条消息", doubleArrow = true) {
+                    follow = TranscriptFollow.Reading
+                    scope.launch { list.animateScrollToItem(0) }
+                }
+                TranscriptJumpButton("上一条我的消息", glyph = ReferenceGlyph.ArrowUp) {
+                    val target = TranscriptNavigation.previousUserTarget(ui.messages, list.firstVisibleItemIndex)
+                    follow = TranscriptFollow.Reading
+                    scope.launch { list.animateScrollToItem(target) }
+                }
+                TranscriptJumpButton("下一条我的消息", glyph = ReferenceGlyph.ArrowDown) {
+                    val target = TranscriptNavigation.nextUserTarget(ui.messages, list.firstVisibleItemIndex)
+                    scope.launch {
+                        list.animateScrollToItem(target)
+                        if (target >= ui.messages.size) follow = TranscriptFollow.Pinned
+                    }
+                }
+            }
+        }
         AnimatedVisibility(list.canScrollForward && (follow != TranscriptFollow.Pinned || !ui.streaming) && ui.messages.isNotEmpty(), Modifier.align(Alignment.BottomCenter), enter = fadeIn(SocratesMotion.enter()) + slideInVertically(SocratesMotion.enter()) { it / 4 }, exit = fadeOut(SocratesMotion.exit())) {
             CircleAction("滚动到底部", {
                 scope.launch {
@@ -973,6 +1017,24 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
                 }
             }, Modifier.background(SocratesDesign.Surface, CircleShape).border(1.dp, SocratesDesign.Line, CircleShape)) { ReferenceIcon(ReferenceGlyph.ArrowDown, null, Modifier.size(20.dp), tint = SocratesDesign.Ink) }
         }
+    }
+}
+
+@Composable
+private fun TranscriptJumpButton(description: String, glyph: ReferenceGlyph? = null, doubleArrow: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(SocratesDesign.Surface.copy(alpha = .94f))
+            .border(1.dp, SocratesDesign.Line, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = description, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (doubleArrow) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                ReferenceIcon(ReferenceGlyph.ArrowUp, null, Modifier.size(13.dp).offset(y = (-3).dp), SocratesDesign.Ink)
+                ReferenceIcon(ReferenceGlyph.ArrowUp, null, Modifier.size(13.dp).offset(y = 4.dp), SocratesDesign.Ink)
+            }
+        } else ReferenceIcon(glyph ?: ReferenceGlyph.ArrowUp, null, Modifier.size(18.dp), tint = SocratesDesign.Ink)
     }
 }
 
@@ -1201,13 +1263,141 @@ private fun ModeDirectiveBanner(preset: ChatModePreset, canUseExample: Boolean, 
 }
 
 @Composable
+private fun QueuedMessagesPanel(
+    queue: List<QueuedChatMessage>, paused: Boolean,
+    onRemove: (String) -> Unit,
+    onBeginEdit: (String) -> String?,
+    onFinishEdit: (String, String?) -> Unit,
+    onResume: () -> Unit,
+) {
+    if (queue.isEmpty()) return
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editingText by remember { mutableStateOf("") }
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp))
+            .background(SocratesDesign.PhoneControl).border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 3.dp).testTag("queued-messages-panel"),
+    ) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (paused) "已暂停 · ${queue.size} 条待发送" else "${queue.size} 条消息排队中",
+                Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted, maxLines = 1,
+            )
+            if (paused) QueueTextAction("继续", onResume)
+        }
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 104.dp)) {
+            itemsIndexed(queue, key = { _, queued -> queued.id }) { index, queued ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${index + 1}. ${queued.text}", Modifier.weight(1f), fontSize = 13.sp, lineHeight = 18.sp,
+                        color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    QueueTextAction("编辑") {
+                        onBeginEdit(queued.id)?.let { initial ->
+                            editingId = queued.id
+                            editingText = initial
+                        }
+                    }
+                    QueueTextAction("移除") { onRemove(queued.id) }
+                }
+            }
+        }
+    }
+    editingId?.let { id ->
+        val finishEdit by rememberUpdatedState(onFinishEdit)
+        DisposableEffect(id) { onDispose { finishEdit(id, null) } }
+        SocratesAlert(
+            onDismissRequest = {
+                onFinishEdit(id, null)
+                editingId = null
+            },
+            title = { Text("编辑排队消息") },
+            text = {
+                SocratesField(editingText, { editingText = it }, Modifier.fillMaxWidth(),
+                    placeholder = { Text("消息内容") }, minLines = 3, maxLines = 7)
+            },
+            confirmButton = {
+                SocratesTextButton(onClick = {
+                    onFinishEdit(id, editingText)
+                    editingId = null
+                }, enabled = editingText.isNotBlank()) { Text("保存") }
+            },
+            dismissButton = {
+                SocratesTextButton(onClick = {
+                    onFinishEdit(id, null)
+                    editingId = null
+                }) { Text("取消") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun QueueTextAction(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.widthIn(min = 44.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+            color = SocratesDesign.Accent, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HomeLaunchpad(prompts: List<String>, onPrompt: (String) -> Unit, onMode: (ChatModePreset) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 1.dp).horizontalScroll(rememberScrollState())
+            .testTag("home-launchpad"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Stable mode targets stay anchored while personalized prompts arrive asynchronously;
+        // new chips append after them instead of moving a control the user is about to tap.
+        ChatModePresets.homeStarters.forEach { preset ->
+            HomeChip(onClick = { onMode(preset) }, contentDescription = "使用${preset.label}模式") {
+                ReferenceIcon(preset.icon, null, Modifier.size(15.dp), SocratesDesign.Accent)
+                Spacer(Modifier.width(6.dp))
+                Text(preset.label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium,
+                    color = SocratesDesign.Ink, maxLines = 1)
+            }
+        }
+        prompts.forEach { prompt ->
+            HomeChip(onClick = { onPrompt(prompt) }, contentDescription = "使用建议：$prompt") {
+                Text(prompt, fontSize = 13.sp, lineHeight = 17.sp, color = SocratesDesign.Ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeChip(onClick: () -> Unit, contentDescription: String, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.height(44.dp).clip(CircleShape).background(SocratesDesign.PhoneControl)
+            .border(1.dp, SocratesDesign.LineSubtle, CircleShape)
+            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+            .padding(horizontal = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
 private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftChange: (String) -> Unit, onSend: (String) -> Boolean, onStop: () -> Unit, onAttach: () -> Unit, onRecord: () -> Unit, onRemoveAttachment: (String) -> Unit,
     onMoveAttachment: (String, Int) -> Unit, onEditAttachment: (String, String, String) -> String?,
     focusRequest: Int = 0, reasoningOpen: Boolean, onReasoning: (Boolean) -> Unit,
     onEffort: (String) -> Unit,
-    onModeStarter: (ChatModePreset) -> Unit = {}, onClearMode: () -> Unit = {}) {
+    onModeStarter: (ChatModePreset) -> Unit = {}, onClearMode: () -> Unit = {},
+    onHomePrompt: (String) -> Unit = {},
+    onRemoveQueuedMessage: (String) -> Unit = {},
+    onBeginQueuedMessageEdit: (String) -> String? = { null },
+    onFinishQueuedMessageEdit: (String, String?) -> Unit = { _, _ -> },
+    onResumeQueuedMessages: () -> Unit = {}) {
     Column(Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 720.dp)
         .fillMaxWidth().padding(horizontal = SocratesDesign.PageGutter).padding(top = 8.dp, bottom = 12.dp)) {
+        QueuedMessagesPanel(ui.queuedMessages, ui.queuedMessagesPaused,
+            onRemove = onRemoveQueuedMessage, onBeginEdit = onBeginQueuedMessageEdit,
+            onFinishEdit = onFinishQueuedMessageEdit, onResume = onResumeQueuedMessages)
         key(ui.composerDraft.key) {
             AttachmentStrip(ui.attachments, !ui.busy && !ui.streaming && !voice.active, onRemoveAttachment, onMoveAttachment, onEditAttachment)
         }
@@ -1258,7 +1448,7 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             ).lineCount > 1
         }
         val compactConversation = !recording && !draftWraps && ui.attachments.isEmpty()
-        val placeholder = if (ui.streaming) "继续跟进" else if (ui.incognito) "隐秘聊天，不会被保存" else when (modePreset?.id) {
+        val placeholder = if (ui.streaming || ui.queuedMessages.isNotEmpty()) "继续跟进" else if (ui.incognito) "隐秘聊天，不会被保存" else when (modePreset?.id) {
             "research" -> "描述想调研的问题"
             "image" -> "描述想生成的图像"
             "site" -> "描述想创建的页面"
@@ -1326,6 +1516,9 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
             onDraftChange(ChatComposerInteraction.withDictation(draft, phrase))
             focusRequester.requestFocus()
         }
+        val showHomeLaunchpad = ui.current == null && ui.messages.isEmpty() && draft.isBlank() &&
+            ui.attachments.isEmpty() && !ui.streaming && !ui.busy && !recording && modePreset == null
+        if (showHomeLaunchpad) HomeLaunchpad(ui.homeStarterSuggestions, onHomePrompt, onModeStarter)
     }
 }
 

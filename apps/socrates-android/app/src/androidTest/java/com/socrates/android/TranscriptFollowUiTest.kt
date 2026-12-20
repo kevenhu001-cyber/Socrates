@@ -130,6 +130,35 @@ class TranscriptFollowUiTest {
         compose.onNodeWithText("从此处创建分支").assertDoesNotExist()
     }
 
+    @Test fun transientTurnJumperAppearsAfterReadingScrollAndJumpsToTheFirstTurn() {
+        val history = (1..12).flatMap {
+            listOf(
+                ChatMessage(id = "u$it", role = "user", content = "第 $it 问"),
+                ChatMessage(id = "a$it", role = "assistant", content = "第 $it 答\n" + "用于形成可滚动高度的正文。".repeat(8)),
+            )
+        }
+        compose.setContent {
+            val context = LocalContext.current
+            val speech = remember { SpeechPlayback(context) {} }
+            DisposableEffect(speech) { onDispose { speech.dispose() } }
+            SocratesTheme {
+                Box(Modifier.width(340.dp).height(440.dp)) {
+                    Transcript(ChatUiState(current = ChatSession("local"), messages = history), speech = speech)
+                }
+            }
+        }
+        val list = compose.onNodeWithTag("chat-transcript")
+        fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        compose.onNodeWithTag("chat-transcript-end").assertIsDisplayed()
+        list.performTouchInput { swipeDown(durationMillis = 480) }
+        compose.onNodeWithContentDescription("跳转到第一条消息").assertIsDisplayed()
+        compose.onNodeWithContentDescription("上一条我的消息").assertIsDisplayed()
+        compose.onNodeWithContentDescription("下一条我的消息").assertIsDisplayed()
+        compose.onNodeWithContentDescription("跳转到第一条消息").performClick()
+        compose.waitForIdle()
+        assertEquals(0f, position(), .001f)
+    }
+
     @Test fun readingSurvivesStreamGrowthAndViewportShrinkThenCanRejoin() {
         val history = (1..24).map { ChatMessage(id = "h$it", role = "user", content = "之前的消息 $it") }
         val body = mutableStateOf("正在回答")

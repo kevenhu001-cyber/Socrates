@@ -40,6 +40,11 @@ data class ChatUiState(
     val searchOpening: Boolean = false,
     val openingSession: String? = null,
     val freshUserMessageId: String? = null,
+    val queuedMessages: List<QueuedChatMessage> = emptyList(),
+    val queuedMessagesPaused: Boolean = false,
+    val editingQueuedMessageId: String? = null,
+    val homeStarterSuggestions: List<String> = emptyList(),
+    val homeStarterSuggestionsLoading: Boolean = false,
 )
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
@@ -111,7 +116,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     ))
     val state = _state.asStateFlow()
     private val api: ApiClient = ApiClient(application) {
-        turnEpoch++; loadEpoch++; accountEpoch++
+        turnEpoch++; loadEpoch++; accountEpoch++; homeStartersEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -142,6 +147,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var ordinaryOpenJob: Job? = null
     private var searchOpenJob: Job? = null
     private var searchOpenEpoch: Long? = null
+    private var homeStartersJob: Job? = null
+    private var homeStartersEpoch = 0L
     @Volatile private var turnEpoch = 0L
     @Volatile private var loadEpoch = 0L
     @Volatile private var stopped = false
@@ -237,7 +244,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Called only after the shared ApiClient has persisted a successful token pair. */
     fun authenticated(user: JSONObject) {
-        stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; loadEpoch++
+        stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; homeStartersEpoch++; loadEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -306,6 +313,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 searchJump = null,
                 openingSession = null,
                 freshUserMessageId = null,
+                queuedMessages = emptyList(),
+                queuedMessagesPaused = false,
+                editingQueuedMessageId = null,
             )
             if (target) {
                 val preset = ChatModePresets.forDirective(next.composerDirective)
@@ -406,14 +416,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (epoch == accountEpoch) _state.update { ui -> ui.copy(sessions = ui.sessions.filterNot { it.id == session.id },
                     current = ui.current?.takeUnless { it.id == session.id }, messages = if (ui.current?.id == session.id) emptyList() else ui.messages,
                     composerDraft = if (ui.current?.id == session.id) ComposerDraft() else ui.composerDraft,
-                    attachments = if (ui.current?.id == session.id) emptyList() else ui.attachments) }
+                    attachments = if (ui.current?.id == session.id) emptyList() else ui.attachments,
+                    queuedMessages = if (ui.current?.id == session.id) emptyList() else ui.queuedMessages,
+                    queuedMessagesPaused = if (ui.current?.id == session.id) false else ui.queuedMessagesPaused,
+                    editingQueuedMessageId = if (ui.current?.id == session.id) null else ui.editingQueuedMessageId) }
             } catch (e: Exception) { if (epoch == accountEpoch) error(userFacingError(e, "删除失败")) }
         }
     }
     fun logout() {
         if (_state.value.authBusy) return
         clearLoginAttempt()
-        stop(); turnEpoch++; loadEpoch++; accountEpoch++
+        stop(); turnEpoch++; loadEpoch++; accountEpoch++; homeStartersEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -447,6 +460,36 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = userFacingError(e, "无法加载会话")) } }
         }
     }
+    /** Progressive enhancement: malformed, slow or unavailable starter generation simply stays hidden. */
+    fun loadHomeStarterSuggestions() {
+        val snapshot = _state.value
+        if (!snapshot.loggedIn || snapshot.incognito || snapshot.current != null || snapshot.messages.isNotEmpty() ||
+            snapshot.streaming || snapshot.busy || snapshot.homeStarterSuggestions.isNotEmpty() || snapshot.homeStarterSuggestionsLoading ||
+            homeStartersJob?.isActive == true) return
+        val epoch = homeStartersEpoch
+        _state.update { it.copy(homeStarterSuggestionsLoading = true) }
+        val job = viewModelScope.launch {
+            try {
+                val payload = withContext(Dispatchers.IO) {
+                    api.requestResourceQuery("GET", "suggestions/starters", mapOf("lang" to "zh"))
+                }
+                val prompts = HomeStarterSuggestions.parse(payload)
+                if (epoch == homeStartersEpoch) _state.update { ui ->
+                    if (!ui.loggedIn || ui.current != null || ui.messages.isNotEmpty() || ui.incognito) ui
+                    else ui.copy(homeStarterSuggestions = prompts)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Personalized starters are optional; never turn a model/provider failure into home chrome noise.
+            } finally {
+                if (epoch == homeStartersEpoch) _state.update { it.copy(homeStarterSuggestionsLoading = false) }
+            }
+        }
+        homeStartersJob = job
+        job.invokeOnCompletion { if (homeStartersJob === job) homeStartersJob = null }
+    }
+
     private fun draftScope(ui: ChatUiState): String? {
         val conversation = composerDraftConversation(ui)
         val account = composerDraftAccount(ui) ?: return null
@@ -582,7 +625,92 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         searchOpenEpoch = null
         searchOpenJob?.cancel()
     }
-    fun send(text: String): Boolean = sendInternal(text)
+    fun send(text: String): Boolean {
+        val snapshot = _state.value
+        // RikkaHub-style inbox semantics: input submitted during a turn (or behind a paused
+        // queue) waits outside the transcript, then turns run one at a time in author order.
+        if (snapshot.streaming || snapshot.queuedMessages.isNotEmpty() || snapshot.queuedMessagesPaused) {
+            val accepted = queueFollowUp(text)
+            if (accepted) dispatchQueuedMessage()
+            return accepted
+        }
+        return sendInternal(text)
+    }
+
+    private fun queueFollowUp(text: String): Boolean {
+        val snapshot = _state.value
+        if (snapshot.busy || attachmentLoad?.let(::attachmentScopeValid) == true) {
+            error("请先等待当前操作完成，再排队消息。")
+            return false
+        }
+        if (!api.isLoggedIn) { showAuth(true); return false }
+        if (snapshot.current?.let { it.kind == "exam" } == true) {
+            error("测验请使用作答与评分页面，不能作为普通聊天发送。")
+            return false
+        }
+        if (ChatMessageQueue.normalize(text).isEmpty()) return false
+        while (true) {
+            val ui = _state.value
+            val queued = try { ChatMessageQueue.enqueue(ui.queuedMessages, text) }
+            catch (e: IllegalArgumentException) { error(e.message ?: "无法排队消息。"); return false }
+            val next = ui.copy(
+                queuedMessages = queued,
+                queuedMessagesPaused = if (ui.queuedMessages.isEmpty()) false else ui.queuedMessagesPaused,
+            )
+            if (_state.compareAndSet(ui, next)) {
+                removeComposerDraft(ui)
+                return true
+            }
+        }
+    }
+
+    private fun dispatchQueuedMessage() {
+        while (true) {
+            val ui = _state.value
+            if (ui.streaming || ui.busy || ui.queuedMessagesPaused) return
+            val next = ChatMessageQueue.nextDispatchable(ui.queuedMessages, ui.editingQueuedMessageId) ?: return
+            if (!_state.compareAndSet(ui, ui.copy(queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, next.id)))) continue
+            if (!sendInternal(next.text)) {
+                _state.update { current ->
+                    if (current.queuedMessages.any { it.id == next.id }) current
+                    else current.copy(queuedMessages = listOf(next) + current.queuedMessages)
+                }
+            }
+            return
+        }
+    }
+
+    fun removeQueuedMessage(id: String) {
+        _state.update { ui ->
+            ui.copy(
+                queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, id),
+                editingQueuedMessageId = if (ui.editingQueuedMessageId == id) null else ui.editingQueuedMessageId,
+            )
+        }
+        dispatchQueuedMessage()
+    }
+
+    fun beginQueuedMessageEdit(id: String): String? {
+        val message = _state.value.queuedMessages.firstOrNull { it.id == id } ?: return null
+        _state.update { it.copy(editingQueuedMessageId = id) }
+        return message.text
+    }
+
+    fun finishQueuedMessageEdit(id: String, revised: String?) {
+        _state.update { ui ->
+            val messages = if (revised == null) ui.queuedMessages
+                else try { ChatMessageQueue.replace(ui.queuedMessages, id, revised) }
+                catch (_: IllegalArgumentException) { ui.queuedMessages }
+            ui.copy(queuedMessages = messages, editingQueuedMessageId = if (ui.editingQueuedMessageId == id) null else ui.editingQueuedMessageId)
+        }
+        dispatchQueuedMessage()
+    }
+
+    fun resumeQueuedMessages() {
+        _state.update { if (it.queuedMessages.isEmpty()) it else it.copy(queuedMessagesPaused = false) }
+        dispatchQueuedMessage()
+    }
+
     private fun sendInternal(text: String, replay: ChatMessage? = null): Boolean {
         val snapshot = _state.value
         val replayHasAttachments = replay?.let {
@@ -714,7 +842,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             if (!persisted) withContext(Dispatchers.IO) { api.saveSession(full) }
                         }
                     } catch (e: Exception) { if (failure == null) failure = e }
-                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.let { userFacingError(it, "回复失败，请重试。") } else null) }
+                    if (turnEpoch == epoch) {
+                        val pauseQueue = failure != null && !stopped
+                        _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages,
+                            sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id },
+                            activity = "", freshUserMessageId = null,
+                            queuedMessagesPaused = if (pauseQueue && ui.queuedMessages.isNotEmpty()) true else ui.queuedMessagesPaused,
+                            error = if (!stopped) failure?.let { userFacingError(it, "回复失败，请重试。") } else null) }
+                        dispatchQueuedMessage()
+                    }
                 }
             }
         }
@@ -870,6 +1006,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun stop() {
         stopped = true
+        _state.update { if (it.queuedMessages.isEmpty()) it else it.copy(queuedMessagesPaused = true) }
         val turnId = activeServerTurnId
         val clientTurnId = activeClientTurnId
         val sessionId = activeTurnSessionId

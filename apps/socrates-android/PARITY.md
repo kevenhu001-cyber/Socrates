@@ -2,9 +2,17 @@
 
 功能以 Socrates 项目本身的实际行为为准；视觉以用户参考图为几何基准，并与现有生产前端设计语言对齐。文中 2026-12-15 之前对 `frontend/src/**` 的引用是历史对照证据；legacy Vite 树删除后，Android renderer 的当前自有源码位于 `renderer/web/src/`，生产 Web 对照位于 `frontend-next/app/`。当前为原生 Kotlin / Jetpack Compose 客户端 1.4 开发版；**尚未达到完整功能对齐**。没有向产品写入截图中的对话、示例课程、账号资源或演示业务数据。测试数据只存在于测试源码中。
 
-本轮对照仓库 HEAD：`8c8e0059b9c18f721ae2cbacd6e68b00cb0166b9`；已执行 `git fetch origin --prune` 并快进到该提交，开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 抽屉/安全区、三轮 UI 审计与前端组件 token 对齐涉及的界面接线、相关测试与本说明，不改 Web/后端/Expo，不部署、不提交或推送；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
+本轮对照仓库 HEAD：`6d6c0a5d306ace8350a568e2c7684b05c7c0730c`；开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 聊天交互、相关测试与本说明，不改 Web/后端/Expo，不部署；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
-## 本轮：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
+## 本轮：RikkaHub 式追问队列、首页 starter 与长对话导航（2026-12-20）
+
+- 对照 RikkaHub 的 `ConversationInbox`、`ChatInput`、`MessageQueuePanel`、`MessageJumper` 与 chat suggestions 交互语义：只移植功能行为，不复制其 Material 3 Expressive 视觉、组件、资源或代码。Socrates 仍使用现有 Foundation/Canvas 控件、中性色和 composer 几何。
+- 流式期间输入框已有文字时主操作从“停止”变为“发送”；空输入仍是停止。流式期间提交的追问不提前插入 transcript，而进入最多 8 条的运行时 FIFO 队列，按作者顺序逐轮派发。停止回复或本轮失败会暂停非空队列；用户可继续、编辑或移除。正在编辑队首会阻止派发，编辑非队首不影响前一轮先运行。该队列不是离线发送、进程死亡恢复或跨会话队列；切换/新建工作区会随作用域清空，也不支持把流式期间无法新增的附件塞进队列。
+- 首页空态在单行 composer 下显示横向快捷入口：研究/写作/图像模式位置保持稳定，服务端 `/suggestions/starters` 返回的严格三条个性化 starter 到达后追加在右侧。点击 starter 只填入可编辑草稿并请求焦点，不自动发送；服务端不可用、上下文不足或输出不完整时隐藏动态 starter，保留静态模式入口。
+- 长对话离开底部后显示右侧瞬时跳转轨：到第一条、上一条/下一条用户消息；底部仍使用原有居中回底按钮。跳转目标按真实 user 角色消息计算，不按固定行数猜测。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过；新增队列、跳转索引、composer 操作优先级、starter 严格解析和工作区清理的 JVM 回归。API 35 软件模拟器可启动首页并已人工查看浅色空态快捷入口截图；`connectedDebugAndroidTest` 定向执行 `TranscriptFollowUiTest` 共 6 项通过，其中覆盖阅读滚动后瞬时跳转轨出现及跳到第一轮。**未用生产帐号或真实模型联调**，因此队列实机串行派发、个性化 starter 网络返回、IME/无障碍和长对话像素级行为仍不能宣称验收。
+
+## 历史：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
 
 - 对照 `frontend-next/app/lib/mathText.ts`、`theme.css` 与 `features/chat/chat.module.css`，不复制 Web CSS 或 React 组件；原生侧只对齐语义 token、排版、composer 单行/多行行为和透明度优先的动效。用户气泡改为 Web 中性灰（浅色 `#F3F3F3`、深色 `#303030`），bubble/dialog/composer 圆角收敛为 20/20/28dp，正文 16sp、1.5 行高，链接继承正文色并保留下划线，引用 rail 3dp。
 - 新增公式键控的 `NativeLatexPlugin`：同一规范化 TeX、行内/块级、字号和颜色共享后台编译与 24 MiB 位图 LRU；流式重解析命中缓存时同步安装结果，重复公式使用独立 drawable 包装，非法 TeX 以有界、淡色等宽源码位图收尾，不再永久停留在占位状态。后台帧准备会预编译刚闭合的公式，块公式居中时不横向拉伸位图。

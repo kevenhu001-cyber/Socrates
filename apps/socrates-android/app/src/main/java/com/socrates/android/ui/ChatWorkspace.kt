@@ -30,6 +30,9 @@ object ChatWorkspace {
         searchOpening = false,
         openingSession = null,
         freshUserMessageId = null,
+        queuedMessages = emptyList(),
+        queuedMessagesPaused = false,
+        editingQueuedMessageId = null,
     )
 
     fun openSearch(ui: ChatUiState, full: ChatSession, messageId: String?, learning: Boolean): ChatUiState {
