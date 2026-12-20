@@ -129,10 +129,6 @@
   gap: 2px;
   pointer-events: auto;
 }
-.mobileThreadBar .threadCompose {
-  flex: none;
-  color: var(--sc-dimmed);
-}
 .mobileThreadTitleButton {
   position: absolute;
   inset-block-start: 50%;
@@ -193,8 +189,7 @@
     flex: 1 1 0;
     justify-content: center;
   }
-  .mobileThreadTrail,
-  .mobileThreadBar .threadCompose {
+  .mobileThreadTrail {
     flex: none;
   }
 }
