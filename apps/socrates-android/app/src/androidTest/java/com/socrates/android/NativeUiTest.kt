@@ -2,6 +2,7 @@ package com.socrates.android
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -146,6 +147,8 @@ class NativeUiTest {
     @Test fun homeTabReturnsToTheCurrentDraftInsteadOfResettingIt() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留中的草稿")
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("更多").performClick()
         compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
         compose.onNodeWithContentDescription("主页").performClick()
