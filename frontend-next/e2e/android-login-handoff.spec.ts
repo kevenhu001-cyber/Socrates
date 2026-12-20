@@ -85,7 +85,23 @@ test('GitHub OAuth preserves the native sign-in request in its return target', a
   await mockProductionSpa(page);
   await mockAccount(page, false);
 
+  await page.route(`${production}/api/v2/auth/providers`, (route) =>
+    route.fulfill({ json: { github: true, google: false } }),
+  );
+  await page.route(`${production}/api/v2/auth/methods`, (route) => {
+    expect(route.request().postDataJSON()).toEqual({ email: 'android@example.test' });
+    return route.fulfill({
+      json: {
+        exists: true,
+        methods: { password: false, emailCode: false, passkey: false, providers: ['github'], totp: false },
+      },
+    });
+  });
+
   await page.goto(`${production}/sign-in?${nativeQuery}`);
+  await page.getByRole('textbox', { name: 'Email' }).fill('android@example.test');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+
   const github = page.getByRole('link', { name: 'Continue with GitHub' });
   await expect(github).toBeVisible();
   const href = await github.getAttribute('href');

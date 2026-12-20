@@ -792,7 +792,7 @@ export default function LearningPage() {
     }: {
       item: KnowledgeNode;
       confidenceScore: number;
-      userNote: string;
+      userNote?: string;
       /* Deck grades are genuine recall events and reschedule the concept;
          manual rating edits are not, so only the deck passes this. */
       recordReview?: boolean;
@@ -822,7 +822,7 @@ export default function LearningPage() {
                   ? {
                       ...entry,
                       confidenceScore,
-                      userNote,
+                      ...(userNote !== undefined ? { userNote } : {}),
                       ...(recordReview
                         ? { lastReviewedAt: new Date().toISOString() }
                         : {}),
@@ -944,7 +944,6 @@ export default function LearningPage() {
                 updateKnowledge.mutateAsync({
                   item,
                   confidenceScore,
-                  userNote: item.userNote ?? '',
                   recordReview: true,
                 }),
             },
@@ -1257,7 +1256,6 @@ export default function LearningPage() {
                 updateKnowledge.mutate({
                   item,
                   confidenceScore,
-                  userNote: item.userNote ?? '',
                   recordReview: true,
                 })
               }
