@@ -154,12 +154,7 @@
   --sc-motion-source-stagger: 35ms;
   --sc-motion-activity-delay: 240ms;
   --sc-motion-shimmer: 1.45s;
-  --sc-motion-pending-sweep: 1.65s;
-  --sc-motion-activity-sheen: 2s;
-  --sc-motion-voice-spin: 0.8s;
-  --sc-motion-voice-pulse: 1.4s;
   --sc-motion-activity-pulse: 1.6s;
-  --sc-motion-pdf-sweep: 1.8s;
   --sc-motion-brand-orbit: 2.6s;
   --sc-ease-slider: var(--sc-ease-emphasized);
   --sc-ease-panel: var(--sc-ease-out);
@@ -205,8 +200,6 @@
   --sc-media-download-hover: rgb(0 0 0 / 75%);
   --sc-shadow-menu-compact: 0 8px 24px rgb(0 0 0 / 14%);
   --sc-shadow-picker: 0 10px 26px rgb(0 0 0 / 18%);
-  --sc-slider-thumb: #fff;
-  --sc-shadow-slider-thumb: 0 1px 4px rgb(0 0 0 / 24%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
   /* Fullscreen presenter stage in the slide editor: a fixed media surface that
      never flips with the app's appearance, like the other paper/media roles.
@@ -281,7 +274,6 @@
      floating sheet, the sheet itself, inset control wells, raised cards and
      the navigation drawer. */
   --sc-phone-chat: var(--sc-canvas);
-  --sc-phone-edge: color-mix(in srgb, var(--sc-text) 14%, transparent);
   --sc-phone-new: var(--sc-action);
   --sc-phone-backdrop: var(--sc-sidebar);
   --sc-phone-sheet: var(--sc-panel);
@@ -308,7 +300,6 @@
   --sc-brand-hover: var(--color-background-primary-solid-hover);
   --sc-pill: var(--sc-panel);
   --sc-pill-shadow: 0 0 1px var(--sc-line-strong);
-  --sc-pill-shadow-hover: var(--sc-shadow-float);
 
   --mantine-color-body: var(--sc-canvas);
   --mantine-color-text: var(--sc-text);
@@ -453,15 +444,10 @@
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
-  --sc-desktop-chat: #191919;
-  --sc-desktop-field: #2e2e2e;
-  --sc-desktop-menu: #2c2c2c;
   --sc-desktop-track: #141414;
-  --sc-desktop-edge: #3b3b3b;
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #1c1c1c;
-  --sc-phone-stage-edge: #292929;
   --sc-phone-input-focus: #3c3c3c;
   /* Measured against the dark phone reference: pure-black conversation
      canvas, #1b1b1b composer, #131313 segmented track with a #1b1b1b thumb,
@@ -483,7 +469,6 @@
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet sits one step above the pure-black stage behind it; depth comes
      from the raised cards and control wells. */
-  --sc-phone-black-stage: #000;
   --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
   --sc-phone-card: #212121;
@@ -493,6 +478,16 @@
   /* The composer fill lifts one step above the card plane, like the
      reference's #303030 field on the black stage. */
   --sc-composer-bg: var(--sc-float);
+}
+
+/* Desktop's pinned black stage is a default theme, not an override of a
+   reader-chosen canvas. Custom canvases continue through --sc-canvas,
+   --sc-panel and --sc-composer-bg instead. */
+:root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
+  --sc-desktop-chat: #000;
+  --sc-desktop-field: #1c1c1c;
+  --sc-desktop-menu: #212121;
+  --sc-desktop-edge: #343434;
 }
 
 /* The inset ring must remain distinct from the selected neutral fill.

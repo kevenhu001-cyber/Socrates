@@ -4,7 +4,7 @@ export const settingFields = {
   answerLanguage: { section: 'general', label: { en: 'Answer language', zh: '回答语言' } },
   appearanceLanguage: {
     section: 'general',
-    label: { en: 'Appearance & language', zh: '账户偏好' },
+    label: { en: 'Appearance & language', zh: '视觉风格' },
   },
   onThisDevice: { section: 'general', label: { en: 'On this device', zh: '此设备' } },
   showMathFormulas: { section: 'general', label: { en: 'Show math formulas', zh: '显示数学公式' } },

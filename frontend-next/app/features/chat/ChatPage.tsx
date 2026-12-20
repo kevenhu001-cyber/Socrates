@@ -76,7 +76,6 @@ import {
   ChatModeSwitch,
   ComposerModelControls,
   ModelLookupNotice,
-  ModelSelector,
   useChatOptions,
   useModels,
 } from './models';
@@ -225,7 +224,6 @@ export default function ChatPage() {
       conversationKey={conversationKey}
       session={incognito ? undefined : session.data}
       userId={account.data.id}
-      userName={account.data.displayName?.trim().split(/\s+/)[0] || undefined}
       projectId={
         incognito ? undefined : (session.data?.projectId ?? search.get('project') ?? undefined)
       }
@@ -242,17 +240,14 @@ function markModeEntrance(node: HTMLElement | null) {
   if (node && document.documentElement.dataset.chatMotion) node.dataset.modeEntrance = 'true';
 }
 
-function HomeTitle({ name }: Readonly<{ name?: string }>) {
+function HomeTitle({ incognito = false }: Readonly<{ incognito?: boolean }>) {
   const t = useLanguage();
-  const mobile = useMediaQuery('(max-width: 47.999em)');
   const chat = useChatOptions((state) => state.mode === 'chat');
   const greeting = chat
-    ? name && !mobile
-      ? t({ en: `Hi, ${name}. Ready to get started?`, zh: `嗨，${name}，准备好开始了吗？` })
-      : t({ en: 'How can I help?', zh: '今天想聊点什么？' })
-    : name && !mobile
-      ? t({ en: `What would you like to learn, ${name}?`, zh: `今天想学些什么，${name}？` })
-      : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
+    ? incognito
+      ? t({ en: 'How can I help?', zh: '今天想聊点什么？' })
+      : t({ en: 'Ready when you are.', zh: '随时可以开始。' })
+    : t({ en: 'What would you like to learn?', zh: '今天想学些什么？' });
   return (
     <div className={styles.homeGreeting}>
       <Title key={greeting} ref={markModeEntrance} order={1} className={styles.homeTitle}>
@@ -292,6 +287,10 @@ function ThreadHeader({
   const { mobileHeaderSlot } = useOutletContext<WorkspaceOutletContext | undefined>() ?? {};
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const title = session?.title || session?.topic || t({ en: 'Conversation', zh: '对话' });
+  const titleOptionsLabel = t({
+    en: `Conversation options: ${title}`,
+    zh: `对话选项：${title}`,
+  });
   const findLabel = t({ en: 'Find in conversation', zh: '查找对话内容' });
   const newChatLabel = t({ en: 'New chat', zh: '新对话' });
   const shareLabel = t({ en: 'Share this conversation', zh: '分享此对话' });
@@ -411,12 +410,6 @@ function ThreadHeader({
   }
   return (
     <header className={styles.threadHeader} data-chat-header>
-      {modeLocked && (
-        <div className={styles.headerLead}>
-          <ModelSelector chatHeader />
-        </div>
-      )}
-      {!modeLocked && <ChatModeSwitch className={styles.headerMode} />}
       {!session && (
         <Group gap={6} wrap="nowrap" className={styles.threadActions}>
           <IconButton
@@ -434,31 +427,54 @@ function ThreadHeader({
       {session && (
         <>
           <Title order={1} className={styles.threadTitle}>
-            <Suspense fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}>
-              <RichBlock inline text={title} />
-            </Suspense>
+            <Menu position="bottom-start" returnFocus={!findOpen}>
+              <Menu.Target>
+                <button
+                  type="button"
+                  className={styles.threadTitleButton}
+                  aria-label={titleOptionsLabel}
+                >
+                  <span className={styles.threadTitleText}>
+                    <Suspense
+                      fallback={<Skeleton data-typesetting className={styles.proseSkeleton} />}
+                    >
+                      <RichBlock inline text={title} />
+                    </Suspense>
+                  </span>
+                  <ChevronDownIcon size={16} aria-hidden />
+                </button>
+              </Menu.Target>
+              <Menu.Dropdown className={styles.messageActionMenu} data-conversation-menu>
+                <Menu.Item
+                  leftSection={<NewChatIcon size={16} />}
+                  onClick={() => navigate('/', { state: { newDraft: true } })}
+                >
+                  {newChatLabel}
+                </Menu.Item>
+                {parentPath && (
+                  <Menu.Item
+                    component={Link}
+                    to={parentPath}
+                    leftSection={<BranchIcon size={16} />}
+                  >
+                    {parentLabel}
+                  </Menu.Item>
+                )}
+              </Menu.Dropdown>
+            </Menu>
           </Title>
           <Group gap={4} wrap="nowrap" className={styles.threadActions}>
-            {parentPath && (
-              <Anchor component={Link} to={parentPath} size="xs">
-                {parentLabel}
-              </Anchor>
-            )}
             {workspaceButton}
             {findButton}
             {showShare && (
-              <SdkButton
-                onClick={showShare}
-                color="secondary"
-                variant="ghost"
-                size="sm"
-                className={styles.shareTrigger}
+              <IconButton
+                className={styles.threadShare}
                 aria-label={shareLabel}
                 title={shareLabel}
+                onClick={showShare}
               >
-                <ShareIcon size={16} />
-                {t({ en: 'Share', zh: '分享' })}
-              </SdkButton>
+                <ShareIcon size={20} />
+              </IconButton>
             )}
             {outputsButton}
           </Group>
@@ -471,7 +487,6 @@ function ThreadHeader({
 function Conversation({
   session,
   userId,
-  userName,
   projectId,
   initialPrompt,
   initialAutoSend = false,
@@ -480,7 +495,6 @@ function Conversation({
 }: Readonly<{
   session?: SessionDetail;
   userId: string;
-  userName?: string;
   projectId?: string;
   initialPrompt?: string;
   initialAutoSend?: boolean;
@@ -503,7 +517,6 @@ function Conversation({
       <ConversationBody
         session={session}
         userId={userId}
-        userName={userName}
         projectId={projectId}
         initialPrompt={initialPrompt}
         initialAutoSend={initialAutoSend}
@@ -518,7 +531,6 @@ function Conversation({
 function ConversationBody({
   session,
   userId,
-  userName,
   projectId,
   initialPrompt,
   initialAutoSend = false,
@@ -528,7 +540,6 @@ function ConversationBody({
 }: Readonly<{
   session?: SessionDetail;
   userId: string;
-  userName?: string;
   projectId?: string;
   initialPrompt?: string;
   initialAutoSend?: boolean;
@@ -791,7 +802,7 @@ function ConversationBody({
               {isEmpty ? (
                 home && (
                   <div className={styles.home}>
-                    <HomeTitle name={incognito ? undefined : userName} />
+                    <HomeTitle incognito={incognito} />
                   </div>
                 )
               ) : (
@@ -1576,7 +1587,8 @@ function ConversationComposer({
   const showHomeActions =
     !followUp && !directive && !conversation.running && !disabled && !incognito;
   const [homeSuggestionsHidden, setHomeSuggestionsHidden] = useState(false);
-  const [quickActionIds, setQuickActionIds] = useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
+  const [quickActionIds, setQuickActionIds] =
+    useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(HOME_ACTIONS_STORAGE_KEY);
@@ -1690,6 +1702,15 @@ function ConversationComposer({
     void document.fonts?.ready.then(measure);
     return () => observer.disconnect();
   }, [directive]);
+  const voiceShortcut = Boolean(
+    !mobile &&
+    !disabled &&
+    !draft.trim() &&
+    !attachmentCount &&
+    !rejectedAttachments &&
+    !conversation.running &&
+    !preparingSend,
+  );
 
   return (
     <div className={styles.composeArea}>
@@ -1922,10 +1943,13 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions} data-composer-part="options">
-            {!mobile && !followUp && <ComposerModelControls />}
-            {mobile && <ComposerModelControls mobile />}
+            <ComposerModelControls
+              mobile={Boolean(mobile)}
+              docked={Boolean(followUp || conversation.running)}
+            />
             <DictationButton
               composer={root}
+              showVoiceShortcut={voiceShortcut}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -1989,7 +2013,7 @@ function ConversationComposer({
                     <SendIcon size={20} data-no-autosize />
                   </SdkButton>
                 </ComposerPrimitive.Send>
-              ) : (
+              ) : voiceShortcut ? null : (
                 <SdkButton
                   color="primary"
                   size="lg"
@@ -2224,7 +2248,7 @@ const MODE_PRESETS = [
     id: 'research',
     Icon: ResearchIcon,
     label: { en: 'Deep research', zh: '深度调研' },
-    hint: { en: 'Detailed report', zh: '详细报告' },
+    hint: { en: 'Get a detailed report', zh: '获取详细报告' },
     instruction: RESEARCH_MODE,
   },
   {
@@ -2287,8 +2311,8 @@ const MODE_PRESETS = [
     },
     id: 'image',
     Icon: ImageIcon,
-    label: { en: 'Create image', zh: '生成图像' },
-    hint: { en: 'Visualize ideas', zh: '可视化内容' },
+    label: { en: 'Create image', zh: '创建图像' },
+    hint: { en: 'Visualize your ideas', zh: '可视化呈现你的想法' },
     instruction: {
       en: 'You are in image creation mode. The user has just submitted an image brief. Do not generate anything until the user submits a prompt. For each submitted request, use the image generation tool or connected app available in this environment; preserve the subject, style, composition, language, and constraints the user asked for. After submission, poll the matching task-result action until it is done, for at most 8 result checks; if it is still running after those checks, report that generation timed out and invite the user to retry. Never claim success or invent an image URL — when a completed result includes image URLs, show each generated image with Markdown image syntax, then briefly acknowledge. If no image tool is available, say so in one plain sentence and suggest connecting an image app from Plugins.',
       zh: '你处于图像生成模式。用户会提交图像需求，在用户提交前不要生成任何内容。每次收到需求时，使用当前环境可用的图像生成工具或已连接应用，保留用户要求的主题、风格、构图、语言与约束。提交后轮询对应的任务结果，最多检查 8 次；仍在运行则告知超时并建议重试。绝不要声称成功或编造图片链接——完成后用 Markdown 图片语法逐个展示生成的图片，再简要确认。如果没有可用的图像工具，用一句话说明，并建议在插件页连接图像应用。',
@@ -2314,16 +2338,10 @@ const MODE_PRESETS = [
    capability has one canonical noun everywhere. */
 const QUICK_ACTIONS = [
   {
-    id: 'study',
-    preset: 'study',
-    label: { en: 'Study outline', zh: '学习提纲' },
-    Icon: NotebookIcon,
-  },
-  {
-    id: 'research',
-    preset: 'research',
-    label: { en: 'Deep research', zh: '深度调研' },
-    Icon: ResearchIcon,
+    id: 'image',
+    preset: 'image',
+    label: { en: 'Create image', zh: '生成图像' },
+    Icon: ImageIcon,
   },
   {
     id: 'write',
@@ -2332,10 +2350,16 @@ const QUICK_ACTIONS = [
     Icon: PencilIcon,
   },
   {
-    id: 'image',
-    preset: 'image',
-    label: { en: 'Create image', zh: '生成图像' },
-    Icon: ImageIcon,
+    id: 'research',
+    preset: 'research',
+    label: { en: 'Deep research', zh: '深度调研' },
+    Icon: ResearchIcon,
+  },
+  {
+    id: 'study',
+    preset: 'study',
+    label: { en: 'Study outline', zh: '学习提纲' },
+    Icon: NotebookIcon,
   },
   {
     id: 'site',
@@ -2358,7 +2382,7 @@ const QUICK_ACTIONS = [
 ] as const;
 
 type QuickActionId = (typeof QUICK_ACTIONS)[number]['id'];
-const DEFAULT_HOME_ACTIONS: readonly QuickActionId[] = ['study', 'research', 'write', 'image'];
+const DEFAULT_HOME_ACTIONS: readonly QuickActionId[] = ['image', 'write', 'research', 'study'];
 const HOME_ACTIONS_STORAGE_KEY = 'socrates-home-quick-actions';
 
 const TUTOR_SUGGESTIONS = [
@@ -2370,12 +2394,18 @@ const TUTOR_SUGGESTIONS = [
   {
     id: 'quiz',
     Icon: BulbIcon,
-    prompt: { en: 'Quiz me with a few questions to check my understanding', zh: '出几道题检验我的理解' },
+    prompt: {
+      en: 'Quiz me with a few questions to check my understanding',
+      zh: '出几道题检验我的理解',
+    },
   },
   {
     id: 'recall',
     Icon: MemoryIcon,
-    prompt: { en: 'Review a mistake with me and help me find the gap', zh: '从一道错题开始，帮我找出知识漏洞' },
+    prompt: {
+      en: 'Review a mistake with me and help me find the gap',
+      zh: '从一道错题开始，帮我找出知识漏洞',
+    },
   },
 ] as const;
 
@@ -2395,7 +2425,9 @@ function QuickActionCustomizer({
       <Menu.Target>
         <button
           type="button"
-          className={mobile ? styles.mobileActionChip : styles.homeAction}
+          className={
+            mobile ? styles.mobileActionChip : `${styles.homeAction} ${styles.homeActionCustomizer}`
+          }
           aria-label={label}
           title={label}
         >
@@ -2571,8 +2603,12 @@ function AttachmentMenu({
   const libraryItem = (
     <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
       {menuText(
-        t({ en: 'Add from library', zh: '从资料空间添加' }),
-        t({ en: 'Search files', zh: '搜索文件' }),
+        mobile
+          ? t({ en: 'Add from library', zh: '从资料空间添加' })
+          : t({ en: 'Add library files', zh: '添加资料空间文件' }),
+        mobile
+          ? t({ en: 'Search files', zh: '搜索文件' })
+          : t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' }),
       )}
     </Menu.Item>
   );
@@ -2691,11 +2727,7 @@ function AttachmentMenu({
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
         >
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Add', zh: '添加' })}
-          >
+          <div className={styles.toolsGroup} role="group" aria-label={t({ en: 'Add', zh: '添加' })}>
             <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
             {mobile ? (
               <>
@@ -2737,8 +2769,8 @@ function AttachmentMenu({
                 >
                   <span className={styles.menuRow}>
                     {menuText(
-                      t({ en: 'Add files', zh: '添加文件' }),
-                      t({ en: 'From your device', zh: '从本机上传' }),
+                      t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                      t({ en: 'Upload from your computer', zh: '从计算机上传' }),
                     )}
                     <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
                   </span>
@@ -2793,7 +2825,9 @@ function AttachmentMenu({
                   <ResearchIcon size={20} className={styles.menuAccentGlyph} />
                   {menuText(
                     t({ en: 'Deep research', zh: '深度调研' }),
-                    t({ en: 'Detailed report', zh: '详细报告' }),
+                    mobile
+                      ? t({ en: 'Detailed report', zh: '详细报告' })
+                      : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
                   )}
                 </span>
               </Menu.CheckboxItem>
@@ -2941,7 +2975,6 @@ function ShareConversation({
     >
       <Stack gap="md">
         {share.isPending && (
-
           <BrandLoading
             size={18}
             label={t({ en: 'Loading share settings', zh: '正在加载分享设置' })}

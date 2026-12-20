@@ -548,6 +548,24 @@ function toolState(
   return 'unreturned';
 }
 
+function displayedToolState(
+  name: string,
+  args: unknown,
+  result: unknown,
+  isError: boolean | undefined,
+  step: ToolTrace | undefined,
+  turn: { type: string; reason?: string } | undefined,
+  committed: boolean,
+): ActivityState {
+  // Older direct figures store their whole result in the arguments. Never promote a draft or override a failed/stopped step.
+  const legacy =
+    name === 'render_visualization' &&
+    turn?.type === 'complete' &&
+    result === undefined &&
+    visualizationOf(inputOf(args));
+  return toolState(committed || legacy ? null : result, isError, step, turn);
+}
+
 // The transcript owns a single status line. Calls can overlap or finish out of
 // order, so prefer the newest still-running call, never the last saved receipt.
 function LiveActivity() {
@@ -560,8 +578,17 @@ function LiveActivity() {
   const current = [...content].reverse().find((part) => {
     if (part.type !== 'tool-call') return false;
     const key = stepKey(id, part.toolCallId);
-    if (surfaces.has(key) && !previews.has(key)) return false;
-    return toolState(part.result, part.isError, steps.get(key), status) === 'running';
+    return (
+      displayedToolState(
+        part.toolName,
+        part.args,
+        part.result,
+        part.isError,
+        steps.get(key),
+        status,
+        surfaces.has(key) && !previews.has(key),
+      ) === 'running'
+    );
   });
   const tail = content.at(-1);
   const thinking =
@@ -588,6 +615,13 @@ function LiveActivity() {
       ? t(label)
       : t({ en: 'Working', zh: '正在处理' });
   let target = '';
+  const inputNodes = Array.isArray(input?.nodes) ? input.nodes : undefined;
+  const documentNodes = tool
+    ? (surfaces.get(stepKey(id, tool.toolCallId)) ?? inputNodes)
+    : undefined;
+  const nodeTypes = Array.isArray(documentNodes)
+    ? documentNodes.map((node) => inputOf(node)?.type)
+    : [];
   if (name === 'render_intelligent_ui') {
     if (
       input?.drawing ||
@@ -597,6 +631,10 @@ function LiveActivity() {
       title = t({ en: 'Drawing the diagram', zh: '正在绘制示意图' });
     } else if (input?.exercise) {
       title = t({ en: 'Preparing exercise', zh: '正在准备习题' });
+    } else if (nodeTypes.includes('demonstration') || nodeTypes.includes('physics')) {
+      title = t({ en: 'Preparing simulation', zh: '正在准备模拟实验' });
+    } else if (nodeTypes.includes('chart')) {
+      title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
     }
   } else if (name === 'code_interpreter') {
     const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
@@ -689,7 +727,9 @@ function StreamingToolPreview({
 function nodesHaveChart(nodes: unknown[]) {
   return nodes.some((node) => {
     const type = inputOf(node)?.type;
-    return type === 'visualization' || type === 'chart' || type === 'demonstration';
+    return (
+      type === 'visualization' || type === 'chart' || type === 'demonstration' || type === 'physics'
+    );
   });
 }
 
@@ -746,18 +786,14 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   const visualTool =
     imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
-  // In older completed turns the visualization arguments were the entire
-  // result. Do not treat a missing return value as an interrupted drawing.
-  const legacyFigure =
-    toolName === 'render_visualization' &&
-    status?.type === 'complete' &&
-    result === undefined &&
-    visualizationOf(input);
-  const state = toolState(
-    committedSurface || legacyFigure ? null : result,
+  const state = displayedToolState(
+    toolName,
+    args,
+    result,
     isError,
     timing,
     status,
+    committedSurface,
   );
   const running = state === 'running';
   const researchStart = toolName === 'start_deep_research';
@@ -791,7 +827,7 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
       </Text>
     );
   } else if (site) resultView = <SiteResult site={site} />;
-  else if (streamingSurface && running && visualTool && nodes?.length) {
+  else if (streamingSurface && !interrupted && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
   } else if (
     running &&
@@ -814,7 +850,7 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
     ) : (
       pending
     );
-  } else if (visualTool && !interrupted && (visualization || nodes?.length)) {
+  } else if (visualTool && state === 'done' && (visualization || nodes?.length)) {
     resultView = (
       <div className={styles.inlineResult}>
         <ToolVisualDetails
@@ -1527,8 +1563,16 @@ function ExecutionHistory() {
     )
       return [];
     const key = stepKey(id, part.toolCallId);
-    const result = surfaces.has(key) && !previews.has(key) ? null : part.result;
-    const state = toolState(result, part.isError, steps.get(key), status);
+    const state = displayedToolState(
+      name,
+      part.args,
+      part.result,
+      part.isError,
+      steps.get(key),
+      status,
+      surfaces.has(key) && !previews.has(key),
+    );
+    const result = part.result;
     const web = webActivityKind(name);
     const record = byId.get(part.toolCallId);
     const pages = record?.pages ?? record?.results;

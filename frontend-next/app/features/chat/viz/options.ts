@@ -1180,6 +1180,22 @@ function demonstrationPlotOption(
       },
       dataZoom: [],
     }),
+    ...(!comparison &&
+      curveSeries.length > 1 && {
+        legend: {
+          ...legendOptions(curveSeries, colors, fontFamily, 'bottom'),
+          left: 0,
+          icon: undefined,
+          data: curveSeries.map((curve) => curve.name),
+          itemWidth: 20,
+          itemHeight: 6,
+        },
+        grid: {
+          ...(base.grid as ChartOption),
+          top: plot.yLabel ? 32 : 16,
+          bottom: plot.xLabel ? 66 : 40,
+        },
+      }),
     xAxis: {
       ...xAxis,
       ...bounds(plot.xScale, plot.x),
@@ -1198,7 +1214,7 @@ function demonstrationPlotOption(
       axisLabel: { ...(yAxis.axisLabel as ChartOption), hideOverlap: true },
     },
     color: plot.curves.map((curve, i) =>
-      comparison && curve.color === 'muted' ? colors.muted : color(curve.color, i),
+      curve.color === 'muted' ? colors.muted : color(curve.color, i),
     ),
     series: [
       ...plot.curves.map((curve, i) => {

@@ -2,7 +2,9 @@ import { settingFields } from './settingFields';
 import { useEffect, useState } from 'react';
 import { Stack } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
+import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { Switch } from '@openai/apps-sdk-ui/components/Switch';
+import { useMediaQuery } from '@mantine/hooks';
 import { useAppearance, useDisplayPrefs } from '../../lib/display';
 import { useLanguage, usePreferences } from '../../lib/language';
 import {
@@ -23,6 +25,21 @@ import { useAccountQuery, usePatchPreferencesMutation } from './settings.queries
 import { readDeviceSetting } from './settings.utils';
 import styles from './settings.module.css';
 
+type ThemeChoice = 'system' | 'light' | 'dark';
+
+function ThemePreview({ value }: Readonly<{ value: ThemeChoice }>) {
+  return (
+    <span className={styles.themePreview} data-preview={value} aria-hidden>
+      <span className={styles.previewWindow}>
+        <span className={styles.previewRail} />
+        <span className={styles.previewChat}>
+          <b />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export function GeneralSettingsSection() {
   const t = useLanguage();
   const account = useAccountQuery();
@@ -31,6 +48,7 @@ export function GeneralSettingsSection() {
   const language = usePreferences((state) => state.language);
   const setLanguage = usePreferences((state) => state.setLanguage);
   const { colorScheme, changeColorScheme } = useAppearance();
+  const mobile = useMediaQuery('(max-width: 47.999em)');
   const showMath = useDisplayPrefs((state) => state.showMath);
   const setShowMath = useDisplayPrefs((state) => state.setShowMath);
   const [replyLanguage, setReplyLanguage] = useState<ReplyLanguage>(() => readReplyLanguage());
@@ -45,6 +63,15 @@ export function GeneralSettingsSection() {
   const colorLabel = t(settingFields.colorMode.label);
   const languageLabel = t(settingFields.interfaceLanguage.label);
   const replyLabel = t(settingFields.answerLanguage.label);
+  const saveTheme = (theme: ThemeChoice) => {
+    changeColorScheme(theme === 'system' ? 'auto' : theme);
+    if (account.data) themeSave.mutate({ theme });
+  };
+  const themeOptions: { value: ThemeChoice; label: string }[] = [
+    { value: 'system', label: t({ en: 'System', zh: '跟随系统' }) },
+    { value: 'light', label: t({ en: 'Light', zh: '浅色' }) },
+    { value: 'dark', label: t({ en: 'Dark', zh: '深色' }) },
+  ];
 
   return (
     <Stack gap="lg">
@@ -68,7 +95,11 @@ export function GeneralSettingsSection() {
           <div className={styles.preferenceGroup} data-slot="settings-preference-group">
             <PreferenceRow
               title={colorLabel}
-              htmlFor="settings-color-mode"
+              htmlFor={mobile ? 'settings-color-mode' : undefined}
+              description={t({
+                en: 'Choose the reading surface for day, night, or your device setting.',
+                zh: '选择适合白天、夜晚或跟随设备的阅读界面。',
+              })}
               feedback={
                 <MutationStatus
                   {...themeSave}
@@ -80,24 +111,45 @@ export function GeneralSettingsSection() {
                 />
               }
             >
-              <PreferenceSelect
-                id="settings-color-mode"
-                label={colorLabel}
-                value={colorScheme === 'auto' ? 'system' : colorScheme}
-                options={[
-                  { value: 'light', label: t({ en: 'Light', zh: '浅色' }) },
-                  { value: 'dark', label: t({ en: 'Dark', zh: '深色' }) },
-                  { value: 'system', label: t({ en: 'System', zh: '跟随系统' }) },
-                ]}
-                onChange={(theme) => {
-                  changeColorScheme(theme === 'system' ? 'auto' : theme);
-                  if (account.data) themeSave.mutate({ theme });
-                }}
-              />
+              {mobile ? (
+                <PreferenceSelect
+                  id="settings-color-mode"
+                  label={colorLabel}
+                  value={colorScheme === 'auto' ? 'system' : colorScheme}
+                  options={[
+                    { value: 'light', label: t({ en: 'Light', zh: '浅色' }) },
+                    { value: 'dark', label: t({ en: 'Dark', zh: '深色' }) },
+                    { value: 'system', label: t({ en: 'System', zh: '跟随系统' }) },
+                  ]}
+                  onChange={(theme) => saveTheme(theme as ThemeChoice)}
+                />
+              ) : (
+                <SegmentedControl
+                  aria-label={colorLabel}
+                  value={colorScheme === 'auto' ? 'system' : colorScheme}
+                  onChange={(theme) => saveTheme(theme as ThemeChoice)}
+                  className={styles.themeSegments}
+                >
+                  {themeOptions.map((option) => (
+                    <SegmentedControl.Option
+                      key={option.value}
+                      value={option.value}
+                      aria-label={option.label}
+                    >
+                      <ThemePreview value={option.value} />
+                      <span className={styles.themeOptionLabel}>{option.label}</span>
+                    </SegmentedControl.Option>
+                  ))}
+                </SegmentedControl>
+              )}
             </PreferenceRow>
             <PreferenceRow
               title={languageLabel}
               htmlFor="settings-interface-language"
+              description={t({
+                en: 'Language for menus, buttons, and settings.',
+                zh: '菜单、按钮和设置使用的语言。',
+              })}
               feedback={
                 <MutationStatus
                   {...languageSave}
@@ -134,7 +186,14 @@ export function GeneralSettingsSection() {
         })}
       >
         <div className={styles.preferenceGroup} data-slot="settings-preference-group">
-          <PreferenceRow title={replyLabel} htmlFor="settings-answer-language">
+          <PreferenceRow
+            title={replyLabel}
+            htmlFor="settings-answer-language"
+            description={t({
+              en: 'Choose which language answers use when possible.',
+              zh: '选择回答优先使用的语言。',
+            })}
+          >
             <PreferenceSelect
               id="settings-answer-language"
               label={replyLabel}

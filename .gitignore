@@ -72,6 +72,7 @@ codegraph.db
 **/.impeccable/hook.cache.json
 **/.impeccable/hook.pending.json
 **/.impeccable/live/
+**/.impeccable/review/
 openai-codex-*.tgz
 codex/
 .vite/

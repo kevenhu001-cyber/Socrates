@@ -11,7 +11,7 @@
 .threadHeader {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
   gap: 4px;
   min-width: 0;
   position: relative;
@@ -20,78 +20,29 @@
   min-height: var(--sc-topbar-height);
   padding-inline: 12px;
 }
-
-.headerLead {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  justify-self: start;
-}
-
-.headerModel {
-  --button-hover: var(--sc-group);
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: min(100%, 18rem);
-  justify-self: start;
-  height: 36px;
-  padding-inline: 9px;
-  border: 1px solid transparent;
-  border-radius: var(--sc-radius-row);
-  background: transparent;
-  color: var(--sc-text);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-}
-
-.headerModel :global(.mantine-Button-label) {
-  display: block;
-  height: auto;
-  line-height: var(--sc-leading-normal);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.headerModel[aria-expanded='true'] {
-  background: var(--sc-hover);
-}
-.headerModel svg,
 .composerIconButton svg {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
-}
-.headerModel[aria-expanded='true'] svg {
-  transform: rotate(180deg);
 }
 .composerIconButton[aria-expanded='true'] svg {
   transform: rotate(45deg);
 }
-
-.headerMode {
-  --segmented-control-background: var(--sc-desktop-track, var(--sc-group));
-  --segmented-control-thumb-shadow: none;
-  grid-column: 2;
-  justify-self: center;
-  min-width: 9rem;
-}
-:is(.headerMode, .homeMode) {
+.homeMode {
   --segmented-control-gutter: 0px;
   --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
 }
-:is(.headerMode, .homeMode) [role='radio']:focus-visible {
+.homeMode [role='radio']:focus-visible {
   outline-offset: -2px;
 }
 /* The selected segment keeps full ink; only the resting label is dimmed. */
-:is(.headerMode, .homeMode) :is([role='radio'][data-state='off']) {
+.homeMode :is([role='radio'][data-state='off']) {
   color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
 }
-:is(.headerMode, .homeMode) :is([role='radio'][data-state='on']) {
+.homeMode :is([role='radio'][data-state='on']) {
   color: var(--sc-text);
 }
 /* Dark desktop: keep the selected thumb one step above the track instead of
    the brighter shared segmented fill. Phone home keeps its own track/thumb. */
-:global([data-mantine-color-scheme='dark']) :is(.headerMode, .homeMode) {
+:global([data-mantine-color-scheme='dark']) .homeMode {
   --segmented-control-thumb-background: color-mix(
     in srgb,
     var(--sc-segment-selected) 50%,
@@ -106,11 +57,41 @@
 }
 
 .threadHeader .threadTitle {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
+  grid-column: 1 / 3;
+  justify-self: start;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--sc-fs-ui);
+  line-height: var(--sc-leading-snug);
+  font-weight: var(--sc-weight-medium);
+}
+.threadTitleButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  min-height: var(--sc-control);
+  padding-inline: var(--sc-sp-2);
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+.threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--sc-hover);
+}
+.threadTitleButton:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+.threadTitleText {
+  min-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The title remains the page heading and is visible inside the menu. */
 .mobileThreadTitle {
@@ -196,29 +177,6 @@
 .mobileThreadTrail button {
   color: var(--sc-dimmed);
 }
-.threadPill {
-  display: flex;
-  align-items: center;
-  color: var(--sc-text);
-  background: var(--sc-phone-control);
-  border-radius: var(--sc-radius-pill);
-  box-shadow: inset 0 0 0 1px var(--sc-phone-edge);
-}
-.threadPill button {
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  border-radius: var(--sc-radius-circle);
-  --color-text-secondary-ghost: var(--sc-text);
-  color: var(--sc-text);
-}
-.threadPill button svg {
-  width: 23px;
-  height: 23px;
-}
-.threadHeading {
-  min-width: 0;
-  text-align: start;
-}
 
 .threadTitle {
   overflow: hidden;
@@ -229,11 +187,6 @@
   font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
   letter-spacing: 0;
-}
-
-.threadHeading a {
-  display: inline-block;
-  color: var(--sc-dimmed);
 }
 
 .viewport {
@@ -588,6 +541,12 @@
 .sendControl {
   grid-area: send;
 }
+.composer:has([data-voice-shortcut]) .sendControl:empty {
+  display: none;
+}
+.composer:has([data-voice-shortcut]) .composerOptions {
+  grid-column: 3 / -1;
+}
 
 /* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
 .composerIconButton,
@@ -737,6 +696,12 @@
 }
 .modelSettingsPanel > :not(.modelChoices) {
   flex: none;
+}
+.modelPickerHeading {
+  padding: 4px 9px 6px;
+  color: var(--picker-muted);
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-regular);
 }
 .modelSettingsPanel,
 .modelChoices {
@@ -961,11 +926,6 @@
 }
 .menuAccentGlyph {
   color: var(--sc-link);
-}
-
-.shareTrigger {
-  min-height: var(--sc-control);
-  --button-color: var(--sc-text);
 }
 .shareVisibility :global(.mantine-RadioGroup-label) {
   font-weight: var(--sc-weight-medium);
@@ -1261,19 +1221,6 @@
   font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
   color: var(--picker-muted);
-}
-.fastSwitch {
-  padding: 0 9px;
-}
-.fastSwitch :global(.mantine-Switch-body) {
-  align-items: center;
-  min-height: var(--picker-row);
-}
-.fastSwitch :global(.mantine-Switch-labelWrapper) {
-  flex: 1;
-}
-.fastSwitch :global(.mantine-Switch-label) {
-  font-size: var(--sc-fs-md);
 }
 .pickerStep > .effortBars {
   flex: none;
@@ -1937,10 +1884,6 @@
 .markdown :global(.katex-display) :global(.tag) {
   color: var(--sc-dimmed);
 }
-.verbatim,
-.reasoningBody {
-  white-space: pre-wrap;
-}
 
 .edit {
   display: grid;
@@ -2028,13 +1971,6 @@
     opacity: 0.65;
   }
 }
-.reasoningBody {
-  margin: 0;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-ui);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
 .toolMark {
   flex: none;
   border-radius: var(--sc-radius-compact);
@@ -2064,17 +2000,6 @@
   .sourceList > li:nth-child(n + 3) {
     animation-delay: calc(2 * var(--sc-motion-source-stagger));
   }
-}
-.searchStep {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-sp-1-5);
-  font-size: var(--sc-fs-md);
-  line-height: var(--sc-leading-normal);
-  overflow-wrap: anywhere;
-}
-.searchStep + .searchStep {
-  margin-block-start: var(--sc-sp-2);
 }
 .siteMark {
   display: inline-grid;
@@ -2448,15 +2373,20 @@
   :global([data-mantine-color-scheme='dark']) .thread {
     --sc-composer-bg: var(--sc-desktop-field);
   }
+  :global([data-mantine-color-scheme='dark']) .thread .composer {
+    --composer-edge: var(--sc-desktop-edge);
+  }
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
+    background: var(--sc-desktop-chat, var(--sc-canvas));
+  }
+  .footer {
+    --chat-glass-base: var(--sc-desktop-chat, var(--sc-canvas));
+    padding-block-end: max(22px, env(safe-area-inset-bottom));
   }
   .threadHeader {
     min-height: 52px;
     padding-inline: var(--sc-sp-4);
-  }
-  .threadHeader .headerModel {
-    font-size: var(--sc-fs-base);
   }
   .footer:not([data-empty]) .composer {
     padding: var(--sc-sp-2);
@@ -2473,21 +2403,17 @@
     width: 21px;
     height: 21px;
   }
+  .composer .sendButton[data-generating] {
+    --color-background-primary-solid: var(--sc-action);
+    --color-background-primary-solid-hover: var(--sc-action-hover);
+    --color-background-primary-solid-active: var(--sc-action-hover);
+    --color-text-primary-solid: var(--sc-action-text);
+  }
   .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-3);
   }
   .assistantMessage [data-activity-id] + .markdown {
     margin-block-start: var(--sc-sp-3);
-  }
-  .headerMode {
-    width: 14rem;
-    height: 36px;
-    padding: 0;
-    --color-text: var(--sc-text);
-  }
-  .headerMode button {
-    font-size: var(--sc-fs-ui);
-    font-weight: var(--sc-weight-medium);
   }
   .threadActions button {
     color: var(--chat-ink);
@@ -2502,17 +2428,14 @@
 
   /* Keep the invitation and empty composer together as one group. */
   .viewport[data-empty] {
-    gap: clamp(var(--sc-sp-5), 3.4vh, var(--sc-sp-6));
-    padding-block: var(--sc-sp-3) clamp(64px, 15vh, 160px);
+    gap: var(--sc-sp-8);
+    padding-block: var(--sc-sp-3) calc(8rem + env(safe-area-inset-bottom));
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-3xl);
   }
   .homeTitle {
     color: var(--sc-text);
-  }
-  .footer[data-empty] {
-    max-width: clamp(38rem, 59vw, 47rem);
   }
   .composer {
     min-height: 52px;
@@ -2527,7 +2450,7 @@
   }
   .composer .input textarea,
   .composer .inputMirror {
-    font-size: var(--sc-fs-body);
+    font-size: var(--sc-fs-base);
     color: var(--chat-ink);
   }
   .composer .input textarea::placeholder {
@@ -2536,12 +2459,12 @@
   .addControl,
   .sendControl,
   .composerOptions {
-    min-height: 34px;
+    min-height: var(--sc-control);
   }
   .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
+    width: var(--sc-control);
+    height: var(--sc-control);
+    min-width: var(--sc-control);
   }
   .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
@@ -2623,9 +2546,13 @@
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
     --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
-    max-height: min(var(--tool-menu-available, 72dvh), 27rem);
+    max-height: min(
+      var(--tool-menu-available, 72dvh),
+      calc(10 * var(--sc-control) + var(--sc-sp-4) + 2px)
+    );
+    border: 1px solid var(--sc-desktop-edge, var(--sc-line));
     border-radius: var(--sc-radius-dialog);
-    box-shadow: var(--sc-shadow-composer);
+    box-shadow: var(--sc-shadow-menu-compact);
     padding: var(--sc-sp-2);
   }
   .composerMenu.toolsMenu > [data-autofocus] {
@@ -2635,15 +2562,22 @@
     overflow: hidden;
   }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-small);
+    min-height: var(--sc-control);
     padding: var(--sc-sp-1) var(--sc-sp-2-5);
-    border-radius: var(--sc-radius-pill);
+    border-radius: var(--sc-radius-panel);
     color: var(--sc-desktop-ink, var(--sc-text));
-    font-size: var(--sc-fs-md);
+    font-size: var(--sc-fs-ui);
     line-height: var(--sc-leading-normal);
   }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus-visible)) {
     background: var(--sc-active);
+  }
+  .toolsMenu .menuRowTitle {
+    font-weight: var(--sc-weight-regular);
+  }
+  .toolsMenu .menuRowHint {
+    color: var(--sc-faint);
+    font-size: inherit;
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     inline-size: var(--sc-sp-4);
@@ -2658,9 +2592,28 @@
     justify-self: center;
   }
   .toolsMenu .menuKbd {
-    border: 0;
-    padding: 0 var(--sc-sp-1-5);
-    border-radius: var(--sc-radius-pill);
+    margin-inline-start: auto;
+  }
+  .toolsMenu .toolsGroup,
+  .toolsMenu .toolsGrid {
+    gap: 0;
+  }
+  .toolsMenu .toolsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .toolsMenu .toolsGroup :global(.mantine-Menu-label),
+  .toolsMenu :global(.mantine-Menu-divider) {
+    display: none;
+  }
+  .toolsMenu:not(
+      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
+    ):not(
+      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus)
+    )
+    .toolsGroup:first-of-type
+    .toolsGrid
+    [role='menuitem']:first-child {
+    background: var(--sc-hover);
   }
 }
 @media (pointer: coarse) {
@@ -2675,9 +2628,14 @@
   padding-block: 0;
 }
 
-@media (forced-colors: none) {
+@media (max-width: 47.999em) and (forced-colors: none) {
   :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-group);
+  }
+}
+
+@media (forced-colors: none) {
+  :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
     --sc-shadow-composer: none;
   }
 
@@ -3455,18 +3413,22 @@
   border-block-start: 1px solid var(--sc-line-soft);
   line-height: var(--sc-leading-normal);
 }
-/* A widget panel already supplies the frame around its grouped figures. */
-.surfacePanelWidget .figureCard[data-figure-kind='native'] {
+/* A widget panel or grouped answer figure already supplies the frame. */
+:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+  .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard) {
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.surfacePanelWidget .figureCard[data-figure-kind='native'] :is(.figureTitle, .figureStage) {
+:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+  .figureCard[data-figure-kind='native']:not(.liveSessionPinned .figureCard)
+  :is(.figureTitle, .figureStage) {
   padding: 0;
   border: 0;
   background: transparent;
 }
-.surfacePanelWidget .figureCaption {
+:is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
+  .figureCard:not(.liveSessionPinned .figureCard) .figureCaption {
   margin-inline: 0;
 }
 
@@ -3648,10 +3610,6 @@
   white-space: nowrap;
   color: var(--mantine-color-text);
   font-weight: var(--sc-weight-medium);
-}
-
-.queueActions {
-  flex-shrink: 0;
 }
 
 /* Intelligent UI surface (render_intelligent_ui). The node vocabulary and
@@ -4291,6 +4249,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A demonstration's computed answers are the experiment's result, read at
+   display scale like the reference instruments rather than as list data. */
+.surfaceMetricRow[data-demonstration] .surfaceMetricValue {
+  font-size: var(--sc-fs-3xl);
+  font-weight: var(--sc-weight-bold);
+}
+
 .surfaceMetricValue {
   min-inline-size: 0;
   font-size: var(--sc-fs-xl);
@@ -4536,6 +4501,36 @@
   box-shadow: var(--sc-shadow-compact-control);
 }
 
+.surfaceControl[data-continuous] {
+  padding: 0;
+}
+.surfaceControl[data-continuous] .surfaceControlValue {
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-medium);
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-root),
+.surfaceControl[data-continuous] :global(.mantine-Slider-trackContainer) {
+  min-height: var(--sc-control-touch);
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-root) {
+  padding-inline: var(--sc-sp-3);
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-track) {
+  height: var(--sc-sp-6);
+  background: transparent;
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-track)::before {
+  inset-inline: calc(-1 * var(--sc-sp-3));
+  background: var(--sc-soft);
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-bar) {
+  background: transparent;
+}
+.surfaceControl[data-continuous] :global(.mantine-Slider-thumb) {
+  background: var(--sc-paper);
+  border-color: var(--sc-paper-edge);
+}
+
 .surfaceControl :global(.mantine-Slider-mark) {
   width: 0;
   height: 0;
@@ -4711,20 +4706,26 @@
    stays directly on the transcript canvas. */
 .surfaceTabs {
   display: grid;
-  gap: var(--sc-sp-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-sp-4);
 }
 
 .surfaceTabList {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--sc-sp-1);
   width: max-content;
   max-width: 100%;
-  padding: 2px;
+  padding: 0;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-soft);
+  background: transparent;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfaceTabList {
+  max-width: calc(100% - var(--sc-control-touch) - var(--sc-sp-3));
+  margin-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
 }
 
 .surfaceTab {
@@ -4737,6 +4738,7 @@
   color: var(--sc-dimmed);
   font: inherit;
   font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-medium);
   cursor: pointer;
   transition:
     background var(--sc-motion-fast) var(--sc-ease-out),
@@ -4748,9 +4750,8 @@
 }
 
 .surfaceTab[aria-selected='true'] {
-  background: var(--sc-panel);
+  background: var(--sc-soft);
   color: var(--mantine-color-text);
-  box-shadow: var(--sc-pill-shadow);
 }
 
 .surfaceTabPanel {
@@ -5698,9 +5699,6 @@
 .simulation :global(.demo-axis-label) {
   font-size: var(--sc-fs-sm);
 }
-.expandedChart .surfaceChartStage {
-  height: 68dvh;
-}
 .markdown .tableScroll {
   font-variant-numeric: tabular-nums;
 }
@@ -5806,6 +5804,36 @@
 }
 .simulationViewSlot[hidden] {
   display: none;
+}
+.simulationViewSlot[data-stage]:not([hidden]) {
+  display: block;
+  min-width: 0;
+  background: var(--sc-media-matte);
+  --sc-text: var(--sc-media-viewer-ink);
+  --sc-dimmed: var(--sc-media-viewer-muted);
+  color: var(--sc-text);
+  padding-inline: var(--sc-sp-4);
+}
+.simulationViewSlot[data-stage] :global(.mantine-Text-root) {
+  color: inherit;
+}
+.simulationViewSlot[data-stage='scene'] {
+  padding-block-start: var(--sc-sp-3);
+  text-align: center;
+  border-radius: var(--sc-radius-figure) var(--sc-radius-figure) 0 0;
+}
+.simulationViewSlot[data-stage='field'] {
+  margin-block-start: calc(-1 * var(--sc-sp-3));
+  padding-block-end: var(--sc-sp-4);
+  border-radius: 0 0 var(--sc-radius-figure) var(--sc-radius-figure);
+}
+.simulationViewSlot[data-view='controls']
+  + .simulationViewSlot[data-view='plot']:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-block-start: 1px solid var(--sc-line-soft);
+  padding-block-start: var(--sc-sp-4);
+  gap: var(--sc-sp-2);
 }
 
 .simulationField {
@@ -6109,38 +6137,6 @@
   background: var(--sc-brand-fill);
 }
 
-.surface[data-openui] {
-  --iui-ink: var(--mantine-color-text);
-  --iui-muted: var(--sc-dimmed);
-  --iui-faint: var(--mantine-color-dimmed);
-  --iui-canvas: var(--sc-canvas);
-  --iui-surface: var(--sc-panel);
-  --iui-surface-strong: var(--sc-float);
-  --iui-border: var(--sc-line);
-  --iui-radius-sm: var(--mantine-radius-sm);
-  --iui-radius-md: var(--mantine-radius-md);
-  --iui-radius-lg: var(--mantine-radius-lg);
-  --iui-radius-xl: var(--mantine-radius-xl);
-  --iui-info: var(--sc-tone-info);
-  --iui-success: var(--sc-tone-success);
-  --iui-warning: var(--sc-tone-warning);
-  --iui-danger: var(--sc-tone-danger);
-  --iui-purple: var(--sc-tone-purple);
-  --iui-pink: var(--sc-tone-pink);
-  --iui-info-soft: var(--sc-tone-info-soft);
-  --iui-success-soft: var(--sc-tone-success-soft);
-  --iui-warning-soft: var(--sc-tone-warning-soft);
-  --iui-danger-soft: var(--sc-tone-danger-soft);
-  --iui-purple-soft: var(--sc-tone-purple-soft);
-  --iui-pink-soft: var(--sc-tone-pink-soft);
-  --iui-chart-1: var(--sc-data-1);
-  --iui-chart-2: var(--sc-data-2);
-  --iui-chart-3: var(--sc-data-3);
-  --iui-chart-4: var(--sc-data-4);
-  --iui-chart-5: var(--sc-data-5);
-  --iui-chart-6: var(--sc-data-6);
-}
-
 .surface[data-openui] :global(.iui-svg) {
   display: block;
   max-width: 100%;
@@ -6403,26 +6399,26 @@
    centering of the greeting and composer above them. */
 .homeActions {
   position: absolute;
-  inset-block-start: calc(100% + var(--sc-sp-3-5));
+  inset-block-start: calc(100% + var(--sc-sp-6));
   inset-inline: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--sc-sp-1);
   padding-inline: var(--sc-sp-3);
 }
 .homeAction {
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-2-5);
-  min-height: var(--sc-control);
+  min-height: var(--sc-control-touch);
   padding: var(--sc-sp-1) var(--sc-sp-2-5);
   border: 0;
   border-radius: var(--sc-radius-control);
   background: transparent;
   color: var(--sc-dimmed);
   font: inherit;
-  font-size: var(--sc-fs-ui);
+  font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-snug);
   font-weight: var(--sc-weight-regular);
   text-align: start;
@@ -6433,9 +6429,20 @@
 }
 .homeAction > svg {
   flex: none;
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
   color: currentColor;
+}
+.homeActionCustomizer {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--sc-sp-3);
+  inline-size: var(--sc-control-touch);
+  justify-content: center;
+  padding-inline: 0;
+}
+.homeActionCustomizer span {
+  display: none;
 }
 .homeAction:is(:hover, :focus-visible) {
   color: var(--sc-text);

@@ -142,28 +142,13 @@
   background: color-mix(in srgb, var(--sc-text) 6%, transparent);
 }
 
-.picker [data-picker-choice]:is(:hover, :focus-visible),
-.picker .pickerLink:is(:hover, :focus-visible) {
+.picker [data-picker-choice]:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--sc-text) 9%, transparent);
 }
 
 .pickerDivider {
   margin: 3px 5px;
   border-block-start: 1px solid var(--sc-line-soft);
-}
-
-.picker .pickerLink {
-  justify-content: space-between;
-}
-
-.pickerLink > span:first-child {
-  color: var(--sc-text);
-  flex: none;
-}
-
-.pickerLink > span:last-child {
-  display: flex;
-  min-width: 0;
 }
 
 .pickerValue {

@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, WaveformIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -744,9 +744,11 @@ function VoiceWaveform({
 export function DictationButton({
   composer,
   onSend,
+  showVoiceShortcut = false,
 }: Readonly<{
   onSend?: (text: string) => void;
   composer: RefObject<HTMLFormElement | null>;
+  showVoiceShortcut?: boolean;
 }>) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
@@ -936,22 +938,39 @@ export function DictationButton({
   if (phase === 'idle') {
     const label = t({ en: 'Dictate', zh: '语音输入' });
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        color="secondary"
-        size="md"
-        iconSize="sm"
-        uniform
-        pill
-        className={styles.dictationButton}
-        data-dictation-trigger
-        aria-label={label}
-        title={label}
-        onClick={() => void start()}
-      >
-        <MicIcon />
-      </Button>
+      <>
+        <Button
+          type="button"
+          variant="ghost"
+          color="secondary"
+          size="md"
+          iconSize="sm"
+          uniform
+          pill
+          className={styles.dictationButton}
+          data-dictation-trigger
+          aria-label={label}
+          title={label}
+          onClick={() => void start()}
+        >
+          <MicIcon />
+        </Button>
+        {showVoiceShortcut && (
+          <Button
+            type="button"
+            color="primary"
+            size="lg"
+            uniform
+            pill
+            className={styles.sendButton}
+            data-voice-shortcut
+            aria-label={t({ en: 'Record voice message', zh: '录制语音消息' })}
+            onClick={() => void start()}
+          >
+            <WaveformIcon size={20} data-no-autosize />
+          </Button>
+        )}
+      </>
     );
   }
 

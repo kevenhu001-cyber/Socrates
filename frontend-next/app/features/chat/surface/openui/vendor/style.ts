@@ -46,22 +46,22 @@ export const toOption = (o: Option) => (typeof o === 'string' ? { value: o, labe
 // Values to CSS
 const STATUS = ['info', 'success', 'warning', 'danger', 'purple', 'pink'] as const;
 const FOREGROUND: Record<string, string> = {
-  ink: 'var(--iui-ink)',
-  muted: 'var(--iui-muted)',
-  faint: 'var(--iui-faint)',
-  canvas: 'var(--iui-canvas)',
-  surface: 'var(--iui-surface)',
-  ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s})`])),
+  ink: 'var(--mantine-color-text)',
+  muted: 'var(--sc-dimmed)',
+  faint: 'var(--mantine-color-dimmed)',
+  canvas: 'var(--sc-canvas)',
+  surface: 'var(--sc-panel)',
+  ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s})`])),
   ...Object.fromEntries(
-    Array.from({ length: 6 }, (_, i) => [`chart${i + 1}`, `var(--iui-chart-${i + 1})`]),
+    Array.from({ length: 6 }, (_, i) => [`chart${i + 1}`, `var(--sc-data-${i + 1})`]),
   ),
 };
 const BACKGROUND: Record<string, string> = {
   ...FOREGROUND,
-  surface: 'var(--iui-surface)',
-  'surface-strong': 'var(--iui-surface-strong)',
-  border: 'var(--iui-border)',
-  ...Object.fromEntries(STATUS.map((s) => [s, `var(--iui-${s}-soft)`])),
+  surface: 'var(--sc-panel)',
+  'surface-strong': 'var(--sc-float)',
+  border: 'var(--sc-line)',
+  ...Object.fromEntries(STATUS.map((s) => [s, `var(--sc-tone-${s}-soft)`])),
 };
 
 const cssValue = (value: unknown) =>
@@ -94,10 +94,10 @@ export function size(value: unknown): string | undefined {
 }
 
 const RADIUS: Record<string, string> = {
-  sm: 'var(--iui-radius-sm)',
-  md: 'var(--iui-radius-md)',
-  lg: 'var(--iui-radius-lg)',
-  xl: 'var(--iui-radius-xl)',
+  sm: 'var(--mantine-radius-sm)',
+  md: 'var(--mantine-radius-md)',
+  lg: 'var(--mantine-radius-lg)',
+  xl: 'var(--mantine-radius-xl)',
   full: '999px',
 };
 export const radius = (value: unknown) => (typeof value === 'string' ? RADIUS[value] : size(value));

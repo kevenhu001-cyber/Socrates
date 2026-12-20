@@ -191,6 +191,25 @@ html[data-show-grid='true'] .main {
   object-fit: contain;
 }
 
+.modeTrigger {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--sc-sidebar-muted);
+}
+.modeTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--sc-nav-text);
+  background: var(--sc-nav-hover);
+}
+
+.modePopover {
+  padding: var(--sc-sp-2);
+  border-radius: var(--sc-radius-menu);
+}
+.modePopover .modeSwitch {
+  width: 100%;
+}
+
 .navRows {
   display: grid;
   gap: 1px;
@@ -1459,16 +1478,23 @@ html[data-show-grid='true'] .main {
 }
 
 @media (min-width: 48em) {
+  .rail {
+    --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 6%, transparent));
+    --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 6%, transparent));
+    background: var(--sc-desktop-chat, var(--sc-canvas));
+  }
+  :global([data-mantine-color-scheme='dark']) .rail {
+    --sc-nav-active: color-mix(in srgb, var(--sc-text) 10%, transparent);
+  }
   .rail .nav:not([data-collapsed]) {
-    --sc-nav-text: color-mix(in srgb, var(--sc-text) 84%, var(--sc-sidebar));
-    --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 10%, transparent));
+    --sc-nav-text: var(--sc-text);
   }
   .rail .brand {
     font-size: var(--sc-fs-xl);
     letter-spacing: -0.035em;
   }
   .rail .navHeader {
-    height: 56px;
+    height: 52px;
   }
   .rail .navHeaderActions {
     gap: 6px;
@@ -1480,23 +1506,28 @@ html[data-show-grid='true'] .main {
   .rail .navRows :is(.navLink, .newChat),
   .rail .recentLink {
     font-size: var(--sc-fs-ui);
-    min-height: 38px;
+    min-height: var(--sc-control);
     border-radius: var(--sc-radius-control);
   }
-  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
-    height: 34px;
-    min-height: 34px;
-    gap: 8px;
+  .rail .recentLink {
+    color: var(--sc-nav-text);
+  }
+  .rail .navRows {
+    padding-block-start: 8px;
   }
   .rail .navRows svg {
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
     color: inherit;
   }
   .rail .navScroll {
-    padding-block-start: clamp(14px, 3vh, 32px);
+    padding-block-start: var(--sc-sp-6);
+  }
+  .rail .navScroll > .recents + .recents {
+    margin-block-start: var(--sc-sp-6);
   }
   .rail .sectionLabel {
     font-size: var(--sc-fs-md);
+    font-weight: var(--sc-weight-regular);
   }
 }

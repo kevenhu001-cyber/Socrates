@@ -43,7 +43,12 @@ import {
 } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
-import { normalizeRetiredDirective, ProfileAvatar, useChatOptions } from '../features/chat/models';
+import {
+  ChatModeSwitch,
+  normalizeRetiredDirective,
+  ProfileAvatar,
+  useChatOptions,
+} from '../features/chat/models';
 import {
   conversationQuery,
   insertRow,
@@ -737,6 +742,11 @@ function Navigation({
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
   const historyLabel = t({ en: 'Recent and projects', zh: '最近对话与项目' });
+  const tutorMode = useChatOptions((state) => state.mode === 'tutor');
+  const homeRoute = location.pathname === '/';
+  const modeLabel = tutorMode
+    ? t({ en: 'Tutor', zh: '辅导' })
+    : t({ en: 'Conversation mode', zh: '对话模式' });
   const openHistory = () => {
     window.clearTimeout(historyCloseTimer.current);
     setHistoryOpen(true);
@@ -955,6 +965,26 @@ function Navigation({
           <BrandMark size={20} />
           <span>Socrates</span>
         </Link>
+        {homeRoute && !collapsed && (
+          <Popover
+            position="bottom-start"
+            offset={6}
+            width={264}
+            withinPortal
+            trapFocus
+            returnFocus
+            closeOnEscape
+          >
+            <Popover.Target>
+              <IconButton className={styles.modeTrigger} aria-label={modeLabel} title={modeLabel}>
+                <ChevronDownIcon size={16} />
+              </IconButton>
+            </Popover.Target>
+            <Popover.Dropdown className={styles.modePopover}>
+              <ChatModeSwitch className={styles.modeSwitch} />
+            </Popover.Dropdown>
+          </Popover>
+        )}
         <div className={styles.navHeaderActions}>
           {!collapsed && (
             <ActionHint label={searchHint} side="bottom">
@@ -1023,6 +1053,32 @@ function Navigation({
               <span>{search}</span>
             </button>,
           )}
+        {homeRoute && collapsed && (
+          <Popover
+            position="right-start"
+            offset={8}
+            width={264}
+            withinPortal
+            trapFocus
+            returnFocus
+            closeOnEscape
+          >
+            <Popover.Target>
+              <button
+                type="button"
+                className={styles.navLink}
+                aria-label={modeLabel}
+                title={modeLabel}
+              >
+                <ChatIcon size={20} />
+                <span>{modeLabel}</span>
+              </button>
+            </Popover.Target>
+            <Popover.Dropdown className={styles.modePopover}>
+              <ChatModeSwitch className={styles.modeSwitch} />
+            </Popover.Dropdown>
+          </Popover>
+        )}
         {directoryRows}
         {collapsed &&
           rowTip(
@@ -1195,11 +1251,7 @@ function SearchPalette({
     enabled: opened && Boolean(account) && remoteQuery.length >= 2,
     staleTime: 30_000,
   });
-  const sections = [
-    tutorNavigation,
-    ...navigation,
-    ...(needle ? secondaryNavigation : []),
-  ];
+  const sections = [tutorNavigation, ...navigation, ...(needle ? secondaryNavigation : [])];
   const localIds = new Set(rows.map((row) => row.id));
   const titles = new Map(
     rows.filter((row) => row.title || row.topic).map((row) => [row.id, row.title || row.topic!]),
@@ -2419,7 +2471,10 @@ function AccountMenu({
       label: t({ en: 'Collapse or expand sidebar', zh: '收起或展开侧边栏' }),
     },
     { keys: platformShortcut('Ctrl+Shift+O'), label: t({ en: 'New chat', zh: '新对话' }) },
-    { keys: platformShortcut('Ctrl+F'), label: t({ en: 'Find in conversation', zh: '查找对话内容' }) },
+    {
+      keys: platformShortcut('Ctrl+F'),
+      label: t({ en: 'Find in conversation', zh: '查找对话内容' }),
+    },
     { keys: platformShortcut('Ctrl+U'), label: t({ en: 'Add files', zh: '添加文件' }) },
   ];
   const logout = useMutation({
@@ -2444,117 +2499,117 @@ function AccountMenu({
         offset={8}
         withinPortal={false}
       >
-      <Menu.Target>
-        <UnstyledButton
-          className={styles.accountTrigger}
-          aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
-        >
-          <AccountTriggerContent account={account} name={name} mobile={mobile} />
-        </UnstyledButton>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.sidebarMenu}>
-        {account && (
-          <>
-            <div className={styles.accountMenuIdentity}>
-              <ProfileAvatar name={name} size={32} />
-              <div className={styles.accountMenuDetails}>
-                <strong title={name}>{name}</strong>
-                {account.email && account.email !== name && (
-                  <span title={account.email}>{account.email}</span>
-                )}
+        <Menu.Target>
+          <UnstyledButton
+            className={styles.accountTrigger}
+            aria-label={t({ en: 'Account and preferences', zh: '账户与偏好设置' })}
+          >
+            <AccountTriggerContent account={account} name={name} mobile={mobile} />
+          </UnstyledButton>
+        </Menu.Target>
+        <Menu.Dropdown className={styles.sidebarMenu}>
+          {account && (
+            <>
+              <div className={styles.accountMenuIdentity}>
+                <ProfileAvatar name={name} size={32} />
+                <div className={styles.accountMenuDetails}>
+                  <strong title={name}>{name}</strong>
+                  {account.email && account.email !== name && (
+                    <span title={account.email}>{account.email}</span>
+                  )}
+                </div>
+                {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
               </div>
-              {account.tier && <span className={styles.accountTier}>{account.tier}</span>}
-            </div>
-            <Menu.Divider />
-          </>
-        )}
-        {!account && (
+              <Menu.Divider />
+            </>
+          )}
+          {!account && (
+            <Menu.Item
+              component={Link}
+              to={signIn}
+              onClick={close}
+              leftSection={<SignInIcon size={16} />}
+            >
+              {t({ en: 'Sign in', zh: '登录' })}
+            </Menu.Item>
+          )}
           <Menu.Item
             component={Link}
-            to={signIn}
+            to="/settings"
+            prefetch="intent"
+            state={settingsLinkState}
             onClick={close}
-            leftSection={<SignInIcon size={16} />}
+            leftSection={<GearIcon size={16} />}
           >
-            {t({ en: 'Sign in', zh: '登录' })}
+            {t({ en: 'Settings', zh: '设置' })}
           </Menu.Item>
-        )}
-        <Menu.Item
-          component={Link}
-          to="/settings"
-          prefetch="intent"
-          state={settingsLinkState}
-          onClick={close}
-          leftSection={<GearIcon size={16} />}
-        >
-          {t({ en: 'Settings', zh: '设置' })}
-        </Menu.Item>
-        <Menu.Item
-          component={Link}
-          to="/admin"
-          onClick={close}
-          leftSection={<SecurityIcon size={16} />}
-        >
-          {t({ en: 'Admin console', zh: '管理控制台' })}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<HelpIcon size={16} />}
-          onClick={() => {
-            setOpened(false);
-            setShortcutsOpen(true);
-          }}
-        >
-          {t({ en: 'Keyboard shortcuts', zh: '键盘快捷键' })}
-        </Menu.Item>
-        <Menu.Divider />
-        <Menu.Item
-          leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
-          aria-label={
-            dark
-              ? t({ en: 'Use light theme', zh: '切换为浅色' })
-              : t({ en: 'Use dark theme', zh: '切换为深色' })
-          }
-          rightSection={
-            <span className={styles.accountMenuValue}>
-              {dark ? t({ en: 'Light', zh: '浅色' }) : t({ en: 'Dark', zh: '深色' })}
-            </span>
-          }
-          onClick={() => changeColorScheme(dark ? 'light' : 'dark')}
-        >
-          {t({ en: 'Switch theme', zh: '切换主题' })}
-        </Menu.Item>
-        <Menu.Item
-          leftSection={<LanguageIcon size={16} />}
-          aria-label={language === 'zh' ? 'Switch to English' : '切换为中文'}
-          rightSection={
-            <span className={styles.accountMenuValue}>
-              {language === 'zh' ? 'English' : '中文'}
-            </span>
-          }
-          onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-        >
-          {t({ en: 'Switch language', zh: '切换语言' })}
-        </Menu.Item>
-        {account && (
-          <>
-            <Menu.Divider />
-            <Menu.Item
-              leftSection={<SignOutIcon size={16} />}
-              closeMenuOnClick={false}
-              disabled={logout.isPending}
-              onClick={() => logout.mutate()}
-            >
-              {t({ en: 'Sign out', zh: '退出登录' })}
-            </Menu.Item>
-          </>
-        )}
-        {logout.error && (
-          <Menu.Label className="scTextDanger" role="alert">
-            {t({
-              en: 'Could not sign out. Check your connection and try again.',
-              zh: '退出登录失败，请检查网络连接后重试。',
-            })}
-          </Menu.Label>
-        )}
+          <Menu.Item
+            component={Link}
+            to="/admin"
+            onClick={close}
+            leftSection={<SecurityIcon size={16} />}
+          >
+            {t({ en: 'Admin console', zh: '管理控制台' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<HelpIcon size={16} />}
+            onClick={() => {
+              setOpened(false);
+              setShortcutsOpen(true);
+            }}
+          >
+            {t({ en: 'Keyboard shortcuts', zh: '键盘快捷键' })}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item
+            leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+            aria-label={
+              dark
+                ? t({ en: 'Use light theme', zh: '切换为浅色' })
+                : t({ en: 'Use dark theme', zh: '切换为深色' })
+            }
+            rightSection={
+              <span className={styles.accountMenuValue}>
+                {dark ? t({ en: 'Light', zh: '浅色' }) : t({ en: 'Dark', zh: '深色' })}
+              </span>
+            }
+            onClick={() => changeColorScheme(dark ? 'light' : 'dark')}
+          >
+            {t({ en: 'Switch theme', zh: '切换主题' })}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<LanguageIcon size={16} />}
+            aria-label={language === 'zh' ? 'Switch to English' : '切换为中文'}
+            rightSection={
+              <span className={styles.accountMenuValue}>
+                {language === 'zh' ? 'English' : '中文'}
+              </span>
+            }
+            onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
+          >
+            {t({ en: 'Switch language', zh: '切换语言' })}
+          </Menu.Item>
+          {account && (
+            <>
+              <Menu.Divider />
+              <Menu.Item
+                leftSection={<SignOutIcon size={16} />}
+                closeMenuOnClick={false}
+                disabled={logout.isPending}
+                onClick={() => logout.mutate()}
+              >
+                {t({ en: 'Sign out', zh: '退出登录' })}
+              </Menu.Item>
+            </>
+          )}
+          {logout.error && (
+            <Menu.Label className="scTextDanger" role="alert">
+              {t({
+                en: 'Could not sign out. Check your connection and try again.',
+                zh: '退出登录失败，请检查网络连接后重试。',
+              })}
+            </Menu.Label>
+          )}
         </Menu.Dropdown>
       </Menu>
       <Modal

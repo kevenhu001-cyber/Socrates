@@ -417,9 +417,11 @@ type PickerView = 'model' | 'effort';
 function ModelPicker({
   entry,
   mobile = false,
+  docked = false,
 }: {
-  entry: 'header' | 'composer' | 'exam';
+  entry: 'composer' | 'exam';
   mobile?: boolean;
+  docked?: boolean;
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
@@ -429,8 +431,9 @@ function ModelPicker({
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const composer = entry === 'composer';
-  const header = entry === 'header';
-  const initialView: PickerView = composer ? 'effort' : 'model';
+  const above = mobile || (composer && docked);
+  const modelFirst = Boolean(composer && !mobile && docked);
+  const initialView: PickerView = composer && (mobile || !docked) ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -440,11 +443,7 @@ function ModelPicker({
   const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
-  const modelTitle = model
-    ? modelName(model)
-    : header
-      ? 'Socrates'
-      : t({ en: 'Choose a model', zh: '选择模型' });
+  const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
     if (next) {
@@ -457,7 +456,7 @@ function ModelPicker({
         : undefined;
       if (button && field)
         setOffset({
-          mainAxis: (mobile ? button.top - field.top : field.bottom - button.bottom) + 4,
+          mainAxis: (above ? button.top - field.top : field.bottom - button.bottom) + 4,
           crossAxis: mobile ? field.right - button.right : 0,
         });
     }
@@ -470,13 +469,13 @@ function ModelPicker({
   }
 
   function show(next: PickerView) {
-    setView(next);
-    requestAnimationFrame(() => {
-      const target =
-        panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-        panel.current?.querySelector<HTMLElement>('input, button');
-      target?.focus({ preventScroll: true });
-    });
+    /* flushSync commits the next view before focus moves, so a fast keypress
+       can never land in the gap where the removed row still owned focus. */
+    flushSync(() => setView(next));
+    const target =
+      panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel.current?.querySelector<HTMLElement>('input, button');
+    target?.focus({ preventScroll: true });
   }
 
   function handleTriggerKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -515,7 +514,12 @@ function ModelPicker({
     options[next]?.focus();
   }
 
-  const triggerLabel = composer ? `${effortLabel}: ${effort}` : `${modelLabel}: ${modelTitle}`;
+  const triggerLabel = composer
+    ? modelFirst
+      ? `${modelLabel}: ${modelTitle}`
+      : `${effortLabel}: ${effort}`
+    : `${modelLabel}: ${modelTitle}`;
+  const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
   const triggerProps = {
     ref: trigger,
     'aria-label': triggerLabel,
@@ -527,8 +531,8 @@ function ModelPicker({
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'}
-      width={264}
+      position={above ? 'top-end' : 'bottom-end'}
+      width={mobile ? 264 : 280}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus
@@ -546,7 +550,7 @@ function ModelPicker({
             {...triggerProps}
             type="button"
             className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
-            title={`${modelTitle} · ${triggerLabel}`}
+            title={triggerTitle}
           >
             {mobile ? (
               <span>
@@ -556,20 +560,15 @@ function ModelPicker({
                 <ChevronDownIcon size={14} aria-hidden />
               </span>
             ) : (
-              <span className={styles.effortButtonText}>
-                {effortLabel} · {effort}
-              </span>
+              <span className={styles.effortButtonText}>{effort}</span>
             )}
           </UnstyledButton>
         ) : (
           <Button
             {...triggerProps}
-            variant={header ? 'subtle' : 'light'}
+            variant="light"
             size="sm"
-            className={header ? styles.headerModel : undefined}
-            leftSection={
-              !header && model && <ProviderMark providerId={model.providerId} size={17} />
-            }
+            leftSection={model && <ProviderMark providerId={model.providerId} size={17} />}
             rightSection={<ChevronDownIcon size={14} aria-hidden />}
             loading={pending && !model}
           >
@@ -588,6 +587,11 @@ function ModelPicker({
       >
         {view === 'model' ? (
           <>
+            {!mobile && (
+              <div className={styles.modelPickerHeading}>
+                {t({ en: 'Choose a model', zh: '选择模型' })}
+              </div>
+            )}
             <ModelChoices
               models={models}
               model={model}
@@ -598,6 +602,20 @@ function ModelPicker({
                 closeToTrigger();
               }}
             />
+            {composer && (
+              <UnstyledButton
+                type="button"
+                className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
+                data-picker-choice
+                onClick={() => show('effort')}
+              >
+                <span>{effortLabel}</span>
+                <span className={styles.modelMenuTrail}>
+                  {effort}
+                  <ChevronRightIcon size={13} aria-hidden />
+                </span>
+              </UnstyledButton>
+            )}
             <UnstyledButton
               component={Link}
               to="/settings/models"
@@ -614,6 +632,7 @@ function ModelPicker({
               type="button"
               className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
               aria-label={`${modelLabel}: ${modelTitle}`}
+              data-picker-choice
               onClick={() => show('model')}
             >
               {model && <ProviderMark providerId={model.providerId} size={17} />}
@@ -659,33 +678,23 @@ function ModelPicker({
             </div>
           </>
         )}
-        {entry !== 'exam' && view === 'model' && (
-          <>
-            <div className={composerUi.pickerDivider} />
-            <UnstyledButton
-              type="button"
-              className={`${styles.modelManageRow} ${composerUi.pickerLink}`}
-              onClick={() => show('effort')}
-            >
-              <span>{effortLabel}</span>
-              <span className={styles.modelMenuTrail}>
-                <span className={composerUi.pickerValue}>{effort}</span>
-                <ChevronRightIcon size={13} aria-hidden />
-              </span>
-            </UnstyledButton>
-          </>
-        )}
       </Popover.Dropdown>
     </Popover>
   );
 }
 
-export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
-  return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
+export function ModelSelector() {
+  return <ModelPicker entry="exam" />;
 }
 
-export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
-  return <ModelPicker entry="composer" mobile={mobile} />;
+export function ComposerModelControls({
+  mobile = false,
+  docked = false,
+}: {
+  mobile?: boolean;
+  docked?: boolean;
+}) {
+  return <ModelPicker entry="composer" mobile={mobile} docked={docked} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

@@ -80,13 +80,13 @@ function PlotView({
   return (
     <>
       {view.label && (
-        <Text size="xs" fw={500}>
+        <Text size="sm" fw={500}>
           {view.label}
         </Text>
       )}
       <ChartStage
         spec={spec}
-        height={compact ? 150 : expanded && wide ? 340 : 220}
+        height={compact ? 150 : expanded && wide ? 360 : wide && !comparison ? 312 : 220}
         keyboard={!compact}
         selectionReadout={!compact}
       />
@@ -195,7 +195,7 @@ function SceneFigure({
   return (
     <>
       {view.label && (
-        <Text size="xs" fw={500}>
+        <Text size="sm" fw={500}>
           {view.label}
         </Text>
       )}
@@ -238,7 +238,7 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
           {view.label}
         </Text>
       )}
-      <div className={styles.surfaceMetricRow}>
+      <div className={styles.surfaceMetricRow} data-demonstration>
         {view.items.map((item, index) => {
           const formatted = formatMetricValue(item.value, item.digits);
           return (
