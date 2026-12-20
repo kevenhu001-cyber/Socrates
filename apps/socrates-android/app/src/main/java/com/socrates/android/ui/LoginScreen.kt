@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -85,13 +86,16 @@ private fun CustomTabLoginSurface(
 ) {
     BoxWithConstraints(modifier.fillMaxSize().testTag("custom-tab-login-surface")) {
         val compactHeight = maxHeight < 620.dp
+        val scrollable = compactHeight || error != null || LocalConfiguration.current.fontScale > 1f
+        val topGap = if (compactHeight) 32.dp else maxHeight * .16f
+        val actionGap = if (compactHeight) 72.dp else maxHeight * .42f
         Column(
             Modifier.fillMaxWidth()
-                .then(if (compactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight())
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier.fillMaxHeight())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (compactHeight) Spacer(Modifier.height(32.dp)) else Spacer(Modifier.weight(.42f))
+            if (scrollable) Spacer(Modifier.height(topGap)) else Spacer(Modifier.weight(.42f))
             BrandMark(Modifier.size(44.dp).testTag("auth-brand"), animated = busy)
             Spacer(Modifier.height(20.dp))
             Text(
@@ -110,7 +114,7 @@ private fun CustomTabLoginSurface(
                 color = SocratesDesign.Muted,
                 textAlign = TextAlign.Center,
             )
-            if (compactHeight) Spacer(Modifier.height(72.dp)) else Spacer(Modifier.weight(1f))
+            if (scrollable) Spacer(Modifier.height(actionGap)) else Spacer(Modifier.weight(1f))
 
             if (error != null) {
                 Row(
