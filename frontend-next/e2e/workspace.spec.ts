@@ -3078,7 +3078,7 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   expect(errors).toEqual([]);
 });
 
-test('home quick actions start a real mode and the sidebar lists projects', async ({
+test('home keeps the composer plane quiet and the sidebar lists projects', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3089,23 +3089,29 @@ test('home quick actions start a real mode and the sidebar lists projects', asyn
   await expect(composer).toBeVisible();
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects', { exact: true })).toBeVisible();
-  const actions = page.getByRole('group', { name: 'Quick actions' });
-  for (const name of ['Study outline', 'Deep research', 'Write', 'Create image']) {
-    await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
-  }
-  await actions.getByRole('button', { name: 'Create image', exact: true }).click();
-  await expect(actions).toHaveCount(0);
+  /* Capability capsules stay out of the composer plane; modes remain reachable
+     from the tools menu. */
+  await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Create image', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await menu.getByText('Create image', { exact: true }).click();
   await expect(composer).toBeFocused();
   await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
   ).toBeVisible();
   await page.screenshot({
-    path: testInfo.outputPath('home-quick-action.png'),
+    path: testInfo.outputPath('home-quiet-composer.png'),
     animations: 'disabled',
   });
   await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
-  await expect(actions.getByRole('button', { name: 'Write', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Clear image mode', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

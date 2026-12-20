@@ -1054,7 +1054,6 @@
   border-color: transparent;
 }
 .composeArea:has(.composer[data-voice]) .starter,
-.composeArea:has(.composer[data-voice]) .homeActions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -3428,7 +3427,7 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -3802,7 +3801,7 @@
    the surface itself, while the content panel supplies grouping only. */
 .surfaceFramed:not(.surfaceExpanded) {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -4065,7 +4064,7 @@
    interactive results still draw directly on the transcript canvas. */
 .surfacePanelWidget {
   padding: var(--sc-figure-gutter);
-  border: 1px solid transparent;
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -4326,6 +4325,20 @@
 .surfaceMetricValue[data-highlight='true'] {
   color: var(--sc-chart-primary);
   font-size: var(--sc-fs-3xl);
+}
+
+.surfaceMetricUnit {
+  color: var(--sc-faint);
+  font-size: 0.62em;
+  font-weight: var(--sc-weight-medium);
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 47.999em) {
+  .surfaceMetricRow[data-demonstration] .surfaceMetricValue {
+    font-size: var(--sc-fs-xl);
+  }
 }
 
 .surfaceProgress {
@@ -6255,6 +6268,10 @@
   overflow: hidden;
   min-width: 0;
 }
+.canvasTrack[inert] {
+  visibility: hidden;
+  transition: visibility var(--sc-motion-drawer);
+}
 .canvasPanel {
   height: 100%;
   display: flex;
@@ -6448,57 +6465,6 @@
   }
 }
 
-/* Starter pills sit beneath the empty composer in one centered row, the same
-   composition as the reference: quiet bordered pills on the composer plane. */
-.homeActions {
-  position: absolute;
-  inset-block-start: calc(100% + var(--sc-sp-5));
-  inset-inline: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sc-sp-3);
-}
-.homeAction {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-sp-2-5);
-  min-height: var(--sc-control-touch);
-  padding: 0 var(--sc-sp-4);
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-composer-bg, var(--sc-panel));
-  color: var(--sc-text);
-  font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-snug);
-  font-weight: var(--sc-weight-regular);
-  text-align: start;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.homeAction > svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: currentColor;
-}
-.homeActionCustomizer {
-  inline-size: var(--sc-control-touch);
-  justify-content: center;
-  padding-inline: 0;
-}
-.homeActionCustomizer span {
-  display: none;
-}
-.homeAction:is(:hover, :focus-visible) {
-  border-color: var(--sc-line-strong);
-  background: var(--sc-hover);
-}
 @media (max-width: 47.999em) {
   .starter {
     flex-wrap: wrap;
@@ -6512,7 +6478,4 @@
   .starterHint {
     display: none;
   }
-}
-.homeActionMenu {
-  padding: 4px;
 }

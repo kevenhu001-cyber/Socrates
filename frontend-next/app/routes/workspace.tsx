@@ -589,6 +589,7 @@ export default function Workspace() {
     <AppShell
       ref={shellRef}
       className={styles.shell}
+      inert={(mobile && drawerOpened) || undefined}
       withBorder={false}
       disabled={settingsPage}
       data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}

@@ -153,6 +153,23 @@ describe('functionChartOption', () => {
   });
 });
 
+describe('cartesian grid label containment', () => {
+  it('uses the current ECharts outer-bounds API instead of containLabel', () => {
+    const charts = [
+      spec('function', { functions: [{ expression: 'x' }] }),
+      spec('scatter', { series: [{ data: [[1, 2]] }] }),
+      spec('line', { categories: ['A'], series: [{ data: [1] }] }),
+      spec('heatmap', { xCategories: ['x'], yCategories: ['y'], values: [[1]] }),
+    ];
+    for (const chart of charts) {
+      const grid = optionForChart(chart, palette(), false).grid as Option;
+      expect(grid.containLabel).toBeUndefined();
+      expect(grid.outerBoundsMode).toBe('same');
+      expect(grid.outerBoundsContain).toBe('axisLabel');
+    }
+  });
+});
+
 const plotView = (overrides: Partial<Extract<SampledView, { kind: 'plot' }>> = {}) =>
   ({
     kind: 'plot',

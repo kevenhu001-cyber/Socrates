@@ -128,7 +128,6 @@ import {
   SearchIcon,
   SendIcon,
   ShareIcon,
-  SlidersIcon,
   StackIcon,
   StopIcon,
   TextIcon,
@@ -603,6 +602,7 @@ function ConversationBody({
   const [workspaceOpen, workspace] = useDisclosure(false);
   const workspaceTrigger = useRef<HTMLButtonElement | null>(null);
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
+  const canvasOrigin = useRef<HTMLElement | null>(null);
   const [previewFile, setPreviewFile] = useState<ConversationFile | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const previewOrigin = useRef<HTMLElement | null>(null);
@@ -650,7 +650,8 @@ function ConversationBody({
   const [canvasSaved, setCanvasSaved] = useState(false);
   const canvasKey =
     !incognito && userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
-  const openCanvas = () => {
+  const openCanvas = (origin?: HTMLElement | null) => {
+    canvasOrigin.current = origin ?? workspaceTrigger.current;
     setPreviewFile(null);
     setPreviewExpanded(false);
     if (canvasKey) {
@@ -663,6 +664,15 @@ function ConversationBody({
     setCanvasSaved(false);
     workspace.close();
     canvasDisclosure.open();
+  };
+  const closeCanvas = () => {
+    canvasDisclosure.close();
+    const target = canvasOrigin.current;
+    canvasOrigin.current = null;
+    if (target)
+      window.requestAnimationFrame(() => {
+        if (target.isConnected) target.focus({ preventScroll: true });
+      });
   };
   const changeCanvas = (value: string) => {
     setCanvasText(value);
@@ -901,7 +911,7 @@ function ConversationBody({
         ) : (
           <CanvasPanel
             opened={canvasOpened}
-            onClose={canvasDisclosure.close}
+            onClose={closeCanvas}
             text={canvasText}
             onChange={changeCanvas}
             saved={canvasSaved}
@@ -997,7 +1007,7 @@ function CanvasPanel({
     );
   }
   return (
-    <div className={styles.canvasTrack} inert={!opened}>
+    <div className={styles.canvasTrack} inert={!opened} aria-hidden={!opened || undefined}>
       <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
         <header className={styles.canvasHeader}>
           <Text size="sm" fw={600}>
@@ -1257,7 +1267,7 @@ function ConversationComposer({
   draftKey?: string;
   userId?: string;
   onWorkspace: () => void;
-  onOpenCanvas: () => void;
+  onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const t = useLanguage();
   const aui = useAui();
@@ -1584,51 +1594,6 @@ function ConversationComposer({
     onManage: templatesDisclosure.open,
   });
   const starter = presetForDirective(directive);
-  const showHomeActions =
-    !followUp && !directive && !conversation.running && !disabled && !incognito;
-  const [quickActionIds, setQuickActionIds] =
-    useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(HOME_ACTIONS_STORAGE_KEY);
-      if (!stored) return;
-      const parsed: unknown = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return;
-      const valid = parsed.filter(
-        (id): id is QuickActionId =>
-          typeof id === 'string' && QUICK_ACTIONS.some((entry) => entry.id === id),
-      );
-      if (valid.length) setQuickActionIds(valid);
-    } catch {
-      /* empty-catch: intentional — quick-action preferences are best-effort */
-    }
-  }, []);
-  const toggleQuickAction = (id: QuickActionId) => {
-    const next = quickActionIds.includes(id)
-      ? quickActionIds.length > 1
-        ? quickActionIds.filter((entry) => entry !== id)
-        : quickActionIds
-      : [...quickActionIds, id];
-    setQuickActionIds(next);
-    try {
-      window.localStorage.setItem(HOME_ACTIONS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* empty-catch: intentional — quick-action preferences are best-effort */
-    }
-  };
-  const selectedQuickActions = QUICK_ACTIONS.filter(({ id }) => quickActionIds.includes(id));
-  const chooseQuickAction = (preset: (typeof QUICK_ACTIONS)[number]['preset']) => {
-    const item = MODE_PRESETS.find((entry) => entry.id === preset);
-    if (!item) return;
-    setDirective(t(item.instruction));
-    requestAnimationFrame(() =>
-      root.current?.querySelector('textarea')?.focus({ preventScroll: true }),
-    );
-  };
-  const chooseTutorSuggestion = (prompt: { en: string; zh: string }) => {
-    setComposerText(root.current, t(prompt));
-    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-  };
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
@@ -1972,44 +1937,6 @@ function ConversationComposer({
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
-      {showHomeActions && !mobile && (
-        <div
-          className={styles.homeActions}
-          role="group"
-          aria-label={
-            mode === 'tutor'
-              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
-              : t({ en: 'Quick actions', zh: '快捷操作' })
-          }
-        >
-          {mode === 'tutor'
-            ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={styles.homeAction}
-                  onClick={() => chooseTutorSuggestion(prompt)}
-                >
-                  <Icon size={19} aria-hidden />
-                  <span>{t(prompt)}</span>
-                </button>
-              ))
-            : selectedQuickActions.map(({ preset, label, Icon }) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={styles.homeAction}
-                  onClick={() => chooseQuickAction(preset)}
-                >
-                  <Icon size={19} aria-hidden />
-                  <span>{t(label)}</span>
-                </button>
-              ))}
-          {mode === 'chat' && (
-            <QuickActionCustomizer selected={quickActionIds} onToggle={toggleQuickAction} />
-          )}
-        </div>
-      )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2276,123 +2203,6 @@ const MODE_PRESETS = [
   },
 ] as const;
 
-/* Quick actions reuse the exact mode names shown in the tools menu so a
-   capability has one canonical noun everywhere. */
-const QUICK_ACTIONS = [
-  {
-    id: 'image',
-    preset: 'image',
-    label: { en: 'Create image', zh: '生成图像' },
-    Icon: ImageIcon,
-  },
-  {
-    id: 'write',
-    preset: 'write',
-    label: { en: 'Write', zh: '写作' },
-    Icon: PencilIcon,
-  },
-  {
-    id: 'research',
-    preset: 'research',
-    label: { en: 'Deep research', zh: '深度调研' },
-    Icon: ResearchIcon,
-  },
-  {
-    id: 'study',
-    preset: 'study',
-    label: { en: 'Study outline', zh: '学习提纲' },
-    Icon: NotebookIcon,
-  },
-  {
-    id: 'site',
-    preset: 'site',
-    label: { en: 'Create site', zh: '创建站点' },
-    Icon: CodeIcon,
-  },
-  {
-    id: 'explore',
-    preset: 'explore',
-    label: { en: 'Explore', zh: '探索' },
-    Icon: DiagramIcon,
-  },
-  {
-    id: 'analyze',
-    preset: 'analyze',
-    label: { en: 'Analyze', zh: '分析' },
-    Icon: ListIcon,
-  },
-] as const;
-
-type QuickActionId = (typeof QUICK_ACTIONS)[number]['id'];
-const DEFAULT_HOME_ACTIONS: readonly QuickActionId[] = ['image', 'write', 'research', 'study'];
-const HOME_ACTIONS_STORAGE_KEY = 'socrates-home-quick-actions';
-
-const TUTOR_SUGGESTIONS = [
-  {
-    id: 'plan',
-    Icon: NotebookIcon,
-    prompt: { en: 'Help me plan what to study this week', zh: '帮我制定这周的学习计划' },
-  },
-  {
-    id: 'quiz',
-    Icon: BulbIcon,
-    prompt: {
-      en: 'Quiz me with a few questions to check my understanding',
-      zh: '出几道题检验我的理解',
-    },
-  },
-  {
-    id: 'recall',
-    Icon: MemoryIcon,
-    prompt: {
-      en: 'Review a mistake with me and help me find the gap',
-      zh: '从一道错题开始，帮我找出知识漏洞',
-    },
-  },
-] as const;
-
-function QuickActionCustomizer({
-  selected,
-  onToggle,
-}: Readonly<{
-  selected: readonly QuickActionId[];
-  onToggle: (id: QuickActionId) => void;
-}>) {
-  const t = useLanguage();
-  const label = t({ en: 'Customize quick actions', zh: '自定义快捷操作' });
-  return (
-    <Menu width={236} withinPortal>
-      <Menu.Target>
-        <button
-          type="button"
-          className={`${styles.homeAction} ${styles.homeActionCustomizer}`}
-          aria-label={label}
-          title={label}
-        >
-          <SlidersIcon size={19} aria-hidden />
-          <span>{t({ en: 'Customize', zh: '自定义' })}</span>
-        </button>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.homeActionMenu}>
-        <Menu.Label>{label}</Menu.Label>
-        {QUICK_ACTIONS.map(({ id, label: itemLabel, Icon }) => (
-          <Menu.CheckboxItem
-            key={id}
-            checked={selected.includes(id)}
-            closeMenuOnClick={false}
-            onChange={() => onToggle(id)}
-          >
-            <span className={styles.menuRow}>
-              <Icon size={16} aria-hidden />
-              <span>{t(itemLabel)}</span>
-            </span>
-          </Menu.CheckboxItem>
-        ))}
-      </Menu.Dropdown>
-    </Menu>
-  );
-}
-
 /* Directives are stored in whichever language was active when picked, so a
    preset matches when either locale's instruction is the stored directive. */
 function presetForDirective(directive: string | null) {
@@ -2424,7 +2234,7 @@ function AttachmentMenu({
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
-  onOpenCanvas: () => void;
+  onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
@@ -2587,7 +2397,10 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const canvasItem = (
-    <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+    <Menu.Item
+      leftSection={<FileTextIcon size={20} />}
+      onClick={() => onOpenCanvas(toolsTrigger.current)}
+    >
       {menuText(t({ en: 'Canvas', zh: '草稿画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
     </Menu.Item>
   );
@@ -2632,6 +2445,7 @@ function AttachmentMenu({
         ref={images}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         accept="image/*"
         multiple
         onChange={(event) => void addImages(event)}
@@ -2641,6 +2455,7 @@ function AttachmentMenu({
         ref={camera}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         accept="image/*"
         capture="environment"
         onChange={(event) => void addImages(event)}
@@ -2650,6 +2465,7 @@ function AttachmentMenu({
         ref={files}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         multiple
         onChange={(event) => void addImages(event)}
       />

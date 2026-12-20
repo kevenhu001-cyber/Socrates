@@ -246,7 +246,12 @@ function MetricsView({ view }: { view: Extract<SampledView, { kind: 'metrics' }>
               {item.label && <Text className={styles.surfaceMetricLabel}>{item.label}</Text>}
               <Text className={styles.surfaceMetricValue}>
                 {formatted}
-                {item.unit ? ` ${item.unit}` : ''}
+                {item.unit ? (
+                  <>
+                    {' '}
+                    <span className={styles.surfaceMetricUnit}>{item.unit}</span>
+                  </>
+                ) : null}
               </Text>
             </div>
           );
