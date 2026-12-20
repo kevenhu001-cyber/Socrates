@@ -152,7 +152,8 @@
   margin-inline-start: auto;
   padding-inline: 2px;
   border-radius: var(--sc-radius-pill);
-  background: var(--sc-phone-control, transparent);
+  background: var(--sc-pill);
+  box-shadow: var(--sc-pill-shadow);
 }
 @media (max-width: 23em) {
   .mobileThreadTitleButton {
@@ -200,6 +201,7 @@
 }
 
 .viewport:not([data-empty]) {
+  container: chat-scroll / inline-size;
   margin-block-start: calc(-1 * var(--chat-overlap));
   padding-block-start: var(--chat-overlap);
   scroll-padding-block-start: calc(var(--chat-overlap) + 1rem);
@@ -893,23 +895,8 @@
 .toolsMenu .menuRowHint {
   font-size: var(--sc-fs-sm);
 }
-.toolsMenu [data-preset='image'] .menuRow > svg,
-.toolsMenu [data-preset='explore'] .menuRow > svg {
-  color: var(--sc-data-1);
-}
-.toolsMenu [data-preset='analyze'] .menuRow > svg {
-  color: var(--sc-data-2);
-}
-.toolsMenu [data-preset='study'] .menuRow > svg {
-  color: var(--sc-data-4);
-}
-.toolsMenu [data-preset='write'] .menuRow > svg {
-  color: var(--sc-data-6);
-}
-.toolsMenu [data-preset='site'] .menuRow > svg {
-  color: var(--sc-data-3);
-}
-.menuAccentGlyph {
+.toolsMenu [aria-checked='true'] .menuRow > svg,
+.toolsMenu .menuChecked {
   color: var(--sc-link);
 }
 .shareVisibility :global(.mantine-RadioGroup-label) {
@@ -1236,10 +1223,6 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-primary-solid: var(--sc-action);
-  --color-background-primary-solid-hover: var(--sc-action-hover);
-  --color-background-primary-solid-active: var(--sc-action-hover);
-  --color-text-primary-solid: var(--sc-action-text);
   --color-background-disabled: var(--sc-active);
   --color-text-disabled: var(--sc-placeholder);
 }
@@ -1248,16 +1231,6 @@
   height: 36px;
 }
 
-.sendControl .sendButton[data-generating] {
-  --color-background-primary-solid: var(--color-text);
-  --color-background-primary-solid-hover: color-mix(
-    in srgb,
-    var(--color-text),
-    var(--color-surface) 15%
-  );
-  --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
-  --color-text-primary-solid: var(--color-surface);
-}
 .configureModel {
   display: block;
   text-align: center;
@@ -1518,8 +1491,6 @@
   display: none;
 }
 
-/* Voice-mode entry: a blue circle where the send arrow would sit. Desktop
-   keeps the send control; the phone swaps them per draft state below. */
 .assistantMessage {
   line-height: var(--sc-leading-prose);
 }
@@ -2178,7 +2149,7 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-ink: color-mix(in srgb, var(--sc-dimmed) 87%, var(--sc-canvas));
+  --turn-action-ink: var(--sc-text);
   position: relative;
   margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
@@ -2367,12 +2338,6 @@
     width: 21px;
     height: 21px;
   }
-  .composer .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-action);
-    --color-background-primary-solid-hover: var(--sc-action-hover);
-    --color-background-primary-solid-active: var(--sc-action-hover);
-    --color-text-primary-solid: var(--sc-action-text);
-  }
   .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-3);
   }
@@ -2539,7 +2504,7 @@
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     inline-size: var(--sc-sp-4);
     margin-inline-end: var(--sc-sp-2);
-    color: var(--sc-dimmed);
+    color: inherit;
   }
   .toolsMenu svg {
     width: var(--sc-sp-4);
@@ -2566,12 +2531,7 @@
   .toolsMenu .menuRowHint {
     display: none;
   }
-  .toolsMenu:not(
-      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
-    ):not(:has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus))
-    .toolsGroup:first-of-type
-    .toolsGrid
-    [role='menuitem']:first-child {
+  .toolsMenu [aria-checked='true']:not([data-hovered], :focus-visible) {
     background: var(--sc-hover);
   }
 }
@@ -2655,10 +2615,20 @@
 .scrollToBottom {
   position: absolute;
   inset-block-start: -0.375rem;
-  inset-inline-end: var(--sc-sp-2);
+  inset-inline-end: 50%;
+  translate: 50% 0;
   transform: translateY(-100%);
   background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-float);
+  box-shadow: var(--sc-shadow-compact-control);
+}
+
+/* A 48rem transcript with room for the jump button in the outer gutter. */
+@container chat-scroll (min-width: 56rem) {
+  .scrollToBottom {
+    inset-inline-end: auto;
+    inset-inline-start: calc(100% + var(--sc-sp-3));
+    translate: none;
+  }
 }
 
 .scrollToBottom:disabled {
@@ -2753,7 +2723,7 @@
     inset-block-start: calc(100% + var(--sc-sp-1));
     z-index: 2;
     padding: var(--sc-sp-1);
-    background: var(--sc-phone-control);
+    background: var(--sc-pill);
     box-shadow: var(--sc-shadow-float);
     border-radius: var(--sc-radius-pill);
     flex-wrap: nowrap;
@@ -2772,8 +2742,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .thread {
     --sc-phone-editor-edge: transparent;
-    --sc-composer-action: var(--sc-phone-send);
-    --sc-on-composer-action: var(--sc-action-text);
     --sc-text: var(--sc-phone-text);
     --sc-bubble: var(--sc-phone-bubble);
   }
@@ -2800,14 +2768,12 @@
     width: 44px;
     height: 44px;
     border-radius: var(--sc-radius-circle);
-    background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
+    background: var(--sc-pill);
     color: var(--sc-text);
   }
   .thread :is(.figureCard, .surfacePanelWidget),
   .thread .surfaceFramed:not(.surfaceExpanded) {
-    background: var(--sc-phone-card);
     border-radius: var(--sc-radius-menu);
-    border-color: transparent;
   }
   .viewport {
     scrollbar-gutter: auto;
@@ -2939,15 +2905,6 @@
   .toolsMenu .mobileToolsList svg {
     width: 22px;
     height: 22px;
-  }
-  /* Like the reference's resting first row highlight, until the pointer or
-     keyboard chooses another row. */
-  .toolsMenu:not(
-      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
-    ):not(:has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus))
-    .mobileToolsList
-    [role='menuitem']:first-child {
-    background: var(--sc-phone-selected, var(--sc-hover));
   }
   .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
     padding: 6px 10px 2px;
@@ -3239,21 +3196,6 @@
   .addControl {
     grid-auto-flow: column;
   }
-  .sendControl .sendButton,
-  .sendControl .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-composer-action);
-    --color-background-primary-solid-hover: color-mix(
-      in srgb,
-      var(--sc-composer-action),
-      var(--sc-on-composer-action) 12%
-    );
-    --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
-    --color-text-primary-solid: var(--sc-on-composer-action);
-  }
-  .sendControl .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-phone-new);
-    --color-text-primary-solid: var(--sc-action-text);
-  }
   .mobileSettingsTrigger {
     min-width: 60px;
     max-width: min(10rem, 38vw);
@@ -3446,9 +3388,9 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
+  color: var(--sc-text);
+  font-size: var(--sc-fs-ui);
+  font-weight: var(--sc-weight-bold);
   line-height: var(--sc-leading-snug);
 }
 .figureStage {
@@ -3500,19 +3442,19 @@
   min-block-size: var(--sc-control-small);
   min-inline-size: var(--sc-control-small);
   padding-inline: var(--sc-sp-2-5);
-  border: 0;
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: var(--sc-dimmed);
+  background: var(--sc-panel);
+  color: var(--sc-text);
   font: inherit;
-  font-size: var(--sc-fs-xs);
+  font-size: var(--sc-fs-sm);
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover {
-  color: var(--sc-text);
+  background: var(--sc-hover);
 }
 .vizBody {
   position: relative;
@@ -3555,7 +3497,7 @@
   width: 0.375rem;
   height: 0.375rem;
   border-radius: var(--sc-radius-circle);
-  background: currentColor;
+  background: var(--sc-chart-primary);
 }
 .vizFail {
   flex-wrap: wrap;
@@ -3602,9 +3544,6 @@
 @media (max-width: 47.999em) {
   .vizDiagram .mermaidHost {
     padding-inline: 0;
-  }
-  .figureTitle {
-    font-size: var(--sc-fs-ui);
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -3752,10 +3691,34 @@
   padding: 0;
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-circle);
-  color: var(--sc-dimmed);
-}
-.surfaceIconAction:hover {
   color: var(--sc-text);
+  background: var(--sc-panel);
+}
+.surfaceIconAction:is(:hover, :focus-visible) {
+  background: var(--sc-hover);
+}
+/* Neutral secondary actions keep the figure surface. Semantic actions
+   and disabled controls retain the colors supplied by their renderer. */
+:is(.surface, .figureCard)
+  :global(.mantine-Button-root[data-variant='light']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [data-tone]
+  ) {
+  background: var(--sc-panel);
+  border-color: var(--sc-line);
+  color: var(--sc-text);
+}
+:is(.surface, .figureCard)
+  :global(.mantine-Button-root[data-variant='light']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [data-tone]
+  ):is(:hover, :active) {
+  background: var(--sc-hover);
+  border-color: var(--sc-line-strong);
 }
 .surfaceReset {
   min-block-size: var(--sc-control-small);
@@ -3772,6 +3735,7 @@
     flex-basis: var(--sc-control-touch);
     height: var(--sc-control-touch);
     border-color: transparent;
+    background: transparent;
   }
   .surfaceIconAction::before {
     position: absolute;
@@ -3846,7 +3810,7 @@
   margin-inline-end: auto;
   color: var(--sc-text);
   background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-menu-compact);
+  box-shadow: var(--sc-shadow-compact-control);
 }
 .surfaceExpanded .surfaceBody {
   display: flex;
@@ -4328,7 +4292,7 @@
 }
 
 .surfaceMetricUnit {
-  color: var(--sc-faint);
+  color: var(--sc-dimmed);
   font-size: 0.62em;
   font-weight: var(--sc-weight-medium);
   letter-spacing: normal;
@@ -4374,12 +4338,31 @@
   white-space: nowrap;
 }
 
-.surfaceTable td[data-numeric='true'] {
+.surfaceTable :is(th, td)[data-numeric='true'] {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
-.surfaceTable tr:last-child :is(th, td) {
+.surfaceTable th > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  min-block-size: var(--sc-control-small);
+  color: inherit;
+}
+.surfaceTable th > button svg {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.surfaceTable th[aria-sort] > button svg {
+  color: var(--sc-link);
+}
+@media (hover: hover) {
+  .surfaceTable tbody tr:hover {
+    background: var(--sc-hover);
+  }
+}
+.surfaceTable tbody tr:last-child td {
   border-block-end: 0;
 }
 
@@ -4534,14 +4517,14 @@
 
 .surfaceControlLabel {
   min-inline-size: 0;
-  color: var(--sc-dimmed);
+  color: var(--sc-text);
   font-size: var(--sc-fs-ui);
   overflow-wrap: anywhere;
 }
 
 .surfaceControlValue {
   min-inline-size: 0;
-  color: var(--mantine-color-text);
+  color: var(--sc-chart-primary);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-medium);
   font-variant-numeric: tabular-nums;
@@ -4569,6 +4552,15 @@
   box-shadow: var(--sc-shadow-compact-control);
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .surfaceControl :global(.mantine-Slider-thumb) {
+    transition: scale var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .surfaceControl :global(.mantine-Slider-thumb):is(:active, [data-dragging]) {
+    scale: 1.15;
+  }
+}
+
 .surfaceControl[data-continuous] {
   padding: 0;
 }
@@ -4584,15 +4576,13 @@
   padding-inline: var(--sc-sp-3);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-track) {
-  height: var(--sc-sp-6);
-  background: transparent;
+  height: var(--sc-sp-1-5);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-track)::before {
-  inset-inline: calc(-1 * var(--sc-sp-3));
-  background: var(--sc-soft);
+  background: var(--sc-line-strong);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-bar) {
-  background: transparent;
+  background: var(--sc-chart-primary);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-thumb) {
   background: var(--sc-paper);
@@ -4778,17 +4768,56 @@
   gap: var(--sc-sp-4);
 }
 
+/* Arc UI Tabs, adapted to Socrates theme roles. See surface/arc/LICENSE. */
 .surfaceTabList {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-1);
-  width: max-content;
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
   max-width: 100%;
-  padding: 0;
+  min-width: 0;
   border-radius: var(--sc-radius-pill);
-  background: transparent;
+}
+.tabViewport {
   overflow-x: auto;
   scrollbar-width: none;
+  border-radius: inherit;
+}
+.tabStrip {
+  display: flex;
+  isolation: isolate;
+  width: max-content;
+  gap: var(--sc-sp-1);
+}
+.tabScrollButton {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-small);
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  cursor: pointer;
+}
+.tabScrollButton:disabled {
+  visibility: hidden;
+}
+.tabScrollLeft {
+  left: 0;
+}
+.tabScrollRight {
+  right: 0;
+}
+.tabSelection {
+  position: absolute;
+  inset: 0;
+  background: var(--sc-brand-fill);
+  border-radius: inherit;
+}
+.tabLabel {
+  position: relative;
 }
 
 .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfaceTabList {
@@ -4797,6 +4826,7 @@
 }
 
 .surfaceTab {
+  position: relative;
   flex: none;
   min-height: 36px;
   padding: 0 var(--sc-sp-3-5);
@@ -4814,12 +4844,13 @@
 }
 
 .surfaceTab:hover {
-  color: var(--mantine-color-text);
+  color: var(--sc-text);
+  background: var(--sc-hover);
 }
 
 .surfaceTab[aria-selected='true'] {
-  background: var(--sc-soft);
-  color: var(--mantine-color-text);
+  background: transparent;
+  color: var(--sc-on-action);
 }
 
 .surfaceTabPanel {

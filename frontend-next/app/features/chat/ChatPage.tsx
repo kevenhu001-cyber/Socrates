@@ -2318,11 +2318,19 @@ function AttachmentMenu({
       )}
     </span>
   );
+  const activePreset = presetForDirective(directive);
+  function selectToolMode(next: string | null) {
+    setDirective(next);
+    // Keep the phone keyboard closed and restore the invoking desktop editor.
+    if (mobile) return;
+    const composer = toolsTrigger.current?.closest('[data-composer-root]');
+    requestAnimationFrame(() => composer?.querySelector('textarea')?.focus());
+  }
   /* Use Mantine's actual radio role. Clicking the active mode again clears it. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
-    const active = presetForDirective(directive) === item;
+    const active = activePreset === item;
     return (
       <Menu.RadioItem
         key={item.id}
@@ -2330,16 +2338,7 @@ function AttachmentMenu({
         value={item.id}
         checked={active}
         closeMenuOnClick
-        onClick={() => {
-          setDirective(active ? null : instruction);
-          if (!mobile)
-            requestAnimationFrame(() =>
-              toolsTrigger.current
-                ?.closest('[data-composer-root]')
-                ?.querySelector('textarea')
-                ?.focus(),
-            );
-        }}
+        onClick={() => selectToolMode(active ? null : instruction)}
       >
         <span className={styles.menuRow}>
           <item.Icon size={20} />
@@ -2364,16 +2363,10 @@ function AttachmentMenu({
       closeMenuOnClick
       disabled={incognito}
       data-preset="research"
-      onChange={(checked) => {
-        setDirective(checked ? t(RESEARCH_MODE) : null);
-        if (checked)
-          window.requestAnimationFrame(() =>
-            document.querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')?.focus(),
-          );
-      }}
+      onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
     >
       <span className={styles.menuRow}>
-        <ResearchIcon size={20} className={styles.menuAccentGlyph} />
+        <ResearchIcon size={20} />
         {menuText(
           t({ en: 'Deep research', zh: '深度调研' }),
           mobile

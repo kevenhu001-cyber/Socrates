@@ -13,7 +13,6 @@
   gap: var(--sc-sp-1-5);
 }
 .entry [data-slot='trace-icon'] {
-  color: var(--sc-data-1);
   inline-size: var(--sc-sp-4);
 }
 .entry [data-slot='trace-icon'] > :is(svg, img) {
@@ -132,27 +131,31 @@
   padding-block: 0;
   gap: var(--sc-sp-1-5);
 }
-.entry.runTrace [data-slot='trace-icon'],
 .runTrace .runIcon {
   color: inherit;
+}
+.entry[data-status='running'] .runIcon {
+  color: var(--sc-chart-primary);
 }
 .runDot {
   flex: none;
   color: var(--sc-faint);
 }
 .runTrace .runTitle {
+  color: var(--sc-text);
   flex: none;
   min-inline-size: 0;
   overflow: hidden;
-  font-weight: var(--sc-weight-regular);
+  font-weight: var(--sc-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .runTrace .runDetail {
+  margin-inline-start: 0;
   flex: 0 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-  color: var(--sc-faint);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -163,47 +166,40 @@
   border-inline-start: 1px solid var(--sc-line-soft);
 }
 .runStep {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--sc-sp-1-5);
-  min-block-size: 22px;
-  padding-block: 1px;
+  padding-block: var(--sc-sp-1);
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
 }
-.runStep + .runStep {
-  margin-block-start: 1px;
-}
 .runStepIcon {
   display: inline-flex;
-  flex: none;
-  align-self: center;
-  color: var(--sc-faint);
+  align-self: start;
+  margin-block-start: var(--sc-sp-0-5);
+  color: var(--sc-dimmed);
 }
 .runStepText {
   display: flex;
-  flex: 0 1 auto;
   align-items: baseline;
   gap: var(--sc-sp-1-5);
   min-inline-size: 0;
 }
 .runStepTitle {
   flex: none;
-  color: var(--sc-dimmed);
+  color: var(--sc-text);
 }
 .runStepTarget {
   min-inline-size: 0;
-  overflow: hidden;
-  color: var(--sc-faint);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  color: var(--sc-dimmed);
 }
 .runStepMeta {
-  flex: none;
-  margin-inline-start: var(--sc-sp-1);
-  color: var(--sc-faint);
-  font-size: var(--sc-fs-2xs);
+  text-align: end;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
@@ -219,11 +215,13 @@
   }
   .runStep {
     min-block-size: var(--sc-control-small);
-    flex-wrap: wrap;
-    gap: 0 var(--sc-sp-1-5);
   }
-  .runStepTarget {
-    flex-basis: 100%;
+  .runStepText {
+    display: grid;
+    gap: var(--sc-sp-0-5);
+  }
+  .runStepText .runDot {
+    display: none;
   }
 }
 @media (forced-colors: active) {
@@ -268,7 +266,7 @@
 .noticeText.noticeText {
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--sc-dimmed);
+  color: var(--sc-text);
   font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;

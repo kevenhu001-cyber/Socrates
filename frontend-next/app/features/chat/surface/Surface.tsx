@@ -23,7 +23,6 @@ import {
   useMemo,
   useState,
   type CSSProperties,
-  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import {
@@ -40,6 +39,7 @@ import { bindFunctionExpression, bindingKey } from '@socrates/core/visualization
 import { useLanguage } from '../../../lib/language';
 import { TranscriptReadOnlyContext } from '../sessionContext';
 import styles from '../chat.module.css';
+import { ArcTabs, TabView } from './arc/ArcTabs';
 import Visualization from '../viz/Visualization';
 import Learning from './Learning';
 import SurfaceSlider from './SurfaceSlider';
@@ -352,42 +352,37 @@ function MarkdownSafeTable({
         {t({ en: 'No data', zh: '暂无数据' })}
       </Text>
     );
-  /* Hairline row rules only: no outer box, no zebra stripes. A purely
-     numeric cell past the first column reads as a number, so it aligns to
-     the end edge in tabular figures instead of starting ragged. */
-  const numericCell = (value: string) => /^-?\d[\d.,]*%?$/.test(value.trim());
+  // Align the entire column, including its header. Mixed labels stay left-aligned.
+  const cells = rows.map((row) =>
+    normalized.map(({ key }) => asText(resolve(isRecord(row) ? row[key] : undefined, context))),
+  );
+  const numeric = normalized.map((_, index) => {
+    const values = cells.map((row) => row[index].trim()).filter(Boolean);
+    return index > 0 && values.length > 0 && values.every((value) => /^-?\d[\d.,]*%?$/.test(value));
+  });
   const rowKeys = stableContentKeys(rows, `${node.id}-row`);
   return (
     <div className={styles.surfaceTableWrap}>
       <Table className={styles.surfaceTable}>
         <Table.Thead>
           <Table.Tr>
-            {normalized.map((column) => (
-              <Table.Th key={column.key}>
+            {normalized.map((column, index) => (
+              <Table.Th key={column.key} data-numeric={numeric[index] || undefined}>
                 <RichText inline text={column.label} />
               </Table.Th>
             ))}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {rows.map((row, rowIndex) => {
-            const record = isRecord(row) ? row : {};
-            return (
-              <Table.Tr key={rowKeys[rowIndex]}>
-                {normalized.map((column, columnIndex) => {
-                  const value = asText(resolve(record[column.key], context));
-                  return (
-                    <Table.Td
-                      key={column.key}
-                      data-numeric={(columnIndex > 0 && numericCell(value)) || undefined}
-                    >
-                      <RichText inline text={value} />
-                    </Table.Td>
-                  );
-                })}
-              </Table.Tr>
-            );
-          })}
+          {cells.map((row, rowIndex) => (
+            <Table.Tr key={rowKeys[rowIndex]}>
+              {row.map((value, index) => (
+                <Table.Td key={normalized[index].key} data-numeric={numeric[index] || undefined}>
+                  <RichText inline text={value} />
+                </Table.Td>
+              ))}
+            </Table.Tr>
+          ))}
         </Table.Tbody>
       </Table>
     </div>
@@ -676,78 +671,29 @@ function TabsNode({
   context,
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
-  const idPrefix = useId();
   const tabs = normalizedTabs(node, context);
   if (!tabs.length) return null;
   const bind =
     typeof node.bind === 'string' && isSafeIntelligentUiStateKey(node.bind) ? node.bind : '';
-  const candidate = bind
-    ? asText(context.state[bind])
-    : asText(context.viewState[tabViewStateKey(node.id)]);
-  const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
+  const active = selectedTabId(node, context, context.viewState);
   const kids = context.children.get(node.id) || [];
-  const panelId = `${idPrefix}-panel`;
-  const activeIndex = Math.max(
-    0,
-    tabs.findIndex((tab) => tab.id === active),
-  );
-  const activeTabId = `${idPrefix}-tab-${activeIndex}`;
   const selectTab = (id: string) => {
     if (bind) setBoundValue(context, bind, id);
     else context.setViewState(tabViewStateKey(node.id), id);
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = tabs.length - 1;
-    let next: number;
-    if (event.key === 'ArrowRight') next = index === last ? 0 : index + 1;
-    else if (event.key === 'ArrowLeft') next = index === 0 ? last : index - 1;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = last;
-    else return;
-    event.preventDefault();
-    selectTab(tabs[next].id);
-    const tabButtons =
-      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    tabButtons?.[next]?.focus();
-  };
   return (
-    <section className={styles.surfaceTabs}>
-      <div
-        className={styles.surfaceTabList}
-        role="tablist"
-        aria-label={asText(resolve(node.label, context)) || t({ en: 'Views', zh: '视图' })}
-      >
-        {tabs.map((tab, index) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            id={`${idPrefix}-tab-${index}`}
-            aria-controls={panelId}
-            aria-selected={tab.id === active}
-            tabIndex={tab.id === active ? 0 : -1}
-            className={styles.surfaceTab}
-            onClick={() => selectTab(tab.id)}
-            onKeyDown={(event) => onKeyDown(event, index)}
-          >
-            <RichText inline text={tab.label} />
-          </button>
-        ))}
-      </div>
-      <div
-        className={styles.surfaceTabPanel}
-        id={panelId}
-        role="tabpanel"
-        aria-labelledby={activeTabId}
-        tabIndex={0}
-      >
-        {kids.map((child) => {
-          const childTab = typeof child.tab === 'string' ? child.tab : '';
-          if (childTab && childTab !== active) return null;
-          return <Node key={child.id} node={child} context={context} />;
-        })}
-      </div>
-    </section>
+    <ArcTabs
+      active={active}
+      onChange={selectTab}
+      label={asText(resolve(node.label, context)) || t({ en: 'Views', zh: '视图' })}
+      tabs={tabs.map(({ id, label }) => ({ id, label: <RichText inline text={label} /> }))}
+    >
+      {kids.map((child) => (
+        <TabView key={child.id} visible={!child.tab || child.tab === active}>
+          <Node node={child} context={context} />
+        </TabView>
+      ))}
+    </ArcTabs>
   );
 }
 

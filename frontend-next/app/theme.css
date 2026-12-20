@@ -233,16 +233,12 @@
   --sc-float: var(--color-surface-elevated);
   --sc-dialog: var(--color-surface-elevated);
   --sc-composer-bg: var(--color-surface);
-  /* The one action accent: the reference composer disc blue (#3e66bf; white
-     labels clear AA at 5.4:1). One blue serves every filled action and
-     selection in both modes; neutral SDK primary buttons stay monochrome. */
+  /* Blue highlights selected modes and branded actions. */
   --sc-action: #3e66bf;
   --sc-action-hover: color-mix(in srgb, #3e66bf 88%, white);
   --sc-action-text: #ffffff;
   /* OpenAI's switch keeps the bright blue-400 track in both themes. */
   --switch-track-color-checked: var(--blue-400);
-  --sc-composer-action: var(--sc-action);
-  --sc-on-composer-action: var(--sc-action-text);
   --sc-composer-line: var(--color-border);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
@@ -469,6 +465,7 @@
      from the raised cards and control wells. */
   --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
+  --sc-pill: var(--sc-phone-control);
   --sc-phone-card: #212121;
   --sc-phone-drawer: #212121;
   --sc-phone-drawer-base: #212121;
