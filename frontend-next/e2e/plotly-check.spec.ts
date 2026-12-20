@@ -27,6 +27,7 @@ test('paper_chart renders with the basic plotly dist', async ({ page }) => {
     if (url.pathname === '/api/v2/research-jobs') {
       return route.fulfill({ json: { jobs: [] } });
     }
+    if (url.pathname === '/api/v2/projects') return route.fulfill({ json: { projects: [] } });
     if (url.pathname === '/api/v2/sessions')
       return route.fulfill({ json: { sessions: [], nextCursor: null } });
     if (url.pathname === `/api/v2/sessions/${richId}`)

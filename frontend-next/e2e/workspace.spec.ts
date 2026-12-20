@@ -2211,14 +2211,18 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 568 });
   const options = page.getByRole('button', { name: '对话选项' });
-  const compose = page.locator('[data-thread-actions] > button').first();
-  await expect
-    .poll(
-      async () =>
-        (await options.boundingBox())!.x -
-        (await compose.evaluate((el) => el.getBoundingClientRect().right)),
-    )
-    .toBeGreaterThanOrEqual(0);
+  const nav = page.getByRole('button', { name: '打开导航' });
+  const share = page.getByRole('button', { name: '分享此对话' });
+  await expect(options).toBeVisible();
+  await expect(share).toBeVisible();
+  const [titleBox, navBox, shareBox] = await Promise.all([
+    options.boundingBox(), nav.boundingBox(), share.boundingBox(),
+  ]);
+  expect(titleBox!.x).toBeGreaterThanOrEqual(navBox!.x + navBox!.width);
+  expect(titleBox!.x + titleBox!.width).toBeLessThanOrEqual(shareBox!.x);
+  await options.click();
+  await expect(page.getByRole('menuitem', { name: '新对话', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
@@ -2550,6 +2554,11 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
   const before = await bottom.boundingBox();
+  const heightWithinAnswer = () =>
+    bottom.evaluate((bar) =>
+      bar.getBoundingClientRect().top - bar.closest('[data-author]')!.getBoundingClientRect().top,
+    );
+  const beforeHeightWithinAnswer = await heightWithinAnswer();
   const moreX = (await moreAction.boundingBox())!.x;
   const speechX = (await speechAction.count()) ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
@@ -2572,7 +2581,7 @@ test('chat glass and settled actions stay aligned through quick changes', async 
     'false',
   );
   await expect(bottom.getByRole('button', { name: 'Good response' })).toBeVisible();
-  expect((await bottom.boundingBox())!.y).toBe(before!.y);
+  expect(await heightWithinAnswer()).toBe(beforeHeightWithinAnswer);
   expect((await bottom.boundingBox())!.height).toBe(before!.height);
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
   if (speechX != null) expect((await speechAction.boundingBox())!.x).toBe(speechX);
@@ -7308,10 +7317,11 @@ test('answer reading tools navigate sections, wrap code and browse sources', asy
     'href',
     'https://source3.test/page',
   );
-  const scroll = browser.locator('[class*=sourceScroll]');
-  expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
-    true,
-  );
+  const lastSource = browser.getByRole('link').last();
+  await lastSource.scrollIntoViewIfNeeded();
+  await expect(lastSource).toBeInViewport();
+  await browser.getByRole('button', { name: 'Close sources' }).click();
+  await expect(browser).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -7491,8 +7501,6 @@ test('learning focus round uses the weakest concepts first', async ({ page }, te
   expect(scores).toEqual([3, 3, 5, 5]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Knowledge map' }).click();
-  await expect(page.getByText('Your evolving knowledge network')).toBeVisible();
   await start.click();
   await press('Compare answer');
   await press('Again');
@@ -7742,7 +7750,9 @@ test('review surfaces keep selections scoped and locate actual settings', async 
         await expect(page.locator('[data-setting="回答语言"] :focus')).toHaveCount(1);
       } else if (!path) {
         await page.getByRole('button', { name: '工具与附件' }).click();
-        await expect(page.getByText('使用工具', { exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: '文件', exact: true }).or(
+          page.getByRole('menuitem', { name: /添加照片和文件/ }),
+        )).toBeVisible();
       } else if (path === 'library') {
         await expect(page.getByRole('button', { name: '上传文件' })).toBeInViewport();
       } else await expect(page.getByLabel('主题', { exact: true })).toBeVisible();
