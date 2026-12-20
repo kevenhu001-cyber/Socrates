@@ -243,7 +243,6 @@
   --sc-composer-action: var(--sc-action);
   --sc-on-composer-action: var(--sc-action-text);
   --sc-composer-line: var(--color-border);
-  --sc-composer-focus: var(--color-border-strong);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);
@@ -384,8 +383,6 @@
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
     0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
-  --sc-shadow-composer-focus:
-    0 0 0 1px rgb(0 0 0 / 7%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -399,7 +396,6 @@
   --sc-code-title: #f4d784;
   --sc-code-variable: var(--sc-code-keyword);
   --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
-  --sc-shadow-phone-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
   --sc-code: #0a0a0a;
   --sc-group: #212121;
   --sc-avatar: #1fc7a8;
@@ -423,7 +419,6 @@
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
-  --sc-shadow-composer-focus: 0 4px 18px rgb(0 0 0 / 26%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
      rows borrow the content plane and sweep toward the overlay plane. */
   --sc-skeleton-base: var(--sc-panel);
@@ -448,7 +443,6 @@
   --sc-desktop-ink: #d9d9d9;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #1c1c1c;
-  --sc-phone-input-focus: #3c3c3c;
   /* Measured against the dark phone reference: pure-black conversation
      canvas, #1b1b1b composer, #131313 segmented track with a #1b1b1b thumb,
      and the reference blue send disc (#3e66bf keeps white AA). */

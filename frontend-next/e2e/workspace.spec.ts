@@ -2134,7 +2134,12 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.getByRole('button', { name: 'Close sources' }).click();
   await expect(mdn).toBeHidden();
 
+  /* Reload at the desktop width: switching the same message from the phone
+     drawer to the anchored popover otherwise leaves the closing drawer mounted
+     while the new surface animates in. */
   await page.setViewportSize({ width: 1280, height: 844 });
+  await page.reload();
+  await expect(sources).toBeVisible();
   await sources.click();
   const sourceTitleBox = await mdn.getByText('MDN', { exact: true }).boundingBox();
   const sourceHostBox = await mdn.getByText('developer.mozilla.org', { exact: true }).boundingBox();
@@ -2211,15 +2216,121 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 568 });
   const options = page.getByRole('button', { name: '对话选项' });
-  const compose = page.locator('[data-thread-actions] > button').first();
+  const share = page.getByRole('button', { name: '分享此对话' });
   await expect
     .poll(
       async () =>
-        (await options.boundingBox())!.x -
-        (await compose.evaluate((el) => el.getBoundingClientRect().right)),
+        (await share.boundingBox())!.x -
+        (await options.evaluate((el) => el.getBoundingClientRect().right)),
     )
     .toBeGreaterThanOrEqual(0);
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Release review',
+        messages: [
+          { id: 'tool-card-user', role: 'user', rawText: 'Check the release notes.' },
+          {
+            id: 'tool-card-answer',
+            role: 'assistant',
+            rawText: 'The release adds a clearer source audit and faster search summaries.',
+            toolCalls: [
+              {
+                id: 'tool-card-search',
+                name: 'web_search',
+                status: 'completed',
+                durationMs: 1200,
+                input: { query: 'release notes' },
+                results: [
+                  { url: 'https://a.test/notes', title: 'A notes' },
+                  { url: 'https://b.test/notes', title: 'B notes' },
+                  { url: 'https://c.test/notes', title: 'C notes' },
+                ],
+              },
+              {
+                id: 'tool-card-fetch',
+                name: 'web_fetch',
+                status: 'completed',
+                durationMs: 800,
+                input: { url: 'https://docs.example.com/notes' },
+                output: 'Saved page text',
+              },
+              {
+                id: 'tool-card-code',
+                name: 'code_interpreter',
+                status: 'completed',
+                durationMs: 500,
+                input: { command: 'print(1)' },
+                output: '1',
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const answer = page.locator('[data-author="assistant"]').last();
+  const trace = answer.locator('[data-tool-run-trace]');
+  await expect(trace).toBeVisible();
+  await expect(trace).toHaveCSS('border-top-width', '0px');
+  await expect(trace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const trigger = trace.getByRole('button');
+  await expect(trigger).toHaveCSS('border-top-width', '0px');
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await trace.boundingBox())!.height).toBeLessThan(40);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trace.getByText('Used 3 tools', { exact: true })).toBeVisible();
+  await expect(trace.getByText('4 sites · 2.5s', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Searched the web', { exact: true })).toBeHidden();
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    await page.screenshot({
+      path: testInfo.outputPath(`tool-trace-${colorScheme}.png`),
+      animations: 'disabled',
+    });
+  }
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(trace.getByText('Searched the web', { exact: true })).toBeVisible();
+  await expect(trace.getByText('release notes', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Read a web page', { exact: true })).toBeVisible();
+  await expect(trace.getByText('docs.example.com', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Ran code', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-expanded.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-phone.png'),
+    animations: 'disabled',
+  });
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    ),
+  );
+  await page.reload();
+  await expect(page.getByText('使用了 3 个工具', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 个网站 · 2.5s', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-phone-zh.png'),
+    animations: 'disabled',
+  });
   expect(errors).toEqual([]);
 });
 
@@ -2549,24 +2660,29 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
+  await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
   const speechX = (await speechAction.count()) ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
   const down = bottom.getByRole('button', { name: 'Poor response' });
-  await up.click();
+  /* Activate directly: locator.click() performs its own reveal scroll behind
+     the sticky composer, which would move the row before this measurement. */
+  await up.evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await down.click();
+  await down.evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await bottom.getByRole('button', { name: 'Remove negative feedback' }).click();
+  await bottom
+    .getByRole('button', { name: 'Remove negative feedback' })
+    .evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -2860,7 +2976,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
   }
 });
 
-test('desktop tools align with the field and settings previews change the theme', async ({
+test('desktop tools use a compact menu anchored to the field and settings previews change the theme', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -2874,7 +2990,10 @@ test('desktop tools align with the field and settings previews change the theme'
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
   const menuBox = await menu.boundingBox();
-  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
+  /* The compact popover keeps the reference's menu width instead of stretching
+     under the full composer. */
+  expect(Math.abs(menuBox!.width - 240)).toBeLessThanOrEqual(2);
+  expect(menuBox!.width).toBeLessThan(fieldBox!.width);
   expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height - 1);
   const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
@@ -2988,6 +3107,26 @@ test('home quick actions start a real mode and the sidebar lists projects', asyn
   await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
   await expect(actions.getByRole('button', { name: 'Write', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('composer focus leaves the resting border and shadow untouched', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await page.goto('/');
+  const composer = page.locator('[data-composer-root]');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const resting = await composer.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.outlineStyle, style.outlineWidth, style.boxShadow, style.borderColor];
+  });
+  await input.focus();
+  await expect(input).toBeFocused();
+  expect(
+    await composer.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.outlineStyle, style.outlineWidth, style.boxShadow, style.borderColor];
+    }),
+  ).toEqual(resting);
 });
 
 test('desktop model picker opens below the composer', async ({ page }, testInfo) => {

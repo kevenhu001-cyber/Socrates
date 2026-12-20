@@ -160,7 +160,7 @@ html[data-show-grid='true'] .main {
 .navHeader {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 2px;
   flex: none;
   height: 52px;
   padding-inline: 16px var(--sc-rail-edge);
@@ -171,6 +171,7 @@ html[data-show-grid='true'] .main {
   align-items: center;
   gap: 2px;
   flex: none;
+  margin-inline-start: auto;
 }
 
 .brand {
@@ -879,7 +880,6 @@ html[data-show-grid='true'] .main {
 }
 
 /* A portalled menu moves focus off its row; keep its origin visible. */
-.newChat[aria-current='page'],
 .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
 .recentLink[aria-current='page'],
 .accountTrigger[aria-expanded='true'] {

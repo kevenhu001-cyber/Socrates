@@ -172,9 +172,15 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 ### Components, activity and figures
 
 - Use one borderless status line during execution, with a 16px role icon, short
-  action and optional target. Clear it after execution, including on replay.
-  Keep results at their own prose boundaries and the Outline above the answer.
-  Group evidence in a bounded Sources popover in the settled action row.
+  action and optional target. When the turn settles, that work remains as one
+  quiet inline trace at the top of the answer: a borderless, fill-free line
+  with the outcome verb, count and total duration, whose disclosure opens a
+  thin inline step list. The trace is part of the reading column, never a card
+  or a second surface. Never expose raw arguments, diagnostics or output in it.
+  A turn with unfinished steps keeps the visible execution notice instead of a
+  clean trace. Keep results at their own prose boundaries and the Outline above
+  the answer. Group evidence in a bounded Sources popover in the settled action
+  row.
 - Keep static illustrations inline. Fit labels to the displayed size, use theme-aware
   ink and typeset math. Omit zoom controls and standalone expand actions.
 - Standalone charts, simulations, illustrations and fenced HTML/SVG/plot
@@ -270,7 +276,8 @@ actions with real state transitions. Do not replace a complete tool workflow wit
 ### Keep the conversation readable
 
 - While work runs, show the latest meaningful activity and a reachable stop control. Keep raw inputs
-  and diagnostic details out of the transcript.
+  and diagnostic details out of the transcript; the settled inline trace carries only public verbs,
+  counts and timing.
 - Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
   Do not repeat the same source list in a success card. Keep partial results and recovery visible
   when an interruption or error changes what the user can trust.

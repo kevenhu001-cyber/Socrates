@@ -511,13 +511,9 @@
 :global([data-mantine-color-scheme='dark']) .composer {
   --composer-edge: transparent;
 }
-.composer:has(textarea:focus) {
-  box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
-}
-.composer:has(textarea:focus-visible) {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -1px;
-}
+/* Text entry shows focus through the caret, like every other input in the
+   app: the composer keeps its resting border and shadow while the reader
+   types. Forced colors below restore an explicit focus outline. */
 @media (forced-colors: active) {
   .composer {
     border-color: ButtonBorder;
@@ -1914,9 +1910,6 @@
   line-height: 1.625;
 }
 
-.edit:has(.editInput:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
-}
 .edit button {
   min-height: 36px;
   padding-inline: 13px;
@@ -2445,9 +2438,6 @@
     border-color: var(--composer-edge, var(--sc-composer-line));
     box-shadow: var(--sc-shadow-composer, none);
   }
-  .thread .composer:has(textarea:focus) {
-    box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
-  }
   .composer .input textarea,
   .composer .inputMirror {
     font-size: var(--sc-fs-base);
@@ -2575,10 +2565,6 @@
   .toolsMenu .menuRowTitle {
     font-weight: var(--sc-weight-regular);
   }
-  .toolsMenu .menuRowHint {
-    color: var(--sc-faint);
-    font-size: inherit;
-  }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     inline-size: var(--sc-sp-4);
     margin-inline-end: var(--sc-sp-2);
@@ -2592,7 +2578,7 @@
     justify-self: center;
   }
   .toolsMenu .menuKbd {
-    margin-inline-start: auto;
+    display: none;
   }
   .toolsMenu .toolsGroup,
   .toolsMenu .toolsGrid {
@@ -2601,8 +2587,12 @@
   .toolsMenu .toolsGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .toolsMenu .toolsGroup :global(.mantine-Menu-label),
-  .toolsMenu :global(.mantine-Menu-divider) {
+  .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
+    display: none;
+  }
+  /* The compact desktop menu keeps only the outcome label; descriptions
+     moved into the row itself would force a second line at this width. */
+  .toolsMenu .menuRowHint {
     display: none;
   }
   .toolsMenu:not(
@@ -2780,7 +2770,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .thread {
     --sc-phone-editor-edge: transparent;
-    --sc-composer-focus: var(--sc-phone-input-focus);
     --sc-composer-action: var(--sc-phone-send);
     --sc-on-composer-action: var(--sc-action-text);
     --sc-text: var(--sc-phone-text);
@@ -3023,7 +3012,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
-    --sc-shadow-composer-focus: var(--sc-shadow-phone-composer-focus);
   }
   .composer {
     --composer-edge: transparent;
@@ -6395,48 +6383,46 @@
   }
 }
 
-/* Quick actions sit beneath the empty composer without changing the optical
-   centering of the greeting and composer above them. */
+/* Starter pills sit beneath the empty composer in one centered row, the same
+   composition as the reference: quiet bordered pills on the composer plane. */
 .homeActions {
   position: absolute;
-  inset-block-start: calc(100% + var(--sc-sp-6));
+  inset-block-start: calc(100% + var(--sc-sp-5));
   inset-inline: 0;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sc-sp-1);
-  padding-inline: var(--sc-sp-3);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-sp-3);
 }
 .homeAction {
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-2-5);
   min-height: var(--sc-control-touch);
-  padding: var(--sc-sp-1) var(--sc-sp-2-5);
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  background: transparent;
-  color: var(--sc-dimmed);
+  padding: 0 var(--sc-sp-4);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-composer-bg, var(--sc-panel));
+  color: var(--sc-text);
   font: inherit;
   font-size: var(--sc-fs-base);
   line-height: var(--sc-leading-snug);
   font-weight: var(--sc-weight-regular);
   text-align: start;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+    border-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .homeAction > svg {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   color: currentColor;
 }
 .homeActionCustomizer {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: var(--sc-sp-3);
   inline-size: var(--sc-control-touch);
   justify-content: center;
   padding-inline: 0;
@@ -6445,7 +6431,7 @@
   display: none;
 }
 .homeAction:is(:hover, :focus-visible) {
-  color: var(--sc-text);
+  border-color: var(--sc-line-strong);
   background: var(--sc-hover);
 }
 /* Phone starter chips sit above the composer so first-run hints are visible
@@ -6496,7 +6482,7 @@
 }
 .mobileActionChip > svg {
   flex: none;
-  color: var(--sc-link);
+  color: currentColor;
 }
 .mobileActionChip:is(:hover, :focus-visible) {
   background: var(--sc-hover);

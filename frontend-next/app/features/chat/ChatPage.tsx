@@ -2672,14 +2672,7 @@ function AttachmentMenu({
           shift: { padding: 16 },
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
-            apply: ({ availableHeight, availableWidth, elements }) => {
-              const width = toolsTrigger.current
-                ?.closest('[data-composer-root]')
-                ?.getBoundingClientRect().width;
-              if (width) {
-                const fitted = mobile ? width : Math.min(width, Math.max(0, availableWidth));
-                elements.floating.style.width = `${fitted}px`;
-              }
+            apply: ({ availableHeight, elements }) => {
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2687,7 +2680,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width="min(calc(100vw - 2rem), var(--sc-content-width))"
+        width={mobile ? 'min(calc(100vw - 2rem), 24rem)' : 240}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,

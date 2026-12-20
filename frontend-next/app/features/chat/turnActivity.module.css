@@ -94,6 +94,143 @@
     margin-block-end: var(--sc-sp-1);
   }
 }
+/* Running and settled tool work share one quiet line in the answer's own
+   column: no card, no surface fill, only a dimmed verb, count and timing.
+   The disclosure opens into a thin inline step list with a single rule. */
+.runTrace {
+  min-inline-size: 0;
+  margin-block: 0 var(--sc-sp-1-5);
+}
+.runTrigger {
+  display: flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: var(--sc-control-small);
+  margin: 0;
+  padding: 2px var(--sc-sp-1-5) 2px 0;
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
+}
+.runTrace .runTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: transparent;
+  color: var(--sc-text);
+}
+.runTrace .runTrigger > svg {
+  inline-size: 12px;
+  block-size: 12px;
+  opacity: 0.4;
+}
+.runTrace .runTrigger[aria-expanded='true'] > svg {
+  opacity: 0.7;
+}
+.runTrace .runHeader {
+  flex: 1;
+  padding-block: 0;
+  gap: var(--sc-sp-1-5);
+}
+.entry.runTrace [data-slot='trace-icon'],
+.runTrace .runIcon {
+  color: inherit;
+}
+.runDot {
+  flex: none;
+  color: var(--sc-faint);
+}
+.runTrace .runTitle {
+  flex: none;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: var(--sc-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runTrace .runDetail {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runTrace .runContent {
+  margin: 1px 0 var(--sc-sp-2) var(--sc-sp-1-5);
+  padding: 1px 0 0 var(--sc-sp-2-5);
+  border-inline-start: 1px solid var(--sc-line-soft);
+}
+.runStep {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sc-sp-1-5);
+  min-block-size: 22px;
+  padding-block: 1px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
+}
+.runStep + .runStep {
+  margin-block-start: 1px;
+}
+.runStepIcon {
+  display: inline-flex;
+  flex: none;
+  align-self: center;
+  color: var(--sc-faint);
+}
+.runStepText {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: baseline;
+  gap: var(--sc-sp-1-5);
+  min-inline-size: 0;
+}
+.runStepTitle {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.runStepTarget {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--sc-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.runStepMeta {
+  flex: none;
+  margin-inline-start: var(--sc-sp-1);
+  color: var(--sc-faint);
+  font-size: var(--sc-fs-2xs);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 47.999em), (pointer: coarse) {
+  .runTrigger {
+    min-block-size: var(--sc-control-touch);
+  }
+  .runTrace .runTrigger > svg {
+    inline-size: 14px;
+    block-size: 14px;
+  }
+  .runTrace .runContent {
+    margin-inline-start: var(--sc-sp-2);
+  }
+  .runStep {
+    min-block-size: var(--sc-control-small);
+    flex-wrap: wrap;
+    gap: 0 var(--sc-sp-1-5);
+  }
+  .runStepTarget {
+    flex-basis: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .runTrace .runTrigger:focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .entry .title {
     animation: activity-in var(--sc-motion-fast) var(--sc-ease-out) both;
@@ -119,11 +256,10 @@
   gap: var(--sc-sp-1-5) var(--sc-sp-2-5);
   width: fit-content;
   max-inline-size: 100%;
-  padding: var(--sc-sp-2) var(--sc-sp-2-5);
-  border: 1px solid var(--sc-line-soft);
-  border-radius: var(--sc-radius-panel);
-  background: color-mix(in srgb, var(--sc-panel) 58%, transparent);
-  line-height: var(--sc-leading-normal);
+  padding-block: 2px;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-snug);
 }
 .noticeIcon {
   flex: none;
@@ -132,9 +268,9 @@
 .noticeText.noticeText {
   flex: 0 1 auto;
   min-width: 0;
-  color: var(--sc-text);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-sm);
-  line-height: var(--sc-leading-normal);
+  line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
 }
 .noticeRetry {

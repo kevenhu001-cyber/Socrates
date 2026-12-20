@@ -1029,7 +1029,6 @@ function Navigation({
             to="/"
             onClick={onNavigate}
             className={styles.newChat}
-            aria-current={location.pathname === '/' ? 'page' : undefined}
             aria-label={newChat}
             aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
             title={newChatHint}
