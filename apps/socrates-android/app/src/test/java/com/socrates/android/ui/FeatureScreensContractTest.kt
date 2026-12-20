@@ -140,4 +140,9 @@ class FeatureScreensContractTest {
         assertTrue(viewModel.contains("if (replay == null && consumeComposer) removeComposerDraft(snapshot)"))
         assertTrue(viewModel.contains("attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments"))
     }
+
+    @Test fun removingTheFinalQueuedMessageClearsThePausedInboxGate() {
+        val viewModel = source("ChatViewModel.kt")
+        assertTrue(viewModel.contains("queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused"))
+    }
 }

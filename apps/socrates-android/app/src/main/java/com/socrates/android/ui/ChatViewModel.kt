@@ -682,8 +682,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun removeQueuedMessage(id: String) {
         _state.update { ui ->
+            val remaining = ChatMessageQueue.remove(ui.queuedMessages, id)
             ui.copy(
-                queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, id),
+                queuedMessages = remaining,
+                queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused,
                 editingQueuedMessageId = if (ui.editingQueuedMessageId == id) null else ui.editingQueuedMessageId,
             )
         }
