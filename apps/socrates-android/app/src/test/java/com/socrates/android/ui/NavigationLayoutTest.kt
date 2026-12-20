@@ -10,14 +10,22 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerOffersWorkOnHomeAndKeepsThreadActions() {
+    @Test fun headerKeepsHomeQuietAndOnlyShowsWorkTabsInWorkspace() {
         val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
-        assertTrue(header.contains("val showWorkspaceTabs = work || !hasMessages"))
+        assertTrue(header.contains("val showWorkspaceTabs = work"))
         assertTrue(header.contains("ChatWorkspaceTabs(work"))
-        assertTrue(header.contains("session?.title?.takeIf"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
-        assertTrue(header.contains("CircleAction(\"新建对话\", onNew"))
+        assertTrue(header.contains("CircleAction(\"语音选项\", onVoice"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
+    }
+
+    @Test fun savedConversationWithoutMessagesKeepsMenuAvailable() {
+        assertTrue(source("SocratesApp.kt").contains("hasConversation = ui.messages.isNotEmpty() || ui.current?.persisted == true"))
+    }
+
+    @Test fun recordingCannotStartNewChatFromConversationMenu() {
+        val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
+        assertTrue(header.contains("SocratesMenuItem({ Text(\"新建对话\") }, { menu = false; onNew() }, enabled = !recording"))
     }
 
     @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {
@@ -28,6 +36,9 @@ class NavigationLayoutTest {
         listOf("主页", "学习中心", "更多").forEach {
             assertTrue("Sidebar keeps phone destination $it", sidebar.contains("\"$it\""))
         }
+        assertTrue(sidebar.contains("val searchResults = rememberLazyListState()"))
+        assertTrue(sidebar.contains("val listState = if (searching) searchResults else history"))
+        assertTrue(sidebar.contains("if (searching && !previousSearching.value) searchResults.scrollToItem(0)"))
     }
 
     @Test fun drawerIsAnInWindowOverlaySoTheScrimAndFooterCoverTheRealWindow() {
@@ -36,7 +47,7 @@ class NavigationLayoutTest {
         assertFalse("A separate Dialog window is inset by the status bar on some OEMs", drawer.contains("Dialog("))
         assertFalse(drawer.contains("DialogWindowProvider"))
         assertTrue(drawer.contains("BackHandler { drawerState.close() }"))
-        assertTrue(source("SocratesApp.kt").contains("SocratesDrawerSheet(Modifier.fillMaxWidth()"))
+        assertTrue(source("SocratesApp.kt").contains("SocratesDrawerSheet(Modifier.fillMaxWidth(.88f)"))
         assertTrue(drawer.contains("Modifier.clearAndSetSemantics {}"))
         assertTrue(controls.contains("WindowInsets.systemGestures.only(WindowInsetsSides.Bottom)"))
     }

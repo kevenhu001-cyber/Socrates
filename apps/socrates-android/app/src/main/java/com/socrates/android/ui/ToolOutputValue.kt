@@ -1,6 +1,8 @@
 package com.socrates.android.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -37,12 +39,13 @@ internal fun ToolOutputValue(
     val original = remember(value, page, readingOriginal) {
         if (readingOriginal) ToolOutputText.page(value, page) else ""
     }
+    val dark = isSystemInDarkTheme()
     val tokens = remember(preview) { ToolOutputSyntax.tokens(preview) }
-    val highlighted = remember(preview, tokens) {
+    val highlighted = remember(preview, tokens, dark) {
         buildAnnotatedString {
             append(preview.text)
             tokens.forEach { token ->
-                addStyle(SpanStyle(color = toolSyntaxColor(token.role)), token.start, token.end)
+                addStyle(SpanStyle(color = toolSyntaxColor(token.role, dark)), token.start, token.end)
             }
         }
     }
@@ -75,15 +78,12 @@ internal fun ToolOutputValue(
                 style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted,
             )
         }
-        if (!readingOriginal && tokens.isNotEmpty()) {
-            Text("颜色仅辅助阅读，不代表代码有效或可以安全运行。", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
-        }
         key(value, readingOriginal, page) {
             SelectionContainer {
                 Text(
                     if (readingOriginal) AnnotatedString(original) else highlighted,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())
-                        .background(SocratesDesign.Page).padding(10.dp).testTag("tool-output-text"),
+                        .background(SocratesDesign.CardSurface, RoundedCornerShape(12.dp)).padding(12.dp).testTag("tool-output-text"),
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                     color = SocratesDesign.Ink,
                 )
@@ -103,7 +103,6 @@ internal fun ToolOutputValue(
                 Text(if (readingOriginal) "返回预览" else if (preview.truncated) "分段阅读原文" else "查看原文")
             }
         }
-        Text("复制会将原文放入系统剪贴板。", style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)
         if (value.length <= ToolOutputText.COPY_LIMIT) {
             SocratesTextButton(onClick = { copy(value) }) { Text("复制完整原文") }
         } else {
@@ -119,12 +118,12 @@ internal fun ToolOutputValue(
     }
 }
 
-/** Opaque, dark colors on the existing light native reader surface; meaning never depends on color. */
-private fun toolSyntaxColor(role: ToolSyntaxRole): Color = when (role) {
-    ToolSyntaxRole.KEYWORD -> Color(0xFF653A93)
-    ToolSyntaxRole.STRING -> Color(0xFF22623A)
-    ToolSyntaxRole.NUMBER -> Color(0xFF904115)
-    ToolSyntaxRole.COMMENT -> Color(0xFF626262)
-    ToolSyntaxRole.PROPERTY -> Color(0xFF245C8F)
-    ToolSyntaxRole.LITERAL -> Color(0xFF874263)
+/** Syntax colors follow the active reader surface; meaning never depends on color. */
+private fun toolSyntaxColor(role: ToolSyntaxRole, dark: Boolean): Color = when (role) {
+    ToolSyntaxRole.KEYWORD -> if (dark) Color(0xFFC792EA) else Color(0xFF653A93)
+    ToolSyntaxRole.STRING -> if (dark) Color(0xFF98C379) else Color(0xFF22623A)
+    ToolSyntaxRole.NUMBER -> if (dark) Color(0xFFD19A66) else Color(0xFF904115)
+    ToolSyntaxRole.COMMENT -> if (dark) Color(0xFF8B949E) else Color(0xFF626262)
+    ToolSyntaxRole.PROPERTY -> if (dark) Color(0xFF79C0FF) else Color(0xFF245C8F)
+    ToolSyntaxRole.LITERAL -> if (dark) Color(0xFFFFA8C5) else Color(0xFF874263)
 }

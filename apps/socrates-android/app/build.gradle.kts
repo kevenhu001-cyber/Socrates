@@ -44,9 +44,27 @@ val bundleToolRenderer by tasks.registering(Exec::class) {
     outputs.file(toolRendererAssets.get().file("render/tool-renderer.css"))
     doFirst { output.parentFile.mkdirs() }
 }
+val bundleSimulationWorker by tasks.registering(Exec::class) {
+    val output = toolRendererAssets.get().file("render/simulation-worker.js").asFile
+    workingDir(repositoryRoot)
+    environment("NODE_PATH", repositoryRoot.resolve("apps/socrates-android/renderer/node_modules").absolutePath)
+    val npx = if (System.getProperty("os.name").startsWith("Windows")) "npx.cmd" else "npx"
+    commandLine(npx, "--yes", "esbuild@0.25.12",
+        "apps/socrates-android/renderer/web/src/simulation/simulationWorkerEntry.ts",
+        "--bundle", "--minify", "--format=iife", "--platform=browser", "--target=es2020",
+        "--define:process.env.NODE_ENV=\"production\"",
+        "--resolve-extensions=.web.ts,.ts,.js,.mjs",
+        "--outfile=${output.absolutePath}")
+    inputs.file(repositoryRoot.resolve("apps/socrates-android/renderer/web/src/simulation/simulationWorkerEntry.ts"))
+    inputs.file(repositoryRoot.resolve("apps/socrates-android/renderer/web/src/simulation/protocol.ts"))
+    inputs.dir(repositoryRoot.resolve("packages/core/src"))
+    inputs.file(repositoryRoot.resolve("apps/socrates-android/renderer/package-lock.json"))
+    outputs.file(output)
+    doFirst { output.parentFile.mkdirs() }
+}
 android.sourceSets.getByName("main").assets.srcDir(toolRendererAssets)
 android.sourceSets.getByName("main").assets.srcDir(toolRendererVendorAssets)
-tasks.named("preBuild").configure { dependsOn(bundleToolRenderer, prepareToolRendererAssets) }
+tasks.named("preBuild").configure { dependsOn(bundleToolRenderer, bundleSimulationWorker, prepareToolRendererAssets) }
 android {
  namespace = "com.socrates.android"; compileSdk = 35
  defaultConfig { applicationId = "com.socrates.android"; minSdk = 26; targetSdk = 35; versionCode = 5; versionName = "1.4"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }

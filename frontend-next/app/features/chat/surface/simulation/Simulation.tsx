@@ -1,13 +1,12 @@
-import { Group, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Button, Group, Stack, Text } from '@mantine/core';
 import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
 import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt } from '../runtime';
 import styles from '../../chat.module.css';
 import type { DemonstrationParameter } from '@socrates/core/demonstration';
 import { useLanguage } from '../../../../lib/language';
-import { FigureCard, FigureStatus } from '../../viz/FigureCard';
+import { FigureCard, FigureFailure, FigureStatus } from '../../viz/FigureCard';
 import SurfaceSlider from '../SurfaceSlider';
 import { SimulationView } from './SimulationViews';
 import type {
@@ -310,49 +309,89 @@ function SimulationCard({
     !error &&
     !warnings.length;
 
+  const resetButton = (
+    <Action
+      type="button"
+      color="secondary"
+      variant="ghost"
+      size="sm"
+      disabled={!simulationChanged}
+      onClick={() => {
+        setValues({ ...defaults.current });
+        setTime(0);
+        setPlaying(false);
+        setSessionStarted(false);
+      }}
+    >
+      {t({ en: 'Reset', zh: '重置' })}
+    </Action>
+  );
+
+  const renderParameter = (parameter: DemonstrationParameter) => {
+    const span = parameter.max - parameter.min;
+    if (!Number.isFinite(span) || span <= 0) {
+      return (
+        <Text key={parameter.id} size="xs" c="dimmed">
+          {parameter.label || parameter.id}:{' '}
+          {t({ en: 'This parameter cannot be adjusted.', zh: '此参数无法调节。' })}
+        </Text>
+      );
+    }
+    const step = Math.max(span / 1e6, Math.min(span, parameter.step ?? span / 100));
+    const value = values[parameter.id] ?? parameter.value;
+    return (
+      <SurfaceSlider
+        key={parameter.id}
+        label={parameter.label || parameter.id}
+        readout={`${formatSliderValue(value, step)}${parameter.unit ? ` ${parameter.unit}` : ''}`}
+        min={parameter.min}
+        max={parameter.max}
+        step={step}
+        value={value}
+        marks={
+          comparison
+            ? parameter.value > parameter.min + span * 0.15 &&
+              parameter.value < parameter.max - span * 0.15
+              ? [parameter.min, parameter.value, parameter.max].map((entry) => ({
+                  value: entry,
+                  label: formatSliderValue(entry, step),
+                }))
+              : undefined
+            : []
+        }
+        onChange={(next) => setValues((previous) => ({ ...previous, [parameter.id]: next }))}
+      />
+    );
+  };
+
+  /* Secondary controls stay available without competing with the experiment's
+     primary levers. If every authored control is advanced, hiding them all
+     would leave the program inoperable, so they remain primary. */
+  const splitAdvanced =
+    !comparison &&
+    !error &&
+    parameters.length > 0 &&
+    !parameters.every((parameter) => parameter.advanced === true);
+  const basicParameters = splitAdvanced
+    ? parameters.filter((parameter) => parameter.advanced !== true)
+    : parameters;
+  const advancedParameters = splitAdvanced
+    ? parameters.filter((parameter) => parameter.advanced === true)
+    : [];
+
   const parameterBlock = () => {
     if (!parameters.length) return null;
     return (
       <Stack key="parameters" gap={10}>
-        <SimpleGrid cols={comparison ? 1 : { base: 1, sm: 2 }} spacing={10}>
-          {parameters.map((parameter) => {
-            const span = parameter.max - parameter.min;
-            if (!Number.isFinite(span) || span <= 0) {
-              return (
-                <Text key={parameter.id} size="xs" c="dimmed">
-                  {parameter.label || parameter.id}:{' '}
-                  {t({ en: 'This parameter cannot be adjusted.', zh: '此参数无法调节。' })}
-                </Text>
-              );
-            }
-            const step = Math.max(span / 1e6, Math.min(span, parameter.step ?? span / 100));
-            const value = values[parameter.id] ?? parameter.value;
-            return (
-              <SurfaceSlider
-                key={parameter.id}
-                label={parameter.label || parameter.id}
-                readout={`${formatSliderValue(value, step)}${parameter.unit ? ` ${parameter.unit}` : ''}`}
-                min={parameter.min}
-                max={parameter.max}
-                step={step}
-                value={value}
-                marks={
-                  comparison &&
-                  parameter.value > parameter.min + span * 0.15 &&
-                  parameter.value < parameter.max - span * 0.15
-                    ? [parameter.min, parameter.value, parameter.max].map((entry) => ({
-                        value: entry,
-                        label: formatSliderValue(entry, step),
-                      }))
-                    : undefined
-                }
-                onChange={(next) =>
-                  setValues((previous) => ({ ...previous, [parameter.id]: next }))
-                }
-              />
-            );
-          })}
-        </SimpleGrid>
+        {basicParameters.map(renderParameter)}
+        {advancedParameters.length > 0 && (
+          <details className={styles.surfaceAccordionItem}>
+            <summary>{t({ en: 'Advanced controls', zh: '高级参数' })}</summary>
+            <div className={styles.surfaceAccordionBody}>
+              <Stack gap={10}>{advancedParameters.map(renderParameter)}</Stack>
+            </div>
+          </details>
+        )}
         {presets.length > 0 && (
           <Group gap={6} wrap="wrap">
             {presets.map((preset, index) => (
@@ -381,6 +420,7 @@ function SimulationCard({
             ))}
           </Group>
         )}
+        {!comparison && <Group justify="flex-end">{resetButton}</Group>}
       </Stack>
     );
   };
@@ -479,8 +519,28 @@ function SimulationCard({
       const secondaryVisual = pinned && visual && primaryVisualSeen;
       const compactedAway = pinned && (view.kind === 'controls' || secondaryVisual);
       if (visual && !primaryVisualSeen) primaryVisualSeen = true;
+      const next = views[index + 1];
+      const previous = views[index - 1];
+      const pairedScene =
+        !pinned &&
+        !duration &&
+        view.kind === 'scene' &&
+        next?.kind === 'field' &&
+        !next.sample.surface;
+      const pairedField =
+        !pinned &&
+        !duration &&
+        view.kind === 'field' &&
+        !view.sample.surface &&
+        previous?.kind === 'scene';
       return (
-        <div key={index} className={styles.simulationViewSlot} hidden={compactedAway}>
+        <div
+          key={index}
+          className={styles.simulationViewSlot}
+          data-view={view.kind}
+          data-stage={pairedScene ? 'scene' : pairedField ? 'field' : undefined}
+          hidden={compactedAway}
+        >
           {view.kind === 'controls' ? (
             parameterBlock()
           ) : (
@@ -501,51 +561,37 @@ function SimulationCard({
       session={playbackRun}
     >
       {(pinned) => (
-        <FigureCard title={sessionTitle} caption={ready?.caption}>
-          <Stack gap={12}>
+        <FigureCard title={title || ready?.title} label={sessionTitle} caption={ready?.caption}>
+          <Stack gap="var(--sc-sp-3)">
             {error ? (
-              <Alert
-                color="danger"
-                variant="soft"
-                title={t({
-                  en: 'This simulation could not be rendered.',
-                  zh: '无法渲染此模拟。',
-                })}
-                description={error}
+              <FigureFailure
                 actions={
                   <>
-                    <Action
-                      type="button"
-                      color="secondary"
-                      variant="soft"
-                      size="sm"
-                      onClick={retrySimulation}
-                    >
+                    <Button size="compact-xs" variant="subtle" onClick={retrySimulation}>
                       {t({ en: 'Retry simulation', zh: '重试模拟' })}
-                    </Action>
+                    </Button>
                     {!readOnly && (
-                      <Action
-                        type="button"
-                        color="secondary"
-                        variant="ghost"
-                        size="sm"
-                        onClick={repairSimulation}
-                      >
+                      <Button size="compact-xs" variant="subtle" onClick={repairSimulation}>
                         {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-                      </Action>
+                      </Button>
                     )}
                   </>
                 }
-              />
+              >
+                {t({
+                  en: 'This simulation could not be rendered.',
+                  zh: '无法渲染此模拟。',
+                })}
+              </FigureFailure>
             ) : null}
             {!ready && !error ? (
               <FigureStatus>{t({ en: 'Preparing simulation…', zh: '正在准备模拟…' })}</FigureStatus>
             ) : null}
             {ready ? (
               <>
-                <Stack gap={8}>
-                  <Group gap={6} wrap="wrap">
-                    {duration > 0 && (
+                {duration > 0 && (
+                  <Stack gap={8}>
+                    <Group gap={6} wrap="wrap">
                       <Action
                         type="button"
                         color="primary"
@@ -563,24 +609,8 @@ function SimulationCard({
                       >
                         {playing ? t({ en: 'Pause', zh: '暂停' }) : t({ en: 'Play', zh: '播放' })}
                       </Action>
-                    )}
-                    <Action
-                      type="button"
-                      color="secondary"
-                      variant="ghost"
-                      size="sm"
-                      disabled={!simulationChanged}
-                      onClick={() => {
-                        setValues({ ...defaults.current });
-                        setTime(0);
-                        setPlaying(false);
-                        setSessionStarted(false);
-                      }}
-                    >
-                      {t({ en: 'Reset', zh: '重置' })}
-                    </Action>
-                  </Group>
-                  {duration > 0 && (
+                      {!parameters.length && resetButton}
+                    </Group>
                     <SurfaceSlider
                       label={t({ en: 'Time', zh: '时间' })}
                       readout={`${
@@ -598,8 +628,8 @@ function SimulationCard({
                         setTime(next);
                       }}
                     />
-                  )}
-                </Stack>
+                  </Stack>
+                )}
                 {!frame ? (
                   <>
                     {(controlsIndex < 0 || Boolean(error)) && parameterBlock()}

@@ -21,8 +21,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -79,8 +83,161 @@ internal fun completedToolCount(wire: JSONObject?): Int {
     }
 }
 
+internal fun toolActivitySources(call: JSONObject): List<Pair<String, com.socrates.android.data.SourceLink>> {
+    val rows = call.optJSONArray("sources") ?: call.optJSONArray("results") ?: return emptyList()
+    return (0 until rows.length()).mapNotNull { index ->
+        val row = rows.optJSONObject(index) ?: return@mapNotNull null
+        val link = sourceLink(row.optString("url").ifBlank { row.optString("link") }) ?: return@mapNotNull null
+        val title = row.optString("title").ifBlank { row.optString("name") }.ifBlank { link.host }.take(120)
+        title to link
+    }.distinctBy { it.second.url }.take(8)
+}
+
+
 @Composable
-fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList()) {
+fun LegacyActivityRow(name: String, label: String) {
+    val glyph = when {
+        name.startsWith("browser") || name.startsWith("web") || name.startsWith("search") -> ReferenceGlyph.Globe
+        name.startsWith("file") || name.startsWith("read") || name.startsWith("write") || name.startsWith("edit") -> ReferenceGlyph.Document
+        name.startsWith("command") || name.startsWith("terminal") -> ReferenceGlyph.Terminal
+        else -> ReferenceGlyph.Plugin
+    }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        ReferenceIcon(glyph, null, Modifier.size(20.dp), tint = SocratesDesign.Muted)
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun WebActivityRunCard(kind: String, calls: List<JSONObject>, onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(), baseUrl: String = ApiClient.DEFAULT_BASE_URL) {
+    if (calls.isEmpty()) return
+    val key = calls.joinToString("|") { it.optString("id") }
+    var expanded by remember(key) { mutableStateOf(false) }
+    val phases = calls.map(::toolActivityPhase)
+    val aggregate = when {
+        phases.any { it == "awaiting_approval" } -> "awaiting_approval"
+        phases.any { it == "running" } -> "running"
+        phases.any { it == "failed" } -> "failed"
+        phases.any { it == "stopped" } -> "stopped"
+        phases.all { it == "completed" } -> "completed"
+        else -> "unknown"
+    }
+    val state = when (aggregate) {
+        "awaiting_approval" -> "等待确认"
+        "failed" -> "部分失败"
+        "stopped" -> "已停止"
+        "unknown" -> "状态未知"
+        else -> ""
+    }
+    val failed = aggregate == "failed"
+    val running = aggregate == "running"
+    val ink = when {
+        !failed -> SocratesDesign.Ink
+        isSystemInDarkTheme() -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.error
+    }
+    val iconTint = if (failed) ink else SocratesDesign.Muted
+    val stateTint = if (failed) ink else SocratesDesign.Muted
+    val pages = remember(key, calls.toString()) {
+        calls.flatMap(::toolActivitySources).distinctBy { it.second.url }.take(8)
+    }
+    val noun = if (kind == "read") "个网页" else "个网站"
+    val verb = if (kind == "read") "读取" else "搜索"
+    val title = when (aggregate) {
+        "running" -> "正在$verb ${calls.size} $noun"
+        "completed" -> "已$verb ${calls.size} $noun"
+        else -> "$verb ${calls.size} $noun"
+    }
+    val runningAlpha = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        rememberInfiniteTransition(label = "web activity").animateFloat(.65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "web activity alpha").value
+    } else 1f
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        SocratesTextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (expanded) "已展开" else "已折叠" },
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
+            Spacer(Modifier.width(10.dp))
+            Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (state.isNotBlank()) {
+                Spacer(Modifier.width(6.dp))
+                Text(state, style = MaterialTheme.typography.labelMedium, color = stateTint)
+            }
+            Spacer(Modifier.width(6.dp))
+            val rotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "web activity disclosure")
+            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = rotation }, tint = SocratesDesign.Muted)
+        }
+        if (pages.isNotEmpty() && !expanded) {
+            Row(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                pages.take(4).forEach { (_, link) ->
+                    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(SocratesDesign.ComposerSurface).padding(start = 4.dp, end = 9.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SourceFavicon(link.host, link.url, baseUrl, size = 18.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(link.host, style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Ink, maxLines = 1)
+                    }
+                }
+                if (pages.size > 4) Text("+${pages.size - 4}", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+            }
+        }
+        AnimatedVisibility(expanded,
+            enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
+            exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
+            WebActivityDetailRows(kind, calls, pages, baseUrl, onPrompt, toolRecords)
+        }
+    }
+}
+
+
+@Composable
+private fun WebActivityDetailRows(kind: String, calls: List<JSONObject>, pages: List<Pair<String, com.socrates.android.data.SourceLink>>, baseUrl: String, onPrompt: (String) -> Unit, toolRecords: List<JSONObject>) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val steps = calls.mapNotNull { call ->
+            val input = call.optJSONObject("input") ?: return@mapNotNull null
+            val target = listOf("query", "url", "path", "file_path").firstNotNullOfOrNull { key ->
+                input.optString(key).takeIf { it.isNotBlank() }
+            }?.take(96) ?: return@mapNotNull null
+            val verb = if (kind == "read") "读取" else "搜索"
+            verb to target
+        }.distinct()
+        steps.forEach { (verb, target) ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                ReferenceIcon(if (kind == "read") ReferenceGlyph.Globe else ReferenceGlyph.Search, null, Modifier.size(15.dp), tint = SocratesDesign.Muted)
+                Spacer(Modifier.width(10.dp))
+                Text("$verb $target", style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (steps.isNotEmpty() && pages.isNotEmpty()) Spacer(Modifier.height(4.dp))
+        pages.forEach { (title, link) ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClickLabel = "打开来源") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url))) }
+                    }
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SourceFavicon(link.host, link.url, baseUrl, size = 20.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(link.host, style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        calls.forEach { call ->
+            ToolActivityDetailContent(call, emptyList(), onPrompt, toolRecords, includeTechnicalDetails = false, includeTextOutput = false, compactTextOutput = true)
+        }
+    }
+}
+
+@Composable
+fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyList(), onPrompt: (String) -> Unit = {}, toolRecords: List<JSONObject> = emptyList(), baseUrl: String = ApiClient.DEFAULT_BASE_URL) {
     // Match frontend-next: only live surfaces/visualizations open by default. Generic
     // artifacts stay behind the activity row so one tool result cannot push the answer
     // and public reasoning summary off a phone screen.
@@ -99,26 +256,31 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
     val name = call.optString("name")
     val input = call.optJSONObject("input")
     val (action, glyph) = when (name.lowercase()) {
-        "web_search", "search_web" -> "检索网页" to ReferenceGlyph.Globe
-        "fetch_url", "web_fetch", "read_url" -> "读取网页" to ReferenceGlyph.Globe
+        "web_search", "search_web", "arxiv_search", "zotero_search", "notion_search_pages", "gmail_search", "qq_mail_search", "search" -> "检索网页" to ReferenceGlyph.Globe
+        "fetch_url", "web_fetch", "read_url", "browser", "browse" -> "读取网页" to ReferenceGlyph.Globe
         "code_interpreter", "python_execute", "run_python" -> "运行代码" to ReferenceGlyph.Compose
-        "read", "read_file" -> "读取文件" to ReferenceGlyph.Document
+        "read", "read_file", "read_attachment" -> "读取文件" to ReferenceGlyph.Document
         "write", "write_file", "edit", "edit_file" -> "编辑文件" to ReferenceGlyph.Document
         "workspace_agent" -> "执行工作区任务" to ReferenceGlyph.Plugin
         "render_intelligent_ui" -> "生成交互内容" to ReferenceGlyph.Document
         "image_search" -> "检索图片" to ReferenceGlyph.Image
+        "generate_image", "create_image" -> "生成图像" to ReferenceGlyph.Image
+        "create_site" -> "创建页面" to ReferenceGlyph.Globe
+        "memory_search", "search_memory" -> "检索记忆" to ReferenceGlyph.Memory
         else -> "调用工具" to ReferenceGlyph.Plugin
     }
-    val target = listOf("query", "url", "file_path", "path").firstNotNullOfOrNull { key ->
-        input?.optString(key)?.takeIf { it.isNotBlank() && it != "null" }
-    }.orEmpty().replace(Regex("\\s+"), " ").take(72)
+    val target = listOf("query", "url", "file_path", "path", "command", "title", "name", "operation").firstNotNullOfOrNull { key ->
+        input?.opt(key)?.let { ToolActivityText.scalar(it) }?.takeIf { it.isNotBlank() && it != "null" }
+    }.orEmpty().take(72)
     val label = listOf(action, target).filter { it.isNotBlank() }.joinToString(" · ")
     val running = phase == "running"
     val ink = when {
-        !failed -> SocratesDesign.Muted
+        !failed -> SocratesDesign.Ink
         isSystemInDarkTheme() -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.error
     }
+    val iconTint = if (failed) ink else SocratesDesign.Muted
+    val stateTint = if (failed) ink else SocratesDesign.Muted
     val sheenTransition = if (running && android.animation.ValueAnimator.areAnimatorsEnabled()) rememberInfiniteTransition(label = "tool activity") else null
     val runningAlpha = sheenTransition?.animateFloat(
         .65f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "tool activity alpha",
@@ -147,17 +309,33 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 if (failed) liveRegion = LiveRegionMode.Polite
             },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.Start,
         ) {
-            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = ink)
+            ReferenceIcon(glyph, null, Modifier.size(20.dp).graphicsLayer { alpha = runningAlpha }, tint = iconTint)
             Spacer(Modifier.width(10.dp))
             Text(label, Modifier.weight(1f, fill = false), style = labelStyle, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (state.isNotBlank()) {
                 Spacer(Modifier.width(6.dp))
-                Text(state, style = MaterialTheme.typography.labelMedium, color = ink)
+                Text(state, style = MaterialTheme.typography.labelMedium, color = stateTint)
             }
             Spacer(Modifier.width(6.dp))
             val chevronRotation by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "tool disclosure")
             ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = chevronRotation }, tint = SocratesDesign.Muted)
+        }
+        val searchPages = remember(call.toString()) { toolActivitySources(call) }
+        if (searchPages.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(start = 30.dp, top = 2.dp, bottom = 8.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                searchPages.take(4).forEach { (_, link) ->
+                    Row(Modifier.clip(RoundedCornerShape(16.dp)).background(SocratesDesign.ComposerSurface).padding(start = 4.dp, end = 9.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SourceFavicon(link.host, link.url, baseUrl, size = 18.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(link.host, style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Ink, maxLines = 1)
+                    }
+                }
+                if (searchPages.size > 4) Text("+${searchPages.size - 4}", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+            }
         }
         if (failed || phase in setOf("awaiting", "awaiting_approval")) {
             call.optString("userMessage").takeIf { it.isNotBlank() }?.let {
@@ -169,74 +347,132 @@ fun ToolActivityCard(call: JSONObject, surfaceNodes: List<JSONObject> = emptyLis
                 enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
                 exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
                 Column {
-                Spacer(Modifier.height(6.dp))
-                if (name.isNotBlank()) DetailValue("工具", name)
-                val inputNodes = when {
-                    surfaceNodes.isNotEmpty() -> surfaceNodes
-                    name == "render_intelligent_ui" -> intelligentUiInputNodes(call)
-                    name == "image_search" -> intelligentUiImageSearchNodes(call)
-                    else -> emptyList()
-                }
-                if (inputNodes.isNotEmpty()) {
-                    val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
-                    IntelligentUiDocument(document, onPrompt, toolRecords)
-                }
-                val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
-                    ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
-                if (inputNodes.isEmpty()) arguments?.let { DetailValue("输入", displayJson(it)) }
-                call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", displayJson(it)) }
-                val preview = call.optString("_liveOutput")
-                if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
-                val outputs = toolOutputs(call)
-                outputs.forEachIndexed { index, output ->
-                    when (output.optString("kind")) {
-                        "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
-                        "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
-                        "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
-                            val stderr = output.optString("stream") == "stderr"
-                            ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
-                        }
-                        else -> ToolOutputValue("结果 ${index + 1}", output.optString("raw").ifBlank { output.toString(2) })
-                    }
-                }
-                call.optJSONArray("results")?.takeIf { it.length() > 0 && (name != "image_search" || inputNodes.isEmpty()) }?.let { DetailValue("补充结果", displayJson(it)) }
-                call.optJSONArray("attachments")?.let { attachments ->
-                    for (index in 0 until minOf(attachments.length(), 20)) {
-                        val attachment = attachments.optJSONObject(index)
-                        if (attachment == null) {
-                            DetailValue("附件 ${index + 1}", attachments.opt(index).toString())
-                            continue
-                        }
-                        val fileId = attachment.optString("fileId").ifBlank { attachment.optString("id") }
-                        val mime = attachment.optString("mimeType").ifBlank { attachment.optString("mime") }
-                        val dataUrl = attachment.optString("dataUrl")
-                        when {
-                            fileId.isNotBlank() -> ArtifactResult(fileId, mime, attachment.optString("name"))
-                            dataUrl.startsWith("data:image/") && dataUrl.length <= 2_000_000 -> RichResultView(JSONObject().put("kind", "artifact").put("mimeType", dataUrl.substringAfter("data:").substringBefore(';')).put("content", dataUrl.substringAfter(',', "")).put("name", attachment.optString("name")), "artifact")
-                            else -> DetailValue("附件 · ${attachment.optString("name").ifBlank { "文件" }}", attachment.toString(2))
-                        }
-                    }
-                }
-                if (outputs.isEmpty()) {
-                    call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let { ToolOutputValue("结果", displayJson(it)) }
-                }
-                listOf("errorText" to "错误", "error" to "错误", "stderr" to "错误输出", "detail" to "详情").forEach { (key, label) ->
-                    call.opt(key)?.takeUnless { it == JSONObject.NULL }?.toString()?.takeIf(String::isNotBlank)?.let { ToolOutputValue(label, it, format = false) }
-                }
-                call.optJSONArray("artifacts")?.let { artifacts ->
-                    for (index in 0 until artifacts.length()) {
-                        val artifact = artifacts.optJSONObject(index) ?: continue
-                        if (toolOutputs(call).none { it.optString("kind") == "artifact" && it.optString("fileId") == artifact.optString("id") }) {
-                            ArtifactResult(artifact.optString("id"), artifact.optString("mimeType"), artifact.optString("name"))
-                        }
-                    }
-                }
-                call.opt("plan")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("计划", displayJson(it)) }
-                call.opt("steps")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("步骤", displayJson(it)) }
+                ToolActivityDetailContent(call, surfaceNodes, onPrompt, toolRecords, includeTechnicalDetails = true)
             }
         }
     }
 }
+}
+
+
+@Composable
+private fun ToolActivityDetailContent(
+    call: JSONObject,
+    surfaceNodes: List<JSONObject>,
+    onPrompt: (String) -> Unit,
+    toolRecords: List<JSONObject>,
+    includeTechnicalDetails: Boolean,
+    includeTextOutput: Boolean = true,
+    compactTextOutput: Boolean = false,
+) {
+    Column {
+        val name = call.optString("name")
+        Spacer(Modifier.height(6.dp))
+        val inputNodes = when {
+            surfaceNodes.isNotEmpty() -> surfaceNodes
+            name == "render_intelligent_ui" -> intelligentUiInputNodes(call)
+            name == "image_search" -> intelligentUiImageSearchNodes(call)
+            else -> emptyList()
+        }
+        if (inputNodes.isNotEmpty()) {
+            val document = JSONObject().put("version", 1).put("nodes", JSONArray(inputNodes))
+            IntelligentUiDocument(document, onPrompt, toolRecords)
+        }
+        val arguments = call.opt("input")?.takeUnless { it == JSONObject.NULL }
+            ?: call.opt("argumentsText")?.takeUnless { it == JSONObject.NULL }
+        if (includeTechnicalDetails && inputNodes.isEmpty()) arguments?.let { DetailValue("输入", ToolActivityText.structured(it)) }
+        if (includeTechnicalDetails) call.opt("approval")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("审批", ToolActivityText.structured(it)) }
+        val preview = call.optString("_liveOutput")
+        if (preview.isNotBlank()) ToolOutputValue("运行输出", preview)
+        val outputs = toolOutputs(call)
+        outputs.forEachIndexed { index, output ->
+            when (output.optString("kind")) {
+                "visualization" -> output.optJSONObject("spec")?.let { RichResultView(JSONObject().put("kind", "visualization").put("spec", it), it.optString("template"), onRepairPrompt = onPrompt) }
+                "artifact" -> ArtifactResult(output.optString("fileId"), output.optString("mimeType"), output.optString("name"))
+                "text" -> if (inputNodes.isEmpty()) output.optString("text").takeIf(String::isNotBlank)?.let {
+                    val stderr = output.optString("stream") == "stderr"
+                    when {
+                        includeTextOutput -> ToolOutputValue(if (stderr) "错误输出" else "结果", it, format = !stderr)
+                        compactTextOutput -> CompactToolOutputText(it, stderr)
+                    }
+                }
+                else -> ToolOutputValue("结果 ${index + 1}", "该工具返回了暂时不能预览的结构化结果。")
+            }
+        }
+        if (includeTechnicalDetails) call.optJSONArray("results")?.takeIf { it.length() > 0 && (name != "image_search" || inputNodes.isEmpty()) }?.let { DetailValue("补充结果", ToolActivityText.structured(it)) }
+        call.optJSONArray("attachments")?.let { attachments ->
+            for (index in 0 until minOf(attachments.length(), 20)) {
+                val attachment = attachments.optJSONObject(index)
+                if (attachment == null) {
+                    DetailValue("附件 ${index + 1}", ToolActivityText.structured(attachments.opt(index)))
+                    continue
+                }
+                val fileId = attachment.optString("fileId").ifBlank { attachment.optString("id") }
+                val mime = attachment.optString("mimeType").ifBlank { attachment.optString("mime") }
+                val dataUrl = attachment.optString("dataUrl")
+                when {
+                    fileId.isNotBlank() -> ArtifactResult(fileId, mime, attachment.optString("name"))
+                    dataUrl.startsWith("data:image/") && dataUrl.length <= 2_000_000 -> RichResultView(JSONObject().put("kind", "artifact").put("mimeType", dataUrl.substringAfter("data:").substringBefore(';')).put("content", dataUrl.substringAfter(',', "")).put("name", attachment.optString("name")), "artifact")
+                    else -> DetailValue("附件 · ${attachment.optString("name").ifBlank { "文件" }}", ToolActivityText.structured(attachment))
+                }
+            }
+        }
+        if (outputs.isEmpty()) {
+            call.opt("output")?.takeUnless { it == JSONObject.NULL }?.let {
+                when {
+                    includeTextOutput -> ToolOutputValue("结果", ToolActivityText.structured(it))
+                    compactTextOutput -> CompactToolOutputText(ToolActivityText.structured(it), error = false)
+                }
+            }
+        }
+        listOf("errorText" to "错误", "error" to "错误", "stderr" to "错误输出", "detail" to "详情").forEach { (key, label) ->
+            call.opt(key)?.takeUnless { it == JSONObject.NULL }?.toString()?.takeIf(String::isNotBlank)?.let { ToolOutputValue(label, it, format = false) }
+        }
+        call.optJSONArray("artifacts")?.let { artifacts ->
+            for (index in 0 until artifacts.length()) {
+                val artifact = artifacts.optJSONObject(index) ?: continue
+                if (toolOutputs(call).none { it.optString("kind") == "artifact" && it.optString("fileId") == artifact.optString("id") }) {
+                    ArtifactResult(artifact.optString("id"), artifact.optString("mimeType"), artifact.optString("name"))
+                }
+            }
+        }
+        if (includeTechnicalDetails) call.opt("plan")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("计划", ToolActivityText.structured(it)) }
+        if (includeTechnicalDetails) call.opt("steps")?.takeUnless { it == JSONObject.NULL }?.let { DetailValue("步骤", ToolActivityText.structured(it)) }
+    }
+}
+
+
+private val compactToolMetadataLine = Regex("\\[[A-Za-z][A-Za-z0-9_]*:.*]")
+
+/** Web fetch output starts with machine pagination fields. Those fields are execution
+ * metadata, not the page excerpt a user expands the activity to read. */
+internal fun compactToolOutputDisplay(value: String): String {
+    val trimmed = value.trim()
+    val separator = trimmed.indexOf("\n\n")
+    if (separator > 0) {
+        val header = trimmed.substring(0, separator)
+        val lines = header.lines().filter { it.isNotBlank() }
+        if (lines.isNotEmpty() && lines.all { compactToolMetadataLine.matches(it) }) {
+            return trimmed.substring(separator + 2).trim().take(1_600)
+        }
+    }
+    return trimmed.take(1_600)
+}
+
+@Composable
+private fun CompactToolOutputText(value: String, error: Boolean) {
+    val text = compactToolOutputDisplay(value)
+    if (text.isBlank()) return
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (error) Text("错误输出", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (error) MaterialTheme.colorScheme.error else SocratesDesign.Ink,
+            maxLines = 7,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -345,6 +581,20 @@ private data class RenderRequest(val encoded: String, val updateKey: String?, va
 
 internal class RestrictedResultWebView(context: android.content.Context) : WebView(context) {
     val repairNonce: String = List(2) { java.util.UUID.randomUUID().toString().replace("-", "") }.joinToString("")
+    val widgetContextIds = linkedSetOf<String>()
+    var renderEpoch = 0
+        private set
+
+    fun nextRenderEpoch(): Int {
+        renderEpoch += 1
+        return renderEpoch
+    }
+}
+
+internal fun clearRestrictedWidgetContext(webView: WebView) {
+    val restricted = webView as? RestrictedResultWebView ?: return
+    restricted.widgetContextIds.forEach(AndroidWidgetContext::unpublish)
+    restricted.widgetContextIds.clear()
 }
 
 @Composable
@@ -395,6 +645,7 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
     DisposableEffect(webView, hostedEntry) {
         onDispose {
             if (hostedEntry == null) {
+                clearRestrictedWidgetContext(webView)
                 webView.stopLoading(); webView.loadUrl("about:blank"); webView.destroy()
             }
         }
@@ -445,11 +696,14 @@ internal fun RichResultView(payload: JSONObject, heightTemplate: String, expande
                     if (current != renderRequest) {
                         fun loadFresh() {
                             presentation.value = RendererPresentation()
+                            clearRestrictedWidgetContext(view)
                             hostedEntry?.reset()
                             val repairNonce = (view as? RestrictedResultWebView)?.repairNonce.orEmpty()
+                            val renderEpoch = (view as? RestrictedResultWebView)?.nextRenderEpoch() ?: 0
                             val html = context.assets.open("render/index.html").bufferedReader().use { it.readText() }
                                 .replace("data-payload=\"\"", "data-payload=\"${renderRequest.encoded}\"")
                                 .replace("data-repair-nonce=\"\"", "data-repair-nonce=\"$repairNonce\"")
+                                .replace("data-render-epoch=\"\"", "data-render-epoch=\"$renderEpoch\"")
                             view.loadDataWithBaseURL("https://appassets.androidplatform.net/assets/render/", html, "text/html", "UTF-8", null)
                             view.tag = renderRequest
                         }
@@ -540,6 +794,25 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
                     }
                 }
             }
+
+            @JavascriptInterface
+            fun widget(nonce: String?, id: String?, title: String?, details: String?, epoch: String?) {
+                owner.post {
+                    val restricted = owner as? RestrictedResultWebView ?: return@post
+                    if (nonce.isNullOrBlank() || nonce != restricted.repairNonce) return@post
+                    if (epoch?.toIntOrNull() != restricted.renderEpoch) return@post
+                    val key = id.orEmpty().take(120)
+                    if (key.isBlank()) return@post
+                    val text = details.orEmpty().take(1_000)
+                    if (text.isBlank()) {
+                        AndroidWidgetContext.unpublish(key)
+                        restricted.widgetContextIds.remove(key)
+                    } else {
+                        AndroidWidgetContext.publish(key, title.orEmpty().take(160), text)
+                        restricted.widgetContextIds.add(key)
+                    }
+                }
+            }
         }, "SocratesAndroidRender")
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): WebResourceResponse = intercept(request.url)
@@ -554,7 +827,7 @@ internal fun createRestrictedResultWebView(context: android.content.Context, onR
 
 /** Keep sources in the message; no navigation occurs before a tap. */
 @Composable
-fun MessageDetails(wire: JSONObject?) {
+fun MessageDetails(wire: JSONObject?, baseUrl: String = com.socrates.android.data.ApiClient.DEFAULT_BASE_URL) {
     val canonical = wire?.optJSONObject("turnRuntime")?.takeIf { it.optInt("version") == 1 }
         ?.optJSONArray("sources")?.takeIf { it.length() > 0 }
     val sources = canonical ?: wire?.optJSONArray("sources") ?: return
@@ -576,6 +849,12 @@ fun MessageDetails(wire: JSONObject?) {
     ) {
         ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(16.dp), SocratesDesign.Muted)
         Spacer(Modifier.width(8.dp))
+        pages.take(4).forEach { (_, target) ->
+            if (target != null) {
+                SourceFavicon(target.host, target.url, baseUrl, size = 18.dp)
+                Spacer(Modifier.width(4.dp))
+            }
+        }
         Text("检索来源 · ${pages.size}", style = MaterialTheme.typography.labelMedium, color = SocratesDesign.Muted)
         Spacer(Modifier.width(6.dp))
         val angle by animateFloatAsState(if (expanded) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "sources disclosure")
@@ -584,12 +863,12 @@ fun MessageDetails(wire: JSONObject?) {
     AnimatedVisibility(expanded,
         enter = expandVertically(SocratesMotion.enter(180)) + fadeIn(SocratesMotion.enter(180)),
         exit = shrinkVertically(SocratesMotion.exit()) + fadeOut(SocratesMotion.exit())) {
-        Column { SourceRows(pages) }
+        Column { SourceRows(pages, baseUrl) }
     }
 }
 
 @Composable
-private fun SourceRows(pages: List<Pair<String, com.socrates.android.data.SourceLink?>>) {
+private fun SourceRows(pages: List<Pair<String, com.socrates.android.data.SourceLink?>>, baseUrl: String) {
     val context = LocalContext.current
     var openFailed by remember(pages) { mutableStateOf(false) }
     for ((title, target) in pages) {
@@ -606,12 +885,7 @@ private fun SourceRows(pages: List<Pair<String, com.socrates.android.data.Source
             modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
         ) {
-            Box(
-                Modifier.size(24.dp).background(SocratesDesign.Selected, RoundedCornerShape(8.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                ReferenceIcon(ReferenceGlyph.Globe, null, Modifier.size(14.dp), tint = SocratesDesign.Muted)
-            }
+            SourceFavicon(target.host, target.url, baseUrl, size = 24.dp)
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
                 Text(title.ifBlank { target.host }, maxLines = 2, overflow = TextOverflow.Ellipsis)

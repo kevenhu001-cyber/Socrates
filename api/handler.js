@@ -38,7 +38,7 @@ function runtime() {
       return app;
     })().catch((error) => {
       runtimePromise = undefined;
-      // Do not log connection URLs, database passwords, or Clerk keys.
+      // Do not log connection URLs, database passwords, or auth secrets.
       console.error('[cloud] API initialization failed', initializationDiagnostic(error, phase));
       throw error;
     });
@@ -52,14 +52,7 @@ export default async function handler(req, res) {
   const unavailable = cloudUnsupportedPath(url, req.method);
   if (unavailable)
     return res.status(501).json({ code: 'CLOUD_FEATURE_UNAVAILABLE', message: unavailable });
-  if (
-    !process.env.DATABASE_URL ||
-    !process.env.SESSION_SECRET ||
-    process.env.CLERK_AUTH_ENABLED !== 'true' ||
-    !process.env.CLERK_SECRET_KEY ||
-    !process.env.CLERK_ISSUER ||
-    !process.env.CLERK_ALLOWED_ORIGINS
-  ) {
+  if (!process.env.DATABASE_URL || !process.env.SESSION_SECRET) {
     return res
       .status(503)
       .json({ code: 'CLOUD_NOT_CONFIGURED', message: 'Cloud API is not configured' });

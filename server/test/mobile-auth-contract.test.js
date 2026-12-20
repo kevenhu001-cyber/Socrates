@@ -170,6 +170,7 @@ describe('mobile auth token contract', () => {
         '/mobile/login-with-code',
         '/mobile/verify',
         '/mobile/logout',
+        '/mobile/mfa/verify',
         '/mobile/web-session',
         '/mobile/web-session/consume',
         '/mobile/oauth/exchange',

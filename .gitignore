@@ -68,6 +68,11 @@ socr-shots-*/
 # ── Local tooling artifacts ──
 .codegraph/
 codegraph.db
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/live/
+**/.impeccable/review/
 openai-codex-*.tgz
 codex/
 .vite/

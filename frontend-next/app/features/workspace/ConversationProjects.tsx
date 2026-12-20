@@ -46,7 +46,13 @@ export function MoveConversation({
   });
   const choices = projects.data?.projects ?? [];
   return (
-    <Modal opened onClose={close} size="sm" title={t({ en: 'Move to project', zh: '移至项目' })}>
+    <Modal
+      opened
+      onClose={close}
+      size="sm"
+      title={t({ en: 'Move to project', zh: '移至项目' })}
+      closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+    >
       <Stack gap="sm">
         <Text size="sm" c="dimmed" truncate>
           {row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' })}
@@ -92,7 +98,10 @@ export function MoveConversation({
         )}
         {move.error && (
           <Alert color="red" role="alert">
-            {move.error.message}
+            {t({
+              en: 'Could not move the conversation. Check your connection and try again.',
+              zh: '无法移动对话，请检查网络连接后重试。',
+            })}
           </Alert>
         )}
         <Group justify="flex-end" gap="xs">

@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import { getDb } from '../../db/index.js';
 import { agentApiKeys, users } from '../../db/schema/index.js';
 import type { User } from '../../types/http.js';
+import { sha256Hex } from '../../lib/crypto.js';
 import { eq } from 'drizzle-orm';
+
+export { sha256Hex };
 
 /* Credential grammar: "<keyId>.<secret>"
  *   keyId  = "ak_" + 20 lowercase RFC-4648 base32 chars (public identifier)
@@ -33,10 +36,6 @@ function randomBase32(bytes: number): string {
   }
   if (bits > 0) out += BASE32_ALPHABET[(acc << (5 - bits)) & 31];
   return out;
-}
-
-export function sha256Hex(value: string): string {
-  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
 export type IssuedAgentKey = {

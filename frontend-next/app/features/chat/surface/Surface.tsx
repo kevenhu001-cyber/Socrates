@@ -676,6 +676,7 @@ function TabsNode({
   context,
 }: Readonly<{ node: IntelligentUiNode; context: RenderContext }>) {
   const t = useLanguage();
+  const idPrefix = useId();
   const tabs = normalizedTabs(node, context);
   if (!tabs.length) return null;
   const bind =
@@ -685,8 +686,12 @@ function TabsNode({
     : asText(context.viewState[tabViewStateKey(node.id)]);
   const active = tabs.some((tab) => tab.id === candidate) ? candidate : tabs[0].id;
   const kids = context.children.get(node.id) || [];
-  const panelId = `surface-tabpanel-${node.id}`;
-  const activeTabId = `surface-tab-${node.id}-${active}`;
+  const panelId = `${idPrefix}-panel`;
+  const activeIndex = Math.max(
+    0,
+    tabs.findIndex((tab) => tab.id === active),
+  );
+  const activeTabId = `${idPrefix}-tab-${activeIndex}`;
   const selectTab = (id: string) => {
     if (bind) setBoundValue(context, bind, id);
     else context.setViewState(tabViewStateKey(node.id), id);
@@ -717,7 +722,7 @@ function TabsNode({
             key={tab.id}
             type="button"
             role="tab"
-            id={`surface-tab-${node.id}-${tab.id}`}
+            id={`${idPrefix}-tab-${index}`}
             aria-controls={panelId}
             aria-selected={tab.id === active}
             tabIndex={tab.id === active ? 0 : -1}
@@ -1504,6 +1509,20 @@ function Surface({
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
+  const groupedFigure =
+    roots.length === 1 &&
+    ['panel', 'tabs'].includes(roots[0].type) &&
+    nodes.some((node) =>
+      ['chart', 'visualization', 'physics', 'demonstration'].includes(node.type),
+    );
+  const framed =
+    roots.some(
+      (node) =>
+        node.type === 'panel' &&
+        (children.get(node.id) ?? []).some(
+          (child) => child.type === 'visualization' || child.type === 'chart',
+        ),
+    ) || groupedFigure;
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
   if (!roots.length)
@@ -1516,12 +1535,13 @@ function Surface({
     <ExpandableSurface
       label={t({ en: 'Interactive result', zh: '交互结果' })}
       expandable={expandable}
+      className={framed ? styles.surfaceFramed : undefined}
       data-surface
       actions={
         resettable ? (
           <Button
             disabled={!changed}
-            variant="subtle"
+            variant="light"
             size="compact-xs"
             radius="xl"
             className={styles.surfaceReset}

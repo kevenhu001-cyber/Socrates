@@ -17,6 +17,7 @@ import type { Project, ProjectInput, ProjectMemoryMode, Translate } from './type
 
 interface ProjectFormModalProps {
   opened: boolean;
+  initialName?: string;
   project: Project | null;
   t: Translate;
   onClose: () => void;
@@ -28,7 +29,7 @@ function readableError(error: unknown, t: Translate): string {
     : t({ en: 'Could not save this project. Please try again.', zh: '无法保存项目，请重试。' });
 }
 
-export function ProjectFormModal({ opened, project, t, onClose }: ProjectFormModalProps) {
+export function ProjectFormModal({ opened, project, t, onClose, initialName = '' }: ProjectFormModalProps) {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -47,13 +48,13 @@ export function ProjectFormModal({ opened, project, t, onClose }: ProjectFormMod
 
   useEffect(() => {
     if (!opened) return;
-    setName(project?.name ?? '');
+    setName(project?.name ?? initialName);
     setDescription(project?.description ?? '');
     setSystemPrompt(project?.systemPrompt ?? '');
     setMemoryMode(project?.memoryMode === 'project-only' ? 'project-only' : 'default');
     setColor(project?.color || '#c69a2d');
     resetMutation();
-  }, [opened, project, resetMutation]);
+  }, [opened, project, resetMutation, initialName]);
 
   function close() {
     mutation.reset();

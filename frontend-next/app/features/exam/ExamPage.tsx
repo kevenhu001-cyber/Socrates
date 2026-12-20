@@ -348,17 +348,19 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
         <div className={styles.setup}>
           <p className={styles.intro}>
             {t({
-              en: 'Choose the material and format. Socrates generates one question at a time and saves the finished exam to your account.',
-              zh: '选择考试内容与题型。Socrates 会逐题生成，并把完成的考卷保存到你的账户。',
+              en: 'Choose a topic and format. Completed exams are saved automatically.',
+              zh: '选择主题和题型，生成完成后自动保存考卷。',
             })}
           </p>
           {showContext && context && (
             <div className={styles.context}>
               <div>
                 <Text size="sm" fw={600}>
-                  {context.source === 'draft'
-                    ? t({ en: 'From your chat draft', zh: '已带入对话草稿' })
-                    : t({ en: 'From the latest reply', zh: '已带入最近的回答' })}
+                  {context.source === 'review'
+                    ? t({ en: 'From your focused review', zh: '来自专注复习的薄弱项' })
+                    : context.source === 'draft'
+                      ? t({ en: 'From your chat draft', zh: '已带入对话草稿' })
+                      : t({ en: 'From the latest reply', zh: '已带入最近的回答' })}
                 </Text>
                 <Text size="xs" c="dimmed">
                   {context.shortened
@@ -433,6 +435,7 @@ function ExamSetup({ userId, context }: { userId: string; context?: ExamContext 
               />
               <Textarea
                 label={t({ en: 'Instructions', zh: '要求' })}
+                placeholder={t({ en: 'Optional · Topics to cover or skills to test', zh: '选填，例如重点考查的知识点或解题方法' })}
                 value={instructions}
                 autosize
                 minRows={2}

@@ -11,8 +11,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Alert } from '@openai/apps-sdk-ui/components/Alert';
-import { Button as Action } from '@openai/apps-sdk-ui/components/Button';
+import { Button } from '@mantine/core';
 import { useLanguage } from '../../../../lib/language';
 import { TranscriptReadOnlyContext } from '../../sessionContext';
 import { dispatchPrompt, openSafeUrl } from '../runtime';
@@ -21,6 +20,7 @@ import { OpenUiSource } from './OpenUiSource';
 import { compactState, promptState } from './promptState';
 import { publishWidgetContext, unpublishWidgetContext } from '../widgetContext';
 import { ExpandableSurface } from '../ExpandableSurface';
+import { FigureFailure } from '../../viz/FigureCard';
 
 const parser = createParser(openUiSchema, 'Col');
 
@@ -46,8 +46,8 @@ function structuredIssue(issue: string) {
   }
 }
 
-/** Diagnostics stay structured enough for repair, while the visible alert only
- * shows the concise human-readable failure rather than raw validator JSON. */
+/** Diagnostics stay structured enough for repair, while the visible failure
+ * stays generic rather than exposing raw validator JSON. */
 function issueDiagnostic(issue: string) {
   const structured = structuredIssue(issue);
   if (!structured) return cleanIssue(issue);
@@ -149,26 +149,24 @@ function OpenUiFallback({
   };
   return (
     <>
-      <Alert
-        color="danger"
-        variant="soft"
-        title={t({ en: 'This OpenUI result could not be rendered.', zh: '无法渲染此 OpenUI 结果。' })}
-        description={description}
+      <FigureFailure
         actions={
           <>
             {onRetry && (
-              <Action type="button" color="secondary" variant="soft" size="sm" onClick={onRetry}>
+              <Button size="compact-xs" variant="subtle" onClick={onRetry}>
                 {t({ en: 'Retry', zh: '重试' })}
-              </Action>
+              </Button>
             )}
             {!readOnly && (
-              <Action type="button" color="secondary" variant="ghost" size="sm" onClick={repair}>
+              <Button size="compact-xs" variant="subtle" onClick={repair}>
                 {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-              </Action>
+              </Button>
             )}
           </>
         }
-      />
+      >
+        {t({ en: 'This OpenUI result could not be rendered.', zh: '无法渲染此 OpenUI 结果。' })}
+      </FigureFailure>
       <OpenUiSource source={source} />
     </>
   );

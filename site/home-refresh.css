@@ -96,7 +96,7 @@ body.home-refresh {
 .home-refresh .ask-send:active { transform: scale(.94); }
 .ask-handoff { margin-top: var(--space-100); color: var(--muted); font: var(--type-caption-5); }
 .ask-suggestions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-75); margin-top: var(--space-300); }
-.home-refresh .ask-chip { display: inline-flex; height: 40px; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: var(--radius-full); padding-inline: 14px; background: var(--raised); color: var(--muted); font: var(--type-button-sm); text-align: center; transition: background-color var(--site-motion-color), color var(--site-motion-color), border-color var(--site-motion-color), transform var(--site-motion-move); }
+.home-refresh .ask-chip { display: inline-flex; height: 44px; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: var(--radius-full); padding-inline: 14px; background: var(--raised); color: var(--muted); font: var(--type-button-sm); text-align: center; transition: background-color var(--site-motion-color), color var(--site-motion-color), border-color var(--site-motion-color), transform var(--site-motion-move); }
 .home-refresh .ask-chip:hover { background: var(--fill); color: var(--ink); }
 .home-refresh .ask-chip:active { transform: scale(.98); }
 /* Starters need the script. locale.js marks the root in <head>, so they are
@@ -329,7 +329,7 @@ body.home-refresh {
   .ask-placeholder { top: calc(var(--space-100) + 6px); left: var(--space-200); max-width: calc(100% - 72px); }
   .home-refresh .ask-send { right: var(--space-75); bottom: var(--space-75); }
   .ask-suggestions { margin-top: var(--space-200); gap: 6px; }
-  .home-refresh .ask-chip { height: 36px; padding-inline: 12px; font: var(--type-button-xsm); }
+  .home-refresh .ask-chip { height: 44px; padding-inline: 12px; font: var(--type-button-xsm); }
   .feature-layout { grid-template-columns: minmax(0, 1fr); }
   .feature-media { border-radius: var(--radius-2xl); padding: var(--space-75); }
   .demo-chat-head { padding-inline: var(--space-200); }
@@ -691,7 +691,7 @@ body.home-refresh {
 .home-hero .ask-chip,
 .home-hero .ask-chip--link {
   display: inline-flex;
-  height: 40px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--line-strong);

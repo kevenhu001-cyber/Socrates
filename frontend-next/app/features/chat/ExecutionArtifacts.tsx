@@ -288,7 +288,14 @@ function LocalAttachment({ attachment }: { attachment: StoredAttachment }) {
         </a>
       </ActionHint>
       {!gallery && (
-        <Modal opened={open} onClose={() => setOpen(false)} size="xl" title={name} centered>
+        <Modal
+          opened={open}
+          onClose={() => setOpen(false)}
+          size="xl"
+          title={name}
+          centered
+          closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        >
           <img className={styles.localImage} src={src} alt={name} />
         </Modal>
       )}
@@ -309,11 +316,21 @@ export function MessageFiles({ id, html }: { id: string; html?: boolean }) {
   const local = message.attachments?.filter((file) => !file.fileId) ?? [];
   if (!listed.length && !local.length) return null;
   const user = message.role === 'user';
+  const grouped =
+    !user &&
+    !local.length &&
+    listed.length > 1 &&
+    listed.every(({ entry }) => !isImageEntry(entry));
   const label = user
     ? t({ en: 'Attachments', zh: '附件' })
     : t({ en: 'Execution files', zh: '执行产物' });
   return (
-    <section className={styles.files} data-user={user || undefined} aria-label={label}>
+    <section
+      className={styles.files}
+      data-user={user || undefined}
+      data-grouped={grouped || undefined}
+      aria-label={label}
+    >
       {listed.map((file) => (
         <FileTile key={file.entry.key} file={file} />
       ))}

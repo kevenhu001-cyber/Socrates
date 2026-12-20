@@ -1,6 +1,7 @@
 package com.socrates.android.ui
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -177,13 +179,15 @@ private fun prepareMarkdownFrame(version: MarkdownRenderRevision, markwon: Markw
         if (reusable != null) reusable
         else if (part.language != null) PreparedMarkdownPart(part, null, emptyList())
         else {
-            val token = MarkdownTables.pipeToken(part.source)
-            val preview = MarkdownSource.preview(part.source, version.streaming && index == parts.lastIndex, token)
+            val liveTail = version.streaming && index == parts.lastIndex
+            val displayPart = part.copy(source = InternalProtocolMarkup.sanitize(part.source, liveTail))
+            val token = MarkdownTables.pipeToken(displayPart.source)
+            val preview = MarkdownSource.preview(displayPart.source, liveTail, token)
             val renderedBlocks = if (preview.markdown.isBlank()) emptyList()
             else renderMarkdownBlocks(markwon, preview.markdown, token, checkpoint)
             val blocks = previous?.parts?.getOrNull(index)?.blocks
                 ?.let { reuseRenderedBlocks(it, renderedBlocks) } ?: renderedBlocks
-            PreparedMarkdownPart(part, preview.pendingMath, blocks)
+            PreparedMarkdownPart(displayPart, preview.pendingMath, blocks)
         }
     })
 }
@@ -364,12 +368,33 @@ private fun figureTitle(language: String) = when (language) {
 
 @Composable
 private fun UnsupportedSurfacePanel(source: String) {
+    var showSource by remember(source) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(SocratesDesign.PanelRadius))
         .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.PanelRadius)).padding(14.dp)) {
-        Text("交互式 OpenUI 内容", fontSize = 13.sp, color = SocratesDesign.Muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ReferenceIcon(ReferenceGlyph.Tap, null, Modifier.size(18.dp), tint = SocratesDesign.Muted)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text("交互式 OpenUI 内容", fontSize = 13.sp, color = SocratesDesign.Muted)
+                Text("当前 Android 版本暂不能运行这类交互组件，已使用安全文本降级。",
+                    fontSize = 13.sp, lineHeight = 19.sp, color = SocratesDesign.Ink)
+            }
+        }
         Spacer(Modifier.height(8.dp))
-        SelectionContainer {
-            Text(source, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+        SocratesTextButton(
+            onClick = { showSource = !showSource },
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+        ) {
+            Text(if (showSource) "隐藏源码" else "查看源码", fontSize = 13.sp, color = SocratesDesign.Accent)
+            Spacer(Modifier.width(4.dp))
+            val rotation by animateFloatAsState(if (showSource) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "openui source disclosure")
+            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = rotation }, tint = SocratesDesign.Accent)
+        }
+        if (showSource) {
+            Spacer(Modifier.height(4.dp))
+            SelectionContainer {
+                Text(source, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+            }
         }
     }
 }

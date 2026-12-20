@@ -5,6 +5,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useAuiState,
+  type DataMessagePartProps,
   type ToolCallMessagePartProps,
 } from '@assistant-ui/react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -23,7 +24,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Anchor, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Anchor, Drawer, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
@@ -31,6 +32,7 @@ import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
+  AlertIcon,
   ArrowDownIcon,
   ArrowUpRightIcon,
   BranchIcon,
@@ -73,7 +75,14 @@ import { useChatOptions } from './models';
 import { isResearchDirective } from './researchMode';
 import { isWritingReply } from './writing';
 import { SiteResult, siteArtifact } from './SiteResult';
-import { isSearchTool, messageId, stepKey, toolId, type StoredMessage } from './messages';
+import {
+  isSearchTool,
+  messageId,
+  stepKey,
+  toolId,
+  type StoredMessage,
+  type TurnObservationPart,
+} from './messages';
 import { activityRuns, webActivityKind } from './activityRuns';
 import { savedVisualization, streamingSurfaceIds, toolSurfaceIndex } from './surface/toolSurface';
 import type { PreviewConversationFile } from './conversationFiles';
@@ -95,7 +104,6 @@ import {
 import { useIncognito } from './incognito';
 import { MATH_HINT, preloadKatexPlugins } from '../../lib/mathHint';
 import { BrandLoading } from '../../ui/BrandMark';
-import { Skeleton } from '../../ui/Skeleton';
 import styles from './chat.module.css';
 
 const turnAction = {
@@ -154,9 +162,7 @@ function MarkdownPart({ text }: Readonly<{ text: string }>) {
   }
   /* Search markers are model noise in an answer; a user's own brackets stay. */
   return (
-    <Suspense
-      fallback={role === 'assistant' ? <Skeleton className={styles.proseSkeleton} /> : null}
-    >
+    <Suspense fallback={null}>
       <Markdown preprocess={role === 'assistant' ? stripCitationMarkers : undefined} />
     </Suspense>
   );
@@ -323,6 +329,8 @@ function ResponseSources({
   setOrigin: (origin: SourcesOrigin) => void;
 }>) {
   const t = useLanguage();
+  const phone = useMediaQuery('(max-width: 47.999em)');
+  const panelMode = phone && pages.length > 4;
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -353,6 +361,41 @@ function ResponseSources({
     pages.length === 1
       ? t({ en: '1 source', zh: '1 个来源' })
       : t({ en: `${pages.length} sources`, zh: `${pages.length} 个来源` });
+  const sourceButton = (
+    <button
+      ref={trigger}
+      type="button"
+      className={styles.responseSourcesTrigger}
+      aria-label={count}
+      onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+      aria-expanded={origin !== null}
+      onKeyDown={panelMode ? undefined : directSourceKeys}
+    >
+      <span className={activityStyles.sites} aria-hidden>
+        {[...sites.values()].map((site) => (
+          <SiteMark source={site} key={site.host} />
+        ))}
+      </span>
+      <span>{count}</span>
+    </button>
+  );
+  if (panelMode)
+    return (
+      <>
+        {sourceButton}
+        <Drawer
+          opened={origin !== null}
+          onClose={() => setOrigin(null)}
+          title={count}
+          position="bottom"
+          size="min(72dvh, 32rem)"
+          classNames={{ close: styles.sourceDrawerClose }}
+          closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
+        >
+          <SourceList sources={pages} />
+        </Drawer>
+      </>
+    );
   return (
     <Popover
       position="top-end"
@@ -362,27 +405,9 @@ function ResponseSources({
       returnFocus={origin === 'menu'}
       width={320}
       offset={8}
-      // Dismiss after the click so closing a neighboring row cannot move this target mid-press.
-      clickOutsideEvents={['click']}
       middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
     >
-      <Popover.Target>
-        <button
-          ref={trigger}
-          type="button"
-          className={styles.responseSourcesTrigger}
-          aria-label={count}
-          onClick={() => setOrigin(origin === null ? 'trigger' : null)}
-          onKeyDown={directSourceKeys}
-        >
-          <span className={activityStyles.sites} aria-hidden>
-            {[...sites.values()].map((site) => (
-              <SiteMark source={site} key={site.host} />
-            ))}
-          </span>
-          <span>{t({ en: 'Sources', zh: '来源' })}</span>
-        </button>
-      </Popover.Target>
+      <Popover.Target>{sourceButton}</Popover.Target>
       <Popover.Dropdown
         ref={panel}
         onKeyDown={directSourceKeys}
@@ -523,6 +548,24 @@ function toolState(
   return 'unreturned';
 }
 
+function displayedToolState(
+  name: string,
+  args: unknown,
+  result: unknown,
+  isError: boolean | undefined,
+  step: ToolTrace | undefined,
+  turn: { type: string; reason?: string } | undefined,
+  committed: boolean,
+): ActivityState {
+  // Older direct figures store their whole result in the arguments. Never promote a draft or override a failed/stopped step.
+  const legacy =
+    name === 'render_visualization' &&
+    turn?.type === 'complete' &&
+    result === undefined &&
+    visualizationOf(inputOf(args));
+  return toolState(committed || legacy ? null : result, isError, step, turn);
+}
+
 // The transcript owns a single status line. Calls can overlap or finish out of
 // order, so prefer the newest still-running call, never the last saved receipt.
 function LiveActivity() {
@@ -535,8 +578,17 @@ function LiveActivity() {
   const current = [...content].reverse().find((part) => {
     if (part.type !== 'tool-call') return false;
     const key = stepKey(id, part.toolCallId);
-    if (surfaces.has(key) && !previews.has(key)) return false;
-    return toolState(part.result, part.isError, steps.get(key), status) === 'running';
+    return (
+      displayedToolState(
+        part.toolName,
+        part.args,
+        part.result,
+        part.isError,
+        steps.get(key),
+        status,
+        surfaces.has(key) && !previews.has(key),
+      ) === 'running'
+    );
   });
   const tail = content.at(-1);
   const thinking =
@@ -563,6 +615,13 @@ function LiveActivity() {
       ? t(label)
       : t({ en: 'Working', zh: '正在处理' });
   let target = '';
+  const inputNodes = Array.isArray(input?.nodes) ? input.nodes : undefined;
+  const documentNodes = tool
+    ? (surfaces.get(stepKey(id, tool.toolCallId)) ?? inputNodes)
+    : undefined;
+  const nodeTypes = Array.isArray(documentNodes)
+    ? documentNodes.map((node) => inputOf(node)?.type)
+    : [];
   if (name === 'render_intelligent_ui') {
     if (
       input?.drawing ||
@@ -572,6 +631,10 @@ function LiveActivity() {
       title = t({ en: 'Drawing the diagram', zh: '正在绘制示意图' });
     } else if (input?.exercise) {
       title = t({ en: 'Preparing exercise', zh: '正在准备习题' });
+    } else if (nodeTypes.includes('demonstration') || nodeTypes.includes('physics')) {
+      title = t({ en: 'Preparing simulation', zh: '正在准备模拟实验' });
+    } else if (nodeTypes.includes('chart')) {
+      title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
     }
   } else if (name === 'code_interpreter') {
     const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
@@ -579,6 +642,10 @@ function LiveActivity() {
       title = t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
     if (progress?.phase === 'completed')
       title = t({ en: 'Collecting results', zh: '正在整理计算结果' });
+  } else if (name === 'read_attachment') {
+    const attachment = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
+    if (typeof attachment?.fileName === 'string')
+      target = attachment.fileName.split(/[\\/]/).pop() ?? '';
   } else if (name === 'web_fetch') {
     const count = Array.isArray(input?.urls) ? input.urls.length : 1;
     title =
@@ -660,7 +727,9 @@ function StreamingToolPreview({
 function nodesHaveChart(nodes: unknown[]) {
   return nodes.some((node) => {
     const type = inputOf(node)?.type;
-    return type === 'visualization' || type === 'chart' || type === 'demonstration';
+    return (
+      type === 'visualization' || type === 'chart' || type === 'demonstration' || type === 'physics'
+    );
   });
 }
 
@@ -717,18 +786,14 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   const visualTool =
     imageSearch || toolName === 'render_visualization' || toolName === 'render_intelligent_ui';
   const committedSurface = visualTool && !streamingSurface && Boolean(nodes?.length);
-  // In older completed turns the visualization arguments were the entire
-  // result. Do not treat a missing return value as an interrupted drawing.
-  const legacyFigure =
-    toolName === 'render_visualization' &&
-    status?.type === 'complete' &&
-    result === undefined &&
-    visualizationOf(input);
-  const state = toolState(
-    committedSurface || legacyFigure ? null : result,
+  const state = displayedToolState(
+    toolName,
+    args,
+    result,
     isError,
     timing,
     status,
+    committedSurface,
   );
   const running = state === 'running';
   const researchStart = toolName === 'start_deep_research';
@@ -762,7 +827,7 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
       </Text>
     );
   } else if (site) resultView = <SiteResult site={site} />;
-  else if (streamingSurface && running && visualTool && nodes?.length) {
+  else if (streamingSurface && !interrupted && visualTool && nodes?.length) {
     resultView = <StreamingToolPreview nodes={nodes} toolRecords={toolRecords} />;
   } else if (
     running &&
@@ -785,7 +850,7 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
     ) : (
       pending
     );
-  } else if (visualTool && !interrupted && (visualization || nodes?.length)) {
+  } else if (visualTool && state === 'done' && (visualization || nodes?.length)) {
     resultView = (
       <div className={styles.inlineResult}>
         <ToolVisualDetails
@@ -801,17 +866,11 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   // A code-only answer can have stdout as its sole deliverable. Never show
   // the program, diagnostics or connector payloads as a completion receipt.
   const standalone =
-    (state === 'error' || toolName === 'code_interpreter') &&
+    toolName === 'code_interpreter' &&
     status?.type === 'complete' &&
     !content.some((part) => part.type === 'text' && part.text.trim()) &&
     [...content].filter((part) => part.type === 'tool-call').at(-1)?.toolCallId === toolCallId;
   if (standalone && !resultView) {
-    if (state === 'error')
-      return (
-        <Text size="sm" c="dimmed">
-          {t({ en: 'No result was returned.', zh: '没有返回结果。' })}
-        </Text>
-      );
     if (toolName === 'code_interpreter' && state === 'done') {
       const record = inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId));
       const output = record?.output;
@@ -826,8 +885,25 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   return resultView;
 }
 
+type TurnActivityProps = Pick<DataMessagePartProps<TurnObservationPart['data']>, 'id' | 'data'>;
+
+function TurnActivity({ data }: Readonly<TurnActivityProps>) {
+  const running = useAuiState((state) => state.message.status?.type === 'running');
+  const hasToolActivity = useAuiState((state) =>
+    state.message.content.some((part) => part.type === 'tool-call'),
+  );
+  const sourceEvidence = useOrderedResponsePages().length > 0;
+  const summary = data.summary?.trim();
+  /* Internal timing beats stay quiet after the turn settles. Live work and
+     successful sources already carry web evidence; without them the public
+     summary is the only trustworthy account of a failed, empty or non-web turn. */
+  if (!summary || (hasToolActivity && (running || sourceEvidence))) return null;
+  return <div className={activityStyles.publicSummary}>{summary}</div>;
+}
+
 const parts = {
   Text: MarkdownPart,
+  data: { by_name: { 'turn-activity': TurnActivity } },
   tools: { Fallback: ToolRow },
 };
 
@@ -1460,6 +1536,114 @@ function useOrderedResponsePages() {
   }, [content, id, metadata?.custom, status, steps, records]);
 }
 
+// Keep execution metadata local to this answer. Only an incomplete-work notice
+// and retry action stay public; step names, arguments, diagnostics and raw
+// output are never listed in the transcript.
+function ExecutionHistory() {
+  const t = useLanguage();
+  const { content, id, status, metadata } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const last = useAuiState((state) => state.thread.messages.at(-1)?.id === state.message.id);
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  const running = status?.type === 'running';
+  const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+  const history = content.flatMap<{
+    outcome: ActivityState | 'empty' | 'partial';
+    web: ReturnType<typeof webActivityKind>;
+  }>((part) => {
+    if (part.type !== 'tool-call') return [];
+    const name = part.toolName;
+    if (
+      ['get_connector_spec', 'get_ui_contract', 'search_connectors', 'read_tool_result'].includes(
+        name,
+      )
+    )
+      return [];
+    const key = stepKey(id, part.toolCallId);
+    const state = displayedToolState(
+      name,
+      part.args,
+      part.result,
+      part.isError,
+      steps.get(key),
+      status,
+      surfaces.has(key) && !previews.has(key),
+    );
+    const result = part.result;
+    const web = webActivityKind(name);
+    const record = byId.get(part.toolCallId);
+    const pages = record?.pages ?? record?.results;
+    const urls = inputOf(part.args)?.urls;
+    const expected = Array.isArray(urls) ? new Set(urls).size : 0;
+    const received = Array.isArray(pages)
+      ? pages.filter((page) => inputOf(page)?.ok !== false).length
+      : 0;
+    const misses =
+      web === 'read' && Array.isArray(pages) && received < Math.max(expected, pages.length);
+    const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
+    const outcome: ActivityState | 'empty' | 'partial' =
+      state === 'done' && misses ? (!received ? 'error' : 'partial') : empty ? 'empty' : state;
+    return [{ outcome, web }];
+  });
+  if (!history.length) return null;
+  const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
+  if (running || !issues.length) return null;
+  const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
+  const webOnly = history.every((item) => item.web);
+  const retry =
+    webOnly &&
+    last &&
+    !readOnly &&
+    status?.type === 'complete' &&
+    !metadata?.custom?.retryUnsafe &&
+    content.every((part) => part.type !== 'tool-call' || webActivityKind(part.toolName));
+  const notice =
+    issues.every((item) => item.outcome === 'empty') && !hasResults
+      ? t({ en: 'No matches. Try different keywords.', zh: '没有找到匹配的资料，试试其他关键词。' })
+      : hasResults
+        ? t({
+            en: 'Some steps did not finish. Available results are shown.',
+            zh: '部分步骤未完成，已保留可用结果。',
+          })
+        : issues.some((item) => item.outcome === 'stopped')
+          ? t({ en: 'Execution stopped.', zh: '执行已停止。' })
+          : webOnly
+            ? t({
+                en: 'Lookup incomplete. Sources could not be verified.',
+                zh: '检索未完成，未能核实来源。',
+              })
+            : t({
+                en: 'Tool execution incomplete. Check the result before retrying.',
+                zh: '工具执行未完成，请先检查结果再重试。',
+              });
+  return (
+    <div className={activityStyles.history}>
+      <div className={activityStyles.notice} role="status">
+        <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
+        <Text size="sm" className={activityStyles.noticeText}>
+          {notice}
+        </Text>
+        {retry && (
+          <ActionBarPrimitive.Reload asChild>
+            <Button
+              color="secondary"
+              variant="soft"
+              pill
+              size="sm"
+              className={activityStyles.noticeRetry}
+            >
+              {t({ en: 'Retry reply', zh: '重新生成回答' })}
+            </Button>
+          </ActionBarPrimitive.Reload>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AssistantParts() {
   const { content, status } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
@@ -1472,6 +1656,7 @@ function AssistantParts() {
       <div ref={partsRoot} className={activityStyles.parts}>
         <MessagePrimitive.Parts components={parts} />
         {running && <LiveActivity />}
+        <ExecutionHistory />
       </div>
     </>
   );

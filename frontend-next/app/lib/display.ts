@@ -16,7 +16,7 @@ export const appearanceBootstrap = `try {
     localStorage.setItem(key, previous === 'system' ? 'auto' : previous);
   }
 } catch {
-  // The default appearance remains available without storage.
+  /* storage blocked — the default appearance applies */
 }`;
 
 export function hasLocalColorScheme() {
@@ -198,6 +198,8 @@ export function applyDisplayPrefs(
     if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
   }
+  if (vars) root.dataset.customCanvas = 'true';
+  else delete root.dataset.customCanvas;
   root.dataset.showGrid = canvas?.showGrid === true ? 'true' : 'false';
 }
 

@@ -1,9 +1,12 @@
+import { settingFields } from './settingFields';
 import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { Input } from '@openai/apps-sdk-ui/components/Input';
 import { useMediaQuery } from '@mantine/hooks';
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useLanguage, type Localized } from '../../lib/language';
+import { useAccount } from '../auth/session';
+import { ProfileAvatar } from '../chat/models';
 import { ActionHint } from '../../ui/ActionHint';
 import { IconButton } from '../../ui/IconButton';
 import {
@@ -74,19 +77,19 @@ const groups: { label: Localized; sections: Section[] }[] = [
     sections: [
       {
         id: 'general',
-        label: { en: 'General', zh: '常规' },
+        label: { en: 'General', zh: '外观与语言' },
         description: {
           en: 'Set the appearance and language of Socrates.',
           zh: '设置 Socrates 的外观和语言。',
         },
         search:
-          'theme appearance language math latex light dark system 主题 外观 语言 数学 公式 浅色 深色 跟随系统',
+          '常规 theme appearance language math latex light dark system 主题 外观 语言 数学 公式 浅色 深色 跟随系统',
         Icon: GearIcon,
         View: GeneralSettingsSection,
       },
       {
         id: 'display',
-        label: { en: 'Display', zh: '显示' },
+        label: { en: 'Display', zh: '阅读与显示' },
         description: {
           en: 'Adjust text, reading width and the chat background.',
           zh: '调整文字、阅读宽度和对话背景。',
@@ -123,21 +126,21 @@ const groups: { label: Localized; sections: Section[] }[] = [
     sections: [
       {
         id: 'permissions',
-        label: { en: 'Permissions', zh: '权限' },
+        label: { en: 'Permissions', zh: '代理访问密钥' },
         description: { en: 'Create or revoke keys for agents.', zh: '创建或撤销代理访问密钥。' },
-        search: 'agent keys access scopes revoke 代理 密钥 代理密钥 访问 范围 撤销',
+        search: '权限 agent keys access scopes revoke 代理 密钥 代理密钥 访问 范围 撤销',
         Icon: SecurityIcon,
         View: PermissionsSettingsSection,
       },
       {
         id: 'data',
-        label: { en: 'Data controls', zh: '数据管理' },
+        label: { en: 'Data controls', zh: '数据与连接' },
         description: {
           en: 'Export your data or manage files and connections.',
           zh: '导出你的数据，管理文件和应用连接。',
         },
         search:
-          'export download json history files library apps plugins connections 导出 下载 历史 文件 资料库 应用 插件 连接',
+          '数据管理 export download json history files library apps plugins connections 导出 下载 历史 文件 资料库 应用 插件 连接',
         Icon: DataIcon,
         View: DataSettingsSection,
       },
@@ -148,6 +151,7 @@ const sections = groups.flatMap((group) => group.sections);
 
 export default function SettingsPage() {
   const t = useLanguage();
+  const account = useAccount();
   const navigate = useNavigate();
   const location = useLocation();
   const { section } = useParams<{ section?: string }>();
@@ -174,16 +178,37 @@ export default function SettingsPage() {
   };
   const needle = search.trim().toLowerCase();
   const words = needle.split(/\s+/);
-  const results = sections.filter(({ label, description, search: keywords }) => {
-    const text =
-      `${label.en} ${label.zh} ${description.en} ${description.zh} ${keywords}`.toLowerCase();
-    return words.every((word) => text.includes(word));
+  const hits = needle
+    ? Object.values(settingFields).filter(({ label }) =>
+        words.every((word) => (label.en + ' ' + label.zh).toLowerCase().includes(word)),
+      )
+    : [];
+  const exact = sections.find(({ label }) => [label.en.toLowerCase(), label.zh].includes(needle));
+  const results = sections.flatMap((item): (Section & { target?: string })[] => {
+    if (exact) return item === exact ? [item] : [];
+    const controls = hits.filter((hit) => hit.section === item.id);
+    if (controls.length) return controls.map((hit) => ({ ...item, target: t(hit.label) }));
+    const text = [
+      item.label.en,
+      item.label.zh,
+      item.description.en,
+      item.description.zh,
+      item.search,
+    ]
+      .join(' ')
+      .toLowerCase();
+    return words.every((word) => text.includes(word)) ? [item] : [];
   });
+  function resultState(target?: string) {
+    return { settingsFrom: returnTo, settingTarget: target };
+  }
   const { View } = detail;
   const closeLabel = t({ en: 'Close settings', zh: '关闭设置' });
+  const detailTitle =
+    active === 'general' && !mobile ? t({ en: 'General', zh: '外观' }) : t(detail.label);
   const pageTitle = (
     <h1 id="settings-heading" ref={heading} tabIndex={-1}>
-      {index ? title : t(detail.label)}
+      {index ? title : detailTitle}
     </h1>
   );
 
@@ -204,6 +229,31 @@ export default function SettingsPage() {
       heading.current?.focus({ preventScroll: true });
     }
   }, [location.key, mobile, section, showPane]);
+
+  useEffect(() => {
+    const target = location.state?.settingTarget;
+    const root = pane.current;
+    if (!showPane || !root || !target || mobile === undefined) return;
+    function locate() {
+      const row = Array.from(root!.querySelectorAll<HTMLElement>('[data-setting]')).find(
+        (el) => el.dataset.setting === target,
+      );
+      if (!row) return false;
+      row.scrollIntoView({ block: 'center' });
+      (
+        row.querySelector<HTMLElement>(
+          'button:not(:disabled),input:not(:disabled),select,textarea,[tabindex="0"]',
+        ) ?? row
+      ).focus({ preventScroll: true });
+      return true;
+    }
+    if (locate()) return;
+    const observer = new MutationObserver(() => {
+      if (locate()) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [location.key, location.state, mobile, showPane]);
 
   return (
     <div className={styles.page} data-index={index || undefined}>
@@ -264,7 +314,7 @@ export default function SettingsPage() {
           ref={input}
           className={styles.search}
           type="search"
-          variant="soft"
+          variant={mobile ? 'soft' : 'outline'}
           pill
           size={mobile ? '2xl' : 'lg'}
           startAdornment={<SearchIcon size={16} />}
@@ -286,7 +336,7 @@ export default function SettingsPage() {
           aria-label={searchLabel}
           placeholder={searchLabel}
           value={search}
-          enterKeyHint="search"
+          enterKeyHint="go"
           onChange={(event) => setSearch(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (
@@ -297,30 +347,51 @@ export default function SettingsPage() {
             )
               return;
             event.preventDefault();
-            void navigate(`/settings/${results[0].id}`, { state: location.state });
+            void navigate(`/settings/${results[0].id}`, { state: resultState(results[0].target) });
           }}
         />
+        {!mobile && !needle && account.data && (
+          <Link to="/settings/account" state={resultState()} className={styles.profileShortcut}>
+            <ProfileAvatar name={account.data.displayName || account.data.email} size={32} />
+            <span>
+              {account.data.displayName || account.data.email}
+              <small>{t({ en: 'Account details', zh: '账户详情' })}</small>
+            </span>
+            <ChevronRightIcon size={16} aria-hidden />
+          </Link>
+        )}
         {groups.map(({ label, sections: items }) => {
-          const visible = items.filter((item) => results.includes(item));
+          const visible = results.filter((result) => items.some((item) => item.id === result.id));
           if (!visible.length) return null;
           return (
             <section key={label.en} className={styles.category}>
               <h2>{t(label)}</h2>
               <div className={styles.categoryRows}>
-                {visible.map(({ id, label: entryLabel, description, Icon }) => (
+                {visible.map(({ id, label: entryLabel, description, Icon, target }) => (
                   <Link
-                    key={id}
+                    key={target ?? id}
                     to={`/settings/${id}`}
-                    state={location.state}
-                    aria-current={id === active && showPane ? 'page' : undefined}
+                    state={resultState(target)}
+                    aria-current={
+                      id === active &&
+                      showPane &&
+                      (!target || target === location.state?.settingTarget)
+                        ? 'page'
+                        : undefined
+                    }
                     data-section={id}
-                    data-selected={(id === active && showPane) || undefined}
+                    data-selected={
+                      (id === active &&
+                        showPane &&
+                        (!target || target === location.state?.settingTarget)) ||
+                      undefined
+                    }
                     className={styles.tab}
                   >
                     <Icon size={mobile ? 18 : 16} className={styles.categoryIcon} />
                     <span>
-                      {t(entryLabel)}
-                      {needle && <small>{t(description)}</small>}
+                      {target ?? t(entryLabel)}
+                      {needle && <small>{target ? t(entryLabel) : t(description)}</small>}
                     </span>
                     <ChevronRightIcon size={14} className={styles.categoryChevron} />
                   </Link>
@@ -338,7 +409,12 @@ export default function SettingsPage() {
       {showPane && (
         <div className={styles.panel} ref={pane} role="region" aria-labelledby="settings-heading">
           <div className={styles.panelContent} data-settings-section={active}>
-            {!mobile && <header className={styles.pageIntro}>{pageTitle}</header>}
+            {!mobile && (
+              <header className={styles.pageIntro}>
+                {pageTitle}
+                <p>{t(detail.description)}</p>
+              </header>
+            )}
             <View key={active} />
           </div>
         </div>

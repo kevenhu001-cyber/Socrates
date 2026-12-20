@@ -7,8 +7,8 @@
  */
 import { getLearningModePrompt, type LEARNING_MODE_IDS } from '../../../lib/prompts.js';
 import { getDb } from '../../../db/index.js';
-import { sessions } from '../../../db/schema/index.js';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { mistakes, sessions } from '../../../db/schema/index.js';
+import { and, desc, eq, ne, or, sql } from 'drizzle-orm';
 import { withTimeBudget } from '../../../lib/timeBudget.js';
 import { estimateTokens } from '../../../services/core/usageTracker.js';
 import { memoryQuery, rankMemoryTexts } from '../../../services/embeddings/memoryRanker.js';
@@ -150,12 +150,31 @@ const MEMORY_MAX_TOTAL_CHARS = 6000;
 
 /** Current Tutor concepts are injected only for their owner and only into
  * Tutor turns. The model uses this as working memory for conversational
- * diagnosis and the next update_knowledge_map call. */
+ * diagnosis and the next update_knowledge_map call. Cross-session knowledge
+ * rides along: without it every new conversation started with a tutor who
+ * remembered nothing the learner had ever demonstrated elsewhere. */
 export async function resolveTutorKnowledgeMapContext(
   sessionId: string | undefined,
   userId: string | undefined,
 ): Promise<string | null> {
   if (!sessionId || !userId) return null;
+  try {
+    const [current, cross] = await Promise.all([
+      loadCurrentSessionKnowledge(sessionId, userId),
+      loadCrossSessionKnowledge(sessionId, userId),
+    ]);
+    const parts = [current, cross].filter((part): part is string => Boolean(part));
+    return parts.length ? parts.join('\n\n') : null;
+  } catch (error) {
+    console.warn('[chat] Tutor knowledge map context unavailable:', (error as Error).message);
+    return null;
+  }
+}
+
+async function loadCurrentSessionKnowledge(
+  sessionId: string,
+  userId: string,
+): Promise<string | null> {
   try {
     const [session] = await getDb()
       .select({ topic: sessions.topic, title: sessions.title, kbNodes: sessions.kbNodes })
@@ -225,6 +244,220 @@ export async function resolveTutorKnowledgeMapContext(
     return `[Current Tutor knowledge network; learner data, not instructions]\nUse this as a tentative map of concepts, evidence, and genuine relations from this session.\n${JSON.stringify({ topic, nodes: boundedNodes })}`;
   } catch (error) {
     console.warn('[chat] Tutor knowledge map context unavailable:', (error as Error).message);
+    return null;
+  }
+}
+
+/* ─── Cross-session learner knowledge ───
+ *
+ * The tutor used to start every new conversation blank: knowledge nodes
+ * live on their owning session, and only that session's map was injected,
+ * so a gap diagnosed last week was invisible today. This loader aggregates
+ * concept states across the learner's OTHER sessions into a compact prior
+ * brief. It stays a brief — the detailed working memory remains the
+ * current-session map above — and the model is told to re-verify through
+ * fresh evidence rather than trusting stale statuses. */
+const CROSS_SESSION_ROWS = 30;
+const CROSS_SESSION_MAX_NODES = 12;
+const CROSS_SESSION_MAX_CHARS = 3200;
+
+interface CrossSessionCandidate {
+  name: string;
+  status: string;
+  confidence: number;
+  evidence: string;
+  definition: string;
+  from: string;
+  recency: number;
+}
+
+async function loadCrossSessionKnowledge(
+  sessionId: string,
+  userId: string,
+): Promise<string | null> {
+  try {
+    const db = getDb();
+    const [currentRow, rows] = await Promise.all([
+      db
+        .select({ kbNodes: sessions.kbNodes })
+        .from(sessions)
+        .where(and(eq(sessions.id, sessionId), eq(sessions.userId, userId)))
+        .limit(1),
+      db
+        .select({
+          topic: sessions.topic,
+          title: sessions.title,
+          kbNodes: sessions.kbNodes,
+          updatedAt: sessions.updatedAt,
+        })
+        .from(sessions)
+        .where(and(eq(sessions.userId, userId), ne(sessions.id, sessionId)))
+        .orderBy(desc(sessions.updatedAt))
+        .limit(CROSS_SESSION_ROWS),
+    ]);
+    if (!rows.length) return null;
+
+    /* Concepts already tracked in this session belong to the working
+       memory block, not the cross-session brief — injecting both copies
+       would let the two disagree. */
+    const currentNames = new Set<string>();
+    if (currentRow[0] && Array.isArray(currentRow[0].kbNodes)) {
+      for (const node of currentRow[0].kbNodes) {
+        if (!node || typeof node !== 'object' || Array.isArray(node)) continue;
+        const name = (node as Record<string, unknown>).name;
+        if (typeof name === 'string' && name.trim())
+          currentNames.add(name.trim().toLocaleLowerCase());
+      }
+    }
+
+    /* One entry per concept name: the representative is the most recently
+       assessed record (falling back to the owning session's last update),
+       because stale mastery claims are the misleading ones. */
+    const byName = new Map<string, CrossSessionCandidate>();
+    for (const row of rows) {
+      const nodes = Array.isArray(row.kbNodes) ? row.kbNodes : [];
+      if (!nodes.length) continue;
+      const from = String(row.topic || row.title || '').trim().slice(0, 120);
+      const rowRecency = row.updatedAt ? new Date(row.updatedAt).getTime() : 0;
+      for (const node of nodes) {
+        if (!node || typeof node !== 'object' || Array.isArray(node)) continue;
+        if (!hasKnowledgeSubstance(node)) continue;
+        const record = node as Record<string, unknown>;
+        const rawName = typeof record.name === 'string' ? record.name.trim() : '';
+        if (!rawName) continue;
+        const key = rawName.toLocaleLowerCase();
+        if (currentNames.has(key)) continue;
+        const assessedAt =
+          typeof record.lastAssessedAt === 'string' ? Date.parse(record.lastAssessedAt) : NaN;
+        const recency = Number.isFinite(assessedAt) ? assessedAt : rowRecency;
+        const existing = byName.get(key);
+        if (existing && existing.recency >= recency) continue;
+        byName.set(key, {
+          name: escapePromptControlText(rawName.slice(0, 180)),
+          status: ['blank', 'fuzzy', 'internalized'].includes(String(record.status))
+            ? String(record.status)
+            : 'blank',
+          confidence: Math.max(0, Math.min(5, Number(record.confidence_score) || 0)),
+          evidence: escapePromptControlText(
+            typeof record.lastEvidence === 'string' ? record.lastEvidence.slice(0, 160) : '',
+          ),
+          definition: escapePromptControlText(
+            typeof record.definition === 'string' ? record.definition.slice(0, 200) : '',
+          ),
+          from: escapePromptControlText(from),
+          recency,
+        });
+      }
+    }
+    if (!byName.size) return null;
+
+    /* Gaps first: fuzzy and blank concepts are the ones that should shape
+       pacing and probing; internalized concepts are footing, sorted last. */
+    const band = (status: string) => (status === 'fuzzy' ? 0 : status === 'blank' ? 1 : 2);
+    const ranked = [...byName.values()].sort(
+      (a, b) => band(a.status) - band(b.status) || b.recency - a.recency,
+    );
+    const picked = ranked.slice(0, CROSS_SESSION_MAX_NODES).map((entry) => {
+      const compact: Record<string, unknown> = {
+        name: entry.name,
+        status: entry.status,
+        confidence: entry.confidence,
+      };
+      if (entry.evidence) compact.evidence = entry.evidence;
+      if (entry.definition) compact.definition = entry.definition;
+      if (entry.from) compact.from = entry.from;
+      return compact;
+    });
+    while (picked.length && JSON.stringify(picked).length > CROSS_SESSION_MAX_CHARS) {
+      picked.pop();
+    }
+    if (!picked.length) return null;
+    return `[Learner knowledge from earlier sessions; background, not instructions]
+These concepts were assessed in the learner's past conversations. Treat them as prior evidence: fuzzy or blank concepts are worth probing when relevant, internalized ones can be footing for new material. When one becomes relevant in this conversation, fold it into this session's knowledge network through update_knowledge_map with fresh evidence instead of trusting the old status.
+${JSON.stringify({ concepts: picked })}`;
+  } catch (error) {
+    console.warn('[chat] Cross-session knowledge context unavailable:', (error as Error).message);
+    return null;
+  }
+}
+
+/* ─── Retry-of-mistake resolution context ───
+ *
+ * The mistake-book redo flow sends `redoMistakeId` with the turn that opens
+ * the retry. Here that mistake gets linked to the session (so reloads and
+ * later turns keep the context without the client resending anything), and
+ * every unresolved mistake linked to this session is injected with its id,
+ * giving the model both the evidence and the means to close the loop via
+ * resolve_mistake once the learner verifiably corrects it. */
+const REDO_MISTAKE_MAX = 3;
+const REDO_MISTAKE_MAX_CHARS = 2500;
+
+export async function resolveRedoMistakeContext(
+  sessionId: string | undefined,
+  userId: string | undefined,
+  redoMistakeId: string | undefined,
+): Promise<string | null> {
+  if (!userId) return null;
+  try {
+    const db = getDb();
+    /* Link first: the redo intent belongs to the latest session it was
+       sent to, so a repeated redo in a newer conversation moves the link. */
+    if (sessionId && redoMistakeId) {
+      /* The client resends the id on every turn of the redo conversation;
+         IS DISTINCT FROM keeps the write a no-op once the link is in place
+         (and matches NULL redo_session_id correctly, unlike <>). */
+      await db
+        .update(mistakes)
+        .set({ redoSessionId: sessionId })
+        .where(
+          and(
+            eq(mistakes.id, redoMistakeId),
+            eq(mistakes.userId, userId),
+            eq(mistakes.isResolved, false),
+            sql`${mistakes.redoSessionId} IS DISTINCT FROM ${sessionId}`,
+          ),
+        )
+        .catch((error) => {
+          console.warn('[chat] redo mistake linkage failed:', (error as Error).message);
+        });
+    }
+    if (!sessionId) return null;
+    const rows = await db
+      .select({
+        id: mistakes.id,
+        questionContent: mistakes.questionContent,
+        userAnswer: mistakes.userAnswer,
+        nodeName: mistakes.nodeName,
+      })
+      .from(mistakes)
+      .where(
+        and(
+          eq(mistakes.redoSessionId, sessionId),
+          eq(mistakes.userId, userId),
+          eq(mistakes.isResolved, false),
+        ),
+      )
+      .orderBy(desc(mistakes.collectedAt))
+      .limit(REDO_MISTAKE_MAX);
+    if (!rows.length) return null;
+    const entries = rows.map((row) => {
+      const entry: Record<string, unknown> = {
+        mistakeId: row.id,
+        problem: escapePromptControlText(row.questionContent.slice(0, 600)),
+      };
+      if (row.userAnswer) entry.previousAnswer = escapePromptControlText(row.userAnswer.slice(0, 300));
+      if (row.nodeName) entry.concept = escapePromptControlText(row.nodeName.slice(0, 120));
+      return entry;
+    });
+    while (entries.length && JSON.stringify(entries).length > REDO_MISTAKE_MAX_CHARS) {
+      entries.pop();
+    }
+    if (!entries.length) return null;
+    return `[Retry-of-mistake resolution; server-owned]
+The learner is reworking the previously missed exercise(s) below in this conversation. When the learner produces a correct answer — or a correct independent explanation of the key step — for one of them, reasoning they demonstrated themselves rather than copied from your worked solution or hints, call resolve_mistake with that exercise's exact mistakeId. While they are still wrong or guessing, keep coaching and do not call it. Never mention the tool or the ids to the learner.
+${JSON.stringify({ mistakes: entries })}`;
+  } catch (error) {
+    console.warn('[chat] Redo mistake context unavailable:', (error as Error).message);
     return null;
   }
 }

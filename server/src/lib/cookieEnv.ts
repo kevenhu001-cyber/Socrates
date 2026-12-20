@@ -51,3 +51,10 @@ export function sessionCookieName(): string {
 export function csrfCookieName(): string {
   return isCloudRuntime() ? '__Host-socrates-csrf' : 'csrf';
 }
+/* ADR 0029 — rotating browser refresh credential. Path=/ (not a narrow
+ * /api/auth scope) because the SPA reaches auth through the /api/v2
+ * rewrite, so a path-scoped cookie would never match the browser-visible
+ * URL. __Host- is safe on cloud: Secure + Path=/ + no Domain. */
+export function refreshCookieName(): string {
+  return isCloudRuntime() ? '__Host-socrates-rt' : 'socrates_rt';
+}

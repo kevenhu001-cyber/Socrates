@@ -1,24 +1,27 @@
 import { Router } from 'express';
-import { exchangeClerkSession, CLERK_BRIDGE_TTL_MS } from '../../services/core/clerkAuth.js';
 import type { Request, Response, CookieOptions } from 'express';
 import { randomBytes, createHmac, timingSafeEqual, createHash } from 'node:crypto';
-import { eq, and, gt, sql } from 'drizzle-orm';
+import { eq, and, gt, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
-import { authSessions } from '../../db/schema/index.js';
+import { authSessions, users, userIdentities } from '../../db/schema/index.js';
 import { buildMobileTokenPair } from '../../services/core/auth.js';
 import { setCsrfToken, setCsrfCookie, clearCsrfCookie } from '../../middleware/csrf.js';
 import { requireAuth, requireMobileBearer, requestCredential } from '../../middleware/auth.js';
 import { authLimiter, codeLoginLimiter, resetLimiter } from '../../middleware/rateLimit.js';
 import * as authService from '../../services/core/auth.js';
 import { audit } from '../../middleware/audit.js';
+import { requireTurnstile } from '../../middleware/turnstile.js';
+import { turnstileEnabled } from '../../services/core/turnstile.js';
+import * as mfaService from '../../services/core/mfa.js';
 import {
   shouldUseSharedDomain,
   SHARED_COOKIE_DOMAIN,
   sessionCookieName,
+  refreshCookieName,
   csrfCookieName,
   isCloudRuntime,
 } from '../../lib/cookieEnv.js';
-import { generateSessionToken, sessionSecret } from '../../lib/crypto.js';
+import { hashPassword, sessionSecret, sha256Hex } from '../../lib/crypto.js';
 
 /* HMAC key for signing OAuth state parameters — derived from
    SESSION_SECRET so it stays consistent across restarts without
@@ -75,19 +78,58 @@ const router = Router();
  * BOTH the host-only and domain variants. This ensures there is never
  * more than one `sid` cookie in the browser at any time.
  */
-function getSessionCookieOptions(req: Request): CookieOptions {
+function getSessionCookieOptions(req: Request, maxAgeMs?: number): CookieOptions {
   const isProd = shouldUseSharedDomain(req);
   const base: CookieOptions = {
     httpOnly: true,
     secure: isProd || isCloudRuntime(),
     sameSite: 'lax',
     path: '/',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
+    maxAge: maxAgeMs ?? 7 * 24 * 60 * 60 * 1000,
   };
   if (isProd) {
     return { ...base, domain: SHARED_COOKIE_DOMAIN };
   }
   return base;
+}
+
+/** The rt cookie mirrors the sid cookie's domain/path rules but lives
+ *  90 days — its absolute lifetime is enforced server-side by the
+ *  family row's expires_at, the cookie maxAge is only a client hint. */
+function getRefreshCookieOptions(req: Request, maxAgeMs: number): CookieOptions {
+  return getSessionCookieOptions(req, maxAgeMs);
+}
+
+/** Set the sid + rt cookie pair for a freshly issued browser session.
+ *  Exported for the MFA/passkey completion routes in security.ts. */
+export function setSessionCookies(
+  req: Request,
+  res: Response,
+  session: authService.IssuedBrowserSession,
+) {
+  clearSessionCookies(res, req);
+  res.cookie(sessionCookieName(), session.sid, getSessionCookieOptions(req));
+  res.cookie(
+    refreshCookieName(),
+    session.refreshToken,
+    getRefreshCookieOptions(req, 90 * 24 * 60 * 60 * 1000),
+  );
+}
+
+/**
+ * Clear ALL variants of the session cookies (host-only and domain) so
+ * there's never a duplicate-cookie conflict. Browser cookie-parser uses
+ * the first value when multiple cookies with the same name exist.
+ */
+function clearSessionCookies(res: Response, req: Request) {
+  clearSidCookie(res, req);
+  res.clearCookie(refreshCookieName(), { path: '/', secure: isCloudRuntime() });
+  if (shouldUseSharedDomain(req)) {
+    res.clearCookie(refreshCookieName(), {
+      path: '/',
+      domain: SHARED_COOKIE_DOMAIN,
+    });
+  }
 }
 
 /**
@@ -104,17 +146,22 @@ function clearSidCookie(res: Response, req: Request) {
   }
 }
 
+/** Request metadata persisted on session rows for the management UI.
+ *  Exported for the MFA/passkey completion routes in security.ts. */
+export function sessionMeta(req: Request): authService.BrowserSessionMeta {
+  return { userAgent: req.get('user-agent') ?? null, ip: req.ip ?? null };
+}
+
 /** Complete a consumed native WebView hand-off without ever retaining the
  * capability in a response body, cache, or referrer. Kept separate from the
  * database read so this security-sensitive response contract is testable. */
 export function redirectMobileWebSession(
   req: Request,
   res: Response,
-  sid: string,
+  session: authService.IssuedBrowserSession,
   target: authService.EmbeddedMobileTarget,
 ) {
-  clearSidCookie(res, req);
-  res.cookie(sessionCookieName(), sid, getSessionCookieOptions(req));
+  setSessionCookies(req, res, session);
   setCsrfCookie(res, req);
   const destination = new URL('/', `${req.protocol}://${req.get('host')}`);
   destination.searchParams.set('mobile_target', target);
@@ -173,15 +220,28 @@ router.post('/mobile/browser/authorize', authLimiter, async (req, res, next) => 
     const [session] = await db
       .select({ userId: authSessions.userId })
       .from(authSessions)
-      .where(and(eq(authSessions.token, sid), gt(authSessions.expiresAt, new Date())))
+      .where(
+        and(
+          inArray(authSessions.token, authService.storedTokenCandidates(sid)),
+          inArray(authSessions.kind, ['browser', 'browser_access']),
+          gt(authSessions.expiresAt, new Date()),
+        ),
+      )
       .limit(1);
     if (!session) return res.status(401).json({ error: 'handoff_unavailable' });
     const code = randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + HANDOFF_TTL_MS);
     const hash = createHash('sha256').update(code).digest('hex');
-    await db
-      .insert(authSessions)
-      .values({ token: `nh.${codeChallenge}.${hash}`, userId: session.userId, expiresAt });
+    /* nh.* stays plaintext by design (see schema comment): the exchange
+     * reconstructs 'nh.' || challenge || '.' || sha256(code) in SQL to
+     * consume it atomically, and the 5-minute single-use value is not
+     * worth a composite-column lookup. */
+    await db.insert(authSessions).values({
+      token: `nh.${codeChallenge}.${hash}`,
+      userId: session.userId,
+      kind: 'handoff',
+      expiresAt,
+    });
     const url = `${HANDOFF_ORIGIN}/auth/android/callback#code=${code}&state=${state}`;
     return res.json({ url, expiresAt: expiresAt.toISOString() });
   } catch (err) {
@@ -219,8 +279,20 @@ router.post('/mobile/browser/exchange', authLimiter, async (req, res, next) => {
       if (!rows.length) return [];
       const pair = buildMobileTokenPair();
       await tx.insert(authSessions).values([
-        { token: pair.accessToken, userId: rows[0].userId, expiresAt: pair.accessExpiresAt },
-        { token: pair.refreshToken, userId: rows[0].userId, expiresAt: pair.refreshExpiresAtDate },
+        {
+          token: sha256Hex(pair.accessToken),
+          userId: rows[0].userId,
+          kind: 'mobile_access',
+          pairId: pair.pairId,
+          expiresAt: pair.accessExpiresAt,
+        },
+        {
+          token: sha256Hex(pair.refreshToken),
+          userId: rows[0].userId,
+          kind: 'mobile_refresh',
+          pairId: pair.pairId,
+          expiresAt: pair.refreshExpiresAtDate,
+        },
       ]);
       return [{ userId: rows[0].userId, pair }];
     });
@@ -236,7 +308,7 @@ router.post('/mobile/browser/exchange', authLimiter, async (req, res, next) => {
   }
 });
 
-router.post('/register', authLimiter, audit('register'), async (req, res, next) => {
+router.post('/register', authLimiter, requireTurnstile, audit('register'), async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const result = await authService.register(email, password);
@@ -258,17 +330,18 @@ router.post('/resend-verification', authLimiter, async (req, res, next) => {
 });
 
 /* ─── Login ─── */
-router.post(
-  '/login',
+router.post('/login',
   authLimiter,
+  requireTurnstile,
   audit('login', (req) => ({ email: req.body?.email })),
   async (req, res, next) => {
     try {
       const { email, password } = req.body;
-      const result = await authService.login(email, password);
-      // Clear any stale cookie variants first to avoid duplicate-cookie conflicts
-      clearSidCookie(res, req);
-      res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
+      const result = await authService.login(email, password, sessionMeta(req));
+      if (result.mfaToken) {
+        return res.json({ user: result.user, mfaRequired: true, mfaToken: result.mfaToken });
+      }
+      setSessionCookies(req, res, result.session!);
       // Seed the CSRF cookie so the first state-changing request after login
       // doesn't fail with "CSRF token required".
       setCsrfCookie(res, req);
@@ -278,24 +351,6 @@ router.post(
     }
   },
 );
-
-/* Clerk is opt-in during migration. Existing credential, mobile and OAuth
- * contracts remain untouched until the identity import and rollout are verified. */
-router.post('/clerk/session', authLimiter, async (req, res, next) => {
-  try {
-    const result = await exchangeClerkSession(req.body?.token, req.get('origin'));
-    clearSidCookie(res, req);
-    res.cookie(sessionCookieName(), result.sid, {
-      ...getSessionCookieOptions(req),
-      maxAge: CLERK_BRIDGE_TTL_MS,
-    });
-    setCsrfCookie(res, req);
-    res.set('Cache-Control', 'no-store');
-    return res.json({ user: result.user });
-  } catch (err) {
-    next(err);
-  }
-});
 
 /* ─── Mobile bearer-token contract ─────────────────────────────
  *
@@ -312,6 +367,13 @@ router.post(
     try {
       const { email, password } = req.body || {};
       const result = await authService.loginMobile(email, password);
+      if (result.mfaToken) {
+        return res.json({
+          user: result.user,
+          mfaRequired: true,
+          mfaToken: result.mfaToken,
+        });
+      }
       const tokens = await authService.createMobileTokenPair(result.user.id);
       return res.json({ user: result.user, ...tokens });
     } catch (err) {
@@ -329,6 +391,7 @@ export const MOBILE_AUTH_ROUTE_PATHS = [
   '/mobile/login-with-code',
   '/mobile/verify',
   '/mobile/logout',
+  '/mobile/mfa/verify',
   '/mobile/web-session',
   '/mobile/web-session/consume',
   '/mobile/oauth/exchange',
@@ -353,6 +416,13 @@ router.post(
     try {
       const { email, code } = req.body || {};
       const result = await authService.loginWithCodeMobile(email, code);
+      if (result.mfaToken) {
+        return res.json({
+          user: result.user,
+          mfaRequired: true,
+          mfaToken: result.mfaToken,
+        });
+      }
       const tokens = await authService.createMobileTokenPair(result.user.id);
       return res.json({ user: result.user, ...tokens });
     } catch (err) {
@@ -399,8 +469,24 @@ router.post('/mobile/web-session', requireMobileBearer, async (req, res, next) =
 router.get('/mobile/web-session/consume', async (req, res, next) => {
   try {
     const { userId, target } = await authService.consumeMobileWebSession(req.query.token);
-    const sid = await authService.createBrowserSession(userId);
-    return redirectMobileWebSession(req, res, sid, target);
+    const session = await authService.createBrowserSession(userId, sessionMeta(req));
+    return redirectMobileWebSession(req, res, session, target);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/mobile/mfa/verify', authLimiter, async (req, res, next) => {
+  try {
+    const { mfaToken, code } = req.body ?? {};
+    const userId = mfaService.verifyMfaToken(mfaToken);
+    if (!userId) return res.status(401).json({ error: 'Invalid or expired MFA token' });
+    const second = await mfaService.authenticateSecondFactor(userId, code);
+    if (!second.ok) return res.status(401).json({ error: 'Invalid authentication code' });
+    const [userRow] = await getDb().select().from(users).where(eq(users.id, userId)).limit(1);
+    if (!userRow) return res.status(401).json({ error: 'Invalid or expired MFA token' });
+    const tokens = await authService.createMobileTokenPair(userId);
+    return res.json({ user: authService.publicUser(userRow), ...tokens });
   } catch (err) {
     next(err);
   }
@@ -450,7 +536,7 @@ router.post('/logout', audit('logout'), async (req, res, next) => {
     const sid = req.cookies?.[sessionCookieName()];
     await authService.logout(sid);
     // Clear ALL cookie variants so there's no stale state in the browser
-    clearSidCookie(res, req);
+    clearSessionCookies(res, req);
     clearCsrfCookie(res, req);
     return res.json({ ok: true });
   } catch (err) {
@@ -462,20 +548,19 @@ router.post('/logout', audit('logout'), async (req, res, next) => {
 router.get('/verify', async (req, res, next) => {
   try {
     const { token } = req.query;
-    const result = await authService.verifyEmail(token as string);
-    if (result && result.sid) {
-      clearSidCookie(res, req);
-      res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
-      setCsrfCookie(res, req);
-    }
-    return res.json(result);
+    const result = await authService.verifyEmail(token as string, sessionMeta(req));
+    setSessionCookies(req, res, result.session);
+    setCsrfCookie(res, req);
+    /* The session object carries raw credentials — it must never reach
+     * the response body; the cookies are the only delivery channel. */
+    return res.json({ user: result.user });
   } catch (err) {
     next(err);
   }
 });
 
 /* ─── Send login code ─── */
-router.post('/send-code', authLimiter, async (req, res, next) => {
+router.post('/send-code', authLimiter, requireTurnstile, async (req, res, next) => {
   try {
     const { email } = req.body;
     await authService.sendCode(email);
@@ -486,12 +571,14 @@ router.post('/send-code', authLimiter, async (req, res, next) => {
 });
 
 /* ─── Login with code ─── */
-router.post('/login-with-code', codeLoginLimiter, async (req, res, next) => {
+router.post('/login-with-code', codeLoginLimiter, requireTurnstile, async (req, res, next) => {
   try {
     const { email, code } = req.body;
-    const result = await authService.loginWithCode(email, code);
-    clearSidCookie(res, req);
-    res.cookie(sessionCookieName(), result.sid, getSessionCookieOptions(req));
+    const result = await authService.loginWithCode(email, code, sessionMeta(req));
+    if (result.mfaToken) {
+      return res.json({ user: result.user, mfaRequired: true, mfaToken: result.mfaToken });
+    }
+    setSessionCookies(req, res, result.session!);
     setCsrfCookie(res, req);
     return res.json({ user: result.user });
   } catch (err) {
@@ -500,7 +587,7 @@ router.post('/login-with-code', codeLoginLimiter, async (req, res, next) => {
 });
 
 /* ─── Forgot password ─── */
-router.post('/forgot-password', authLimiter, async (req, res, next) => {
+router.post('/forgot-password', authLimiter, requireTurnstile, async (req, res, next) => {
   try {
     const { email } = req.body;
     await authService.forgotPassword(email);
@@ -553,9 +640,94 @@ router.post('/password', requireAuth, authLimiter, async (req, res, next) => {
 router.delete('/account', requireAuth, authLimiter, async (req, res, next) => {
   try {
     await authService.deleteAccount(req.userId!, req.user?.email);
-    clearSidCookie(res, req);
+    clearSessionCookies(res, req);
     clearCsrfCookie(res, req);
     return res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ─── Browser session refresh (ADR 0029) ───
+ * The SPA calls this when an API request 401s on an expired sid. The rt
+ * cookie is the only credential accepted; the endpoint rotates BOTH
+ * credentials atomically and reuse of a spent rt revokes the family. */
+router.post('/refresh', authLimiter, async (req, res, next) => {
+  try {
+    const refreshToken = req.cookies?.[refreshCookieName()];
+    const session = await authService.refreshBrowserSession(refreshToken, sessionMeta(req));
+    setSessionCookies(req, res, session);
+    return res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ─── Session management ─── */
+router.get('/sessions', requireAuth, async (req, res, next) => {
+  try {
+    const credential = requestCredential(req)?.token ?? null;
+    const sessions = await authService.listBrowserSessions(req.userId!, credential);
+    return res.json({ sessions });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/sessions/:id', requireAuth, authLimiter, async (req, res, next) => {
+  try {
+    const ok = await authService.revokeBrowserSession(req.userId!, String(req.params.id));
+    if (!ok) return res.status(404).json({ error: 'Session not found' });
+    return res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* Sign out every OTHER browser session; the caller's own family survives. */
+router.delete('/sessions', requireAuth, authLimiter, async (req, res, next) => {
+  try {
+    const credential = requestCredential(req)?.token ?? null;
+    const revoked = await authService.revokeOtherBrowserSessions(req.userId!, credential);
+    return res.json({ ok: true, revoked });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/* ─── Turnstile public config ───
+ * The sitekey is public by design (it ships in page HTML anyway); the
+ * secret never leaves the server. Clients fetch this once and render
+ * the widget only when enabled — self-hosted deployments without
+ * TURNSTILE_SECRET_KEY get {enabled:false} and skip the widget. */
+router.get('/turnstile-config', (_req, res) => {
+  const siteKey = process.env.TURNSTILE_SITE_KEY;
+  return res.json({
+    enabled: turnstileEnabled() && typeof siteKey === 'string' && siteKey.length > 0,
+    siteKey: turnstileEnabled() && siteKey ? siteKey : null,
+  });
+});
+
+/* ─── OAuth provider availability ───
+ * Lets the client hide sign-in buttons for providers this deployment
+ * did not configure, instead of bouncing the user through a failed
+ * OAuth round-trip. */
+router.get('/providers', (_req, res) => {
+  return res.json({
+    github: !!(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CALLBACK_URL),
+    google: !!(process.env.GOOGLE_CLIENT_ID && googleCallbackUrl()),
+  });
+});
+
+/* ─── Identifier-first login discovery (ADR 0029) ───
+ * The client submits an email and gets back which sign-in methods the
+ * account supports, so the UI can render password / passkey / OAuth
+ * choices instead of guessing. Existence itself is intentionally
+ * revealed (Slack/Notion do the same); rate limiting bounds probing. */
+router.post('/methods', authLimiter, async (req, res, next) => {
+  try {
+    const methods = await authService.getLoginMethods(req.body?.email);
+    return res.json(methods);
   } catch (err) {
     next(err);
   }
@@ -619,6 +791,120 @@ function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string) {
   const destination = new URL(mobileRedirectUri);
   destination.searchParams.set('error', reason);
   return destination.toString();
+}
+
+/* ─── Provider identity linking (ADR 0029) ───
+ * Resolution order: provider uid → account email → create. The provider
+ * uid is authoritative once linked; the email match is only the
+ * first-link bootstrap for accounts created before identities existed.
+ * An unverified provider email may never create or link — that would let
+ * anyone register a victim's address at a lax provider and take over. */
+type OAuthIdentity = {
+  provider: 'github' | 'google';
+  providerUid: string;
+  email: string;
+  displayName?: string | null;
+  emailVerified: boolean;
+};
+
+async function resolveOAuthUser(identity: OAuthIdentity) {
+  const db = getDb();
+
+  const [linked] = await db
+    .select({ user: users, identity: userIdentities })
+    .from(userIdentities)
+    .innerJoin(users, eq(users.id, userIdentities.userId))
+    .where(
+      and(
+        eq(userIdentities.provider, identity.provider),
+        eq(userIdentities.providerUid, identity.providerUid),
+      ),
+    )
+    .limit(1);
+  if (linked) {
+    void db
+      .update(userIdentities)
+      .set({ lastUsedAt: new Date(), email: identity.email })
+      .where(eq(userIdentities.id, linked.identity.id))
+      .catch(() => {});
+    return { user: linked.user, created: false };
+  }
+
+  if (!identity.emailVerified) {
+    throw new OAuthFlowError('unverified_provider_email');
+  }
+
+  const [byEmail] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, identity.email))
+    .limit(1);
+  if (byEmail) {
+    /* First-link bootstrap: attach this provider uid to the existing
+     * account. onConflictDoNothing keeps a concurrent first-login from
+     * 500ing; the next request resolves through the identity row. */
+    await db
+      .insert(userIdentities)
+      .values({
+        userId: byEmail.id,
+        provider: identity.provider,
+        providerUid: identity.providerUid,
+        email: identity.email,
+        verifiedAt: new Date(),
+      })
+      .onConflictDoNothing();
+    return { user: byEmail, created: false };
+  }
+
+  const randomPassHash = await hashPassword(randomBytes(32).toString('hex'));
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: identity.email,
+      passwordHash: randomPassHash,
+      hasPassword: false,
+      displayName: identity.displayName ?? null,
+      verifiedAt: new Date(),
+    })
+    .returning();
+  await db.insert(userIdentities).values({
+    userId: user.id,
+    provider: identity.provider,
+    providerUid: identity.providerUid,
+    email: identity.email,
+    verifiedAt: new Date(),
+  });
+  return { user, created: true };
+}
+
+class OAuthFlowError extends Error {
+  constructor(public reason: string) {
+    super(reason);
+  }
+}
+
+/** Shared tail for every provider callback: resolve the account, then
+ * either hand the native client a one-time exchange token or mint the
+ * browser session family and redirect. */
+async function completeOAuthLogin(
+  req: Request,
+  res: Response,
+  identity: OAuthIdentity,
+  opts: { mobileRedirectUri: string | null; returnTo: string },
+) {
+  const { user } = await resolveOAuthUser(identity);
+
+  if (opts.mobileRedirectUri) {
+    const exchange = await authService.createMobileOAuthExchangeToken(user.id);
+    const destination = new URL(opts.mobileRedirectUri);
+    destination.searchParams.set('exchangeToken', exchange.token);
+    return res.redirect(destination.toString());
+  }
+
+  const session = await authService.createBrowserSession(user.id, sessionMeta(req));
+  setSessionCookies(req, res, session);
+  setCsrfCookie(res, req);
+  return res.redirect(opts.returnTo);
 }
 
 router.get('/oauth/github/start', (_req, res) => {
@@ -704,10 +990,14 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'Socrates/1.0' },
     });
     const ghUser = (await userRes.json()) as {
+      id?: number;
       email?: string | null;
       name?: string | null;
       login?: string | null;
     };
+    if (typeof ghUser.id !== 'number') {
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_profile'));
+    }
     let email = ghUser.email;
     if (!email) {
       // 3) Fall back to the primary verified email
@@ -722,43 +1012,152 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
     }
     const normalizedEmail = email.toLowerCase().trim();
-
-    // 4) Find or create the user, then start a session
-    const { getDb } = await import('../../db/index.js');
-    const { users, authSessions } = await import('../../db/schema/index.js');
-    const { eq } = await import('drizzle-orm');
-    const db = getDb();
-    let [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
-    if (!user) {
-      const randomPassHash = await (
-        await import('../../lib/crypto.js')
-      ).hashPassword(randomBytes(32).toString('hex'));
-      [user] = await db
-        .insert(users)
-        .values({
-          email: normalizedEmail,
-          passwordHash: randomPassHash,
-          displayName: ghUser.name || ghUser.login || null,
-          verifiedAt: new Date(),
-        })
-        .returning();
-    }
-
-    if (mobileRedirectUri) {
-      const exchange = await authService.createMobileOAuthExchangeToken(user.id);
-      const destination = new URL(mobileRedirectUri);
-      destination.searchParams.set('exchangeToken', exchange.token);
-      return res.redirect(destination.toString());
-    }
-
-    const token = generateSessionToken();
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-    await db.insert(authSessions).values({ token, userId: user.id, expiresAt });
-    clearSidCookie(res, req);
-    res.cookie(sessionCookieName(), token, getSessionCookieOptions(req));
-    return res.redirect(returnTo);
+    /* GitHub only surfaces verified addresses on this endpoint family —
+     * the /user fallback already prefers the verified primary. */
+    return await completeOAuthLogin(
+      req,
+      res,
+      {
+        provider: 'github',
+        providerUid: String(ghUser.id),
+        email: normalizedEmail,
+        displayName: ghUser.name || ghUser.login || null,
+        emailVerified: true,
+      },
+      { mobileRedirectUri, returnTo },
+    );
   } catch (err) {
+    if (err instanceof OAuthFlowError) {
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+    }
     console.error('[auth] OAuth callback failed:', err);
+    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
+  }
+});
+
+/* ─── OAuth Google ───
+ * Same contract as GitHub: state-signed start, exact-match mobile
+ * redirect, one-time exchange capability for the native client. The
+ * provider uid is the OIDC `sub` claim — stable across email changes. */
+const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
+const GOOGLE_SCOPES = 'openid email profile';
+
+function googleCallbackUrl() {
+  return process.env.GOOGLE_CALLBACK_URL || '';
+}
+
+function googleAuthorizeUrl(state: string) {
+  const clientId = process.env.GOOGLE_CLIENT_ID!;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: googleCallbackUrl(),
+    response_type: 'code',
+    scope: GOOGLE_SCOPES,
+    state,
+    access_type: 'online',
+    prompt: 'select_account',
+  });
+  return `${GOOGLE_AUTH_URL}?${params.toString()}`;
+}
+
+router.get('/oauth/google/start', (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId || !googleCallbackUrl()) {
+    return res.redirect('/?oauth_error=' + encodeURIComponent('google_not_configured'));
+  }
+  const returnTo = safeReturnTo(req.query.return_to);
+  const state = signOAuthState({ returnTo });
+  return res.redirect(googleAuthorizeUrl(state));
+});
+
+router.get('/oauth/google/mobile/start', (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const redirectUri = safeMobileRedirectUri(req.query.redirect_uri);
+  if (!clientId || !googleCallbackUrl() || !redirectUri) {
+    return res
+      .status(400)
+      .json({ code: 'BAD_REQUEST', message: 'Google mobile OAuth is not configured' });
+  }
+  const state = signOAuthState({ mobileRedirectUri: redirectUri });
+  return res.redirect(googleAuthorizeUrl(state));
+});
+
+router.get('/oauth/google/callback', async (req, res, next) => {
+  const { code, state, error } = req.query;
+  let returnTo = '/';
+  let mobileRedirectUri: string | null = null;
+  if (state) {
+    const parsed = verifyOAuthState(state);
+    if (parsed && parsed.returnTo) returnTo = safeReturnTo(parsed.returnTo);
+    if (parsed) mobileRedirectUri = safeMobileRedirectUri(parsed.mobileRedirectUri);
+  }
+
+  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
+  if (!code) {
+    if (mobileRedirectUri)
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code'));
+    return res.status(400).json({ code: 'BAD_REQUEST', message: 'Missing code' });
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    if (mobileRedirectUri)
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured'));
+    return res
+      .status(501)
+      .json({ code: 'NOT_CONFIGURED', message: 'Google OAuth is not configured' });
+  }
+
+  try {
+    const tokenRes = await fetch(GOOGLE_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: String(code),
+        redirect_uri: googleCallbackUrl(),
+        grant_type: 'authorization_code',
+      }),
+    });
+    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenJson.access_token) {
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token'));
+    }
+
+    const infoRes = await fetch(GOOGLE_USERINFO_URL, {
+      headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+    });
+    const info = (await infoRes.json()) as {
+      sub?: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+    };
+    if (!info.sub || !info.email) {
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
+    }
+
+    return await completeOAuthLogin(
+      req,
+      res,
+      {
+        provider: 'google',
+        providerUid: info.sub,
+        email: info.email.toLowerCase().trim(),
+        displayName: info.name ?? null,
+        emailVerified: info.email_verified === true,
+      },
+      { mobileRedirectUri, returnTo },
+    );
+  } catch (err) {
+    if (err instanceof OAuthFlowError) {
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+    }
+    console.error('[auth] Google OAuth callback failed:', err);
     return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
   }
 });

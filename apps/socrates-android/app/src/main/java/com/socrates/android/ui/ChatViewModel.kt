@@ -58,6 +58,24 @@ internal fun composerDraftConversation(ui: ChatUiState): String {
 internal fun composerDraftAccount(ui: ChatUiState): String? =
     if (ui.loggedIn) ui.accountId.takeIf { it.isNotBlank() }?.let { "id:$it" } else "guest"
 
+internal fun userFacingError(error: Throwable, fallback: String = "操作失败，请重试。"): String {
+    val chain = generateSequence(error) { it.cause }.take(6).toList()
+    val messages = chain.mapNotNull { it.message }.joinToString(" ")
+    return when {
+        chain.any { it is java.net.UnknownHostException } || messages.contains("Unable to resolve host", ignoreCase = true) ->
+            "无法解析服务器地址。请检查网络或服务器地址后重试。"
+        chain.any { it is java.net.ConnectException } || messages.contains("Failed to connect", ignoreCase = true) ->
+            "无法连接服务器。请检查网络或服务器地址后重试。"
+        chain.any { it is java.net.SocketTimeoutException } || messages.contains("timeout", ignoreCase = true) ->
+            "连接服务器超时。请检查网络后重试。"
+        chain.any { it is javax.net.ssl.SSLException } ->
+            "无法建立安全连接。请检查服务器证书或网络后重试。"
+        messages.contains("CLEARTEXT communication", ignoreCase = true) ->
+            "服务器使用了未加密连接。请检查服务器地址或改用 HTTPS。"
+        else -> error.message?.takeIf { it.isNotBlank() } ?: fallback
+    }
+}
+
 internal fun turnActivityLabel(event: ChatActivity): String? {
     fun toolLabel(name: String): String = when (name) {
         "read_attachment" -> "正在读取附件"
@@ -92,7 +110,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         composerDirective = storedComposerDirective(),
     ))
     val state = _state.asStateFlow()
-    private val api: ApiClient = ApiClient(application, preferences.getString("baseUrl", ApiClient.DEFAULT_BASE_URL) ?: ApiClient.DEFAULT_BASE_URL) {
+    private val api: ApiClient = ApiClient(application) {
         turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
@@ -167,7 +185,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val tab = withContext(Dispatchers.IO) { BrowserLogin.customTab(getApplication(), before.baseUrl) }
                 if (tab == null) {
-                    _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器，或使用邮箱登录。") }
+                    _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器后重试。") }
                     return@launch
                 }
                 browserState = tab.data?.getQueryParameter("state")
@@ -176,7 +194,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 throw cancelled
             } catch (_: Exception) {
                 clearLoginAttempt()
-                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试或使用邮箱登录。") }
+                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试。") }
             }
         }
     }
@@ -185,7 +203,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // A tab result is not authentication. It can precede the App Link in onNewIntent;
         // keep the pending verifier until that callback, explicit dismissal, retry or expiry.
         if (browserState != null) _state.update {
-            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置，或使用邮箱登录。")
+            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置后重试。")
         }
     }
 
@@ -217,21 +235,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun login(email: String, password: String) {
-        if (_state.value.authBusy) return
-        clearLoginAttempt()
-        _state.update { it.copy(authBusy = true, sheetError = null) }
-        viewModelScope.launch {
-            try {
-                val user = withContext(Dispatchers.IO) { api.login(email, password) }
-                authenticated(user)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                _state.update { it.copy(authBusy = false, sheetError = "登录失败，请检查邮箱、密码或网络。") }
-            }
-        }
-    }
     /** Called only after the shared ApiClient has persisted a successful token pair. */
     fun authenticated(user: JSONObject) {
         stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; loadEpoch++
@@ -335,7 +338,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 ) }
                 onSaved()
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(tagsError = e.message ?: "标签保存失败，请重试。") } }
+            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(tagsError = userFacingError(e, "标签保存失败，请重试。")) } }
             finally { if (epoch == accountEpoch) _state.update { it.copy(tagsSaving = false) } }
         }
     }
@@ -379,7 +382,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     sessions = state.sessions.map { if (it.id == session.id) updated(it) else it }) }
                 reload = true
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(error = e.message ?: "会话操作失败") } }
+            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(error = userFacingError(e, "会话操作失败")) } }
             finally { if (epoch == accountEpoch) _state.update { it.copy(busy = false) } }
             if (reload && epoch == accountEpoch) refresh()
         }
@@ -391,7 +394,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 withContext(Dispatchers.IO) { api.requestResource("PATCH", "sessions/${session.id}", JSONObject().put("title", title.trim().take(200))) }
                 if (epoch == accountEpoch) _state.update { ui -> ui.copy(sessions = ui.sessions.map { if (it.id == session.id) it.copy(title = title.trim()) else it }, current = ui.current?.let { if (it.id == session.id) it.copy(title = title.trim()) else it }) }
-            } catch (e: Exception) { if (epoch == accountEpoch) error(e.message ?: "重命名失败") }
+            } catch (e: Exception) { if (epoch == accountEpoch) error(userFacingError(e, "重命名失败")) }
         }
     }
     fun deleteSession(session: ChatSession) {
@@ -404,7 +407,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     current = ui.current?.takeUnless { it.id == session.id }, messages = if (ui.current?.id == session.id) emptyList() else ui.messages,
                     composerDraft = if (ui.current?.id == session.id) ComposerDraft() else ui.composerDraft,
                     attachments = if (ui.current?.id == session.id) emptyList() else ui.attachments) }
-            } catch (e: Exception) { if (epoch == accountEpoch) error(e.message ?: "删除失败") }
+            } catch (e: Exception) { if (epoch == accountEpoch) error(userFacingError(e, "删除失败")) }
         }
     }
     fun logout() {
@@ -420,32 +423,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try { withContext(Dispatchers.IO) { api.logout() } }
             finally { _state.update { it.copy(authBusy = false) } }
-        }
-    }
-    fun configure(url: String, onSaved: () -> Unit) {
-        if (_state.value.authBusy) return
-        clearLoginAttempt()
-        if (_state.value.streaming) { _state.update { it.copy(sheetError = "请先停止当前回复，再切换服务器。") }; return }
-        _state.update { it.copy(authBusy = true, sheetError = null) }
-        viewModelScope.launch {
-            try {
-                val changed = url.trimEnd('/') != api.baseUrl
-                if (changed) {
-                    stop(); turnEpoch++; loadEpoch++; accountEpoch++
-                    globalSearch.clear()
-                    AndroidWidgetContext.clear()
-                    transcriptExport.clear()
-                    voicePreferences.clear()
-                    withContext(Dispatchers.IO) {
-                        api.baseUrl = url
-                        preferences.edit().putString("baseUrl", api.baseUrl).apply()
-                    }
-                    val before = _state.value
-                    _state.value = ChatUiState(baseUrl = api.baseUrl,
-                        reasoningEffort = before.reasoningEffort, composerDirective = before.composerDirective)
-                } else _state.update { it.copy(authBusy = false) }
-                onSaved()
-            } catch (e: Exception) { _state.update { it.copy(authBusy = false, sheetError = e.message ?: "地址无效") } }
         }
     }
     fun refresh() {
@@ -467,7 +444,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     api.listSessions()
                 }
                 if (epoch == loadEpoch) _state.update { it.copy(sessions = result, busy = false) }
-            } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = e.message ?: "无法加载会话") } }
+            } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = userFacingError(e, "无法加载会话")) } }
         }
     }
     private fun draftScope(ui: ChatUiState): String? {
@@ -530,7 +507,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 _state.update { if (owns(it)) restoreComposerDraft(ChatWorkspace.open(it, full).copy(incognito = false)) else it }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) { _state.update {
-                if (owns(it)) it.copy(busy = false, openingSession = null, error = e.message ?: "无法打开会话，请重试。") else it
+                if (owns(it)) it.copy(busy = false, openingSession = null, error = userFacingError(e, "无法打开会话，请重试。")) else it
             } }
         }
     }
@@ -590,7 +567,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 onOpened(full, hit.kind == "message" && (messageId == null || learning))
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (epoch == loadEpoch && account == accountEpoch) onFailure(e.message ?: "无法打开会话，请重试。") }
+            catch (e: Exception) { if (epoch == loadEpoch && account == accountEpoch) onFailure(userFacingError(e, "无法打开会话，请重试。")) }
             finally {
                 if (epoch == loadEpoch && account == accountEpoch) _state.update { it.copy(busy = false, searchOpening = false) }
                 if (searchOpenEpoch == epoch) searchOpenEpoch = null
@@ -737,7 +714,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             if (!persisted) withContext(Dispatchers.IO) { api.saveSession(full) }
                         }
                     } catch (e: Exception) { if (failure == null) failure = e }
-                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.message else null) }
+                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.let { userFacingError(it, "回复失败，请重试。") } else null) }
                 }
             }
         }
@@ -781,7 +758,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _state.update { it.copy(busy = false, messages = ui.messages.take(index), current = session.copy(messages = ui.messages.take(index))) }
                     sendInternal(revised, anchor)
                 }
-            } catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(busy = false, error = e.message ?: "编辑失败；未发起重新生成，请刷新确认会话状态。") } }
+            } catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(busy = false, error = userFacingError(e, "编辑失败；未发起重新生成，请刷新确认会话状态。")) } }
         }
     }
     fun regenerate(message: ChatMessage) {
@@ -850,7 +827,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 throw e
             } catch (e: Exception) {
                 if (epoch == accountEpoch) _state.update { ui ->
-                    if (ui.current?.id == previousSession.id) apply(ui, previousMessages, previousSession, false, e.message ?: "删除消息失败")
+                    if (ui.current?.id == previousSession.id) apply(ui, previousMessages, previousSession, false, userFacingError(e, "删除消息失败"))
                     else ui.copy(busy = false)
                 }
             }
@@ -869,7 +846,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 val saved = withContext(Dispatchers.IO) { api.saveSession(branch) }
                 val adopted = branch.copy(id = saved.id, wire = saved.wire, persisted = true)
                 if (epoch == accountEpoch) _state.update { restoreComposerDraft(ChatWorkspace.open(it, adopted)).copy(sessions = listOf(adopted) + it.sessions) }
-            } catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(busy = false, error = e.message ?: "创建分支失败") } }
+            } catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(busy = false, error = userFacingError(e, "创建分支失败")) } }
         }
     }
     fun feedback(message: ChatMessage, rating: String) {
@@ -887,7 +864,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (epoch == accountEpoch) _state.update { it.copy(
                     feedbackRatings = it.feedbackRatings + ("${session.id}:${message.id}" to rating), error = "反馈已保存。") }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(error = e.message ?: "反馈失败") } }
+            catch (e: Exception) { if (epoch == accountEpoch) _state.update { it.copy(error = userFacingError(e, "反馈失败")) } }
             finally { if (epoch == accountEpoch) _state.update { it.copy(busy = false) } }
         }
     }
@@ -1101,7 +1078,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     } }
                 }
                 _state.update { it.copy(resources = rows, resourceLoading = false) }
-            } catch (e: Exception) { _state.update { it.copy(resourceLoading = false, resourceError = e.message ?: "无法读取目录") } }
+            } catch (e: Exception) { _state.update { it.copy(resourceLoading = false, resourceError = userFacingError(e, "无法读取目录")) } }
         }
     }
     override fun onCleared() { attachmentPicker.clear(); attachmentLoad = null; api.cancelStream(); super.onCleared() }

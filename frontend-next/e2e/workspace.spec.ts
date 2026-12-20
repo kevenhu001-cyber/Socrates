@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { OPENUI_DASHBOARD_EXAMPLE } from '../../server/src/services/openUiDashboard';
+import { diffractionNodes } from './diffraction';
 
 /* Chromium can serialize a 44px hit area as 43.99999px on fractional mobile
    layouts. Centipixel precision preserves the touch-target contract without
@@ -269,6 +270,8 @@ async function fixture(
       }
       case '/api/v2/scheduled-tasks':
         return route.fulfill({ json: { tasks: [] } });
+      case '/api/v2/projects':
+        return route.fulfill({ json: { projects: [] } });
       case '/api/v2/project-connectors':
         return route.fulfill({ json: { configured: true, connectors: [], openConnector: false } });
       case '/api/v2/files':
@@ -295,7 +298,7 @@ async function fixture(
 
 async function chooseMediumEffort(page: Page) {
   await page.getByRole('button', { name: /Reasoning effort:/ }).click();
-  const medium = page.getByRole('button', { name: 'Medium', exact: true });
+  const medium = page.getByRole('button', { name: 'Balanced', exact: true });
   await medium.click();
   await expect(medium).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
@@ -1019,6 +1022,68 @@ test('chat motion follows control visibility and keeps the mobile editor stable'
   expect(errors).toEqual([]);
 });
 
+test('mobile reference chrome keeps the title clear and the reading surface quiet', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.goto(`/chat/${richId}`);
+  const options = page.getByRole('button', { name: 'Conversation options' });
+  const share = page.getByRole('button', { name: 'Share this conversation' });
+  const openNav = page.getByRole('button', { name: 'Open navigation' });
+  await expect(options).toBeVisible();
+  await expect(share).toBeVisible();
+  const [titleBox, shareBox, navBox] = await Promise.all([
+    options.boundingBox(),
+    share.boundingBox(),
+    openNav.boundingBox(),
+  ]);
+  expect(titleBox!.x).toBeGreaterThan(navBox!.x + navBox!.width);
+  expect(titleBox!.x + titleBox!.width).toBeLessThan(shareBox!.x);
+  const threadActions = page.locator('[data-thread-actions]');
+  await expect(threadActions.getByRole('button', { name: 'New chat', exact: true })).toHaveCount(0);
+  await options.click();
+  await expect(page.getByRole('menuitem', { name: 'New chat', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const assistant = page.locator('[data-author="assistant"]').last();
+  await expect(assistant.locator('p').first()).toHaveCSS('line-height', '26.4px');
+  await expect(assistant.locator('blockquote').first()).toHaveCSS('border-left-width', '2px');
+  await expect(assistant.locator('pre').first()).toHaveCSS('background-color', 'rgb(10, 10, 10)');
+  await expect(page.locator('[data-author="user"]').first()).toHaveCSS('max-width', '85%');
+  const tableMetrics = await assistant
+    .locator('[data-slot="markdown-table"]')
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      const header = element.querySelector('th');
+      const headerStyle = header ? getComputedStyle(header) : null;
+      return {
+        background: style.backgroundColor,
+        borderWidth: style.borderTopWidth,
+        headerBackground: headerStyle?.backgroundColor,
+        headerPosition: headerStyle?.position,
+        headerMinWidth: headerStyle?.minWidth,
+      };
+    });
+  expect(tableMetrics).toEqual({
+    background: 'rgba(0, 0, 0, 0)',
+    borderWidth: '0px',
+    headerBackground: 'rgba(0, 0, 0, 0)',
+    headerPosition: 'static',
+    headerMinWidth: '0px',
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
+  await openNav.click();
+  const drawer = page.getByRole('dialog', { name: 'Navigation' });
+  const home = drawer.getByRole('link', { name: 'Home', exact: true });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect(errors).toEqual([]);
+});
+
 test('find keeps its match and scroll position during streamed updates in forced colors', async ({
   page,
 }) => {
@@ -1408,6 +1473,9 @@ test('keyboard reaches composer tools without moving the reader from history', a
   await fixture(page);
   await page.goto(`/chat/${chatId}`);
 
+  // Let the initial history restore reach its last message before scrolling away.
+  await expect(page.getByText('History entry 159', { exact: true })).toBeInViewport();
+  await page.evaluate(() => document.fonts.ready);
   const earlier = page.getByText('History entry 125', { exact: true });
   await earlier.scrollIntoViewIfNeeded();
   await expect(earlier).toBeInViewport();
@@ -1711,6 +1779,52 @@ test('tool discovery and rejection leave only the explanation', async ({ page },
   expect(errors).toEqual([]);
 });
 
+test('a failed lookup keeps the completion summary visible', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Lookup recovery',
+        messages: [
+          { id: 'question', role: 'user', rawText: 'Look up the release notes' },
+          {
+            id: 'answer',
+            role: 'assistant',
+            rawText: 'I could not verify the current notes, so this answer is limited.',
+            summary: 'Search failed; answered with limitations.',
+            toolCalls: [
+              {
+                id: 'lookup',
+                name: 'web_search',
+                input: { query: 'release notes' },
+                status: 'failed',
+                ok: false,
+                error: 'private timeout diagnostic',
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto('/chat/' + richId);
+  const answer = page.locator('[data-author="assistant"]').last();
+  await expect(answer.getByText('I could not verify the current notes')).toBeVisible();
+  const summary = answer.getByText('Search failed; answered with limitations.');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(summary).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath(`failed-lookup-summary-${width}.png`),
+      animations: 'disabled',
+    });
+  }
+  await expect(answer.getByRole('button', { name: /\d+ sources/ })).toHaveCount(0);
+  await expect(answer.getByText('private timeout diagnostic')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('short tool bursts replace the current action and preserve sources', async ({
   page,
 }, testInfo) => {
@@ -2001,6 +2115,15 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   const activity = answer.getByRole('button', { name: 'View activity', exact: true });
   await expect(sources).toHaveAttribute('aria-expanded', 'false');
   await expect(activity).toHaveCount(0);
+  await expect(answer.getByText('Execution steps')).toHaveCount(0);
+  await expect(answer.locator('details')).toHaveCount(0);
+  await expect(
+    answer.getByText('Some steps did not finish. Available results are shown.'),
+  ).toBeVisible();
+  await expect(answer).not.toContainText(
+    /private failed attempt|private raw search error|Batch output/,
+  );
+  await page.screenshot({ path: testInfo.outputPath('expanded.png') });
   await sources.click();
   const mdn = page.getByRole('link', { name: 'MDN — developer.mozilla.org' });
   await expect(mdn.getByText('MDN', { exact: true })).toBeVisible();
@@ -2008,8 +2131,17 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(mdn).toHaveAttribute('href', 'https://developer.mozilla.org/');
   expect((await mdn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole('link', { name: /Duplicate anchor|Invalid source/ })).toHaveCount(0);
-  await sources.click();
+  await page.getByRole('button', { name: 'Close sources' }).click();
   await expect(mdn).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await sources.click();
+  const sourceTitleBox = await mdn.getByText('MDN', { exact: true }).boundingBox();
+  const sourceHostBox = await mdn.getByText('developer.mozilla.org', { exact: true }).boundingBox();
+  expect(Math.abs((sourceTitleBox?.x ?? 0) - (sourceHostBox?.x ?? 1))).toBeLessThanOrEqual(1);
+  expect(sourceHostBox?.y ?? 0).toBeGreaterThan((sourceTitleBox?.y ?? 0) + 8);
+  await sources.click();
+  await page.setViewportSize({ width: 390, height: 844 });
 
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await sources.click();
@@ -2019,7 +2151,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await expect(answer).not.toContainText(
     /private failed attempt|private raw search error|Batch output|raw failure/,
   );
-  await sources.click();
+  await page.getByRole('button', { name: 'Close sources' }).click();
   await expect(mdn).toBeHidden();
   await expect(sources).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dictate' })).toBeVisible();
@@ -2068,7 +2200,8 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await zhSources.click();
   await expect(mdn).toBeVisible();
   await expect(answer.getByRole('button', { name: '查看活动记录' })).toHaveCount(0);
-  await zhSources.click();
+  await page.screenshot({ path: testInfo.outputPath('drawer-zh.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: '关闭来源' }).click();
   await expect(mdn).toBeHidden();
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await page.mouse.move(2, 400);
@@ -2076,6 +2209,17 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
     element.scrollTop = 0;
   });
   await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 320, height: 568 });
+  const options = page.getByRole('button', { name: '对话选项' });
+  const compose = page.locator('[data-thread-actions] > button').first();
+  await expect
+    .poll(
+      async () =>
+        (await options.boundingBox())!.x -
+        (await compose.evaluate((el) => el.getBoundingClientRect().right)),
+    )
+    .toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
   expect(errors).toEqual([]);
 });
 
@@ -2641,6 +2785,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       .poll(() => form.evaluate((element) => element.getAnimations({ subtree: true }).length))
       .toBe(0);
     const initial = await form.boundingBox();
+    if (width > 768) await page.getByRole('button', { name: 'Conversation mode' }).click();
     for (const name of ['Tutor', 'Chat']) {
       const option = page.getByRole('radio', { name, exact: true });
       await option.click();
@@ -2676,9 +2821,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
       await expect(input).toHaveValue('Draft');
       if (width > 768)
-        await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible({
-          visible: name === 'Tutor',
-        });
+        await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible();
     }
     await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
   }
@@ -2701,14 +2844,11 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
       await expect(
-        page.getByRole('heading', { name: '嗨，Student，准备好开始了吗？', exact: true }),
+        page.getByRole('heading', { name: '随时可以开始。', exact: true }),
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS(
-          'background-color',
-          width < 768 ? 'rgb(0, 0, 0)' : 'rgb(25, 25, 25)',
-        );
+        await expect(thread).toHaveCSS('background-color', 'rgb(0, 0, 0)');
       } else {
         await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
       }
@@ -2718,6 +2858,136 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       });
     }
   }
+});
+
+test('desktop tools align with the field and settings previews change the theme', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  const field = page.locator('[data-composer-root]');
+  const plus = page.getByRole('button', { name: 'Tools and attachments' });
+  await plus.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const fieldBox = await field.boundingBox();
+  const menuBox = await menu.boundingBox();
+  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
+  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height - 1);
+  const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
+  const library = page.getByRole('menuitem', { name: /Add library files/ });
+  await expect(upload).toBeVisible();
+  await expect(library).toBeVisible();
+  const uploadBox = await upload.boundingBox();
+  const libraryBox = await library.boundingBox();
+  expect(Math.abs(uploadBox!.x - libraryBox!.x)).toBeLessThanOrEqual(2);
+  expect(libraryBox!.y).toBeGreaterThan(uploadBox!.y);
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-tools-home.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+
+  await page.goto(`/chat/${richId}`);
+  const dockedField = page.locator('[data-composer-root]');
+  await plus.click();
+  const dockedMenu = page.getByRole('menu');
+  await expect(dockedMenu).toBeVisible();
+  const dockedFieldBox = await dockedField.boundingBox();
+  const dockedMenuBox = await dockedMenu.boundingBox();
+  expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-tools-conversation.png'),
+    animations: 'disabled',
+  });
+  await page.keyboard.press('Escape');
+
+  const modelTrigger = page.getByRole('button', { name: /^Model selection:/ });
+  await modelTrigger.click();
+  const modelGroup = page.getByRole('group', { name: 'Model selection' });
+  await expect(modelGroup).toBeVisible();
+  const modelBox = await modelGroup.boundingBox();
+  expect(modelBox!.y + modelBox!.height).toBeLessThanOrEqual(
+    (await dockedField.boundingBox())!.y + 1,
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('desktop-docked-model.png'),
+    animations: 'disabled',
+  });
+  const effortTransition = page.getByRole('button', { name: /Reasoning effort/ }).last();
+  await expect(effortTransition).toBeVisible();
+  await effortTransition.click();
+  await expect(page.getByRole('group', { name: 'Reasoning effort' })).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Fast', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(modelTrigger).toBeFocused();
+
+  await page.goto('/settings/general');
+  const themeGroup = page.getByRole('radiogroup', { name: 'Color mode' });
+  await expect(themeGroup).toBeVisible();
+  const dark = themeGroup.getByRole('radio', { name: 'Dark', exact: true });
+  const light = themeGroup.getByRole('radio', { name: 'Light', exact: true });
+  await expect(dark).toBeVisible();
+  await expect(light).toBeVisible();
+  await dark.click();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await expect(dark).toHaveAttribute('data-state', 'on');
+  await expect(dark.locator('[data-preview="dark"]')).toHaveCSS('outline-width', '2px');
+  await light.click();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'light');
+  await expect(light).toHaveAttribute('data-state', 'on');
+  await expect(light.locator('[data-preview="light"]')).toHaveCSS('outline-width', '2px');
+  await page.screenshot({
+    path: testInfo.outputPath('settings-general-preview.png'),
+    animations: 'disabled',
+  });
+  await dark.click();
+  await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  await page.goto('/settings/account');
+  await expect(page.getByText('student@example.test', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('settings-account.png'),
+    animations: 'disabled',
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+  expect(errors).toEqual([]);
+});
+
+test('home quick actions start a real mode and the sidebar lists projects', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const { errors } = await fixture(page);
+  await page.goto('/');
+  const composer = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(composer).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
+  await expect(page.getByText('No projects', { exact: true })).toBeVisible();
+  const actions = page.getByRole('group', { name: 'Quick actions' });
+  for (const name of ['Study outline', 'Deep research', 'Write', 'Create image']) {
+    await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await actions.getByRole('button', { name: 'Create image', exact: true }).click();
+  await expect(actions).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('home-quick-action.png'),
+    animations: 'disabled',
+  });
+  await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Write', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test('desktop model picker opens below the composer', async ({ page }, testInfo) => {
@@ -2732,7 +3002,7 @@ test('desktop model picker opens below the composer', async ({ page }, testInfo)
     await trigger.click();
     const panel = page
       .locator('[data-composer-popup]')
-      .filter({ has: page.getByRole('switch', { name: 'Fast response' }) });
+      .filter({ has: page.getByRole('group', { name: 'Reasoning effort' }) });
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
     const composer = await page.locator('[data-composer-root]').boundingBox();
@@ -2769,21 +3039,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
   await trigger.click();
-  await page.getByRole('button', { name: 'Instant', exact: true }).press('ArrowDown');
-  await expect(page.getByRole('button', { name: 'Low', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Medium', exact: true }).click();
-  const fast = page.getByRole('switch', { name: 'Fast response' });
-  await expect(fast).toBeVisible();
-  await fast.click();
-  await expect(fast).toBeChecked();
+  await page.getByRole('button', { name: 'Fast', exact: true }).press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Balanced', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Balanced', exact: true }).click();
+  const effortGroup = page.getByRole('group', { name: 'Reasoning effort' });
+  await expect(effortGroup).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
   await page.getByRole('button', { name: /Model selection.*Beagle/ }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
   const study = page.getByRole('button', { name: /Study model/ });
   await expect(study).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
   await study.click();
-  await expect(fast).toBeHidden();
-  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Medium' });
+  await expect(effortGroup).toBeHidden();
+  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Balanced' });
   await expect(mediumTrigger).toBeFocused();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
@@ -2793,7 +3062,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
-  await expect(fast).toBeHidden();
+  await expect(effortGroup).toBeHidden();
   await page.route('**/api/v2/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     expect(body.providerId).toBe('test-provider');
@@ -2881,10 +3150,12 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer shows the voice action disc; the send arrow appears
-     once a draft or attachment exists. */
-  await expect(page.getByRole('button', { name: 'Start dictation' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  /* The empty composer keeps the single dictation trigger and a disabled
+     send control; it never offers a second dictation disc in the send slot. */
+  await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
+  const emptySend = page.getByRole('button', { name: 'Send message' });
+  await expect(emptySend).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(1);
   for (const control of [tools, voice]) {
     expectTouchTarget(await control.boundingBox());
   }
@@ -3010,7 +3281,9 @@ test('mobile light mode separates the composer from the reference canvas', async
   expect(errors).toEqual([]);
 });
 
-test('cookie consent overlays the mobile composer without moving it', async ({ page }) => {
+test('cookie consent remains bottom-anchored on mobile without moving the composer', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
@@ -3025,10 +3298,9 @@ test('cookie consent overlays the mobile composer without moving it', async ({ p
   const consentBox = await consent.boundingBox();
   expect(composerBox).toBeTruthy();
   expect(consentBox).toBeTruthy();
-  const overlap =
-    Math.min(composerBox!.y + composerBox!.height, consentBox!.y + consentBox!.height) -
-    Math.max(composerBox!.y, consentBox!.y);
-  expect(overlap).toBeGreaterThan(0);
+  expect(844 - (consentBox!.y + consentBox!.height)).toBeLessThanOrEqual(24);
+  expect(consentBox!.x).toBe(12);
+  expect(consentBox!.x + consentBox!.width).toBe(378);
   await page.getByRole('button', { name: 'Essential cookies only' }).click();
   await expect(consent).toBeHidden();
   const settledBox = await composer.boundingBox();
@@ -3839,6 +4111,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const expandSurface = explorerSurface.getByRole('button', { name: 'Expand interactive result' });
   const expandToggle = explorerSurface.locator('button[aria-expanded]');
   await expect(expandSurface).toBeVisible();
+  const expandBox = await expandSurface.boundingBox();
+  expect(expandBox?.height).toBeGreaterThanOrEqual(44);
   await expandSurface.click();
   const expandedSurface = page.getByRole('dialog', { name: 'Interactive result' });
   await expect(expandedSurface).toBeVisible();
@@ -3865,6 +4139,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await slider.press('ArrowRight');
   await expect(slider).toBeFocused();
   await expect(figure.getByText('Amplitude 2')).toBeVisible();
+  await expect(explorerSurface.getByRole('button', { name: 'Reset values' })).toBeEnabled();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.screenshot({
@@ -3954,7 +4229,9 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(answer).toHaveAttribute('aria-pressed', 'true');
   await expect(answer).toHaveCSS('border-top-width', '0px');
   await expect(answer).toBeFocused();
-  await quiz.getByRole('button', { name: 'Check answer' }).click();
+  const checkAnswer = quiz.getByRole('button', { name: 'Check answer' });
+  expect((await checkAnswer.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await checkAnswer.click();
   await expect(quiz.getByText('Not quite')).toBeVisible();
   await expect(quiz.getByText('Answer: B')).toBeVisible();
   expect(mistakePosts).toBe(0);
@@ -4230,6 +4507,10 @@ test('OpenUI repair drafts use the latest state after a runtime failure', async 
   await expect(slider).toHaveAttribute('aria-valuenow', '2');
   await page.getByRole('button', { name: 'Break date' }).click();
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  const failure = page
+    .getByRole('alert')
+    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
 
   await slider.press('ArrowRight');
@@ -4476,6 +4757,10 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
   expect(wasSent()).toBe(sentBeforeAction);
 
   await expect(page.getByText('This OpenUI result could not be rendered.')).toBeVisible();
+  const failure = page
+    .getByRole('alert')
+    .filter({ hasText: 'This OpenUI result could not be rendered.' });
+  await expect(failure).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const badSource = page.locator('details').filter({ hasText: '@NoSuchFunction(12)' });
   await expect(badSource).toHaveCount(1);
   await badSource.locator('summary').click();
@@ -4539,6 +4824,138 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     path: testInfo.outputPath('openui-share-phone.png'),
     animations: 'disabled',
   });
+  expect(errors).toEqual([]);
+});
+
+test('inline diffraction keeps linked controls and legacy figures in the answer', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+    /* The app defaults to dark; the reference captures are light except where
+       the phone shot exercises dark. Respect a later in-test override. */
+    if (!localStorage.getItem('mantine-color-scheme-value'))
+      localStorage.setItem('mantine-color-scheme-value', 'light');
+  });
+  const { errors } = await fixture(page);
+  const lead =
+    '光栅衍射是大量等间距狭缝产生的**多光束干涉与单缝衍射共同作用**的结果。\n\n### 1. 光栅衍射交互实验\n\n拖动下方参数，观察衍射条纹如何变化。\n\n';
+  const messages = [
+    {
+      id: 'prior',
+      role: 'assistant',
+      rawText: 'A previous measurement.',
+      toolCalls: [
+        {
+          id: 'legacy',
+          name: 'render_visualization',
+          input: {
+            version: 1,
+            template: 'line',
+            title: 'Previous readings',
+            payload: { categories: ['A', 'B'], series: [{ name: 'Values', data: [1, 2] }] },
+          },
+        },
+      ],
+    },
+    { id: 'question', role: 'user', rawText: '展示光栅衍射' },
+    {
+      id: 'reply',
+      role: 'assistant',
+      rawText: lead + '### 2. 光栅方程的推导\n\n相邻狭缝的光程差决定了主极大的位置。',
+      toolCalls: [
+        { id: 'exp', name: 'render_intelligent_ui', textOffset: lead.length, status: 'completed' },
+      ],
+      turnRuntime: {
+        uiSurfaces: [
+          {
+            id: 'exp',
+            toolCallId: 'exp',
+            phase: 'committed',
+            textOffset: lead.length,
+            nodes: diffractionNodes,
+          },
+        ],
+      },
+    },
+  ];
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: { id: richId, title: '光栅衍射', messages },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+
+  await expect(page.getByText('Previous readings', { exact: true })).toBeVisible();
+  await expect(page.getByText('工具执行未完成，请先检查结果再重试。')).toHaveCount(0);
+  const surface = page.locator('[data-surface]');
+  await expect(surface).toHaveCount(1);
+  await expect(page.locator('[data-activity-id]')).toHaveCount(0);
+  const scene = surface.getByRole('img', { name: '平行入射光' });
+  await expect(scene).toBeVisible();
+  const canvas = surface.locator('canvas').first();
+  await expect(canvas).toBeVisible();
+  await expect(surface.getByText('衍射光强分布（单色光）', { exact: true })).toBeVisible();
+  await expect(surface.getByText(/15\.96/)).toBeVisible();
+
+  const firstHeading = page.getByRole('heading', { name: '1. 光栅衍射交互实验' });
+  await firstHeading.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await page.screenshot({
+    path: testInfo.outputPath('experiment-scene.png'),
+    animations: 'disabled',
+  });
+  await surface
+    .getByText('衍射光强分布（单色光）', { exact: true })
+    .evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({
+    path: testInfo.outputPath('experiment-chart.png'),
+    animations: 'disabled',
+  });
+
+  const slider = surface.getByRole('slider', { name: '光栅常数 d' });
+  await expect(slider).toHaveAttribute('aria-valuenow', '2');
+  const canvasData = () => canvas.evaluate((element: HTMLCanvasElement) => element.toDataURL());
+  const before = await canvasData();
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2.1');
+  await expect(surface.getByText(/15\.18/)).toBeVisible();
+  await expect.poll(canvasData).not.toBe(before);
+
+  const monoTab = surface.getByRole('tab', { name: '单色光' });
+  await monoTab.focus();
+  await page.keyboard.press('ArrowRight');
+  const whiteTab = surface.getByRole('tab', { name: '白光近似' });
+  await expect(whiteTab).toHaveAttribute('aria-selected', 'true');
+  await expect(surface.getByText('五种波长的平均相对光强', { exact: true })).toBeVisible();
+  await whiteTab.press('ArrowLeft');
+  await expect(monoTab).toHaveAttribute('aria-selected', 'true');
+  await expect(surface.getByText('衍射光强分布（单色光）', { exact: true })).toBeVisible();
+
+  for (const { width, height, colorScheme, shot } of [
+    { width: 393, height: 852, colorScheme: 'dark' as const, shot: 'experiment-mobile-dark.png' },
+    { width: 320, height: 640, colorScheme: 'light' as const, shot: 'experiment-small.png' },
+  ]) {
+    await page.evaluate(
+      (scheme) => localStorage.setItem('mantine-color-scheme-value', scheme),
+      colorScheme,
+    );
+    await page.reload();
+    await page.setViewportSize({ width, height });
+    await expect(surface).toBeVisible();
+    const box = await surface.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(-1);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
+    await surface.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: testInfo.outputPath(shot), animations: 'disabled' });
+  }
+
+  await expect(page.getByText(/工具执行未完成|无法渲染此模拟|该组件无法显示/)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -4797,6 +5214,7 @@ test('physics and demonstrations reuse simulation cards', async ({ page }, testI
   await expect(
     brokenCard.getByText('This simulation could not be rendered.', { exact: true }),
   ).toBeVisible();
+  await expect(brokenCard.getByRole('alert')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(
     page.getByText('Sibling note survives the broken simulation.', { exact: true }),
   ).toBeVisible();
@@ -6998,5 +7416,387 @@ test('OpenUI tables scroll from the keyboard and sort signed decimals', async ({
   await expect(firstColumn).toHaveAttribute('aria-sort', 'descending');
   await expect(values).toHaveText(['10', '2', '1.2', '1.15', '0', '-2', '-10', '', '']);
   expect(wasSent()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('learning focus round uses the weakest concepts first', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  const items = ['Chain rule', 'Derivative', 'Tangent line'].map((nodeName, nodeIndex) => ({
+    nodeName,
+    nodeIndex,
+    sessionId: 'calculus',
+    sessionTitle: 'Calculus',
+    status: nodeIndex === 2 ? 'internalized' : 'fuzzy',
+    confidenceScore: [3, 1, 5][nodeIndex],
+    definition: [
+      'Differentiate a composition.',
+      'Instantaneous rate of change.',
+      'Local linear approximation.',
+    ][nodeIndex],
+    questions: 3,
+    verifiedCount: 1,
+    links: [],
+    userNote: 'Check examples',
+  }));
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [], total: 0 } }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: {
+        items,
+        summary: { total: 3, fuzzy: 2, internalized: 1, blank: 0 },
+      },
+    }),
+  );
+  const scores: number[] = [];
+  await page.route('**/api/knowledge-boundary/node', (route) => {
+    const body = route.request().postDataJSON();
+    expect(body.userNote).toBeUndefined();
+    scores.push(body.confidenceScore);
+    if (scores.length === 1) return route.fulfill({ status: 400, json: { error: 'Try again' } });
+    items[body.nodeIndex].confidenceScore = body.confidenceScore;
+    return route.fulfill({ json: items[body.nodeIndex] });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/learning');
+  await expect(page.getByText('Today’s review')).toBeVisible();
+  await expect(page.getByText(/2 concepts · Try from memory/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('today-desktop.png'), animations: 'disabled' });
+  await page.goto('/learning/knowledge');
+  const start = page.getByRole('button', { name: 'Start review (2)' });
+  await expect(start).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('overview.png'), animations: 'disabled' });
+  await start.click();
+  const dialog = page.getByRole('dialog');
+  const press = async (name: string) => dialog.getByRole('button', { name, exact: true }).click();
+  await expect(dialog.getByText('Derivative', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(items[1].definition)).toHaveCount(0);
+  await dialog.getByRole('textbox').fill('Slope');
+  await press('Compare answer');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('score.png'), animations: 'disabled' });
+  await press('Hard');
+  await expect(dialog.getByText(/Could not save/)).toBeVisible();
+  await expect(dialog.getByRole('textbox')).toHaveValue('Slope');
+  await press('Hard');
+  await expect(dialog.getByText('Chain rule', { exact: true })).toBeVisible();
+  await press('Compare answer');
+  await press('Got it');
+  await press('Retry missed cards');
+  await expect(dialog.getByText('Derivative', { exact: true })).toBeVisible();
+  await press('Compare answer');
+  await press('Got it');
+  await press('Done');
+  expect(scores).toEqual([3, 3, 5, 5]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('mobile.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Knowledge map' }).click();
+  await expect(page.getByText('Your evolving knowledge network')).toBeVisible();
+  await start.click();
+  await press('Compare answer');
+  await press('Again');
+  await press('Compare answer');
+  await press('Got it');
+  await dialog.getByRole('link', { name: 'Create a follow-up exam' }).click();
+  await expect(page).toHaveURL(/\/exam$/);
+  await expect(page.getByText('From your focused review')).toBeVisible();
+  await expect(page.getByLabel('Topic')).toHaveValue('Chain rule');
+  await expect(page.getByLabel('Instructions')).toHaveValue(/Chain rule/);
+  await expect(page.getByLabel('Instructions')).not.toHaveValue(/Derivative|Differentiate/);
+  await page.screenshot({ path: testInfo.outputPath('exam.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('learning focus on exercises hides answers until comparison', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('socrates-theme', 'light');
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    );
+  });
+  const item = {
+    id: 'q1',
+    questionContent: '函数在某一点可导，能否推出它在该点连续？',
+    correctAnswer: '可以。可导一定连续，反之不成立。',
+    nodeName: '导数与连续性',
+    collectedAt: '2026-01-02',
+    isResolved: false,
+    isFavorite: false,
+  };
+  await page.route('**/api/mistakes**', (route) => {
+    if (route.request().method() === 'PATCH') {
+      item.isResolved = route.request().postDataJSON().isResolved;
+      return route.fulfill({ json: item });
+    }
+    return route.fulfill({ json: { items: [item], total: 1 } });
+  });
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/learning/mistakes');
+  const start = page.getByRole('button', { name: /开始复习/ });
+  await expect(start).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('exercises.png'), animations: 'disabled' });
+  await start.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(item.correctAnswer)).toHaveCount(0);
+  await dialog.getByRole('textbox').fill('可以，因为差商极限存在。');
+  await dialog.getByText('对照答案').click();
+  await expect(dialog.getByText(item.correctAnswer)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('compare.png'), animations: 'disabled' });
+  await dialog.getByText('掌握了').click();
+  await dialog.getByText('结束复习').click();
+  await expect(start).toHaveCount(0);
+  expect(item.isResolved).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('surface walkthrough', async ({ page }, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.route('**/api/v2/projects*', (route) => route.fulfill({ json: { projects: [] } }));
+  await page.route('**/api/v2/files*', (route) => route.fulfill({ json: { files: [] } }));
+  await page.route('**/api/v2/project-connectors', (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        connectors: [
+          {
+            id: 'gmail',
+            name: 'Gmail',
+            description: 'Read and manage mail',
+            connection: { status: 'connected' },
+          },
+          {
+            id: 'googledrive',
+            name: 'Google Drive',
+            description: 'Find documents',
+            connection: null,
+          },
+        ],
+      },
+    }),
+  );
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const path of [
+      '',
+      'projects',
+      'plugins',
+      'library',
+      'scheduled',
+      'more',
+      'settings/general',
+      'exam',
+    ]) {
+      await page.goto('/' + path);
+      const ready = {
+        '': page.locator('[data-composer-root] textarea'),
+        projects: page.getByText('No projects yet'),
+        plugins: page.getByText(/· Connected/),
+        library: page.getByText('Start from a template'),
+        scheduled: page.getByText('Daily briefing'),
+        more: page
+          .getByRole('navigation', { name: 'More sections' })
+          .getByRole('link', { name: /Settings/ }),
+        'settings/general': page.getByText('Show math formulas'),
+        exam: page.getByLabel('Instructions'),
+      }[path];
+      await expect(ready!).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath((path.split('/')[0] || 'home') + width + '.png'),
+        animations: 'disabled',
+      });
+      if (path === 'library') {
+        const search = page.getByLabel('Search library');
+        await search.fill('Calculus');
+        await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+        await expect(search).toHaveValue('');
+        await expect(search).toBeFocused();
+      }
+      if (path === 'settings/general' && width === 1440) {
+        const input = page.getByLabel('Search settings');
+        await input.fill('Display');
+        await input.press('Enter');
+        await expect(page).toHaveURL(/settings\/display$/);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('learning radar links an open question to a Feynman draft', async ({ page }, testInfo) => {
+  const { errors, wasSent } = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const node = {
+    nodeName: 'Derivative',
+    sessionId: 'calculus',
+    nodeIndex: 0,
+    sessionTitle: 'Calculus',
+    confidenceScore: 5,
+    status: 'internalized',
+    links: [],
+    questions: 3,
+    verifiedCount: 2,
+  };
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            ...node,
+            id: 'q1',
+            questionContent: 'Find the slope at x = 2.',
+            correctAnswer: 'Secret reference',
+            isResolved: false,
+            collectedAt: '2026-10-01',
+          },
+        ],
+        total: 1,
+      },
+    }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: [node], summary: { total: 1, internalized: 1, blank: 0, fuzzy: 0 } },
+    }),
+  );
+  await page.goto('/learning');
+  await page.getByRole('button', { name: 'Blind spots · 1' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Find the slope at x = 2.')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('radar.png'), animations: 'disabled' });
+  await dialog.getByText('Self-test').click();
+  await expect(page.getByRole('button', { name: 'Compare answer' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('button', { name: 'Blind spots · 1' }).click();
+  await dialog.getByText('Teach this concept').click();
+  await expect(dialog.getByLabel('What will you teach?')).toHaveValue('Derivative');
+  await expect(dialog.getByText('Continue in Tutor')).toBeDisabled();
+  await dialog.getByLabel('Explain in your own words').fill('It measures instantaneous change.');
+  await dialog.getByLabel('Everyday example').fill('Speed on a bike');
+  await page.screenshot({ path: testInfo.outputPath('feynman.png'), animations: 'disabled' });
+  await dialog.getByText('Back to blind spots').click();
+  await dialog.getByText('Teach this concept').click();
+  await expect(dialog.getByLabel('Everyday example')).toHaveValue('Speed on a bike');
+  await dialog.getByText('Continue in Tutor').click();
+  const composer = page.locator('[data-composer-root] textarea');
+  await expect(composer).toHaveValue(
+    /Feynman challenge.*Derivative.*instantaneous change.*Speed on a bike/s,
+  );
+  await expect(composer).not.toHaveValue(/Secret reference/);
+  expect(wasSent()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('project creation from search keeps the entered name editable', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/v2/projects*', (route) =>
+    route.fulfill({
+      json: { projects: [{ id: 'example', name: 'Calculus', updatedAt: '2026-10-01' }] },
+    }),
+  );
+  await page.goto('/projects');
+  await page.getByRole('searchbox').fill('Physics');
+  await page.getByText('Create with this name').click();
+  await expect(page.getByRole('dialog').getByLabel('Name', { exact: false }).first()).toHaveValue(
+    'Physics',
+  );
+});
+
+test('review surfaces keep selections scoped and locate actual settings', async ({
+  page,
+}, testInfo) => {
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    ),
+  );
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [], total: 0 } }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: [], summary: { total: 0, fuzzy: 0, blank: 0, internalized: 0 } },
+    }),
+  );
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const path of ['library', 'learning/mistakes', 'settings', '']) {
+      await page.goto('/' + path);
+      if (path === 'settings') {
+        const search = page.getByLabel('搜索设置');
+        await search.fill('回答语言');
+        await search.press('Enter');
+        await expect(page.locator('[data-setting="回答语言"]')).toBeInViewport();
+        await expect(page.locator('[data-setting="回答语言"] :focus')).toHaveCount(1);
+      } else if (!path) {
+        await page.getByRole('button', { name: '工具与附件' }).click();
+        await expect(page.getByText('使用工具', { exact: true })).toBeVisible();
+      } else if (path === 'library') {
+        await expect(page.getByRole('button', { name: '上传文件' })).toBeInViewport();
+      } else await expect(page.getByLabel('主题', { exact: true })).toBeVisible();
+      for (const colorScheme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-mantine-color-scheme',
+          colorScheme,
+        );
+        await page.evaluate(() => document.fonts.ready);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        ).toBeTruthy();
+        await page.screenshot({
+          path: testInfo.outputPath(
+            [path.split('/')[0] || 'tools', width, colorScheme].join('-') + '.png',
+          ),
+          animations: 'disabled',
+        });
+      }
+    }
+  }
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 667 });
+    await page.goto('/library');
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: '上传', exact: true }).click(),
+    ]);
+    expect(picker.isMultiple()).toBe(true);
+    await expect(page.getByRole('button', { name: '上传文件', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: testInfo.outputPath('short-' + width + '.png'),
+      animations: 'disabled',
+    });
+  }
+  await page.route('**/api/v2/files?*', (route) =>
+    route.fulfill({
+      json: {
+        files: [
+          { id: 'notes', name: 'notes.pdf', mimeType: 'application/pdf', size: 12 },
+          { id: 'image', name: 'image.png', mimeType: 'image/png', size: 12 },
+        ],
+      },
+    }),
+  );
+  await page.goto('/library');
+  await page.getByLabel('选择 notes.pdf').check();
+  await expect(page.getByText('已选 1 项')).toBeVisible();
+  await page.getByText('图像', { exact: true }).click();
+  await expect(page.getByText('已选 1 项')).toHaveCount(0);
+  await page.getByText('全部', { exact: true }).click();
+  await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
   expect(errors).toEqual([]);
 });

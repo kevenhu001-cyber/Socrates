@@ -124,7 +124,7 @@ body.ed-site main .page-media-frame img {
 .page-media-index {
   color: var(--site-color-quiet);
   font-family: var(--font-mono, 'Geist Mono', monospace);
-  font-size: var(--fs-10);
+  font-size: var(--fs-12);
   letter-spacing: .08em;
 }
 

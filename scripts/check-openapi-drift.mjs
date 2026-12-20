@@ -37,7 +37,7 @@
 // Exit:  0 clean-or-baselined · 1 drift · 2 extraction error
 
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -84,7 +84,7 @@ function routerImports(src, srcDir) {
     const base = resolve(srcDir, m[2]);
     // Only routers under server/src/routes are route files; anything else
     // imported here (middleware, lib helpers) is not a router.
-    if (!base.startsWith(ROUTES_DIR + '/')) continue;
+    if (!base.startsWith(ROUTES_DIR + sep)) continue;
     map.set(m[1], base);
   }
   return map;

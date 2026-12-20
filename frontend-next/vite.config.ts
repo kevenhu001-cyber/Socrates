@@ -40,9 +40,9 @@ function noStoreDevDocuments(): Plugin {
   };
 }
 
-/* maplibre ships one stylesheet for every control it supports. This app only
-   instantiates zoom controls, so drop the icon-heavy rules for controls that
-   can never appear instead of shipping their embedded SVG sprites. */
+/* maplibre ships one stylesheet for every control and overlay it supports.
+   This app only instantiates zoom controls and markers, so drop rules
+   for features that can never appear instead of shipping their sprites. */
 function trimMaplibreCss(): Plugin {
   const unusedControls = [
     'maplibregl-ctrl-compass',
@@ -51,6 +51,13 @@ function trimMaplibreCss(): Plugin {
     'maplibregl-ctrl-scale',
     'maplibregl-ctrl-terrain',
     'maplibregl-ctrl-globe',
+    'maplibregl-user-location',
+    'maplibregl-popup',
+    'maplibregl-cooperative-gestures',
+    'maplibregl-cooperative-gesture-screen',
+    'maplibregl-desktop-message',
+    'maplibregl-mobile-message',
+    'maplibregl-pseudo-fullscreen',
   ];
   return {
     name: 'socrates-trim-maplibre-css',
@@ -63,6 +70,14 @@ function trimMaplibreCss(): Plugin {
         );
         if (kept.length === 0) rule.remove();
         else if (kept.length !== rule.selectors.length) rule.selectors = kept;
+      });
+      root.walkAtRules('keyframes', (rule) => {
+        if (
+          rule.params === 'maplibregl-spin' ||
+          unusedControls.some((control) => rule.params.includes(control))
+        ) {
+          rule.remove();
+        }
       });
       return { code: root.toString(), map: null };
     },
@@ -192,9 +207,6 @@ export default defineConfig({
       'katex',
     ],
     alias: [
-      // Bundle JSZip from its package entry so Office ZIP and TIFF can share Pako
-      // instead of including the second copy in JSZip's prebuilt browser bundle.
-      { find: /^jszip$/, replacement: fileURLToPath(import.meta.resolve('jszip')) },
       { find: '@socrates/core', replacement: resolve(import.meta.dirname, '../packages/core/src') },
       // Plate's per-function default imports can reuse Mermaid's ESM utilities.
       { find: /^lodash\//, replacement: 'lodash-es/' },
@@ -225,8 +237,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'katex', test: 'node_modules/katex/' },
-            // Reuse the same compression module in the lazy Office readers and writers.
-            { name: 'office-compression', priority: 20, test: 'node_modules/fflate/' },
             // Keep the optional DOCX engine cacheable and within the per-file budget.
             { name: 'docx-core', test: 'node_modules/@docx-editor.dev/core/dist/chunk-' },
             {

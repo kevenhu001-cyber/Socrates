@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 import {
@@ -312,7 +313,7 @@ export function PermissionsSettingsSection() {
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Agent access', zh: '代理访问' })}
+        title={t(settingFields.agentAccess.label)}
         description={t({
           en: 'Scoped credentials for headless agents. Every key is limited to the scopes you grant and can be revoked at any time.',
           zh: '用于无界面代理的受限凭证。每个密钥仅限你授予的权限范围，并可随时撤销。',

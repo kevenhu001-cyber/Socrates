@@ -42,6 +42,14 @@ export function generateShortToken(): string {
   return crypto.randomBytes(8).toString('hex');
 }
 
+/** SHA-256 hex digest — the at-rest form for every long-lived credential
+ *  (ADR 0029). Session, mobile, refresh and one-time-capability tokens are
+ *  stored as this digest so a database leak cannot replay them; lookups
+ *  match `sha256(raw)` first and fall back to the legacy plaintext row. */
+export function sha256Hex(value: string): string {
+  return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
 // 30-char alphabet excluding 0/O/1/I/l → ~39 bits at 8 chars + authLimiter.
 const LOGIN_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 

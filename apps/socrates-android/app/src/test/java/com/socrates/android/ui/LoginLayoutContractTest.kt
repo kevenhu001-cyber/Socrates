@@ -12,23 +12,34 @@ class LoginLayoutContractTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui"),
     ).first { it.isDirectory }
     private fun source(name: String) = File(sourceDirectory, name).readText()
+    private fun dataSource(name: String): String {
+        val directory = listOf(
+            File("src/main/java/com/socrates/android/data"),
+            File("app/src/main/java/com/socrates/android/data"),
+            File("apps/socrates-android/app/src/main/java/com/socrates/android/data"),
+        ).first { it.isDirectory }
+        return File(directory, name).readText()
+    }
 
-    @Test fun loginDefaultsToANativeEmailFirstFlow() {
+    @Test fun loginIsBrowserOnlyAndLaunchesTheHandoffOnEntry() {
+        /* The built-in credential form is gone: opening the sheet arms the
+         * production web login once, and the surface only offers retry. */
         val login = source("LoginScreen.kt")
         listOf(
-            "mutableStateOf(AuthMode.Email)",
-            "欢迎使用 Socrates",
-            "auth-email-input",
-            "auth-password-input",
-            "authViewModel.login(email.trim(), password, onAuthenticated)",
-            "authViewModel.loginCode(email.trim(), code, onAuthenticated)",
-            "使用邮箱验证码",
-            "创建账户",
-            "找回密码",
-            "设置新密码",
-        ).forEach { assertTrue("Missing native-login contract: $it", login.contains(it)) }
-        assertTrue(login.contains("val authViewModel: AuthViewModel = viewModel()"))
-        assertTrue(login.contains("collectAsStateWithLifecycle()"))
+            "fun AuthFlowSheet(",
+            "onBrowserLogin: () -> Unit",
+            "LaunchedEffect(Unit)",
+            "onBrowserLogin()",
+            "custom-tab-login-surface",
+            "custom-tab-login-retry",
+            "custom-tab-login-error",
+            "auth-close",
+        ).forEach { assertTrue("Missing browser-login contract: $it", login.contains(it)) }
+        listOf(
+            "auth-email-input", "auth-password-input", "auth-code-input",
+            "auth-register", "auth-forgot", "auth-reset", "auth-mfa",
+            "AuthMode", "rememberSaveable { mutableStateOf(\"\") }",
+        ).forEach { assertFalse("Native credential UI must be gone: $it", login.contains(it)) }
     }
 
     @Test fun loginCannotReadBrowserCookiesOrRenderTheHandoffInAnEmbeddedPage() {
@@ -50,14 +61,12 @@ class LoginLayoutContractTest {
         val app = source("SocratesApp.kt")
         val viewModel = source("ChatViewModel.kt")
         listOf(
-            "使用浏览器登录状态",
-            "auth-browser-option",
-            "startBrowserHandoff()",
-            "BrowserLoginHandoff.productionBase(baseUrl)",
-            "AuthMode.Browser",
             "custom-tab-login-surface",
+            "custom-tab-login-retry",
+            "onBrowserLogin()",
         ).forEach { assertTrue("Missing browser-handoff boundary: $it", login.contains(it)) }
         assertTrue(app.contains("vm.startBrowserLogin { tab.launch(it) }"))
+        assertTrue(viewModel.contains("BrowserLoginHandoff.productionBase"))
         assertTrue(viewModel.contains("BrowserLogin.customTab"))
         assertTrue(viewModel.contains("BrowserLogin.consume"))
         assertTrue(viewModel.contains("exchangeBrowserLogin(accepted.code, accepted.verifier)"))
@@ -77,29 +86,39 @@ class LoginLayoutContractTest {
         assertFalse(browserLogin.contains("code_verifier="))
     }
 
-    @Test fun credentialDraftsAreNotWrittenToInstanceState() {
+    @Test fun authenticationAlwaysTargetsTheOfficialBackend() {
+        /* ADR 0029 — custom servers are gone; a previously persisted URL is
+         * dropped on startup so credentials can never replay elsewhere. */
+        val auth = source("AuthViewModel.kt")
+        val api = dataSource("ApiClient.kt")
+        assertFalse(auth.contains("connectionPreferences.getString(\"baseUrl\""))
+        assertTrue(api.contains("connectionPreferences.edit().remove(\"baseUrl\")"))
+        assertTrue(api.contains("DEFAULT_BASE_URL"))
+        assertFalse(api.contains("userConfigured ?: legacyEncrypted ?: initialBaseUrl"))
+        assertTrue(api.contains("putString(BASE_URL_KEY, baseUrl).putString(TOKEN_KEY"))
+    }
+
+    @Test fun theSheetHoldsNoCredentialDrafts() {
+        /* Browser-only login: no email/password/code fields exist, so there
+         * is nothing credential-shaped to persist into instance state. */
         val login = source("LoginScreen.kt")
-        listOf("password", "confirmPassword", "code", "resetInput").forEach { name ->
-            assertTrue("Missing in-memory credential draft: $name", login.contains("var $name by remember { mutableStateOf"))
-            assertFalse("Credential draft must not be saveable: $name", login.contains("var $name by rememberSaveable"))
+        listOf("password", "confirmPassword", "resetInput", "SocratesField", "KeyboardOptions", "ImeAction").forEach { name ->
+            assertFalse("Credential draft must not exist: $name", login.contains(name))
         }
-        assertTrue(login.contains("var email by rememberSaveable"))
     }
 
     @Test fun loginHasAccessibleGeometryAndFailureStates() {
         val login = source("LoginScreen.kt")
         listOf(
             "testTag(\"auth-flow-viewport\")",
-            "testTag(\"auth-scroll-viewport\")",
-            "testTag(\"auth-content\")",
-            "testTag(\"auth-brand\")",
+            "testTag(\"auth-header\")",
             "testTag(\"auth-close\")",
+            "testTag(\"custom-tab-login-surface\")",
             "LiveRegionMode.Assertive",
-            "LiveRegionMode.Polite",
             "semantics { heading() }",
             "windowInsetsPadding(WindowInsets.safeDrawing)",
         ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
-        assertTrue(login.contains("BackHandler { goBack() }"))
+        assertTrue(login.contains("BackHandler { close() }"))
         assertFalse(login.contains("Dialog("))
     }
 

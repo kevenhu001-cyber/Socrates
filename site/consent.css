@@ -44,7 +44,7 @@
   margin-top: 2px;
 }
 .socrates-cookie-consent-btn {
-  min-height: 34px;
+  min-height: 44px;
   padding: 6px 14px;
   border-radius: 9999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -87,11 +87,17 @@
   .socrates-cookie-consent-btn:active { transform: none; }
 }
 @media (max-width: 560px) {
+  body:has(#socratesCookieConsent) {
+    padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+  }
+
   #socratesCookieConsent {
     left: 10px;
     right: 10px;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     width: auto;
+    max-height: calc(100dvh - 20px - env(safe-area-inset-bottom, 0px));
+    overflow: auto;
     gap: 6px;
     padding: 14px;
     border-radius: 20px;
@@ -103,10 +109,10 @@
   .socrates-cookie-consent-btn {
     width: 100%;
     text-align: center;
-    min-height: 36px;
+    min-height: 44px;
     padding: 6px 8px;
   }
   .socrates-cookie-consent-title { padding-right: 78px; font-size: var(--fs-13); }
-  .socrates-cookie-consent-message { font-size: var(--fs-11); line-height: 1.42; }
-  .socrates-cookie-consent-link { top: 12px; right: 13px; font-size: var(--fs-11); }
+  .socrates-cookie-consent-message { font-size: var(--fs-12); line-height: 1.45; }
+  .socrates-cookie-consent-link { top: 12px; right: 13px; font-size: var(--fs-12); }
 }

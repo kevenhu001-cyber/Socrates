@@ -1,4 +1,4 @@
-import { Avatar, Button, Popover, Switch, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Avatar, Button, Popover, Text, TextInput, UnstyledButton } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
 import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
 import { useQuery } from '@tanstack/react-query';
@@ -37,23 +37,56 @@ export interface Model {
   isActive?: boolean;
 }
 
-export const reasoningLevels = [
-  { id: 'auto', label: { en: 'Auto', zh: '自动' } },
-  { id: 'none', label: { en: 'Instant', zh: '即时' } },
-  { id: 'low', label: { en: 'Low', zh: '低' } },
-  { id: 'medium', label: { en: 'Medium', zh: '中' } },
-  { id: 'high', label: { en: 'High', zh: '高' } },
+type ReasoningLevel = 'auto' | 'none' | 'low' | 'medium' | 'high';
+
+/* Four user-facing choices fold the old instant/fast-response split into one
+   "Fast" concept. Each maps onto the existing wire fields so the provider
+   contract stays unchanged. */
+const effortOptions = [
+  {
+    id: 'auto',
+    label: { en: 'Auto', zh: '自动' },
+    hint: { en: 'Use the model default', zh: '跟随模型默认设置' },
+  },
+  {
+    id: 'fast',
+    label: { en: 'Fast', zh: '快速' },
+    hint: { en: 'Quick answer, minimal reasoning', zh: '快速回答，减少思考' },
+  },
+  {
+    id: 'balanced',
+    label: { en: 'Balanced', zh: '均衡' },
+    hint: { en: 'Balance speed and depth', zh: '平衡速度与深度' },
+  },
+  {
+    id: 'deep',
+    label: { en: 'Deep', zh: '深入' },
+    hint: { en: 'More reasoning for complex questions', zh: '适合复杂问题，深入推理' },
+  },
 ] as const;
 
-type ReasoningLevel = (typeof reasoningLevels)[number]['id'];
+type EffortOptionId = (typeof effortOptions)[number]['id'];
 
-const effortHints: Record<ReasoningLevel, { en: string; zh: string }> = {
-  auto: { en: 'Use the model default', zh: '跟随模型默认设置' },
-  none: { en: 'No extra reasoning', zh: '无需额外推理' },
-  low: { en: 'For simple questions', zh: '适合简单问题' },
-  medium: { en: 'Balance speed and depth', zh: '平衡速度与深度' },
-  high: { en: 'For complex questions', zh: '适合复杂问题' },
-};
+function effortOptionId(reasoning: ReasoningLevel, speed: 'standard' | 'fast'): EffortOptionId {
+  if (speed === 'fast' || reasoning === 'none') return 'fast';
+  if (reasoning === 'high') return 'deep';
+  if (reasoning === 'medium' || reasoning === 'low') return 'balanced';
+  return 'auto';
+}
+
+function applyEffortOption(
+  id: EffortOptionId,
+  setReasoning: (level: ReasoningLevel) => void,
+  setSpeed: (speed: 'standard' | 'fast') => void,
+) {
+  if (id === 'fast') {
+    setReasoning('none');
+    setSpeed('fast');
+    return;
+  }
+  setSpeed('standard');
+  setReasoning(id === 'auto' ? 'auto' : id === 'balanced' ? 'medium' : 'high');
+}
 
 const pickerStyles = {
   dropdown: {
@@ -384,9 +417,11 @@ type PickerView = 'model' | 'effort';
 function ModelPicker({
   entry,
   mobile = false,
+  docked = false,
 }: {
-  entry: 'header' | 'composer' | 'exam';
+  entry: 'composer' | 'exam';
   mobile?: boolean;
+  docked?: boolean;
 }) {
   const t = useLanguage();
   const { model, models, pending, loadFailure } = useModels();
@@ -396,23 +431,19 @@ function ModelPicker({
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const composer = entry === 'composer';
-  const header = entry === 'header';
-  const initialView: PickerView = composer ? 'effort' : 'model';
+  const above = mobile || (composer && docked);
+  const modelFirst = Boolean(composer && !mobile && docked);
+  const initialView: PickerView = composer && (mobile || !docked) ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [offset, setOffset] = useState({ mainAxis: 6, crossAxis: 0 });
-  const effort = t(
-    (reasoningLevels.find((level) => level.id === reasoning) ?? reasoningLevels[0]).label,
-  );
+  const activeEffort = effortOptionId(reasoning, speed);
+  const effort = t(effortOptions.find((option) => option.id === activeEffort)!.label);
   const effortLabel = t({ en: 'Reasoning effort', zh: '思考强度' });
   const modelLabel = t({ en: 'Model selection', zh: '模型选择' });
-  const modelTitle = model
-    ? modelName(model)
-    : header
-      ? 'Socrates'
-      : t({ en: 'Choose a model', zh: '选择模型' });
+  const modelTitle = model ? modelName(model) : t({ en: 'Choose a model', zh: '选择模型' });
 
   function toggle(next: boolean) {
     if (next) {
@@ -425,7 +456,7 @@ function ModelPicker({
         : undefined;
       if (button && field)
         setOffset({
-          mainAxis: (mobile ? button.top - field.top : field.bottom - button.bottom) + 4,
+          mainAxis: (above ? button.top - field.top : field.bottom - button.bottom) + 4,
           crossAxis: mobile ? field.right - button.right : 0,
         });
     }
@@ -438,13 +469,13 @@ function ModelPicker({
   }
 
   function show(next: PickerView) {
-    setView(next);
-    requestAnimationFrame(() => {
-      const target =
-        panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-        panel.current?.querySelector<HTMLElement>('input, button');
-      target?.focus({ preventScroll: true });
-    });
+    /* flushSync commits the next view before focus moves, so a fast keypress
+       can never land in the gap where the removed row still owned focus. */
+    flushSync(() => setView(next));
+    const target =
+      panel.current?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel.current?.querySelector<HTMLElement>('input, button');
+    target?.focus({ preventScroll: true });
   }
 
   function handleTriggerKey(event: KeyboardEvent<HTMLButtonElement>) {
@@ -483,7 +514,12 @@ function ModelPicker({
     options[next]?.focus();
   }
 
-  const triggerLabel = composer ? `${effortLabel}: ${effort}` : `${modelLabel}: ${modelTitle}`;
+  const triggerLabel = composer
+    ? modelFirst
+      ? `${modelLabel}: ${modelTitle}`
+      : `${effortLabel}: ${effort}`
+    : `${modelLabel}: ${modelTitle}`;
+  const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
   const triggerProps = {
     ref: trigger,
     'aria-label': triggerLabel,
@@ -495,8 +531,8 @@ function ModelPicker({
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={mobile ? 'top-end' : header ? 'bottom-start' : 'bottom-end'}
-      width={264}
+      position={above ? 'top-end' : 'bottom-end'}
+      width={mobile ? 264 : 280}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus
@@ -514,26 +550,25 @@ function ModelPicker({
             {...triggerProps}
             type="button"
             className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
-            title={`${modelTitle} · ${triggerLabel}`}
+            title={triggerTitle}
           >
             {mobile ? (
               <span>
-                <span className={styles.mobileSettingsValue}>{effort}</span>
+                <span className={styles.mobileSettingsValue}>
+                  {t({ en: 'Effort', zh: '强度' })} · {effort}
+                </span>
                 <ChevronDownIcon size={14} aria-hidden />
               </span>
             ) : (
-              effort
+              <span className={styles.effortButtonText}>{effort}</span>
             )}
           </UnstyledButton>
         ) : (
           <Button
             {...triggerProps}
-            variant={header ? 'subtle' : 'light'}
+            variant="light"
             size="sm"
-            className={header ? styles.headerModel : undefined}
-            leftSection={
-              !header && model && <ProviderMark providerId={model.providerId} size={17} />
-            }
+            leftSection={model && <ProviderMark providerId={model.providerId} size={17} />}
             rightSection={<ChevronDownIcon size={14} aria-hidden />}
             loading={pending && !model}
           >
@@ -552,6 +587,11 @@ function ModelPicker({
       >
         {view === 'model' ? (
           <>
+            {!mobile && (
+              <div className={styles.modelPickerHeading}>
+                {t({ en: 'Choose a model', zh: '选择模型' })}
+              </div>
+            )}
             <ModelChoices
               models={models}
               model={model}
@@ -562,6 +602,20 @@ function ModelPicker({
                 closeToTrigger();
               }}
             />
+            {composer && (
+              <UnstyledButton
+                type="button"
+                className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
+                data-picker-choice
+                onClick={() => show('effort')}
+              >
+                <span>{effortLabel}</span>
+                <span className={styles.modelMenuTrail}>
+                  {effort}
+                  <ChevronRightIcon size={13} aria-hidden />
+                </span>
+              </UnstyledButton>
+            )}
             <UnstyledButton
               component={Link}
               to="/settings/models"
@@ -574,61 +628,54 @@ function ModelPicker({
           </>
         ) : (
           <>
+            <UnstyledButton
+              type="button"
+              className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
+              aria-label={`${modelLabel}: ${modelTitle}`}
+              data-picker-choice
+              onClick={() => show('model')}
+            >
+              {model && <ProviderMark providerId={model.providerId} size={17} />}
+              <span className={styles.pickerModelName}>{modelTitle}</span>
+              <span className={styles.modelMenuTrail}>
+                <span className={composerUi.pickerValue}>{t({ en: 'Change', zh: '更换' })}</span>
+                <ChevronRightIcon size={13} aria-hidden />
+              </span>
+            </UnstyledButton>
+            <div className={composerUi.pickerDivider} />
             <div className={styles.modelSettingsLabel}>{effortLabel}</div>
             <div role="group" aria-label={effortLabel}>
-              {reasoningLevels.map(({ id, label }) => (
+              {effortOptions.map(({ id, label }) => (
                 <UnstyledButton
                   key={id}
                   type="button"
                   className={styles.pickerStep}
-                  title={t(effortHints[id])}
+                  title={t(effortOptions.find((option) => option.id === id)!.hint)}
                   data-picker-choice
-                  data-autofocus={reasoning === id || undefined}
-                  aria-pressed={reasoning === id}
-                  onClick={() => setReasoning(id)}
+                  data-autofocus={activeEffort === id || undefined}
+                  aria-pressed={activeEffort === id}
+                  onClick={() => applyEffortOption(id, setReasoning, setSpeed)}
                 >
                   {id === 'auto' ? (
                     <MemoryIcon size={17} aria-hidden />
-                  ) : id === 'none' ? (
+                  ) : id === 'fast' ? (
                     <ScheduledIcon size={17} aria-hidden />
                   ) : (
-                    <span aria-hidden className={styles.effortBars} data-level={id}>
+                    <span
+                      aria-hidden
+                      className={styles.effortBars}
+                      data-level={id === 'balanced' ? 'medium' : 'high'}
+                    >
                       <i />
                       <i />
                       <i />
                     </span>
                   )}
                   <span>{t(label)}</span>
-                  {reasoning === id && <CheckIcon size={16} aria-hidden />}
+                  {activeEffort === id && <CheckIcon size={16} aria-hidden />}
                 </UnstyledButton>
               ))}
             </div>
-            <Switch
-              className={styles.fastSwitch}
-              size="xs"
-              labelPosition="left"
-              label={t({ en: 'Fast response', zh: '快速响应' })}
-              checked={speed === 'fast'}
-              onChange={(event) => setSpeed(event.currentTarget.checked ? 'fast' : 'standard')}
-            />
-          </>
-        )}
-        {entry !== 'exam' && (
-          <>
-            <div className={composerUi.pickerDivider} />
-            <UnstyledButton
-              type="button"
-              className={`${styles.modelManageRow} ${composerUi.pickerLink}`}
-              onClick={() => show(view === 'model' ? 'effort' : 'model')}
-            >
-              <span>{view === 'model' ? effortLabel : modelLabel}</span>
-              <span className={styles.modelMenuTrail}>
-                <span className={composerUi.pickerValue}>
-                  {view === 'model' ? effort : modelTitle}
-                </span>
-                <ChevronRightIcon size={13} aria-hidden />
-              </span>
-            </UnstyledButton>
           </>
         )}
       </Popover.Dropdown>
@@ -636,12 +683,18 @@ function ModelPicker({
   );
 }
 
-export function ModelSelector({ chatHeader = false }: { chatHeader?: boolean }) {
-  return <ModelPicker entry={chatHeader ? 'header' : 'exam'} />;
+export function ModelSelector() {
+  return <ModelPicker entry="exam" />;
 }
 
-export function ComposerModelControls({ mobile = false }: { mobile?: boolean }) {
-  return <ModelPicker entry="composer" mobile={mobile} />;
+export function ComposerModelControls({
+  mobile = false,
+  docked = false,
+}: {
+  mobile?: boolean;
+  docked?: boolean;
+}) {
+  return <ModelPicker entry="composer" mobile={mobile} docked={docked} />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

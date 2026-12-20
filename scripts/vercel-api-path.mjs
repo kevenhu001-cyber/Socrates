@@ -26,22 +26,13 @@ export function cloudApiPath(rawUrl) {
 
 // Reject paths that need a persistent process or local filesystem before they
 // can mutate state. Do not silently write persistent file records for /tmp.
+// ADR 0029 — auth is self-hosted and DB-backed, so every /api/auth/* route
+// (login, OAuth callbacks, passkeys, MFA, sessions) is available on cloud.
 export function cloudUnsupportedPath(rawUrl, method = 'GET') {
   const pathname = new URL(rawUrl, 'http://localhost').pathname
     .toLowerCase()
     .replace(/^\/api\/v2\//, '/api/')
     .replace(/\/+$/, '');
-  if (
-    /^\/api\/auth\//.test(pathname) &&
-    ![
-      '/api/auth/me',
-      '/api/auth/csrf-token',
-      '/api/auth/clerk/session',
-      '/api/auth/logout',
-    ].includes(pathname)
-  ) {
-    return 'Use Clerk for authentication in the cloud deployment.';
-  }
   if (pathname.startsWith('/api/users/me/migrate'))
     return 'This feature requires the standalone server runtime.';
   if (

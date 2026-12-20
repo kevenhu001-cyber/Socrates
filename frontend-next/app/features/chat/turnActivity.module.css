@@ -1,4 +1,13 @@
 /* One live region follows the answer, with room for a changing action and host. */
+.publicSummary {
+  max-inline-size: 68ch;
+  margin-block: 0 var(--sc-sp-2);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  overflow-wrap: anywhere;
+}
+
 .entry [data-slot='trace-line'] {
   min-block-size: var(--sc-control-small);
   gap: var(--sc-sp-1-5);
@@ -93,6 +102,54 @@
 @keyframes activity-in {
   from {
     opacity: 0;
-    translate: 0 var(--sc-sp-0-5);
+  }
+}
+
+.history {
+  display: grid;
+  gap: var(--sc-sp-2);
+  margin-block-start: var(--sc-sp-2);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-sm);
+}
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-1-5) var(--sc-sp-2-5);
+  width: fit-content;
+  max-inline-size: 100%;
+  padding: var(--sc-sp-2) var(--sc-sp-2-5);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-panel);
+  background: color-mix(in srgb, var(--sc-panel) 58%, transparent);
+  line-height: var(--sc-leading-normal);
+}
+.noticeIcon {
+  flex: none;
+  color: var(--sc-tone-warning, var(--sc-dimmed));
+}
+.noticeText.noticeText {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--sc-text);
+  font-size: var(--sc-fs-sm);
+  line-height: var(--sc-leading-normal);
+  overflow-wrap: anywhere;
+}
+.noticeRetry {
+  flex: none;
+}
+@media (max-width: 47.999em) {
+  .notice {
+    width: 100%;
+  }
+  .noticeText.noticeText {
+    flex: 1 1 12rem;
+  }
+}
+@media (pointer: coarse) {
+  .noticeRetry {
+    min-block-size: var(--sc-control-touch);
   }
 }

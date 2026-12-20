@@ -1,0 +1,354 @@
+/* Learning center feature styles — graph legend filters, the confidence
+   rating control, mistake topic groups and the progress disclosure. All
+   color/type/spacing goes through the canonical theme roles. */
+
+/* ---- Status filter chips (legend of the knowledge network) ---- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-sp-2);
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  min-height: 1.75rem;
+  padding: 0 var(--sc-sp-2-5);
+  border: 1px solid var(--sc-line);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  font: inherit;
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-medium);
+  cursor: pointer;
+  transition:
+    opacity var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out),
+    background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.filterChip[aria-pressed='false'] {
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .filterChip:hover {
+    border-color: var(--sc-line-strong);
+    background: var(--sc-soft);
+  }
+}
+
+.filterChip:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+.filterCount {
+  color: var(--sc-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Miniature capsule echoing the graph pill encoding for each status. */
+.swatch {
+  display: inline-block;
+  width: 1.125rem;
+  height: 0.625rem;
+  border-radius: var(--sc-radius-pill);
+  flex: none;
+}
+
+.swatchInternalized {
+  background: var(--sc-text);
+}
+
+.swatchFuzzy {
+  background: var(--sc-panel);
+  box-shadow: inset 0 0 0 1.5px var(--sc-text);
+}
+
+.swatchBlank {
+  background: var(--sc-panel);
+  box-shadow: inset 0 0 0 1px var(--sc-line-strong);
+}
+
+/* ---- Confidence rating: five instant-apply dots over native radios ---- */
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1-5);
+}
+
+.ratingDot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--sc-radius-circle);
+  cursor: pointer;
+}
+
+.ratingDot::before {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--sc-radius-circle);
+  box-shadow: inset 0 0 0 1.5px var(--sc-line-strong);
+  content: '';
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.ratingDot[data-filled='true']::before {
+  background: var(--sc-text);
+  box-shadow: inset 0 0 0 1.5px var(--sc-text);
+}
+
+.ratingDot input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.ratingDot:has(input:focus-visible) {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .ratingDot:hover::before {
+    box-shadow: inset 0 0 0 1.5px var(--sc-dimmed);
+  }
+  .ratingDot[data-filled='true']:hover::before {
+    box-shadow: inset 0 0 0 1.5px var(--sc-text);
+  }
+}
+
+/* Touch: the visual dot stays compact while the hit area reaches 44px. */
+@media (pointer: coarse) {
+  .rating {
+    gap: 0;
+  }
+  .ratingDot {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+.rating[data-saving='true'] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ---- Mistake topic groups ---- */
+
+.groupHeader {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: var(--sc-sp-1) var(--sc-sp-1);
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+@media (hover: hover) {
+  .groupHeader:hover {
+    background: var(--sc-soft);
+  }
+}
+
+.groupHeader:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
+}
+
+.groupHeader svg {
+  flex: none;
+  color: var(--sc-dimmed);
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.groupHeader[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.groupTitle {
+  min-width: 0;
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.groupCount {
+  flex: none;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Progress disclosure ---- */
+
+.disclosureSummary {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-sp-2);
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-medium);
+  cursor: pointer;
+  border-radius: var(--sc-radius-row);
+}
+
+.disclosureSummary svg {
+  color: var(--sc-dimmed);
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.disclosureSummary[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.disclosureSummary:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Slim diagnosis row ---- */
+
+.diagnoseRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-sp-2-5);
+}
+
+.diagnoseField {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.diagnoseButton {
+  flex: none;
+}
+
+@media (max-width: 30em) {
+  .diagnoseButton {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filterChip,
+  .ratingDot::before,
+  .groupHeader,
+  .groupHeader svg,
+  .disclosureSummary svg {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .filterChip {
+    border-color: ButtonText;
+  }
+  .filterChip[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .swatchInternalized {
+    background: CanvasText;
+  }
+  .swatchFuzzy,
+  .swatchBlank {
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .ratingDot::before {
+    box-shadow: inset 0 0 0 1.5px ButtonText;
+  }
+  .ratingDot[data-filled='true']::before {
+    background: ButtonText;
+  }
+}
+
+/* ---- Focus round, study tools and blind-spot reference cards ---- */
+
+.focus,
+.reference {
+  background: var(--sc-soft);
+  border-radius: var(--sc-radius-menu);
+  padding: var(--sc-sp-5);
+  overflow-wrap: anywhere;
+}
+
+.focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-sp-4);
+}
+
+.focus > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.round {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.grades button {
+  padding-inline: var(--sc-sp-1);
+}
+
+.launchers > button {
+  min-height: var(--sc-control-touch);
+  max-width: 100%;
+}
+
+.toolBody {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 36rem) {
+  .focus > button {
+    width: 100%;
+  }
+  .round button,
+  .launchers > button {
+    min-height: var(--sc-control-touch);
+  }
+  .launchers > button {
+    flex: 1 1 auto;
+    padding-inline: var(--sc-sp-2);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .toolBody button {
+    min-height: var(--sc-control-touch);
+    max-width: 100%;
+  }
+}

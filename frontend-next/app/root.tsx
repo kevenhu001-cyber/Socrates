@@ -13,6 +13,7 @@ import '@mantine/core/styles/AppShell.css';
 import '@mantine/core/styles/Avatar.css';
 import '@mantine/core/styles/Badge.css';
 import '@mantine/core/styles/Button.css';
+import '@mantine/core/styles/Card.css';
 import '@mantine/core/styles/Center.css';
 import '@mantine/core/styles/Checkbox.css';
 import '@mantine/core/styles/CloseButton.css';
@@ -21,6 +22,7 @@ import '@mantine/core/styles/Combobox.css';
 import '@mantine/core/styles/Divider.css';
 import '@mantine/core/styles/Drawer.css';
 import '@mantine/core/styles/Group.css';
+import '@mantine/core/styles/Image.css';
 import '@mantine/core/styles/InlineInput.css';
 import '@mantine/core/styles/Input.css';
 import '@mantine/core/styles/Loader.css';
@@ -98,11 +100,16 @@ const sdkThemeBootstrap = `(() => {
    them with the JS bundle download instead of chaining them behind the
    auth waterfall. Each response is consumed at most once by the matching
    queryFn through `lib/bootstrap.ts`. The promises never reject — a failed
-   network read resolves undefined and the queryFn refetches normally. */
-// Display preferences are applied before first paint to avoid reflow.
-// The font/width tables and the neutral canvas palette below mirror
-// FONT_SIZE, COLUMN_WIDTH and customCanvasVars in lib/display.ts.
-// If local storage is blocked, leave the server/browser defaults in place.
+   network read resolves undefined and the queryFn refetches normally.
+
+   Font scale and content width are also applied here before the first paint
+   so a returning visitor never watches the root font-size (and therefore
+   every rem) reflow a beat after mount; the tables mirror FONT_SIZE and
+   COLUMN_WIDTH in lib/display.ts, and the custom-canvas derivation mirrors
+   customCanvasVars/applyDisplayPrefs (only lightness survives — surfaces
+   become neutral grayscale steps). Keep all three in sync; the React effect
+   re-applies the authoritative values. Comments stay out of the inline
+   string itself: every byte ships in the HTML. */
 const dataBootstrap = `(() => {
   if (location.pathname.startsWith('/a/')) return;
   let headers = {};
@@ -110,7 +117,7 @@ const dataBootstrap = `(() => {
     const prefs = JSON.parse(localStorage.getItem('socrates-web-preferences') || '{}');
     const lang = prefs && prefs.state && prefs.state.language;
     if (lang === 'zh' || lang === 'en') headers = { 'X-Socrates-Locale': lang };
-  } catch (error) {}
+  } catch (error) { /* storage blocked — defaults apply */ }
   const get = (path, signal) => fetch(path, { credentials: 'include', headers, signal }).catch(() => undefined);
   const account = new AbortController();
   window.__socratesBootstrap = {
@@ -162,9 +169,10 @@ const dataBootstrap = `(() => {
           '--sc-phone-backdrop': gy(surface),
         };
         for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
+        document.documentElement.dataset.customCanvas = 'true';
       }
     }
-  } catch (error) {}
+  } catch (error) { /* storage blocked — the defaults apply */ }
 })();`;
 
 // The static shell and its loading label are prerendered in English. Match
@@ -222,9 +230,15 @@ export function Layout({ children }: { children: ReactNode }) {
         />
         <title>Socrates</title>
         <link rel="icon" type="image/png" href="/favicon.png" />
-        <script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+        <script
+          dangerouslySetInnerHTML={{
+            /* One script tag: the migration must finish before Mantine reads
+               the stored scheme, and the data-theme observer picks up the
+               attribute Mantine then writes. */
+            __html: appearanceBootstrap + sdkThemeBootstrap,
+          }}
+        />
         <ColorSchemeScript defaultColorScheme="dark" localStorageKey={colorSchemeStorageKey} />
-        <script dangerouslySetInnerHTML={{ __html: sdkThemeBootstrap }} />
         <script dangerouslySetInnerHTML={{ __html: dataBootstrap }} />
         <Meta />
         <Links />
@@ -294,12 +308,7 @@ function CookieConsent() {
         {t({ en: '.', zh: '。' })}
       </Text>
       <div className="cookieConsentActions">
-        <SdkButton
-          color="secondary"
-          variant="soft"
-          size="md"
-          onClick={() => choose('essential')}
-        >
+        <SdkButton color="secondary" variant="soft" size="md" onClick={() => choose('essential')}>
           {t({ en: 'Essential cookies only', zh: '仅必要 Cookie' })}
         </SdkButton>
         <SdkButton color="primary" size="md" onClick={() => choose('all')}>

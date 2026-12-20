@@ -1,9 +1,9 @@
-import { Button, Group, Text, useComputedColorScheme } from '@mantine/core';
+import { Button, useComputedColorScheme } from '@mantine/core';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import mermaid from 'mermaid';
 import { useLanguage } from '../../lib/language';
 import { VIZ_FONT_FAMILY } from './viz/options';
-import { FigureStatus } from './viz/FigureCard';
+import { FigureFailure, FigureStatus } from './viz/FigureCard';
 import { readThemeColor } from './viz/themeColors';
 import { dispatchPrompt } from './surface/runtime';
 import styles from './chat.module.css';
@@ -218,14 +218,15 @@ export default function MermaidDiagram({ code, fill = false }: { code: string; f
         <pre className={styles.mermaidFallback}>
           <code>{code}</code>
         </pre>
-        <Group gap={6}>
-          <Text size="xs" c="dimmed">
-            {t({ en: 'Diagram syntax error', zh: '图表语法错误' })}
-          </Text>
-          <Button size="compact-xs" variant="subtle" onClick={repair}>
-            {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
-          </Button>
-        </Group>
+        <FigureFailure
+          actions={
+            <Button size="compact-xs" variant="subtle" onClick={repair}>
+              {t({ en: 'Fix with AI', zh: '让 AI 修复' })}
+            </Button>
+          }
+        >
+          {t({ en: 'Diagram syntax error', zh: '图表语法错误' })}
+        </FigureFailure>
       </>
     );
   if (!svg)

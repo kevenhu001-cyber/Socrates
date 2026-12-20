@@ -8,6 +8,7 @@ import { apiLegacy } from '../../lib/api';
 import { useLanguage } from '../../lib/language';
 import { IconButton } from '../../ui/IconButton';
 import {
+  CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
@@ -381,7 +382,7 @@ function Directory({
               go({ kind: 'web', address: url || term, search: !url });
           }}
         >
-          <SearchIcon size={19} />
+          <SearchIcon size={16} />
           <input
             type="search"
             aria-label={placeholder}
@@ -390,70 +391,85 @@ function Directory({
             onChange={(event) => setInput(event.target.value)}
           />
           {term && page.kind !== 'files' && (
-            <button disabled={invalid}>
+            <button className={styles.searchAction} disabled={invalid}>
               {url ? t({ en: 'Go', zh: '访问' }) : t({ en: 'Search web', zh: '搜网页' })}
             </button>
           )}
         </form>
       )}
       {invalid && page.kind !== 'files' && (
-        <Text size="sm">
+        <Text size="sm" role="alert" className={styles.notice}>
           {t({ en: 'Use a public HTTP or HTTPS URL.', zh: '请输入公开的 HTTP 或 HTTPS 地址。' })}
         </Text>
       )}
       {home && (
-        <>
-          <div className={styles.heading}>{t({ en: 'Open', zh: '打开' })}</div>
-          <div className={`${styles.tiles} ${styles.shortcuts}`}>
-            <button onClick={() => go({ kind: 'files' })}>
-              <LibraryIcon size={20} />
-              {t({ en: 'Library', zh: '资料空间' })}
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.heading}>{t({ en: 'Open', zh: '打开' })}</h2>
+          </div>
+          <div className={styles.list}>
+            <button className={styles.action} onClick={() => go({ kind: 'files' })}>
+              <LibraryIcon size={16} />
+              <span>{t({ en: 'Library', zh: '资料空间' })}</span>
             </button>
-            <button onClick={canvas}>
-              <FileTextIcon size={20} />
-              {t({ en: 'Canvas', zh: '画布' })}
+            <button className={styles.action} onClick={canvas}>
+              <FileTextIcon size={16} />
+              <span>{t({ en: 'Canvas', zh: '画布' })}</span>
             </button>
-            <button onClick={() => go({ kind: 'plugins' })}>
-              <PluginsIcon size={20} />
-              {t({ en: 'Plugins', zh: '插件' })}
+            <button className={styles.action} onClick={() => go({ kind: 'plugins' })}>
+              <PluginsIcon size={16} />
+              <span>{t({ en: 'Plugins', zh: '插件' })}</span>
             </button>
-            <button onClick={() => browse('')}>
-              <GlobeIcon size={20} />
-              {t({ en: 'Browser', zh: '浏览器' })}
+            <button className={styles.action} onClick={() => browse('')}>
+              <GlobeIcon size={16} />
+              <span>{t({ en: 'Browser', zh: '浏览器' })}</span>
             </button>
           </div>
-        </>
+        </section>
       )}
-      {(page.kind === 'plugins' || (home && connected.length > 0)) && (
-        <>
-          <div className={styles.heading}>
-            {t({ en: 'Use in next message', zh: '下一条消息使用' })}
+      {(page.kind === 'home' || page.kind === 'plugins') && (
+        <section className={styles.section}>
+          <div className={styles.sectionHead}>
+            <h2 className={styles.heading}>
+              {t({ en: 'Use in next message', zh: '下一条消息使用' })}
+            </h2>
+            <Link className={styles.manage} to="/plugins">
+              {t({ en: 'Manage plugins', zh: '管理插件' })}
+            </Link>
           </div>
           {apps.isPending && (
             <Spinner label={t({ en: 'Loading connected apps', zh: '正在加载已连接的应用' })} />
           )}
           {apps.isError && <Button onClick={() => void apps.refetch()}>{retry}</Button>}
           {apps.isSuccess && !connected.length && (
-            <Text size="sm">{t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}</Text>
+            <Text size="sm" c="dimmed">
+              {t({ en: 'No connected apps yet.', zh: '尚未连接应用。' })}
+            </Text>
           )}
-          <div className={styles.tiles}>
-            {connected.map(({ id, name, service }) => (
-              <button
-                key={id}
-                title={name}
-                aria-pressed={selected.some((item) => item.id === id)}
-                onClick={() => {
-                  toggle({ id, name });
-                  returnToChat();
-                }}
-              >
-                <ConnectorIcon id={service || id} />
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
-          <Link to="/plugins">{t({ en: 'Manage plugins', zh: '管理插件' })}</Link>
-        </>
+          {connected.length > 0 && (
+            <div className={styles.list}>
+              {connected.map(({ id, name, service }) => {
+                const active = selected.some((item) => item.id === id);
+                return (
+                  <button
+                    key={id}
+                    className={styles.action}
+                    title={name}
+                    aria-pressed={active}
+                    onClick={() => {
+                      toggle({ id, name });
+                      returnToChat();
+                    }}
+                  >
+                    <ConnectorIcon id={service || id} />
+                    <span>{name}</span>
+                    {active && <CheckIcon size={16} className={styles.check} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
       )}
       {showFiles && (
         <>
@@ -474,19 +490,23 @@ function Directory({
               </Button>
             </>
           )}
-          {entries?.map((entry) => {
-            const Icon = libraryEntryIcon(entry);
-            return (
-              <button
-                key={entry.key}
-                className={styles.row}
-                onClick={() => go({ kind: 'file', entry })}
-              >
-                <Icon size={18} />
-                <span>{entry.name}</span>
-              </button>
-            );
-          })}
+          {entries && entries.length > 0 && (
+            <div className={styles.list}>
+              {entries.map((entry) => {
+                const Icon = libraryEntryIcon(entry);
+                return (
+                  <button
+                    key={entry.key}
+                    className={styles.action}
+                    onClick={() => go({ kind: 'file', entry })}
+                  >
+                    <Icon size={16} />
+                    <span>{entry.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {library.isSuccess && !library.hasNextPage && entries?.length === 0 &&
             (term ? (
               <EmptyState

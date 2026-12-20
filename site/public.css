@@ -11,7 +11,7 @@
      a panel only ever sits on the surface below it, so a card reads as an
      object instead of a muddy rectangle.
      Contrast on black: ink 21:1 (#ffffff), copy 14.5:1 (#d6d6d6),
-     muted 7.8:1 (#9a9a9a), quiet 5.7:1 (#7c7c7c). */
+     muted 7.8:1 (#9a9a9a), quiet 6.1:1 (#8a8a8a). */
   --site-color-paper: #000000;
   --site-color-subtle: #0c0c0c;
   --site-color-surface: #151515;
@@ -20,7 +20,7 @@
   --site-color-ink: #ffffff;
   --site-color-copy: #d6d6d6;
   --site-color-muted: #9a9a9a;
-  --site-color-quiet: #7c7c7c;
+  --site-color-quiet: #8a8a8a;
   --site-color-line: rgba(255, 255, 255, 0.09);
   --site-color-line-strong: rgba(255, 255, 255, 0.16);
   /* A line that only hints at an edge; used inside cards and on dividers. */
