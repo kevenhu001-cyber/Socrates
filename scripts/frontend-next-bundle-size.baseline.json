@@ -1,17 +1,17 @@
 {
   "htmlGzipBytes": 4079,
   "staticJsGzipBytes": 160594,
-  "linkedCssGzipBytes": 38227,
+  "linkedCssGzipBytes": 38271,
   "staticTotalGzipBytes": 202900,
   "staticJsChunkCount": 15,
   "staticCssFileCount": 3,
   "totalRawBytes": 45876026,
   "jsRawBytes": 27054296,
   "jsGzipBytes": 8529387,
-  "cssRawBytes": 1050172,
-  "cssGzipBytes": 177215,
+  "cssRawBytes": 1073489,
+  "cssGzipBytes": 180615,
   "fontRawBytes": 14473752,
   "largestFileBytes": 5344965,
-  "note": "Ceiling for the production frontend-next build. Values carry deliberate headroom over the 2026-12-11 baseline; raise with --update only in the same commit as intentional growth.",
+  "note": "Ceiling for the production frontend-next build. Values carry deliberate headroom over the 2026-12-11 baseline; CSS ceilings were raised on 2026-12-20 for the intentional chat execution, mobile navigation, and transcript learning-surface styling. Raise with --update only in the same commit as intentional growth.",
   "generatedBy": "check-frontend-next-bundle-size.mjs --update"
 }
