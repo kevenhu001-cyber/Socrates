@@ -137,7 +137,7 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
                     val progress = (scrollState.value.toFloat() / maxScroll).coerceIn(0f, 1f)
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
                         .offset(y = travel * progress).width(3.dp).height(thumbHeight)
-                        .clip(CircleShape).background(Color.White.copy(alpha = .28f)))
+                        .clip(CircleShape).background(SocratesDesign.Muted.copy(alpha = .45f)))
                 }
             }
         }

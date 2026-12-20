@@ -129,6 +129,8 @@ class FeatureScreensContractTest {
         assertFalse(actions.contains("chunked(2)"))
         assertTrue(actions.contains("floatingBottomPadding = bottomClearance"))
         assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
+        assertTrue(actions.contains("SocratesDesign.Muted.copy(alpha = .45f)"))
+        assertFalse(actions.contains("Color.White.copy(alpha = .28f)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }

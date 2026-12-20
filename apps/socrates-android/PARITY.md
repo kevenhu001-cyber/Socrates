@@ -12,7 +12,7 @@
 - 长对话离开底部后显示右侧瞬时跳转轨：到第一条、上一条/下一条用户消息；底部仍使用原有居中回底按钮。跳转目标按真实 user 角色消息计算，不按固定行数猜测。
 - 对照 ChatGPT Android 的工具菜单与 composer 几何，但不复制其品牌资产或假装具备 unsupported 能力：附件面板改为浮在 composer 上方的单列列表，直接提供“添加照片和文件”“添加资料空间文件”、照片、拍照、项目、插件、隐秘聊天、推理强度和已有创作/研究模式。菜单高度随可用空间收缩且可滚动，不再用固定 145dp 上浮盖住输入栏。
 - 空闲 composer 对齐输入在上、控制在下的两行结构：推理强度直接显示在控制行，麦克风仍是 Android 听写，蓝色波形键打开真实语音操作菜单；它不冒充双向实时语音通话。默认 reasoning_effort 维持产品既有 medium，因此启用时如实显示“思考·中”，只有 none 显示“即时”。
-- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过，`compileDebugAndroidTestKotlin` 通过；新增/更新队列、跳转索引、composer 操作优先级、两行几何、starter 严格解析、工具菜单顺序和动态上浮的源码回归。`connectedDebugAndroidTest` 定向执行 `NativeUiTest.attachmentMenuActivatesResearchMode` 与 `NativeUiTest.composerKeepsActionRowInPlaceAcrossFocusAndTyping` 各 1 项通过；此前 `TranscriptFollowUiTest` 6 项通过。API 35 软件模拟器已按最终源码人工查看深色/浅色首页、工具面板、语音操作面板、推理滑杆与聚焦输入后的面板路径：面板浮在 composer 上方，浅色浮层有边界/阴影，语音操作不再被屏幕底部裁切。**未用生产帐号或真实模型联调**；未登录时附件入口如实进入认证流程，因此真实系统文件选择器、相机、资料库/项目登录后行为、队列实机串行派发、个性化 starter 网络返回、无障碍和长对话像素级行为仍不能宣称验收。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过，`compileDebugAndroidTestKotlin` 通过；新增/更新队列、跳转索引、composer 操作优先级、两行几何、starter 严格解析、工具菜单顺序和动态上浮的源码回归。`connectedDebugAndroidTest` 定向执行 `NativeUiTest.attachmentMenuActivatesResearchMode` 与 `NativeUiTest.composerKeepsActionRowInPlaceAcrossFocusAndTyping` 各 1 项通过；此前 `TranscriptFollowUiTest` 6 项通过。API 35 软件模拟器已按最终源码人工查看深色/浅色首页、工具面板、语音操作面板、推理滑杆与聚焦输入后的面板路径：面板浮在 composer 上方，浅色浮层有边界/阴影且滚动指示可见，语音操作不再被屏幕底部裁切。**未用生产帐号或真实模型联调**；未登录时附件入口如实进入认证流程，因此真实系统文件选择器、相机、资料库/项目登录后行为、队列实机串行派发、个性化 starter 网络返回、无障碍和长对话像素级行为仍不能宣称验收。
 
 ## 历史：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
 
