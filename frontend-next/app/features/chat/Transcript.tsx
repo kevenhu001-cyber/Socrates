@@ -24,7 +24,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Anchor, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Anchor, Drawer, Group, Menu, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { Button, type ButtonProps } from '@openai/apps-sdk-ui/components/Button';
 import { ActionHint } from '../../ui/ActionHint';
 import { api } from '../../lib/api';
@@ -32,6 +32,7 @@ import { actionMenuSize } from '../../lib/theme';
 import { useMediaQuery } from '@mantine/hooks';
 import type { VariantInfo } from './useConversation';
 import {
+  AlertIcon,
   ArrowDownIcon,
   ArrowUpRightIcon,
   BranchIcon,
@@ -328,6 +329,8 @@ function ResponseSources({
   setOrigin: (origin: SourcesOrigin) => void;
 }>) {
   const t = useLanguage();
+  const phone = useMediaQuery('(max-width: 47.999em)');
+  const panelMode = phone && pages.length > 4;
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -358,6 +361,41 @@ function ResponseSources({
     pages.length === 1
       ? t({ en: '1 source', zh: '1 个来源' })
       : t({ en: `${pages.length} sources`, zh: `${pages.length} 个来源` });
+  const sourceButton = (
+    <button
+      ref={trigger}
+      type="button"
+      className={styles.responseSourcesTrigger}
+      aria-label={count}
+      onClick={() => setOrigin(origin === null ? 'trigger' : null)}
+      aria-expanded={origin !== null}
+      onKeyDown={panelMode ? undefined : directSourceKeys}
+    >
+      <span className={activityStyles.sites} aria-hidden>
+        {[...sites.values()].map((site) => (
+          <SiteMark source={site} key={site.host} />
+        ))}
+      </span>
+      <span>{count}</span>
+    </button>
+  );
+  if (panelMode)
+    return (
+      <>
+        {sourceButton}
+        <Drawer
+          opened={origin !== null}
+          onClose={() => setOrigin(null)}
+          title={count}
+          position="bottom"
+          size="min(72dvh, 32rem)"
+          classNames={{ close: styles.sourceDrawerClose }}
+          closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
+        >
+          <SourceList sources={pages} />
+        </Drawer>
+      </>
+    );
   return (
     <Popover
       position="top-end"
@@ -369,23 +407,7 @@ function ResponseSources({
       offset={8}
       middlewares={{ shift: { padding: 12 }, flip: { padding: 8 }, size: { padding: 8 } }}
     >
-      <Popover.Target>
-        <button
-          ref={trigger}
-          type="button"
-          className={styles.responseSourcesTrigger}
-          aria-label={count}
-          onClick={() => setOrigin(origin === null ? 'trigger' : null)}
-          onKeyDown={directSourceKeys}
-        >
-          <span className={activityStyles.sites} aria-hidden>
-            {[...sites.values()].map((site) => (
-              <SiteMark source={site} key={site.host} />
-            ))}
-          </span>
-          <span>{t({ en: 'Sources', zh: '来源' })}</span>
-        </button>
-      </Popover.Target>
+      <Popover.Target>{sourceButton}</Popover.Target>
       <Popover.Dropdown
         ref={panel}
         onKeyDown={directSourceKeys}
@@ -582,6 +604,10 @@ function LiveActivity() {
       title = t({ en: 'Preparing to run code', zh: '正在准备运行环境' });
     if (progress?.phase === 'completed')
       title = t({ en: 'Collecting results', zh: '正在整理计算结果' });
+  } else if (name === 'read_attachment') {
+    const attachment = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
+    if (typeof attachment?.fileName === 'string')
+      target = attachment.fileName.split(/[\\/]/).pop() ?? '';
   } else if (name === 'web_fetch') {
     const count = Array.isArray(input?.urls) ? input.urls.length : 1;
     title =
@@ -804,17 +830,11 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   // A code-only answer can have stdout as its sole deliverable. Never show
   // the program, diagnostics or connector payloads as a completion receipt.
   const standalone =
-    (state === 'error' || toolName === 'code_interpreter') &&
+    toolName === 'code_interpreter' &&
     status?.type === 'complete' &&
     !content.some((part) => part.type === 'text' && part.text.trim()) &&
     [...content].filter((part) => part.type === 'tool-call').at(-1)?.toolCallId === toolCallId;
   if (standalone && !resultView) {
-    if (state === 'error')
-      return (
-        <Text size="sm" c="dimmed">
-          {t({ en: 'No result was returned.', zh: '没有返回结果。' })}
-        </Text>
-      );
     if (toolName === 'code_interpreter' && state === 'done') {
       const record = inputOf(toolRecords.find((entry) => toolId(entry) === toolCallId));
       const output = record?.output;
@@ -829,11 +849,7 @@ function ToolRow({ toolName, toolCallId, args, result, isError }: ToolCallMessag
   return resultView;
 }
 
-
-type TurnActivityProps = Pick<
-  DataMessagePartProps<TurnObservationPart['data']>,
-  'id' | 'data'
->;
+type TurnActivityProps = Pick<DataMessagePartProps<TurnObservationPart['data']>, 'id' | 'data'>;
 
 function TurnActivity({ data }: Readonly<TurnActivityProps>) {
   const running = useAuiState((state) => state.message.status?.type === 'running');
@@ -1484,6 +1500,106 @@ function useOrderedResponsePages() {
   }, [content, id, metadata?.custom, status, steps, records]);
 }
 
+// Keep execution metadata local to this answer. Only an incomplete-work notice
+// and retry action stay public; step names, arguments, diagnostics and raw
+// output are never listed in the transcript.
+function ExecutionHistory() {
+  const t = useLanguage();
+  const { content, id, status, metadata } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const last = useAuiState((state) => state.thread.messages.at(-1)?.id === state.message.id);
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  const running = status?.type === 'running';
+  const byId = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+  const history = content.flatMap<{
+    outcome: ActivityState | 'empty' | 'partial';
+    web: ReturnType<typeof webActivityKind>;
+  }>((part) => {
+    if (part.type !== 'tool-call') return [];
+    const name = part.toolName;
+    if (
+      ['get_connector_spec', 'get_ui_contract', 'search_connectors', 'read_tool_result'].includes(
+        name,
+      )
+    )
+      return [];
+    const key = stepKey(id, part.toolCallId);
+    const result = surfaces.has(key) && !previews.has(key) ? null : part.result;
+    const state = toolState(result, part.isError, steps.get(key), status);
+    const web = webActivityKind(name);
+    const record = byId.get(part.toolCallId);
+    const pages = record?.pages ?? record?.results;
+    const urls = inputOf(part.args)?.urls;
+    const expected = Array.isArray(urls) ? new Set(urls).size : 0;
+    const received = Array.isArray(pages)
+      ? pages.filter((page) => inputOf(page)?.ok !== false).length
+      : 0;
+    const misses =
+      web === 'read' && Array.isArray(pages) && received < Math.max(expected, pages.length);
+    const empty = web === 'search' && state === 'done' && Array.isArray(result) && !result.length;
+    const outcome: ActivityState | 'empty' | 'partial' =
+      state === 'done' && misses ? (!received ? 'error' : 'partial') : empty ? 'empty' : state;
+    return [{ outcome, web }];
+  });
+  if (!history.length) return null;
+  const issues = history.filter((item) => item.outcome !== 'done' && item.outcome !== 'running');
+  if (running || !issues.length) return null;
+  const hasResults = history.some((item) => item.outcome === 'done' || item.outcome === 'partial');
+  const webOnly = history.every((item) => item.web);
+  const retry =
+    webOnly &&
+    last &&
+    !readOnly &&
+    status?.type === 'complete' &&
+    !metadata?.custom?.retryUnsafe &&
+    content.every((part) => part.type !== 'tool-call' || webActivityKind(part.toolName));
+  const notice =
+    issues.every((item) => item.outcome === 'empty') && !hasResults
+      ? t({ en: 'No matches. Try different keywords.', zh: '没有找到匹配的资料，试试其他关键词。' })
+      : hasResults
+        ? t({
+            en: 'Some steps did not finish. Available results are shown.',
+            zh: '部分步骤未完成，已保留可用结果。',
+          })
+        : issues.some((item) => item.outcome === 'stopped')
+          ? t({ en: 'Execution stopped.', zh: '执行已停止。' })
+          : webOnly
+            ? t({
+                en: 'Lookup incomplete. Sources could not be verified.',
+                zh: '检索未完成，未能核实来源。',
+              })
+            : t({
+                en: 'Tool execution incomplete. Check the result before retrying.',
+                zh: '工具执行未完成，请先检查结果再重试。',
+              });
+  return (
+    <div className={activityStyles.history}>
+      <div className={activityStyles.notice} role="status">
+        <AlertIcon size={16} aria-hidden className={activityStyles.noticeIcon} />
+        <Text size="sm" className={activityStyles.noticeText}>
+          {notice}
+        </Text>
+        {retry && (
+          <ActionBarPrimitive.Reload asChild>
+            <Button
+              color="secondary"
+              variant="soft"
+              pill
+              size="sm"
+              className={activityStyles.noticeRetry}
+            >
+              {t({ en: 'Retry reply', zh: '重新生成回答' })}
+            </Button>
+          </ActionBarPrimitive.Reload>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AssistantParts() {
   const { content, status } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
@@ -1496,6 +1612,7 @@ function AssistantParts() {
       <div ref={partsRoot} className={activityStyles.parts}>
         <MessagePrimitive.Parts components={parts} />
         {running && <LiveActivity />}
+        <ExecutionHistory />
       </div>
     </>
   );

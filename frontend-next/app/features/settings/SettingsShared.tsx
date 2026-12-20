@@ -21,7 +21,7 @@ export function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <section className={styles.section}>
+    <section className={styles.section} data-setting={title} tabIndex={-1}>
       <header className={styles.sectionHeader}>
         <div className={styles.sectionIntro}>
           <h2>{title}</h2>
@@ -48,7 +48,7 @@ export function PreferenceRow({
   children: ReactNode;
 }) {
   return (
-    <div className={styles.preference}>
+    <div className={styles.preference} data-setting={title} tabIndex={-1}>
       <div className={styles.preferenceCopy}>
         <div className={styles.preferenceTitle}>
           {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}

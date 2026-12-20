@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import { useEffect, useRef, useState } from 'react';
 import { Group, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
@@ -190,7 +191,7 @@ export function NotificationSettingsSection() {
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Browser permission', zh: '浏览器权限' })}
+        title={t(settingFields.browserPermission.label)}
         action={
           <Badge color={permissionColor} pill>
             {permissionLabel}
@@ -228,7 +229,7 @@ export function NotificationSettingsSection() {
                 loading={requesting}
                 onClick={() => void requestPermission()}
               >
-                {t({ en: 'Allow notifications', zh: '允许通知' })}
+                {t(settingFields.allowNotifications.label)}
               </Button>
             ) : null}
           </Group>
@@ -236,7 +237,7 @@ export function NotificationSettingsSection() {
         </Stack>
       </SettingsSection>
 
-      <SettingsSection title={t({ en: 'Notification preference', zh: '通知偏好' })}>
+      <SettingsSection title={t(settingFields.notificationPreference.label)}>
         <QueryBoundary
           loading={account.isPending}
           error={account.error}
@@ -247,7 +248,7 @@ export function NotificationSettingsSection() {
             <Stack gap="md">
               <div className={styles.preferenceGroup} data-slot="settings-preference-group">
                 <PreferenceRow
-                  title={t({ en: 'Allow notifications', zh: '允许通知' })}
+                  title={t(settingFields.allowNotifications.label)}
                   htmlFor="settings-notifications"
                   description={t({
                     en: 'Updates about scheduled tasks and your account. Browser permission is also required.',

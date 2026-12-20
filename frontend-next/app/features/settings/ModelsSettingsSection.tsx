@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import styles from './settings.module.css';
 import { useState } from 'react';
 import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core';
@@ -88,9 +89,9 @@ export function ModelsSettingsSection() {
   const imageModel = imageDraft ?? savedImage;
   const currentImageSave = saveImage.variables?.imageModel === imageModel.trim();
   const imageSaved = currentImageSave && saveImage.isSuccess;
-  const savedImageLabel = t({ en: 'Image model saved.', zh: '图片模型已保存。' });
+  const savedImageLabel = t({ en:'Image model saved.', zh:'图片模型已保存。' });
   const voice = preferences?.voiceLanguage;
-  const voiceLabel = t({ en: 'Recognition language', zh: '识别语言' });
+  const voiceLabel = t(settingFields.recognitionLanguage.label);
   const providers = keysQuery.data?.providers ?? [];
   const presets = keysQuery.data?.presets ?? [];
   const activeProvider = providers.find((provider) => provider.isActive) ?? null;
@@ -193,7 +194,7 @@ export function ModelsSettingsSection() {
         onRetry={() => void keysQuery.refetch()}
         loadingLabel={t({ en: 'Loading model providers', zh: '正在加载模型服务商' })}
       >
-        <SettingsSection title={t({ en: 'Chat model', zh: '对话模型' })}>
+        <SettingsSection title={t(settingFields.chatModel.label)}>
           <div className={styles.modelCard}>
             <div className={styles.activeModel}>
               <span className={styles.modelMark}>
@@ -249,7 +250,7 @@ export function ModelsSettingsSection() {
         </SettingsSection>
 
         <SettingsSection
-          title={t({ en: 'Model providers', zh: '模型服务商' })}
+          title={t(settingFields.modelProviders.label)}
           action={
             <SdkButton
               size="sm"
@@ -373,7 +374,7 @@ export function ModelsSettingsSection() {
         </SettingsSection>
       </QueryBoundary>
 
-      <SettingsSection title={t({ en: 'Image & voice', zh: '图片与语音' })}>
+      <SettingsSection title={t(settingFields.imageVoice.label)}>
         <QueryBoundary
           loading={account.isPending}
           error={account.error}
@@ -386,7 +387,7 @@ export function ModelsSettingsSection() {
           {account.data ? (
             <div className={styles.modelCard} data-preferences>
               <PreferenceRow
-                title={t({ en: 'Image model', zh: '图片模型' })}
+                title={t(settingFields.imageModel.label)}
                 htmlFor="settings-image-model"
                 description={t({
                   en: 'Use a model ID from your provider.',

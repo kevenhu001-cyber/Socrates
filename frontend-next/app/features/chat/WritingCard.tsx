@@ -87,6 +87,7 @@ export default function WritingCard({ text }: { text: string }) {
         fullScreen={mobile}
         size="lg"
         title={t({ en: 'Edit draft', zh: '编辑文稿' })}
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
       >
         {draft && (
           <div className={editor.dialog}>

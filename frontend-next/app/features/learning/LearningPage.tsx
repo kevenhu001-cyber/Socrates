@@ -43,6 +43,8 @@ import directory from '../workspace/directory.module.css';
 import styles from './learning.module.css';
 import { RichText } from '../chat/RichText';
 import { KnowledgeGraph, mergeGraphTopics, type KnowledgeGraphNode } from './KnowledgeGraph';
+import { StudyTools } from './StudyTools';
+import { FocusRound, type ReviewCard } from './FocusRound';
 
 type Section = 'mistakes' | 'knowledge';
 type KnowledgeStatus = 'internalized' | 'fuzzy' | 'blank';
@@ -200,7 +202,8 @@ function DiagnoseStarter({ onStart }: { onStart: (topic: string) => void }) {
             maxLength={200}
             onChange={(e) => setTopic(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && topic.trim()) onStart(topic.trim());
+              if (!e.nativeEvent.isComposing && e.key === 'Enter' && topic.trim())
+                onStart(topic.trim());
             }}
           />
           <Button
@@ -711,6 +714,7 @@ export default function LearningPage() {
   });
   const setMode = useChatOptions((state) => state.setMode);
   const queryClient = useQueryClient();
+  const [round, setRound] = useState<ReviewCard[] | null>(null);
   const [scope, setScope] = useState<'open' | 'resolved' | 'favorite' | 'all'>('open');
   const [query, setQuery] = useState('');
   const [selectedMistakeIds, setSelectedMistakeIds] = useState<string[]>([]);
@@ -870,7 +874,7 @@ export default function LearningPage() {
       (item) =>
         statusFilter.includes(item.status as KnowledgeStatus) &&
         (!needle ||
-          `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
+          `${item.nodeName ?? ''} ${item.sessionTitle ?? ''} ${item.definition ?? ''} ${item.systemNote ?? ''} ${item.userNote ?? ''}`
             .toLocaleLowerCase()
             .includes(needle)),
     );
@@ -897,6 +901,55 @@ export default function LearningPage() {
   useEffect(() => {
     setSelectedMistakeIds([]);
   }, [activeSection, query, scope]);
+
+  // Freeze the queue on launch so refetches cannot move or remove the active card.
+  const concepts = visibleKnowledge
+    .filter(
+      (item) =>
+        item.nodeName?.trim() &&
+        (item.definition?.trim() || item.systemNote?.trim()) &&
+        item.status !== 'internalized',
+    )
+    .sort((a, b) => a.confidenceScore - b.confidenceScore);
+  const exercises = (selectedMistakes.length ? selectedMistakes : visibleMistakes).filter((item) =>
+    item.correctAnswer?.trim(),
+  );
+  const today =
+    activeSection === 'mistakes' && scope === 'open' && !query.trim() && !selectedMistakes.length;
+  // Reserve room for recall when both types are available. Never mix in filtered or selected rounds.
+  const practice = exercises.slice(0, Math.max(3, 5 - concepts.length));
+  const batch = (
+    activeSection === 'knowledge' ? concepts : today ? [...practice, ...concepts] : exercises
+  ).slice(0, 5);
+  const newLearner = today && mistakes.data?.total === 0 && knowledge.data?.summary.total === 0;
+  const startRound = (cards: (KnowledgeNode | Mistake)[]) =>
+    setRound(
+      cards.map((item) =>
+        'questionContent' in item
+          ? {
+              question: item.questionContent,
+              answer: item.correctAnswer!,
+              context: item.nodeName || t({ en: 'Exercise', zh: '习题' }),
+              save: async (score: number) => {
+                if (score === 5 && !item.isResolved)
+                  await markMistake.mutateAsync({ id: item.id, isResolved: true });
+              },
+            }
+          : {
+              question: item.nodeName!,
+              answer: item.definition?.trim() || item.systemNote!,
+              context: item.sessionTitle || t({ en: 'Knowledge', zh: '知识点' }),
+              graded: true,
+              save: (confidenceScore: number) =>
+                updateKnowledge.mutateAsync({
+                  item,
+                  confidenceScore,
+                  userNote: item.userNote ?? '',
+                  recordReview: true,
+                }),
+            },
+      ),
+    );
 
   const startTutor = () => {
     setMode('tutor');
@@ -1071,12 +1124,27 @@ export default function LearningPage() {
         <DirectoryHeader
           title={t({ en: 'Learning', zh: '学习中心' })}
           action={
-            <Button radius="xl" leftSection={<LearningIcon size={16} />} onClick={startTutor}>
+            <Button
+              variant="default"
+              radius="xl"
+              leftSection={<LearningIcon size={16} />}
+              onClick={startTutor}
+            >
               {t({ en: 'Start tutoring', zh: '开始辅导' })}
             </Button>
           }
         />
         <div className={directory.phoneSheet}>
+          {round && (
+            <FocusRound
+              cards={round}
+              onClose={() => {
+                setRound(null);
+                updateKnowledge.reset();
+                markMistake.reset();
+              }}
+            />
+          )}
           <Text c="dimmed" size="sm">
             {activeSection === 'mistakes'
               ? t({
@@ -1088,6 +1156,62 @@ export default function LearningPage() {
                   zh: '跨导师对话累积的知识网络：哪些已掌握、哪些待巩固，以及背后的依据。',
                 })}
           </Text>
+          {newLearner && <DiagnoseStarter onStart={startDiagnosis} />}
+          {!loading && !loadError && batch.length > 0 && (
+            <div className={styles.focus}>
+              <div>
+                <Title order={2} size="lg">
+                  {today
+                    ? t({ en: 'Today’s review', zh: '今日复习' })
+                    : activeSection === 'knowledge'
+                      ? t({ en: 'Recall your weakest concepts', zh: '先巩固薄弱知识点' })
+                      : selectedMistakes.length
+                        ? t({ en: 'Review selection', zh: '复习所选习题' })
+                        : t({ en: 'Try without hints', zh: '不看提示，重新作答' })}
+                </Title>
+                <Text size="sm" c="dimmed">
+                  {today
+                    ? [
+                        practice.length > 0 &&
+                          t({
+                            en:
+                              practice.length === 1 ? '1 exercise' : practice.length + ' exercises',
+                            zh: practice.length + ' 道待练习题',
+                          }),
+                        batch.length > practice.length &&
+                          t({
+                            en:
+                              batch.length - practice.length === 1
+                                ? '1 concept'
+                                : batch.length - practice.length + ' concepts',
+                            zh: batch.length - practice.length + ' 个薄弱知识点',
+                          }),
+                        t({
+                          en: 'Try from memory, then check your answer.',
+                          zh: '先凭记忆作答，再对照答案。',
+                        }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : activeSection === 'knowledge'
+                      ? t({
+                          en: 'Explain each concept from memory, then compare and rate it.',
+                          zh: '按信心从低到高，先凭记忆解释，再对照定义自评。',
+                        })
+                      : t({
+                          en: 'Only exercises with answers. Got it marks an exercise reviewed.',
+                          zh: '仅练有答案的题，掌握后自动标为已复习。',
+                        })}
+                </Text>
+              </div>
+              <Button
+                onClick={() => startRound(batch)}
+                disabled={updateKnowledge.isPending || markMistake.isPending}
+              >
+                {t({ en: `Start review (${batch.length})`, zh: `开始复习（${batch.length}）` })}
+              </Button>
+            </div>
+          )}
           <Group justify="space-between" align="center" wrap="wrap">
             <DirectorySegments
               value={activeSection}
@@ -1141,6 +1265,32 @@ export default function LearningPage() {
           )}
           {activeSection === 'knowledge' && account.data && (
             <DiagnoseStarter onStart={startDiagnosis} />
+          )}
+          <StudyTools
+            key={account.data?.id}
+            nodes={knowledge.data?.items ?? []}
+            exercises={mistakes.data?.items ?? []}
+            partial={(mistakes.data?.total ?? 0) > (mistakes.data?.items.length ?? 0)}
+            loading={knowledge.isPending || mistakes.isPending}
+            failed={knowledge.isError || mistakes.isError}
+            reload={() => {
+              void knowledge.refetch();
+              void mistakes.refetch();
+            }}
+            onReview={(item) => startRound([item])}
+            onRedo={redoExercise}
+            onTeach={(prompt) => {
+              setMode('tutor');
+              void navigate('/', { state: { composePrompt: prompt } });
+            }}
+          />
+          {activeSection === 'knowledge' && updateKnowledge.isError && !round && (
+            <Alert color="red">
+              {t({
+                en: 'Save failed. Try saving your changes again.',
+                zh: '保存失败，请重新保存修改。',
+              })}
+            </Alert>
           )}
 
           {loadError && (
@@ -1484,28 +1634,45 @@ export default function LearningPage() {
                     );
                   })}
                 </Stack>
-              ) : (
+              ) : newLearner || (today && batch.length > 0 && !visibleMistakes.length) ? null : (
                 <DirectoryEmpty
+                  action={
+                    !query &&
+                    scope === 'open' && (
+                      <Button variant="default" component={Link} to="/learning/knowledge">
+                        {knowledge.data?.summary.total
+                          ? t({ en: 'Review concepts', zh: '复习知识点' })
+                          : t({ en: 'Diagnose a topic', zh: '诊断新主题' })}
+                      </Button>
+                    )
+                  }
                   icon={scope === 'open' ? <CheckCircleIcon size={24} /> : <HelpIcon size={24} />}
                   title={
                     query
                       ? t({ en: 'No matching exercises', zh: '没有匹配的习题' })
-                      : scope === 'favorite'
-                        ? t({ en: 'No starred exercises yet', zh: '还没有收藏的习题' })
-                        : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })
+                      : scope === 'resolved'
+                        ? t({ en: 'No reviewed exercises yet', zh: '还没有已复习的习题' })
+                        : scope === 'favorite'
+                          ? t({ en: 'No starred exercises yet', zh: '还没有收藏的习题' })
+                          : t({ en: 'No exercises to practice', zh: '暂无待练习的习题' })
                   }
                   description={
                     query
                       ? t({ en: 'Try another search term.', zh: '试试其他搜索词。' })
-                      : scope === 'favorite'
+                      : scope === 'resolved'
                         ? t({
-                            en: 'Star an exercise to keep it here for later.',
-                            zh: '点击星标收藏习题，之后可以在这里继续练习。',
+                            en: 'Mark an exercise reviewed to see it here.',
+                            zh: '标记为已复习的习题会出现在这里。',
                           })
-                        : t({
-                            en: 'Incorrect answers in tutor quizzes will appear here automatically.',
-                            zh: '导师测验中的错误答案会自动收录在这里。',
-                          })
+                        : scope === 'favorite'
+                          ? t({
+                              en: 'Star an exercise to keep it here for later.',
+                              zh: '点击星标收藏习题，之后可以在这里继续练习。',
+                            })
+                          : t({
+                              en: 'Incorrect answers in tutor quizzes will appear here automatically.',
+                              zh: '导师测验中的错误答案会自动收录在这里。',
+                            })
                   }
                 />
               )}

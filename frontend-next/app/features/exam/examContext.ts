@@ -2,7 +2,7 @@ const MAX_INSTRUCTIONS = 2000;
 const MAX_TOPIC = 500;
 
 export type ExamContext = {
-  source: 'draft' | 'reply';
+  source: 'draft' | 'reply' | 'review';
   topic: string;
   instructions: string;
   shortened: boolean;
@@ -28,7 +28,7 @@ export function readExamContext(state: unknown): ExamContext | undefined {
     !context ||
     typeof context !== 'object' ||
     !('source' in context) ||
-    (context.source !== 'draft' && context.source !== 'reply')
+    (context.source !== 'draft' && context.source !== 'reply' && context.source !== 'review')
   )
     return;
   const topic =

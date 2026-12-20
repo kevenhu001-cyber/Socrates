@@ -4,6 +4,7 @@ import { useLanguage } from '../../lib/language';
 import {
   ChevronRightIcon,
   ExamsIcon,
+  GearIcon,
   LibraryIcon,
   PluginsIcon,
   ProjectsIcon,
@@ -76,6 +77,13 @@ const items: MoreItem[] = [
     },
     Icon: ScheduledIcon,
     Glyph: ScheduledGlyph,
+  },
+  {
+    path: '/settings',
+    title: { en: 'Settings', zh: '设置' },
+    description: { en: 'Appearance, language, models and privacy.', zh: '外观、语言、模型与隐私。' },
+    Icon: GearIcon,
+    Glyph: () => <GearIcon size={32} aria-hidden />,
   },
 ];
 

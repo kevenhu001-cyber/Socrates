@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import { useEffect, useState } from 'react';
 import { Stack } from '@mantine/core';
 import { Button as SdkButton } from '@openai/apps-sdk-ui/components/Button';
@@ -41,14 +42,14 @@ export function GeneralSettingsSection() {
       setLanguage(stored);
   }, [account.data, setLanguage]);
 
-  const colorLabel = t({ en: 'Color mode', zh: '颜色模式' });
-  const languageLabel = t({ en: 'Interface language', zh: '界面语言' });
-  const replyLabel = t({ en: 'Answer language', zh: '回答语言' });
+  const colorLabel = t(settingFields.colorMode.label);
+  const languageLabel = t(settingFields.interfaceLanguage.label);
+  const replyLabel = t(settingFields.answerLanguage.label);
 
   return (
     <Stack gap="lg">
       <SettingsSection
-        title={t({ en: 'Appearance & language', zh: '外观与语言' })}
+        title={t(settingFields.appearanceLanguage.label)}
         description={
           account.data
             ? t({ en: 'These choices sync to your account.', zh: '这些选项会同步到你的账户。' })
@@ -126,7 +127,7 @@ export function GeneralSettingsSection() {
         </QueryBoundary>
       </SettingsSection>
       <SettingsSection
-        title={t({ en: 'On this device', zh: '此设备' })}
+        title={t(settingFields.onThisDevice.label)}
         description={t({
           en: 'These preferences stay in this browser.',
           zh: '这些偏好只保存在当前浏览器。',
@@ -151,7 +152,7 @@ export function GeneralSettingsSection() {
             />
           </PreferenceRow>
           <PreferenceRow
-            title={t({ en: 'Show math formulas', zh: '显示数学公式' })}
+            title={t(settingFields.showMathFormulas.label)}
             htmlFor="settings-math"
             description={t({
               en: 'Turn this off to read the LaTeX source.',
@@ -188,10 +189,10 @@ export function DisplaySettingsSection() {
     showGrid,
     setShowGrid,
   } = useDisplayPrefs();
-  const sizeLabel = t({ en: 'Text size', zh: '文字大小' });
-  const widthLabel = t({ en: 'Reading width', zh: '阅读宽度' });
-  const canvasLabel = t({ en: 'Canvas color', zh: '画布颜色' });
-  const gridLabel = t({ en: 'Show grid', zh: '显示网格' });
+  const sizeLabel = t(settingFields.textSize.label);
+  const widthLabel = t(settingFields.readingWidth.label);
+  const canvasLabel = t(settingFields.canvasColor.label);
+  const gridLabel = t(settingFields.showGrid.label);
   const canvasPickers = [
     {
       mode: 'dark' as const,
@@ -227,7 +228,7 @@ export function DisplaySettingsSection() {
           </p>
         </div>
       </figure>
-      <SettingsSection title={t({ en: 'Reading & layout', zh: '阅读与版式' })}>
+      <SettingsSection title={t(settingFields.readingLayout.label)}>
         <div className={styles.preferenceGroup} data-slot="settings-preference-group">
           <PreferenceRow
             title={sizeLabel}

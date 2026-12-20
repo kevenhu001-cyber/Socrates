@@ -1,12 +1,12 @@
 import {
   Alert,
   AppShell,
-  Button,
   Center,
   Drawer,
   Group,
   Menu,
   Modal,
+  Popover,
   Stack,
   Text,
   TextInput,
@@ -55,7 +55,7 @@ import {
 } from '../features/chat/sessionQueries';
 import { readStudioTarget } from '../features/library/studio/studioApi';
 import { MoveConversation, sidebarProjects } from '../features/workspace/ConversationProjects';
-import { api } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { hasLocalColorScheme, useAppearance } from '../lib/display';
 import { useMotionSuppressed } from '../lib/motionPreference';
 import { actionMenuSize, motion } from '../lib/theme';
@@ -75,6 +75,7 @@ import {
   ExamsIcon,
   FileTextIcon,
   GearIcon,
+  HelpIcon,
   HomeIcon,
   MobileMenuIcon,
   PanelIcon,
@@ -161,11 +162,39 @@ function restoreSessionSnapshot(
   else client.setQueryData(key, previous);
 }
 
+function mutationErrorMessage(error: unknown, t: ReturnType<typeof useLanguage>) {
+  const status = error instanceof ApiError ? error.status : 0;
+  if (status === 401 || status === 403)
+    return t({
+      en: 'You do not have permission to change this conversation. Sign in again and retry.',
+      zh: '没有权限修改这条对话，请重新登录后重试。',
+    });
+  if (status === 404)
+    return t({
+      en: 'This conversation may have been removed. Refresh the list and try again.',
+      zh: '这条对话可能已被删除，请刷新列表后重试。',
+    });
+  if (status === 429)
+    return t({
+      en: 'Too many attempts. Wait a moment and try again.',
+      zh: '操作过于频繁，请稍等片刻后重试。',
+    });
+  return t({
+    en: 'Could not update the conversation. Check your connection and try again.',
+    zh: '无法更新对话，请检查网络连接后重试。',
+  });
+}
+
 function mutationErrorToast(error: unknown, t: ReturnType<typeof useLanguage>) {
   toast({
-    message: `${t({ en: 'Could not update the conversation', zh: '无法更新对话' })}: ${error instanceof Error ? error.message : String(error)}`,
+    message: mutationErrorMessage(error, t),
     tone: 'error',
   });
+}
+
+function platformShortcut(chord: string): string {
+  const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
+  return mac ? chord.replace('Ctrl+', '⌘').replace('+', '') : chord;
 }
 
 function composingKey(event: globalThis.KeyboardEvent) {
@@ -691,6 +720,9 @@ function Navigation({
   const t = useLanguage();
   const location = useLocation();
   const reduceMotion = useMotionSuppressed();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyCloseTimer = useRef<number | undefined>(undefined);
+  const historyTriggerRef = useRef<HTMLButtonElement>(null);
   const primaryNavigation = [tutorNavigation, libraryNavigation, pluginNavigation];
   const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
@@ -698,9 +730,26 @@ function Navigation({
   const search = t({ en: 'Search chats', zh: '搜索对话' });
   const signInLabel = t({ en: 'Sign in', zh: '登录' });
   const settings = t({ en: 'Settings', zh: '设置' });
+  const searchHint = `${search} (${platformShortcut('Ctrl+K')})`;
+  const newChatHint = `${newChat} (${platformShortcut('Ctrl+Shift+O')})`;
   const collapseLabel = collapsed
     ? t({ en: 'Expand sidebar', zh: '展开侧边栏' })
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
+  const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
+  const historyLabel = t({ en: 'Recent and projects', zh: '最近对话与项目' });
+  const openHistory = () => {
+    window.clearTimeout(historyCloseTimer.current);
+    setHistoryOpen(true);
+  };
+  const closeHistorySoon = () => {
+    window.clearTimeout(historyCloseTimer.current);
+    historyCloseTimer.current = window.setTimeout(() => setHistoryOpen(false), 180);
+  };
+  const closeRailOverlay = () => {
+    setHistoryOpen(false);
+    onNavigate();
+  };
+  useEffect(() => () => window.clearTimeout(historyCloseTimer.current), []);
   // The rail keeps only the glyph, so the row's name moves into a hover tip.
   const rowTip = (label: string, node: ReactElement) => (
     <ActionHint key={label} label={label} side="right" disabled={!collapsed}>
@@ -870,6 +919,7 @@ function Navigation({
               onClick={onOpenSearch}
               aria-label={search}
               aria-keyshortcuts="Control+K Meta+K"
+              title={searchHint}
             >
               <SearchIcon size={20} />
             </SdkButton>
@@ -907,7 +957,7 @@ function Navigation({
         </Link>
         <div className={styles.navHeaderActions}>
           {!collapsed && (
-            <ActionHint label={search} side="bottom">
+            <ActionHint label={searchHint} side="bottom">
               <SdkButton
                 color="secondary"
                 variant="ghost"
@@ -917,12 +967,13 @@ function Navigation({
                 onClick={onOpenSearch}
                 aria-label={search}
                 aria-keyshortcuts="Control+K Meta+K"
+                title={searchHint}
               >
                 <SearchIcon size={18} />
               </SdkButton>
             </ActionHint>
           )}
-          <ActionHint label={collapseLabel} side="bottom">
+          <ActionHint label={collapseHint} side="bottom">
             <SdkButton
               color="secondary"
               variant="ghost"
@@ -932,7 +983,9 @@ function Navigation({
               data-rail-toggle
               onClick={onToggle}
               aria-label={collapseLabel}
+              aria-keyshortcuts="Control+\\ Meta+\\"
               aria-expanded={!collapsed}
+              title={collapseHint}
             >
               <SidebarIcon size={20} />
             </SdkButton>
@@ -941,13 +994,15 @@ function Navigation({
       </div>
       <div className={styles.navRows}>
         {rowTip(
-          newChat,
+          newChatHint,
           <Link
             to="/"
             onClick={onNavigate}
             className={styles.newChat}
             aria-current={location.pathname === '/' ? 'page' : undefined}
             aria-label={newChat}
+            aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
+            title={newChatHint}
           >
             <NewChatIcon size={20} />
             <span>{newChat}</span>
@@ -955,13 +1010,14 @@ function Navigation({
         )}
         {collapsed &&
           rowTip(
-            search,
+            searchHint,
             <button
               type="button"
               className={styles.navLink}
               onClick={onOpenSearch}
               aria-label={search}
               aria-keyshortcuts="Control+K Meta+K"
+              title={searchHint}
             >
               <SearchIcon size={20} />
               <span>{search}</span>
@@ -982,6 +1038,67 @@ function Navigation({
               <span>{t(projectNavigation.title)}</span>
             </NavLink>,
           )}
+        {collapsed && account && (
+          <Popover
+            opened={historyOpen}
+            onChange={setHistoryOpen}
+            position="right-start"
+            offset={8}
+            width={304}
+            withinPortal
+            middlewares={{ flip: true, shift: { padding: 12 } }}
+            transitionProps={{
+              transition: 'fade',
+              duration: reduceMotion ? 0 : motion.fast,
+              exitDuration: reduceMotion ? 0 : motion.micro,
+            }}
+            styles={{ dropdown: { padding: 0, overflow: 'hidden' } }}
+          >
+            <Popover.Target>
+              <button
+                ref={historyTriggerRef}
+                type="button"
+                className={styles.navLink}
+                aria-label={historyLabel}
+                title={historyLabel}
+                aria-haspopup="dialog"
+                aria-expanded={historyOpen}
+                onMouseEnter={openHistory}
+                onMouseLeave={closeHistorySoon}
+                onFocus={openHistory}
+                onClick={() => setHistoryOpen((shown) => !shown)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && historyOpen) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setHistoryOpen(false);
+                  }
+                }}
+              >
+                <ChatIcon size={20} />
+                <span>{historyLabel}</span>
+              </button>
+            </Popover.Target>
+            <Popover.Dropdown
+              className={styles.railHistoryFlyout}
+              onMouseEnter={openHistory}
+              onMouseLeave={closeHistorySoon}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setHistoryOpen(false);
+                  historyTriggerRef.current?.focus({ preventScroll: true });
+                }
+              }}
+            >
+              <div className={styles.railHistoryScroll}>
+                <SidebarProjects user={account.id} close={closeRailOverlay} />
+                <RecentConversations user={account.id} close={closeRailOverlay} mobile={false} />
+              </div>
+            </Popover.Dropdown>
+          </Popover>
+        )}
       </div>
       <div className={styles.navScroll}>
         {!collapsed && location.pathname.startsWith('/library/studio/') && (
@@ -1397,6 +1514,7 @@ function ConversationListOptions({
             size="md"
             className={mobile ? styles.drawerAction : styles.chromeButton}
             aria-label={t({ en: 'Conversation list options', zh: '对话列表选项' })}
+            title={t({ en: 'Conversation list options', zh: '对话列表选项' })}
           >
             {mobile ? <SlidersIcon size={16} /> : <EllipsisIcon size={18} />}
           </SdkButton>
@@ -1431,11 +1549,13 @@ function ConversationListOptions({
         onClose={close}
         title={t({ en: 'Archived conversations', zh: '已归档的对话' })}
         size="md"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        classNames={{ close: styles.modalClose }}
       >
         <Stack gap="xs">
           {restore.error && (
             <Alert color="red" role="alert">
-              {restore.error.message}
+              {mutationErrorMessage(restore.error, t)}
             </Alert>
           )}
           {archived.isPending && (
@@ -1444,7 +1564,14 @@ function ConversationListOptions({
               label={t({ en: 'Loading archived conversations', zh: '正在加载归档对话' })}
             />
           )}
-          {archived.error && <Alert color="red">{archived.error.message}</Alert>}
+          {archived.error && (
+            <Alert color="red">
+              {t({
+                en: 'Could not load archived conversations. Check your connection and try again.',
+                zh: '无法加载归档对话，请检查网络连接后重试。',
+              })}
+            </Alert>
+          )}
           {archivedRows?.length === 0 && (
             <Text size="sm" c="dimmed">
               {t({ en: 'No archived conversations.', zh: '暂无归档对话。' })}
@@ -1495,6 +1622,8 @@ function ConversationListOptions({
           onClose={() => setDeleteTarget(null)}
           centered
           title={t({ en: 'Delete forever?', zh: '永久删除？' })}
+          closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+          classNames={{ close: styles.modalClose }}
         >
           <Stack gap="md">
             <Text size="sm">
@@ -1507,10 +1636,10 @@ function ConversationListOptions({
             </Text>
             {destroy.isError && (
               <Alert color="red" role="alert">
-                {destroy.error.message}
+                {mutationErrorMessage(destroy.error, t)}
               </Alert>
             )}
-            <Group justify="flex-end" gap="sm">
+            <Group justify="flex-end" gap="sm" className={styles.modalActions}>
               <SdkButton color="secondary" variant="soft" onClick={() => setDeleteTarget(null)}>
                 {t({ en: 'Cancel', zh: '取消' })}
               </SdkButton>
@@ -1589,6 +1718,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
             <UnstyledButton
               className={styles.drawerAction}
               aria-label={t({ en: 'Project list options', zh: '项目列表选项' })}
+              title={t({ en: 'Project list options', zh: '项目列表选项' })}
             >
               <SlidersIcon size={16} />
             </UnstyledButton>
@@ -1623,6 +1753,7 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
           to="/projects?create=1"
           onClick={close}
           aria-label={t({ en: 'Create project', zh: '创建项目' })}
+          title={t({ en: 'Create project', zh: '创建项目' })}
         >
           <PlusIcon size={16} />
         </Link>
@@ -2137,7 +2268,11 @@ function RecentLink({
             {t({ en: 'Archive', zh: '归档' })}
           </Menu.Item>
           <Menu.Divider />
-          <Menu.Item color="red" leftSection={<TrashIcon size={15} />} onClick={setConfirming.open}>
+          <Menu.Item
+            className="scTextDanger"
+            leftSection={<TrashIcon size={15} />}
+            onClick={setConfirming.open}
+          >
             {t({ en: 'Delete', zh: '删除' })}
           </Menu.Item>
         </Menu.Dropdown>
@@ -2148,6 +2283,8 @@ function RecentLink({
         onClose={closeTagging}
         title={t({ en: 'Conversation tags', zh: '对话标签' })}
         size="sm"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        classNames={{ close: styles.modalClose }}
       >
         <form
           onSubmit={(event) => {
@@ -2175,17 +2312,17 @@ function RecentLink({
             mb="sm"
           />
           {saveTags.error && (
-            <Alert color="red" mb="sm">
-              {saveTags.error.message}
+            <Alert color="red" mb="sm" role="alert">
+              {mutationErrorMessage(saveTags.error, t)}
             </Alert>
           )}
-          <Group justify="flex-end">
-            <Button variant="light" size="compact-sm" onClick={closeTagging}>
+          <Group justify="flex-end" className={styles.modalActions}>
+            <SdkButton color="secondary" variant="soft" onClick={closeTagging}>
               {t({ en: 'Cancel', zh: '取消' })}
-            </Button>
-            <Button type="submit" size="compact-sm" loading={saveTags.isPending}>
+            </SdkButton>
+            <SdkButton color="primary" type="submit" loading={saveTags.isPending}>
               {t({ en: 'Save', zh: '保存' })}
-            </Button>
+            </SdkButton>
           </Group>
         </form>
       </Modal>
@@ -2194,6 +2331,8 @@ function RecentLink({
         onClose={setConfirming.close}
         title={t({ en: 'Delete conversation', zh: '删除对话' })}
         size="sm"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        classNames={{ close: styles.modalClose }}
       >
         <Text size="sm" mb="md">
           {t({
@@ -2204,18 +2343,18 @@ function RecentLink({
             zh: '删除「' + baseTitle + '」？对话的消息、产物和分享链接都会一并移除。',
           })}
         </Text>
-        <Group justify="flex-end">
-          <Button variant="light" size="compact-sm" onClick={setConfirming.close}>
+        {remove.error && (
+          <Alert color="red" mb="sm" role="alert">
+            {mutationErrorMessage(remove.error, t)}
+          </Alert>
+        )}
+        <Group justify="flex-end" className={styles.modalActions}>
+          <SdkButton color="secondary" variant="soft" onClick={setConfirming.close}>
             {t({ en: 'Cancel', zh: '取消' })}
-          </Button>
-          <Button
-            color="red"
-            size="compact-sm"
-            loading={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
+          </SdkButton>
+          <SdkButton color="danger" loading={remove.isPending} onClick={() => remove.mutate()}>
             {t({ en: 'Delete', zh: '删除' })}
-          </Button>
+          </SdkButton>
         </Group>
       </Modal>
       <output className={styles.srOnly}>{clipboard.copied ? copyLabel : null}</output>
@@ -2271,7 +2410,18 @@ function AccountMenu({
   const language = usePreferences((state) => state.language);
   const setLanguage = usePreferences((state) => state.setLanguage);
   const [opened, setOpened] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const name = account?.displayName || account?.email || t({ en: 'Preferences', zh: '偏好设置' });
+  const shortcuts = [
+    { keys: platformShortcut('Ctrl+K'), label: t({ en: 'Search chats', zh: '搜索对话' }) },
+    {
+      keys: platformShortcut('Ctrl+\\'),
+      label: t({ en: 'Collapse or expand sidebar', zh: '收起或展开侧边栏' }),
+    },
+    { keys: platformShortcut('Ctrl+Shift+O'), label: t({ en: 'New chat', zh: '新对话' }) },
+    { keys: platformShortcut('Ctrl+F'), label: t({ en: 'Find in conversation', zh: '查找对话内容' }) },
+    { keys: platformShortcut('Ctrl+U'), label: t({ en: 'Add files', zh: '添加文件' }) },
+  ];
   const logout = useMutation({
     mutationFn: () => api('/api/v2/auth/logout', { method: 'POST' }),
     onSuccess: async () => {
@@ -2285,14 +2435,15 @@ function AccountMenu({
   });
 
   return (
-    <Menu
-      opened={opened}
-      onChange={setOpened}
-      position={mobile ? 'top-end' : 'top-start'}
-      width={224}
-      offset={8}
-      withinPortal={false}
-    >
+    <>
+      <Menu
+        opened={opened}
+        onChange={setOpened}
+        position={mobile ? 'top-end' : 'top-start'}
+        width={224}
+        offset={8}
+        withinPortal={false}
+      >
       <Menu.Target>
         <UnstyledButton
           className={styles.accountTrigger}
@@ -2345,6 +2496,15 @@ function AccountMenu({
         >
           {t({ en: 'Admin console', zh: '管理控制台' })}
         </Menu.Item>
+        <Menu.Item
+          leftSection={<HelpIcon size={16} />}
+          onClick={() => {
+            setOpened(false);
+            setShortcutsOpen(true);
+          }}
+        >
+          {t({ en: 'Keyboard shortcuts', zh: '键盘快捷键' })}
+        </Menu.Item>
         <Menu.Divider />
         <Menu.Item
           leftSection={dark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
@@ -2389,10 +2549,31 @@ function AccountMenu({
         )}
         {logout.error && (
           <Menu.Label className="scTextDanger" role="alert">
-            {logout.error.message}
+            {t({
+              en: 'Could not sign out. Check your connection and try again.',
+              zh: '退出登录失败，请检查网络连接后重试。',
+            })}
           </Menu.Label>
         )}
-      </Menu.Dropdown>
-    </Menu>
+        </Menu.Dropdown>
+      </Menu>
+      <Modal
+        opened={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        title={t({ en: 'Keyboard shortcuts', zh: '键盘快捷键' })}
+        size="sm"
+        closeButtonProps={{ 'aria-label': t({ en: 'Close', zh: '关闭' }) }}
+        classNames={{ close: styles.modalClose }}
+      >
+        <Stack gap="xs">
+          {shortcuts.map(({ keys, label }) => (
+            <Group key={label} justify="space-between" gap="md" wrap="nowrap">
+              <Text size="sm">{label}</Text>
+              <kbd className={styles.shortcutChord}>{keys}</kbd>
+            </Group>
+          ))}
+        </Stack>
+      </Modal>
+    </>
   );
 }

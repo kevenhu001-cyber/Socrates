@@ -290,3 +290,65 @@
     background: ButtonText;
   }
 }
+
+/* ---- Focus round, study tools and blind-spot reference cards ---- */
+
+.focus,
+.reference {
+  background: var(--sc-soft);
+  border-radius: var(--sc-radius-menu);
+  padding: var(--sc-sp-5);
+  overflow-wrap: anywhere;
+}
+
+.focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-sp-4);
+}
+
+.focus > div {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.round {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.grades button {
+  padding-inline: var(--sc-sp-1);
+}
+
+.launchers > button {
+  min-height: var(--sc-control-touch);
+  max-width: 100%;
+}
+
+.toolBody {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 36rem) {
+  .focus > button {
+    width: 100%;
+  }
+  .round button,
+  .launchers > button {
+    min-height: var(--sc-control-touch);
+  }
+  .launchers > button {
+    flex: 1 1 auto;
+    padding-inline: var(--sc-sp-2);
+  }
+}
+
+@media (max-width: 47.999em) {
+  .toolBody button {
+    min-height: var(--sc-control-touch);
+    max-width: 100%;
+  }
+}

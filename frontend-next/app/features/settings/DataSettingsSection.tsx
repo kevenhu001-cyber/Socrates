@@ -1,3 +1,4 @@
+import { settingFields } from './settingFields';
 import { useState } from 'react';
 import { Group, PasswordInput, Stack, Text } from '@mantine/core';
 import { Alert } from '@openai/apps-sdk-ui/components/Alert';
@@ -68,7 +69,7 @@ export function DataSettingsSection() {
   return (
     <Stack gap="md">
       <SettingsSection
-        title={t({ en: 'Export your data', zh: '导出你的数据' })}
+        title={t(settingFields.exportYourData.label)}
         description={t({
           en: 'Download a JSON copy of your account, sessions, messages, memories, files metadata, projects, and saved providers.',
           zh: '下载账户、对话、消息、记忆、文件元数据、项目和已保存服务商的 JSON 副本。',
@@ -133,7 +134,7 @@ export function DataSettingsSection() {
         </QueryBoundary>
       </SettingsSection>
 
-      <SettingsSection title={t({ en: 'Files and connections', zh: '文件与连接' })}>
+      <SettingsSection title={t(settingFields.filesAndConnections.label)}>
         <Group gap="xs">
           <ButtonLink as={Link} to="/library" color="secondary" variant="soft">
             <LibraryIcon size={18} />

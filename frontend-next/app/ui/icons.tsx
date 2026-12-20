@@ -145,6 +145,28 @@ export function PanelIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
+/** Split-pane workspace glyph: distinct from the navigation SidebarIcon. */
+export function WorkspaceIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <rect x="3.25" y="4.25" width="17.5" height="15.5" rx="3.5" />
+      <path d="M13.75 4.5v15" />
+      <path d="M7 9h3.5M7 12h3.5" opacity="0.55" />
+    </svg>
+  );
+}
 export const NewChatIcon = icon(ComposeEditSquare);
 export const SidebarCollapseIcon = icon(SidebarCollapseLeft);
 export const SearchIcon = icon(Search);
