@@ -328,7 +328,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     LaunchedEffect(ui.loggedIn, ui.baseUrl) { if (!ui.loggedIn) { globalSearch = false; pendingSearchHit = null; searchOpenError = null; jumpId = null; projectPicker = false; uploadedFiles = false; reasoningMenu = false; resource = null; account = false; shareSession = null; learningId = null; learningKind = null } }
     LaunchedEffect(ui.error) { ui.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
-    LaunchedEffect(ui.loggedIn, ui.accountId, ui.current == null, ui.messages.isEmpty(), ui.incognito) { vm.loadHomeStarterSuggestions() }
+    LaunchedEffect(ui.loggedIn, ui.accountId, ui.current == null, ui.messages.isEmpty(), ui.incognito, ui.busy) { vm.loadHomeStarterSuggestions() }
     LaunchedEffect(ui.showAuth) { if (ui.showAuth) drawer.close() }
     BackHandler(drawer.isOpen || voice.active || find || work || resource == "教学与测验") {
         when {

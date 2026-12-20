@@ -145,4 +145,8 @@ class FeatureScreensContractTest {
         val viewModel = source("ChatViewModel.kt")
         assertTrue(viewModel.contains("queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused"))
     }
+
+    @Test fun homeStarterLoadRetriesAfterStartupBusyStateSettles() {
+        assertTrue(source("SocratesApp.kt").contains("ui.incognito, ui.busy) { vm.loadHomeStarterSuggestions() }"))
+    }
 }
