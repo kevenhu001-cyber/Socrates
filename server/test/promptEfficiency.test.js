@@ -228,7 +228,6 @@ test('intent is the request, not a filename, an unrelated English word or a sche
     const [system] = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       hop.names,
-      undefined,
       context.chartTemplate,
     );
     const sample = JSON.parse(
@@ -284,7 +283,6 @@ test('first offer distinguishes formulas, observed samples and requests for pros
     const [system] = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       hop.names,
-      undefined,
       ctx.chartTemplate,
       ctx.acAnalysis,
     );
@@ -381,7 +379,6 @@ test('a simple slider function uses the compact contract and a live-state exampl
     const [system] = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       hop.names,
-      undefined,
       ctx.chartTemplate,
       ctx.acAnalysis,
       ctx.sliderFunction,
@@ -464,7 +461,6 @@ test('simulations and slider questions still route to the full renderer or to pr
     const [system] = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       hop.names,
-      undefined,
       ctx.chartTemplate,
       ctx.acAnalysis,
       ctx.sliderFunction,
@@ -495,7 +491,6 @@ test('simulations and slider questions still route to the full renderer or to pr
     const [system] = await appendToolRoutingHints(
       [{ role: 'system', content: 'base' }],
       hop.names,
-      undefined,
       ctx.chartTemplate,
       ctx.acAnalysis,
       ctx.sliderFunction,

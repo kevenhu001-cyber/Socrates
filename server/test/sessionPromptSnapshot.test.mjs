@@ -313,3 +313,53 @@ test('ownership failures are never degraded away', async () => {
     /Session not found/,
   );
 });
+
+test('composeChatTurnPrompt keeps the system prompt byte-stable across turns and parks the clock at the user tail', async () => {
+  const { composeChatTurnPrompt } = await import('../src/routes/chat/prepare/prompts.ts');
+  const storedPrompt = 'Frozen snapshot system prompt';
+  const buildMessages = (question) => [
+    { role: 'user', content: 'Earlier question' },
+    { role: 'assistant', content: 'Earlier answer' },
+    { role: 'user', content: question },
+  ];
+  const options = {
+    teacherPrompt: null,
+    assistantPrompt: null,
+    recall: [],
+    clientTimeZone: 'Asia/Shanghai',
+  };
+  const turnOne = composeChatTurnPrompt(
+    storedPrompt,
+    splitPromptContext(buildMessages('What time zone am I in?'), 'chat'),
+    options,
+  );
+  // A follow-up turn some time later re-runs the same composition path.
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const turnTwo = composeChatTurnPrompt(
+    storedPrompt,
+    splitPromptContext(buildMessages('And what day is it?'), 'chat'),
+    options,
+  );
+
+  /* The cross-turn cache contract: nothing in the system prompt may vary
+     with the wall clock, or every byte after it — the whole conversation —
+     is reprocessed at full price on each new turn. */
+  assert.equal(turnTwo.systemPrompt, turnOne.systemPrompt);
+  assert.doesNotMatch(turnOne.systemPrompt, /current instant is/);
+
+  /* The live clock rides the tail of the current user message instead,
+     frozen for the turn, in both turns — and it is the only copy. */
+  for (const turn of [turnOne, turnTwo]) {
+    const lastUser = [...turn.conversation].reverse().find((m) => m.role === 'user');
+    assert.match(lastUser.content, /\[Server turn context\]\nThe current instant is /);
+    assert.match(lastUser.content, /The device time zone is Asia\/Shanghai\./);
+    const allText = turn.conversation
+      .filter((m) => typeof m.content === 'string')
+      .map((m) => m.content)
+      .join('\n');
+    assert.equal((allText.match(/The current instant is/g) || []).length, 1);
+    /* History stays clean: earlier messages never carry the ephemeral note. */
+    const firstUser = turn.conversation.find((m) => m.role === 'user');
+    assert.doesNotMatch(firstUser.content, /Server turn context/);
+  }
+});

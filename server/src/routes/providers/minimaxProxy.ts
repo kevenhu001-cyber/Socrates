@@ -124,6 +124,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
       teacherPrompt,
       assistantPrompt,
       recall: [memoryBlock?.prompt],
+      clientTimeZone: req.body?.clientTimeZone,
     });
     const systemPrompt = insertProviderIdentity(prompt.systemPrompt, identity);
     let conversation = prompt.conversation;

@@ -73,8 +73,13 @@ export function appendTurnContext(
   instructions: string[],
   recall: string | null,
   serverTurn: string | null = null,
+  /* The frozen turn clock and device zone, rendered by the compose layer.
+     Neutral reference data, so it leads the suffix: the behavioral blocks
+     below benefit from the positions closer to generation. */
+  turnTime: string | null = null,
 ): ProviderMessage[] {
   const blocks = [
+    ...(turnTime ? [turnTime] : []),
     /* Server-owned turn behavior (RN-6 learning modes) leads, so the
        client-supplied lesson context below is read as subordinate to it. */
     ...(serverTurn ? [serverTurn] : []),

@@ -106,6 +106,8 @@ export function composeChatTurnPrompt(
     assistantPrompt: string | null;
     recall: Array<string | null | undefined>;
     learningTurn?: string | null;
+    /* Client-reported IANA time zone, validated inside renderTurnTimeContext. */
+    clientTimeZone?: unknown;
   },
 ): { systemPrompt: string; conversation: ProviderMessage[] } {
   const clientBlocks = hasClientSystemPrefix(context.initialization)
@@ -131,8 +133,31 @@ export function composeChatTurnPrompt(
       context.turnInstructions,
       [clientContext, ...options.recall].filter(Boolean).join('\n\n') || null,
       options.learningTurn,
+      renderTurnTimeContext(new Date(), options.clientTimeZone),
     ),
   };
+}
+
+/* The live clock is TURN-VARYING data, so it cannot live in the system
+   prompt: any byte that differs between turns invalidates the upstream
+   cache for the entire conversation that follows it. It rides at the tail
+   of the current user message instead — the same position memory recall
+   and client turn instructions use — where it is frozen for the whole
+   turn, closest to generation, and never persisted into history. This is
+   also the ONLY fresh clock the model sees: the frozen snapshot carries
+   the session-initialization time, honestly labeled as such. Rendered
+   unconditionally because date awareness matters in plain chat too ("is
+   this still true in 2026?"), not just when schedule_task is callable. */
+export function renderTurnTimeContext(instant: Date, clientTimeZone?: unknown): string {
+  let zone: string | undefined;
+  if (typeof clientTimeZone === 'string' && /^[a-zA-Z0-9_+\-/]{1,80}$/.test(clientTimeZone)) {
+    try {
+      zone = Intl.DateTimeFormat('en', { timeZone: clientTimeZone }).resolvedOptions().timeZone;
+    } catch {
+      // empty-catch: intentional — an unknown client time zone needs clarification in chat.
+    }
+  }
+  return `[Server turn context]\nThe current instant is ${instant.toISOString()}. The device time zone is ${zone ?? 'unknown'}.`;
 }
 
 /* Some OpenAI-compatible providers truncate function descriptions. Keep a
@@ -347,15 +372,10 @@ When \`web_fetch\` is supplied, call it to read specific URLs discovered via sea
 export async function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
   toolNames: string[],
-  clientTimeZone?: unknown,
   chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
   acAnalysis = false,
   sliderFunction = false,
   connectedServices: readonly string[] = [],
-  /* Frozen at turn start by the caller: this appendix is re-rendered on every
-     tool hop, and a live clock would make the system prefix differ on each
-     one, defeating upstream prompt caching for no scheduling benefit. */
-  turnInstant?: Date,
 ): Promise<T[]> {
   const nameSet = new Set(toolNames.filter((name): name is string => typeof name === 'string'));
   const blocks: string[] = [];
@@ -412,17 +432,9 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
     if (nameSet.has('get_ui_contract')) blocks.push(GET_UI_CONTRACT_ROUTING_HINT);
   }
   if (nameSet.has('schedule_task')) {
-    let zone: string | undefined;
-    if (typeof clientTimeZone === 'string' && /^[a-zA-Z0-9_+\-/]{1,80}$/.test(clientTimeZone)) {
-      try {
-        zone = Intl.DateTimeFormat('en', { timeZone: clientTimeZone }).resolvedOptions().timeZone;
-      } catch {
-        // empty-catch: intentional — an unknown client time zone needs clarification in chat.
-      }
-    }
     blocks.push(
       `## Scheduled tasks
-The current instant is ${(turnInstant ?? new Date()).toISOString()}. ${zone ? `The device time zone is ${zone}.` : 'The device time zone is unknown.'} Resolve local times in the user's requested zone or the device zone, and write the first future run as an explicit ISO offset. Recurrence uses elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
+The current instant and device time zone are in the server turn context beside the user's message. Resolve local times in the user's requested zone or the device zone, and write the first future run as an explicit ISO offset. Recurrence uses elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
     );
   }
   if (nameSet.has('read_attachment')) blocks.push(READ_ATTACHMENT_ROUTING_HINT);

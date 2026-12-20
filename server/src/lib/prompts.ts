@@ -194,6 +194,13 @@ export function getFunctionSliderPrompt() {
   return loadPrompt(path.resolve(REPO_ROOT, 'prompts/function-slider.md'));
 }
 
+/** Server-owned prompt for the scheduled-task worker. The worker runs on
+ * the user's own provider, so — exactly like the provider-identity rule for
+ * chat snapshots — the file must never name a built-in product identity. */
+export function getScheduledTaskPrompt() {
+  return loadPrompt(path.resolve(REPO_ROOT, 'prompts/scheduled-task.md'));
+}
+
 /* Lazy prompt contracts served through get_ui_contract({kind:"prompt"}).
  * One `## <name>` section per contract in prompts/contracts.md; the index
  * is derived from the headings so new sections need no schema change. */

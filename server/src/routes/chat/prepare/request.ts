@@ -209,6 +209,7 @@ export async function prepareChatRequest(
     teacherPrompt,
     assistantPrompt,
     recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap, redoMistakeBlock],
+    clientTimeZone: parsed.clientTimeZone,
     learningTurn:
       [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||
       null,

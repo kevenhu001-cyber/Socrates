@@ -1107,29 +1107,37 @@ describe('appendToolRoutingHints', () => {
     assert.doesNotMatch(out[0].content, /Codex workspace agent/);
   });
 
-  test('the frozen turn instant keeps the appendix byte-stable across hops', async () => {
-    const instant = new Date('2026-12-06T10:00:00.000Z');
-    const render = (now) =>
+  test('the routing appendix carries no clock and stays byte-stable across hops and turns', async () => {
+    const render = () =>
       appendToolRoutingHints(
         [{ role: 'system', content: 'base' }],
         ['schedule_task', 'web_search'],
-        'Asia/Shanghai',
         undefined,
         false,
         false,
         [],
-        now,
       );
-    const hopOne = await render(instant);
-    // A later hop re-renders the appendix some seconds on; the frozen instant
-    // must produce byte-identical content so upstream caching keeps its hit.
+    const hopOne = await render();
+    // A later hop — or a later turn — re-renders the appendix; nothing in it
+    // may vary over time or the whole conversation downstream loses its
+    // upstream cache hit. The live clock lives in the turn tail instead.
     await new Promise((resolve) => setTimeout(resolve, 30));
-    const hopTwo = await render(instant);
+    const hopTwo = await render();
     assert.equal(hopTwo[0].content, hopOne[0].content);
-    assert.match(hopOne[0].content, /The current instant is 2026-12-06T10:00:00\.000Z/);
-    // Without the frozen instant the live clock still works for one-shot callers.
-    const live = await render();
-    assert.match(live[0].content, /The current instant is /);
+    assert.doesNotMatch(hopOne[0].content, /The current instant is/);
+    assert.match(hopOne[0].content, /explicit ISO offset/);
+  });
+
+  test('renderTurnTimeContext renders the frozen clock with a validated zone', async () => {
+    const { renderTurnTimeContext } = await import('../src/routes/chat/prepare/prompts.ts');
+    const instant = new Date('2026-12-06T10:00:00.000Z');
+    assert.equal(
+      renderTurnTimeContext(instant, 'Asia/Shanghai'),
+      '[Server turn context]\nThe current instant is 2026-12-06T10:00:00.000Z. The device time zone is Asia/Shanghai.',
+    );
+    assert.match(renderTurnTimeContext(instant), /time zone is unknown\./);
+    assert.match(renderTurnTimeContext(instant, 'not a zone!!'), /time zone is unknown\./);
+    assert.match(renderTurnTimeContext(instant, 'America/New_York'), /America\/New_York\./);
   });
 
   test('asks for one search and one fetch when that is enough', async () => {

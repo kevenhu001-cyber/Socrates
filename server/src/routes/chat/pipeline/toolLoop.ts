@@ -297,10 +297,6 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const turnCompatibility: TurnCompatibility = new Set();
     let citationSealed = false;
     let citationRetryText = '';
-    /* Frozen turn clock for the scheduling routing hint. Re-rendered per hop,
-       it must not differ between hops or the upstream prompt prefix changes. */
-    const turnInstant = new Date();
-
     for (
       let iter = 0;
       iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES + MAX_EMPTY_ANSWER_REPAIRS &&
@@ -327,12 +323,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       let requestMessages = await appendToolRoutingHints(
         workingMessages,
         activeToolNames,
-        req.body?.clientTimeZone,
         toolCtx.chartTemplate,
         toolCtx.acAnalysis,
         toolCtx.sliderFunction,
         toolCtx.connectorCatalog.services,
-        turnInstant,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
