@@ -598,18 +598,21 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       if (boundedToolCalls.length === 0) {
         // Never manufacture calls from text. Mixed responses with a native
         // call take the ordinary dispatch path and must not be replayed.
-        if (markup.detected) {
-          if (markupRepairHop >= 0 || proseOnly || toolCallsThisTurn.length) break;
+        if (markup.detected && markupRepairHop < 0 && !proseOnly && !toolCallsThisTurn.length) {
           const prompt = await getToolProtocolRecoveryPrompt();
-          if (!prompt?.trim()) break;
-          markupRepairHop = iter + 1;
-          continuingAnswer = !toolsAllowed;
-          if (iterContent.trim())
-            workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
-          workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
-          continue;
+          if (prompt?.trim()) {
+            markupRepairHop = iter + 1;
+            continuingAnswer = !toolsAllowed;
+            if (iterContent.trim())
+              workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
+            workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
+            continue;
+          }
         }
+        // Stripped markup isn't a truncation to continue. A marker-only
+        // synthesis hop can still use the existing bounded prose recovery.
         if (
+          !markup.detected &&
           iterFinishReason === 'length' &&
           iterContent.trim() &&
           lengthContinues < MAX_LENGTH_CONTINUES &&
