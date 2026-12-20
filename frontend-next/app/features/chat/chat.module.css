@@ -2359,6 +2359,8 @@
   line-height: var(--sc-leading-snug);
   cursor: pointer;
 }
+/* The source anchor is not stable until settled prose replaces its skeleton. */
+.message:has(.proseSkeleton) .responseSourcesTrigger:not([aria-expanded='true']),
 .bottom:has(> button[aria-haspopup='menu'][aria-expanded='true']) .responseSourcesTrigger {
   visibility: hidden;
 }

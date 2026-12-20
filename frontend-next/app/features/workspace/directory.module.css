@@ -137,50 +137,10 @@
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
-.resultIcon {
-  flex: 0 0 auto;
-}
-.filterCount {
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-variant-numeric: tabular-nums;
-}
 .segmented {
   inline-size: fit-content;
   min-inline-size: 0;
   max-inline-size: 100%;
-}
-.itemTable {
-  table-layout: fixed;
-}
-.itemTable th {
-  font-size: var(--sc-fs-xs);
-  color: var(--sc-dimmed);
-  font-weight: var(--sc-weight-medium);
-}
-.itemTable th:first-child,
-.itemTable td:first-child {
-  padding-inline-start: 0;
-}
-.itemTable th:nth-child(2) {
-  width: 24%;
-}
-.itemTable th:nth-child(3) {
-  width: 14%;
-}
-.itemTable th:last-child {
-  width: 3rem;
-}
-.itemTable th:last-child,
-.itemTable td:last-child {
-  padding-inline-end: 0;
-  text-align: end;
-}
-.itemTable .interactive {
-  width: 100%;
-}
-.mobileMeta {
-  display: none;
 }
 .sheet {
   border-block-start: 1px solid var(--sc-line);
@@ -262,15 +222,6 @@
   .toolbar {
     align-items: stretch;
   }
-  .itemTable th:nth-child(2),
-  .itemTable td:nth-child(2),
-  .itemTable th:nth-child(3),
-  .itemTable td:nth-child(3) {
-    display: none;
-  }
-  .mobileMeta {
-    display: inline;
-  }
   .row {
     padding-block: var(--sc-sp-3-5);
   }
@@ -327,42 +278,6 @@
     z-index: 6;
     inset-inline-end: max(16px, env(safe-area-inset-right));
     inset-block-end: 24px;
-  }
-  /* Library list rows read as separated soft cards on the sheet. */
-  .page[data-phone-directory] .itemTable {
-    display: block;
-  }
-  .page[data-phone-directory] .itemTable thead {
-    display: none;
-  }
-  .page[data-phone-directory] .itemTable tbody,
-  .page[data-phone-directory] .itemTable td:first-child,
-  .page[data-phone-directory] .itemTable td:last-child {
-    display: block;
-  }
-  .page[data-phone-directory] .itemTable tr {
-    display: flex;
-    align-items: center;
-    gap: var(--sc-sp-3);
-    margin-block-end: var(--sc-sp-2-5);
-    padding: var(--sc-sp-3) var(--sc-sp-3-5);
-    border-radius: var(--sc-radius-figure);
-    background: var(--sc-phone-card, var(--sc-soft));
-  }
-  .page[data-phone-directory] .itemTable td {
-    padding: 0;
-  }
-  .page[data-phone-directory] .itemTable td:first-child {
-    flex: 1;
-    min-width: 0;
-    padding-inline-start: 0;
-  }
-  .page[data-phone-directory] .resultIcon {
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
-    min-height: 48px;
-    border-radius: var(--sc-radius-menu);
   }
 }
 @media (max-width: 47.999em), (pointer: coarse) {
