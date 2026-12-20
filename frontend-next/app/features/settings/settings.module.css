@@ -348,10 +348,6 @@
   --segmented-control-option-highlight-background-color: var(--sc-hover);
   --color-ring: var(--sc-focus);
 }
-.segments button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .themeSegments {
   --segmented-control-background: transparent;
   --segmented-control-thumb-background: transparent;
@@ -375,8 +371,6 @@
   gap: var(--sc-sp-1-5);
 }
 .themeSegments > button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 3px;
   border-radius: var(--sc-radius-row);
 }
 .themePreview {
@@ -852,7 +846,9 @@
   }
 }
 
-.rail[data-filtered] .tab {overflow-wrap:anywhere;}
+.rail[data-filtered] .tab {
+  overflow-wrap: anywhere;
+}
 .panel [data-setting]:focus-visible {
   outline: 2px solid var(--sc-text);
   outline-offset: var(--sc-sp-1);

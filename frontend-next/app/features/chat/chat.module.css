@@ -30,9 +30,6 @@
   --segmented-control-gutter: 0px;
   --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
 }
-.homeMode [role='radio']:focus-visible {
-  outline-offset: -2px;
-}
 /* The selected segment keeps full ink; only the resting label is dimmed. */
 .homeMode :is([role='radio'][data-state='off']) {
   color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
@@ -83,10 +80,6 @@
 .threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--sc-hover);
 }
-.threadTitleButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .threadTitleText {
   min-width: 0;
   overflow: hidden;
@@ -133,10 +126,6 @@
 .mobileThreadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: color-mix(in srgb, var(--sc-text) 8%, transparent);
 }
-.mobileThreadTitleButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .mobileThreadTitleText {
   min-width: 0;
   overflow: hidden;
@@ -161,6 +150,9 @@
   align-items: center;
   gap: 2px;
   margin-inline-start: auto;
+  padding-inline: 2px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-phone-control, transparent);
 }
 @media (max-width: 23em) {
   .mobileThreadTitleButton {
@@ -175,7 +167,7 @@
   }
 }
 .mobileThreadTrail button {
-  color: var(--sc-dimmed);
+  color: var(--sc-phone-text, var(--sc-dimmed));
 }
 
 .threadTitle {
@@ -443,10 +435,6 @@
 }
 .directiveInline[data-preset='site'] {
   color: var(--sc-data-3);
-}
-.directiveInline:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
 }
 .composer[data-stacked] .directiveInline {
   margin-inline-start: 8px;
@@ -787,6 +775,7 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel:is(.modelSettingsPanel) {
     --picker-row: var(--sc-control-touch);
+    font-size: var(--sc-fs-base);
   }
   .modelSearch input[type='search'] {
     font-size: var(--sc-fs-base);
@@ -1066,7 +1055,6 @@
 }
 .composeArea:has(.composer[data-voice]) .starter,
 .composeArea:has(.composer[data-voice]) .homeActions,
-.composeArea:has(.composer[data-voice]) .mobileSuggestions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -1204,7 +1192,7 @@
   white-space: nowrap;
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--sc-radius-dialog);
   box-shadow: var(--sc-shadow-picker);
 }
 .modelSettingsPanel .modelChoices {
@@ -1348,10 +1336,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.attachmentThumb:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 1px;
 }
 .attachmentOverlay {
   position: absolute;
@@ -1513,7 +1497,7 @@
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
   font-size: var(--sc-fs-body);
-  line-height: var(--sc-leading-prose);
+  line-height: var(--sc-leading-normal);
   white-space: pre-wrap;
 }
 
@@ -1815,10 +1799,6 @@
   font-size: 0.875em;
   overflow-wrap: anywhere;
 }
-.markdown .tableScroll:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 .markdown table {
   width: 100%;
   border-collapse: collapse;
@@ -2074,10 +2054,6 @@
   flex: none;
   color: var(--sc-faint);
 }
-.sourceLink:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .sourceLink {
   display: flex;
   align-items: center;
@@ -2296,10 +2272,6 @@
 .bottom .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
   color: var(--sc-text);
   background: var(--sc-hover);
-}
-.bottom .responseSourcesTrigger:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -1px;
 }
 .versionGroup {
   display: inline-flex;
@@ -2597,9 +2569,7 @@
   }
   .toolsMenu:not(
       :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
-    ):not(
-      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus)
-    )
+    ):not(:has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus))
     .toolsGroup:first-of-type
     .toolsGrid
     [role='menuitem']:first-child {
@@ -2655,7 +2625,7 @@
   .footer[data-empty]
     .composer
     :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
-    inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
+    inset: 4px;
   }
 }
 
@@ -2719,6 +2689,39 @@
   }
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-3), env(safe-area-inset-bottom));
+  }
+  /* The reference's generating bar is one 48px pill: add, draft, dictation
+     and the stop disc — no stacked editor or effort label while streaming. */
+  .thread .footer:not([data-empty]) .composer.composer:has(.sendButton[data-generating]) {
+    grid-template-areas:
+      'files files files files files'
+      'add context input options send';
+    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
+    align-items: center;
+    min-height: 48px;
+    padding: 2px;
+    border: 0;
+    row-gap: 0;
+    border-radius: var(--sc-radius-pill);
+  }
+  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input {
+    min-height: 0;
+    padding-top: 0;
+    align-self: center;
+  }
+  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input textarea {
+    padding-inline: 6px;
+  }
+  /* The reference centres the empty follow-up label in the bar: the input
+     sits between a 44px add control and 88px trailing controls, so the
+     leading inset adds that 44px difference back. */
+  .thread
+    .footer:not([data-empty])
+    .composer:has(.sendButton[data-generating])
+    .input
+    textarea:placeholder-shown {
+    padding-inline: calc(var(--sc-control-touch) + var(--sc-sp-0-5)) var(--sc-sp-0-5);
+    text-align: center;
   }
   .footer:not([data-empty]) .composer {
     border-color: transparent;
@@ -2818,7 +2821,7 @@
   }
   .home {
     flex: 1 0 auto;
-    padding-block: min(var(--sc-sp-4), 2dvh) 60px;
+    padding-block: min(var(--sc-sp-4), 2dvh) var(--sc-sp-12);
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
@@ -2836,9 +2839,19 @@
     margin: 4px auto;
     flex: 0 1 min(48vw, 13.25rem);
     min-width: 0;
-    height: var(--sc-control-touch);
+    /* Reference pill is 40px tall; the option pseudo-element keeps the
+       44px touch target without growing the visible control. */
+    height: calc(var(--sc-control-touch) - var(--sc-sp-1));
     padding: 0;
     white-space: nowrap;
+  }
+  .homeMode.homeMode [role='radio'] {
+    position: relative;
+  }
+  .homeMode.homeMode [role='radio']::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sc-sp-0-5)) 0;
   }
   .homeMode.homeMode [role='radio'] {
     flex: 1;
@@ -2867,7 +2880,8 @@
   }
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 32px);
-    max-height: min(var(--tool-menu-available, 60dvh), 26.125rem);
+    max-height: min(var(--tool-menu-available, 60dvh), 27rem);
+    padding: var(--sc-sp-2);
     border-radius: var(--sc-radius-dialog);
     --chat-glass-base: var(--sc-phone-menu, var(--sc-panel));
     --chat-glass-filter: none;
@@ -2879,29 +2893,62 @@
     font-size: var(--sc-fs-md);
     border-radius: var(--sc-radius-pill);
   }
-  .toolsGrid :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 52px;
-    padding-inline: 10px;
-    border-radius: var(--sc-radius-panel);
+  /* Phone tools menu: one flat list like the reference — 22px icons, pill
+     rows with title and inline hint on one line. */
+  .toolsMenu .mobileToolsList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
   }
-  .toolsGrid .menuText {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+  .toolsMenu
+    .mobileToolsList
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-sp-1) var(--sc-sp-2);
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-fs-base);
+    line-height: var(--sc-leading-snug);
+    color: var(--sc-text);
   }
-  .toolsGrid .menuRowTitle {
-    display: -webkit-box;
-    max-inline-size: 100%;
-    overflow: hidden;
-    white-space: normal;
-    line-height: 1.25;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .toolsMenu .mobileToolsList .menuRow {
+    gap: var(--sc-sp-3);
   }
-  .toolsGrid .menuRowHint {
-    max-inline-size: 100%;
-    font-size: var(--sc-fs-xs);
-    line-height: 1.25;
+  .toolsMenu .mobileToolsList .menuText {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--sc-sp-3-5);
+  }
+  .toolsMenu .mobileToolsList .menuRowTitle {
+    flex: none;
+    max-inline-size: 62%;
+    font-weight: var(--sc-weight-regular);
+  }
+  .toolsMenu .mobileToolsList .menuRowHint {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+    max-inline-size: none;
+    font-size: var(--sc-fs-base);
+    line-height: inherit;
+    color: var(--sc-phone-muted, var(--sc-dimmed));
+  }
+  .toolsMenu .mobileToolsList :global(.mantine-Menu-itemSection[data-position='left']) {
+    inline-size: 22px;
+    margin-inline-end: var(--sc-sp-3);
+  }
+  .toolsMenu .mobileToolsList svg {
+    width: 22px;
+    height: 22px;
+  }
+  /* Like the reference's resting first row highlight, until the pointer or
+     keyboard chooses another row. */
+  .toolsMenu:not(
+      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
+    ):not(:has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus))
+    .mobileToolsList
+    [role='menuitem']:first-child {
+    background: var(--sc-phone-selected, var(--sc-hover));
   }
   .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
     padding: 6px 10px 2px;
@@ -3043,12 +3090,12 @@
   .footer[data-empty] .composer .input {
     padding-block: var(--sc-sp-2) var(--sc-sp-1);
   }
-  /* Reference empty composer: one editor line over the control row, 85px
-     tall at 390px, with the text baseline aligned to the reference padding. */
+  /* Reference empty composer: one editor line over the control row, 89px
+     tall at 390px, with the text inset and baseline aligned to the reference. */
   .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
       :has(.attachmentList:not(:empty))
     ) {
-    row-gap: 0;
+    row-gap: var(--sc-sp-0-5);
   }
   .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
       :has(.attachmentList:not(:empty))
@@ -3058,12 +3105,12 @@
     padding-block: 7px 0;
   }
   .composer .directiveInline {
-    margin-inline-start: 14px;
+    margin-inline-start: 11px;
   }
   .composer .input textarea,
   .composer:not([data-stacked]) .input textarea,
   .composer[data-stacked] .input textarea {
-    padding: 0 14px;
+    padding: 0 11px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -3077,6 +3124,7 @@
   }
   .addControl button,
   .sendControl .sendButton,
+  .composerOptions .sendButton,
   .dictationButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
@@ -3166,6 +3214,24 @@
     width: 23px;
     height: 23px;
   }
+  /* The shared 18px empty-composer rule is for the 36px desktop control;
+     the phone reference keeps 22px glyphs inside the 44px targets. */
+  .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
+    width: 20px;
+    height: 20px;
+  }
+  .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
+    width: 23px;
+    height: 23px;
+  }
+  .composer .sendButton[data-voice-shortcut] svg {
+    width: 25px;
+    height: 25px;
+  }
 
   .addControl,
   .sendControl {
@@ -3212,7 +3278,7 @@
     opacity: 0.85;
   }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
-    background: var(--sc-phone-control);
+    background: var(--sc-phone-selected, var(--sc-phone-control));
     color: inherit;
   }
   .footer[data-empty] {
@@ -3416,7 +3482,8 @@
   background: transparent;
 }
 :is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
-  .figureCard:not(.liveSessionPinned .figureCard) .figureCaption {
+  .figureCard:not(.liveSessionPinned .figureCard)
+  .figureCaption {
   margin-inline: 0;
 }
 
@@ -5204,7 +5271,6 @@
   }
 }
 
-
 .surfaceLearnSteps {
   display: grid;
   gap: var(--sc-sp-2);
@@ -5815,8 +5881,7 @@
   padding-block-end: var(--sc-sp-4);
   border-radius: 0 0 var(--sc-radius-figure) var(--sc-radius-figure);
 }
-.simulationViewSlot[data-view='controls']
-  + .simulationViewSlot[data-view='plot']:not([hidden]) {
+.simulationViewSlot[data-view='controls'] + .simulationViewSlot[data-view='plot']:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border-block-start: 1px solid var(--sc-line-soft);
@@ -6434,76 +6499,6 @@
   border-color: var(--sc-line-strong);
   background: var(--sc-hover);
 }
-/* Phone starter chips sit above the composer so first-run hints are visible
-   without taking over the empty canvas. */
-.mobileSuggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin: 0 0 10px;
-}
-.mobileSuggestionsHead {
-  display: flex;
-  align-items: center;
-  padding-inline: 6px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-medium);
-}
-.mobileSuggestionsRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 2px 2px 4px;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: none;
-}
-.mobileActionChip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--sc-control-touch);
-  padding: 0 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-composer-bg, var(--sc-panel));
-  color: var(--sc-text);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.mobileActionChip > svg {
-  flex: none;
-  color: currentColor;
-}
-.mobileActionChip:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-  border-color: var(--sc-line-strong, var(--sc-composer-line));
-}
-.mobileSuggestionsDismiss {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  border: 0;
-  border-radius: var(--sc-radius-circle);
-  background: transparent;
-  color: var(--sc-dimmed);
-  cursor: pointer;
-}
-.mobileSuggestionsDismiss:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-  color: var(--sc-text);
-}
 @media (max-width: 47.999em) {
   .starter {
     flex-wrap: wrap;
@@ -6520,26 +6515,4 @@
 }
 .homeActionMenu {
   padding: 4px;
-}
-
-.deviceTools {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:var(--sc-sp-1);
-}
-.toolsMenu .deviceTools [role='menuitem'] {
-  flex-direction: column;
-  gap: var(--sc-sp-1);
-  padding: var(--sc-sp-2);
-  border-radius: var(--sc-radius-menu);
-  text-align:center;
-}
-.toolsMenu .deviceTools [role='menuitem'] {
-  min-height: 48px;
-  padding: 6px 4px;
-  gap: 2px;
-  font-size: var(--sc-fs-sm);
-}
-.toolsMenu .deviceTools :global(.mantine-Menu-itemSection[data-position='left']) {
-  margin:0;
 }

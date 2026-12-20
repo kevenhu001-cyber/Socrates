@@ -621,8 +621,10 @@ export default function Workspace() {
             aria-expanded={drawerOpened}
             aria-haspopup="dialog"
           >
-            {homePage || activeThread ? (
+            {homePage ? (
               <PanelIcon size={20} />
+            ) : activeThread ? (
+              <MobileMenuIcon size={22} />
             ) : pluginsPage || tasksPage ? (
               <SidebarIcon size={20} />
             ) : (

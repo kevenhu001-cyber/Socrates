@@ -289,17 +289,6 @@ button.object:active {
   margin: 0;
 }
 
-.fontSize:focus-visible,
-.fontTrigger:focus-visible,
-.fontOption:focus-visible,
-.fontSearch:focus-visible,
-.hexInput:focus-visible,
-.alignGroup button:focus-visible,
-.swatches button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
-
 .formatPopover[data-slide-format-popover] {
   min-inline-size: 0;
   padding: 4px;

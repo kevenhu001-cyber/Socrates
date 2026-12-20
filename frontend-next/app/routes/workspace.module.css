@@ -923,11 +923,6 @@ html[data-show-grid='true'] .main {
   .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):focus-visible {
     box-shadow: none;
   }
-  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink):focus-visible::after {
-    box-shadow:
-      inset 0 0 0 2px var(--sc-focus),
-      inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
-  }
   .rail .recentRow {
     --action-gutter: var(--sc-control-touch);
   }
@@ -1303,15 +1298,17 @@ html[data-show-grid='true'] .main {
   .shell[data-phone-chat] .headerSlot > [data-thread-actions] {
     pointer-events: auto;
   }
+  /* Conversation chrome floats like the reference: a filled round menu
+     trigger on the left and a matching control pill beside the title. */
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton {
     border-radius: var(--sc-radius-circle);
-    background: transparent;
+    background: var(--sc-phone-control);
     box-shadow: none;
-    color: var(--sc-dimmed);
+    color: var(--sc-phone-text, var(--sc-text));
   }
   .shell[data-phone-chat] .header:has([data-thread-actions]) .chromeButton svg {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
   }
   .shell[data-phone-chat] .headerSlot:empty {
     display: none;

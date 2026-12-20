@@ -65,9 +65,6 @@
   background: var(--sc-hover);
   color: var(--sc-text);
 }
-.aiScope:focus-visible {
-  outline: 2px solid var(--sc-focus);
-}
 .aiSend.aiSend {
   --color-background-primary-solid: var(--sc-action);
   --color-text-primary-solid: white;
@@ -150,9 +147,6 @@
 :is(.addCommentButton, .zoomControl):is(:hover, [aria-expanded='true']),
 .smallPill > [data-selected] {
   background: var(--sc-hover);
-}
-:is(.addCommentButton, .zoomControl):focus-visible {
-  outline: 2px solid var(--sc-focus);
 }
 .themeDot {
   border: 1px solid var(--sc-line);
@@ -264,7 +258,8 @@
   display: flex;
   gap: clamp(var(--sc-sp-2-5), 1.75cqw, 1.75rem);
   min-height: 0;
-  padding: var(--sc-sp-1) clamp(0.65rem, 1.4cqw, 1.4rem) max(var(--sc-sp-2-5), env(safe-area-inset-bottom)) 0.65rem;
+  padding: var(--sc-sp-1) clamp(0.65rem, 1.4cqw, 1.4rem)
+    max(var(--sc-sp-2-5), env(safe-area-inset-bottom)) 0.65rem;
 }
 .rail {
   display: flex;
@@ -340,12 +335,6 @@
 .add:hover,
 .footer button:last-child:hover {
   background: var(--sc-hover);
-}
-.thumb:focus-visible,
-.add:focus-visible,
-.footer button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
 }
 .stage {
   flex: 1;

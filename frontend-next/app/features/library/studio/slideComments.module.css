@@ -129,11 +129,6 @@ button.chip {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chip:focus-visible,
-.picker summary:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 @media (hover: hover) {
   button.chip:hover {
     color: var(--sc-text);

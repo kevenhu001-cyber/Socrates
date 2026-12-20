@@ -52,10 +52,6 @@
 .actions > a:hover {
   background-color: var(--sc-active);
 }
-.header :is(a, button):focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 1px;
-}
 
 .dialog .body {
   flex: 1;
@@ -137,10 +133,6 @@
 .picture[data-zoom] {
   width: calc(2 * var(--fit));
   cursor: zoom-out;
-}
-.picture:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
 }
 .media[data-kind='audio'] {
   display: grid;

@@ -1586,7 +1586,6 @@ function ConversationComposer({
   const starter = presetForDirective(directive);
   const showHomeActions =
     !followUp && !directive && !conversation.running && !disabled && !incognito;
-  const [homeSuggestionsHidden, setHomeSuggestionsHidden] = useState(false);
   const [quickActionIds, setQuickActionIds] =
     useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
   useEffect(() => {
@@ -1703,7 +1702,6 @@ function ConversationComposer({
     return () => observer.disconnect();
   }, [directive]);
   const voiceShortcut = Boolean(
-    !mobile &&
     !disabled &&
     !draft.trim() &&
     !attachmentCount &&
@@ -1721,66 +1719,6 @@ function ConversationComposer({
           scope={`${userId}:${draftKey}`}
           addLibraryFile={addLibraryFile}
         />
-      )}
-      {showHomeActions && mobile && !homeSuggestionsHidden && (
-        <div
-          className={styles.mobileSuggestions}
-          role="group"
-          aria-label={
-            mode === 'tutor'
-              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
-              : t({ en: 'Quick actions', zh: '快捷操作' })
-          }
-        >
-          <div className={styles.mobileSuggestionsHead}>
-            <span className={styles.mobileSuggestionsTitle}>
-              {mode === 'tutor'
-                ? t({ en: 'Try asking', zh: '试试这样问' })
-                : t({ en: 'Start with', zh: '从这些开始' })}
-            </span>
-          </div>
-          <div className={styles.mobileSuggestionsRow}>
-            {mode === 'tutor'
-              ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.mobileActionChip}
-                    onClick={() => chooseTutorSuggestion(prompt)}
-                  >
-                    <Icon size={16} aria-hidden />
-                    <span>{t(prompt)}</span>
-                  </button>
-                ))
-              : selectedQuickActions.map(({ preset, label, Icon }) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={styles.mobileActionChip}
-                    onClick={() => chooseQuickAction(preset)}
-                  >
-                    <Icon size={16} aria-hidden />
-                    <span>{t(label)}</span>
-                  </button>
-                ))}
-            {mode === 'chat' && (
-              <QuickActionCustomizer
-                selected={quickActionIds}
-                onToggle={toggleQuickAction}
-                mobile
-              />
-            )}
-            <button
-              type="button"
-              className={styles.mobileSuggestionsDismiss}
-              aria-label={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
-              title={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
-              onClick={() => setHomeSuggestionsHidden(true)}
-            >
-              <XmarkIcon size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
       )}
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
@@ -1943,10 +1881,14 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions} data-composer-part="options">
-            <ComposerModelControls
-              mobile={Boolean(mobile)}
-              docked={Boolean(followUp || conversation.running)}
-            />
+            {/* The reference's generating bar is a compact pill: stop control,
+                dictation and draft only — no model/effort label. */}
+            {!(mobile && conversation.running) && (
+              <ComposerModelControls
+                mobile={Boolean(mobile)}
+                docked={Boolean(followUp || conversation.running)}
+              />
+            )}
             <DictationButton
               composer={root}
               showVoiceShortcut={voiceShortcut}
@@ -2412,11 +2354,9 @@ const TUTOR_SUGGESTIONS = [
 function QuickActionCustomizer({
   selected,
   onToggle,
-  mobile = false,
 }: Readonly<{
   selected: readonly QuickActionId[];
   onToggle: (id: QuickActionId) => void;
-  mobile?: boolean;
 }>) {
   const t = useLanguage();
   const label = t({ en: 'Customize quick actions', zh: '自定义快捷操作' });
@@ -2425,13 +2365,11 @@ function QuickActionCustomizer({
       <Menu.Target>
         <button
           type="button"
-          className={
-            mobile ? styles.mobileActionChip : `${styles.homeAction} ${styles.homeActionCustomizer}`
-          }
+          className={`${styles.homeAction} ${styles.homeActionCustomizer}`}
           aria-label={label}
           title={label}
         >
-          <SlidersIcon size={mobile ? 16 : 19} aria-hidden />
+          <SlidersIcon size={19} aria-hidden />
           <span>{t({ en: 'Customize', zh: '自定义' })}</span>
         </button>
       </Menu.Target>
@@ -2606,9 +2544,83 @@ function AttachmentMenu({
         mobile
           ? t({ en: 'Add from library', zh: '从资料空间添加' })
           : t({ en: 'Add library files', zh: '添加资料空间文件' }),
-        mobile
-          ? t({ en: 'Search files', zh: '搜索文件' })
-          : t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' }),
+        t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' }),
+      )}
+    </Menu.Item>
+  );
+  const researchItem = (
+    <Menu.CheckboxItem
+      checked={research}
+      closeMenuOnClick
+      disabled={incognito}
+      data-preset="research"
+      onChange={(checked) => {
+        setDirective(checked ? t(RESEARCH_MODE) : null);
+        if (checked)
+          window.requestAnimationFrame(() =>
+            document.querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')?.focus(),
+          );
+      }}
+    >
+      <span className={styles.menuRow}>
+        <ResearchIcon size={20} className={styles.menuAccentGlyph} />
+        {menuText(
+          t({ en: 'Deep research', zh: '深度调研' }),
+          mobile
+            ? t({ en: 'Detailed report', zh: '详细报告' })
+            : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
+        )}
+      </span>
+    </Menu.CheckboxItem>
+  );
+  const workProjectItem = (
+    <Menu.Item
+      component={Link}
+      to="/projects"
+      leftSection={<ProjectsIcon size={20} />}
+      disabled={incognito}
+    >
+      {menuText(
+        t({ en: 'Work in a project', zh: '在项目中工作' }),
+        t({ en: 'Organize chats', zh: '整理对话' }),
+      )}
+    </Menu.Item>
+  );
+  const canvasItem = (
+    <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
+      {menuText(t({ en: 'Canvas', zh: '草稿画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
+    </Menu.Item>
+  );
+  const practiceExamItem = (
+    <Menu.Item
+      component={Link}
+      to="/exam"
+      state={examContext ? { examContext } : undefined}
+      leftSection={<ExamsIcon size={20} />}
+    >
+      {menuText(
+        t({ en: 'Practice exam', zh: '练习考试' }),
+        examContext?.source === 'draft'
+          ? t({ en: 'From draft', zh: '用草稿出题' })
+          : examContext?.source === 'reply'
+            ? t({ en: 'Latest reply', zh: '围绕回答' })
+            : t({ en: 'Scored quiz', zh: '评分练习' }),
+      )}
+    </Menu.Item>
+  );
+  const connectedAppsItem = (
+    <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
+      {menuText(
+        t({ en: 'Connected apps', zh: '已连接的应用' }),
+        t({ en: 'Context', zh: '上下文' }),
+      )}
+    </Menu.Item>
+  );
+  const templatesItem = (
+    <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
+      {menuText(
+        t({ en: 'Prompt templates', zh: '提示词模板' }),
+        t({ en: 'Reusable', zh: '可复用' }),
       )}
     </Menu.Item>
   );
@@ -2720,167 +2732,121 @@ function AttachmentMenu({
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
         >
-          <div className={styles.toolsGroup} role="group" aria-label={t({ en: 'Add', zh: '添加' })}>
-            <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
-            {mobile ? (
-              <>
-                <div
-                  className={styles.deviceTools}
-                  role="group"
-                  aria-label={t({ en: 'Add from device', zh: '从设备添加' })}
-                >
-                  <Menu.Item
-                    leftSection={<PhotosIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => images.current?.click()}
-                  >
-                    {t({ en: 'Photos', zh: '照片' })}
-                  </Menu.Item>
+          {mobile ? (
+            /* Phone tools menu: one flat list like the reference — 24px
+               icons, title with inline hint, pill rows, no section labels. */
+            <div
+              className={styles.mobileToolsList}
+              role="group"
+              aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
+            >
+              <Menu.Item
+                leftSection={<PhotosIcon size={20} />}
+                disabled={incognito}
+                onClick={() => images.current?.click()}
+              >
+                {t({ en: 'Photos', zh: '照片' })}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<PaperclipIcon size={20} />}
+                disabled={incognito}
+                onClick={openFilePicker}
+              >
+                {t({ en: 'Files', zh: '文件' })}
+              </Menu.Item>
+              {libraryItem}
+              {preset('image')}
+              {workProjectItem}
+              {researchItem}
+              <Menu.Item
+                leftSection={<CameraIcon size={20} />}
+                disabled={incognito}
+                onClick={() => camera.current?.click()}
+              >
+                {t({ en: 'Camera', zh: '相机' })}
+              </Menu.Item>
+              {canvasItem}
+              {preset('write')}
+              {preset('site')}
+              {preset('study')}
+              {preset('analyze')}
+              {preset('explore')}
+              {practiceExamItem}
+              <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
+                {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
+              </Menu.Item>
+              {connectedAppsItem}
+              {templatesItem}
+            </div>
+          ) : (
+            <>
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Add', zh: '添加' })}
+              >
+                <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
                   <Menu.Item
                     leftSection={<PaperclipIcon size={20} />}
                     disabled={incognito}
                     onClick={openFilePicker}
                   >
-                    {t({ en: 'Files', zh: '文件' })}
+                    <span className={styles.menuRow}>
+                      {menuText(
+                        t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                        t({ en: 'Upload from your computer', zh: '从计算机上传' }),
+                      )}
+                      <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+                    </span>
                   </Menu.Item>
-                  <Menu.Item
-                    leftSection={<CameraIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => camera.current?.click()}
-                  >
-                    {t({ en: 'Camera', zh: '相机' })}
-                  </Menu.Item>
+                  {libraryItem}
                 </div>
-                {libraryItem}
-              </>
-            ) : (
-              <div className={styles.toolsGrid}>
-                <Menu.Item
-                  leftSection={<PaperclipIcon size={20} />}
-                  disabled={incognito}
-                  onClick={openFilePicker}
-                >
-                  <span className={styles.menuRow}>
-                    {menuText(
-                      t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                      t({ en: 'Upload from your computer', zh: '从计算机上传' }),
-                    )}
-                    <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-                  </span>
-                </Menu.Item>
-                {libraryItem}
               </div>
-            )}
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Create', zh: '创建' })}
-          >
-            <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              {preset('image')}
-              {preset('write')}
-              {preset('site')}
-              <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-                {menuText(
-                  t({ en: 'Canvas', zh: '草稿画布' }),
-                  t({ en: 'Scratchpad', zh: '草稿纸' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
-          >
-            <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              {preset('study')}
-              <Menu.CheckboxItem
-                checked={research}
-                closeMenuOnClick
-                disabled={incognito}
-                onChange={(checked) => {
-                  setDirective(checked ? t(RESEARCH_MODE) : null);
-                  if (checked)
-                    window.requestAnimationFrame(() =>
-                      document
-                        .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
-                        ?.focus(),
-                    );
-                }}
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Create', zh: '创建' })}
               >
-                <span className={styles.menuRow}>
-                  <ResearchIcon size={20} className={styles.menuAccentGlyph} />
-                  {menuText(
-                    t({ en: 'Deep research', zh: '深度调研' }),
-                    mobile
-                      ? t({ en: 'Detailed report', zh: '详细报告' })
-                      : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
-                  )}
-                </span>
-              </Menu.CheckboxItem>
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Item
-                component={Link}
-                to="/exam"
-                state={examContext ? { examContext } : undefined}
-                leftSection={<ExamsIcon size={20} />}
+                <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {preset('image')}
+                  {preset('write')}
+                  {preset('site')}
+                  {canvasItem}
+                </div>
+              </div>
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
               >
-                {menuText(
-                  t({ en: 'Practice exam', zh: '练习考试' }),
-                  examContext?.source === 'draft'
-                    ? t({ en: 'From draft', zh: '用草稿出题' })
-                    : examContext?.source === 'reply'
-                      ? t({ en: 'Latest reply', zh: '围绕回答' })
-                      : t({ en: 'Scored quiz', zh: '评分练习' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
-          >
-            <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              <Menu.Item
-                component={Link}
-                to="/projects"
-                leftSection={<ProjectsIcon size={20} />}
-                disabled={incognito}
+                <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {preset('study')}
+                  {researchItem}
+                  {preset('analyze')}
+                  {preset('explore')}
+                  {practiceExamItem}
+                </div>
+              </div>
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
               >
-                {menuText(
-                  t({ en: 'Work in a project', zh: '在项目中工作' }),
-                  t({ en: 'Organize chats', zh: '整理对话' }),
-                )}
-              </Menu.Item>
-              {mobile && (
-                <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
-                  {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
-                </Menu.Item>
-              )}
-              <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-                {menuText(
-                  t({ en: 'Connected apps', zh: '已连接的应用' }),
-                  t({ en: 'Context', zh: '上下文' }),
-                )}
-              </Menu.Item>
-              <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-                {menuText(
-                  t({ en: 'Prompt templates', zh: '提示词模板' }),
-                  t({ en: 'Reusable', zh: '可复用' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
+                <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {workProjectItem}
+                  {connectedAppsItem}
+                  {templatesItem}
+                </div>
+              </div>
+            </>
+          )}
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker

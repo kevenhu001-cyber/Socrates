@@ -1276,7 +1276,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -2964,9 +2964,9 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await expect(thread).toHaveCSS('background-color', 'rgb(13, 13, 13)');
       } else {
-        await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await expect(thread).not.toHaveCSS('background-color', 'rgb(13, 13, 13)');
       }
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
@@ -3280,8 +3280,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The dark phone editor matches the measured #1b1b1b composer fill.
-  expect(emptyEditorTone).toEqual([27, 27, 27, 255]);
+  // The dark phone editor matches the reference #212121 composer fill.
+  expect(emptyEditorTone).toEqual([33, 33, 33, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -3289,13 +3289,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer keeps the single dictation trigger and a disabled
-     send control; it never offers a second dictation disc in the send slot. */
+  /* The empty composer shows the reference's blue voice disc in the send
+     slot; typing swaps it for the send arrow. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
-  const emptySend = page.getByRole('button', { name: 'Send message' });
-  await expect(emptySend).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(1);
-  for (const control of [tools, voice]) {
+  const voiceDisc = page.getByRole('button', { name: 'Record voice message' });
+  await expect(voiceDisc).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  for (const control of [tools, voice, voiceDisc]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -6545,7 +6545,7 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
@@ -6604,9 +6604,9 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page).toHaveURL(`/chat/${richId}`);
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await page.reload();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
@@ -6619,7 +6619,7 @@ test('shared appearance and chat controls follow the reference across desktop an
     .poll(async () => {
       const bounds = await menu.boundingBox();
       return Boolean(
-        bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 419,
+        bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 432,
       );
     })
     .toBe(true);
@@ -7937,5 +7937,34 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   await expect(page.getByText('已选 1 项')).toHaveCount(0);
   await page.getByText('全部', { exact: true }).click();
   await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('phone generating composer collapses to the compact reference bar', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => {
+    finishResponse = resolve;
+  });
+  const { errors } = await fixture(page, holdResponse);
+  await seedMediumEffort(page);
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await input.fill('Explain derivatives.');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+  const composer = page.locator('[data-composer-root]');
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(48);
+  await expect(composer).toHaveCSS('border-radius', '999px');
+  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-generating.png'),
+    animations: 'disabled',
+  });
+  finishResponse();
   expect(errors).toEqual([]);
 });

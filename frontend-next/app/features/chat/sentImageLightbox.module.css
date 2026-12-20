@@ -128,7 +128,6 @@ button.pill {
   -webkit-tap-highlight-color: transparent;
 }
 .dialog .viewport:focus-visible {
-  outline-offset: -2px;
   border-radius: var(--sc-radius-panel);
 }
 .canvas {
