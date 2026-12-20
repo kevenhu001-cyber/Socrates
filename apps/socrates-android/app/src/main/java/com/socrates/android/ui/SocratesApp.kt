@@ -464,7 +464,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         onResumeQueuedMessages = vm::resumeQueuedMessages)
                     }
                 }
-                if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) ChatBottomNav(
+                if (!voice.active && WindowInsets.ime.getBottom(LocalDensity.current) == 0) ChatBottomNav(
                     work = work,
                     onHome = {
                         focus.clearFocus()

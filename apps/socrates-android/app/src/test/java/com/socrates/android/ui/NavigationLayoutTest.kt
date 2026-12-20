@@ -21,7 +21,7 @@ class NavigationLayoutTest {
         assertTrue(app.contains("Triple(\"主页\", ReferenceGlyph.Home"))
         assertTrue(app.contains("Triple(\"学习中心\", ReferenceGlyph.Learning"))
         assertTrue(app.contains("Triple(\"更多\", ReferenceGlyph.MoreApps"))
-        assertTrue(app.contains("WindowInsets.ime.getBottom(LocalDensity.current) == 0"))
+        assertTrue(app.contains("!voice.active && WindowInsets.ime.getBottom(LocalDensity.current) == 0"))
     }
 
     @Test fun savedConversationWithoutMessagesKeepsMenuAvailable() {
