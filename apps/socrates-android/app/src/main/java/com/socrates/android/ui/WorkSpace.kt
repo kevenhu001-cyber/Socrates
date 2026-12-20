@@ -3,14 +3,15 @@ package com.socrates.android.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Unit, onFeature: (String) -> Unit) {
@@ -23,7 +24,7 @@ fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Un
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text("把想法，变成进展。", Modifier.padding(horizontal = 8.dp).semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall, color = SocratesDesign.Ink)
+                fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SocratesButton(onClick = onOpenChat, modifier = Modifier.weight(1f)) { Text("继续对话") }
                 SocratesOutlinedButton(onClick = onAttach, modifier = Modifier.weight(1f)) { Text("添加资料") }

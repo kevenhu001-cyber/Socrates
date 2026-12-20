@@ -80,7 +80,7 @@ class FeatureScreensContractTest {
         assertTrue(text.contains("key = \"providers-\$accountKey-\$server\""))
         assertTrue(text.contains("decorFitsSystemWindows = false"))
         assertTrue(text.contains("windowInsetsPadding(AppSafeInsets)"))
-        assertTrue(text.contains("heightIn(min = 60.dp)"))
+        assertTrue(text.contains("SocratesPageHeader("))
         val dialogBody = text.substringAfter("Dialog(onDismissRequest = onDismiss").substringBefore("deleting?.let")
         assertTrue("BackHandler must live in the dialog window to receive back", dialogBody.contains("BackHandler"))
     }
@@ -133,6 +133,20 @@ class FeatureScreensContractTest {
         assertFalse(actions.contains("Color.White.copy(alpha = .28f)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
+    }
+
+    @Test fun highFrequencySubpagesShareTheQuietNativeHeaderAndDirectoryRows() {
+        listOf("NativeSettings.kt", "FeatureScreens.kt", "ProviderSheet.kt", "LearningScreens.kt").forEach { name ->
+            assertTrue("$name must use the shared quiet page header", source(name).contains("SocratesPageHeader("))
+        }
+        val features = source("FeatureScreens.kt")
+        assertTrue(features.contains("featureGlyph(kind)"))
+        assertTrue(features.contains("horizontalArrangement = Arrangement.spacedBy(14.dp)"))
+        assertFalse(features.contains("containerColor = SocratesDesign.PhoneControl, onClick = onSelect"))
+        val library = source("LibraryFileRow.kt")
+        assertTrue(library.contains("Color.Transparent"))
+        assertTrue(library.contains("background(SocratesDesign.PhoneControl, CircleShape)"))
+        assertTrue("login must use the same quiet circular close action", source("LoginScreen.kt").contains("SocratesHeaderButton("))
     }
 
     @Test fun queuedDispatchCannotConsumeTheLiveComposerDraftOrAttachments() {

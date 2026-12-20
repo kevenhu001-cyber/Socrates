@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.socrates.android.data.ChatSession
@@ -167,8 +168,9 @@ internal fun NativeSidebarSurface(
                 item(key = "guest-state") {
                     Column(
                         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp)
-                            .clip(RoundedCornerShape(SocratesDesign.PanelRadius))
-                            .background(SocratesDesign.LineSubtle)
+                            .clip(RoundedCornerShape(SocratesDesign.DialogRadius))
+                            .background(SocratesDesign.CardSurface)
+                            .border(Dp.Hairline, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.DialogRadius))
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                             .testTag("sidebar-guest-state"),
                     ) {
@@ -177,9 +179,9 @@ internal fun NativeSidebarSurface(
                         Spacer(Modifier.height(4.dp))
                         Text("会话、资料库、模型配置和跨设备记录会显示在这里。",
                             fontSize = 13.sp, lineHeight = 19.sp, color = SocratesDesign.Muted)
-                        Spacer(Modifier.height(8.dp))
-                        SocratesTextButton(onClick = onAuth, contentPadding = PaddingValues(horizontal = 0.dp, vertical = 6.dp)) {
-                            Text("登录或创建账户", color = SocratesDesign.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(12.dp))
+                        SocratesButton(onClick = onAuth, modifier = Modifier.fillMaxWidth()) {
+                            Text("登录或创建账户", fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }

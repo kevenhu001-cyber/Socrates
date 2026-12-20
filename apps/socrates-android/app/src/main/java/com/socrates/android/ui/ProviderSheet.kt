@@ -77,11 +77,13 @@ fun ProviderSheet(accountKey: String, onDismiss: () -> Unit) {
             BackHandler { if (deleting != null) deleting = null else if (editing) editing = false else if (selected != null) selected = null else onDismiss() }
             CompositionLocalProvider(LocalContentColor provides SocratesDesign.Ink) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(AppSafeInsets)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SocratesIconButton(onClick = { if (editing) editing = false else if (selected != null) selected = null else onDismiss() }) { ReferenceIcon(ReferenceGlyph.Back, "返回") }
-                    Text(if (editing) if (selected == null) "新增服务商" else "编辑服务商" else "模型与服务商", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    if (!editing && selected == null && state.presets.isNotEmpty()) SocratesTextButton(onClick = { edit(null) }) { Text("添加") }
-                }
+                SocratesPageHeader(
+                    title = if (editing) if (selected == null) "新增服务商" else "编辑服务商" else "模型与服务商",
+                    onBack = { if (editing) editing = false else if (selected != null) selected = null else onDismiss() },
+                    trailing = {
+                        if (!editing && selected == null && state.presets.isNotEmpty()) SocratesTextButton(onClick = { edit(null) }) { Text("添加") }
+                    },
+                )
                 state.error?.let { Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(it, Modifier.weight(1f), color = MaterialTheme.colorScheme.error); SocratesTextButton(onClick = vm::load) { ReferenceIcon(ReferenceGlyph.Refresh, null); Text("重试") } } }
                 when {
                     state.loading && state.providers.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SocratesSpinner() }

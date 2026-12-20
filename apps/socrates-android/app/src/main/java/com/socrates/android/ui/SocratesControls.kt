@@ -47,7 +47,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import kotlin.math.roundToInt
@@ -106,8 +108,9 @@ object SocratesDesign {
     val ComposerInset = 34.dp
     val ComposerExpandedInset = 12.dp
     val ControlRadius = 10.dp
-    val RowRadius = 8.dp
+    val RowRadius = 12.dp
     val PanelRadius = 12.dp
+    val FieldRadius = 16.dp
     val DialogRadius = 20.dp
     val MenuRadius = 12.dp
     val ComposerRadius = 28.dp
@@ -128,7 +131,7 @@ object SocratesDesign {
             // Mobile ChatGPT uses neutral user bubbles that match the quiet composer surface.
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color.Black
-            PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4EAEF8); PhoneEdge = Color(0x24FFFFFF)
+            PhoneControl = Color(0xFF303030); PhoneNew = Color.White; PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
                 0xFFFFFFFF.toInt(), 0xFFB4B4B4.toInt(), 0xFF707070.toInt(),
                 0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
@@ -143,10 +146,10 @@ object SocratesDesign {
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF8F8F8F)
             Avatar = Color(0xFF6B6B6B); Surface = Color.White; FloatSurface = Color.White
-            CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
+            CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
-            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4165E4); PhoneEdge = Color(0x240D0D0D)
+            PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF0D0D0D); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(
                 0xFF0D0D0D.toInt(), 0xFF5D5D5D.toInt(), 0xFF8F8F8F.toInt(),
                 0x0D0D0D0D, 0x1A0D0D0D, 0x260D0D0D, 0xFFF3F3F3.toInt(),
@@ -165,9 +168,9 @@ internal val AppSafeInsets: WindowInsets
 
 @Composable
 fun SocratesButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius), containerColor: Color? = null, contentColor: Color? = null,
+    shape: Shape = CircleShape, containerColor: Color? = null, contentColor: Color? = null,
     disabledContainerColor: Color = SocratesDesign.Selected, disabledContentColor: Color = SocratesDesign.Disabled,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
     content: @Composable RowScope.() -> Unit) {
     val background = if (enabled) containerColor ?: SocratesDesign.Ink else disabledContainerColor
     val foreground = if (!enabled) disabledContentColor else contentColor ?: if (containerColor == null) SocratesDesign.Page else SocratesDesign.OnAccent
@@ -188,12 +191,13 @@ fun SocratesButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: 
 fun SocratesTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
+    shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius),
     content: @Composable RowScope.() -> Unit) {
     var focused by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalContentColor provides if (enabled) SocratesDesign.Ink else SocratesDesign.Disabled) {
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            Row(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
-                .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, RoundedCornerShape(SocratesDesign.ControlRadius))
+            Row(modifier.heightIn(min = 48.dp).clip(shape)
+                .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, shape)
                 .onFocusChanged { focused = it.isFocused }
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(contentPadding), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = horizontalArrangement, content = content)
@@ -203,9 +207,36 @@ fun SocratesTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabl
 
 @Composable
 fun SocratesOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius),
+    shape: Shape = CircleShape,
     content: @Composable RowScope.() -> Unit) {
-    SocratesTextButton(onClick, modifier.border(1.dp, SocratesDesign.Line, shape), enabled, content = content)
+    SocratesTextButton(onClick, modifier.border(1.dp, SocratesDesign.Line, shape), enabled, shape = shape, content = content)
+}
+
+/** The quiet circular navigation action used by full-screen native pages. */
+@Composable
+fun SocratesHeaderButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+    SocratesIconButton(onClick, modifier.semantics { contentDescription = description }, enabled) {
+        Box(Modifier.size(40.dp).alpha(if (enabled) 1f else .38f).background(SocratesDesign.PhoneControl, CircleShape)
+            .border(Dp.Hairline, SocratesDesign.PhoneEdge, CircleShape),
+            contentAlignment = Alignment.Center) { content() }
+    }
+}
+
+/** Shared subpage header: a quiet circular back action, left-aligned title, and balanced trailing slot. */
+@Composable
+fun SocratesPageHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier,
+    backDescription: String = "返回", backModifier: Modifier = Modifier, backEnabled: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().heightIn(min = SocratesDesign.HeaderHeight).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        SocratesHeaderButton(onBack, backDescription, backModifier, enabled = backEnabled) {
+            ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(22.dp), tint = SocratesDesign.Ink)
+        }
+        Text(title, Modifier.weight(1f).padding(start = 8.dp).semantics { heading() },
+            color = SocratesDesign.Ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.widthIn(min = SocratesDesign.Touch), contentAlignment = Alignment.Center) { trailing?.invoke() }
+    }
 }
 
 @Composable
@@ -256,7 +287,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
     enabled: Boolean = true, label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
     singleLine: Boolean = false, minLines: Int = 1, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius), minHeight: Dp = 44.dp, visualTransformation: VisualTransformation = VisualTransformation.None,
+    shape: Shape = if (singleLine) CircleShape else RoundedCornerShape(SocratesDesign.FieldRadius), minHeight: Dp = 44.dp, visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default, keyboardActions: KeyboardActions = KeyboardActions.Default,
     filled: Boolean = true,
     isError: Boolean = false, supportingText: (@Composable () -> Unit)? = null) {

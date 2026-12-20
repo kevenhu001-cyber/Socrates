@@ -65,9 +65,9 @@ fun AuthFlowSheet(
 
 @Composable
 private fun AuthHeader(onClose: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp).testTag("auth-header")) {
-        SocratesIconButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterEnd).testTag("auth-close")) {
-            ReferenceIcon(ReferenceGlyph.Close, "关闭登录", tint = SocratesDesign.Ink)
+    Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp).testTag("auth-header")) {
+        SocratesHeaderButton(onClose, "关闭登录", Modifier.align(Alignment.CenterEnd).testTag("auth-close")) {
+            ReferenceIcon(ReferenceGlyph.Close, null, Modifier.size(22.dp), tint = SocratesDesign.Ink)
         }
     }
 }

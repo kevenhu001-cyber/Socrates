@@ -166,7 +166,7 @@ internal fun NativeSettingsDialog(
             contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
                 Column(Modifier.fillMaxSize().semantics { paneTitle = page.title }.testTag(page.tag)) {
-                    SettingsHeader(page.title, paint, open(back))
+                    SocratesPageHeader(page.title, open(back), backModifier = Modifier.testTag("native-settings-back"))
                     if (page == SettingsPage.Index) {
                         DirectorySearch(query, {
                             query = it
@@ -268,19 +268,6 @@ private fun generalSections(): List<SettingsSection> = listOf(
     )),
 )
 
-@Composable
-private fun SettingsHeader(title: String, paint: SettingsPaint, back: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val tag = "native-settings-back"
-        SocratesIconButton(back, Modifier.size(48.dp).testTag(tag).semantics { contentDescription = "返回" }) {
-            ReferenceIcon(ReferenceGlyph.Back, null, Modifier.size(26.dp), tint = paint.ink)
-        }
-        Text(title, Modifier.padding(start = 8.dp).semantics { heading() },
-            color = paint.ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 private fun Modifier.floatingControl(): Modifier {
     val shade = Color.Black.copy(alpha = .2f)
     return shadow(12.dp, CircleShape, ambientColor = shade, spotColor = shade)
@@ -335,7 +322,7 @@ private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
     val color = if (row.destructive) paint.danger else paint.ink
     val action = row.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     val minHeight = if (row.subtitle == null) 56.dp else 72.dp
-    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).clip(RoundedCornerShape(12.dp)).then(action).padding(horizontal = 8.dp, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).clip(RoundedCornerShape(SocratesDesign.RowRadius)).then(action).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         row.icon?.let { glyph ->
             if (row.identity && row.value != null) {

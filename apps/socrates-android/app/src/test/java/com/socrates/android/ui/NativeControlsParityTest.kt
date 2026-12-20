@@ -54,7 +54,7 @@ class NativeControlsParityTest {
             "var Placeholder = Color(0xFF8F8F8F)",
             "var Avatar = Color(0xFF6B6B6B)",
             "val ControlRadius = 10.dp",
-            "val RowRadius = 8.dp",
+            "val RowRadius = 12.dp",
             "val DialogRadius = 20.dp",
             "val ComposerRadius = 28.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
@@ -65,14 +65,17 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("Line = Color(0x1FFFFFFF)"))
         assertTrue(controls.contains("LineSubtle = Color(0x0FFFFFFF)"))
         assertTrue(controls.contains("LineStrong = Color(0x33FFFFFF)"))
-        assertTrue(controls.contains("PhoneNew = Color(0xFF4165E4)"))
+        assertTrue(controls.contains("PhoneNew = Color.White"))
+        assertTrue(controls.contains("PhoneNew = Color(0xFF0D0D0D)"))
         assertTrue(controls.contains("UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)"))
         assertTrue(controls.contains("UserBubble = Color(0xFF303030); OnUserBubble = Color.White"))
     }
 
     @Test fun sharedControlsUseTheAlignedRadiiTypographyAndPillFill() {
         val controls = uiSource("SocratesControls.kt")
-        assertTrue(controls.contains("shape: Shape = RoundedCornerShape(SocratesDesign.ControlRadius)"))
+        assertTrue(controls.contains("shape: Shape = CircleShape"))
+        assertTrue(controls.contains("if (singleLine) CircleShape else RoundedCornerShape(SocratesDesign.FieldRadius)"))
+        assertTrue(controls.contains("fun SocratesPageHeader("))
         assertTrue(controls.contains("containerColor ?: SocratesDesign.Ink"))
         assertTrue(controls.contains("if (containerColor == null) SocratesDesign.Page else SocratesDesign.OnAccent"))
         assertTrue(controls.contains("background(if (selected) SocratesDesign.PillSelected"))

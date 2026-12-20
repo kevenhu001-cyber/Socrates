@@ -581,22 +581,19 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                 CompositionLocalProvider(LocalContentColor provides SocratesDesign.Ink) { when {
                     learningId != null -> LearningSessionScreen(learningId!!, onTutorChat = { id -> resource = null; learningId = null; vm.selectSession(com.socrates.android.data.ChatSession(id = id)); work = false }, onClose = { resource = null; learningId = null; learningKind = null }, onAuthLost = { vm.refresh() })
                     learningKind != null -> LearningSetupScreen(learningKind!!, onCreated = { id -> learningId = id; vm.refresh() }, onClose = { learningKind = null }, onAuthLost = { vm.refresh() })
-                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            SocratesIconButton(onClick = { resource = null }, modifier = Modifier.align(Alignment.CenterEnd).testTag("learning-hub-close")) {
-                                ReferenceIcon(ReferenceGlyph.Close, "关闭", tint = SocratesDesign.Ink)
-                            }
+                    else -> Column(Modifier.fillMaxSize()) {
+                        SocratesPageHeader("教学与测验", onBack = { resource = null }, backDescription = "关闭",
+                            backModifier = Modifier.testTag("learning-hub-close"))
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text("用苏格拉底式提问诊断理解，或生成针对性练习。",
+                                Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Muted)
+                            Spacer(Modifier.height(14.dp))
+                            DirectoryGroup(null, listOf(
+                                SettingsEntry("创建导师诊断", ReferenceGlyph.Learning, subtitle = "对话式提问，定位薄弱环节", open = { learningKind = "tutor" }),
+                                SettingsEntry("创建测验", ReferenceGlyph.Document, subtitle = "生成练习并即时反馈", open = { learningKind = "exam" }),
+                            ))
                         }
-                        Text("教学与测验", Modifier.padding(horizontal = 8.dp).semantics { heading() },
-                            style = MaterialTheme.typography.headlineSmall, color = SocratesDesign.Ink)
-                        Text("用苏格拉底式提问诊断理解，或生成针对性练习。",
-                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.bodyMedium, color = SocratesDesign.Muted)
-                        Spacer(Modifier.height(14.dp))
-                        DirectoryGroup(null, listOf(
-                            SettingsEntry("创建导师诊断", ReferenceGlyph.Learning, subtitle = "对话式提问，定位薄弱环节", open = { learningKind = "tutor" }),
-                            SettingsEntry("创建测验", ReferenceGlyph.Document, subtitle = "生成练习并即时反馈", open = { learningKind = "exam" }),
-                        ))
                     }
                 } }
             }

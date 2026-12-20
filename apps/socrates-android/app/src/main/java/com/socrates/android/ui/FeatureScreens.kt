@@ -123,26 +123,23 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
         NativeSurfaceEntrance(Modifier.fillMaxSize(), background = SocratesDesign.Page) {
             Column(Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 640.dp).fillMaxWidth()
                 .windowInsetsPadding(AppSafeInsets).imePadding()) {
-                Row(Modifier.fillMaxWidth().heightIn(min = SocratesDesign.HeaderHeight).padding(horizontal = SocratesDesign.PageGutter), verticalAlignment = Alignment.CenterVertically) {
-                    SocratesIconButton(goBack, Modifier.background(SocratesDesign.PhoneControl, CircleShape), enabled = !busy) {
-                        ReferenceIcon(ReferenceGlyph.Back, if (state.selected != null || editing) "返回" else "关闭")
-                    }
-                    Text(
-                        if (editing) if (state.selected == null) "新增$kind" else "编辑$kind" else kind,
-                        Modifier.weight(1f).padding(horizontal = 8.dp).semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Box(Modifier.size(SocratesDesign.Touch), contentAlignment = Alignment.Center) {
+                SocratesPageHeader(
+                    title = if (editing) if (state.selected == null) "新增$kind" else "编辑$kind" else kind,
+                    onBack = goBack,
+                    backDescription = if (state.selected != null || editing) "返回" else "关闭",
+                    backEnabled = !busy,
+                    trailing = {
                         if (kind == "定时任务" && state.selected == null && !editing) {
-                            SocratesIconButton(onClick = { onDraftChat("请帮我安排定时任务：") }, enabled = !state.busy) {
-                                ReferenceIcon(ReferenceGlyph.Plus, "在聊天中安排任务")
+                            SocratesHeaderButton({ onDraftChat("请帮我安排定时任务：") }, "在聊天中安排任务", enabled = !state.busy) {
+                                ReferenceIcon(ReferenceGlyph.Plus, null, Modifier.size(21.dp), tint = SocratesDesign.Ink)
                             }
                         } else if (kind in setOf("项目", "记忆", "助手", "图像") && state.selected == null && !editing) {
-                            SocratesIconButton(onClick = { vm.select(null); editing = true }, enabled = !state.busy) { ReferenceIcon(ReferenceGlyph.Plus, "新增$kind") }
+                            SocratesHeaderButton({ vm.select(null); editing = true }, "新增$kind", enabled = !state.busy) {
+                                ReferenceIcon(ReferenceGlyph.Plus, null, Modifier.size(21.dp), tint = SocratesDesign.Ink)
+                            }
                         }
-                    }
-                }
+                    },
+                )
                 state.error?.let { message ->
                     SocratesCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), containerColor = MaterialTheme.colorScheme.errorContainer) {
                         Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +201,7 @@ fun FeatureSheet(kind: String, onDismiss: () -> Unit, onStartChat: (String) -> U
                     }
                 }
                 if (state.selected == null && !editing && kind in setOf("资料库", "项目", "图像", "插件", "记忆", "助手", "定时任务")) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = SocratesDesign.ComposerInset, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = SocratesDesign.PageGutter, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             DirectorySearch(query, { query = it }, "搜索$kind", Modifier.weight(1f).testTag("feature-search-$kind"))
                             if (kind == "资料库") SocratesIconButton(onClick = {
@@ -275,7 +272,7 @@ private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, lega
                 }, color = SocratesDesign.Muted, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                 if (query.isBlank()) ScheduledRecommendations(onSelect = onScheduledTemplate)
             }
-        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(filtered, key = { it.id }) { item -> FeatureResourceRow(kind, item, busy, { onSelect(item) }, { vm.toggle(item) }, { }) }
             if (query.isBlank()) item { ScheduledRecommendations(onSelect = onScheduledTemplate) }
         }
@@ -285,7 +282,7 @@ private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, lega
         Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(48.dp).background(SocratesDesign.PhoneControl, CircleShape), contentAlignment = Alignment.Center) {
-                    ReferenceIcon(when (kind) { "图像" -> ReferenceGlyph.Image; "助手" -> ReferenceGlyph.Person; "记忆" -> ReferenceGlyph.Memory; "资料库" -> ReferenceGlyph.Document; else -> ReferenceGlyph.Folder })
+                    ReferenceIcon(featureGlyph(kind), null, Modifier.size(22.dp), tint = SocratesDesign.Muted)
                 }
                 Text(when (kind) {
                     "项目" -> "开始你的第一个项目"
@@ -338,7 +335,7 @@ private fun ColumnScope.FeatureList(kind: String, items: List<FeatureItem>, lega
             }
         }
     } else {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(filtered, key = { it.id }) { item ->
                 FeatureResourceRow(kind, item, busy, { onSelect(item) }, { vm.toggle(item) }, { onStartChat("请帮我处理这个编程任务：${item.title}。注意：当前原生端不提供 Codex 工作区执行能力。") })
             }
@@ -491,15 +488,30 @@ private fun ConnectorCredentialsDialog(item: FeatureItem, busy: Boolean, onDismi
     }
 }
 
+private fun featureGlyph(kind: String): ReferenceGlyph = when (kind) {
+    "项目" -> ReferenceGlyph.Folder
+    "资料库" -> ReferenceGlyph.Document
+    "图像" -> ReferenceGlyph.Image
+    "助手" -> ReferenceGlyph.Person
+    "记忆" -> ReferenceGlyph.Memory
+    "定时任务" -> ReferenceGlyph.Clock
+    "插件" -> ReferenceGlyph.Plugin
+    else -> ReferenceGlyph.MoreApps
+}
+
 @Composable
 private fun FeatureResourceRow(kind: String, item: FeatureItem, busy: Boolean, onSelect: () -> Unit, onToggle: () -> Unit, onStartChat: () -> Unit) {
     val status = item.raw.optString("status")
     val toggleable = kind == "记忆" || kind == "定时任务" && status in setOf("pending", "active", "paused")
     val checked = if (kind == "记忆") item.raw.optBoolean("enabled", true) else ScheduledTaskPresentation.isActive(status)
-    SocratesCard(Modifier.fillMaxWidth(), containerColor = SocratesDesign.PhoneControl, onClick = onSelect, enabled = !busy) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(SocratesDesign.RowRadius))
+            .clickable(enabled = !busy, role = Role.Button, onClick = onSelect)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            ReferenceIcon(featureGlyph(kind), null, Modifier.size(24.dp), tint = SocratesDesign.Muted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (kind != "定时任务" && item.description.isNotBlank()) Text(item.description, style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (kind == "定时任务") {
                     val statusLabel = listOf(ScheduledTaskPresentation.statusLabel(status), ScheduledTaskPresentation.frequencyLabel(item.raw.optString("frequency"))).filter { it.isNotBlank() }.joinToString(" · ")
@@ -509,7 +521,7 @@ private fun FeatureResourceRow(kind: String, item: FeatureItem, busy: Boolean, o
             if (toggleable) SocratesSwitch(checked, { onToggle() }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (kind == "记忆") "启用记忆：${item.title}" else "启用任务：${item.title}" })
             else ReferenceIcon(ReferenceGlyph.ChevronRight, modifier = Modifier.size(16.dp), tint = SocratesDesign.Muted)
         }
-        if (kind == "Codex") SocratesTextButton(onClick = onStartChat, enabled = !busy, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) { Text("转到编程对话") }
+        if (kind == "Codex") SocratesTextButton(onClick = onStartChat, enabled = !busy, modifier = Modifier.padding(start = 46.dp)) { Text("转到编程对话") }
     }
 }
 
