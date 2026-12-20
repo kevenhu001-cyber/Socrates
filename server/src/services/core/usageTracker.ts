@@ -20,8 +20,11 @@
  * can state which part of a total is measured and which part is guessed,
  * instead of silently mixing them.
  */
+import { and, eq, gte, sql } from 'drizzle-orm';
 import { getDb } from '../../db/index.js';
 import { usageEvents } from '../../db/schema/index.js';
+import { TooManyRequests } from '../../lib/errors.js';
+import { getBeagleQuota } from '../../lib/tiers.js';
 
 /** Where a usage row's numbers came from. Persisted on every row. */
 export type UsageSource = 'provider' | 'estimate';
@@ -249,4 +252,34 @@ export function recordUsage({
   } catch (err) {
     console.warn('[usage] record failed:', errorMessage(err));
   }
+}
+
+/* Per-tier monthly quota for the operator-funded built-in provider. Every
+   path that serves built-in tokens must enforce this — /api/chat does, and
+   the minimax proxy shares the same budget, so both import it from here
+   rather than keeping per-route copies that can drift apart. */
+export async function checkBeagleMonthlyLimit(
+  userId: string | null,
+  tier?: string | null,
+): Promise<TooManyRequests | null> {
+  if (!userId) return null;
+  const quota = getBeagleQuota(tier);
+  const db = getDb();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [row] = await db
+    .select({
+      used: sql<number>`COALESCE(SUM(${usageEvents.totalTokens}), 0)::int`,
+    })
+    .from(usageEvents)
+    .where(and(eq(usageEvents.userId, userId), gte(usageEvents.createdAt, monthStart)));
+  const used = row?.used || 0;
+  if (used >= quota) {
+    return new TooManyRequests(
+      `Monthly Beagle token limit (${quota.toLocaleString()}) reached. ` +
+        `You have used ${used.toLocaleString()} tokens this month. ` +
+        'Add your own API key in Account → API Keys to continue, or wait until next month.',
+    );
+  }
+  return null;
 }

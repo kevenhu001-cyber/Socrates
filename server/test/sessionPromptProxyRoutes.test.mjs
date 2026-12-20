@@ -4,7 +4,7 @@ import express from 'express';
 import { appRouteFixture } from './_appRouteFixture.js';
 import { listen } from './_http.js';
 import { redirectProviderFixture } from './_providerTransport.js';
-import { apiKeys, sessions, sessionPromptSnapshots } from '../src/db/schema/index.js';
+import { apiKeys, sessions, sessionPromptSnapshots, usageEvents } from '../src/db/schema/index.js';
 import { eq } from 'drizzle-orm';
 import { encrypt, encryptionKey } from '../src/lib/crypto.js';
 import { invalidateApiKeyCache } from '../src/services/core/apiKey.js';
@@ -135,7 +135,21 @@ test('changing client context keeps the same upstream prefix in both chat transp
     });
     assert.equal(response.status, 200, response.text);
   }
-  const [first, updated, legacy] = requests.slice(start).map((request) => request.messages);
+  /* The server stamps a frozen-per-turn clock at the tail of the current
+     user message; two requests milliseconds apart legitimately differ there
+     and nowhere else. Normalize it away so the comparison keeps covering
+     everything that is supposed to be byte-stable. */
+  const withoutClock = (list) =>
+    list.map((message) => ({
+      ...message,
+      content:
+        typeof message.content === 'string'
+          ? message.content.replace(/The current instant is \S+?Z\./, 'The current instant is <frozen>.')
+          : message.content,
+    }));
+  const [first, updated, legacy] = requests
+    .slice(start)
+    .map((request) => withoutClock(request.messages));
   assert.deepEqual(first.slice(0, -1), updated.slice(0, -1));
   assert.deepEqual(legacy, first, 'clients omitting system messages keep the frozen context');
   assert.match(updated[0].content, /Keep replies brief/);
@@ -337,4 +351,25 @@ test('proxy rejects foreign sessions and conflicting query/body scope without ca
   });
   assert.equal(conflict.status, 400);
   assert.equal(requests.length, count);
+});
+
+test('the built-in proxy enforces the same monthly quota as shared chat', async () => {
+  const { getBeagleQuota } = await import('../src/lib/tiers.ts');
+  const session = await newSession();
+  /* Push the owner just past the free-tier monthly budget; the proxy must
+     fail closed rather than keep spending operator-funded tokens. */
+  await f.db.insert(usageEvents).values({
+    userId: f.owner.id,
+    model: 'test-model',
+    promptTokens: 1,
+    completionTokens: 1,
+    totalTokens: getBeagleQuota(null) + 1,
+    source: 'chat',
+  });
+  const response = await f.request('/api/v2/minimax/v1/chat/completions', {
+    method: 'POST',
+    body: body(session.id, 'quota check'),
+  });
+  assert.equal(response.status, 429);
+  assert.match(response.text, /MONTHLY_LIMIT/);
 });

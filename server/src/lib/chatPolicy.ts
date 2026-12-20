@@ -487,9 +487,13 @@ export function injectUserContext(
     month: 'long',
     day: 'numeric',
   });
+  /* timeZoneName labels the clock: a bare "04:30 PM" is server-local time
+     with no way for the model to tell which zone it is in, and a wrong
+     guess silently corrupts any time-of-day reasoning in the answer. */
   const timeStr = now.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
+    timeZoneName: 'short',
   });
 
   const dateLabel = options.sessionSnapshot ? 'Session context initialized on' : 'Current date';

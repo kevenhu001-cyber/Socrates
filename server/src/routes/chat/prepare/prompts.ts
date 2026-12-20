@@ -157,7 +157,10 @@ export function renderTurnTimeContext(instant: Date, clientTimeZone?: unknown): 
       // empty-catch: intentional — an unknown client time zone needs clarification in chat.
     }
   }
-  return `[Server turn context]\nThe current instant is ${instant.toISOString()}. The device time zone is ${zone ?? 'unknown'}.`;
+  /* Second precision: a millisecond clock is noise for a language model and
+     adds entropy to the wire bytes for zero scheduling value. */
+  const iso = instant.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return `[Server turn context]\nThe current instant is ${iso}. The device time zone is ${zone ?? 'unknown'}.`;
 }
 
 /* Some OpenAI-compatible providers truncate function descriptions. Keep a
@@ -294,8 +297,17 @@ export function renderTurnBudgetNote(options: {
   } | null;
   disabledTools?: Array<{ name?: string; reason?: string }>;
   droppedCalls?: number;
+  /* Set on the budget-exhausted synthesis hop: the tool surface stays in
+     the request for cache stability, so the hop's no-calls intent must be
+     explicit here. */
+  finalAnswer?: boolean;
 }): string | null {
   const parts: string[] = [];
+  if (options.finalAnswer) {
+    parts.push(
+      'The tool budget for this turn is exhausted. Complete the answer now using verified results already available; do not invent tool calls or claim unverified actions succeeded. State any material remaining limitation.',
+    );
+  }
   const limits = options.limits || null;
   let counters = '';
   if (limits) {

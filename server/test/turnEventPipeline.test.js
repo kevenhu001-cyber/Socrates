@@ -42,7 +42,9 @@ test(
       beganBeforeArguments = false,
       sentPrefix = false,
       released = false,
-      providerStream;
+      providerStream,
+      hopOneTools,
+      hopOneSystem;
     const sendPrefix = () => {
       if (sentPrefix || !providerStream) return;
       sentPrefix = true;
@@ -115,9 +117,31 @@ test(
       const body = JSON.parse(init.body);
       if (requests === 1) {
         assert.ok(body.tools.some((tool) => tool.function.name === 'render_intelligent_ui'));
+        hopOneTools = body.tools;
+        hopOneSystem = body.messages[0].content;
       }
       if (requests > 1) {
-        assert.equal(body.tools, undefined, 'the last hop answers within the tool budget');
+        /* The budget-exhausted synthesis hop keeps the frozen tool surface
+           byte-identical so the upstream cache survives the longest
+           conversation state of the turn; the no-calls intent is enforced
+           through tool_choice 'none' instead of dropping the array. */
+        assert.equal(body.tool_choice, 'none', 'the last hop answers within the tool budget');
+        assert.equal(
+          JSON.stringify(body.tools),
+          JSON.stringify(hopOneTools),
+          'the tools array stays byte-identical across the synthesis boundary',
+        );
+        assert.equal(
+          body.messages[0].content,
+          hopOneSystem,
+          'the system prompt stays byte-identical across the synthesis boundary',
+        );
+        /* The hop's no-calls intent travels in the ephemeral tail note on the
+           last tool message — not in the cacheable prefix. */
+        const lastMessage = body.messages[body.messages.length - 1];
+        assert.equal(lastMessage.role, 'tool');
+        assert.match(lastMessage.content, /tool budget for this turn is exhausted/);
+        assert.match(lastMessage.content, /Complete the answer now using verified results/);
         assert.deepEqual(body.messages.find((m) => m.tool_calls)?.reasoning_details, details);
         return new Response(
           frame({ choices: [{ delta: { content: 'The completed result.' } }] }) +
@@ -593,7 +617,10 @@ for (const [draft, stopBeforeRecovery] of [
       assert.equal(content, progress + draft + answer);
       assert.equal(fetches, 1);
       assert.equal(requests.length, stopBeforeRecovery ? 4 : 3);
-      if (stopBeforeRecovery) assert.equal(requests[3].tools, undefined);
+      if (stopBeforeRecovery) {
+        assert.equal(requests[3].tool_choice, 'none');
+        assert.equal(JSON.stringify(requests[3].tools), JSON.stringify(requests[0].tools));
+      }
       assert.equal(frames.filter((text) => text.includes('data: [DONE]')).length, 1);
       assert.ok(frames.some((text) => text.includes('"type":"turn.done","phase":"done"')));
       assert.ok(

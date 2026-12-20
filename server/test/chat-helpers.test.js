@@ -1133,7 +1133,7 @@ describe('appendToolRoutingHints', () => {
     const instant = new Date('2026-12-06T10:00:00.000Z');
     assert.equal(
       renderTurnTimeContext(instant, 'Asia/Shanghai'),
-      '[Server turn context]\nThe current instant is 2026-12-06T10:00:00.000Z. The device time zone is Asia/Shanghai.',
+      '[Server turn context]\nThe current instant is 2026-12-06T10:00:00Z. The device time zone is Asia/Shanghai.',
     );
     assert.match(renderTurnTimeContext(instant), /time zone is unknown\./);
     assert.match(renderTurnTimeContext(instant, 'not a zone!!'), /time zone is unknown\./);

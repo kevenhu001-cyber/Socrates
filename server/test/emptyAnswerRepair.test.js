@@ -262,7 +262,10 @@ test('a progress sentence before discovery cannot mask an empty final hop', asyn
     true,
   );
   assert.equal(bodies.length, 3);
-  assert.equal(bodies[2].tools, undefined);
+  /* The recovery hop keeps the frozen tool surface byte-identical (upstream
+     cache) and enforces its no-calls intent through tool_choice 'none'. */
+  assert.equal(bodies[2].tool_choice, 'none');
+  assert.equal(JSON.stringify(bodies[2].tools), JSON.stringify(bodies[0].tools));
   assert.equal(state.executedToolCalls.length, 1);
   assert.match(state.fullText, /Here is the result/);
 });
