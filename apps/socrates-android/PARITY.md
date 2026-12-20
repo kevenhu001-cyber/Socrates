@@ -8,9 +8,11 @@
 
 - 对照 RikkaHub 的 `ConversationInbox`、`ChatInput`、`MessageQueuePanel`、`MessageJumper` 与 chat suggestions 交互语义：只移植功能行为，不复制其 Material 3 Expressive 视觉、组件、资源或代码。Socrates 仍使用现有 Foundation/Canvas 控件、中性色和 composer 几何。
 - 流式期间输入框已有文字时主操作从“停止”变为“发送”；空输入仍是停止。流式期间提交的追问不提前插入 transcript，而进入最多 8 条的运行时 FIFO 队列，按作者顺序逐轮派发。停止回复或本轮失败会暂停非空队列；用户可继续、编辑或移除。正在编辑队首会阻止派发，编辑非队首不影响前一轮先运行。该队列不是离线发送、进程死亡恢复或跨会话队列；切换/新建工作区会随作用域清空，也不支持把流式期间无法新增的附件塞进队列。
-- 首页空态在单行 composer 下显示横向快捷入口：研究/写作/图像模式位置保持稳定，服务端 `/suggestions/starters` 返回的严格三条个性化 starter 到达后追加在右侧。点击 starter 只填入可编辑草稿并请求焦点，不自动发送；服务端不可用、上下文不足或输出不完整时隐藏动态 starter，保留静态模式入口。
+- 首页空态在两行 composer 下显示横向快捷入口：研究/写作/图像模式位置保持稳定，服务端 `/suggestions/starters` 返回的严格三条个性化 starter 到达后追加在右侧。点击 starter 只填入可编辑草稿并请求焦点，不自动发送；服务端不可用、上下文不足或输出不完整时隐藏动态 starter，保留静态模式入口。
 - 长对话离开底部后显示右侧瞬时跳转轨：到第一条、上一条/下一条用户消息；底部仍使用原有居中回底按钮。跳转目标按真实 user 角色消息计算，不按固定行数猜测。
-- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过；新增队列、跳转索引、composer 操作优先级、starter 严格解析和工作区清理的 JVM 回归。API 35 软件模拟器可启动首页并已人工查看浅色空态快捷入口截图；`connectedDebugAndroidTest` 定向执行 `TranscriptFollowUiTest` 共 6 项通过，其中覆盖阅读滚动后瞬时跳转轨出现及跳到第一轮。**未用生产帐号或真实模型联调**，因此队列实机串行派发、个性化 starter 网络返回、IME/无障碍和长对话像素级行为仍不能宣称验收。
+- 对照 ChatGPT Android 的工具菜单与 composer 几何，但不复制其品牌资产或假装具备 unsupported 能力：附件面板改为浮在 composer 上方的单列列表，直接提供“添加照片和文件”“添加资料空间文件”、照片、拍照、项目、插件、隐秘聊天、推理强度和已有创作/研究模式。菜单高度随可用空间收缩且可滚动，不再用固定 145dp 上浮盖住输入栏。
+- 空闲 composer 对齐输入在上、控制在下的两行结构：推理强度直接显示在控制行，麦克风仍是 Android 听写，蓝色波形键打开真实语音操作菜单；它不冒充双向实时语音通话。默认 reasoning_effort 维持产品既有 medium，因此启用时如实显示“思考·中”，只有 none 显示“即时”。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过，`compileDebugAndroidTestKotlin` 通过；新增/更新队列、跳转索引、composer 操作优先级、两行几何、starter 严格解析、工具菜单顺序和动态上浮的源码回归。`connectedDebugAndroidTest` 定向执行 `NativeUiTest.attachmentMenuActivatesResearchMode` 与 `NativeUiTest.composerKeepsActionRowInPlaceAcrossFocusAndTyping` 各 1 项通过；此前 `TranscriptFollowUiTest` 6 项通过。API 35 软件模拟器已按最终源码人工查看深色/浅色首页、工具面板、语音操作面板、推理滑杆与聚焦输入后的面板路径：面板浮在 composer 上方，浅色浮层有边界/阴影，语音操作不再被屏幕底部裁切。**未用生产帐号或真实模型联调**；未登录时附件入口如实进入认证流程，因此真实系统文件选择器、相机、资料库/项目登录后行为、队列实机串行派发、个性化 starter 网络返回、无障碍和长对话像素级行为仍不能宣称验收。
 
 ## 历史：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
 

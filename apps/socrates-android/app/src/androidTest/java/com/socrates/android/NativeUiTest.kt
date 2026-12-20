@@ -36,7 +36,7 @@ class NativeUiTest {
     @Test fun attachmentMenuActivatesResearchMode() {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
-        compose.onAllNodesWithText("深度调研")[0].performClick()
+        clickAttachmentAction("深度调研")
         compose.waitUntil(2_000) { compose.onAllNodesWithText("深度调研模式", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("深度调研模式", substring = true).assertExists()
         compose.onNodeWithText("描述想调研的问题").assertExists()
@@ -61,16 +61,7 @@ class NativeUiTest {
 
     @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
         waitHome()
-        fun compactRow() {
-            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
-            val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
-            val action = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
-            org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
-            org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
-            org.junit.Assert.assertTrue(tools.right <= editor.left + 1f)
-            org.junit.Assert.assertTrue(editor.right <= action.left + 1f)
-        }
-        fun expandedRow() {
+        fun stackedRows() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
             val action = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
@@ -78,7 +69,7 @@ class NativeUiTest {
             org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
             org.junit.Assert.assertTrue(tools.right <= action.left + 1f)
         }
-        compactRow()
+        stackedRows()
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
@@ -86,13 +77,13 @@ class NativeUiTest {
                 config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
         }
         compose.waitForIdle()
-        compactRow()
+        stackedRows()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("验收两行输入框")
         compose.waitForIdle()
-        compactRow()
+        stackedRows()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("\n第二行")
         compose.waitForIdle()
-        expandedRow()
+        stackedRows()
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithContentDescription("聊天工具").assertCountEquals(1)
     }
@@ -110,7 +101,7 @@ class NativeUiTest {
         compose.waitForIdle()
         val editor = input.fetchSemanticsNode().boundsInRoot
         val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
-        org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
+        org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
         compose.onNodeWithTag("chat-transcript").performTouchInput {
             click(androidx.compose.ui.geometry.Offset(8f, 8f))
         }
@@ -121,7 +112,7 @@ class NativeUiTest {
         org.junit.Assert.assertEquals(editor.height, stableEditor.height, .1f)
         org.junit.Assert.assertEquals(tools.width, stableTools.width, .1f)
         org.junit.Assert.assertEquals(tools.height, stableTools.height, .1f)
-        org.junit.Assert.assertEquals(stableEditor.center.y, stableTools.center.y, 1f)
+        org.junit.Assert.assertTrue(stableEditor.bottom <= stableTools.top + 1f)
     }
 
     @Test fun drawerShowsNativeNavigation() {
@@ -230,6 +221,18 @@ class NativeUiTest {
 
     @After fun clearNativeSettings() {
         compose.activity.getSharedPreferences("socrates_native_settings", 0).edit().clear().apply()
+    }
+
+    private fun clickAttachmentAction(text: String) {
+        revealAttachmentAction(text)
+        val sheet = compose.onNodeWithTag("attachment-sheet").fetchSemanticsNode().boundsInRoot
+        val nodes = compose.onAllNodesWithText(text).fetchSemanticsNodes()
+        val index = nodes.indexOfFirst { node ->
+            val bounds = node.boundsInRoot
+            bounds.top >= sheet.top && bounds.bottom <= sheet.bottom
+        }
+        org.junit.Assert.assertTrue("未在附件面板内找到 $text", index >= 0)
+        compose.onAllNodesWithText(text)[index].performClick()
     }
 
     private fun revealAttachmentAction(text: String) {

@@ -407,7 +407,7 @@ fun SocratesAlert(onDismissRequest: () -> Unit, confirmButton: @Composable () ->
 fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
     containerColor: Color = SocratesDesign.FloatSurface, sheetState: SheetState? = null,
     floating: Boolean = false, cornerRadius: Dp = SocratesDesign.DialogRadius,
-    floatingOffset: Dp = (-36).dp, dimBehind: Boolean = true,
+    floatingOffset: Dp = (-36).dp, floatingBottomPadding: Dp = 0.dp, dimBehind: Boolean = true,
     content: @Composable ColumnScope.() -> Unit) {
     // SheetState is accepted for source compatibility. Dismissal remains owned by each caller,
     // including its busy guard. No stock Material sheet, shape or drag handle is rendered.
@@ -422,15 +422,22 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
             Box(Modifier.align(Alignment.BottomCenter)
                 .then(if (floating) Modifier.padding(start = 14.dp, end = 14.dp) else Modifier)
                 .offset(y = if (floating) floatingOffset else 0.dp)) {
-                NativeSurfaceEntrance(distance = 0.dp, initialAlpha = .72f) {
-                    val shape = if (floating) RoundedCornerShape(cornerRadius)
-                        else RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
-                    Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
-                        .clip(shape)
-                        .background(containerColor).blockPointerFallthrough()
-                        .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
-                        content()
+                Column {
+                    NativeSurfaceEntrance(distance = 0.dp, initialAlpha = .72f) {
+                        val shape = if (floating) RoundedCornerShape(cornerRadius)
+                            else RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+                        Column(modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = 720.dp)
+                            .then(if (floating) Modifier.shadow(10.dp, shape, clip = false,
+                                ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .18f)) else Modifier)
+                            .clip(shape)
+                            .background(containerColor)
+                            .then(if (floating) Modifier.border(Dp.Hairline, SocratesDesign.LineSubtle, shape) else Modifier)
+                            .blockPointerFallthrough()
+                            .padding(top = if (floating) 8.dp else 16.dp, bottom = if (floating) 20.dp else 0.dp)) {
+                            content()
+                        }
                     }
+                    if (floatingBottomPadding > 0.dp) Spacer(Modifier.height(floatingBottomPadding))
                 }
             }
         }
