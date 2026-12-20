@@ -149,6 +149,13 @@ class FeatureScreensContractTest {
     }
 
 
+
+    @Test fun draftProtectionCoversQueuedFollowUps() {
+        val app = source("SocratesApp.kt")
+        assertTrue(app.contains("vm.state.value.queuedMessages.isNotEmpty()"))
+        assertTrue(app.contains("当前有未发送的文字、附件或排队追问"))
+    }
+
     @Test fun queueActionsExposeSingleClickableAccessibilityNames() {
         val app = source("SocratesApp.kt")
         assertFalse(app.contains("private fun HomeChip("))

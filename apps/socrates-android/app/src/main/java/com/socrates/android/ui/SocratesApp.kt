@@ -281,7 +281,10 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         mutableStateOf<(() -> Unit)?>(null)
     }
     fun protectDraft(action: () -> Unit) {
-        if (composerDraft.isNotBlank() || vm.state.value.attachments.isNotEmpty()) pendingDraftChange = action
+        val hasUnsentWork = composerDraft.isNotBlank() ||
+            vm.state.value.attachments.isNotEmpty() ||
+            vm.state.value.queuedMessages.isNotEmpty()
+        if (hasUnsentWork) pendingDraftChange = action
         else action()
     }
     fun protectForkDraft(action: () -> Unit) {
@@ -650,9 +653,9 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     pendingDraftChange?.let { action ->
         SocratesAlert(onDismissRequest = { pendingDraftChange = null }, title = { Text("离开当前聊天？") },
-            text = { Text("当前有未发送的文字或附件。你可以保留草稿，也可以继续打开另一对话。") },
+            text = { Text("当前有未发送的文字、附件或排队追问。你可以保留这些内容，也可以继续打开另一对话。") },
             confirmButton = { SocratesTextButton(onClick = { pendingDraftChange = null; action() }) { Text("继续") } },
-            dismissButton = { SocratesTextButton(onClick = { pendingDraftChange = null }) { Text("保留草稿") } })
+            dismissButton = { SocratesTextButton(onClick = { pendingDraftChange = null }) { Text("保留内容") } })
     }
     editMessage?.let { message ->
         SocratesAlert(onDismissRequest = { editMessage = null }, title = { Text("编辑并重新发送") },
