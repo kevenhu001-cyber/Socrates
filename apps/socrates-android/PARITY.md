@@ -4,15 +4,14 @@
 
 本轮对照仓库 HEAD：`6d6c0a5d306ace8350a568e2c7684b05c7c0730c`；开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 聊天交互、相关测试与本说明，不改 Web/后端/Expo，不部署；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
-## 本轮：RikkaHub 式追问队列、首页 starter 与长对话导航（2026-12-20）
+## 本轮：ChatGPT 移动 clean UI 对齐与追问队列（2026-12-20/21）
 
-- 对照 RikkaHub 的 `ConversationInbox`、`ChatInput`、`MessageQueuePanel`、`MessageJumper` 与 chat suggestions 交互语义：只移植功能行为，不复制其 Material 3 Expressive 视觉、组件、资源或代码。Socrates 仍使用现有 Foundation/Canvas 控件、中性色和 composer 几何。
-- 流式期间输入框已有文字时主操作从“停止”变为“发送”；空输入仍是停止。流式期间提交的追问不提前插入 transcript，而进入最多 8 条的运行时 FIFO 队列，按作者顺序逐轮派发。停止回复或本轮失败会暂停非空队列；用户可继续、编辑或移除。正在编辑队首会阻止派发，编辑非队首不影响前一轮先运行。该队列不是离线发送、进程死亡恢复或跨会话队列；切换/新建工作区会随作用域清空，也不支持把流式期间无法新增的附件塞进队列。
-- 首页空态在两行 composer 下显示横向快捷入口：研究/写作/图像模式位置保持稳定，服务端 `/suggestions/starters` 返回的严格三条个性化 starter 到达后追加在右侧。点击 starter 只填入可编辑草稿并请求焦点，不自动发送；服务端不可用、上下文不足或输出不完整时隐藏动态 starter，保留静态模式入口。
-- 长对话离开底部后显示右侧瞬时跳转轨：到第一条、上一条/下一条用户消息；底部仍使用原有居中回底按钮。跳转目标按真实 user 角色消息计算，不按固定行数猜测。
-- 对照 ChatGPT Android 的工具菜单与 composer 几何，但不复制其品牌资产或假装具备 unsupported 能力：附件面板改为浮在 composer 上方的单列列表，直接提供“添加照片和文件”“添加资料空间文件”、照片、拍照、项目、插件、隐秘聊天、推理强度和已有创作/研究模式。菜单高度随可用空间收缩且可滚动，不再用固定 145dp 上浮盖住输入栏。
-- 空闲 composer 对齐输入在上、控制在下的两行结构：推理强度直接显示在控制行，麦克风仍是 Android 听写，蓝色波形键打开真实语音操作菜单；它不冒充双向实时语音通话。默认 reasoning_effort 维持产品既有 medium，因此启用时如实显示“思考·中”，只有 none 显示“即时”。
-- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过，`compileDebugAndroidTestKotlin` 通过；新增/更新队列、跳转索引、composer 操作优先级、两行几何、starter 严格解析、工具菜单顺序和动态上浮的源码回归。`connectedDebugAndroidTest` 定向执行 `NativeUiTest.attachmentMenuActivatesResearchMode` 与 `NativeUiTest.composerKeepsActionRowInPlaceAcrossFocusAndTyping` 各 1 项通过；此前 `TranscriptFollowUiTest` 6 项通过。API 35 软件模拟器已按最终源码人工查看深色/浅色首页、工具面板、语音操作面板、推理滑杆与聚焦输入后的面板路径：面板浮在 composer 上方，浅色浮层有边界/阴影且滚动指示可见，语音操作不再被屏幕底部裁切。**未用生产帐号或真实模型联调**；未登录时附件入口如实进入认证流程，因此真实系统文件选择器、相机、资料库/项目登录后行为、队列实机串行派发、个性化 starter 网络返回、无障碍和长对话像素级行为仍不能宣称验收。
+- 以用户提供的三张 ChatGPT Android 实机图为本轮视觉基准，同时参考 OpenAI 当前 mobile experience 文档：只移植公开交互原则与几何，不复制品牌资产，也不伪造 Dots、实时语音或浏览器标签页等 Socrates 不具备的能力。视觉仍使用 Socrates 自有 Foundation/Canvas 控件和 Socrates 品牌中心标。
+- 首页/聊天页静置 composer 改回单行深色胶囊：左侧无底色 plus、居中占位输入、右侧真实 Android 听写麦克风；不再显示输入栏下方的模式胶囊快捷按钮，也不再请求或展示个性化 starter。点击输入后按当前 mobile experience 扩展为输入在上、控制在下的编辑形态，推理强度在展开态或“+”面板内保持可达；输入后听写键按 ChatGPT 移动形态替换为发送键，流式时提供停止。
+- 底部新增主页、学习中心、更多三段式安静导航；中心使用 Socrates 自有双瓣品牌标，右侧打开真实工作区。从工作区回主页先保留并返回当前草稿/对话；已在聊天主页时再次点主页才开启新对话。输入法打开时底部导航隐藏，避免在键盘上方形成第二排 chrome。顶部移除聊天/工作分段胶囊，首页保留菜单与语音圆形按钮，已有对话保留语音＋更多组合胶囊。
+- 为保持参考图的内容优先阅读面，长对话不再显示右侧三键轮次跳转轨；离开底部时只保留居中小圆形回底按钮。追问队列继续保留：流式期间输入追问进入最多 8 条 FIFO，停止/失败暂停，可继续、编辑、移除；它不是离线队列。
+- 深色 composer、用户气泡与顶部浮动控件统一参考图的 `#303030` 量级；占位符、间距、图标和首页欢迎文案按移动实机图收敛。Markdown 表格正文与助手正文同为 16sp，并继续只使用横向行线，不套网格或卡片。工具面板仍列真实能力：直接文件、资料空间、照片、拍照、项目、创作/研究模式、插件、隐秘聊天和推理强度；不放置装饰性假入口。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug` 通过；`compileDebugAndroidTestKotlin` 通过。API 35 模拟器定向执行 7 项最终设备回归全部通过：首页参考控件、静置胶囊/聚焦展开/输入后发送键替换、空白 composer 几何稳定、更多工作区、从工作区回主页保留草稿、正文/列表/引用/表格 16sp 接线、干净回底按钮。已人工查看深色/浅色首页、聚焦与输入后的展开 composer、工具面板和更多页；未登录生产账号，未发送真实模型消息，系统文件选择器/相机与登录后的资料库行为仍未验收。
 
 ## 历史：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
 

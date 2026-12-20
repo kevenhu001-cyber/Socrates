@@ -55,7 +55,7 @@ class NativeReadingTypographyUiTest {
         assertTrue(view.movementMethod is LinkMovementMethod)
     }
 
-    @Test fun bodyListQuoteAndDeepFallbackUseProsePolicyWhileTableRetainsMetrics() {
+    @Test fun bodyListQuoteDeepFallbackAndTableUseTheMobileReadingSize() {
         val deep = "> ".repeat(14) + "Deep leaf"
         var tableTextPx = 0f
         var tableSpacingPx = 0f
@@ -63,7 +63,7 @@ class NativeReadingTypographyUiTest {
             composeRule.activity.setContent {
                 SocratesTheme {
                     with(LocalDensity.current) {
-                        tableTextPx = 14.sp.toPx()
+                        tableTextPx = NativeReadingTypography.bodySizeSp.sp.toPx()
                         tableSpacingPx = 7.sp.toPx()
                     }
                     NativeMarkdown("Body leaf\nsoft line\n\n- List leaf\n\n> Quote leaf\n\n$deep\n\n| Cell |\n| --- |\n| Table leaf |")

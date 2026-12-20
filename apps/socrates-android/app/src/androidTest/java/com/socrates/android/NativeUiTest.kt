@@ -15,6 +15,9 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("消息输入框").assertExists()
         compose.onNodeWithContentDescription("打开侧边栏").assertExists()
         compose.onNodeWithContentDescription("聊天工具").assertExists()
+        compose.onNodeWithContentDescription("主页").assertExists()
+        compose.onNodeWithContentDescription("学习中心").assertExists()
+        compose.onNodeWithContentDescription("更多").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
         capture("home")
     }
@@ -59,17 +62,26 @@ class NativeUiTest {
         compose.onNodeWithText("询问 Socrates").assertExists()
     }
 
-    @Test fun composerKeepsActionRowInPlaceAcrossFocusAndTyping() {
+    @Test fun composerRestsAsOneCapsuleThenExpandsAfterFocus() {
         waitHome()
-        fun stackedRows() {
+        fun compactRow() {
             val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
             val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
             val action = compose.onNodeWithContentDescription("语音输入").fetchSemanticsNode().boundsInRoot
+            org.junit.Assert.assertEquals(editor.center.y, tools.center.y, 1f)
+            org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
+            org.junit.Assert.assertTrue(tools.right <= editor.left + 1f)
+            org.junit.Assert.assertTrue(editor.right <= action.left + 1f)
+        }
+        fun stackedRows(actionDescription: String) {
+            val editor = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithContentDescription("聊天工具").fetchSemanticsNode().boundsInRoot
+            val action = compose.onNodeWithContentDescription(actionDescription).fetchSemanticsNode().boundsInRoot
             org.junit.Assert.assertTrue(editor.bottom <= tools.top + 1f)
             org.junit.Assert.assertEquals(tools.center.y, action.center.y, 1f)
             org.junit.Assert.assertTrue(tools.right <= action.left + 1f)
         }
-        stackedRows()
+        compactRow()
         compose.onNodeWithContentDescription("消息输入框").performClick()
         compose.waitUntil(1_000) {
             val config = compose.onNodeWithContentDescription("消息输入框").fetchSemanticsNode().config
@@ -77,13 +89,14 @@ class NativeUiTest {
                 config[androidx.compose.ui.semantics.SemanticsProperties.Focused]
         }
         compose.waitForIdle()
-        stackedRows()
-        compose.onNodeWithContentDescription("消息输入框").performTextInput("验收两行输入框")
+        stackedRows("语音输入")
+        compose.onNodeWithContentDescription("消息输入框").performTextInput("验收胶囊输入框")
         compose.waitForIdle()
-        stackedRows()
+        compose.onNodeWithContentDescription("语音输入").assertDoesNotExist()
+        stackedRows("发送消息")
         compose.onNodeWithContentDescription("消息输入框").performTextInput("\n第二行")
         compose.waitForIdle()
-        stackedRows()
+        stackedRows("发送消息")
         compose.onAllNodesWithContentDescription("打开侧边栏", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithContentDescription("聊天工具").assertCountEquals(1)
     }
@@ -129,10 +142,19 @@ class NativeUiTest {
         compose.onNodeWithText("搜索历史会话").assertIsDisplayed()
     }
 
+
+    @Test fun homeTabReturnsToTheCurrentDraftInsteadOfResettingIt() {
+        waitHome()
+        compose.onNodeWithContentDescription("消息输入框").performTextInput("保留中的草稿")
+        compose.onNodeWithContentDescription("更多").performClick()
+        compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
+        compose.onNodeWithContentDescription("主页").performClick()
+        compose.onNodeWithContentDescription("消息输入框").assertTextContains("保留中的草稿")
+    }
+
     @Test fun workSurfaceShowsActionableCards() {
         waitHome()
-        compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("更多").performClick()
+        compose.onNodeWithContentDescription("更多").performClick()
         compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
         compose.onNodeWithText("继续对话").performClick()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()

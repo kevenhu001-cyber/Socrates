@@ -124,9 +124,9 @@ object SocratesDesign {
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF858585); Placeholder = Color(0xFF9A9A9A)
             Avatar = Color(0xFF777777); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
-            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF1B1B1B); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
-            // Mobile ChatGPT uses a quiet blue user bubble; keep it darker than the send accent.
-            UserBubble = Color(0xFF0D2736); OnUserBubble = Color.White
+            CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
+            // Mobile ChatGPT uses neutral user bubbles that match the quiet composer surface.
+            UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color.Black
             PhoneControl = Color(0xFF303030); PhoneNew = Color(0xFF4EAEF8); PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
@@ -144,7 +144,7 @@ object SocratesDesign {
             Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF8F8F8F)
             Avatar = Color(0xFF6B6B6B); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color.White; ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
-            UserBubble = Color(0xFFEBF0FA); OnUserBubble = Color(0xFF0D0D0D)
+            UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
             PhoneControl = Color(0xFFF3F3F3); PhoneNew = Color(0xFF4165E4); PhoneEdge = Color(0x240D0D0D)
             NativeReadingColors.apply(

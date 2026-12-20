@@ -148,14 +148,10 @@ class FeatureScreensContractTest {
         assertTrue(viewModel.contains("queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused"))
     }
 
-    @Test fun homeStarterLoadRetriesAfterStartupBusyStateSettles() {
-        assertTrue(source("SocratesApp.kt").contains("ui.incognito, ui.busy) { vm.loadHomeStarterSuggestions() }"))
-    }
 
-    @Test fun launchpadAndQueueActionsExposeSingleClickableAccessibilityNames() {
+    @Test fun queueActionsExposeSingleClickableAccessibilityNames() {
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("private fun HomeChip("))
-        assertTrue(app.contains(".clearAndSetSemantics { contentDescription = description }"))
+        assertFalse(app.contains("private fun HomeChip("))
         assertTrue(app.contains("private fun QueueTextAction("))
         assertTrue(app.contains(".clearAndSetSemantics { contentDescription = label }"))
     }

@@ -92,14 +92,13 @@ class NavigationLayoutUiTest {
     @Test fun narrowLargeTypeHeaderKeepsFloatingActionsSeparate() {
         var density = 1f
         var menu = 0
-        var work = false
         compose.setContent {
             val base = LocalDensity.current
             density = base.density
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
                 SocratesTheme {
                     Box(Modifier.requiredSize(400.dp, 180.dp)) {
-                        ChatHeader(true, false, null, {}, { menu++ }, {}, onWorkChange = { work = it })
+                        ChatHeader(true, false, null, {}, { menu++ }, {})
                     }
                 }
             }
@@ -115,8 +114,8 @@ class NavigationLayoutUiTest {
             assertTrue(bounds.height >= 44f * density - 1f)
         }
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("聊天").performClick()
-        compose.runOnIdle { assertEquals(1, menu); assertFalse(work) }
+        compose.onNodeWithText("聊天").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, menu) }
     }
 
     @Test fun conversationHeaderKeepsVoiceAndMenuInsteadOfInventingRoutes() {

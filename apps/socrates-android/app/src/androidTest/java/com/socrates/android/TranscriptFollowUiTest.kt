@@ -130,7 +130,7 @@ class TranscriptFollowUiTest {
         compose.onNodeWithText("从此处创建分支").assertDoesNotExist()
     }
 
-    @Test fun transientTurnJumperAppearsAfterReadingScrollAndJumpsToTheFirstTurn() {
+    @Test fun transcriptKeepsOnlyTheQuietBottomJumpAfterReadingScroll() {
         val history = (1..12).flatMap {
             listOf(
                 ChatMessage(id = "u$it", role = "user", content = "第 $it 问"),
@@ -148,15 +148,14 @@ class TranscriptFollowUiTest {
             }
         }
         val list = compose.onNodeWithTag("chat-transcript")
-        fun position() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
         compose.onNodeWithTag("chat-transcript-end").assertIsDisplayed()
         list.performTouchInput { swipeDown(durationMillis = 480) }
-        compose.onNodeWithContentDescription("跳转到第一条消息").assertIsDisplayed()
-        compose.onNodeWithContentDescription("上一条我的消息").assertIsDisplayed()
-        compose.onNodeWithContentDescription("下一条我的消息").assertIsDisplayed()
-        compose.onNodeWithContentDescription("跳转到第一条消息").performClick()
-        compose.waitForIdle()
-        assertEquals(0f, position(), .001f)
+        compose.onNodeWithContentDescription("滚动到底部").assertIsDisplayed()
+        compose.onNodeWithContentDescription("跳转到第一条消息").assertDoesNotExist()
+        compose.onNodeWithContentDescription("上一条我的消息").assertDoesNotExist()
+        compose.onNodeWithContentDescription("下一条我的消息").assertDoesNotExist()
+        compose.onNodeWithContentDescription("滚动到底部").performClick()
+        compose.onNodeWithTag("chat-transcript-end").assertIsDisplayed()
     }
 
     @Test fun readingSurvivesStreamGrowthAndViewportShrinkThenCanRejoin() {

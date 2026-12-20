@@ -74,7 +74,6 @@ internal object ChatModePresets {
     )
 
     val all = listOf(image, research, site, write, analyze, explore, study)
-    val homeStarters = listOf(research, write, image)
 
     fun forDirective(directive: String?): ChatModePreset? =
         all.firstOrNull { it.instruction == directive }

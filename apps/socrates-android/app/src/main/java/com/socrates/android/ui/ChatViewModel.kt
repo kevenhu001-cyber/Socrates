@@ -43,8 +43,6 @@ data class ChatUiState(
     val queuedMessages: List<QueuedChatMessage> = emptyList(),
     val queuedMessagesPaused: Boolean = false,
     val editingQueuedMessageId: String? = null,
-    val homeStarterSuggestions: List<String> = emptyList(),
-    val homeStarterSuggestionsLoading: Boolean = false,
 )
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
@@ -116,7 +114,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     ))
     val state = _state.asStateFlow()
     private val api: ApiClient = ApiClient(application) {
-        turnEpoch++; loadEpoch++; accountEpoch++; homeStartersEpoch++
+        turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -147,8 +145,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var ordinaryOpenJob: Job? = null
     private var searchOpenJob: Job? = null
     private var searchOpenEpoch: Long? = null
-    private var homeStartersJob: Job? = null
-    private var homeStartersEpoch = 0L
     @Volatile private var turnEpoch = 0L
     @Volatile private var loadEpoch = 0L
     @Volatile private var stopped = false
@@ -244,7 +240,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Called only after the shared ApiClient has persisted a successful token pair. */
     fun authenticated(user: JSONObject) {
-        stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; homeStartersEpoch++; loadEpoch++
+        stop(); turnJob?.cancel(); turnEpoch++; accountEpoch++; loadEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -426,7 +422,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun logout() {
         if (_state.value.authBusy) return
         clearLoginAttempt()
-        stop(); turnEpoch++; loadEpoch++; accountEpoch++; homeStartersEpoch++
+        stop(); turnEpoch++; loadEpoch++; accountEpoch++
         globalSearch.clear()
         AndroidWidgetContext.clear()
         transcriptExport.clear()
@@ -460,36 +456,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: Exception) { if (epoch == loadEpoch) _state.update { it.copy(busy = false, error = userFacingError(e, "无法加载会话")) } }
         }
     }
-    /** Progressive enhancement: malformed, slow or unavailable starter generation simply stays hidden. */
-    fun loadHomeStarterSuggestions() {
-        val snapshot = _state.value
-        if (!snapshot.loggedIn || snapshot.incognito || snapshot.current != null || snapshot.messages.isNotEmpty() ||
-            snapshot.streaming || snapshot.busy || snapshot.homeStarterSuggestions.isNotEmpty() || snapshot.homeStarterSuggestionsLoading ||
-            homeStartersJob?.isActive == true) return
-        val epoch = homeStartersEpoch
-        _state.update { it.copy(homeStarterSuggestionsLoading = true) }
-        val job = viewModelScope.launch {
-            try {
-                val payload = withContext(Dispatchers.IO) {
-                    api.requestResourceQuery("GET", "suggestions/starters", mapOf("lang" to "zh"))
-                }
-                val prompts = HomeStarterSuggestions.parse(payload)
-                if (epoch == homeStartersEpoch) _state.update { ui ->
-                    if (!ui.loggedIn || ui.current != null || ui.messages.isNotEmpty() || ui.incognito) ui
-                    else ui.copy(homeStarterSuggestions = prompts)
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                // Personalized starters are optional; never turn a model/provider failure into home chrome noise.
-            } finally {
-                if (epoch == homeStartersEpoch) _state.update { it.copy(homeStarterSuggestionsLoading = false) }
-            }
-        }
-        homeStartersJob = job
-        job.invokeOnCompletion { if (homeStartersJob === job) homeStartersJob = null }
-    }
-
     private fun draftScope(ui: ChatUiState): String? {
         val conversation = composerDraftConversation(ui)
         val account = composerDraftAccount(ui) ?: return null
