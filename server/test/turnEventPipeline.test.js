@@ -805,3 +805,118 @@ for (const scenario of ['same ID', 'distinct IDs', 'refusal']) {
     );
   });
 }
+
+test(
+  'the system prompt is byte-identical across hops and the live budget rides the tail of the request',
+  { timeout: 15000 },
+  async () => {
+    const requests = [];
+    const frames = [];
+    const encoder = new TextEncoder();
+    const stream = (text) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(text));
+            controller.close();
+          },
+        }),
+        { headers: { 'Content-Type': 'text/event-stream' } },
+      );
+    const req = new EventEmitter();
+    req.app = { locals: {} };
+    const messages = [
+      { role: 'system', content: 'Base' },
+      { role: 'user', content: 'Look up the ode demonstration contract.' },
+    ];
+    req.body = { messages };
+    const res = new EventEmitter();
+    res.writeHead = () => res;
+    res.setHeader = () => res;
+    res.getHeader = () => undefined;
+    res.flushHeaders = () => {};
+    res.write = (text) => {
+      frames.push(text);
+      return true;
+    };
+    res.end = () => {
+      res.writableEnded = true;
+      res.emit('finish');
+    };
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      requests.push(body);
+      if (requests.length === 1) {
+        return stream(
+          frame({
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: 'contract-lookup',
+                      type: 'function',
+                      function: {
+                        name: 'get_ui_contract',
+                        arguments: '{"kind":"demonstration","section":"index"}',
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          }) +
+            frame({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }) +
+            'data: [DONE]\n\n',
+        );
+      }
+      return stream(
+        frame({ choices: [{ delta: { content: 'The contract covers these sections.' } }] }) +
+          frame({ choices: [{ delta: {}, finish_reason: 'stop' }] }) +
+          'data: [DONE]\n\n',
+      );
+    };
+    await runChatStreamPipeline({
+      req,
+      res,
+      prep: {
+        payload: {
+          messages,
+          provider: {
+            url: 'https://provider.example/v1',
+            keyPlaintext: 'test',
+            model: 'test-model',
+          },
+          mode: 'chat',
+          maxTokens: 256,
+        },
+      },
+      sessionIdFromQuery: null,
+      projectIdFromBody: null,
+      turnId: null,
+    });
+
+    assert.equal(requests.length, 2);
+    const [hopOne, hopTwo] = requests;
+    /* The cache contract at integration level: byte-identical system prompts
+       across hops, so the upstream cache divergence point never moves ahead
+       of the conversation. */
+    assert.equal(hopTwo.messages[0].content, hopOne.messages[0].content);
+    assert.doesNotMatch(hopOne.messages[0].content, /Server turn budget/);
+    assert.doesNotMatch(hopTwo.messages[0].content, /Server turn budget/);
+
+    /* Hop one ends on the user question — no note. Hop two's last tool
+       message carries the ephemeral budget note, outside the untrusted
+       tool-data wrapper. */
+    const hopOneLast = hopOne.messages[hopOne.messages.length - 1];
+    assert.equal(hopOneLast.role, 'user');
+    assert.doesNotMatch(hopOneLast.content, /Server turn budget/);
+    const hopTwoLast = hopTwo.messages[hopTwo.messages.length - 1];
+    assert.equal(hopTwoLast.role, 'tool');
+    assert.match(hopTwoLast.content, /<\/tool_data>\n\n\[Server turn budget\]/);
+    assert.match(hopTwoLast.content, /Tool rounds remaining including this round: \d+/);
+    assert.match(hopTwoLast.content, /Total tool calls remaining: \d+/);
+    assert.equal(frames.some((text) => text.startsWith('event: error')), false);
+  },
+);

@@ -34,9 +34,11 @@ import { prepareToolBatch } from './prepareToolBatch.js';
 import { planToolHop } from './toolHopPlan.js';
 import { dispatchToolCalls } from '../../../services/tools/toolScheduler.js';
 import {
+  appendEphemeralTailNote,
   appendNativeToolContract,
   appendToolRoutingHints,
   prependCodeInterpreterPrompt,
+  renderTurnBudgetNote,
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
 import { createToolRunner } from './toolRunner.js';
@@ -295,6 +297,9 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const turnCompatibility: TurnCompatibility = new Set();
     let citationSealed = false;
     let citationRetryText = '';
+    /* Frozen turn clock for the scheduling routing hint. Re-rendered per hop,
+       it must not differ between hops or the upstream prompt prefix changes. */
+    const turnInstant = new Date();
 
     for (
       let iter = 0;
@@ -327,6 +332,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         toolCtx.acAnalysis,
         toolCtx.sliderFunction,
         toolCtx.connectorCatalog.services,
+        turnInstant,
       );
       /* Keep the code-runtime appendix aligned with the executable tool
        * list. In particular, the final tools-disabled hop must not tell
@@ -341,6 +347,18 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         examples: toolExamples,
         droppedCalls: lastDroppedCalls,
       });
+      /* The mutable half of the turn contract — live counters, withdrawals,
+         dropped-call notices — rides ephemerally on the last tool message so
+         the system prompt stays byte-stable across hops and upstream prompt
+         caching keeps its hit for the whole conversation. */
+      const turnBudgetNote = renderTurnBudgetNote({
+        limits,
+        disabledTools: toolPolicy.disabledTools(),
+        droppedCalls: lastDroppedCalls,
+      });
+      if (turnBudgetNote) {
+        requestMessages = appendEphemeralTailNote(requestMessages, turnBudgetNote);
+      }
       let iterFinishReason: string | null = null;
       const toolCallsThisTurn: ToolCall[] = [];
       /* Content and reasoning emitted during THIS hop only. When the hop

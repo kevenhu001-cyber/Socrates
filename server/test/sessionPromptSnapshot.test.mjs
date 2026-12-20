@@ -214,7 +214,7 @@ test('turn context preserves multimodal content and complete assistant/tool grou
   assert.equal(out[2], input[2]);
 });
 
-test('tool iteration counters do not invalidate the system prefix', async () => {
+test('per-hop mutable state never enters the byte-stable system prompt', async () => {
   const base = appendFinalOutputConstraints([{ role: 'system', content: 'frozen session prefix' }]);
   const stable = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
   const first = appendNativeToolContract(stable, ['render_intelligent_ui', 'web_search'], {
@@ -222,20 +222,24 @@ test('tool iteration counters do not invalidate the system prefix', async () => 
   });
   const second = appendNativeToolContract(stable, ['render_intelligent_ui', 'web_search'], {
     limits: { maxIterations: 8, iterationsUsed: 2 },
+    disabledTools: [{ name: 'web_fetch', reason: 'execution_failed' }],
+    droppedCalls: 1,
   });
-  const marker = '[Server policy: native-tool-contract]';
-  const prefix = (m) => m[0].content.split(marker)[0];
-  assert.equal(prefix(first), prefix(second));
-  assert.match(prefix(first), /Unified visual tool/);
-  assert.match(prefix(first), /at or below \d+ points/);
+  /* Iteration counters, withdrawals and dropped-call notices all change
+     per hop. None of them may enter the system prompt: the first differing
+     byte there would move the upstream cache divergence point ahead of the
+     entire conversation. They travel in the ephemeral tail note instead. */
+  assert.equal(first[0].content, second[0].content);
+  assert.match(first[0].content, /Unified visual tool/);
+  assert.match(first[0].content, /up to 8 tool rounds/);
+  assert.doesNotMatch(first[0].content, /rounds remaining|calls remaining/);
+  assert.doesNotMatch(first[0].content, /Withdrawn/);
+  assert.doesNotMatch(first[0].content, /discarded/);
   assert.doesNotMatch(
-    prefix(await appendToolRoutingHints(base, ['web_search'])),
+    (await appendToolRoutingHints(base, ['web_search']))[0].content,
     /Unified visual tool/,
   );
-  assert.notEqual(first[0].content, second[0].content);
-  assert.match(first[0].content, /Tool rounds remaining including this round: 8/);
-  assert.match(second[0].content, /Tool rounds remaining including this round: 7/);
-  assert.equal(base[0].content.includes(marker), false);
+  assert.equal(base[0].content.includes('[Server policy: native-tool-contract]'), false);
 });
 
 /* ── P_provider-identity-not-session-state ──────────────────────────────

@@ -29,8 +29,10 @@ import {
 import { appendMemoryContext } from '../src/routes/chat/prepare/context.js';
 import {
   prependCodeInterpreterPrompt,
+  appendEphemeralTailNote,
   appendNativeToolContract,
   appendToolRoutingHints,
+  renderTurnBudgetNote,
 } from '../src/routes/chat/prepare/prompts.js';
 import {
   sanitizeExtraBody,
@@ -917,11 +919,10 @@ describe('appendNativeToolContract', () => {
       ['web_search', 'render_intelligent_ui', 'web_search'],
     );
     assert.match(out[0].content, /exactly: `web_search`, `render_intelligent_ui`/);
-    assert.match(out[0].content, /one JSON object matching that function's supplied/);
+    assert.match(out[0].content, /one argument object matching the supplied schema exactly/);
     assert.match(out[0].content, /Never emit a legacy text marker/);
-    assert.match(out[0].content, /extra `input`\/`arguments` wrapper/);
-    assert.match(out[0].content, /Prefer the shortest correct path/);
-    assert.match(out[0].content, /Do not call a tool merely to confirm/);
+    assert.match(out[0].content, /Reassess outstanding deliverables after every tool result/);
+    assert.match(out[0].content, /Treat tool errors as internal feedback/);
     assert.ok(
       out[0].content.trimEnd().endsWith(FINAL_OUTPUT_CONSTRAINTS.trimEnd().slice(-40)),
       'the final hard rule must remain the closing prompt text',
@@ -957,14 +958,48 @@ describe('appendNativeToolContract', () => {
     assert.match(out[0].content, /- web_search: \{"query":"Python 3\.13 release date","count":5\}/);
     assert.match(out[0].content, /up to 12 tool rounds/);
     assert.match(out[0].content, /at most 8 tool calls per round/);
-    assert.match(out[0].content, /Total tool calls remaining: 13/);
-    assert.match(out[0].content, /Tool rounds remaining including this round: 10/);
     assert.match(out[0].content, /fails 3 times in a row becomes unavailable/);
-    assert.match(out[0].content, /- render_intelligent_ui \(invalid_tool_arguments\)/);
+    /* The mutable half — live counters, withdrawals, dropped calls — must
+       not live in the system prompt: it would move the upstream cache
+       divergence point ahead of the whole conversation on every hop. It is
+       rendered into the ephemeral tail note instead. */
+    assert.doesNotMatch(out[0].content, /rounds remaining|calls remaining/);
+    assert.doesNotMatch(out[0].content, /Withdrawn for the rest/);
     assert.ok(
       out[0].content.trimEnd().endsWith(FINAL_OUTPUT_CONSTRAINTS.trimEnd().slice(-40)),
       'the final hard rule must remain the closing prompt text',
     );
+  });
+
+  test('renders live counters and withdrawals into the ephemeral tail note', () => {
+    const note = renderTurnBudgetNote({
+      limits: { maxIterations: 12, iterationsUsed: 3, maxTotalCalls: 24, callsUsed: 11 },
+      disabledTools: [{ name: 'render_intelligent_ui', reason: 'invalid_tool_arguments' }],
+    });
+    assert.match(note, /^\[Server turn budget\]/);
+    assert.match(note, /Tool rounds remaining including this round: 10/);
+    assert.match(note, /Total tool calls remaining: 13/);
+    assert.match(note, /Withdrawn for the rest of this turn/);
+    assert.match(note, /- render_intelligent_ui \(invalid_tool_arguments\)/);
+    /* Nothing spent or withdrawn yet → no note, nothing injected anywhere. */
+    assert.equal(
+      renderTurnBudgetNote({ limits: { maxIterations: 12, iterationsUsed: 0, maxTotalCalls: 24, callsUsed: 0 } }),
+      null,
+    );
+    assert.equal(renderTurnBudgetNote({}), null);
+  });
+
+  test('appends the tail note ephemerally to the last tool message only', () => {
+    const conversation = [
+      { role: 'user', content: 'question' },
+      { role: 'tool', tool_call_id: 'a', name: 'web_search', content: 'result' },
+    ];
+    const out = appendEphemeralTailNote(conversation, '[Server turn budget]\nnote');
+    assert.equal(out[out.length - 1].content, 'result\n\n[Server turn budget]\nnote');
+    assert.equal(conversation[conversation.length - 1].content, 'result', 'input never mutates');
+    /* Hop zero ends on the user question: no tool message, no injection. */
+    const hopZero = appendEphemeralTailNote([{ role: 'user', content: 'question' }], 'note');
+    assert.equal(hopZero[hopZero.length - 1].content, 'question');
   });
 
   /* P_contract-per-hop — the tool loop rebuilds the request from the
@@ -987,8 +1022,14 @@ describe('appendNativeToolContract', () => {
     assert.equal(conversation[0].content, before, 'hop 2 must not mutate the conversation');
     assert.match(hopOne[0].content, /up to 12 tool rounds/);
     assert.match(hopTwo[0].content, /up to 12 tool rounds/);
-    assert.match(hopTwo[0].content, /code_interpreter \(execution_failed\)/);
+    /* Withdrawals no longer enter the system prompt at all — they are
+       mutable per-hop state and live in the ephemeral tail note. */
+    const withdrawalNote = renderTurnBudgetNote({
+      disabledTools: [{ name: 'code_interpreter', reason: 'execution_failed' }],
+    });
+    assert.match(withdrawalNote, /code_interpreter \(execution_failed\)/);
     assert.doesNotMatch(hopOne[0].content, /code_interpreter \(execution_failed\)/);
+    assert.doesNotMatch(hopTwo[0].content, /code_interpreter \(execution_failed\)/);
   });
 
   test('omits budget and example sections when no state is supplied', () => {
@@ -1001,13 +1042,16 @@ describe('appendNativeToolContract', () => {
 
   test('tells the model when calls were dropped by the per-round cap', () => {
     /* Calls over the per-iteration limit are truncated before protocol
-       echo, so without this section the model would wait forever for
-       tool results that will never arrive. */
-    const out = appendNativeToolContract([{ role: 'system', content: 'base' }], ['web_search'], {
+       echo, so without this notice the model would wait forever for
+       tool results that will never arrive. Being per-hop mutable state,
+       it is part of the ephemeral tail note, not the system contract. */
+    const note = renderTurnBudgetNote({ droppedCalls: 2 });
+    assert.match(note, /2 tool call\(s\) over the per-round limit/);
+    assert.match(note, /discarded and never ran/);
+    const contract = appendNativeToolContract([{ role: 'system', content: 'base' }], ['web_search'], {
       droppedCalls: 2,
     });
-    assert.match(out[0].content, /2 tool call\(s\) over the per-round limit/);
-    assert.match(out[0].content, /discarded and never ran/);
+    assert.doesNotMatch(contract[0].content, /discarded and never ran/);
   });
 });
 
@@ -1030,7 +1074,7 @@ describe('appendToolRoutingHints', () => {
       [{ role: 'system', content: 'base' }],
       ['render_intelligent_ui', 'get_ui_contract'],
     );
-    assert.match(withDiscovery[0].content, /get_ui_contract\(\{kind:"openui",page:1\}\)/);
+    assert.match(withDiscovery[0].content, /fetch only the minimal section or page/);
     /* Demonstration view contracts live once in the tool schema's program
        description (DEMONSTRATION_GUIDANCE), delivered only when
        render_intelligent_ui is offered; the hint points at the schema. */
@@ -1061,6 +1105,31 @@ describe('appendToolRoutingHints', () => {
   test('stays absent when the agent tool is not callable', async () => {
     const out = await appendToolRoutingHints([{ role: 'system', content: 'base' }], ['web_search']);
     assert.doesNotMatch(out[0].content, /Codex workspace agent/);
+  });
+
+  test('the frozen turn instant keeps the appendix byte-stable across hops', async () => {
+    const instant = new Date('2026-12-06T10:00:00.000Z');
+    const render = (now) =>
+      appendToolRoutingHints(
+        [{ role: 'system', content: 'base' }],
+        ['schedule_task', 'web_search'],
+        'Asia/Shanghai',
+        undefined,
+        false,
+        false,
+        [],
+        now,
+      );
+    const hopOne = await render(instant);
+    // A later hop re-renders the appendix some seconds on; the frozen instant
+    // must produce byte-identical content so upstream caching keeps its hit.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const hopTwo = await render(instant);
+    assert.equal(hopTwo[0].content, hopOne[0].content);
+    assert.match(hopOne[0].content, /The current instant is 2026-12-06T10:00:00\.000Z/);
+    // Without the frozen instant the live clock still works for one-shot callers.
+    const live = await render();
+    assert.match(live[0].content, /The current instant is /);
   });
 
   test('asks for one search and one fetch when that is enough', async () => {

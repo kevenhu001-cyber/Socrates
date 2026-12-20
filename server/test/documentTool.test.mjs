@@ -49,7 +49,10 @@ test('routing injection follows the offered tool and uses the unified envelope',
     'create_document',
     'render_intelligent_ui',
   ]);
-  assert.match(routed[0].content, /create_document with \{kind:/);
+  /* The structured-document envelope is machine-declared by the tool's JSON
+     schema and its behavioral rules live in the tool description; a prose
+     restatement in the routing hints would be a third copy. */
+  assert.doesNotMatch(routed[0].content, /create_document with \{kind:/);
   assert.doesNotMatch(routed[0].content, /When `create_plan`|When `create_spec`|one openui node/);
   assert.match(routed[0].content, /reader-facing mathematical expressions/);
   assert.deepEqual(
