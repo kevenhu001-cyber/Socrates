@@ -11,13 +11,14 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { SegmentedControl } from '@openai/apps-sdk-ui/components/SegmentedControl';
+import { ArcTabs, TabView } from '../arc/ArcTabs';
 import { useStateField, type ComponentRenderProps } from '@openuidev/react-lang';
 import { calculatorStep, initialCalculatorState } from '@socrates/core/calculator';
 import { lazy, Suspense, useEffect, useId, useMemo, useReducer, useRef, useState } from 'react';
 import { useLanguage } from '../../../../lib/language';
 import { normalizeIntelligentUiImageUrl } from '@socrates/core/intelligentUi';
 import { FigureStatus } from '../../viz/FigureCard';
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from '../../../../ui/icons';
 import { RichText } from '../../../../ui/RichText';
 import type { Components } from 'react-markdown';
 import styles from '../../chat.module.css';
@@ -308,23 +309,21 @@ export function SwitcherView({ props, renderNode }: ComponentRenderProps) {
   const view = views.find((entry) => entry.id === selected) ?? views[0];
   if (!view) return null;
   return (
-    <Stack gap={8}>
-      <SegmentedControl
-        pill
-        size="sm"
-        className={styles.openUiSegmented}
-        aria-label={text(props.label) || t({ en: 'View', zh: '视图' })}
-        value={text(view.id)}
-        onChange={setSelected}
-      >
-        {views.map((entry) => (
-          <SegmentedControl.Option key={text(entry.id)} value={text(entry.id)}>
-            <InlineText value={entry.label} />
-          </SegmentedControl.Option>
-        ))}
-      </SegmentedControl>
-      {renderNode(view.children)}
-    </Stack>
+    <ArcTabs
+      label={text(props.label) || t({ en: 'View', zh: '视图' })}
+      active={text(view.id)}
+      onChange={setSelected}
+      tabs={views.map((entry) => ({
+        id: text(entry.id),
+        label: <InlineText value={entry.label} />,
+      }))}
+    >
+      {views.map((entry) => (
+        <TabView key={text(entry.id)} visible={view === entry}>
+          {renderNode(entry.children)}
+        </TabView>
+      ))}
+    </ArcTabs>
   );
 }
 
@@ -414,7 +413,13 @@ export function TableView({ props }: ComponentRenderProps) {
                       }
                     >
                       <InlineText value={text(label) || name} />
-                      {active?.key === name && (active.direction === 'ascending' ? ' ↑' : ' ↓')}
+                      {active?.key !== name ? (
+                        <ChevronDownIcon size={14} aria-hidden />
+                      ) : active.direction === 'ascending' ? (
+                        <ArrowUpIcon size={14} aria-hidden />
+                      ) : (
+                        <ArrowDownIcon size={14} aria-hidden />
+                      )}
                     </UnstyledButton>
                   ) : (
                     <InlineText value={text(label) || name} />

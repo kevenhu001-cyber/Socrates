@@ -97,6 +97,7 @@ import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
+import { visualizationRendererKind } from './viz/rendererKind';
 import { ToolRunTrace, type ToolRunView } from './ToolRunTrace';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../../ui/ai/Trace';
 import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
@@ -686,6 +687,17 @@ function LiveActivity() {
       title = t({ en: 'Preparing simulation', zh: '正在准备模拟实验' });
     } else if (nodeTypes.includes('chart')) {
       title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
+    }
+  } else if (name === 'render_visualization') {
+    const renderer = visualizationRendererKind(input?.template);
+    if (renderer === 'echarts' || renderer === 'plotly') {
+      title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
+    } else if (renderer === 'mermaid' || input?.template === 'svg_illustration') {
+      title = t({ en: 'Drawing the diagram', zh: '正在绘制示意图' });
+    } else if (input?.template === 'interactive_simulation') {
+      title = t({ en: 'Preparing simulation', zh: '正在准备模拟实验' });
+    } else if (renderer === 'three') {
+      title = t({ en: 'Building the 3D scene', zh: '正在构建三维场景' });
     }
   } else if (name === 'code_interpreter') {
     const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
@@ -1832,7 +1844,7 @@ function ExecutionHistory() {
           <ActionBarPrimitive.Reload asChild>
             <Button
               color="secondary"
-              variant="ghost"
+              variant="outline"
               pill
               size="sm"
               className={activityStyles.noticeRetry}

@@ -31,7 +31,7 @@
 .files[data-grouped] .tile + .tile {
   border-block-start: 1px solid var(--sc-line-soft);
 }
-.files[data-grouped] .tile :is(.open, .download) {
+.files[data-grouped] .tile .open {
   border-radius: 0;
 }
 
@@ -94,6 +94,9 @@
   transition:
     opacity var(--sc-motion-fast) var(--sc-ease-out),
     background-color var(--sc-motion-fast);
+}
+.files:not([data-user]) .tile:not([data-attachment-image]) :is(.download, .downloadGlyph) {
+  color: var(--sc-text);
 }
 .tile .download:is(:hover, :focus-visible),
 .tile .open[download]:is(:hover, :focus-visible) .downloadGlyph {

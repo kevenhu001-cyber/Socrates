@@ -3939,6 +3939,13 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
     { id: 'overview-copy', type: 'text', parent: 'views', tab: 'overview', text: 'Overview copy' },
     { id: 'details-copy', type: 'text', parent: 'views', tab: 'details', text: 'Details copy' },
     {
+      id: 'draft-field',
+      type: 'openui',
+      parent: 'views',
+      tab: 'overview',
+      source: 'root = Col([Input($note, "Observation"), Text($note)])\n$note = "12"',
+    },
+    {
       id: 'details-switch',
       type: 'toggle',
       parent: 'root',
@@ -4026,13 +4033,26 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   );
   await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeVisible();
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toHaveCount(0);
+  const draft = surfaceRow.getByRole('textbox', { name: 'Observation' });
+  await draft.fill('42');
   await surfaceRow.getByRole('tab', { name: 'Overview' }).press('ArrowRight');
   await expect(surfaceRow.getByRole('tab', { name: 'Details' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toBeVisible();
-  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toHaveCount(0);
+  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeHidden();
+  await expect(draft).toHaveCount(0);
+  await surfaceRow.getByRole('tab', { name: 'Details' }).press('Home');
+  await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toBeFocused();
+  await expect(draft).toHaveValue('42');
+  const expand = surfaceRow.getByRole('button', { name: 'Expand interactive result' });
+  await expand.click();
+  await expect(draft).toHaveValue('42');
+  await page.keyboard.press('Escape');
+  await expect(expand).toBeFocused();
+  await expect(draft).toHaveValue('42');
+  await surfaceRow.getByRole('tab', { name: 'Details' }).click();
 
   await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toHaveCount(0);
   const detailsSwitch = surfaceRow.getByRole('switch', { name: 'Show extra fact' });
@@ -5079,6 +5099,7 @@ test('inline diffraction keeps linked controls and legacy figures in the answer'
   await expect(surface.getByText('五种波长的平均相对光强', { exact: true })).toBeVisible();
   await whiteTab.press('ArrowLeft');
   await expect(monoTab).toHaveAttribute('aria-selected', 'true');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2.1');
   await expect(surface.getByText('衍射光强分布（单色光）', { exact: true })).toBeVisible();
 
   for (const { width, height, colorScheme, shot } of [

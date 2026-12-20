@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Stack, Group, Menu } from '@mantine/core';
+import { TextInput, Stack, Group, Menu } from '@mantine/core';
 import { Button } from '@openai/apps-sdk-ui/components/Button';
 import { useState } from 'react';
+import { ArcTabs, TabView } from '../app/features/chat/surface/arc/ArcTabs';
 import CodeBlock from '../app/ui/ai/CodeBlock';
 import { IconButton } from '../app/ui/IconButton';
 import { ActionHint } from '../app/ui/ActionHint';
@@ -255,3 +256,22 @@ export const CodeReading: Story = {
     />
   ),
 };
+
+function TabDraftExample() {
+  const [active, select] = useState('a');
+  const tabs = [
+    { id: 'a', label: 'Observation' },
+    { id: 'b', label: 'Prediction' },
+  ];
+  return (
+    <ArcTabs active={active} onChange={select} label="Experiment" tabs={tabs}>
+      {tabs.map(({ id, label }) => (
+        <TabView key={id} visible={active === id}>
+          <TextInput label={label} defaultValue={id === 'a' ? '12' : ''} />
+        </TabView>
+      ))}
+    </ArcTabs>
+  );
+}
+
+export const TabDrafts: Story = { render: () => <TabDraftExample /> };

@@ -399,7 +399,7 @@ function SimulationCard({
                 key={index}
                 type="button"
                 color="secondary"
-                variant="soft"
+                variant="outline"
                 size="sm"
                 disabled={!preset.values || controlsStale}
                 title={
