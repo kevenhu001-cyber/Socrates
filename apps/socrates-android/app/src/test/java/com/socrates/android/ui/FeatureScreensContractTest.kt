@@ -132,4 +132,12 @@ class FeatureScreensContractTest {
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
     }
+
+    @Test fun queuedDispatchCannotConsumeTheLiveComposerDraftOrAttachments() {
+        val viewModel = source("ChatViewModel.kt")
+        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false)"))
+        assertTrue(viewModel.contains("val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()"))
+        assertTrue(viewModel.contains("if (replay == null && consumeComposer) removeComposerDraft(snapshot)"))
+        assertTrue(viewModel.contains("attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments"))
+    }
 }

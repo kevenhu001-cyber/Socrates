@@ -670,7 +670,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             if (ui.streaming || ui.busy || ui.queuedMessagesPaused) return
             val next = ChatMessageQueue.nextDispatchable(ui.queuedMessages, ui.editingQueuedMessageId) ?: return
             if (!_state.compareAndSet(ui, ui.copy(queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, next.id)))) continue
-            if (!sendInternal(next.text)) {
+            if (!sendInternal(next.text, consumeComposer = false)) {
                 _state.update { current ->
                     if (current.queuedMessages.any { it.id == next.id }) current
                     else current.copy(queuedMessages = listOf(next) + current.queuedMessages)
@@ -711,32 +711,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         dispatchQueuedMessage()
     }
 
-    private fun sendInternal(text: String, replay: ChatMessage? = null): Boolean {
+    private fun sendInternal(text: String, replay: ChatMessage? = null, consumeComposer: Boolean = true): Boolean {
         val snapshot = _state.value
+        val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()
         val replayHasAttachments = replay?.let {
             it.imageDataUrl != null || (it.wire?.optJSONArray("attachments")?.length() ?: 0) > 0
         } == true
         if (snapshot.streaming || snapshot.busy || attachmentLoad?.let(::attachmentScopeValid) == true ||
-            (text.isBlank() && snapshot.attachments.isEmpty() && !replayHasAttachments)) return false
+            (text.isBlank() && composerAttachments.isEmpty() && !replayHasAttachments)) return false
         if (!api.isLoggedIn) { showAuth(true); return false }
         if (snapshot.current?.let { it.kind == "exam" } == true) {
             error("测验请使用作答与评分页面，不能作为普通聊天发送。"); return false
         }
-        if (snapshot.incognito && snapshot.attachments.isNotEmpty()) {
+        if (snapshot.incognito && composerAttachments.isNotEmpty()) {
             error("隐秘聊天中不可用附件。"); return false
         }
         val user = try {
-            replay?.copy(content = text.trim()) ?: AttachmentDraft.message(text, snapshot.attachments)
+            replay?.copy(content = text.trim()) ?: AttachmentDraft.message(text, composerAttachments)
         } catch (e: IllegalArgumentException) { error(e.message ?: "附件无法发送。"); return false }
-        var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
+        var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { composerAttachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false; activeServerTurnId = null
         val ephemeral = snapshot.incognito
         val clientTurnId = UUID.randomUUID().toString()
         activeClientTurnId = if (ephemeral) null else clientTurnId
         activeTurnSessionId = if (ephemeral) null else session.id
-        if (replay == null) removeComposerDraft(snapshot)
-        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
+        if (replay == null && consumeComposer) removeComposerDraft(snapshot)
+        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
             var sessionSaved = false
