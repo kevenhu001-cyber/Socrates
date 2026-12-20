@@ -30,6 +30,18 @@ describe('smart LaTeX normalization', () => {
     expect(mathText(source)).toBe('$$\nx = 2\n+ 3\n$$\n。Costs \\$5 and \\$10. Then $y$.');
   });
 
+  it('renders a compact display even when followed immediately by Chinese prose', () => {
+    const sentence = '。因此 $x$ 为正。';
+    for (const streaming of [false, true]) {
+      expect(mathText('$$x = 2$$' + sentence, streaming)).toBe(
+        '$$\nx = 2\n$$\n' + sentence,
+      );
+      expect(mathText('1. $$x = 2$$' + sentence, streaming)).toBe(
+        '1. $$\n   x = 2\n   $$\n   ' + sentence,
+      );
+    }
+  });
+
   it('keeps currency separate from an incoming explicit formula', () => {
     const before = '预算 \\$5 与 $10；';
     const formula = 'f_0=\\omega_0/(2\\pi)';

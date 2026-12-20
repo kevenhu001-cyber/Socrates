@@ -119,13 +119,22 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
   const output: string[] = [];
   let display: { start: number; indent: string } | undefined;
   for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!;
+    let line = lines[index]!;
+    // Preserve list indentation added by normalizeMathDelimiters.
+    const opening = !display && /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)?)\$\$(?!\$)(.*)$/.exec(line);
+    if (opening) {
+      const prefix = opening[1]!;
+      const indent = ' '.repeat(prefix.length);
+      display = { start: output.length, indent };
+      output.push(prefix + '$$');
+      line = opening[2]!.trim() ? indent + opening[2] : '';
+    }
     if (display) {
-      // A model may emit "x = 1$$" or "$$。Next…". Without a separate
-      // closer, the rest of the answer becomes part of the equation.
+      // Compact and multiline displays share the same closer. Move any
+      // trailing sentence out of the math node, without dropping its text.
       const end = line.search(/(?<!\\)\$\$(?!\$)/);
       if (end === -1) {
-        output.push(line);
+        if (line || !opening) output.push(line);
         continue;
       }
       const body = line.slice(0, end);
@@ -135,24 +144,6 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       if (after) output.push(display.indent + after);
       display = undefined;
       continue;
-    }
-    // Preserve list indentation added by normalizeMathDelimiters.
-    const start = /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)?)\$\$(?!\$)([^\n]*)$/.exec(line);
-    if (start) {
-      const prefix = start[1]!;
-      const indent = ' '.repeat(prefix.length);
-      const body = start[2]!;
-      if (!body.includes('$$')) {
-        display = { start: output.length, indent };
-        output.push(prefix + '$$');
-        if (body.trim()) output.push(indent + body);
-        continue;
-      }
-      const single = /^([^$]+)\$\$\s*$/.exec(body);
-      if (single) {
-        output.push(prefix + '$$', indent + single[1], indent + '$$');
-        continue;
-      }
     }
     // Until a matching \] arrives, the delimiter normalizer leaves \[
     // untouched. Hide only the unfinished display, never the previous text.
