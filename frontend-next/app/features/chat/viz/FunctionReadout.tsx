@@ -146,7 +146,6 @@ export function FunctionReadout({
           className={styles.functionReadoutInput}
           size="xs"
           leftSection={<span className={styles.functionReadoutEquals}>x =</span>}
-          placeholder={t({ en: 'Enter x', zh: '输入 x' })}
           aria-label={t({ en: 'Evaluate at x', zh: '输入 x 求值' })}
           value={raw}
           inputMode="decimal"

@@ -1895,7 +1895,7 @@
 
 @supports selector(details::details-content) {
   @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-    :is(.surfaceAccordionItem, .surfaceLearnDetails)::details-content {
+    .surfaceAccordionItem::details-content {
       block-size: 0;
       overflow: clip;
       opacity: 0;
@@ -1905,7 +1905,7 @@
         opacity var(--sc-motion-fast) var(--sc-ease-out),
         content-visibility var(--sc-motion-overlay) allow-discrete;
     }
-    :is(.surfaceAccordionItem, .surfaceLearnDetails)[open]::details-content {
+    .surfaceAccordionItem[open]::details-content {
       block-size: auto;
       opacity: 1;
     }
@@ -2064,27 +2064,30 @@
 .sourceCopy {
   display: flex;
   flex: 1;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sc-sp-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-sp-0-5);
   min-width: 0;
 }
 .sourceTitle,
 .sourceHost {
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--sc-fs-sm);
   line-height: var(--sc-leading-snug);
 }
 .sourceTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--sc-fs-sm);
   font-weight: var(--sc-weight-medium);
 }
 .sourceHost {
-  flex-shrink: 0;
-  max-width: 42%;
   color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  overflow-wrap: anywhere;
 }
 .earlierButton {
   align-self: center;
@@ -2101,26 +2104,6 @@
     min-height: var(--sc-control-touch);
   }
 }
-/* A phone cannot give a title and a host one line each: stack them so the
-   title stays readable and the host stops being cut to an initial. */
-@media (max-width: 47.999em) {
-  .sourceCopy {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--sc-sp-0-5);
-  }
-  .sourceTitle {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-  }
-  .sourceHost {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-}
-
 /* A quiet shape reserves the geometry of a lazily rendered card without
    drawing skeleton lines or a sweeping highlight. */
 .toolPending {
@@ -2128,7 +2111,7 @@
   min-block-size: 24px;
   min-width: 0;
   border-radius: var(--sc-radius-menu);
-  background: color-mix(in srgb, var(--sc-panel) 55%, transparent);
+  background: var(--sc-skeleton-base);
 }
 .toolPending[data-compact] {
   min-block-size: 16px;
@@ -2759,7 +2742,8 @@
     background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
     color: var(--sc-text);
   }
-  .thread :is(.figureCard, .surfacePanelWidget) {
+  .thread :is(.figureCard, .surfacePanelWidget),
+  .thread .surfaceFramed:not(.surfaceExpanded) {
     background: var(--sc-phone-card);
     border-radius: var(--sc-radius-menu);
     border-color: transparent;
@@ -3163,7 +3147,7 @@
   .codeAction,
   .vizTab,
   .sourceLink,
-  :is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after {
+  .surfaceAccordionItem > summary::after {
     transition: none;
   }
   .message[data-author='assistant'] .markdown > :is(p, h1, h2, h3):last-child::after {
@@ -3293,7 +3277,7 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--sc-line-soft);
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -3326,6 +3310,7 @@
 }
 .figureCaption {
   margin: 0 var(--figure-gutter);
+  color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   padding-block: var(--sc-sp-2-5) var(--sc-sp-3-5);
   border-block-start: 1px solid var(--sc-line-soft);
@@ -3597,11 +3582,17 @@
   pointer-events: auto;
 }
 
-.surfaceChrome {
+.surfaceChrome,
+.surfaceObjectChrome {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--sc-sp-1);
+}
+.surfaceChrome {
+  margin-top: var(--sc-sp-2);
+}
+.surfaceObjectChrome {
   margin-bottom: var(--sc-sp-1);
 }
 .surfaceIconAction {
@@ -3615,14 +3606,69 @@
 .surfaceIconAction:hover {
   color: var(--sc-text);
 }
+.surfaceReset {
+  min-block-size: var(--sc-control-small);
+  padding-inline: var(--sc-sp-3);
+}
 .surfaceReset.surfaceReset:disabled {
   background: transparent;
   color: var(--sc-faint);
   opacity: 1;
 }
+@media (max-width: 47.999em), (pointer: coarse) {
+  .surfaceIconAction {
+    position: relative;
+    flex-basis: var(--sc-control-touch);
+    height: var(--sc-control-touch);
+    border-color: transparent;
+  }
+  .surfaceIconAction::before {
+    position: absolute;
+    inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
+    border: 1px solid var(--sc-line);
+    border-radius: inherit;
+    content: '';
+    pointer-events: none;
+  }
+  .surfaceExpanded .surfaceIconAction::before {
+    content: none;
+  }
+  .surfaceReset {
+    min-block-size: var(--sc-control-touch);
+  }
+  .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
+    padding-inline-end: calc(var(--sc-control-touch) + var(--sc-sp-3));
+  }
+}
 .surface {
+  position: relative;
   min-width: 0;
   margin-block: var(--sc-sp-1);
+}
+
+/* A chart-plus-controls surface is one study object. The frame belongs to
+   the surface itself, while the content panel supplies grouping only. */
+.surfaceFramed:not(.surfaceExpanded) {
+  padding: var(--sc-figure-gutter);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
+}
+.surfaceFramed:not(.surfaceExpanded) .surfaceObjectChrome {
+  position: absolute;
+  inset-block-start: var(--sc-sp-3);
+  inset-inline-end: var(--sc-sp-3);
+  z-index: 1;
+  margin-bottom: 0;
+}
+.surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
+  padding-inline-end: calc(2rem + var(--sc-sp-3));
+}
+.surfaceFramed:not(.surfaceExpanded) .surfacePanelWidget {
+  padding: 0;
+  border-color: transparent;
+  border-radius: 0;
+  background: transparent;
 }
 .surfaceExpanded {
   position: fixed;
@@ -3641,7 +3687,7 @@
   inset-block-start: 0;
   z-index: 1;
   justify-content: flex-start;
-  margin-bottom: 0;
+  margin-top: 0;
   padding: calc(var(--sc-sp-2) + env(safe-area-inset-top)) var(--sc-sp-3) var(--sc-sp-2);
   background: var(--sc-canvas);
 }
@@ -4472,17 +4518,17 @@
   color: var(--mantine-color-text);
 }
 
-:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary {
+.surfaceAccordionItem > summary {
   list-style: none;
 }
 
-:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::-webkit-details-marker {
+.surfaceAccordionItem > summary::-webkit-details-marker {
   display: none;
 }
 
 /* One chevron strategy for every details disclosure in a surface: a
    hairline corner that rotates open instead of a glyph swap. */
-:is(.surfaceAccordionItem, .surfaceLearnDetails) > summary::after {
+.surfaceAccordionItem > summary::after {
   content: '';
   flex: none;
   inline-size: 0.42rem;
@@ -4494,7 +4540,7 @@
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-:is(.surfaceAccordionItem, .surfaceLearnDetails)[open] > summary::after {
+.surfaceAccordionItem[open] > summary::after {
   transform: rotate(45deg);
 }
 
@@ -4746,29 +4792,33 @@
   border-radius: var(--sc-radius-panel);
 }
 
-/* Learning cards: one hairline card per node — the single framed thing in a
-   surface, because a quiz or flashcard is a bounded exercise rather than
-   prose. The kind reads as a small dimmed label, not a pill. Bodies reuse
-   the transcript markdown class so `$…$`, `$$…$$` and tables typeset
-   identically; only the outer block margins are trimmed. */
+/* Learning cards borrow the product site's study-object language: one quiet
+   raised sheet, plain sentence-case metadata, inset answer/evidence wells and
+   capsule actions. A quiz or flashcard is a bounded exercise rather than
+   prose, so it may carry its own fill inside the transcript. Bodies reuse the
+   transcript markdown class so `$…$`, `$$…$$` and tables typeset identically. */
 .surfaceLearn {
   display: grid;
-  gap: var(--sc-sp-2);
+  gap: var(--sc-sp-3);
   min-width: 0;
-  padding-block: var(--sc-sp-2);
+  margin-block: var(--sc-sp-3);
+  padding: var(--sc-sp-5);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
 }
 
 .surfaceLearnHead {
-  align-items: baseline;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .surfaceLearnKind {
   flex: none;
-  color: var(--sc-faint);
-  font-size: var(--sc-fs-2xs);
-  font-weight: var(--sc-weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-xs);
+  font-weight: var(--sc-weight-medium);
 }
 
 .surfaceLearnTitle {
@@ -4779,25 +4829,51 @@
   line-height: var(--sc-leading-snug);
 }
 
+.surfaceLearnBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-normal);
+}
+
+/* The first body is the exercise prompt; supporting sheets stay quieter. */
+.surfaceLearnHead + .surfaceLearnBody {
+  font-size: var(--sc-fs-body);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
+}
+
+@media (max-width: 47.999em) {
+  .surfaceLearn {
+    padding: var(--sc-sp-4);
+    border-radius: var(--sc-radius-menu);
+  }
+}
+
 .surfaceLearnOptions {
   display: grid;
-  gap: var(--sc-sp-1);
+  gap: var(--sc-sp-2);
 }
 
 :is(.surfaceLearnOption, .openUiChoiceCard) {
   position: relative;
   isolation: isolate;
   --choice-fill: transparent;
+  --choice-line: transparent;
 }
 
 :is(.surfaceLearnOption, .openUiChoiceCard)::before {
   position: absolute;
-  inset: var(--sc-sp-1) 0;
+  inset: 0;
   z-index: -1;
   border-radius: inherit;
   background: var(--choice-fill);
+  box-shadow: inset 0 0 0 1px var(--choice-line);
   content: '';
   pointer-events: none;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
 @media (hover: hover) {
@@ -4809,8 +4885,16 @@
   }
 }
 
+@media (hover: hover) {
+  .surfaceLearnOption[data-mark='idle']:hover {
+    --choice-fill: color-mix(in srgb, var(--sc-text) 4%, transparent);
+    --choice-line: var(--sc-line);
+  }
+}
+
 :is(.surfaceLearnOption[data-mark='selected'], .openUiChoiceCard[data-selected='true']) {
-  --choice-fill: color-mix(in srgb, var(--sc-text) 12%, transparent);
+  --choice-fill: var(--sc-soft);
+  --choice-line: var(--sc-line-strong);
 }
 
 .surfaceLearnOption {
@@ -4819,21 +4903,26 @@
   align-items: center;
   inline-size: 100%;
   min-block-size: var(--sc-control);
-  padding: var(--sc-sp-1-5) var(--sc-sp-2-5);
+  padding: var(--sc-sp-2) var(--sc-sp-3);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-panel);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
+  --choice-fill: transparent;
+  --choice-line: var(--sc-line-soft);
 }
 
 .surfaceLearnOption[data-mark='correct'] {
-  --choice-fill: var(--sc-tone-success-soft);
+  --choice-fill: color-mix(in srgb, var(--sc-tone-success) 8%, transparent);
 }
 .surfaceLearnOption[data-mark='incorrect'] {
-  --choice-fill: var(--sc-tone-danger-soft);
+  --choice-fill: color-mix(in srgb, var(--sc-tone-danger) 8%, transparent);
+}
+.surfaceLearnOption[data-mark='missed'] {
+  --choice-line: var(--sc-line-strong);
 }
 .surfaceLearnOption[data-mark='missed'] .surfaceLearnLetter {
   background: var(--sc-tone-success-soft);
@@ -4843,11 +4932,11 @@
   opacity: 0.62;
 }
 
-/* The letter disc carries the mark at a glance; the verdict words beside the
-   options still say it in text, so colour is never the only signal. */
+/* The letter disc, trailing glyph and verdict words all carry the outcome;
+   colour is never the only signal. */
 .surfaceLearnOption[data-mark='selected'] .surfaceLearnLetter {
-  background: var(--sc-active);
-  color: var(--mantine-color-text);
+  background: var(--sc-brand-fill);
+  color: var(--sc-on-action);
 }
 .surfaceLearnOption[data-mark='correct'] .surfaceLearnLetter {
   background: var(--sc-tone-success-solid);
@@ -4862,8 +4951,8 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  inline-size: 1.375rem;
-  block-size: 1.375rem;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   border-radius: var(--sc-radius-circle);
   background: var(--sc-soft);
   font-size: var(--sc-fs-xs);
@@ -4872,52 +4961,109 @@
 }
 
 .surfaceLearnOptionText {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .surfaceLearnOptionText :global(.markdown) {
   font-size: var(--sc-fs-base);
 }
 
+.surfaceLearnOptionVerdict {
+  flex: none;
+}
+.surfaceLearnOption[data-mark='correct'] .surfaceLearnOptionVerdict,
+.surfaceLearnOption[data-mark='missed'] .surfaceLearnOptionVerdict {
+  color: var(--sc-text-success);
+}
+.surfaceLearnOption[data-mark='incorrect'] .surfaceLearnOptionVerdict {
+  color: var(--sc-text-danger);
+}
+
 .surfaceLearnFeedback {
   display: grid;
-  gap: 6px;
-  padding-block-start: var(--sc-sp-1);
+  gap: var(--sc-sp-2);
+}
+.surfaceLearnOutcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-sp-2) var(--sc-sp-3);
+  min-width: 0;
+}
+.surfaceLearnVerdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--sc-sp-2);
+  min-width: 0;
+}
+.surfaceLearnActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-sp-1-5);
+  min-width: 0;
+}
+.surfaceLearnAction {
+  min-block-size: var(--sc-control);
+  padding-inline: var(--sc-sp-3);
 }
 
-/* An explanation is ruled off from the question above it, not boxed. */
+/* Evidence and hints sit in a lower inset sheet, like the marketing site's
+   worked-answer bubbles; the fill separates evidence without another outline. */
 .surfaceLearnNote {
   display: grid;
-  gap: 2px;
-  padding-block-start: var(--sc-sp-2-5);
-  border-block-start: 1px solid var(--sc-line);
-}
-
-.surfaceLearnFlash {
-  display: grid;
-  gap: var(--sc-sp-3);
-  min-width: 0;
-  padding: var(--sc-sp-3-5);
+  gap: var(--sc-sp-1);
+  padding: var(--sc-sp-2-5) var(--sc-sp-3);
   border-radius: var(--sc-radius-panel);
   background: var(--sc-soft);
 }
 
-.surfaceLearnFlash[data-face='back'] {
-  background: color-mix(in srgb, var(--sc-active) 60%, var(--sc-soft));
+.surfaceLearnFlash {
+  display: grid;
+  min-width: 0;
+  perspective: 75rem;
 }
 
+/* The flashcard face is the raised study sheet itself, not a second card
+   nested inside it. Both sides keep the marketing miniature's centered,
+   generously spaced reading shape while the 3D turn supplies the state cue. */
 .surfaceLearnFlashFace {
+  grid-area: 1 / 1;
   display: grid;
-  gap: var(--sc-sp-1);
+  align-content: center;
+  gap: var(--sc-sp-2);
   min-width: 0;
+  min-block-size: 9rem;
+  padding-block: var(--sc-sp-2);
+  backface-visibility: hidden;
+  text-align: center;
+  transform: rotateY(0deg);
+  transition: transform var(--sc-motion-reveal) var(--sc-ease-in-out);
+}
+.surfaceLearnFlashFace .surfaceLearnBody {
+  text-wrap: balance;
+}
+.surfaceLearnFlashFace[data-side='back'] {
+  transform: rotateY(180deg);
+}
+.surfaceLearnFlash[data-face='back'] .surfaceLearnFlashFace[data-side='front'] {
+  transform: rotateY(-180deg);
+}
+.surfaceLearnFlash[data-face='back'] .surfaceLearnFlashFace[data-side='back'] {
+  transform: rotateY(0deg);
+}
+.surfaceLearn[data-learn-kind='flashcard'] .surfaceLearnActions {
+  justify-content: center;
 }
 .surfaceLearnFlip {
-  justify-self: start;
+  flex: none;
 }
 
 @media (max-width: 47.999em), (pointer: coarse) {
-  .surfaceLearnFlip,
+  .surfaceLearnAction,
   .surfaceAccordionItem > summary,
-  .surfaceLearnDetails > summary,
   .surfaceLearnOption,
   .openUiChoiceCard {
     min-block-size: var(--sc-control-touch);
@@ -4925,24 +5071,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .surfaceLearnFlashFace[data-revealed],
   .surfaceLearnFeedback {
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
 }
 
-.surfaceLearnDetails > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-sp-1-5);
-  cursor: pointer;
-  font-size: var(--sc-fs-sm);
-  color: var(--sc-dimmed);
-}
-
-.surfaceLearnDetails > div {
-  margin-block-start: var(--sc-sp-2);
-}
 
 .surfaceLearnSteps {
   display: grid;
@@ -4983,6 +5116,8 @@
   min-width: 6.5rem;
   input {
     min-height: var(--sc-control-touch);
+    border-color: transparent;
+    background: var(--sc-soft);
     /* 16px minimum on touch: a smaller size triggers iOS focus zoom. */
     font-size: var(--sc-fs-base);
     font-variant-numeric: tabular-nums;
@@ -5493,6 +5628,39 @@
   width: 100%;
   height: clamp(9rem, 36vw, 21rem);
   border-radius: var(--sc-radius-figure);
+}
+
+/* While an exercise streams, reserve the study object it will become rather
+   than a loose stack of prose lines: metadata, prompt, then three option rows. */
+.pendingFigure[data-exercise] {
+  margin-block: var(--sc-sp-3);
+  padding: var(--sc-sp-5);
+  border: 1px solid var(--sc-line-soft);
+  border-radius: var(--sc-radius-figure);
+  background: var(--sc-panel);
+}
+.pendingFigure[data-exercise] i {
+  background: var(--sc-soft);
+}
+.pendingFigure[data-exercise] i[data-meta] {
+  width: 4.5rem;
+  height: 0.7rem;
+}
+.pendingFigure[data-exercise] i[data-question] {
+  width: min(72%, 24rem);
+  height: 1.1rem;
+}
+.pendingFigure[data-exercise] i[data-choice] {
+  width: 100%;
+  height: 2.75rem;
+  border-radius: var(--sc-radius-panel);
+  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
+}
+@media (max-width: 47.999em) {
+  .pendingFigure[data-exercise] {
+    padding: var(--sc-sp-4);
+    border-radius: var(--sc-radius-menu);
+  }
 }
 .simulationViewSlot {
   display: contents;

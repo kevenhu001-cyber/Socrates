@@ -6,6 +6,7 @@ export function PendingFigure({ exercise = false }: { exercise?: boolean }) {
   return (
     <div
       className={styles.pendingFigure}
+      data-exercise={exercise || undefined}
       role="status"
       aria-busy="true"
       aria-label={
@@ -18,11 +19,11 @@ export function PendingFigure({ exercise = false }: { exercise?: boolean }) {
         <i data-figure />
       ) : (
         <>
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
+          <i data-meta />
+          <i data-question />
+          <i data-choice />
+          <i data-choice />
+          <i data-choice />
         </>
       )}
     </div>

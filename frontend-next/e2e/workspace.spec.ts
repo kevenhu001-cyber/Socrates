@@ -2121,6 +2121,15 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await sources.click();
   await expect(mdn).toBeHidden();
 
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await sources.click();
+  const sourceTitleBox = await mdn.getByText('MDN', { exact: true }).boundingBox();
+  const sourceHostBox = await mdn.getByText('developer.mozilla.org', { exact: true }).boundingBox();
+  expect(Math.abs((sourceTitleBox?.x ?? 0) - (sourceHostBox?.x ?? 1))).toBeLessThanOrEqual(1);
+  expect((sourceHostBox?.y ?? 0)).toBeGreaterThan((sourceTitleBox?.y ?? 0) + 8);
+  await sources.click();
+  await page.setViewportSize({ width: 390, height: 844 });
+
   await expect(answer.locator('[data-activity-id]')).toHaveCount(0);
   await sources.click();
   await expect(page.getByRole('link', { name: 'Research notes — news.test' })).toBeVisible();
@@ -3979,6 +3988,8 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   const expandSurface = explorerSurface.getByRole('button', { name: 'Expand interactive result' });
   const expandToggle = explorerSurface.locator('button[aria-expanded]');
   await expect(expandSurface).toBeVisible();
+  const expandBox = await expandSurface.boundingBox();
+  expect(expandBox?.height).toBeGreaterThanOrEqual(44);
   await expandSurface.click();
   const expandedSurface = page.getByRole('dialog', { name: 'Interactive result' });
   await expect(expandedSurface).toBeVisible();
@@ -4005,6 +4016,7 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await slider.press('ArrowRight');
   await expect(slider).toBeFocused();
   await expect(figure.getByText('Amplitude 2')).toBeVisible();
+  await expect(explorerSurface.getByRole('button', { name: 'Reset values' })).toBeEnabled();
   expect(await oldSvg!.evaluate((node) => node.isConnected)).toBe(true);
   await figure.evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.screenshot({
@@ -4094,7 +4106,9 @@ test('legacy UI fences reuse the live figure stage', async ({ page }, testInfo) 
   await expect(answer).toHaveAttribute('aria-pressed', 'true');
   await expect(answer).toHaveCSS('border-top-width', '0px');
   await expect(answer).toBeFocused();
-  await quiz.getByRole('button', { name: 'Check answer' }).click();
+  const checkAnswer = quiz.getByRole('button', { name: 'Check answer' });
+  expect((await checkAnswer.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await checkAnswer.click();
   await expect(quiz.getByText('Not quite')).toBeVisible();
   await expect(quiz.getByText('Answer: B')).toBeVisible();
   expect(mistakePosts).toBe(0);

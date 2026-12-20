@@ -1504,6 +1504,13 @@ function Surface({
     return () => unpublishWidgetContext(widgetId);
   }, [widgetId, documentTitle, details]);
   const roots = nodes.filter((node) => !node.parent);
+  const framed = roots.some(
+    (node) =>
+      node.type === 'panel' &&
+      (children.get(node.id) ?? []).some(
+        (child) => child.type === 'visualization' || child.type === 'chart',
+      ),
+  );
   const resettable = nodes.some((node) => typeof node.bind === 'string');
   const changed = Object.keys(state).some((key) => !Object.is(defaults[key], state[key]));
   if (!roots.length)
@@ -1516,12 +1523,13 @@ function Surface({
     <ExpandableSurface
       label={t({ en: 'Interactive result', zh: '交互结果' })}
       expandable={expandable}
+      className={framed ? styles.surfaceFramed : undefined}
       data-surface
       actions={
         resettable ? (
           <Button
             disabled={!changed}
-            variant="subtle"
+            variant="light"
             size="compact-xs"
             radius="xl"
             className={styles.surfaceReset}

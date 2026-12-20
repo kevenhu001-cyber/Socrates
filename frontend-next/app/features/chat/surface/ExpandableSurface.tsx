@@ -280,6 +280,13 @@ export function ExpandableSurface({
   }, [expanded, closeExpanded]);
   useEffect(() => {
     if (!expanded) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (expandButtonRef.current) focusWhenReady(expandButtonRef.current);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [expanded]);
+  useEffect(() => {
+    if (!expanded) return;
     const { body, documentElement } = document;
     const overflow = body.style.overflow;
     const paddingRight = body.style.paddingRight;
@@ -336,16 +343,19 @@ export function ExpandableSurface({
         role={expanded ? 'dialog' : undefined}
         aria-label={label}
       >
-        {(actions || expandable || expanded) && (
+        {expanded && (actions || expandable) && (
           <div className={styles.surfaceChrome}>
-            {expanded && expandButton}
+            {expandButton}
             {actions}
-            {!expanded && expandButton}
           </div>
+        )}
+        {!expanded && expandable && (
+          <div className={styles.surfaceObjectChrome}>{expandButton}</div>
         )}
         <div className={styles.surfaceBody}>
           {typeof children === 'function' ? children(expanded) : children}
         </div>
+        {!expanded && actions && <div className={styles.surfaceChrome}>{actions}</div>}
         {expanded && <ExpandedResponse fallbackFocusRef={expandButtonRef} />}
       </section>
     </div>
