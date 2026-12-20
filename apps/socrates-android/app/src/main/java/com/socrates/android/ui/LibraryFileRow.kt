@@ -5,7 +5,9 @@ import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -53,9 +55,12 @@ internal fun LibraryFileRow(item: FeatureItem, selecting: Boolean, state: Librar
             Text(label, style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted)
         }
         if (selecting) {
-            Box(Modifier.size(22.dp).background(if (checked) SocratesDesign.Accent else SocratesDesign.Line, CircleShape), contentAlignment = Alignment.Center) {
-                if (checked) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(15.dp), tint = SocratesDesign.OnAccent)
-                else Box(Modifier.size(19.dp).background(SocratesDesign.Surface, CircleShape))
+            val dark = isSystemInDarkTheme()
+            val checkedFill = if (dark) Color(0xFFEDEDED) else Color(0xFF181818)
+            val uncheckedBorder = if (dark) Color(0xFF5D5D5D) else Color(0xFFCDCDCD)
+            Box(Modifier.size(18.dp).border(1.dp, if (checked) checkedFill else uncheckedBorder, RoundedCornerShape(4.dp))
+                .background(if (checked) checkedFill else Color.Transparent, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                if (checked) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(13.dp), tint = SocratesDesign.Page)
             }
         } else ReferenceIcon(ReferenceGlyph.ChevronRight, modifier = Modifier.size(14.dp), tint = SocratesDesign.Muted)
     }

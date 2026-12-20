@@ -1,11 +1,11 @@
 package com.socrates.android.ui
 
-/** Mobile assistant prose matches the surrounding app copy rhythm: 16sp at 26sp.
+/** Mobile assistant prose matches the surrounding app copy rhythm: 16sp at 24sp.
  * This policy does not size formulas, tables or app-wide typography.
  */
 internal object NativeReadingTypography {
     const val bodySizeSp = 16f
-    const val bodyLineHeightRatio = 1.625f
+    const val bodyLineHeightRatio = 1.5f
     const val bodyLineHeightSp = bodySizeSp * bodyLineHeightRatio
 
     // TextView adds spacing to ascent/descent, NOT to textSize. Subtract the actual font metrics

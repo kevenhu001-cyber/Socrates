@@ -3,6 +3,7 @@ package com.socrates.android.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -11,7 +12,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Unit, onFeature: (String) -> Unit) {
@@ -20,15 +20,15 @@ fun WorkSpace(onOpenChat: () -> Unit, onAttach: () -> Unit, onSettings: () -> Un
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp).padding(top = 10.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text("把想法，变成进展。", Modifier.padding(horizontal = 8.dp).semantics { heading() },
-                fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SocratesButton(onClick = onOpenChat, modifier = Modifier.weight(1f)) { Text("继续对话") }
-                SocratesOutlinedButton(onClick = onAttach, modifier = Modifier.weight(1f)) { Text("添加资料") }
-            }
+            Text("工作区", Modifier.padding(horizontal = 4.dp, vertical = 2.dp).semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
+            DirectoryGroup("快速开始", listOf(
+                SettingsEntry("继续对话", ReferenceGlyph.Compose, subtitle = "回到未完成的草稿或当前会话", open = onOpenChat),
+                SettingsEntry("添加资料", ReferenceGlyph.Plus, subtitle = "打开附件与项目工具", open = onAttach),
+            ))
             DirectoryGroup("内容", listOf(
                 destination("项目", ReferenceGlyph.Folder),
                 destination("资料库", ReferenceGlyph.Document),

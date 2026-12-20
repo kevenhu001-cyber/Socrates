@@ -375,9 +375,9 @@ private fun UnsupportedSurfacePanel(source: String) {
             ReferenceIcon(ReferenceGlyph.Tap, null, Modifier.size(18.dp), tint = SocratesDesign.Muted)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("交互式 OpenUI 内容", fontSize = 13.sp, color = SocratesDesign.Muted)
+                Text("交互式 OpenUI 内容", fontSize = 12.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
                 Text("当前 Android 版本暂不能运行这类交互组件，已使用安全文本降级。",
-                    fontSize = 13.sp, lineHeight = 19.sp, color = SocratesDesign.Ink)
+                    fontSize = 14.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -385,15 +385,15 @@ private fun UnsupportedSurfacePanel(source: String) {
             onClick = { showSource = !showSource },
             contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
         ) {
-            Text(if (showSource) "隐藏源码" else "查看源码", fontSize = 13.sp, color = SocratesDesign.Accent)
+            Text(if (showSource) "隐藏源码" else "查看源码", fontSize = 14.sp, lineHeight = 20.sp, color = SocratesDesign.Link)
             Spacer(Modifier.width(4.dp))
             val rotation by animateFloatAsState(if (showSource) 90f else 0f, SocratesMotion.enter(SocratesMotion.FastMillis), label = "openui source disclosure")
-            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = rotation }, tint = SocratesDesign.Accent)
+            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(14.dp).graphicsLayer { rotationZ = rotation }, tint = SocratesDesign.Link)
         }
         if (showSource) {
             Spacer(Modifier.height(4.dp))
             SelectionContainer {
-                Text(source, fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
+                Text(source, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
             }
         }
     }
@@ -405,7 +405,7 @@ private fun MermaidHeader(source: String, showSource: Boolean, canPreview: Boole
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 16.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically) {
         ReferenceIcon(ReferenceGlyph.Tap, null, Modifier.size(24.dp), SocratesDesign.Muted)
-        Text("Mermaid", Modifier.weight(1f).padding(start = 4.dp), fontSize = 13.sp,
+        Text("Mermaid", Modifier.weight(1f).padding(start = 4.dp), fontSize = 12.sp, lineHeight = 18.sp,
             color = SocratesDesign.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         TranscriptCopyButton(source, "复制源码", SocratesDesign.Ink, iconSize = 24.dp)
         val thumb = animateDpAsState(if (showSource) 2.dp else 35.dp,
@@ -485,7 +485,7 @@ private fun FigurePanel(source: String, language: String, onPrompt: (String) -> 
                     start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (source.endsWith('\n')) 0.dp else 16.dp)
                 SelectionContainer {
                     Text(displayed, Modifier.fillMaxWidth().horizontalScroll(sourceScroll).then(inset),
-                        fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = if (mermaid) 18.sp else 20.sp,
+                        fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = if (mermaid) 18.sp else 20.sp,
                         color = SocratesDesign.Ink)
                 }
             } else key(renderRevision) {
@@ -522,7 +522,7 @@ private fun FigurePanel(source: String, language: String, onPrompt: (String) -> 
             Column(Modifier.fillMaxWidth().fillMaxHeight(.86f).padding(horizontal = 12.dp)
                 .background(SocratesDesign.FloatSurface, RoundedCornerShape(SocratesDesign.DialogRadius)).padding(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(figureTitle(language), Modifier.weight(1f).padding(start = 10.dp), fontSize = 15.sp, color = SocratesDesign.Ink)
+                    Text(figureTitle(language), Modifier.weight(1f).padding(start = 10.dp), fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.Ink)
                     SocratesIconButton(onClick = { expanded = false }) { ReferenceIcon(ReferenceGlyph.Close, "关闭图形") }
                 }
                 RichResultView(JSONObject().put("kind", "figure").put("language", language).put("source", source), language, expanded = true,
@@ -547,7 +547,7 @@ private fun PendingFigurePanel(language: String) {
 @Composable
 private fun PendingMathSource(streaming: Boolean) {
     if (streaming) Text("公式生成中 ⋯", Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 3.dp),
-        fontSize = 13.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
+        fontSize = 12.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
 }
 
 @Composable
@@ -598,6 +598,6 @@ private fun CodeBody(code: AnnotatedString) {
     SelectionContainer {
         Text(code, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
-            fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp, color = SocratesDesign.Ink)
+            fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp, color = SocratesDesign.Ink)
     }
 }

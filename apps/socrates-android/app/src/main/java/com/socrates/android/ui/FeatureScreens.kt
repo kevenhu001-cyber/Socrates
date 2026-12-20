@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -451,10 +453,9 @@ private fun ConnectorCatalogRow(item: FeatureItem, configured: Boolean, busy: Bo
 
 @Composable
 private fun ConnectorMark(name: String) {
-    val palette = listOf(Color(0xFFECE8FF), Color(0xFFE2F2EC), Color(0xFFFFEEE2), Color(0xFFE6EFFC))
-    val color = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
-    Box(Modifier.size(44.dp).background(color, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-        Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color(0xFF343644))
+    Box(Modifier.size(44.dp).background(SocratesDesign.PhoneControl, RoundedCornerShape(SocratesDesign.RowRadius))
+        .border(Dp.Hairline, SocratesDesign.LineSubtle, RoundedCornerShape(SocratesDesign.RowRadius)), contentAlignment = Alignment.Center) {
+        Text(name.trim().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = SocratesDesign.Ink)
     }
 }
 

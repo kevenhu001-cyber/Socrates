@@ -702,13 +702,13 @@ internal fun ChatHeader(
         CircleAction("打开侧边栏", onMenu, Modifier.align(Alignment.CenterStart).headerFloating(chrome), enabled = !recording) {
             ReferenceIcon(ReferenceGlyph.Menu, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
         }
-        Row(Modifier.align(Alignment.CenterEnd).headerFloating(chrome),
+        if (!work) Row(Modifier.align(Alignment.CenterEnd).headerFloating(chrome),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            if (!work) CircleAction("语音选项", onVoice, enabled = !recording) {
+            CircleAction("语音选项", onVoice, enabled = !recording) {
                 ReferenceIcon(ReferenceGlyph.VoiceWave, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
             }
-            if (hasConversation || work) Box {
+            if (hasConversation) Box {
                 CircleAction("对话菜单", { menu = true }) {
                     ReferenceIcon(ReferenceGlyph.More, null, Modifier.size(20.dp), tint = SocratesDesign.ChatInk)
                 }
@@ -839,13 +839,21 @@ private fun ChatBottomNav(
                         .background(if (active) activeSurface else Color.Transparent),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (index == 1) Icon(
-                        androidx.compose.ui.res.painterResource(com.socrates.android.R.drawable.socrates_mark),
-                        contentDescription = null,
-                        modifier = Modifier.size(21.dp),
-                        tint = SocratesDesign.ChatInk,
-                    )
-                    else ReferenceIcon(glyph, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
+                    when (index) {
+                        0 -> Icon(
+                            androidx.compose.ui.res.painterResource(com.socrates.android.R.drawable.home_filled),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = SocratesDesign.ChatInk,
+                        )
+                        1 -> Icon(
+                            androidx.compose.ui.res.painterResource(com.socrates.android.R.drawable.socrates_mark),
+                            contentDescription = null,
+                            modifier = Modifier.size(21.dp),
+                            tint = SocratesDesign.ChatInk,
+                        )
+                        else -> ReferenceIcon(glyph, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
+                    }
                 }
             }
         }
@@ -854,9 +862,9 @@ private fun ChatBottomNav(
 
 @Composable
 private fun CircleAction(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Boolean = false, well: Boolean = false, enabled: Boolean = true, content: @Composable () -> Unit) {
-    Box(modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+    Box(modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         val fill = when {
-            accent -> SocratesDesign.Accent
+            accent -> SocratesDesign.ChatInk
             well -> SocratesDesign.PhoneControl
             else -> Color.Transparent
         }
@@ -949,8 +957,8 @@ internal fun Transcript(ui: ChatUiState, modifier: Modifier = Modifier, jumpId: 
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 greeting, color = SocratesDesign.ChatInk,
-                                fontSize = if (compact) 20.sp else 22.sp,
-                                lineHeight = if (compact) 28.sp else 30.sp,
+                                fontSize = if (compact) 18.sp else 20.sp,
+                                lineHeight = if (compact) 26.sp else 28.sp,
                                 fontWeight = FontWeight.Normal, textAlign = TextAlign.Center,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 12.dp).semantics { heading() },
@@ -1066,7 +1074,7 @@ private fun MessageBubble(message: ChatMessage, streaming: Boolean, actionsEnabl
                                     .then(if (highlighted) Modifier.border(2.dp, SocratesDesign.Accent, RoundedCornerShape(SocratesDesign.UserBubbleRadius)) else Modifier)
                                     .clickable(onClickLabel = "用户消息操作") { showActions = true }
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    fontSize = 16.sp, lineHeight = 26.sp, color = SocratesDesign.OnUserBubble)
+                                    fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.OnUserBubble)
                             }
                             SocratesMenu(showActions, { showActions = false }, modifier = Modifier.width(252.dp)) {
                                 val clipboard = LocalClipboardManager.current
@@ -1232,13 +1240,13 @@ private fun TurnIcon(glyph: ReferenceGlyph, label: String, enabled: Boolean = tr
 @Composable
 private fun ModeDirectiveBanner(preset: ChatModePreset, canUseExample: Boolean, onUseExample: () -> Unit, onClear: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(bottom = 7.dp).clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(bottom = 7.dp).clip(RoundedCornerShape(20.dp))
             .background(SocratesDesign.Selected)
             .clickable(enabled = canUseExample, role = Role.Button, onClickLabel = "使用${preset.label}示例", onClick = onUseExample)
             .padding(start = 12.dp, end = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ReferenceIcon(preset.icon, null, Modifier.size(17.dp), tint = SocratesDesign.Accent)
+        ReferenceIcon(preset.icon, null, Modifier.size(17.dp), tint = SocratesDesign.Muted)
         Spacer(Modifier.width(9.dp))
         val detail = if (canUseExample) preset.example else preset.hint
         val label = remember(preset, detail) {
@@ -1254,8 +1262,8 @@ private fun ModeDirectiveBanner(preset: ChatModePreset, canUseExample: Boolean, 
                 pop()
             }.toAnnotatedString()
         }
-        Text(label, Modifier.weight(1f), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        SocratesIconButton(onClick = onClear, modifier = Modifier.size(40.dp)) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        SocratesIconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
             ReferenceIcon(ReferenceGlyph.Close, "关闭${preset.label}模式", Modifier.size(16.dp), SocratesDesign.Muted)
         }
     }
@@ -1273,22 +1281,22 @@ private fun QueuedMessagesPanel(
     var editingId by remember { mutableStateOf<String?>(null) }
     var editingText by remember { mutableStateOf("") }
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(18.dp))
-            .background(SocratesDesign.PhoneControl).border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(20.dp))
+            .background(SocratesDesign.PhoneControl).border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(20.dp))
             .padding(horizontal = 12.dp, vertical = 3.dp).testTag("queued-messages-panel"),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (paused) "已暂停 · ${queue.size} 条待发送" else "${queue.size} 条消息排队中",
                 Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted, maxLines = 1,
+                fontSize = 12.sp, lineHeight = 18.sp, color = SocratesDesign.Muted, maxLines = 1,
             )
             if (paused) QueueTextAction("继续", onResume)
         }
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 104.dp)) {
             itemsIndexed(queue, key = { _, queued -> queued.id }) { index, queued ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${index + 1}. ${queued.text}", Modifier.weight(1f), fontSize = 13.sp, lineHeight = 18.sp,
+                    Text("${index + 1}. ${queued.text}", Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp,
                         color = SocratesDesign.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     QueueTextAction("编辑") {
                         onBeginEdit(queued.id)?.let { initial ->
@@ -1333,13 +1341,13 @@ private fun QueuedMessagesPanel(
 @Composable
 private fun QueueTextAction(label: String, onClick: () -> Unit) {
     Box(
-        Modifier.widthIn(min = 44.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
+        Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, Modifier.padding(horizontal = 8.dp), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
-            color = SocratesDesign.Accent, maxLines = 1)
+        Text(label, Modifier.padding(horizontal = 8.dp), fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+            color = SocratesDesign.Link, maxLines = 1)
     }
 }
 
@@ -1375,7 +1383,6 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
         // It reports zero height and is hidden from paint/accessibility; the real voice row takes its place.
         val hiddenEditor = if (recording) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier
         var editing by remember { mutableStateOf(false) }
-        val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)
         var input by remember(ui.composerDraft.key) { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
         LaunchedEffect(draft) {
             if (draft != input.text) input = TextFieldValue(draft, TextRange(draft.length))
@@ -1403,11 +1410,12 @@ private fun Composer(ui: ChatUiState, voice: VoiceInput, draft: String, onDraftC
         val draftWraps = remember(input.text, compactTextWidth) {
             input.text.isNotEmpty() && textMeasurer.measure(
                 AnnotatedString(input.text),
-                style = TextStyle(fontSize = 16.sp, lineHeight = 26.sp),
+                style = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
                 constraints = Constraints(maxWidth = compactTextWidth),
             ).lineCount > 1
         }
         val compactConversation = !recording && !expandedComposer && !draftWraps && ui.attachments.isEmpty()
+        val shape = RoundedCornerShape(if (compactConversation) 28.dp else SocratesDesign.ComposerRadius)
         val placeholder = if (ui.streaming || ui.queuedMessages.isNotEmpty()) "继续跟进" else if (ui.incognito) "隐秘聊天，不会被保存" else when (modePreset?.id) {
             "research" -> "描述想调研的问题"
             "image" -> "描述想生成的图像"
@@ -1515,10 +1523,10 @@ internal fun ComposerActivityStrip(label: String, completedTools: Int) {
 
 @Composable
 private fun DraftField(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, placeholder: String, modifier: Modifier, alignmentBias: Float = -1f) {
-    BasicTextField(value = value, onValueChange = onValue, textStyle = TextStyle(fontSize = 16.sp, lineHeight = 26.sp, color = SocratesDesign.Ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(SocratesDesign.Ink), modifier = modifier.semantics { contentDescription = "消息输入框" }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 8, visualTransformation = remember { MarkdownInputTransformation() }, decorationBox = { inner ->
+    BasicTextField(value = value, onValueChange = onValue, textStyle = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, color = SocratesDesign.Ink), cursorBrush = androidx.compose.ui.graphics.SolidColor(SocratesDesign.Ink), modifier = modifier.semantics { contentDescription = "消息输入框" }, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), maxLines = 8, visualTransformation = remember { MarkdownInputTransformation() }, decorationBox = { inner ->
         Box(Modifier.fillMaxWidth(), contentAlignment = if (value.text.isEmpty()) BiasAlignment(alignmentBias, 0f) else Alignment.CenterStart) {
-            if (value.text.isEmpty()) Text(placeholder, fontSize = 15.sp, lineHeight = 22.sp,
-                color = if (isSystemInDarkTheme()) Color(0xFFAFAFAF) else Color(0xFF77797C),
+            if (value.text.isEmpty()) Text(placeholder, fontSize = 16.sp, lineHeight = 24.sp,
+                color = SocratesDesign.Placeholder,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             inner()
         }
@@ -1538,7 +1546,7 @@ private class MarkdownInputTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val styled = AnnotatedString.Builder(text)
         heading.findAll(text.text).forEach {
-            styled.addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = SocratesDesign.Accent), it.range.first, it.range.last + 1)
+            styled.addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = SocratesDesign.Ink), it.range.first, it.range.last + 1)
         }
         bold.findAll(text.text).forEach {
             styled.addStyle(SpanStyle(fontWeight = FontWeight.Bold), it.range.first, it.range.last + 1)
@@ -1550,7 +1558,7 @@ private class MarkdownInputTransformation : VisualTransformation {
             styled.addStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = SocratesDesign.CodeSurface), it.range.first, it.range.last + 1)
         }
         math.findAll(text.text).forEach {
-            styled.addStyle(SpanStyle(color = SocratesDesign.Accent, fontFamily = FontFamily.Serif), it.range.first, it.range.last + 1)
+            styled.addStyle(SpanStyle(color = SocratesDesign.Ink, fontFamily = FontFamily.Serif), it.range.first, it.range.last + 1)
         }
         link.findAll(text.text).forEach {
             styled.addStyle(SpanStyle(color = SocratesDesign.Link), it.range.first, it.range.last + 1)
@@ -1638,18 +1646,18 @@ private fun VoiceComposer(voice: VoiceInput, onStopReply: (() -> Unit)?, onInser
                 contentColor = SocratesDesign.Ink, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                 ReferenceIcon(ReferenceGlyph.Stop, null, Modifier.size(13.dp), tint = SocratesDesign.Ink)
                 Spacer(Modifier.width(6.dp))
-                Text("停止回复", fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+                Text("停止回复", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
             }
         }
         if (voice.transcript.isNotBlank()) Text(voice.transcript, Modifier.padding(12.dp).heightIn(max = 100.dp).verticalScroll(rememberScrollState()), color = SocratesDesign.Muted, fontSize = 14.sp)
         Row(Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(SocratesDesign.ComposerSurface).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SocratesIconButton(onClick = voice::cancel) { ReferenceIcon(ReferenceGlyph.Close, "取消语音", Modifier.size(24.dp)) }
             Canvas(Modifier.weight(1f).height(28.dp).semantics { contentDescription = if (voice.listening) "录音音量波形" else "语音识别已停止" }) {
-                bars.forEachIndexed { index, value -> val x = size.width * (index + .5f) / bars.size; val height = (3.dp.toPx() + value * (size.height - 3.dp.toPx())); drawLine(if (index < 18) Color(0xFFCCCCCC) else Color(0xFF888888), androidx.compose.ui.geometry.Offset(x, (size.height - height) / 2), androidx.compose.ui.geometry.Offset(x, (size.height + height) / 2), 2.5.dp.toPx(), StrokeCap.Round) }
+                bars.forEachIndexed { index, value -> val x = size.width * (index + .5f) / bars.size; val height = (3.dp.toPx() + value * (size.height - 3.dp.toPx())); drawLine(if (index < 18) SocratesDesign.Faint else SocratesDesign.Muted, androidx.compose.ui.geometry.Offset(x, (size.height - height) / 2), androidx.compose.ui.geometry.Offset(x, (size.height + height) / 2), 2.5.dp.toPx(), StrokeCap.Round) }
             }
             SocratesIconButton(onClick = voice::stop, enabled = voice.listening) { Box(Modifier.size(15.dp).background(SocratesDesign.Ink, RoundedCornerShape(4.dp)).semantics { contentDescription = "停止录音" }) }
             CircleAction("完成听写，插入输入框", { voice.send(onInsert) }, accent = true, enabled = voice.listening || voice.transcript.isNotBlank()) {
-                ReferenceIcon(ReferenceGlyph.Check, null, Modifier.size(20.dp), tint = SocratesDesign.OnAccent)
+                ReferenceIcon(ReferenceGlyph.Check, null, Modifier.size(20.dp), tint = SocratesDesign.ChatPage)
             }
         }
     }

@@ -133,13 +133,13 @@ internal fun NativeSidebarSurface(
             if (ui.loggedIn) {
                 if (!searching) item(key = "history-label") {
                     Text("最近使用", Modifier.padding(start = 28.dp, end = 16.dp, top = 7.dp, bottom = 2.dp).semantics { heading() },
-                        fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Muted)
+                        fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Muted)
                 }
                 if (searching) item(key = "history") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(if (archived) "归档对话" else "聊天", Modifier.weight(1f).semantics { heading() },
-                            fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Muted)
+                            fontSize = 12.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Muted)
                         SocratesTextButton(onClick = { archived = !archived }) {
                             Text(if (archived) "返回聊天" else "查看归档", color = SocratesDesign.Muted)
                         }
@@ -174,11 +174,11 @@ internal fun NativeSidebarSurface(
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                             .testTag("sidebar-guest-state"),
                     ) {
-                        Text("登录后同步聊天历史", fontSize = 16.sp, lineHeight = 23.sp,
+                        Text("登录后同步聊天历史", fontSize = 16.sp, lineHeight = 24.sp,
                             fontWeight = FontWeight.Medium, color = SocratesDesign.Ink)
                         Spacer(Modifier.height(4.dp))
                         Text("会话、资料库、模型配置和跨设备记录会显示在这里。",
-                            fontSize = 13.sp, lineHeight = 19.sp, color = SocratesDesign.Muted)
+                            fontSize = 14.sp, lineHeight = 20.sp, color = SocratesDesign.Muted)
                         Spacer(Modifier.height(12.dp))
                         SocratesButton(onClick = onAuth, modifier = Modifier.fillMaxWidth()) {
                             Text("登录或创建账户", fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -225,10 +225,10 @@ private fun SidebarDock(onNew: () -> Unit, onProfile: () -> Unit, onSearch: () -
             .semantics { contentDescription = "搜索对话" }
             .padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val ink = if (searching) SocratesDesign.Accent else SocratesDesign.Ink
+                val ink = SocratesDesign.Ink
                 ReferenceIcon(ReferenceGlyph.Search, null, Modifier.size(20.dp), ink)
                 Spacer(Modifier.width(9.dp))
-                Text("搜索", fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
+                Text("搜索", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
             }
         }
         Box(Modifier.size(52.dp).background(SocratesDesign.PhoneNew, CircleShape), contentAlignment = Alignment.Center) {
@@ -257,7 +257,7 @@ private fun PhoneDirectoryDestination(icon: ReferenceGlyph, label: String, onCli
         verticalAlignment = Alignment.CenterVertically) {
         ReferenceIcon(icon, null, Modifier.size(20.dp), SocratesDesign.Ink)
         Spacer(Modifier.width(12.dp))
-        Text(label, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Ink)
+        Text(label, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium, color = SocratesDesign.Ink)
     }
 }
 

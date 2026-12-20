@@ -20,9 +20,12 @@ class LoginLayoutUiTest {
         val viewport = compose.onNodeWithTag("auth-flow-viewport").fetchSemanticsNode().boundsInRoot
         val surface = compose.onNodeWithTag("custom-tab-login-surface").fetchSemanticsNode().boundsInRoot
         val close = compose.onNodeWithContentDescription("关闭登录").fetchSemanticsNode().boundsInRoot
+        val retry = compose.onNodeWithTag("custom-tab-login-retry").fetchSemanticsNode().boundsInRoot
         assertTrue(surface.width <= viewport.width + 1f)
         assertTrue(surface.height <= viewport.height + 1f)
         assertTrue(close.right <= viewport.right + 1f)
+        assertTrue(retry.width >= viewport.width * .7f)
+        assertTrue(retry.center.y > viewport.center.y)
         compose.onNodeWithTag("custom-tab-login-retry").assertIsDisplayed()
         compose.onNodeWithTag("auth-email-input").assertDoesNotExist()
     }

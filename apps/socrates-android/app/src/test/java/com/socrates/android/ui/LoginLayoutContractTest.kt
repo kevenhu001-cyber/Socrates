@@ -119,6 +119,11 @@ class LoginLayoutContractTest {
             "windowInsetsPadding(WindowInsets.safeDrawing)",
         ).forEach { assertTrue("Missing login surface contract: $it", login.contains(it)) }
         assertTrue(login.contains("BackHandler { close() }"))
+        assertTrue(login.contains("Spacer(Modifier.weight(1f))"))
+        assertTrue(login.contains("if (error == null) \"继续\" else \"重试浏览器登录\""))
+        assertTrue(login.contains("RoundedCornerShape(12.dp)"))
+        assertTrue(login.contains("ReferenceGlyph.Back"))
+        assertFalse(login.contains("BrandLoading("))
         assertFalse(login.contains("Dialog("))
     }
 

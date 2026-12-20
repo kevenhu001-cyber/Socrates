@@ -24,6 +24,8 @@ class NativeControlsParityTest {
         }
         assertTrue(theme.contains("background = SocratesDesign.Page"))
         assertTrue(theme.contains("bodyMedium = nativeType(14, 20)"))
+        assertTrue(theme.contains("bodyLarge = nativeType(16, 24)"))
+        assertTrue(theme.contains("headlineSmall = nativeType(20, 26, FontWeight.SemiBold)"))
     }
 
     @Test fun controlsKeepTouchTargetsAndExposeFocusDisabledAndSelectionSemantics() {
@@ -46,17 +48,20 @@ class NativeControlsParityTest {
         val controls = uiSource("SocratesControls.kt")
         val theme = uiSource("SocratesTheme.kt")
         listOf(
-            "var Accent = Color(0xFF4165E4)",
+            "var Accent = Color(0xFF0285FF)",
             "var Link = Color(0xFF0169CC)",
             "var PillSelected = Color(0x1F0D0D0D)",
             "var LineSubtle = Color(0x0D0D0D0D)",
             "var LineStrong = Color(0x260D0D0D)",
-            "var Placeholder = Color(0xFF8F8F8F)",
-            "var Avatar = Color(0xFF6B6B6B)",
+            "var Placeholder = Color(0xFF767676)",
+            "var Avatar = Color(0xFF5D5D5D)",
+            "var ToneSuccess = Color(0xFF00692A)",
+            "var ToneWarning = Color(0xFF923B0F)",
+            "var InputFocus = Color(0x800D0D0D)",
             "val ControlRadius = 10.dp",
             "val RowRadius = 12.dp",
             "val DialogRadius = 20.dp",
-            "val ComposerRadius = 28.dp",
+            "val ComposerRadius = 24.dp",
         ).forEach { assertTrue("Missing token contract: $it", controls.contains(it)) }
         assertTrue(theme.contains("secondary = SocratesDesign.Accent"))
         assertTrue(theme.contains("error = SocratesDesign.Danger"))
@@ -82,7 +87,7 @@ class NativeControlsParityTest {
         assertTrue(controls.contains("ProvideTextStyle(MaterialTheme.typography.bodyMedium)"))
         assertTrue(controls.contains("widthIn(max = 400.dp)"))
         assertTrue(controls.contains("RoundedCornerShape(SocratesDesign.DialogRadius)"))
-        assertTrue(controls.contains("size(36.dp, 20.dp)"))
+        assertTrue(controls.contains("size(32.dp, 19.dp)"))
     }
 
     @Test fun sheetsDropTheGrabberAndAlertsUseTheConfirmModalWidth() {
@@ -99,12 +104,12 @@ class NativeControlsParityTest {
 
     @Test fun composerAndBubbleMatchTheWebSurfaces() {
         val app = uiSource("SocratesApp.kt")
-        assertTrue(app.contains("val shape = RoundedCornerShape(SocratesDesign.ComposerRadius)"))
+        assertTrue(app.contains("val shape = RoundedCornerShape(if (compactConversation) 28.dp else SocratesDesign.ComposerRadius)"))
         assertTrue(app.contains("border(1.dp, composerBorder, shape)"))
-        assertTrue(app.contains("fontSize = 16.sp, lineHeight = 26.sp"))
+        assertTrue(app.contains("fontSize = 16.sp, lineHeight = 24.sp"))
         assertTrue(app.contains("ReasoningControl("))
         assertTrue(app.contains("background(SocratesDesign.UserBubble, RoundedCornerShape(SocratesDesign.UserBubbleRadius))"))
-        assertTrue(app.contains("lineHeight = 26.sp, color = SocratesDesign.OnUserBubble"))
+        assertTrue(app.contains("lineHeight = 24.sp, color = SocratesDesign.OnUserBubble"))
         assertTrue(app.contains("CircleAction(") && app.contains("accent = true"))
         assertTrue(app.contains("androidx.compose.ui.layout.Layout("))
         assertTrue(app.contains("showTrigger = !compactConversation"))
@@ -144,6 +149,38 @@ class NativeControlsParityTest {
         assertTrue(app.contains("ReferenceGlyph.Search"))
         assertFalse(app.contains("0xFF21B99F"))
         assertFalse(app.contains("Color(0xFF929292)"))
+    }
+
+    @Test fun openAiShellControlsStayMonochromeAndSemantic() {
+        val actions = uiSource("ChatActions.kt")
+        val features = uiSource("FeatureScreens.kt")
+        val intelligent = uiSource("IntelligentUi.kt")
+        listOf("0xFF38A8E8", "0xFF31C48D", "0xFF8B8CF6", "0xFFB983F3", "0xFFE57AB8").forEach {
+            assertFalse("Decorative tool icon color leaked back: $it", actions.contains(it))
+        }
+        assertFalse(features.contains("0xFFECE8FF"))
+        assertTrue(features.contains("background(SocratesDesign.PhoneControl"))
+        assertTrue(intelligent.contains("SocratesDesign.ToneSuccess"))
+        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
+    }
+
+    @Test fun openAiControlGeometryAndTypeScaleStayAligned() {
+        val controls = uiSource("SocratesControls.kt")
+        val app = uiSource("SocratesApp.kt")
+        val intelligent = uiSource("IntelligentUi.kt")
+        val markdown = uiSource("NativeMarkdown.kt")
+        val login = uiSource("LoginScreen.kt")
+        val sidebar = uiSource("NativeSidebarSurface.kt")
+        listOf("Color(0xFFDFDFDF)", "Color(0xFF414141)", "val thumbRadius = 7.dp.toPx()", "drawCircle(radioColor, 8.dp.toPx())", "drawCircle(SocratesDesign.Page, 3.dp.toPx())").forEach {
+            assertTrue("Missing OpenAI control geometry: $it", controls.contains(it))
+        }
+        assertFalse(intelligent.contains("RoundedCornerShape(14.dp)"))
+        assertFalse(app.contains("RoundedCornerShape(18.dp)"))
+        listOf(markdown, login, sidebar).forEach { source ->
+            assertFalse(source.contains("lineHeight = 21.sp"))
+            assertFalse(source.contains("lineHeight = 22.sp"))
+        }
+        assertTrue(app.contains("R.drawable.home_filled"))
     }
 
     @Test fun markdownLinksUseTheFrontendLinkRole() {

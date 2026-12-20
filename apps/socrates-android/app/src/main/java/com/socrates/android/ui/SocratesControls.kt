@@ -64,27 +64,28 @@ object SocratesDesign {
     var Ink = Color(0xFF0D0D0D); private set
     var Muted = Color(0xFF5D5D5D); private set
     var Faint = Color(0xFF8F8F8F); private set
-    var Accent = Color(0xFF4165E4); private set
+    var Accent = Color(0xFF0285FF); private set
     var Link = Color(0xFF0169CC); private set
     var Danger = Color(0xFF911E1B); private set
-    var ToneInfo = Color(0xFF1874CC); private set
-    var ToneSuccess = Color(0xFF2B8A3E); private set
-    var ToneWarning = Color(0xFFD9480F); private set
-    var ToneDanger = Color(0xFFC92A2A); private set
+    var ToneInfo = Color(0xFF0169CC); private set
+    var ToneSuccess = Color(0xFF00692A); private set
+    var ToneWarning = Color(0xFF923B0F); private set
+    var ToneDanger = Color(0xFF911E1B); private set
     var Page = Color.White; private set
     var ChatPage = Color.White; private set
     var ConversationPage = Color.White; private set
-    var ChatInk = Color(0xFF1A1C1F); private set
+    var ChatInk = Color(0xFF0D0D0D); private set
     var Selected = Color(0x1F0D0D0D); private set
     var PillSelected = Color(0x1F0D0D0D); private set
     var Line = Color(0x1A0D0D0D); private set
     var LineSubtle = Color(0x0D0D0D0D); private set
     var LineStrong = Color(0x260D0D0D); private set
-    var Focus = Color(0xFF7D7D7D); private set
+    var Focus = Color(0xFF0169CC); private set
+    var InputFocus = Color(0x800D0D0D); private set
     var Disabled = Color(0xFF8F8F8F); private set
-    var Placeholder = Color(0xFF8F8F8F); private set
-    var Avatar = Color(0xFF6B6B6B); private set
-    var ActivityAccent = Color(0xFF3A83F7); private set
+    var Placeholder = Color(0xFF767676); private set
+    var Avatar = Color(0xFF5D5D5D); private set
+    var ActivityAccent = Color(0xFF0285FF); private set
     var Surface = Color.White; private set
     var FloatSurface = Color.White; private set
     var CardSurface = Color.White; private set
@@ -92,12 +93,12 @@ object SocratesDesign {
     var ComposerBorder = Color(0x10000000); private set
     var ComposerBorderFocus = Color(0x24000000); private set
     val CodeSurface: Color get() = Color(NativeReadingColors.codeSurface)
-    var UserBubble = Color(0xFFEBF0FA); private set
+    var UserBubble = Color(0xFFF3F3F3); private set
     var OnUserBubble = Color(0xFF0D0D0D); private set
     var SidebarSurface = Color.White; private set
     var PhoneBackdrop = Color.White; private set
     var PhoneControl = Color(0xFFF3F3F3); private set
-    var PhoneNew = Color(0xFF4165E4); private set
+    var PhoneNew = Color(0xFF0D0D0D); private set
     var PhoneEdge = Color(0x240D0D0D); private set
     var OnAccent = Color.White; private set
 
@@ -113,39 +114,39 @@ object SocratesDesign {
     val FieldRadius = 16.dp
     val DialogRadius = 20.dp
     val MenuRadius = 12.dp
-    val ComposerRadius = 28.dp
+    val ComposerRadius = 24.dp
     val FigureRadius = 20.dp
 
     internal fun applyPalette(dark: Boolean) {
         if (dark) {
-            Ink = Color.White; Muted = Color(0xFFB4B4B4); Faint = Color(0xFF707070)
-            Accent = Color(0xFF4EAEF8); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
-            ToneInfo = Color(0xFFA5D8FF); ToneSuccess = Color(0xFF8CE99A)
-            ToneWarning = Color(0xFFFFC078); ToneDanger = Color(0xFFFFA8A8)
+            Ink = Color.White; Muted = Color(0xFFAFAFAF); Faint = Color(0xFF8F8F8F)
+            Accent = Color(0xFF0285FF); Link = Color(0xFF66B5FF); Danger = Color(0xFFE02E2A)
+            ToneInfo = Color(0xFF66B5FF); ToneSuccess = Color(0xFF04B84C)
+            ToneWarning = Color(0xFFE25507); ToneDanger = Color(0xFFE02E2A)
             ChatPage = Color.Black; ConversationPage = ChatPage; ChatInk = Color.White
             Page = Color.Black; Selected = Color(0x29FFFFFF); PillSelected = Color(0x29FFFFFF)
             Line = Color(0x1FFFFFFF); LineSubtle = Color(0x0FFFFFFF); LineStrong = Color(0x33FFFFFF)
-            Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF858585); Placeholder = Color(0xFF9A9A9A)
-            Avatar = Color(0xFF777777); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
+            Focus = Color(0xFF0285FF); InputFocus = Color(0x80FFFFFF); Disabled = Color(0xFF5D5D5D); Placeholder = Color(0xFF9F9F9F)
+            Avatar = Color(0xFFAFAFAF); Surface = Color(0xFF212121); FloatSurface = Color(0xFF303030)
             CardSurface = Color(0xFF212121); ComposerSurface = Color(0xFF303030); ComposerBorder = Color(0x00000000); ComposerBorderFocus = Color(0x00000000)
             // Mobile ChatGPT uses neutral user bubbles that match the quiet composer surface.
             UserBubble = Color(0xFF303030); OnUserBubble = Color.White
             SidebarSurface = Color(0xFF111111); PhoneBackdrop = Color.Black
             PhoneControl = Color(0xFF303030); PhoneNew = Color.White; PhoneEdge = Color(0x24FFFFFF)
             NativeReadingColors.apply(
-                0xFFFFFFFF.toInt(), 0xFFB4B4B4.toInt(), 0xFF707070.toInt(),
-                0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF0A0A0A.toInt(),
+                0xFFFFFFFF.toInt(), 0xFFAFAFAF.toInt(), 0xFF8F8F8F.toInt(),
+                0x0FFFFFFF, 0x1FFFFFFF, 0x33FFFFFF, 0xFF212121.toInt(),
             )
         } else {
             Ink = Color(0xFF0D0D0D); Muted = Color(0xFF5D5D5D); Faint = Color(0xFF8F8F8F)
-            Accent = Color(0xFF4165E4); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
-            ToneInfo = Color(0xFF1874CC); ToneSuccess = Color(0xFF2B8A3E)
-            ToneWarning = Color(0xFFD9480F); ToneDanger = Color(0xFFC92A2A)
-            ChatPage = Color.White; ConversationPage = Color.White; ChatInk = Color(0xFF1A1C1F)
+            Accent = Color(0xFF0285FF); Link = Color(0xFF0169CC); Danger = Color(0xFF911E1B)
+            ToneInfo = Color(0xFF0169CC); ToneSuccess = Color(0xFF00692A)
+            ToneWarning = Color(0xFF923B0F); ToneDanger = Color(0xFF911E1B)
+            ChatPage = Color.White; ConversationPage = Color.White; ChatInk = Color(0xFF0D0D0D)
             Page = Color.White; Selected = Color(0x1F0D0D0D); PillSelected = Color(0x1F0D0D0D)
             Line = Color(0x1A0D0D0D); LineSubtle = Color(0x0D0D0D0D); LineStrong = Color(0x260D0D0D)
-            Focus = Color(0xFF7D7D7D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF8F8F8F)
-            Avatar = Color(0xFF6B6B6B); Surface = Color.White; FloatSurface = Color.White
+            Focus = Color(0xFF0169CC); InputFocus = Color(0x800D0D0D); Disabled = Color(0xFF8F8F8F); Placeholder = Color(0xFF767676)
+            Avatar = Color(0xFF5D5D5D); Surface = Color.White; FloatSurface = Color.White
             CardSurface = Color(0xFFF3F3F3); ComposerSurface = Color.White; ComposerBorder = Color(0x10000000); ComposerBorderFocus = Color(0x24000000)
             UserBubble = Color(0xFFF3F3F3); OnUserBubble = Color(0xFF0D0D0D)
             SidebarSurface = Color.White; PhoneBackdrop = Color.White
@@ -305,7 +306,7 @@ fun SocratesField(value: String, onValueChange: (String) -> Unit, modifier: Modi
             modifier = Modifier.fillMaxWidth().heightIn(min = minHeight).onFocusChanged { focused = it.isFocused },
             decorationBox = { inner ->
                 Row(Modifier.fillMaxWidth().clip(shape).background(if (filled) SocratesDesign.ComposerSurface else Color.Transparent)
-                    .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.Focus else SocratesDesign.Line, shape)
+                    .border(1.dp, if (isError) SocratesDesign.Danger else if (focused) SocratesDesign.InputFocus else SocratesDesign.Line, shape)
                     .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (leadingIcon != null) { CompositionLocalProvider(LocalContentColor provides SocratesDesign.Muted) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
                     Box(Modifier.weight(1f)) {
@@ -410,7 +411,7 @@ fun SocratesMenuItem(text: @Composable () -> Unit, onClick: () -> Unit,
     Row(modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (enabled) 1f else .35f).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leadingIcon != null) { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { leadingIcon() }; Spacer(Modifier.width(12.dp)) }
-        Box(Modifier.weight(1f)) { ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() } }
+        Box(Modifier.weight(1f)) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() } }
         trailingIcon?.invoke()
     }
 }
@@ -477,24 +478,37 @@ fun SocratesSheet(onDismissRequest: () -> Unit, modifier: Modifier = Modifier,
 
 @Composable
 fun SocratesSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val offset by animateDpAsState(if (checked) 18.dp else 2.dp, label = "switch")
-    Box(modifier.size(50.dp, 44.dp).clip(CircleShape).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(36.dp, 20.dp).background(
-            when { !enabled -> SocratesDesign.LineSubtle; checked -> SocratesDesign.Accent; else -> SocratesDesign.LineStrong }, CircleShape)) {
-            Box(Modifier.offset { IntOffset(offset.roundToPx(), 2.dp.roundToPx()) }.size(16.dp)
-                .background(if (enabled) Color.White else SocratesDesign.Disabled, CircleShape))
+    val offset by animateDpAsState(if (checked) 13.dp else 3.dp, label = "switch")
+    val dark = isSystemInDarkTheme()
+    val trackColor = when {
+        !enabled -> if (dark) Color(0xFF303030) else Color(0xFFEDEDED)
+        checked -> if (dark) SocratesDesign.Accent else Color(0xFF181818)
+        else -> if (dark) Color(0xFF414141) else Color(0xFFDFDFDF)
+    }
+    val thumbColor = when {
+        !enabled -> if (dark) Color(0xFFCDCDCD) else Color.White
+        else -> Color.White
+    }
+    Box(modifier.size(50.dp, 48.dp).clip(CircleShape).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp, 19.dp).background(trackColor, CircleShape)) {
+            Box(Modifier.offset { IntOffset(offset.roundToPx(), 3.dp.roundToPx()) }.size(13.dp)
+                .shadow(1.dp, CircleShape).background(thumbColor, CircleShape))
         }
     }
 }
 
 @Composable
 fun SocratesRadio(selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val control = if (onClick == null) modifier.size(44.dp).semantics { this.selected = selected; role = Role.RadioButton }
-        else modifier.size(44.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+    val control = if (onClick == null) modifier.size(48.dp).semantics { this.selected = selected; role = Role.RadioButton }
+        else modifier.size(48.dp).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     Canvas(control) {
         val radioColor = if (enabled) SocratesDesign.Ink else SocratesDesign.Disabled
-        drawCircle(if (selected) radioColor else SocratesDesign.Line, 9.dp.toPx(), style = Stroke(2.dp.toPx()))
-        if (selected) drawCircle(radioColor, 5.dp.toPx())
+        if (selected) {
+            drawCircle(radioColor, 8.dp.toPx())
+            drawCircle(SocratesDesign.Page, 3.dp.toPx())
+        } else {
+            drawCircle(if (enabled) SocratesDesign.LineStrong else SocratesDesign.Line, 8.dp.toPx(), style = Stroke(1.dp.toPx()))
+        }
     }
 }
 
@@ -511,7 +525,7 @@ fun SocratesSpinner(modifier: Modifier = Modifier, color: Color = SocratesDesign
 }
 
 @Composable
-fun SocratesProgress(progress: () -> Float, modifier: Modifier = Modifier, color: Color = SocratesDesign.Accent) {
+fun SocratesProgress(progress: () -> Float, modifier: Modifier = Modifier, color: Color = SocratesDesign.Ink) {
     val value = progress().coerceIn(0f, 1f)
     Canvas(modifier.fillMaxWidth().height(3.dp).semantics { progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f) }) {
         drawLine(SocratesDesign.Line, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), size.height, StrokeCap.Round)
@@ -533,7 +547,11 @@ fun SocratesSlider(value: Float, onValueChange: (Float) -> Unit, range: ClosedFl
     }
     val currentValue = rememberUpdatedState(value)
     val haptic = LocalHapticFeedback.current
-    BoxWithConstraints(modifier.fillMaxWidth().height(44.dp).semantics {
+    val dark = isSystemInDarkTheme()
+    val trackColor = if (dark) Color(0xFF414141) else Color(0xFFDFDFDF)
+    val rangeColor = if (dark) Color(0xFF8F8F8F) else Color(0xFF767676)
+    val thumbColor = if (dark) Color(0xFF0D0D0D) else Color.White
+    BoxWithConstraints(modifier.fillMaxWidth().height(48.dp).semantics {
         progressBarRangeInfo = ProgressBarRangeInfo(normalized, 0f..1f)
         if (enabled) setProgress { target ->
             onValueChange(snapped(min + target.coerceIn(0f, 1f) * width))
@@ -560,16 +578,16 @@ fun SocratesSlider(value: Float, onValueChange: (Float) -> Unit, range: ClosedFl
         })
         Canvas(Modifier.fillMaxSize()) {
             val centerY = size.height / 2f
-            val thumbRadius = 9.dp.toPx()
+            val thumbRadius = 7.dp.toPx()
             val trackStart = thumbRadius
             val trackEnd = (size.width - thumbRadius).coerceAtLeast(trackStart)
             val usable = trackEnd - trackStart
             val thumbX = if (rtl) trackEnd - usable * normalized else trackStart + usable * normalized
-            drawLine(SocratesDesign.LineStrong, Offset(trackStart, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
-            if (rtl) drawLine(SocratesDesign.Accent, Offset(thumbX, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
-            else drawLine(SocratesDesign.Accent, Offset(trackStart, centerY), Offset(thumbX, centerY), 4.dp.toPx(), StrokeCap.Round)
-            drawCircle(SocratesDesign.Accent, thumbRadius, Offset(thumbX, centerY))
-            drawCircle(Color.White, thumbRadius * .45f, Offset(thumbX, centerY))
+            drawLine(trackColor, Offset(trackStart, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
+            if (rtl) drawLine(rangeColor, Offset(thumbX, centerY), Offset(trackEnd, centerY), 4.dp.toPx(), StrokeCap.Round)
+            else drawLine(rangeColor, Offset(trackStart, centerY), Offset(thumbX, centerY), 4.dp.toPx(), StrokeCap.Round)
+            drawCircle(thumbColor, thumbRadius, Offset(thumbX, centerY))
+            drawCircle(rangeColor, thumbRadius - 1.dp.toPx(), Offset(thumbX, centerY), style = Stroke(2.dp.toPx()))
         }
     }
 }

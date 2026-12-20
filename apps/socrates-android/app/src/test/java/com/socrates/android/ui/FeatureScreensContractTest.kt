@@ -107,6 +107,21 @@ class FeatureScreensContractTest {
         assertTrue(source("WorkSpace.kt").contains("destination(\"Codex\", ReferenceGlyph.Code)"))
     }
 
+    @Test fun workspaceAndDirectoryGroupsUseBigTechGroupedRows() {
+        val workspace = source("WorkSpace.kt")
+        assertTrue(workspace.contains("Text(\"工作区\""))
+        assertTrue(workspace.contains("DirectoryGroup(\"快速开始\""))
+        assertTrue(workspace.contains("subtitle = \"回到未完成的草稿或当前会话\""))
+        assertFalse(workspace.contains("把想法，变成进展。"))
+        assertFalse(workspace.contains("SocratesButton(onClick = onOpenChat"))
+        val settings = source("NativeSettings.kt")
+        assertTrue(settings.contains("rows.forEachIndexed { index, row ->"))
+        assertTrue(settings.contains(".clip(shape).background(paint.group)"))
+        assertTrue(settings.contains("border(Dp.Hairline, SocratesDesign.LineSubtle, shape)"))
+        assertTrue(settings.contains("ReferenceGlyph.ChevronRight"))
+        assertTrue(settings.contains("if (index < rows.lastIndex)"))
+    }
+
     @Test fun originalDownloadsAreStagedAndFailedDestinationsAreRemoved() {
         val viewModel = source("FeatureViewModel.kt")
         assertTrue(viewModel.contains("File.createTempFile(\"download-\", \".tmp\""))
@@ -129,7 +144,7 @@ class FeatureScreensContractTest {
         assertFalse(actions.contains("chunked(2)"))
         assertTrue(actions.contains("floatingBottomPadding = bottomClearance"))
         assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
-        assertTrue(actions.contains("SocratesDesign.Muted.copy(alpha = .45f)"))
+        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
         assertFalse(actions.contains("Color.White.copy(alpha = .28f)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))

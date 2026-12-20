@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
@@ -51,7 +52,7 @@ private data class SettingsPaint(
 private fun settingsPaint(dark: Boolean) = SettingsPaint(
     SocratesDesign.PhoneBackdrop, SocratesDesign.CardSurface, SocratesDesign.Line,
     SocratesDesign.Ink, if (dark) SocratesDesign.Muted else SocratesDesign.Ink.copy(alpha = .58f),
-    if (dark) Color(0xFFFF9C95) else Color(0xFFB02D1C),
+    SocratesDesign.Danger,
 )
 
 internal data class SettingsEntry(
@@ -298,13 +299,23 @@ private fun SettingsList(sections: List<SettingsSection>, paint: SettingsPaint, 
 @Composable
 internal fun DirectoryGroup(headingText: String?, rows: List<SettingsEntry>, note: String? = null) {
     val paint = settingsPaint(isSystemInDarkTheme())
+    val shape = RoundedCornerShape(SocratesDesign.DialogRadius)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         headingText?.let {
             Text(it, Modifier.padding(horizontal = 12.dp).semantics { heading() },
                 color = paint.muted, style = MaterialTheme.typography.labelMedium)
         }
-        Column(Modifier.fillMaxWidth()) {
-            rows.forEach { row -> SettingsRow(row, paint) }
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(paint.group)
+                .border(Dp.Hairline, SocratesDesign.LineSubtle, shape),
+        ) {
+            rows.forEachIndexed { index, row ->
+                SettingsRow(row, paint)
+                if (index < rows.lastIndex) {
+                    val inset = if (row.icon != null) 50.dp else 12.dp
+                    Box(Modifier.fillMaxWidth().padding(start = inset).height(1.dp).background(paint.line))
+                }
+            }
         }
         note?.let {
             Text(it, Modifier.padding(horizontal = 12.dp), color = paint.muted,
@@ -322,7 +333,7 @@ private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
     val color = if (row.destructive) paint.danger else paint.ink
     val action = row.open?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     val minHeight = if (row.subtitle == null) 56.dp else 72.dp
-    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).clip(RoundedCornerShape(SocratesDesign.RowRadius)).then(action).padding(horizontal = 8.dp, vertical = 8.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = minHeight).then(action).padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         row.icon?.let { glyph ->
             if (row.identity && row.value != null) {
@@ -341,6 +352,9 @@ private fun SettingsRow(row: SettingsEntry, paint: SettingsPaint) {
                 Text(row.subtitle, color = paint.muted, style = MaterialTheme.typography.bodyMedium)
             }
             else -> Text(row.title, Modifier.weight(1f), color = color, style = MaterialTheme.typography.bodyLarge)
+        }
+        if (row.open != null && row.value == null && !row.destructive) {
+            ReferenceIcon(ReferenceGlyph.ChevronRight, null, Modifier.size(18.dp), tint = paint.muted)
         }
     }
 }
