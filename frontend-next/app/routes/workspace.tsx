@@ -495,7 +495,6 @@ export default function Workspace() {
   const [mobileHeaderSlot, setMobileHeaderSlot] = useState<HTMLDivElement | null>(null);
   const { setColorScheme } = useMantineColorScheme();
   const accountTheme = account.data?.preferences?.theme;
-  const mode = useChatOptions((state) => state.mode);
   const activeThread = location.pathname.startsWith('/chat/');
   const homePage = location.pathname === '/';
   const pluginsPage = location.pathname === '/plugins';
@@ -635,7 +634,6 @@ export default function Workspace() {
         onClose={closeSearch}
         onNavigate={close}
         account={account.data}
-        showTutor={mode === 'tutor'}
       />
       <BootOverlay
         pending={account.isPending}
@@ -691,12 +689,9 @@ function Navigation({
   onOpenSearch: () => void;
 }>) {
   const t = useLanguage();
-  const mode = useChatOptions((state) => state.mode);
   const location = useLocation();
   const reduceMotion = useMotionSuppressed();
-  const primaryNavigation = [libraryNavigation, pluginNavigation];
-  if (mode === 'tutor' || location.pathname.startsWith(tutorNavigation.path))
-    primaryNavigation.push(tutorNavigation);
+  const primaryNavigation = [tutorNavigation, libraryNavigation, pluginNavigation];
   const menuNavigation = secondaryNavigation.filter((item) => item !== pluginNavigation);
   const settingsLinkState = { settingsFrom: location.pathname + location.search };
   const newChat = t({ en: 'New chat', zh: '新对话' });
@@ -1051,13 +1046,11 @@ function SearchPalette({
   onClose,
   onNavigate,
   account,
-  showTutor,
 }: Readonly<{
   opened: boolean;
   onClose: () => void;
   onNavigate: () => void;
   account: Account | null | undefined;
-  showTutor: boolean;
 }>) {
   const t = useLanguage();
   const navigate = useNavigate();
@@ -1086,9 +1079,9 @@ function SearchPalette({
     staleTime: 30_000,
   });
   const sections = [
+    tutorNavigation,
     ...navigation,
     ...(needle ? secondaryNavigation : []),
-    ...(showTutor ? [tutorNavigation] : []),
   ];
   const localIds = new Set(rows.map((row) => row.id));
   const titles = new Map(

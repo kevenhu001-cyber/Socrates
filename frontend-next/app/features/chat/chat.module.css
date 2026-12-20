@@ -2181,7 +2181,7 @@
 }
 @media (max-width: 47.999em), (pointer: coarse) {
   .bottom {
-    --turn-action-size: var(--sc-control-small);
+    --turn-action-size: var(--sc-control-touch);
     --turn-action-glyph: 20px;
   }
 }

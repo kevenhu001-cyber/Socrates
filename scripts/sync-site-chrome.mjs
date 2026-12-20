@@ -6,11 +6,11 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../site/', import.meta.url));
-// Bump whenever chrome.css / public.css / fonts.css / chrome.js / motion.js /
-// locale.js change: the site serves them with `cache-control: immutable,
-// max-age=604800`, so a returning browser keeps the old bytes for a week
-// unless the query string changes.
-const version = '20261128q1';
+// Bump whenever chrome.css / public.css / fonts.css / inner.css / account.css /
+// page-media.css / home-refresh.css / consent.css / chrome.js / motion.js / locale.js change:
+// the site serves them with `cache-control: immutable, max-age=604800`, so a
+// returning browser keeps the old bytes for a week unless the query string changes.
+const version = '20261128q3';
 const appURL = 'https://app.topodrive.top';
 const arrow =
   '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -485,7 +485,7 @@ export async function syncChrome({ check = false } = {}) {
       .replace(/(<script src="[^"]*locale\.js)(?:\?[^"]*)?(")/g, `$1?cb=${version}$2`)
       .replace(/(<script src="[^"]*editorial\.js)(?:\?[^"]*)?(")/g, `$1?cb=${version}$2`)
       .replace(
-        /(<link rel="stylesheet" href="[^"]*(?:inner|account|page-media)\.css)(?:\?[^"]*)?(")/g,
+        /(<link rel="stylesheet" href="[^"]*(?:inner|account|page-media|home-refresh)\.css)(?:\?[^"]*)?(")/g,
         `$1?cb=${version}$2`,
       )
       .replace(/[ \t]*<meta name="theme-color"[^>]*>\r?\n?/g, '')

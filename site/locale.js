@@ -26,6 +26,18 @@
 
   var STORAGE_KEY = "socrates-lang";
   var LOCALES = { en: "en", zh: "zh" };
+  /* locale.js itself is cache-busted by the page URL. Reuse that version for
+     the lazily inserted consent sheet so the two immutable assets cannot drift. */
+  var CONSENT_ASSET_QUERY = (function () {
+    try {
+      var src = document.currentScript && document.currentScript.src;
+      if (!src) return "";
+      var version = new URL(src, window.location.href).searchParams.get("cb");
+      return version ? "?cb=" + encodeURIComponent(version) : "";
+    } catch (error) {
+      return "";
+    }
+  })();
 
   function isLocale(value) {
     return value === LOCALES.en || value === LOCALES.zh;
@@ -505,7 +517,7 @@
     var link = document.createElement("link");
     link.id = "socrates-consent-css";
     link.rel = "stylesheet";
-    link.href = "/consent.css?cb=20261108q7";
+    link.href = "/consent.css" + CONSENT_ASSET_QUERY;
     document.head.appendChild(link);
   }
 

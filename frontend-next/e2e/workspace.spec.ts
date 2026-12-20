@@ -2786,9 +2786,7 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       expect(replay.filter((animation) => /greeting-in|chip-slot-in/.test(animation))).toEqual([]);
       await expect(input).toHaveValue('Draft');
       if (width > 768)
-        await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible({
-          visible: name === 'Tutor',
-        });
+        await expect(page.getByRole('link', { name: 'Learning', exact: true })).toBeVisible();
     }
     await expect.poll(async () => (await form.boundingBox())?.height).toBe(initial!.height);
   }
@@ -2852,7 +2850,10 @@ test('home quick actions start a real mode and the sidebar lists projects', asyn
   await expect(
     page.getByRole('button', { name: 'Paint a watercolor of a seaside lighthouse at sunrise' }),
   ).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('home-quick-action.png'), animations: 'disabled' });
+  await page.screenshot({
+    path: testInfo.outputPath('home-quick-action.png'),
+    animations: 'disabled',
+  });
   await page.getByRole('button', { name: 'Clear mode', exact: true }).click();
   await expect(actions.getByRole('button', { name: 'Write or edit', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
@@ -3148,7 +3149,9 @@ test('mobile light mode separates the composer from the reference canvas', async
   expect(errors).toEqual([]);
 });
 
-test('cookie consent overlays the mobile composer without moving it', async ({ page }) => {
+test('cookie consent remains bottom-anchored on mobile without moving the composer', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'light'));
@@ -3163,10 +3166,9 @@ test('cookie consent overlays the mobile composer without moving it', async ({ p
   const consentBox = await consent.boundingBox();
   expect(composerBox).toBeTruthy();
   expect(consentBox).toBeTruthy();
-  const overlap =
-    Math.min(composerBox!.y + composerBox!.height, consentBox!.y + consentBox!.height) -
-    Math.max(composerBox!.y, consentBox!.y);
-  expect(overlap).toBeGreaterThan(0);
+  expect(844 - (consentBox!.y + consentBox!.height)).toBeLessThanOrEqual(24);
+  expect(consentBox!.x).toBe(12);
+  expect(consentBox!.x + consentBox!.width).toBe(378);
   await page.getByRole('button', { name: 'Essential cookies only' }).click();
   await expect(consent).toBeHidden();
   const settledBox = await composer.boundingBox();
