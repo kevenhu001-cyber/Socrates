@@ -1335,10 +1335,11 @@ private fun QueuedMessagesPanel(
 private fun QueueTextAction(label: String, onClick: () -> Unit) {
     Box(
         Modifier.widthIn(min = 44.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(SocratesDesign.ControlRadius))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
+        Text(label, Modifier.padding(horizontal = 8.dp), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium,
             color = SocratesDesign.Accent, maxLines = 1)
     }
 }
@@ -1354,7 +1355,7 @@ private fun HomeLaunchpad(prompts: List<String>, onPrompt: (String) -> Unit, onM
         // Stable mode targets stay anchored while personalized prompts arrive asynchronously;
         // new chips append after them instead of moving a control the user is about to tap.
         ChatModePresets.homeStarters.forEach { preset ->
-            HomeChip(onClick = { onMode(preset) }, contentDescription = "使用${preset.label}模式") {
+            HomeChip(onClick = { onMode(preset) }, description = "使用${preset.label}模式") {
                 ReferenceIcon(preset.icon, null, Modifier.size(15.dp), SocratesDesign.Accent)
                 Spacer(Modifier.width(6.dp))
                 Text(preset.label, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium,
@@ -1362,7 +1363,7 @@ private fun HomeLaunchpad(prompts: List<String>, onPrompt: (String) -> Unit, onM
             }
         }
         prompts.forEach { prompt ->
-            HomeChip(onClick = { onPrompt(prompt) }, contentDescription = "使用建议：$prompt") {
+            HomeChip(onClick = { onPrompt(prompt) }, description = "使用建议：$prompt") {
                 Text(prompt, fontSize = 13.sp, lineHeight = 17.sp, color = SocratesDesign.Ink,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1371,15 +1372,20 @@ private fun HomeLaunchpad(prompts: List<String>, onPrompt: (String) -> Unit, onM
 }
 
 @Composable
-private fun HomeChip(onClick: () -> Unit, contentDescription: String, content: @Composable RowScope.() -> Unit) {
-    Row(
+private fun HomeChip(onClick: () -> Unit, description: String, content: @Composable RowScope.() -> Unit) {
+    Box(
         Modifier.height(44.dp).clip(CircleShape).background(SocratesDesign.PhoneControl)
             .border(1.dp, SocratesDesign.LineSubtle, CircleShape)
-            .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
-            .padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+            .clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(13.dp))
+            content()
+            Spacer(Modifier.width(13.dp))
+        }
+    }
 }
 
 @Composable

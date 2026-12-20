@@ -149,4 +149,12 @@ class FeatureScreensContractTest {
     @Test fun homeStarterLoadRetriesAfterStartupBusyStateSettles() {
         assertTrue(source("SocratesApp.kt").contains("ui.incognito, ui.busy) { vm.loadHomeStarterSuggestions() }"))
     }
+
+    @Test fun launchpadAndQueueActionsExposeSingleClickableAccessibilityNames() {
+        val app = source("SocratesApp.kt")
+        assertTrue(app.contains("private fun HomeChip("))
+        assertTrue(app.contains(".clearAndSetSemantics { contentDescription = description }"))
+        assertTrue(app.contains("private fun QueueTextAction("))
+        assertTrue(app.contains(".clearAndSetSemantics { contentDescription = label }"))
+    }
 }
