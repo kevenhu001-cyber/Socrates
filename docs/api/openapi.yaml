@@ -3397,6 +3397,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/MobileAuthResponse'
         '401': { description: Invalid or expired mfaToken/code }
+  /api/auth/mobile/send-code:
+    post:
+      tags: [mobile]
+      summary: Issue an email login code for the native client
+      description: Mobile counterpart of /api/auth/send-code. Not Turnstile-gated because native clients cannot render the challenge; abuse is bounded by strict layered per-email (3/hour) and per-IP (20/15min) rate limits. Never reveals whether the address is registered.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200':
+          description: Code dispatched when the account exists
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+        '429': { description: Rate limited }
+  /api/auth/mobile/register:
+    post:
+      tags: [mobile]
+      summary: Start email registration for the native client
+      description: Creates a pending registration and sends the verification email; the account is only created when the user clicks the verification link. Not Turnstile-gated; layered per-email/per-IP rate limits apply. The response shape is constant whether or not the address is already registered.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 64 }
+      responses:
+        '200':
+          description: Verification email dispatched for new registrations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+        '400': { description: Invalid email or password (breached/length) }
+        '429': { description: Rate limited }
   /api/auth/oauth/github/start:
     get:
       tags: [users]

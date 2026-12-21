@@ -7,7 +7,7 @@ import { authSessions, users, userIdentities } from '../../db/schema/index.js';
 import { buildMobileTokenPair } from '../../services/core/auth.js';
 import { setCsrfToken, setCsrfCookie, clearCsrfCookie } from '../../middleware/csrf.js';
 import { requireAuth, requireMobileBearer, requestCredential } from '../../middleware/auth.js';
-import { authLimiter, codeLoginLimiter, resetLimiter } from '../../middleware/rateLimit.js';
+import { authLimiter, codeLoginLimiter, mobileEmailLimiter, mobileIpLimiter, resetLimiter } from '../../middleware/rateLimit.js';
 import * as authService from '../../services/core/auth.js';
 import { audit } from '../../middleware/audit.js';
 import { requireTurnstile } from '../../middleware/turnstile.js';
@@ -387,6 +387,8 @@ router.post(
  * CI before a device discovers it as a 404. */
 export const MOBILE_AUTH_ROUTE_PATHS = [
   '/mobile/login',
+  '/mobile/send-code',
+  '/mobile/register',
   '/mobile/refresh',
   '/mobile/login-with-code',
   '/mobile/verify',
@@ -398,6 +400,30 @@ export const MOBILE_AUTH_ROUTE_PATHS = [
   '/mobile/browser/authorize',
   '/mobile/browser/exchange',
 ] as const;
+
+/* Native email-code issue + registration. These sit beside the Turnstile-
+ * gated browser endpoints: a native client cannot render the challenge, so
+ * the abuse budget is enforced with layered per-email/per-IP rate limits
+ * instead (see rateLimit.ts). The underlying services never reveal whether
+ * an address is registered, so the response shape is constant. */
+router.post('/mobile/send-code', mobileEmailLimiter, mobileIpLimiter, async (req, res, next) => {
+  try {
+    await authService.sendCode(req.body?.email);
+    return res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/mobile/register', mobileEmailLimiter, mobileIpLimiter, audit('register'), async (req, res, next) => {
+  try {
+    const { email, password } = req.body ?? {};
+    const result = await authService.register(email, password);
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.post('/mobile/refresh', authLimiter, async (req, res, next) => {
   try {

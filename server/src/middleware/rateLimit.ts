@@ -142,6 +142,30 @@ export const resetLimiter = rateLimit({
   message: jsonLimit('TOO_MANY_REQUESTS', 'Too many reset attempts; try again later.'),
 });
 
+/* Mobile clients cannot render a Turnstile challenge natively, so the
+   mobile send-code/register endpoints substitute layered rate limiting
+   for the web flow's bot gate: the strict per-email cap makes bombing any
+   single victim impractical even with rotating IPs, while the per-IP cap
+   stops one host from fanning out across many victims. Web endpoints keep
+   their Turnstile protection unchanged. */
+export const mobileEmailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => emailKey(req) ?? `ip:${rateLimitIpKey(req)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: jsonLimit('TOO_MANY_REQUESTS', 'Too many requests for this email; try again later.'),
+});
+
+export const mobileIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `ip:${rateLimitIpKey(req)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: jsonLimit('TOO_MANY_REQUESTS', 'Too many requests; try again later.'),
+});
+
 export const chatLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   /* max is overridden per-request via the keyGenerator+limit callback

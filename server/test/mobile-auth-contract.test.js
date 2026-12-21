@@ -166,6 +166,8 @@ describe('mobile auth token contract', () => {
       [...MOBILE_AUTH_ROUTE_PATHS],
       [
         '/mobile/login',
+        '/mobile/send-code',
+        '/mobile/register',
         '/mobile/refresh',
         '/mobile/login-with-code',
         '/mobile/verify',
