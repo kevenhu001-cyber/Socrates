@@ -75,8 +75,15 @@ function outsideCodeFences(source: string, transform: (text: string, tail: boole
     pending = [];
   };
   for (const line of lines) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (marker) {
+    // Fences may sit inside list items or block quotes, so their markers can
+    // carry container prefixes. A backtick fence rejects backticks in its
+    // info string, which keeps ```code``` spans out of fence mode. CRLF input
+    // leaves a trailing \r that `.*` cannot reach but `[^\n]` can.
+    const marker =
+      /^(?:(?: {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4}|> ?)))* {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(
+        line,
+      );
+    if (marker && !(marker[1]![0] === '`' && marker[2]!.includes('`'))) {
       if (!fence) {
         flush();
         fence = marker[1]![0]!;
@@ -112,16 +119,77 @@ function streamingTail(line: string) {
   return line.replace(/(?<!\\)\\(?:\(|\[)(?:(?!\\[)\]]).)*$/, '⋯');
 }
 
+/** GFM delimiter rows look like `| --- | :-: |`; anything else is prose. */
+function isTableDelimiter(line: string) {
+  if (/^(?: {4}|\t)/.test(line)) return false;
+  const text = line.trim();
+  return text.includes('|') && text.includes('-') && /^[|:\s-]+$/.test(text);
+}
+
+/** Lines covered by a multiline backtick code span keep literal `$$` text.
+ * Spans cannot cross a blank line, and an unclosed opener is literal prose,
+ * so only spans that actually close protect their lines. */
+function codeSpanLines(lines: string[]) {
+  const inside = new Uint8Array(lines.length);
+  const spans: Array<readonly [number, number]> = [];
+  let open = 0;
+  let start = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (line.trim() === '') {
+      open = 0;
+      start = -1;
+      continue;
+    }
+    // Indented code keeps its backticks literal, but an open span still
+    // counts them: continuation lines are paragraph content.
+    if (open === 0 && /^(?: {4}|\t)/.test(line)) continue;
+    for (const match of line.matchAll(/`+/g)) {
+      const length = match[0].length;
+      if (open === 0) {
+        open = length;
+        start = index;
+      } else if (length === open) {
+        if (index > start) spans.push([start, index]);
+        open = 0;
+        start = -1;
+      }
+    }
+  }
+  for (const [from, to] of spans) inside.fill(1, from, to + 1);
+  return inside;
+}
+
 /** Only wrap genuinely bare AMS environments. Bracket displays have already
  * been normalized; remark-math needs both fences on their own lines. */
 function prepareDisplayBlocks(prose: string, streaming: boolean) {
   const lines = prose.split('\n');
+  const codeLines = codeSpanLines(lines);
   const output: string[] = [];
   let display: { start: number; indent: string } | undefined;
+  let table = false;
   for (let index = 0; index < lines.length; index += 1) {
     let line = lines[index]!;
-    // Preserve list indentation added by normalizeMathDelimiters.
-    const opening = !display && /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)?)\$\$(?!\$)(.*)$/.exec(line);
+    const spanStart = codeLines[index] === 1;
+    // GFM rows keep compact math inline: a display fence would end the table.
+    let tableRow = false;
+    if (!display) {
+      if (spanStart || /^(?: {4}|\t)/.test(line)) {
+        table = false;
+      } else {
+        const hasPipe = line.includes('|');
+        tableRow = table ? hasPipe : hasPipe && isTableDelimiter(lines[index + 1] ?? '');
+        table = tableRow;
+      }
+    }
+    // Preserve list indentation added by normalizeMathDelimiters. The marker
+    // allows only 1-4 spaces so deeper indents stay literal code, and the
+    // negated class keeps a CRLF carriage return inside the match.
+    const opening =
+      !display &&
+      !spanStart &&
+      !tableRow &&
+      /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})?)\$\$(?!\$)([^\n]*)$/.exec(line);
     if (opening) {
       const prefix = opening[1]!;
       const indent = ' '.repeat(prefix.length);
@@ -141,8 +209,12 @@ function prepareDisplayBlocks(prose: string, streaming: boolean) {
       const after = line.slice(end + 2).trimStart();
       if (body.trim()) output.push(body);
       output.push(display.indent + '$$');
-      if (after) output.push(display.indent + after);
+      if (after.trim()) output.push(display.indent + after);
       display = undefined;
+      continue;
+    }
+    if (spanStart) {
+      output.push(line);
       continue;
     }
     // Until a matching \] arrives, the delimiter normalizer leaves \[
