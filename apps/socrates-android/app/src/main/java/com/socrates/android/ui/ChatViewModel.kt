@@ -163,6 +163,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private var canRestoreBrowserLogin = true
     private var pendingMfaToken: String? = null
     private var oauthInFlight = false
+    private var oauthCancelJob: Job? = null
 
     fun showAuth(show: Boolean) {
         if (!show) {
@@ -186,6 +187,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         browserState = null
         pendingMfaToken = null
         oauthInFlight = false
+        oauthCancelJob?.cancel()
         markOAuthPending(false)
         if (pending != null) viewModelScope.launch(Dispatchers.IO) { BrowserLogin.clear(getApplication(), pending) }
         _state.update { it.copy(sheetError = null, sheetMessage = null, authMfaRequired = false) }
@@ -326,9 +328,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // A tab result is not authentication. It can precede the callback in onNewIntent;
         // success clears this flag before the sheet closes.
         if (oauthInFlight) {
-            oauthInFlight = false
-            markOAuthPending(false)
-            _state.update { it.copy(authBusy = false, sheetError = "第三方登录未完成。请重新选择登录方式。") }
+            /* The Custom Tab result can precede the provider callback in
+             * onNewIntent when the redirect itself closes the tab. Give the
+             * callback a short grace window before treating this as a user
+             * cancellation, otherwise a successful sign-in would be discarded. */
+            oauthCancelJob?.cancel()
+            oauthCancelJob = viewModelScope.launch {
+                delay(2_500)
+                if (oauthInFlight) {
+                    oauthInFlight = false
+                    markOAuthPending(false)
+                    _state.update { it.copy(authBusy = false, sheetError = "第三方登录未完成。请重新选择登录方式。") }
+                }
+            }
         } else if (browserState != null) _state.update {
             it.copy(authBusy = false, sheetError = "登录未完成。请重新发起登录。")
         }
@@ -339,6 +351,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // Never consume an exchange token the app did not ask for: an external
         // caller could otherwise sign the victim into an attacker-controlled account.
         if (!oauthInFlight && !oauthAttemptPending()) return
+        oauthCancelJob?.cancel()
         markOAuthPending(false)
         val providerError = MobileOAuthLogin.error(uri)
         val token = MobileOAuthLogin.exchangeToken(uri)
