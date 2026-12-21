@@ -15,26 +15,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-/** Browser-login surface geometry only; handoff behavior is covered separately. */
+/** Native-login surface geometry only; network behavior is covered separately. */
 class LoginLayoutUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun surfaceFillsTheViewportWithCloseControlAndNoCredentialFields() {
+    @Test fun surfaceFillsTheViewportWithCloseControlAndCredentialFields() {
         compose.setContent {
             SocratesTheme { AuthFlowSheet(onDismiss = {}) }
         }
 
         val viewport = compose.onNodeWithTag("auth-flow-viewport").fetchSemanticsNode().boundsInRoot
-        val surface = compose.onNodeWithTag("custom-tab-login-surface").fetchSemanticsNode().boundsInRoot
+        val surface = compose.onNodeWithTag("native-login-surface").fetchSemanticsNode().boundsInRoot
         val close = compose.onNodeWithContentDescription("关闭登录").fetchSemanticsNode().boundsInRoot
-        val retry = compose.onNodeWithTag("custom-tab-login-retry").fetchSemanticsNode().boundsInRoot
+        val retry = compose.onNodeWithTag("native-login-primary").fetchSemanticsNode().boundsInRoot
         assertTrue(surface.width <= viewport.width + 1f)
         assertTrue(surface.height <= viewport.height + 1f)
         assertTrue(close.right <= viewport.right + 1f)
         assertTrue(retry.width >= viewport.width * .7f)
-        assertTrue(retry.center.y > viewport.center.y)
-        compose.onNodeWithTag("custom-tab-login-retry").assertIsDisplayed()
-        compose.onNodeWithTag("auth-email-input").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-primary").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-email").assertIsDisplayed()
     }
 
     @Test fun largeTextErrorKeepsRetryReachable() {
@@ -45,15 +44,16 @@ class LoginLayoutUiTest {
                     Box(Modifier.requiredSize(300.dp, 700.dp)) {
                         AuthFlowSheet(
                             onDismiss = {},
-                            error = "登录未完成。若无法自动返回，请检查 Socrates 的打开支持的链接设置后重试。",
+                            error = "邮箱或密码不正确。请核对后重试。",
                         )
                     }
                 }
             }
         }
 
-        compose.onNodeWithTag("custom-tab-login-error").assertIsDisplayed()
-        compose.onNodeWithTag("custom-tab-login-surface").performTouchInput { swipeUp() }
-        compose.onNodeWithTag("custom-tab-login-retry").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-error").assertExists()
+        compose.onNodeWithTag("native-login-surface").performTouchInput { swipeUp() }
+        compose.onNodeWithTag("native-login-error").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-primary").assertIsDisplayed()
     }
 }

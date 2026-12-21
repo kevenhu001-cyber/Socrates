@@ -16,9 +16,6 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("消息输入框").assertExists()
         compose.onNodeWithContentDescription("打开侧边栏").assertExists()
         compose.onNodeWithContentDescription("聊天工具").assertExists()
-        compose.onNodeWithContentDescription("主页").assertExists()
-        compose.onNodeWithContentDescription("学习中心").assertExists()
-        compose.onNodeWithContentDescription("更多").assertExists()
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
         capture("home")
     }
@@ -149,17 +146,24 @@ class NativeUiTest {
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留中的草稿")
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("更多").performClick()
-        compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
-        compose.onNodeWithContentDescription("主页").performClick()
+        compose.onNodeWithContentDescription("打开侧边栏").performClick()
+        compose.onNodeWithText("更多").performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithText("工作区").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("继续对话").assertIsDisplayed()
+        compose.onNodeWithContentDescription("打开侧边栏").performClick()
+        compose.onNodeWithText("主页").performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithContentDescription("消息输入框").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("保留中的草稿")
     }
 
     @Test fun workSurfaceShowsActionableCards() {
         waitHome()
-        compose.onNodeWithContentDescription("更多").performClick()
-        compose.onNodeWithText("把想法，变成进展。").assertIsDisplayed()
+        compose.onNodeWithContentDescription("打开侧边栏").performClick()
+        compose.onNodeWithText("更多").performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithText("工作区").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("继续对话").assertIsDisplayed()
         compose.onNodeWithText("继续对话").performClick()
+        compose.waitUntil(2_000) { compose.onAllNodesWithText("询问 Socrates").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("询问 Socrates").assertIsDisplayed()
     }
 
@@ -167,11 +171,10 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("测试消息")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
-        compose.onNodeWithTag("auth-browser-option").assertExists()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
-        compose.onNodeWithTag("auth-email-input").assertIsDisplayed()
-        compose.onNodeWithText("密码").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-email").assertIsDisplayed()
+        compose.onNodeWithTag("native-login-password").assertIsDisplayed()
     }
     @Test fun tappingEditorKeepsFocusAcrossExpansionAndAcceptsMoreText() {
         waitHome()
@@ -191,18 +194,17 @@ class NativeUiTest {
         waitHome()
         compose.onNodeWithContentDescription("聊天工具").performClick()
         compose.onNodeWithText("添加照片和文件").performClick()
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
     }
-    @Test fun browserLoginExplainsSecureHandoffAndKeepsDraftOnDismiss() {
+    @Test fun nativeLoginShowsCredentialChoicesAndKeepsDraftOnDismiss() {
         waitHome()
         compose.onNodeWithContentDescription("消息输入框").performTextInput("保留草稿")
         compose.onNodeWithContentDescription("发送消息").performClick()
-        compose.onNodeWithText("欢迎使用 Socrates").assertIsDisplayed()
-        compose.onNodeWithTag("auth-browser-option").assertExists()
+        compose.onNodeWithText("登录 Socrates").assertIsDisplayed()
         compose.onNodeWithTag("auth-flow-viewport").assertExists()
-        compose.onNodeWithText("密码登录").assertDoesNotExist()
-        compose.onNodeWithText("验证码登录").assertDoesNotExist()
+        compose.onNodeWithTag("native-login-method-password").assertExists()
+        compose.onNodeWithTag("native-login-method-code").assertExists()
         compose.onNodeWithContentDescription("关闭登录").performClick()
         compose.onNodeWithContentDescription("消息输入框").assertTextContains("保留草稿")
     }

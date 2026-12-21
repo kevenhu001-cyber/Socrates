@@ -243,6 +243,27 @@ class ApiIntegrationTest {
         } finally { second.shutdown() }
     }
 
+
+    @Test
+    fun mobileOAuthExchangePersistsPairThenLoadsProfile() {
+        val token = "mo." + "a".repeat(64)
+        server.enqueue(jsonResponse(tokenPair("access-oauth", "refresh-oauth")))
+        server.enqueue(jsonResponse("""{"user":{"email":"oauth@example.com","displayName":"OAuth 用户"}}"""))
+
+        val user = client.exchangeMobileOAuth(token)
+
+        assertEquals("oauth@example.com", user.getString("email"))
+        assertTrue(client.isLoggedIn)
+        val exchange = server.takeRequest()
+        assertEquals("/api/v2/auth/mobile/oauth/exchange", exchange.path)
+        assertEquals("POST", exchange.method)
+        assertEquals(null, exchange.getHeader("Authorization"))
+        assertEquals(token, JSONObject(exchange.body.readUtf8()).getString("exchangeToken"))
+        val me = server.takeRequest()
+        assertEquals("/api/v2/auth/me", me.path)
+        assertEquals("Bearer access-oauth", me.getHeader("Authorization"))
+    }
+
     private fun tokenPair(accessToken: String, refreshToken: String): String = JSONObject()
         .put("accessToken", accessToken)
         .put("refreshToken", refreshToken)

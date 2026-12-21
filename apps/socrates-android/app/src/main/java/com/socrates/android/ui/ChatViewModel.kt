@@ -26,6 +26,7 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(), val streaming: Boolean = false,
     val busy: Boolean = false, val authBusy: Boolean = false, val loggedIn: Boolean = false,
     val showAuth: Boolean = false, val error: String? = null, val sheetError: String? = null,
+    val sheetMessage: String? = null, val authMfaRequired: Boolean = false,
     val baseUrl: String = ApiClient.DEFAULT_BASE_URL, val accountName: String = "登录", val accountId: String = "",
     val activity: String = "", val attachments: List<PendingAttachment> = emptyList(),
     val resources: List<ResourceRow> = emptyList(), val resourceLoading: Boolean = false,
@@ -160,62 +161,196 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun clearError() { _state.update { it.copy(error = null) } }
     private var browserState: String? = null
     private var canRestoreBrowserLogin = true
+    private var pendingMfaToken: String? = null
+    private var oauthInFlight = false
 
     fun showAuth(show: Boolean) {
         if (!show) {
             if (_state.value.authBusy) return
             clearLoginAttempt()
         }
-        _state.update { it.copy(showAuth = show, sheetError = null) }
+        _state.update {
+            it.copy(
+                showAuth = show,
+                sheetError = null,
+                sheetMessage = if (show) it.sheetMessage else null,
+                authMfaRequired = if (show) it.authMfaRequired else false,
+            )
+        }
     }
 
     fun clearLoginAttempt() {
-        // Reject late returns immediately, before the encrypted-store cleanup runs.
+        // Reject late legacy App Link returns immediately, before encrypted-store cleanup runs.
         canRestoreBrowserLogin = false
         val pending = browserState
         browserState = null
+        pendingMfaToken = null
+        oauthInFlight = false
         if (pending != null) viewModelScope.launch(Dispatchers.IO) { BrowserLogin.clear(getApplication(), pending) }
-        _state.update { it.copy(sheetError = null) }
+        _state.update { it.copy(sheetError = null, sheetMessage = null, authMfaRequired = false) }
     }
 
-    fun startBrowserLogin(launchTab: (Intent) -> Unit) {
+    private fun authFailure(error: Throwable, fallback: String): String {
+        val raw = userFacingError(error, fallback)
+        return when {
+            raw.contains("Invalid email or password", ignoreCase = true) -> "邮箱或密码不正确。"
+            raw.contains("Invalid or expired code", ignoreCase = true) -> "验证码无效或已过期。"
+            raw.contains("Invalid authentication code", ignoreCase = true) -> "两步验证码不正确。"
+            raw.contains("Please verify your email", ignoreCase = true) || raw == "UNVERIFIED" ->
+                "请先完成邮箱验证，再登录。"
+            raw.contains("Invalid OAuth exchange token", ignoreCase = true) -> "第三方登录返回无效，请重新尝试。"
+            raw.contains("OAuth exchange token expired", ignoreCase = true) -> "第三方登录已过期，请重新尝试。"
+            else -> raw
+        }
+    }
+
+    private fun beginAuthAttempt(action: suspend () -> Unit) {
         val before = _state.value
-        if (!before.showAuth || before.authBusy || before.loggedIn ||
-            !BrowserLoginHandoff.productionBase(before.baseUrl)) return
-        clearLoginAttempt()
-        _state.update { it.copy(authBusy = true) }
+        if (!before.showAuth || before.authBusy || before.loggedIn) return
+        _state.update { it.copy(authBusy = true, sheetError = null, sheetMessage = null) }
         viewModelScope.launch {
             try {
-                val tab = withContext(Dispatchers.IO) { BrowserLogin.customTab(getApplication(), before.baseUrl) }
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = authFailure(error, "登录失败，请重试。")) }
+            }
+        }
+    }
+
+    private fun completePrimaryMobileAuth(result: JSONObject) {
+        if (result.optBoolean("mfaRequired")) {
+            val token = result.optString("mfaToken")
+            if (token.isBlank()) {
+                _state.update { it.copy(authBusy = false, sheetError = "服务器返回的两步验证状态不完整。") }
+                return
+            }
+            pendingMfaToken = token
+            _state.update { it.copy(authBusy = false, authMfaRequired = true, sheetMessage = "请输入身份验证器中的 6 位验证码。") }
+        } else {
+            pendingMfaToken = null
+            authenticated(result)
+        }
+    }
+
+    fun loginWithPassword(email: String, password: String) {
+        if (!AuthValidation.validEmail(email) || password.isBlank()) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和密码。") }
+            return
+        }
+        pendingMfaToken = null
+        beginAuthAttempt {
+            val result = withContext(Dispatchers.IO) { api.login(email.trim(), password) }
+            completePrimaryMobileAuth(result)
+        }
+    }
+
+    fun sendLoginCode(email: String) {
+        if (!AuthValidation.validEmail(email)) {
+            _state.update { it.copy(sheetError = "请先输入有效邮箱。") }
+            return
+        }
+        beginAuthAttempt {
+            withContext(Dispatchers.IO) { api.sendLoginCode(email.trim()) }
+            _state.update { it.copy(authBusy = false, sheetMessage = "验证码已发送；请查看邮箱。", sheetError = null) }
+        }
+    }
+
+    fun loginWithEmailCode(email: String, code: String) {
+        if (!AuthValidation.validEmail(email) || !AuthValidation.validCode(code)) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和 8 位验证码。") }
+            return
+        }
+        pendingMfaToken = null
+        beginAuthAttempt {
+            val result = withContext(Dispatchers.IO) { api.loginWithCode(email.trim(), code.trim().uppercase()) }
+            completePrimaryMobileAuth(result)
+        }
+    }
+
+    fun verifyMfa(code: String) {
+        val token = pendingMfaToken
+        if (token.isNullOrBlank() || !code.trim().matches(Regex("[0-9]{6}"))) {
+            _state.update { it.copy(sheetError = "请输入身份验证器中的 6 位验证码。") }
+            return
+        }
+        beginAuthAttempt {
+            val user = withContext(Dispatchers.IO) { api.verifyMfa(token, code.trim()) }
+            pendingMfaToken = null
+            authenticated(user)
+        }
+    }
+
+    fun startMobileOAuth(provider: String, launchTab: (Intent) -> Unit) {
+        val before = _state.value
+        if (!before.showAuth || before.authBusy || before.loggedIn || oauthInFlight) return
+        _state.update { it.copy(authBusy = true, sheetError = null, sheetMessage = null) }
+        viewModelScope.launch {
+            try {
+                val tab = withContext(Dispatchers.IO) { MobileOAuthLogin.customTab(getApplication(), provider) }
                 if (tab == null) {
                     _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器后重试。") }
                     return@launch
                 }
-                browserState = tab.data?.getQueryParameter("state")
+                oauthInFlight = true
                 launchTab(tab)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                clearLoginAttempt()
-                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试。") }
+                _state.update { it.copy(authBusy = false, sheetError = "无法打开第三方登录页，请重试。") }
             }
         }
     }
 
     fun browserTabClosed() {
-        // A tab result is not authentication. It can precede the App Link in onNewIntent;
-        // keep the pending verifier until that callback, explicit dismissal, retry or expiry.
-        if (browserState != null) _state.update {
-            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置后重试。")
+        // A tab result is not authentication. It can precede the callback in onNewIntent;
+        // success clears this flag before the sheet closes.
+        if (oauthInFlight) {
+            oauthInFlight = false
+            _state.update { it.copy(authBusy = false, sheetError = "第三方登录未完成。请重新选择登录方式。") }
+        } else if (browserState != null) _state.update {
+            it.copy(authBusy = false, sheetError = "登录未完成。请重新发起登录。")
         }
     }
 
+    fun finishMobileOAuth(uri: Uri?) {
+        if (!MobileOAuthLogin.isCallback(uri) || _state.value.loggedIn) return
+        val providerError = MobileOAuthLogin.error(uri)
+        val token = MobileOAuthLogin.exchangeToken(uri)
+        if (providerError != null || token == null) {
+            oauthInFlight = false
+            _state.update {
+                it.copy(
+                    showAuth = true,
+                    authBusy = false,
+                    sheetError = if (providerError == "access_denied") "已取消第三方登录。" else "第三方登录未完成，请重新尝试。",
+                )
+            }
+            return
+        }
+        oauthInFlight = false
+        _state.update { it.copy(showAuth = true, authBusy = true, sheetError = null, sheetMessage = null) }
+        viewModelScope.launch {
+            try {
+                val user = withContext(Dispatchers.IO) { api.exchangeMobileOAuth(token) }
+                authenticated(user)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = authFailure(error, "未能完成第三方登录，请重新尝试。")) }
+            }
+        }
+    }
+
+    /* Legacy verified-HTTPS handoff support is retained only so a return already
+     * in flight from an older installed build cannot strand the user. New login
+     * sheets no longer start this flow. */
     fun finishBrowserLogin(uri: Uri?) {
         val before = _state.value
         if (before.loggedIn) return
         val pending = browserState
         if (pending == null) {
-            // Only a fresh ViewModel may recover a tab after process death.
             if (before.authBusy || !canRestoreBrowserLogin) return
         } else if (!BrowserLogin.targetsRequest(uri, pending)) return
         canRestoreBrowserLogin = false

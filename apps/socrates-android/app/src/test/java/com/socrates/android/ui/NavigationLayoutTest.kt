@@ -10,7 +10,7 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerKeepsTheMobileChromeQuietAndMovesDestinationsToTheBottomNav() {
+    @Test fun headerKeepsTheMobileChromeQuietWithoutBottomDestinations() {
         val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
         assertFalse(header.contains("ChatWorkspaceTabs"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
@@ -18,11 +18,8 @@ class NavigationLayoutTest {
         assertTrue(header.contains("CircleAction(\"语音选项\", onVoice"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
         val app = source("SocratesApp.kt")
-        assertTrue(app.contains("private fun ChatBottomNav("))
-        assertTrue(app.contains("Triple(\"主页\", ReferenceGlyph.Home"))
-        assertTrue(app.contains("Triple(\"学习中心\", ReferenceGlyph.Learning"))
-        assertTrue(app.contains("Triple(\"更多\", ReferenceGlyph.MoreApps"))
-        assertTrue(app.contains("!voice.active && WindowInsets.ime.getBottom(LocalDensity.current) == 0"))
+        assertFalse(app.contains("private fun ChatBottomNav("))
+        assertFalse(app.contains("phone-bottom-nav"))
     }
 
     @Test fun savedConversationWithoutMessagesKeepsMenuAvailable() {
@@ -34,13 +31,13 @@ class NavigationLayoutTest {
         assertTrue(header.contains("SocratesMenuItem({ Text(\"新建对话\") }, { menu = false; onNew() }, enabled = !recording"))
     }
 
-    @Test fun phoneChromeUsesQuietBottomDestinationsWithoutTheRetiredSectionDock() {
+    @Test fun phoneChromeKeepsDestinationsInTheSidebarWithoutBottomNavigation() {
         val app = source("SocratesApp.kt")
         val sidebar = source("NativeSidebarSurface.kt")
         assertFalse(app.contains("PhoneSectionDock"))
         assertFalse(app.contains("phone-section-dock"))
-        assertTrue(app.contains("private fun ChatBottomNav("))
-        assertTrue(app.contains("socrates_mark"))
+        assertFalse(app.contains("private fun ChatBottomNav("))
+        assertFalse(app.contains("ChatBottomNav("))
         listOf("主页", "学习中心", "更多").forEach {
             assertTrue("Sidebar keeps phone destination $it", sidebar.contains("\"$it\""))
         }

@@ -22,6 +22,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="app.topodrive.top" android:path="/auth/android/callback" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="socrates" android:host="auth" android:path="/callback" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

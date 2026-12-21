@@ -180,7 +180,7 @@ class NativeControlsParityTest {
             assertFalse(source.contains("lineHeight = 21.sp"))
             assertFalse(source.contains("lineHeight = 22.sp"))
         }
-        assertTrue(app.contains("R.drawable.home_filled"))
+        assertFalse(app.contains("R.drawable.home_filled"))
     }
 
     @Test fun markdownLinksUseTheFrontendLinkRole() {

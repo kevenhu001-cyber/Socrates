@@ -16,7 +16,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -340,7 +339,13 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
     }
     LaunchedEffect(ui.loggedIn, ui.baseUrl) { if (!ui.loggedIn) { globalSearch = false; pendingSearchHit = null; searchOpenError = null; jumpId = null; projectPicker = false; uploadedFiles = false; reasoningMenu = false; resource = null; account = false; shareSession = null; learningId = null; learningKind = null } }
     LaunchedEffect(ui.error) { ui.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
-    LaunchedEffect(ui.showAuth) { if (ui.showAuth) drawer.close() }
+    LaunchedEffect(ui.showAuth) {
+        if (ui.showAuth) {
+            focus.clearFocus()
+            keyboard?.hide()
+            drawer.close()
+        }
+    }
     BackHandler(drawer.isOpen || voice.active || find || work || resource == "教学与测验") {
         when {
             drawer.isOpen -> scope.launch { drawer.close() }
@@ -464,27 +469,6 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
                         onResumeQueuedMessages = vm::resumeQueuedMessages)
                     }
                 }
-                if (!voice.active && WindowInsets.ime.getBottom(LocalDensity.current) == 0) ChatBottomNav(
-                    work = work,
-                    onHome = {
-                        focus.clearFocus()
-                        keyboard?.hide()
-                        closeFind()
-                        if (work) work = false else startNewChat()
-                    },
-                    onLearning = {
-                        focus.clearFocus()
-                        keyboard?.hide()
-                        closeFind()
-                        openResource("教学与测验", "", "")
-                    },
-                    onMore = {
-                        focus.clearFocus()
-                        keyboard?.hide()
-                        closeFind()
-                        work = true
-                    },
-                )
             }
             SocratesSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(AppSafeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(bottom = 88.dp, start = 12.dp, end = 12.dp))
         }
@@ -546,11 +530,16 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
         }
         AuthFlowSheet(
             onDismiss = { vm.showAuth(false) },
-            onAuthenticated = vm::authenticated,
-            onBrowserLogin = { vm.startBrowserLogin { tab.launch(it) } },
+            onPasswordLogin = vm::loginWithPassword,
+            onSendCode = vm::sendLoginCode,
+            onCodeLogin = vm::loginWithEmailCode,
+            onMfaVerify = vm::verifyMfa,
+            onOAuth = { provider -> vm.startMobileOAuth(provider) { tab.launch(it) } },
             onReset = vm::clearLoginAttempt,
             busy = ui.authBusy,
             error = ui.sheetError,
+            message = ui.sheetMessage,
+            mfaRequired = ui.authMfaRequired,
         )
     }
     if (profile) NativeSettingsDialog(
@@ -800,63 +789,6 @@ private fun ChatFindBar(
             ReferenceIcon(ReferenceGlyph.Close, "关闭查找", Modifier.size(20.dp), tint = SocratesDesign.Ink)
         }
         Spacer(Modifier.width(2.dp))
-    }
-}
-
-@Composable
-private fun ChatBottomNav(
-    work: Boolean,
-    onHome: () -> Unit,
-    onLearning: () -> Unit,
-    onMore: () -> Unit,
-) {
-    val dark = isSystemInDarkTheme()
-    val activeSurface = if (dark) Color(0xFF1F1F1F) else Color(0xFFF3F3F3)
-    Row(
-        Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 24.dp, vertical = 8.dp).selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(
-            Triple("主页", ReferenceGlyph.Home, !work),
-            Triple("学习中心", ReferenceGlyph.Learning, false),
-            Triple("更多", ReferenceGlyph.MoreApps, work),
-        ).forEachIndexed { index, item ->
-            val (label, glyph, active) = item
-            Box(
-                Modifier.weight(1f).fillMaxHeight()
-                    .selectable(active, enabled = true, role = Role.Tab) {
-                        when (index) {
-                            0 -> onHome()
-                            1 -> onLearning()
-                            else -> onMore()
-                        }
-                    }
-                    .semantics { contentDescription = label; selected = active },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.width(62.dp).height(36.dp).clip(CircleShape)
-                        .background(if (active) activeSurface else Color.Transparent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when (index) {
-                        0 -> Icon(
-                            androidx.compose.ui.res.painterResource(com.socrates.android.R.drawable.home_filled),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = SocratesDesign.ChatInk,
-                        )
-                        1 -> Icon(
-                            androidx.compose.ui.res.painterResource(com.socrates.android.R.drawable.socrates_mark),
-                            contentDescription = null,
-                            modifier = Modifier.size(21.dp),
-                            tint = SocratesDesign.ChatInk,
-                        )
-                        else -> ReferenceIcon(glyph, null, Modifier.size(24.dp), tint = SocratesDesign.ChatInk)
-                    }
-                }
-            }
-        }
     }
 }
 
