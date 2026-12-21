@@ -289,12 +289,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * started a provider flow. The pending marker is persisted so a process
      * death inside the browser does not strand the user, and expires so a
      * never-finished attempt cannot hold the door open indefinitely. */
-    private fun markOAuthPending(pending: Boolean) {
+    private fun markOAuthPending(pending: Boolean, nonce: String? = null) {
         preferences.edit().apply {
-            if (pending) putLong("oauthPendingSince", System.currentTimeMillis())
-            else remove("oauthPendingSince")
+            if (pending) {
+                putLong("oauthPendingSince", System.currentTimeMillis())
+                if (nonce != null) putString("oauthPendingNonce", nonce)
+            } else {
+                remove("oauthPendingSince")
+                remove("oauthPendingNonce")
+            }
         }.apply()
     }
+    private fun pendingOAuthNonce(): String? =
+        if (oauthAttemptPending()) preferences.getString("oauthPendingNonce", null) else null
     private fun oauthAttemptPending(): Boolean {
         val since = preferences.getLong("oauthPendingSince", 0L)
         val valid = since > 0L && System.currentTimeMillis() - since < 10 * 60 * 1000L
@@ -308,13 +315,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(authBusy = true, sheetError = null, sheetMessage = null) }
         viewModelScope.launch {
             try {
-                val tab = withContext(Dispatchers.IO) { MobileOAuthLogin.customTab(getApplication(), provider) }
+                val nonce = ByteArray(16).also(java.security.SecureRandom()::nextBytes)
+                    .joinToString("") { "%02x".format(it) }
+                val tab = withContext(Dispatchers.IO) { MobileOAuthLogin.customTab(getApplication(), provider, nonce) }
                 if (tab == null) {
                     _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器后重试。") }
                     return@launch
                 }
                 oauthInFlight = true
-                markOAuthPending(true)
+                markOAuthPending(true, nonce)
                 launchTab(tab)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -351,6 +360,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // Never consume an exchange token the app did not ask for: an external
         // caller could otherwise sign the victim into an attacker-controlled account.
         if (!oauthInFlight && !oauthAttemptPending()) return
+        /* The server echoes back the per-attempt nonce inside the HMAC-signed
+         * provider state. A callback without the exact match is not ours —
+         * treating it as noise closes the account-swap window for good. */
+        val callbackNonce = MobileOAuthLogin.nonce(uri)
+        if (callbackNonce == null || callbackNonce != pendingOAuthNonce()) return
         oauthCancelJob?.cancel()
         markOAuthPending(false)
         val providerError = MobileOAuthLogin.error(uri)

@@ -78,7 +78,10 @@ class LoginLayoutContractTest {
         assertTrue(manifest.contains("android:path=\"/callback\""))
         assertTrue(viewModel.contains("api.exchangeMobileOAuth(token)"))
         assertTrue("OAuth callback must be bound to a pending attempt", viewModel.contains("if (!oauthInFlight && !oauthAttemptPending()) return"))
-        assertTrue(viewModel.contains("markOAuthPending(true)"))
+        assertTrue(viewModel.contains("markOAuthPending(true, nonce)"))
+        assertTrue("callback must carry the echoed attempt nonce", viewModel.contains("callbackNonce == null || callbackNonce != pendingOAuthNonce()"))
+        assertTrue("start URL must forward the nonce", oauth.contains("&nonce=" + "\$nonce"))
+        assertTrue(oauth.contains("fun nonce(uri: Uri?)"))
         assertTrue(api.contains("\"/auth/mobile/oauth/exchange\""))
         assertTrue(api.contains("return currentUser()"))
     }
