@@ -4883,7 +4883,15 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     path: testInfo.outputPath('openui-expanded-chat-sheet.png'),
     animations: 'disabled',
   });
-  await chatSheet.getByRole('button', { name: 'Close conversation' }).click();
+  await manualFollowUp.fill(
+    Array.from({ length: 14 }, (_, index) => `Draft line ${index}`).join('\n'),
+  );
+  const closeConversation = chatSheet.getByRole('button', { name: 'Close conversation' });
+  await expect
+    .poll(async () => (await closeConversation.boundingBox())?.y ?? -1)
+    .toBeGreaterThanOrEqual(0);
+  await manualFollowUp.fill('');
+  await closeConversation.click();
   await expect(chatSheet).toHaveCount(0);
   await expect(completedPreview).toBeFocused();
   await expect(completedPreview).toBeVisible();

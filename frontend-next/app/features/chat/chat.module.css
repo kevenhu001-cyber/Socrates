@@ -3848,6 +3848,7 @@
   flex-direction: column;
   width: min(100%, var(--sc-content-width));
   height: min(42rem, calc(100dvh - 9rem));
+  max-height: 100%;
   overflow: hidden;
   border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-dialog);
