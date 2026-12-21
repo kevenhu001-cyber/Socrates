@@ -114,7 +114,7 @@ private fun NativeLoginSurface(
     val cleanEmailCode = emailCode.trim().uppercase()
     val cleanMfa = mfaCode.trim()
     val primaryEnabled = !busy && when {
-        mfaRequired -> cleanMfa.matches(Regex("[0-9]{6}"))
+        mfaRequired -> AuthValidation.validMfaCode(cleanMfa)
         codeMode -> AuthValidation.validEmail(cleanEmail)
         else -> AuthValidation.validEmail(cleanEmail) && password.isNotBlank()
     }
@@ -147,7 +147,7 @@ private fun NativeLoginSurface(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (mfaRequired) "输入身份验证器中的验证码，完成本次登录。" else "使用邮箱或第三方账号继续。",
+            if (mfaRequired) "输入身份验证器验证码或一次性恢复码。" else "使用邮箱或第三方账号继续。",
             Modifier.widthIn(max = 420.dp).fillMaxWidth(),
             style = MaterialTheme.typography.bodyLarge,
             color = SocratesDesign.Muted,
@@ -222,14 +222,17 @@ private fun NativeLoginSurface(
             } else {
                 SocratesField(
                     value = mfaCode,
-                    onValueChange = { mfaCode = it.filter(Char::isDigit).take(6) },
+                    onValueChange = {
+                        mfaCode = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' || c == '-' }
+                            .take(11).uppercase()
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("native-login-mfa-code"),
                     enabled = !busy,
                     label = { Text("身份验证器验证码") },
-                    placeholder = { Text("6 位数字") },
+                    placeholder = { Text("6 位数字或恢复码") },
                     singleLine = true,
                     minHeight = 52.dp,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { if (primaryEnabled) primaryAction() }),
                 )
             }
