@@ -402,7 +402,7 @@ function ResponseSources({
           classNames={{ close: styles.sourceDrawerClose }}
           closeButtonProps={{ 'aria-label': t({ en: 'Close sources', zh: '关闭来源' }) }}
         >
-          <SourceList sources={pages} />
+          <SourceBrowser pages={pages} />
         </Drawer>
       </>
     );

@@ -1863,7 +1863,9 @@ function RecentConversations({
     ...sidebarProjects(user),
     enabled: Boolean(user) && byProject && rows.some((row) => row.projectId),
   });
-  const names = new Map(projects.data?.projects.map((project) => [project.id, project.name]));
+  const names = new Map(
+    (projects.data?.projects ?? []).map((project) => [project.id, project.name]),
+  );
   const today = calendarDay(new Date());
   const groups = new Map<string, SessionRow[]>();
   for (const row of visible) {

@@ -3796,7 +3796,10 @@
 .surfaceResponse {
   position: fixed;
   inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+  inset-block-end: var(
+    --surface-composer-clearance,
+    calc(6rem + env(safe-area-inset-bottom))
+  );
   z-index: 1;
   width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
   margin-inline: auto;
@@ -3820,7 +3823,7 @@
 .surfaceChat {
   position: fixed;
   inset-inline: var(--app-shell-navbar-offset, 0) 0;
-  inset-block: 0 calc(5.25rem + env(safe-area-inset-bottom));
+  inset-block: 0 var(--surface-composer-clearance, calc(6rem + env(safe-area-inset-bottom)));
   z-index: 2;
   display: flex;
   align-items: flex-end;
