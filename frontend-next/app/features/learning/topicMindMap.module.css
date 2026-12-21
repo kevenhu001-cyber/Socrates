@@ -149,6 +149,13 @@
   font-weight: var(--sc-weight-medium);
 }
 
+.branch:focus-visible,
+.relationButton:focus-visible,
+.detailLink:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
 .branch:active {
   transform: scale(0.98);
 }
@@ -332,6 +339,13 @@
   color: var(--sc-text);
 }
 
+@media (max-width: 47.999em), (pointer: coarse) {
+  .detailAction,
+  .detailLink {
+    min-height: var(--sc-control-touch);
+  }
+}
+
 @media (max-width: 64em) {
   .board {
     grid-template-columns: minmax(0, 1fr);
@@ -480,7 +494,10 @@
     opacity: 1;
   }
 
-  .branch[aria-current='true'] {
+  .branch[aria-current='true'],
+  .branch:focus-visible,
+  .relationButton:focus-visible,
+  .detailLink:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

@@ -149,6 +149,16 @@
   color: var(--sc-text);
 }
 
+.primaryAction:focus-visible,
+.quietAction:focus-visible,
+.topicCard:focus-visible,
+.filterButton:focus-visible,
+.answerToggle:focus-visible,
+.askButton:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
 .primaryAction:active,
 .quietAction:active {
   transform: scale(0.98);
@@ -877,7 +887,13 @@
 
 @media (forced-colors: active) {
   .topicCard[data-active],
-  .filterButton[aria-pressed='true'] {
+  .filterButton[aria-pressed='true'],
+  .primaryAction:focus-visible,
+  .quietAction:focus-visible,
+  .topicCard:focus-visible,
+  .filterButton:focus-visible,
+  .answerToggle:focus-visible,
+  .askButton:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }

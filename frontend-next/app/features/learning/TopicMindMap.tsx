@@ -332,11 +332,17 @@ export function TopicMindMap({
             </div>
           )}
           <div className={styles.detailActions}>
-            <Button size="compact-sm" variant="light" onClick={() => onPractice(selected)}>
+            <Button
+              className={styles.detailAction}
+              size="compact-sm"
+              variant="light"
+              onClick={() => onPractice(selected)}
+            >
               {t({ en: 'Practice with AI', zh: '让 AI 练习这个知识点' })}
             </Button>
             {selected.evidenceMessageId && selected.sessionId && (
               <Button
+                className={styles.detailAction}
                 size="compact-sm"
                 variant="subtle"
                 aria-haspopup="dialog"

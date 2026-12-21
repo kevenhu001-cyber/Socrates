@@ -7772,6 +7772,16 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   const exercises = page.getByRole('region', { name: 'AI generated exercises' });
   await expect(exercises.getByText('Differentiate 2x.')).toBeVisible();
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  for (const target of [
+    calculus,
+    derivativeBranch,
+    exercises.getByRole('button', { name: 'Show answer' }),
+  ]) {
+    await target.focus();
+    await expect(target).toHaveCSS('outline-style', 'solid');
+    await expect(target).toHaveCSS('outline-width', '2px');
+  }
   await exercises.getByRole('button', { name: 'Show answer' }).click();
   await expect(exercises.getByText('Reference answer')).toBeVisible();
   await expect(exercises.getByText('2', { exact: true })).toBeVisible();
@@ -8174,7 +8184,11 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
     path: testInfo.outputPath('learning-dashboard-mobile.png'),
     animations: 'disabled',
   });
-  await page.getByRole('button', { name: 'Practice with AI' }).click();
+  const practice = page.getByRole('button', { name: 'Practice with AI' });
+  const source = page.getByRole('link', { name: 'Source chat' });
+  expectTouchTarget(await practice.boundingBox());
+  expectTouchTarget(await source.boundingBox());
+  await practice.click();
   await expect
     .poll(() => request()?.messages.at(-1)?.content ?? '')
     .toMatch(/focused practice round.*Derivative/s);
