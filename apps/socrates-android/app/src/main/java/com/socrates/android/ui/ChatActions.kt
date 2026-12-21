@@ -74,41 +74,48 @@ internal fun shareTranscript(context: Context, messages: List<ChatMessage>, onEr
 
 @Composable
 internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhoto: () -> Unit,
-    onFileSources: () -> Unit, onPlugins: () -> Unit,
+    onFiles: () -> Unit, onLibrary: () -> Unit, onProjects: () -> Unit, onPlugins: () -> Unit,
     onReasoning: () -> Unit, reasoning: String,
     directive: String?, onMode: (ChatModePreset) -> Unit, incognito: Boolean = false,
-    onIncognito: () -> Unit = {}) {
-    val composerLift = 145.dp
+    onIncognito: () -> Unit = {}, bottomClearance: androidx.compose.ui.unit.Dp = 145.dp) {
     SocratesSheet(onDismissRequest = onDismiss, floating = true,
         containerColor = SocratesDesign.FloatSurface, cornerRadius = 24.dp,
-        floatingOffset = -composerLift, dimBehind = false) {
-        // ChatGPT's mobile tools surface is a single floating list above the composer:
-        // action first, muted capability copy on the same line, overflow scrolling inside the card.
+        floatingOffset = 0.dp, floatingBottomPadding = bottomClearance, dimBehind = false) {
+        // ChatGPT's mobile tools surface is a single floating list anchored above the
+        // composer: real upload actions first, then the product's actual creation and
+        // research modes. Unsupported capabilities are not added as decorative rows.
         BoxWithConstraints {
-            val desiredHeight = (LocalConfiguration.current.screenHeightDp * .46f).dp.coerceIn(340.dp, 450.dp)
-            val heightAboveComposer = (maxHeight - composerLift - 8.dp).coerceAtLeast(160.dp)
+            val desiredHeight = (LocalConfiguration.current.screenHeightDp * .47f).dp.coerceIn(340.dp, 460.dp)
+            val heightAboveComposer = (maxHeight - bottomClearance - 8.dp).coerceAtLeast(160.dp)
             val sheetHeight = desiredHeight.coerceAtMost(heightAboveComposer)
             val scrollState = rememberScrollState()
             Box(Modifier.fillMaxWidth().height(sheetHeight).padding(horizontal = 8.dp, vertical = 2.dp).testTag("attachment-sheet")) {
                 Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
                     if (incognito) Text("隐秘聊天中不可用附件", Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
-                        fontSize = 12.sp, lineHeight = 16.sp, color = SocratesDesign.Muted)
-                    AttachmentAction(ReferenceGlyph.Paperclip, "添加照片和文件", onFileSources,
-                        hint = "浏览并上传文件", enabled = !incognito)
+                        fontSize = 12.sp, lineHeight = 18.sp, color = SocratesDesign.Muted)
+                    AttachmentAction(ReferenceGlyph.Paperclip, "添加照片和文件", onFiles,
+                        hint = "从设备上传", enabled = !incognito)
+                    AttachmentAction(ReferenceGlyph.Folder, "添加资料空间文件", onLibrary,
+                        hint = "浏览并搜索你的文件", enabled = !incognito)
                     AttachmentAction(ReferenceGlyph.Image, "照片", onPhoto,
                         hint = "从相册选择", enabled = !incognito)
                     AttachmentAction(ReferenceGlyph.Camera, "拍照", onCamera,
                         hint = "拍摄新照片", enabled = !incognito)
-                    ChatModePresets.all.forEach { preset ->
+                    AttachmentAction(ReferenceGlyph.Folder, "在项目中工作", onProjects,
+                        hint = "在项目中开始聊天", enabled = !incognito)
+                    listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.write,
+                        ChatModePresets.site, ChatModePresets.study, ChatModePresets.analyze,
+                        ChatModePresets.explore).forEach { preset ->
                         val modeEnabled = !incognito || preset.ephemeral
                         AttachmentAction(preset.icon, preset.label, { onMode(preset); onDismiss() },
                             active = directive == preset.instruction,
                             hint = if (modeEnabled) preset.hint else "隐秘聊天不可用",
                             enabled = modeEnabled)
                     }
+                    AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins,
+                        hint = "连接外部工具")
                     AttachmentAction(ReferenceGlyph.EyeOff, if (incognito) "退出隐秘聊天" else "隐秘聊天", { onIncognito(); onDismiss() },
                         active = incognito, hint = if (incognito) "已开启" else "不会被保存")
-                    AttachmentAction(ReferenceGlyph.Plugin, "插件", onPlugins, hint = "连接外部工具")
                     AttachmentAction(ReferenceGlyph.Reasoning, "推理强度", onReasoning,
                         active = reasoning != "none", hint = if (reasoning == "none") "调整思考深度" else "当前已启用")
                 }
@@ -121,7 +128,7 @@ internal fun AttachmentSheet(onDismiss: () -> Unit, onCamera: () -> Unit, onPhot
                     val progress = (scrollState.value.toFloat() / maxScroll).coerceIn(0f, 1f)
                     Box(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp)
                         .offset(y = travel * progress).width(3.dp).height(thumbHeight)
-                        .clip(CircleShape).background(Color.White.copy(alpha = .28f)))
+                        .clip(CircleShape).background(SocratesDesign.Ink.copy(alpha = .30f)))
                 }
             }
         }
@@ -146,17 +153,17 @@ private fun AttachmentAction(icon: ReferenceGlyph, title: String, onClick: () ->
         !enabled -> disabledContent
         else -> SocratesDesign.Ink
     }
-    Row(modifier.then(Modifier.fillMaxWidth()).heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
+    Row(modifier.then(Modifier.fillMaxWidth()).heightIn(min = 48.dp).clip(RoundedCornerShape(SocratesDesign.MenuRadius))
         .then(if (active) Modifier.background(SocratesDesign.Selected) else Modifier)
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        ReferenceIcon(icon, modifier = Modifier.size(20.dp), tint = if (enabled) SocratesDesign.Muted else disabledContent)
+        ReferenceIcon(icon, modifier = Modifier.size(20.dp), tint = if (!enabled) disabledContent else SocratesDesign.Muted)
         Spacer(Modifier.width(14.dp))
-        Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
+        Text(title, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
             color = contentColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (hint != null) {
             Spacer(Modifier.width(14.dp))
-            Text(hint, Modifier.weight(1f), fontSize = 13.sp, lineHeight = 18.sp,
+            Text(hint, Modifier.weight(1f), fontSize = 12.sp, lineHeight = 18.sp,
                 color = if (enabled) SocratesDesign.Muted else disabledContent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         } else {
             Spacer(Modifier.weight(1f))
@@ -180,19 +187,18 @@ private class EffortPosition(val gap: Int) : PopupPositionProvider {
 @Composable
 internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean,
     onExpanded: (Boolean) -> Unit, onSelect: (String) -> Unit, showTrigger: Boolean = true) {
-    val dark = isSystemInDarkTheme()
     val open = expanded && enabled
     val transition = remember { MutableTransitionState(false) }
     transition.targetState = open
     val active = effortLevels.indexOfFirst { it.first == value }
-    val label = effortLevels.getOrNull(active)?.second ?: "关"
-    val muted = if (dark) Color(0xFF999A9D) else Color(0xFF888A8E)
+    val label = effortLevels.getOrNull(active)?.second ?: "即时"
+    val muted = SocratesDesign.Muted
     Box(contentAlignment = Alignment.CenterEnd) {
         if (showTrigger) SocratesTextButton(onClick = { onExpanded(!open) }, enabled = enabled,
-            modifier = Modifier.widthIn(min = 44.dp)
+            modifier = Modifier.widthIn(min = 48.dp)
                 .semantics { contentDescription = "推理强度"; stateDescription = label },
             contentPadding = PaddingValues(0.dp)) {
-            Text(if (open) "思考强度" else "思考·$label", style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            Text(if (open) "思考强度" else if (active < 0) "即时" else "思考·$label", style = MaterialTheme.typography.labelMedium, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, color = muted,
                 modifier = Modifier.background(if (open) SocratesDesign.LineSubtle else Color.Transparent, CircleShape)
                     .padding(horizontal = 9.dp, vertical = 5.dp))
@@ -229,7 +235,9 @@ internal fun ReasoningControl(value: String, enabled: Boolean, expanded: Boolean
 
 @Composable
 private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit, onSelect: (Int) -> Unit) {
-    val effortTrackFill = if (isSystemInDarkTheme()) Color(0xFF76767C) else Color(0xFFC1C1C6)
+    val dark = isSystemInDarkTheme()
+    val effortTrackFill = if (dark) Color(0xFF8F8F8F) else Color(0xFF767676)
+    val effortTrack = if (dark) Color(0xFF414141) else Color(0xFFDFDFDF)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptics = LocalHapticFeedback.current
     val select by rememberUpdatedState(onSelect)
@@ -255,7 +263,7 @@ private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit,
         ReferenceIcon(ReferenceGlyph.ChevronRight, modifier = Modifier.size(12.dp), tint = SocratesDesign.Faint)
     }
     var focused by remember { mutableStateOf(false) }
-    Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(44.dp)
+    Canvas(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(48.dp)
         .border(if (focused) 2.dp else 0.dp, if (focused) SocratesDesign.Focus else Color.Transparent, CircleShape)
         .semantics {
             contentDescription = "调节思考强度"
@@ -303,7 +311,7 @@ private fun EffortSlider(selected: Int, enabled: Boolean, onDetails: () -> Unit,
         val start = center(0f)
         val knob = center(thumb)
         val accent = effortTrackFill
-        drawLine(SocratesDesign.LineStrong, start, center(end.toFloat()), 24.dp.toPx(), StrokeCap.Round)
+        drawLine(effortTrack, start, center(end.toFloat()), 24.dp.toPx(), StrokeCap.Round)
         drawLine(accent, start, knob, 24.dp.toPx(), StrokeCap.Round)
         for (i in 0..end) drawCircle(if (i <= thumb) Color.White.copy(alpha = .33f) else SocratesDesign.Faint, 2.dp.toPx(), center(i.toFloat()))
         drawCircle(Color.Black.copy(alpha = .08f), radius + 1.dp.toPx(), knob.copy(y = knob.y + 1.dp.toPx()))

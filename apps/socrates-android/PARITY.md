@@ -2,9 +2,20 @@
 
 功能以 Socrates 项目本身的实际行为为准；视觉以用户参考图为几何基准，并与现有生产前端设计语言对齐。文中 2026-12-15 之前对 `frontend/src/**` 的引用是历史对照证据；legacy Vite 树删除后，Android renderer 的当前自有源码位于 `renderer/web/src/`，生产 Web 对照位于 `frontend-next/app/`。当前为原生 Kotlin / Jetpack Compose 客户端 1.4 开发版；**尚未达到完整功能对齐**。没有向产品写入截图中的对话、示例课程、账号资源或演示业务数据。测试数据只存在于测试源码中。
 
-本轮对照仓库 HEAD：`8c8e0059b9c18f721ae2cbacd6e68b00cb0166b9`；已执行 `git fetch origin --prune` 并快进到该提交，开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 抽屉/安全区、三轮 UI 审计与前端组件 token 对齐涉及的界面接线、相关测试与本说明，不改 Web/后端/Expo，不部署、不提交或推送；Chrome 安全登录与全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
+本轮对照仓库 HEAD：`6d6c0a5d306ace8350a568e2c7684b05c7c0730c`；开始时工作树干净。保留全部既有提交，不使用 stash/reset。仅修改原生 Android 聊天/登录交互、相关测试与本说明，不改 Web/后端/Expo，不部署；全部功能路由保持不动。以下历史记录描述各自批次，不代表本轮新增授权或验收。
 
-## 本轮：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
+## 本轮：ChatGPT 移动 clean UI 对齐与追问队列（2026-12-20/21）
+
+- 以用户提供的三张 ChatGPT Android 实机图为本轮视觉基准，同时参考 OpenAI 当前 mobile experience 文档及 ChatGPT/Gemini/Claude 移动端登录、设置和菜单模式：只移植公开交互原则与几何，不复制品牌资产，也不伪造 Dots、实时语音或浏览器标签页等 Socrates 不具备的能力。视觉仍使用 Socrates 自有 Foundation/Canvas 控件和 Socrates 品牌中心标。
+- 登录流程按用户反馈重写：不再把用户先送进依赖域名验证的“Android 登录链接”浏览器回跳。密码/验证码/两步验证直接在原生页调用 `/auth/mobile/login`、`/auth/mobile/login-with-code`、`/auth/mobile/mfa/verify`；邮箱验证码与注册走新增 `/auth/mobile/send-code`、`/auth/mobile/register`（移动端专用、无 Turnstile、按邮箱 3 次/小时 + IP 20 次/15 分钟双层限流替代人机校验，因为原生端无法渲染 Turnstile 小组件）；注册采用 pending-registration + 邮箱验证合约，原生页提供创建账户模式，验证邮件点击后回来用密码登录；GitHub/Google 使用 mobile OAuth start 与 exact `socrates://auth/callback`，回调只携带一次性 exchange token，再由 `/auth/mobile/oauth/exchange` 换成原生 bearer/refresh；每次尝试生成随机 nonce，经服务端 HMAC 签名 state 回声，回调 nonce 不匹配一律丢弃，且必须匹配本端发起中的尝试。无 WebView、不读取浏览器 Cookie；旧 HTTPS/PKCE 交接只保留给旧安装飞行中的回调。
+- 首页/聊天页静置 composer 改回单行深色胶囊：左侧无底色 plus、居中占位输入、右侧真实 Android 听写麦克风；不再显示输入栏下方的模式胶囊快捷按钮，也不再请求或展示个性化 starter。点击输入后按当前 mobile experience 扩展为输入在上、控制在下的编辑形态，推理强度在展开态或“+”面板内保持可达；输入后听写键按 ChatGPT 移动形态替换为发送键，流式时提供停止。
+- 按用户复审移除底部主页/学习中心/更多三段式导航，三个目的地统一保留在侧栏目录；聊天页不再出现第二排 chrome。从工作区回主页仍保留并返回当前草稿/对话。顶部移除聊天/工作分段胶囊，首页保留菜单与语音圆形按钮，已有对话保留语音＋更多组合胶囊。
+- 为保持参考图的内容优先阅读面，长对话不再显示右侧三键轮次跳转轨；离开底部时只保留居中小圆形回底按钮。追问队列继续保留：流式期间输入追问进入最多 8 条 FIFO，停止/失败暂停，可继续、编辑、移除；它不是离线队列。新对话、分支或切换会话前会把排队追问视为未发送内容并要求确认，避免静默丢弃。
+- 深色 composer、用户气泡与顶部浮动控件统一参考图的 `#303030` 量级；占位符、间距、图标和首页欢迎文案按移动实机图收敛。Markdown 表格正文与助手正文同为 16sp，并继续只使用横向行线，不套网格或卡片。工具面板仍列真实能力：直接文件、资料空间、照片、拍照、项目、创作/研究模式、插件、隐秘聊天和推理强度；不放置装饰性假入口。
+- 同一套安静移动语言继续扩大到高频子页面：设置、资源目录、服务商和学习创建页共用圆形返回钮、左对齐页标题、胶囊搜索与 20sp 半粗页标题；资源/项目/任务/记忆等目录收敛为分组圆角卡片、细分隔线、紧凑图标行与尾部 chevron；资料库行只在选择态显示底色。主按钮、描边按钮和单行表单输入统一为胶囊，多行输入使用连续圆角；抽屉新聊天主按钮改为与发送键一致的中性黑白圆形，游客提示卡使用统一卡片表面、20dp 圆角和全宽登录主按钮，登录页重写为原生表单：邮箱密码、邮箱验证码、两步验证与 GitHub/Google 入口，顶部返回、居中品牌、胶囊字段和全宽主操作；测验难度/题型显示中文标签，不再把 wire 枚举直接暴露给用户。工作区移除营销式大标题、双胶囊按钮和与当前对话相关的顶部溢出菜单，改为“工作区”页标题、快速开始分组以及内容/工具/管理分组目的地卡片。
+- 验证：`cd apps/socrates-android && ./gradlew assembleDebug testDebugUnitTest lintDebug compileDebugAndroidTestKotlin` 通过（912 项 JVM 单测）。API 35 模拟器设备回归：`NativeUiTest` 整类 16/16、`NativeLoginUiTest`+`LoginLayoutUiTest` 定向 8/8 全部通过，覆盖原生登录表单、密码/验证码/第三方入口、custom-scheme 回调解析、大字体重试可达、侧栏目录导航回主页保留草稿、工作区继续对话及浏览器交接遗留行为。`ApiIntegrationTest` 新增 mobile OAuth exchange 持对并拉取资料的回归。已人工查看浅色/深色最终登录页、深色首页与侧栏；未登录生产账号、未走真实 GitHub/Google 回调，生产端 `/auth/send-code` 若启用 Turnstile 验证码可能无法从原生端发送（服务端既有中间件，与本端无关）。
+
+## 历史：流式公式稳定性与生产 Web 核心聊天对齐（2026-12-17）
 
 - 对照 `frontend-next/app/lib/mathText.ts`、`theme.css` 与 `features/chat/chat.module.css`，不复制 Web CSS 或 React 组件；原生侧只对齐语义 token、排版、composer 单行/多行行为和透明度优先的动效。用户气泡改为 Web 中性灰（浅色 `#F3F3F3`、深色 `#303030`），bubble/dialog/composer 圆角收敛为 20/20/28dp，正文 16sp、1.5 行高，链接继承正文色并保留下划线，引用 rail 3dp。
 - 新增公式键控的 `NativeLatexPlugin`：同一规范化 TeX、行内/块级、字号和颜色共享后台编译与 24 MiB 位图 LRU；流式重解析命中缓存时同步安装结果，重复公式使用独立 drawable 包装，非法 TeX 以有界、淡色等宽源码位图收尾，不再永久停留在占位状态。后台帧准备会预编译刚闭合的公式，块公式居中时不横向拉伸位图。

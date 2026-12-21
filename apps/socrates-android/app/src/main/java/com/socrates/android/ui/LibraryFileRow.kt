@@ -5,7 +5,9 @@ import android.graphics.BitmapFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -17,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -41,20 +44,23 @@ internal fun LibraryFileRow(item: FeatureItem, selecting: Boolean, state: Librar
     val action = if (selecting) Modifier.toggleable(value = checked, enabled = enabled && key != null, role = Role.Checkbox, onValueChange = { onToggle() })
         else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
     val shape = RoundedCornerShape(SocratesDesign.RowRadius)
-    Row(Modifier.fillMaxWidth().clip(shape).background(if (selecting && checked) SocratesDesign.PillSelected else SocratesDesign.Surface)
-        .then(action).heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).background(SocratesDesign.Selected, shape), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().clip(shape).background(if (selecting && checked) SocratesDesign.PillSelected else Color.Transparent)
+        .then(action).heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(SocratesDesign.PhoneControl, CircleShape), contentAlignment = Alignment.Center) {
             ReferenceIcon(glyph, modifier = Modifier.size(20.dp), tint = SocratesDesign.Muted)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             Text(label, style = MaterialTheme.typography.labelSmall, color = SocratesDesign.Muted)
         }
         if (selecting) {
-            Box(Modifier.size(22.dp).background(if (checked) SocratesDesign.Accent else SocratesDesign.Line, CircleShape), contentAlignment = Alignment.Center) {
-                if (checked) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(15.dp), tint = SocratesDesign.OnAccent)
-                else Box(Modifier.size(19.dp).background(SocratesDesign.Surface, CircleShape))
+            val dark = isSystemInDarkTheme()
+            val checkedFill = if (dark) Color(0xFFEDEDED) else Color(0xFF181818)
+            val uncheckedBorder = if (dark) Color(0xFF5D5D5D) else Color(0xFFCDCDCD)
+            Box(Modifier.size(18.dp).border(1.dp, if (checked) checkedFill else uncheckedBorder, RoundedCornerShape(4.dp))
+                .background(if (checked) checkedFill else Color.Transparent, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                if (checked) ReferenceIcon(ReferenceGlyph.Check, modifier = Modifier.size(13.dp), tint = SocratesDesign.Page)
             }
         } else ReferenceIcon(ReferenceGlyph.ChevronRight, modifier = Modifier.size(14.dp), tint = SocratesDesign.Muted)
     }

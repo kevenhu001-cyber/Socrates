@@ -101,7 +101,7 @@ internal fun markdownTextView(context: Context, textPx: Float, lineSpacingPx: Fl
 @Composable
 internal fun NativeMarkdownTable(table: NativeMarkdownBlock.Table, markwon: Markwon) {
     val density = LocalDensity.current
-    val textPx = with(density) { 14.sp.toPx() }
+    val textPx = with(density) { NativeReadingTypography.bodySizeSp.sp.toPx() }
     val lineSpacingPx = with(density) { 7.sp.toPx() }
     val verticalPadding = with(density) { 8.dp.roundToPx() }
     val rightPadding = with(density) { 16.dp.roundToPx() }

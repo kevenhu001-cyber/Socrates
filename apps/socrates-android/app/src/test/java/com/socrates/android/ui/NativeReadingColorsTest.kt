@@ -26,11 +26,11 @@ class NativeReadingColorsTest {
         try {
             SocratesDesign.applyPalette(true)
             assertEquals(0xFFFFFFFF.toInt(), NativeReadingColors.textPrimary)
-            assertEquals(0xFFB4B4B4.toInt(), NativeReadingColors.textSecondary)
+            assertEquals(0xFFAFAFAF.toInt(), NativeReadingColors.textSecondary)
             assertEquals(0x0FFFFFFF, NativeReadingColors.borderSubtle)
             assertEquals(0x1FFFFFFF, NativeReadingColors.borderDefault)
             assertEquals(0x33FFFFFF, NativeReadingColors.borderStrong)
-            assertEquals(0xFF0A0A0A.toInt(), NativeReadingColors.codeSurface)
+            assertEquals(0xFF212121.toInt(), NativeReadingColors.codeSurface)
         } finally {
             SocratesDesign.applyPalette(false)
         }

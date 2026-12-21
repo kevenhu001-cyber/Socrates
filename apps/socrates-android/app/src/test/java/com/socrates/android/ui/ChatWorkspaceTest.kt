@@ -66,9 +66,14 @@ class ChatWorkspaceTest {
 
     @Test fun openingWorkspaceDropsOldAttachmentAndActivityButPreservesAccountAndPreferences() {
         val before = ChatUiState(loggedIn = true, accountName = "Owner", reasoningEffort = "high",
-            attachments = listOf(PendingAttachment("old.txt")), activity = "Old progress", busy = true)
+            attachments = listOf(PendingAttachment("old.txt")), activity = "Old progress", busy = true,
+            queuedMessages = listOf(QueuedChatMessage(id = "queued", text = "旧追问")), queuedMessagesPaused = true,
+            editingQueuedMessageId = "queued")
         val opened = ChatWorkspace.bound(before, "assistant-id", "Helper", true, source)
         assertTrue(opened.attachments.isEmpty())
+        assertTrue(opened.queuedMessages.isEmpty())
+        assertFalse(opened.queuedMessagesPaused)
+        assertNull(opened.editingQueuedMessageId)
         assertEquals("", opened.activity)
         assertFalse(opened.busy)
         assertTrue(opened.loggedIn)

@@ -4,6 +4,7 @@ import { RichText } from '../../../ui/RichText';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -305,6 +306,25 @@ export function ExpandableSurface({
     if (expanded || !restoreFocus.current) return;
     restoreFocus.current = false;
     if (expandButtonRef.current) focusWhenReady(expandButtonRef.current);
+  }, [expanded]);
+  useLayoutEffect(() => {
+    if (!expanded) return;
+    const surface = surfaceRef.current;
+    const footer = document.querySelector<HTMLElement>('[data-chat-footer]');
+    if (!surface || !footer) return;
+    const update = () => {
+      surface.style.setProperty(
+        '--surface-composer-clearance',
+        `${footer.getBoundingClientRect().height + 8}px`,
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(footer);
+    return () => {
+      observer.disconnect();
+      surface.style.removeProperty('--surface-composer-clearance');
+    };
   }, [expanded]);
   const expandButton = (expandable || expanded) && (
     <Button

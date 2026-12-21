@@ -260,7 +260,23 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
             return result.optJSONObject("user") ?: JSONObject()
         }
     }
-    fun sendLoginCode(email: String): JSONObject = jsonRequest("POST", "/auth/send-code", JSONObject().put("email", email), authenticated = false)
+    /** Consume the one-time provider-OAuth capability, persist the mobile pair,
+     * then load the profile through the normal authenticated endpoint. */
+    fun exchangeMobileOAuth(exchangeToken: String): JSONObject {
+        require(exchangeToken.matches(Regex("mo\\.[0-9a-f]{64}"))) { "第三方登录返回无效。" }
+        val generation = authGeneration
+        val result = jsonRequest("POST", "/auth/mobile/oauth/exchange", JSONObject().put("exchangeToken", exchangeToken), authenticated = false)
+        synchronized(this) {
+            if (generation != authGeneration) throw ApiException(409, "连接或登录状态已改变，请重试。")
+            requireTokens(result); saveTokens(result, newSession = true)
+        }
+        return currentUser()
+    }
+    fun sendLoginCode(email: String): JSONObject = jsonRequest("POST", "/auth/mobile/send-code", JSONObject().put("email", email), authenticated = false)
+    /** Start email registration. The server response shape is constant whether
+     * the address is new or taken; the account exists only after email verification. */
+    fun register(email: String, password: String): JSONObject =
+        jsonRequest("POST", "/auth/mobile/register", JSONObject().put("email", email).put("password", password), authenticated = false)
     fun currentUser(): JSONObject = jsonRequest("GET", "/auth/me").optJSONObject("user") ?: JSONObject()
     fun logout() {
         val captured = synchronized(this) {

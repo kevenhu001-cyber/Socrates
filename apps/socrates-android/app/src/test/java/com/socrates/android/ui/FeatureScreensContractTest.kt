@@ -80,7 +80,7 @@ class FeatureScreensContractTest {
         assertTrue(text.contains("key = \"providers-\$accountKey-\$server\""))
         assertTrue(text.contains("decorFitsSystemWindows = false"))
         assertTrue(text.contains("windowInsetsPadding(AppSafeInsets)"))
-        assertTrue(text.contains("heightIn(min = 60.dp)"))
+        assertTrue(text.contains("SocratesPageHeader("))
         val dialogBody = text.substringAfter("Dialog(onDismissRequest = onDismiss").substringBefore("deleting?.let")
         assertTrue("BackHandler must live in the dialog window to receive back", dialogBody.contains("BackHandler"))
     }
@@ -107,6 +107,21 @@ class FeatureScreensContractTest {
         assertTrue(source("WorkSpace.kt").contains("destination(\"Codex\", ReferenceGlyph.Code)"))
     }
 
+    @Test fun workspaceAndDirectoryGroupsUseBigTechGroupedRows() {
+        val workspace = source("WorkSpace.kt")
+        assertTrue(workspace.contains("Text(\"工作区\""))
+        assertTrue(workspace.contains("DirectoryGroup(\"快速开始\""))
+        assertTrue(workspace.contains("subtitle = \"回到未完成的草稿或当前会话\""))
+        assertFalse(workspace.contains("把想法，变成进展。"))
+        assertFalse(workspace.contains("SocratesButton(onClick = onOpenChat"))
+        val settings = source("NativeSettings.kt")
+        assertTrue(settings.contains("rows.forEachIndexed { index, row ->"))
+        assertTrue(settings.contains(".clip(shape).background(paint.group)"))
+        assertTrue(settings.contains("border(Dp.Hairline, SocratesDesign.LineSubtle, shape)"))
+        assertTrue(settings.contains("ReferenceGlyph.ChevronRight"))
+        assertTrue(settings.contains("if (index < rows.lastIndex)"))
+    }
+
     @Test fun originalDownloadsAreStagedAndFailedDestinationsAreRemoved() {
         val viewModel = source("FeatureViewModel.kt")
         assertTrue(viewModel.contains("File.createTempFile(\"download-\", \".tmp\""))
@@ -124,12 +139,56 @@ class FeatureScreensContractTest {
         assertFalse("MessageDetails must not repeat MessageAttachmentList labels", source("MessageDetails.kt").contains("\"附件 · \""))
         assertTrue(source("TaskExecutionSheet.kt").contains("尚未获取到最近一次运行记录详情"))
         val actions = source("ChatActions.kt")
-        assertTrue(actions.contains("heightIn(min = 52.dp)"))
-        assertTrue(actions.contains("ChatModePresets.all.forEach"))
+        assertTrue(actions.contains("heightIn(min = 48.dp)"))
+        assertTrue(actions.contains("listOf(ChatModePresets.image, ChatModePresets.research, ChatModePresets.write"))
         assertFalse(actions.contains("chunked(2)"))
-        assertTrue(actions.contains("floatingOffset = -composerLift"))
+        assertTrue(actions.contains("floatingBottomPadding = bottomClearance"))
         assertTrue(actions.contains("desiredHeight.coerceAtMost(heightAboveComposer)"))
+        assertTrue(actions.contains("SocratesDesign.Ink.copy(alpha = .30f)"))
+        assertFalse(actions.contains("Color.White.copy(alpha = .28f)"))
         assertTrue(actions.contains("dimBehind = false"))
         assertTrue(source("AttachmentTextEditor.kt").contains("SocratesAlert("))
+    }
+
+    @Test fun highFrequencySubpagesShareTheQuietNativeHeaderAndDirectoryRows() {
+        listOf("NativeSettings.kt", "FeatureScreens.kt", "ProviderSheet.kt", "LearningScreens.kt").forEach { name ->
+            assertTrue("$name must use the shared quiet page header", source(name).contains("SocratesPageHeader("))
+        }
+        val features = source("FeatureScreens.kt")
+        assertTrue(features.contains("featureGlyph(kind)"))
+        assertTrue(features.contains("horizontalArrangement = Arrangement.spacedBy(14.dp)"))
+        assertFalse(features.contains("containerColor = SocratesDesign.PhoneControl, onClick = onSelect"))
+        val library = source("LibraryFileRow.kt")
+        assertTrue(library.contains("Color.Transparent"))
+        assertTrue(library.contains("background(SocratesDesign.PhoneControl, CircleShape)"))
+        assertTrue("login must use the same quiet circular close action", source("LoginScreen.kt").contains("SocratesHeaderButton("))
+    }
+
+    @Test fun queuedDispatchCannotConsumeTheLiveComposerDraftOrAttachments() {
+        val viewModel = source("ChatViewModel.kt")
+        assertTrue(viewModel.contains("sendInternal(next.text, consumeComposer = false)"))
+        assertTrue(viewModel.contains("val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()"))
+        assertTrue(viewModel.contains("if (replay == null && consumeComposer) removeComposerDraft(snapshot)"))
+        assertTrue(viewModel.contains("attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments"))
+    }
+
+    @Test fun removingTheFinalQueuedMessageClearsThePausedInboxGate() {
+        val viewModel = source("ChatViewModel.kt")
+        assertTrue(viewModel.contains("queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused"))
+    }
+
+
+
+    @Test fun draftProtectionCoversQueuedFollowUps() {
+        val app = source("SocratesApp.kt")
+        assertTrue(app.contains("vm.state.value.queuedMessages.isNotEmpty()"))
+        assertTrue(app.contains("当前有未发送的文字、附件或排队追问"))
+    }
+
+    @Test fun queueActionsExposeSingleClickableAccessibilityNames() {
+        val app = source("SocratesApp.kt")
+        assertFalse(app.contains("private fun HomeChip("))
+        assertTrue(app.contains("private fun QueueTextAction("))
+        assertTrue(app.contains(".clearAndSetSemantics { contentDescription = label }"))
     }
 }

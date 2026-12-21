@@ -119,7 +119,7 @@ private fun IntelligentImageBox(
 ) {
     val state = rememberIntelligentImage(url)
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).background(SocratesDesign.Selected)
+        modifier.clip(RoundedCornerShape(16.dp)).background(SocratesDesign.Selected)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

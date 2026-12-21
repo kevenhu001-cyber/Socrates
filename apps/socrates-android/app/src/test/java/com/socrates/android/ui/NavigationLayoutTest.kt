@@ -10,13 +10,16 @@ class NavigationLayoutTest {
         File("apps/socrates-android/app/src/main/java/com/socrates/android/ui")).first { it.isDirectory }
     private fun source(name: String) = File(directory, name).readText()
 
-    @Test fun headerKeepsHomeQuietAndOnlyShowsWorkTabsInWorkspace() {
+    @Test fun headerKeepsTheMobileChromeQuietWithoutBottomDestinations() {
         val header = source("SocratesApp.kt").substringAfter("internal fun ChatHeader").substringBefore("private fun CircleAction")
-        assertTrue(header.contains("val showWorkspaceTabs = work"))
-        assertTrue(header.contains("ChatWorkspaceTabs(work"))
+        assertFalse(header.contains("ChatWorkspaceTabs"))
         assertTrue(header.contains("CircleAction(\"打开侧边栏\", onMenu"))
+        assertTrue(header.contains("if (!work) Row(Modifier.align(Alignment.CenterEnd)"))
         assertTrue(header.contains("CircleAction(\"语音选项\", onVoice"))
         assertTrue(header.contains("CircleAction(\"对话菜单\""))
+        val app = source("SocratesApp.kt")
+        assertFalse(app.contains("private fun ChatBottomNav("))
+        assertFalse(app.contains("phone-bottom-nav"))
     }
 
     @Test fun savedConversationWithoutMessagesKeepsMenuAvailable() {
@@ -28,11 +31,13 @@ class NavigationLayoutTest {
         assertTrue(header.contains("SocratesMenuItem({ Text(\"新建对话\") }, { menu = false; onNew() }, enabled = !recording"))
     }
 
-    @Test fun phoneChromeHasNoBottomSectionDockBecauseFrontendRemovedIt() {
+    @Test fun phoneChromeKeepsDestinationsInTheSidebarWithoutBottomNavigation() {
         val app = source("SocratesApp.kt")
         val sidebar = source("NativeSidebarSurface.kt")
         assertFalse(app.contains("PhoneSectionDock"))
         assertFalse(app.contains("phone-section-dock"))
+        assertFalse(app.contains("private fun ChatBottomNav("))
+        assertFalse(app.contains("ChatBottomNav("))
         listOf("主页", "学习中心", "更多").forEach {
             assertTrue("Sidebar keeps phone destination $it", sidebar.contains("\"$it\""))
         }

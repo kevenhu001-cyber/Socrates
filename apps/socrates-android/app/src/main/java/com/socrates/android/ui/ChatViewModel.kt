@@ -26,6 +26,7 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(), val streaming: Boolean = false,
     val busy: Boolean = false, val authBusy: Boolean = false, val loggedIn: Boolean = false,
     val showAuth: Boolean = false, val error: String? = null, val sheetError: String? = null,
+    val sheetMessage: String? = null, val authMfaRequired: Boolean = false,
     val baseUrl: String = ApiClient.DEFAULT_BASE_URL, val accountName: String = "登录", val accountId: String = "",
     val activity: String = "", val attachments: List<PendingAttachment> = emptyList(),
     val resources: List<ResourceRow> = emptyList(), val resourceLoading: Boolean = false,
@@ -40,6 +41,9 @@ data class ChatUiState(
     val searchOpening: Boolean = false,
     val openingSession: String? = null,
     val freshUserMessageId: String? = null,
+    val queuedMessages: List<QueuedChatMessage> = emptyList(),
+    val queuedMessagesPaused: Boolean = false,
+    val editingQueuedMessageId: String? = null,
 )
 
 data class SearchJump(val messageId: String, val key: String = UUID.randomUUID().toString())
@@ -157,62 +161,264 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun clearError() { _state.update { it.copy(error = null) } }
     private var browserState: String? = null
     private var canRestoreBrowserLogin = true
+    private var pendingMfaToken: String? = null
+    private var oauthInFlight = false
+    private var oauthCancelJob: Job? = null
 
     fun showAuth(show: Boolean) {
         if (!show) {
             if (_state.value.authBusy) return
             clearLoginAttempt()
         }
-        _state.update { it.copy(showAuth = show, sheetError = null) }
+        _state.update {
+            it.copy(
+                showAuth = show,
+                sheetError = null,
+                sheetMessage = if (show) it.sheetMessage else null,
+                authMfaRequired = if (show) it.authMfaRequired else false,
+            )
+        }
     }
 
     fun clearLoginAttempt() {
-        // Reject late returns immediately, before the encrypted-store cleanup runs.
+        // Reject late legacy App Link returns immediately, before encrypted-store cleanup runs.
         canRestoreBrowserLogin = false
         val pending = browserState
         browserState = null
+        pendingMfaToken = null
+        oauthInFlight = false
+        oauthCancelJob?.cancel()
+        markOAuthPending(false)
         if (pending != null) viewModelScope.launch(Dispatchers.IO) { BrowserLogin.clear(getApplication(), pending) }
-        _state.update { it.copy(sheetError = null) }
+        _state.update { it.copy(sheetError = null, sheetMessage = null, authMfaRequired = false) }
     }
 
-    fun startBrowserLogin(launchTab: (Intent) -> Unit) {
+    private fun authFailure(error: Throwable, fallback: String): String {
+        val raw = userFacingError(error, fallback)
+        return when {
+            raw.contains("Invalid email or password", ignoreCase = true) -> "邮箱或密码不正确。"
+            raw.contains("Invalid or expired code", ignoreCase = true) -> "验证码无效或已过期。"
+            raw.contains("Invalid authentication code", ignoreCase = true) -> "两步验证码不正确。"
+            raw.contains("Please verify your email", ignoreCase = true) || raw == "UNVERIFIED" ->
+                "请先完成邮箱验证，再登录。"
+            raw.contains("Invalid OAuth exchange token", ignoreCase = true) -> "第三方登录返回无效，请重新尝试。"
+            raw.contains("OAuth exchange token expired", ignoreCase = true) -> "第三方登录已过期，请重新尝试。"
+            else -> raw
+        }
+    }
+
+    private fun beginAuthAttempt(action: suspend () -> Unit) {
         val before = _state.value
-        if (!before.showAuth || before.authBusy || before.loggedIn ||
-            !BrowserLoginHandoff.productionBase(before.baseUrl)) return
-        clearLoginAttempt()
-        _state.update { it.copy(authBusy = true) }
+        if (!before.showAuth || before.authBusy || before.loggedIn) return
+        _state.update { it.copy(authBusy = true, sheetError = null, sheetMessage = null) }
         viewModelScope.launch {
             try {
-                val tab = withContext(Dispatchers.IO) { BrowserLogin.customTab(getApplication(), before.baseUrl) }
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = authFailure(error, "登录失败，请重试。")) }
+            }
+        }
+    }
+
+    private fun completePrimaryMobileAuth(result: JSONObject) {
+        if (result.optBoolean("mfaRequired")) {
+            val token = result.optString("mfaToken")
+            if (token.isBlank()) {
+                _state.update { it.copy(authBusy = false, sheetError = "服务器返回的两步验证状态不完整。") }
+                return
+            }
+            pendingMfaToken = token
+            _state.update { it.copy(authBusy = false, authMfaRequired = true, sheetMessage = "请输入身份验证器中的 6 位验证码。") }
+        } else {
+            pendingMfaToken = null
+            authenticated(result)
+        }
+    }
+
+    fun loginWithPassword(email: String, password: String) {
+        if (!AuthValidation.validEmail(email) || password.isBlank()) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和密码。") }
+            return
+        }
+        pendingMfaToken = null
+        beginAuthAttempt {
+            val result = withContext(Dispatchers.IO) { api.login(email.trim(), password) }
+            completePrimaryMobileAuth(result)
+        }
+    }
+
+    fun sendLoginCode(email: String) {
+        if (!AuthValidation.validEmail(email)) {
+            _state.update { it.copy(sheetError = "请先输入有效邮箱。") }
+            return
+        }
+        beginAuthAttempt {
+            withContext(Dispatchers.IO) { api.sendLoginCode(email.trim()) }
+            _state.update { it.copy(authBusy = false, sheetMessage = "验证码已发送；请查看邮箱。", sheetError = null) }
+        }
+    }
+
+    fun register(email: String, password: String) {
+        if (!AuthValidation.validEmail(email) || !AuthValidation.validPassword(password)) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和 8–64 位密码。") }
+            return
+        }
+        beginAuthAttempt {
+            withContext(Dispatchers.IO) { api.register(email.trim(), password) }
+            _state.update {
+                it.copy(
+                    authBusy = false,
+                    sheetError = null,
+                    sheetMessage = "如果该邮箱可以注册，验证邮件已发送。请先到邮箱完成验证，再回来登录。",
+                )
+            }
+        }
+    }
+
+    fun loginWithEmailCode(email: String, code: String) {
+        if (!AuthValidation.validEmail(email) || !AuthValidation.validCode(code)) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和 8 位验证码。") }
+            return
+        }
+        pendingMfaToken = null
+        beginAuthAttempt {
+            val result = withContext(Dispatchers.IO) { api.loginWithCode(email.trim(), code.trim().uppercase()) }
+            completePrimaryMobileAuth(result)
+        }
+    }
+
+    fun verifyMfa(code: String) {
+        val token = pendingMfaToken
+        if (token.isNullOrBlank() || !AuthValidation.validMfaCode(code)) {
+            _state.update { it.copy(sheetError = "请输入身份验证器的 6 位验证码，或一次性恢复码。") }
+            return
+        }
+        beginAuthAttempt {
+            val user = withContext(Dispatchers.IO) { api.verifyMfa(token, code.trim().uppercase()) }
+            pendingMfaToken = null
+            authenticated(user)
+        }
+    }
+
+    /* A custom-scheme callback is only meaningful while this app actually
+     * started a provider flow. The pending marker is persisted so a process
+     * death inside the browser does not strand the user, and expires so a
+     * never-finished attempt cannot hold the door open indefinitely. */
+    private fun markOAuthPending(pending: Boolean, nonce: String? = null) {
+        preferences.edit().apply {
+            if (pending) {
+                putLong("oauthPendingSince", System.currentTimeMillis())
+                if (nonce != null) putString("oauthPendingNonce", nonce)
+            } else {
+                remove("oauthPendingSince")
+                remove("oauthPendingNonce")
+            }
+        }.apply()
+    }
+    private fun pendingOAuthNonce(): String? =
+        if (oauthAttemptPending()) preferences.getString("oauthPendingNonce", null) else null
+    private fun oauthAttemptPending(): Boolean {
+        val since = preferences.getLong("oauthPendingSince", 0L)
+        val valid = since > 0L && System.currentTimeMillis() - since < 10 * 60 * 1000L
+        if (since > 0L && !valid) preferences.edit().remove("oauthPendingSince").apply()
+        return valid
+    }
+
+    fun startMobileOAuth(provider: String, launchTab: (Intent) -> Unit) {
+        val before = _state.value
+        if (!before.showAuth || before.authBusy || before.loggedIn || oauthInFlight) return
+        _state.update { it.copy(authBusy = true, sheetError = null, sheetMessage = null) }
+        viewModelScope.launch {
+            try {
+                val nonce = ByteArray(16).also(java.security.SecureRandom()::nextBytes)
+                    .joinToString("") { "%02x".format(it) }
+                val tab = withContext(Dispatchers.IO) { MobileOAuthLogin.customTab(getApplication(), provider, nonce) }
                 if (tab == null) {
                     _state.update { it.copy(authBusy = false, sheetError = "没有可用的浏览器标签页。请启用支持 Custom Tabs 的浏览器后重试。") }
                     return@launch
                 }
-                browserState = tab.data?.getQueryParameter("state")
+                oauthInFlight = true
+                markOAuthPending(true, nonce)
                 launchTab(tab)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                clearLoginAttempt()
-                _state.update { it.copy(authBusy = false, sheetError = "无法打开登录页，请重试。") }
+                _state.update { it.copy(authBusy = false, sheetError = "无法打开第三方登录页，请重试。") }
             }
         }
     }
 
     fun browserTabClosed() {
-        // A tab result is not authentication. It can precede the App Link in onNewIntent;
-        // keep the pending verifier until that callback, explicit dismissal, retry or expiry.
-        if (browserState != null) _state.update {
-            it.copy(authBusy = false, sheetError = "登录未完成。若无法自动返回，请检查 Socrates 的「打开支持的链接」设置后重试。")
+        // A tab result is not authentication. It can precede the callback in onNewIntent;
+        // success clears this flag before the sheet closes.
+        if (oauthInFlight) {
+            /* The Custom Tab result can precede the provider callback in
+             * onNewIntent when the redirect itself closes the tab. Give the
+             * callback a short grace window before treating this as a user
+             * cancellation, otherwise a successful sign-in would be discarded. */
+            oauthCancelJob?.cancel()
+            oauthCancelJob = viewModelScope.launch {
+                delay(2_500)
+                if (oauthInFlight) {
+                    oauthInFlight = false
+                    markOAuthPending(false)
+                    _state.update { it.copy(authBusy = false, sheetError = "第三方登录未完成。请重新选择登录方式。") }
+                }
+            }
+        } else if (browserState != null) _state.update {
+            it.copy(authBusy = false, sheetError = "登录未完成。请重新发起登录。")
         }
     }
 
+    fun finishMobileOAuth(uri: Uri?) {
+        if (!MobileOAuthLogin.isCallback(uri) || _state.value.loggedIn) return
+        // Never consume an exchange token the app did not ask for: an external
+        // caller could otherwise sign the victim into an attacker-controlled account.
+        if (!oauthInFlight && !oauthAttemptPending()) return
+        /* The server echoes back the per-attempt nonce inside the HMAC-signed
+         * provider state. A callback without the exact match is not ours —
+         * treating it as noise closes the account-swap window for good. */
+        val callbackNonce = MobileOAuthLogin.nonce(uri)
+        if (callbackNonce == null || callbackNonce != pendingOAuthNonce()) return
+        oauthCancelJob?.cancel()
+        markOAuthPending(false)
+        val providerError = MobileOAuthLogin.error(uri)
+        val token = MobileOAuthLogin.exchangeToken(uri)
+        if (providerError != null || token == null) {
+            oauthInFlight = false
+            _state.update {
+                it.copy(
+                    showAuth = true,
+                    authBusy = false,
+                    sheetError = if (providerError == "access_denied") "已取消第三方登录。" else "第三方登录未完成，请重新尝试。",
+                )
+            }
+            return
+        }
+        oauthInFlight = false
+        _state.update { it.copy(showAuth = true, authBusy = true, sheetError = null, sheetMessage = null) }
+        viewModelScope.launch {
+            try {
+                val user = withContext(Dispatchers.IO) { api.exchangeMobileOAuth(token) }
+                authenticated(user)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _state.update { it.copy(authBusy = false, sheetError = authFailure(error, "未能完成第三方登录，请重新尝试。")) }
+            }
+        }
+    }
+
+    /* Legacy verified-HTTPS handoff support is retained only so a return already
+     * in flight from an older installed build cannot strand the user. New login
+     * sheets no longer start this flow. */
     fun finishBrowserLogin(uri: Uri?) {
         val before = _state.value
         if (before.loggedIn) return
         val pending = browserState
         if (pending == null) {
-            // Only a fresh ViewModel may recover a tab after process death.
             if (before.authBusy || !canRestoreBrowserLogin) return
         } else if (!BrowserLogin.targetsRequest(uri, pending)) return
         canRestoreBrowserLogin = false
@@ -306,6 +512,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 searchJump = null,
                 openingSession = null,
                 freshUserMessageId = null,
+                queuedMessages = emptyList(),
+                queuedMessagesPaused = false,
+                editingQueuedMessageId = null,
             )
             if (target) {
                 val preset = ChatModePresets.forDirective(next.composerDirective)
@@ -406,7 +615,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 if (epoch == accountEpoch) _state.update { ui -> ui.copy(sessions = ui.sessions.filterNot { it.id == session.id },
                     current = ui.current?.takeUnless { it.id == session.id }, messages = if (ui.current?.id == session.id) emptyList() else ui.messages,
                     composerDraft = if (ui.current?.id == session.id) ComposerDraft() else ui.composerDraft,
-                    attachments = if (ui.current?.id == session.id) emptyList() else ui.attachments) }
+                    attachments = if (ui.current?.id == session.id) emptyList() else ui.attachments,
+                    queuedMessages = if (ui.current?.id == session.id) emptyList() else ui.queuedMessages,
+                    queuedMessagesPaused = if (ui.current?.id == session.id) false else ui.queuedMessagesPaused,
+                    editingQueuedMessageId = if (ui.current?.id == session.id) null else ui.editingQueuedMessageId) }
             } catch (e: Exception) { if (epoch == accountEpoch) error(userFacingError(e, "删除失败")) }
         }
     }
@@ -582,33 +794,121 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         searchOpenEpoch = null
         searchOpenJob?.cancel()
     }
-    fun send(text: String): Boolean = sendInternal(text)
-    private fun sendInternal(text: String, replay: ChatMessage? = null): Boolean {
+    fun send(text: String): Boolean {
         val snapshot = _state.value
+        // RikkaHub-style inbox semantics: input submitted during a turn (or behind a paused
+        // queue) waits outside the transcript, then turns run one at a time in author order.
+        if (snapshot.streaming || snapshot.queuedMessages.isNotEmpty() || snapshot.queuedMessagesPaused) {
+            val accepted = queueFollowUp(text)
+            if (accepted) dispatchQueuedMessage()
+            return accepted
+        }
+        return sendInternal(text)
+    }
+
+    private fun queueFollowUp(text: String): Boolean {
+        val snapshot = _state.value
+        if (snapshot.busy || attachmentLoad?.let(::attachmentScopeValid) == true) {
+            error("请先等待当前操作完成，再排队消息。")
+            return false
+        }
+        if (!api.isLoggedIn) { showAuth(true); return false }
+        if (snapshot.current?.let { it.kind == "exam" } == true) {
+            error("测验请使用作答与评分页面，不能作为普通聊天发送。")
+            return false
+        }
+        if (ChatMessageQueue.normalize(text).isEmpty()) return false
+        while (true) {
+            val ui = _state.value
+            val queued = try { ChatMessageQueue.enqueue(ui.queuedMessages, text) }
+            catch (e: IllegalArgumentException) { error(e.message ?: "无法排队消息。"); return false }
+            val next = ui.copy(
+                queuedMessages = queued,
+                queuedMessagesPaused = if (ui.queuedMessages.isEmpty()) false else ui.queuedMessagesPaused,
+            )
+            if (_state.compareAndSet(ui, next)) {
+                removeComposerDraft(ui)
+                return true
+            }
+        }
+    }
+
+    private fun dispatchQueuedMessage() {
+        while (true) {
+            val ui = _state.value
+            if (ui.streaming || ui.busy || ui.queuedMessagesPaused) return
+            val next = ChatMessageQueue.nextDispatchable(ui.queuedMessages, ui.editingQueuedMessageId) ?: return
+            if (!_state.compareAndSet(ui, ui.copy(queuedMessages = ChatMessageQueue.remove(ui.queuedMessages, next.id)))) continue
+            if (!sendInternal(next.text, consumeComposer = false)) {
+                _state.update { current ->
+                    if (current.queuedMessages.any { it.id == next.id }) current
+                    else current.copy(queuedMessages = listOf(next) + current.queuedMessages)
+                }
+            }
+            return
+        }
+    }
+
+    fun removeQueuedMessage(id: String) {
+        _state.update { ui ->
+            val remaining = ChatMessageQueue.remove(ui.queuedMessages, id)
+            ui.copy(
+                queuedMessages = remaining,
+                queuedMessagesPaused = if (remaining.isEmpty()) false else ui.queuedMessagesPaused,
+                editingQueuedMessageId = if (ui.editingQueuedMessageId == id) null else ui.editingQueuedMessageId,
+            )
+        }
+        dispatchQueuedMessage()
+    }
+
+    fun beginQueuedMessageEdit(id: String): String? {
+        val message = _state.value.queuedMessages.firstOrNull { it.id == id } ?: return null
+        _state.update { it.copy(editingQueuedMessageId = id) }
+        return message.text
+    }
+
+    fun finishQueuedMessageEdit(id: String, revised: String?) {
+        _state.update { ui ->
+            val messages = if (revised == null) ui.queuedMessages
+                else try { ChatMessageQueue.replace(ui.queuedMessages, id, revised) }
+                catch (_: IllegalArgumentException) { ui.queuedMessages }
+            ui.copy(queuedMessages = messages, editingQueuedMessageId = if (ui.editingQueuedMessageId == id) null else ui.editingQueuedMessageId)
+        }
+        dispatchQueuedMessage()
+    }
+
+    fun resumeQueuedMessages() {
+        _state.update { if (it.queuedMessages.isEmpty()) it else it.copy(queuedMessagesPaused = false) }
+        dispatchQueuedMessage()
+    }
+
+    private fun sendInternal(text: String, replay: ChatMessage? = null, consumeComposer: Boolean = true): Boolean {
+        val snapshot = _state.value
+        val composerAttachments = if (consumeComposer) snapshot.attachments else emptyList()
         val replayHasAttachments = replay?.let {
             it.imageDataUrl != null || (it.wire?.optJSONArray("attachments")?.length() ?: 0) > 0
         } == true
         if (snapshot.streaming || snapshot.busy || attachmentLoad?.let(::attachmentScopeValid) == true ||
-            (text.isBlank() && snapshot.attachments.isEmpty() && !replayHasAttachments)) return false
+            (text.isBlank() && composerAttachments.isEmpty() && !replayHasAttachments)) return false
         if (!api.isLoggedIn) { showAuth(true); return false }
         if (snapshot.current?.let { it.kind == "exam" } == true) {
             error("测验请使用作答与评分页面，不能作为普通聊天发送。"); return false
         }
-        if (snapshot.incognito && snapshot.attachments.isNotEmpty()) {
+        if (snapshot.incognito && composerAttachments.isNotEmpty()) {
             error("隐秘聊天中不可用附件。"); return false
         }
         val user = try {
-            replay?.copy(content = text.trim()) ?: AttachmentDraft.message(text, snapshot.attachments)
+            replay?.copy(content = text.trim()) ?: AttachmentDraft.message(text, composerAttachments)
         } catch (e: IllegalArgumentException) { error(e.message ?: "附件无法发送。"); return false }
-        var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { snapshot.attachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
+        var session = (snapshot.current ?: ChatSession(title = text.trim().take(40).ifBlank { composerAttachments.firstOrNull()?.name ?: "新对话" }, createdAt = Instant.now().toString())).copy(messages = snapshot.messages + user)
         val assistant = ChatMessage(role = "assistant", content = "")
         val epoch = ++turnEpoch; stopped = false; activeServerTurnId = null
         val ephemeral = snapshot.incognito
         val clientTurnId = UUID.randomUUID().toString()
         activeClientTurnId = if (ephemeral) null else clientTurnId
         activeTurnSessionId = if (ephemeral) null else session.id
-        if (replay == null) removeComposerDraft(snapshot)
-        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
+        if (replay == null && consumeComposer) removeComposerDraft(snapshot)
+        _state.update { it.copy(current = session, messages = session.messages + assistant, attachments = if (replay == null && consumeComposer) emptyList() else snapshot.attachments, streaming = true, activity = "正在思考", freshUserMessageId = user.id) }
         turnJob = viewModelScope.launch {
             var failure: Throwable? = null
             var sessionSaved = false
@@ -714,7 +1014,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                             if (!persisted) withContext(Dispatchers.IO) { api.saveSession(full) }
                         }
                     } catch (e: Exception) { if (failure == null) failure = e }
-                    if (turnEpoch == epoch) _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages, sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id }, activity = "", freshUserMessageId = null, error = if (!stopped) failure?.let { userFacingError(it, "回复失败，请重试。") } else null) }
+                    if (turnEpoch == epoch) {
+                        val pauseQueue = failure != null && !stopped
+                        _state.update { ui -> ui.copy(streaming = false, current = full, messages = full.messages,
+                            sessions = if (ephemeral) ui.sessions else listOf(full) + ui.sessions.filterNot { it.id == full.id },
+                            activity = "", freshUserMessageId = null,
+                            queuedMessagesPaused = if (pauseQueue && ui.queuedMessages.isNotEmpty()) true else ui.queuedMessagesPaused,
+                            error = if (!stopped) failure?.let { userFacingError(it, "回复失败，请重试。") } else null) }
+                        dispatchQueuedMessage()
+                    }
                 }
             }
         }
@@ -870,6 +1178,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun stop() {
         stopped = true
+        _state.update { if (it.queuedMessages.isEmpty()) it else it.copy(queuedMessagesPaused = true) }
         val turnId = activeServerTurnId
         val clientTurnId = activeClientTurnId
         val sessionId = activeTurnSessionId

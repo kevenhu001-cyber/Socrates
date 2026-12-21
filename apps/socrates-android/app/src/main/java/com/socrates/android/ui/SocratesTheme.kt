@@ -28,21 +28,21 @@ private fun nativeType(size: Int, line: Int, weight: FontWeight = FontWeight.Nor
 
 /** Every typography role is explicit, including roles used only by secondary screens. */
 private val NativeTypography = Typography(
-    displayLarge = nativeType(42, 52, FontWeight.SemiBold),
-    displayMedium = nativeType(36, 46, FontWeight.SemiBold),
-    displaySmall = nativeType(32, 42, FontWeight.SemiBold),
-    headlineLarge = nativeType(32, 42, FontWeight.SemiBold),
-    headlineMedium = nativeType(30, 40, FontWeight.SemiBold),
-    headlineSmall = nativeType(23, 32, FontWeight.SemiBold),
-    titleLarge = nativeType(19, 27, FontWeight.SemiBold),
-    titleMedium = nativeType(17, 25, FontWeight.Medium),
-    titleSmall = nativeType(16, 23, FontWeight.Medium),
-    bodyLarge = nativeType(16, 28),
+    displayLarge = nativeType(48, 48, FontWeight.SemiBold),
+    displayMedium = nativeType(36, 42, FontWeight.SemiBold),
+    displaySmall = nativeType(32, 38, FontWeight.SemiBold),
+    headlineLarge = nativeType(32, 38, FontWeight.SemiBold),
+    headlineMedium = nativeType(24, 28, FontWeight.SemiBold),
+    headlineSmall = nativeType(20, 26, FontWeight.SemiBold),
+    titleLarge = nativeType(20, 26, FontWeight.SemiBold),
+    titleMedium = nativeType(18, 26, FontWeight.Medium),
+    titleSmall = nativeType(16, 24, FontWeight.Medium),
+    bodyLarge = nativeType(16, 24),
     bodyMedium = nativeType(14, 20),
-    bodySmall = nativeType(12, 16),
+    bodySmall = nativeType(12, 18),
     labelLarge = nativeType(14, 20, FontWeight.Medium),
-    labelMedium = nativeType(13, 18, FontWeight.Medium),
-    labelSmall = nativeType(11, 16, FontWeight.Medium),
+    labelMedium = nativeType(12, 18, FontWeight.Medium),
+    labelSmall = nativeType(10, 14, FontWeight.Medium),
 )
 
 private val NativeShapes = Shapes(

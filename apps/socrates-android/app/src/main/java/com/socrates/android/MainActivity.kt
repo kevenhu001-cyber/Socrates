@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModelProvider
 import com.socrates.android.ui.ChatViewModel
+import com.socrates.android.ui.MobileOAuthLogin
 import com.socrates.android.ui.SocratesApp
 import com.socrates.android.ui.SocratesTheme
 import com.socrates.android.ui.SocratesMotion
@@ -81,11 +82,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleCallback(callbackIntent: Intent?) {
-        if (callbackIntent == null || !isBrowserReturn(callbackIntent)) return
+        if (callbackIntent == null) return
+        val vm = ViewModelProvider(this)[ChatViewModel::class.java]
+        if (MobileOAuthLogin.isCallback(callbackIntent.data)) {
+            val uri = callbackIntent.data
+            // Do not retain an exchange-token-bearing Intent through Activity recreation.
+            callbackIntent.data = null
+            vm.finishMobileOAuth(uri)
+            return
+        }
+        if (!isBrowserReturn(callbackIntent)) return
         val uri = callbackIntent.data
         // Do not retain a code-bearing Intent through Activity recreation.
         callbackIntent.data = null
-        ViewModelProvider(this)[ChatViewModel::class.java].finishBrowserLogin(uri)
+        vm.finishBrowserLogin(uri)
     }
 
     companion object {

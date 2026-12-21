@@ -62,6 +62,32 @@ class NavigationLayoutUiTest {
         compose.onNodeWithTag("drawer-overlay").assertDoesNotExist()
     }
 
+
+    @Test fun workspaceUsesCompactGroupedDestinationsAndWorkingQuickActions() {
+        var action = ""
+        compose.setContent {
+            SocratesTheme {
+                Box(Modifier.requiredSize(390.dp, 844.dp)) {
+                    WorkSpace(
+                        onOpenChat = { action = "chat" },
+                        onAttach = { action = "attach" },
+                        onSettings = { action = "settings" },
+                        onFeature = { action = it },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("工作区").assertIsDisplayed()
+        compose.onNodeWithText("快速开始").assertIsDisplayed()
+        compose.onNodeWithText("回到未完成的草稿或当前会话").assertIsDisplayed()
+        compose.onNodeWithText("把想法，变成进展。", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("继续对话").performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals("chat", action) }
+        compose.onNodeWithText("添加资料").performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals("attach", action) }
+    }
+
     @Test fun conversationHeaderKeepsTheReadingCanvasQuiet() {
         compose.setContent {
             SocratesTheme {
@@ -92,14 +118,13 @@ class NavigationLayoutUiTest {
     @Test fun narrowLargeTypeHeaderKeepsFloatingActionsSeparate() {
         var density = 1f
         var menu = 0
-        var work = false
         compose.setContent {
             val base = LocalDensity.current
             density = base.density
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
                 SocratesTheme {
                     Box(Modifier.requiredSize(400.dp, 180.dp)) {
-                        ChatHeader(true, false, null, {}, { menu++ }, {}, onWorkChange = { work = it })
+                        ChatHeader(true, false, null, {}, { menu++ }, {})
                     }
                 }
             }
@@ -115,8 +140,8 @@ class NavigationLayoutUiTest {
             assertTrue(bounds.height >= 44f * density - 1f)
         }
         compose.onNodeWithContentDescription("打开侧边栏").performClick()
-        compose.onNodeWithText("聊天").performClick()
-        compose.runOnIdle { assertEquals(1, menu); assertFalse(work) }
+        compose.onNodeWithText("聊天").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, menu) }
     }
 
     @Test fun conversationHeaderKeepsVoiceAndMenuInsteadOfInventingRoutes() {
@@ -310,7 +335,7 @@ class NavigationLayoutUiTest {
         compose.onNodeWithText("在聊天中查找").assertIsDisplayed()
     }
 
-    @Test fun workspaceConversationHidesVoiceEntryWithoutRecordingControls() {
+    @Test fun workspaceKeepsHeaderFreeOfConversationControls() {
         compose.setContent {
             SocratesTheme {
                 Box(Modifier.requiredSize(320.dp, 100.dp)) {
@@ -319,7 +344,7 @@ class NavigationLayoutUiTest {
             }
         }
         compose.onNodeWithContentDescription("语音选项").assertDoesNotExist()
-        compose.onNodeWithContentDescription("对话菜单").assertIsDisplayed()
+        compose.onNodeWithContentDescription("对话菜单").assertDoesNotExist()
     }
 
     @Test fun unpersistedConversationHidesShareLinkButKeepsTextExport() {

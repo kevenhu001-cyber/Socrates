@@ -5,6 +5,7 @@ import {
   LEARNING_MODE_IDS,
   _clearPromptCacheForTests,
   getLearningModePrompt,
+  getTeacherModePrompt,
   parseLearningModeSections,
 } from '../src/lib/prompts.js';
 import { appendTurnContext } from '../src/lib/chatPromptContext.js';
@@ -12,25 +13,26 @@ import { ChatPayloadSchema } from '../src/routes/chat/prepare/wire.js';
 import { buildLearningModeTurn, buildReplyLanguageTurn } from '../src/routes/chat/prepare/context.js';
 
 describe('RN-6 learning-mode prompts', () => {
-  test('every mode gets autonomous learning and inline feedback instructions', async () => {
+  test('every mode stays compact and carries only mode-specific behavior', async () => {
     _clearPromptCacheForTests();
     for (const mode of LEARNING_MODE_IDS) {
       const prompt = await getLearningModePrompt(mode);
       assert.ok(prompt, `missing section for ${mode}`);
-      /* Shared defaults (next-questions blocks, mode buttons, tool-free
-         fallback) are owned once by SERVER_SYSTEM_POLICY; the mode block
-         defers to it instead of restating them per mode. */
-      assert.match(
-        prompt,
-        /Follow the server policy for response style and native learning-node schemas/,
-        `${mode} lacks autonomous learning instructions`,
-      );
-      assert.match(prompt, /native quiz fields/);
+      assert.match(prompt, /Reply in the language the learner is using/);
+      assert.match(prompt, /The selected mode narrows the current learning activity/);
       assert.doesNotMatch(prompt, /<(?:quiz|practice|flashcard|correct|o)[ >]/);
-      assert.match(prompt, /Unless the user explicitly requests fill-in-the-blank/);
       assert.ok(prompt.length < 4_000, `${mode} prompt grew to ${prompt.length}`);
       assert.doesNotMatch(prompt, /[—–]/, `${mode} prompt uses a dash the server policy forbids`);
     }
+  });
+
+  test('teacher mode owns the shared native learning-card contract once', async () => {
+    const prompt = await getTeacherModePrompt();
+    assert.ok(prompt, 'missing teacher-mode prompt');
+    assert.match(prompt, /native learning-node contract/);
+    assert.match(prompt, /preferring multiple choice unless free response is requested/);
+    assert.match(prompt, /answer key and explanations in the native card's fields/);
+    assert.match(prompt, /withhold an unattempted answer unless requested/);
   });
 
   test('recall asks for 3-5 native flashcards with a tool-free fallback', async () => {

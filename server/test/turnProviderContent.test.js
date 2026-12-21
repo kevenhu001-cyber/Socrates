@@ -153,7 +153,8 @@ test('non-answer blocks at the output limit stay hidden and do not change bounde
   assert.equal(errors.length, 1);
   assert.match(errors[0], /CHAT_NO_ANSWER/);
   assert.equal(requests.length, 3);
-  assert.equal(requests[2].tools, undefined);
+  assert.equal(requests[2].tool_choice, 'none');
+  assert.equal(JSON.stringify(requests[2].tools), JSON.stringify(requests[0].tools));
 });
 
 test('output-length continuation includes typed partial prose without replaying the tool', async (t) => {
@@ -164,7 +165,8 @@ test('output-length continuation includes typed partial prose without replaying 
   assert.equal(answer, partial + 'is 42 Ω.');
   assert.deepEqual(errors, []);
   assert.equal(requests.length, 3);
-  assert.equal(requests[2].tools, undefined);
+  assert.equal(requests[2].tool_choice, 'none');
+  assert.equal(JSON.stringify(requests[2].tools), JSON.stringify(requests[0].tools));
   assert.deepEqual(requests[2].messages.at(-2), { role: 'assistant', content: partial });
   assert.match(requests[2].messages.at(-1).content, /cut off at the output token limit/);
 });

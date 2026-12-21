@@ -4942,7 +4942,15 @@ test('OpenUI renders shared figure cards and keeps actions local in public share
     path: testInfo.outputPath('openui-expanded-chat-sheet.png'),
     animations: 'disabled',
   });
-  await chatSheet.getByRole('button', { name: 'Close conversation' }).click();
+  await manualFollowUp.fill(
+    Array.from({ length: 14 }, (_, index) => `Draft line ${index}`).join('\n'),
+  );
+  const closeConversation = chatSheet.getByRole('button', { name: 'Close conversation' });
+  await expect
+    .poll(async () => (await closeConversation.boundingBox())?.y ?? -1)
+    .toBeGreaterThanOrEqual(0);
+  await manualFollowUp.fill('');
+  await closeConversation.click();
   await expect(chatSheet).toHaveCount(0);
   await expect(completedPreview).toBeFocused();
   await expect(completedPreview).toBeVisible();
@@ -7684,7 +7692,7 @@ test('learning focus round uses the weakest concepts first', async ({ page }, te
   const scores: number[] = [];
   await page.route('**/api/knowledge-boundary/node', (route) => {
     const body = route.request().postDataJSON();
-    expect(body.userNote).toBeUndefined();
+    expect(body.userNote).toBe('Check examples');
     scores.push(body.confidenceScore);
     if (scores.length === 1) return route.fulfill({ status: 400, json: { error: 'Try again' } });
     items[body.nodeIndex].confidenceScore = body.confidenceScore;
@@ -7723,8 +7731,6 @@ test('learning focus round uses the weakest concepts first', async ({ page }, te
   expect(scores).toEqual([3, 3, 5, 5]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), animations: 'disabled' });
-  await page.getByRole('button', { name: 'Knowledge map' }).click();
-  await expect(page.getByText('Your evolving knowledge network')).toBeVisible();
   await start.click();
   await press('Compare answer');
   await press('Again');
@@ -7974,7 +7980,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
         await expect(page.locator('[data-setting="回答语言"] :focus')).toHaveCount(1);
       } else if (!path) {
         await page.getByRole('button', { name: '工具与附件' }).click();
-        await expect(page.getByText('使用工具', { exact: true })).toBeVisible();
+        await expect(page.getByRole('menu', { name: '工具与附件' })).toBeVisible();
       } else if (path === 'library') {
         await expect(page.getByRole('button', { name: '上传文件' })).toBeInViewport();
       } else await expect(page.getByLabel('主题', { exact: true })).toBeVisible();

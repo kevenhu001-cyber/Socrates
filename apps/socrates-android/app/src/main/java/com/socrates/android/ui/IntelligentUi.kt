@@ -772,8 +772,8 @@ private fun ExpandableIntelligentNode(
             } else {
                 Row(
                     Modifier.fillMaxWidth().height(inlineHeight.coerceAtLeast(72.dp))
-                        .background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp))
-                        .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(14.dp))
+                        .background(SocratesDesign.CardSurface, RoundedCornerShape(16.dp))
+                        .border(1.dp, SocratesDesign.LineSubtle, RoundedCornerShape(16.dp))
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1032,7 +1032,7 @@ private fun IntelligentProgress(node: JSONObject, state: MutableMap<String, Any?
         SocratesProgress(
             progress = { fraction },
             modifier = Modifier.fillMaxWidth(),
-            color = if (tone == "neutral") SocratesDesign.Accent else intelligentUiToneInk(tone),
+            color = if (tone == "neutral") SocratesDesign.Ink else intelligentUiToneInk(tone),
         )
     }
 }
@@ -1060,7 +1060,7 @@ private fun IntelligentCallout(
                     title,
                     Modifier.weight(1f),
                     color = SocratesDesign.Ink,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                 )
             }
@@ -1239,7 +1239,7 @@ private fun IntelligentSteps(node: JSONObject, state: MutableMap<String, Any?>) 
             ) {
                 Text(
                     if (status == "completed") "✓" else "${index + 1}.",
-                    color = if (status == "current") SocratesDesign.Accent else SocratesDesign.Muted,
+                    color = if (status == "current") SocratesDesign.Link else SocratesDesign.Muted,
                     modifier = Modifier.width(28.dp),
                 )
                 when (item) {
@@ -1404,7 +1404,7 @@ private fun IntelligentLearning(node: JSONObject, state: MutableMap<String, Any?
 private fun IntelligentQuiz(node: JSONObject, state: MutableMap<String, Any?>) {
     val options = node.optJSONArray("options") ?: JSONArray()
     var selected by remember(node.optString("id")) { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         NativeMarkdown(resolveText(node.opt("q") ?: node.opt("question"), state), Modifier.fillMaxWidth())
         for (index in 0 until options.length()) {
             val option = options.optJSONObject(index) ?: continue
@@ -1416,7 +1416,7 @@ private fun IntelligentQuiz(node: JSONObject, state: MutableMap<String, Any?>) {
         if (selected.isNotBlank()) {
             val correct = node.optString("correct")
             val isCorrect = correct.isNotBlank() && if (node.optBoolean("multi")) correct.contains(selected) else correct == selected
-            Text(if (isCorrect) "回答正确" else "再想想", color = if (isCorrect) SocratesDesign.Accent else SocratesDesign.Danger, style = MaterialTheme.typography.labelMedium)
+            Text(if (isCorrect) "回答正确" else "再想想", color = if (isCorrect) SocratesDesign.ToneSuccess else SocratesDesign.Danger, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -1425,7 +1425,7 @@ private fun IntelligentQuiz(node: JSONObject, state: MutableMap<String, Any?>) {
 private fun InvalidIntelligentUiSurface(source: String, onPrompt: (String) -> Unit) {
     var showSource by remember { mutableStateOf(false) }
     Column(
-        Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(16.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text("该交互结果无法显示。", color = SocratesDesign.Ink, fontWeight = FontWeight.SemiBold)
@@ -1441,7 +1441,7 @@ private fun InvalidIntelligentUiSurface(source: String, onPrompt: (String) -> Un
             SocratesTextButton(onClick = {
                 onPrompt("修复当前对话中的交互结果。渲染器无法解析这份数据。请重新生成完整、声明式的 render_intelligent_ui 文档，保留原有数据和交互控件，并在正文中保留关键解释。")
             }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                Text("让 AI 修复", color = SocratesDesign.Accent, style = MaterialTheme.typography.labelMedium)
+                Text("让 AI 修复", color = SocratesDesign.Link, style = MaterialTheme.typography.labelMedium)
             }
         }
         if (showSource) NativeCodeLike(source.ifBlank { "无法解析交互内容" }.take(4000))
@@ -1450,7 +1450,7 @@ private fun InvalidIntelligentUiSurface(source: String, onPrompt: (String) -> Un
 
 @Composable
 private fun UnsupportedSurfaceCard(title: String, body: String) {
-    Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().background(SocratesDesign.CardSurface, RoundedCornerShape(16.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, color = SocratesDesign.Muted, style = MaterialTheme.typography.labelMedium)
         if (body.isNotBlank()) NativeCodeLike(body.take(4000))
     }

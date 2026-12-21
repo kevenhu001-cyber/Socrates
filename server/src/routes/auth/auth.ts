@@ -7,7 +7,7 @@ import { authSessions, users, userIdentities } from '../../db/schema/index.js';
 import { buildMobileTokenPair } from '../../services/core/auth.js';
 import { setCsrfToken, setCsrfCookie, clearCsrfCookie } from '../../middleware/csrf.js';
 import { requireAuth, requireMobileBearer, requestCredential } from '../../middleware/auth.js';
-import { authLimiter, codeLoginLimiter, resetLimiter } from '../../middleware/rateLimit.js';
+import { authLimiter, codeLoginLimiter, mobileEmailLimiter, mobileIpLimiter, resetLimiter } from '../../middleware/rateLimit.js';
 import * as authService from '../../services/core/auth.js';
 import { audit } from '../../middleware/audit.js';
 import { requireTurnstile } from '../../middleware/turnstile.js';
@@ -38,7 +38,7 @@ function signOAuthState(payload: unknown) {
   const sig = createHmac('sha256', sessionSecret()).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
-type OAuthState = { returnTo?: string; nonce?: string; mobileRedirectUri?: string };
+type OAuthState = { returnTo?: string; nonce?: string; mobileRedirectUri?: string; clientNonce?: string };
 function verifyOAuthState(state: unknown): OAuthState | null {
   if (typeof state !== 'string') return null;
   const dot = state.lastIndexOf('.');
@@ -387,6 +387,8 @@ router.post(
  * CI before a device discovers it as a 404. */
 export const MOBILE_AUTH_ROUTE_PATHS = [
   '/mobile/login',
+  '/mobile/send-code',
+  '/mobile/register',
   '/mobile/refresh',
   '/mobile/login-with-code',
   '/mobile/verify',
@@ -398,6 +400,30 @@ export const MOBILE_AUTH_ROUTE_PATHS = [
   '/mobile/browser/authorize',
   '/mobile/browser/exchange',
 ] as const;
+
+/* Native email-code issue + registration. These sit beside the Turnstile-
+ * gated browser endpoints: a native client cannot render the challenge, so
+ * the abuse budget is enforced with layered per-email/per-IP rate limits
+ * instead (see rateLimit.ts). The underlying services never reveal whether
+ * an address is registered, so the response shape is constant. */
+router.post('/mobile/send-code', mobileEmailLimiter, mobileIpLimiter, async (req, res, next) => {
+  try {
+    await authService.sendCode(req.body?.email);
+    return res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/mobile/register', mobileEmailLimiter, mobileIpLimiter, audit('register'), async (req, res, next) => {
+  try {
+    const { email, password } = req.body ?? {};
+    const result = await authService.register(email, password);
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
 
 router.post('/mobile/refresh', authLimiter, async (req, res, next) => {
   try {
@@ -786,10 +812,20 @@ function safeMobileRedirectUri(input: unknown): string | null {
   return input === MOBILE_OAUTH_REDIRECT_URI ? MOBILE_OAUTH_REDIRECT_URI : null;
 }
 
-function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string) {
+/* Client-generated attempt nonce: hex, bounded length. Garbage input is
+ * simply not bound rather than failing the whole sign-in for old clients. */
+function safeClientNonce(input: unknown): string | null {
+  return typeof input === 'string' && /^[a-f0-9]{32,64}$/.test(input) ? input : null;
+}
+
+function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string, clientNonce?: string | null) {
   if (!mobileRedirectUri) return '/?oauth_error=' + encodeURIComponent(reason);
   const destination = new URL(mobileRedirectUri);
   destination.searchParams.set('error', reason);
+  /* Bind error returns to the same attempt as success returns — the native
+   * client rejects callbacks without the echoed nonce, so omitting it here
+   * would strand the sign-in sheet in its busy state. */
+  if (clientNonce) destination.searchParams.set('nonce', clientNonce);
   return destination.toString();
 }
 
@@ -890,7 +926,7 @@ async function completeOAuthLogin(
   req: Request,
   res: Response,
   identity: OAuthIdentity,
-  opts: { mobileRedirectUri: string | null; returnTo: string },
+  opts: { mobileRedirectUri: string | null; returnTo: string; clientNonce?: string | null },
 ) {
   const { user } = await resolveOAuthUser(identity);
 
@@ -898,6 +934,10 @@ async function completeOAuthLogin(
     const exchange = await authService.createMobileOAuthExchangeToken(user.id);
     const destination = new URL(opts.mobileRedirectUri);
     destination.searchParams.set('exchangeToken', exchange.token);
+    /* Echo the client-generated nonce so the native client can bind this
+     * callback to the exact attempt it started — without it any external
+     * caller could hand the app an attacker-controlled exchange token. */
+    if (opts.clientNonce) destination.searchParams.set('nonce', opts.clientNonce);
     return res.redirect(destination.toString());
   }
 
@@ -931,7 +971,7 @@ router.get('/oauth/github/mobile/start', (req, res) => {
       .json({ code: 'BAD_REQUEST', message: 'GitHub mobile OAuth is not configured' });
   }
   const cbUrl = process.env.GITHUB_CALLBACK_URL || '';
-  const state = signOAuthState({ mobileRedirectUri: redirectUri });
+  const state = signOAuthState({ mobileRedirectUri: redirectUri, clientNonce: safeClientNonce(req.query.nonce) });
   const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(cbUrl)}&state=${state}&scope=user:email`;
   return res.redirect(url);
 });
@@ -945,16 +985,18 @@ router.get('/oauth/github/callback', async (req, res, next) => {
   const { code, state, error } = req.query;
   let returnTo = '/';
   let mobileRedirectUri: string | null = null;
+  let clientNonce: string | null = null;
   if (state) {
     const parsed = verifyOAuthState(state);
     if (parsed && parsed.returnTo) returnTo = safeReturnTo(parsed.returnTo);
     if (parsed) mobileRedirectUri = safeMobileRedirectUri(parsed.mobileRedirectUri);
+    if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
-  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
+  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error), clientNonce));
   if (!code) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code', clientNonce));
     return res.status(400).json({ code: 'BAD_REQUEST', message: 'Missing code' });
   }
 
@@ -962,7 +1004,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
   const clientSecret = process.env.GITHUB_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured', clientNonce));
     return res
       .status(501)
       .json({ code: 'NOT_CONFIGURED', message: 'GitHub OAuth is not configured' });
@@ -982,7 +1024,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     const accessToken = tokenJson.access_token;
     if (!accessToken) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token', clientNonce));
     }
 
     // 2) Fetch the user's profile
@@ -996,7 +1038,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       login?: string | null;
     };
     if (typeof ghUser.id !== 'number') {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_profile'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_profile', clientNonce));
     }
     let email = ghUser.email;
     if (!email) {
@@ -1009,7 +1051,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       email = primary?.email;
     }
     if (!email) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email', clientNonce));
     }
     const normalizedEmail = email.toLowerCase().trim();
     /* GitHub only surfaces verified addresses on this endpoint family —
@@ -1024,14 +1066,14 @@ router.get('/oauth/github/callback', async (req, res, next) => {
         displayName: ghUser.name || ghUser.login || null,
         emailVerified: true,
       },
-      { mobileRedirectUri, returnTo },
+      { mobileRedirectUri, returnTo, clientNonce },
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason, clientNonce));
     }
     console.error('[auth] OAuth callback failed:', err);
-    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
+    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed', clientNonce));
   }
 });
 
@@ -1080,7 +1122,7 @@ router.get('/oauth/google/mobile/start', (req, res) => {
       .status(400)
       .json({ code: 'BAD_REQUEST', message: 'Google mobile OAuth is not configured' });
   }
-  const state = signOAuthState({ mobileRedirectUri: redirectUri });
+  const state = signOAuthState({ mobileRedirectUri: redirectUri, clientNonce: safeClientNonce(req.query.nonce) });
   return res.redirect(googleAuthorizeUrl(state));
 });
 
@@ -1088,16 +1130,18 @@ router.get('/oauth/google/callback', async (req, res, next) => {
   const { code, state, error } = req.query;
   let returnTo = '/';
   let mobileRedirectUri: string | null = null;
+  let clientNonce: string | null = null;
   if (state) {
     const parsed = verifyOAuthState(state);
     if (parsed && parsed.returnTo) returnTo = safeReturnTo(parsed.returnTo);
     if (parsed) mobileRedirectUri = safeMobileRedirectUri(parsed.mobileRedirectUri);
+    if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
-  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
+  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error), clientNonce));
   if (!code) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code', clientNonce));
     return res.status(400).json({ code: 'BAD_REQUEST', message: 'Missing code' });
   }
 
@@ -1105,7 +1149,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured', clientNonce));
     return res
       .status(501)
       .json({ code: 'NOT_CONFIGURED', message: 'Google OAuth is not configured' });
@@ -1125,7 +1169,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
     });
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token', clientNonce));
     }
 
     const infoRes = await fetch(GOOGLE_USERINFO_URL, {
@@ -1138,7 +1182,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       name?: string;
     };
     if (!info.sub || !info.email) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email', clientNonce));
     }
 
     return await completeOAuthLogin(
@@ -1151,14 +1195,14 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         displayName: info.name ?? null,
         emailVerified: info.email_verified === true,
       },
-      { mobileRedirectUri, returnTo },
+      { mobileRedirectUri, returnTo, clientNonce },
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason, clientNonce));
     }
     console.error('[auth] Google OAuth callback failed:', err);
-    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
+    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed', clientNonce));
   }
 });
 
