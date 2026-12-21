@@ -1687,6 +1687,7 @@ function ConversationComposer({
           <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
+              voiceShortcut={Boolean(mobile)}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -1940,6 +1941,7 @@ function AttachmentMenu({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
+  const [menuWidth, setMenuWidth] = useState(MOBILE_TOOLS_WIDTH);
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -1997,14 +1999,21 @@ function AttachmentMenu({
   );
   const uploadShortcut =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
-  const menuRow = (icon: ReactNode, label: string, hint?: string, trailing?: ReactNode) => (
+  const menuRow = (
+    icon: ReactNode,
+    label: string,
+    hint?: string,
+    trailing?: ReactNode,
+    tint?: string,
+  ) => (
     <span className={styles.menuRow}>
-      <span className={styles.menuIcon} aria-hidden="true">
+      <span className={styles.menuIcon} aria-hidden="true" data-tint={tint}>
         {icon}
       </span>
       <span className={styles.menuRowTitle} title={hint}>
         {label}
       </span>
+      {mobile && hint && <span className={styles.menuRowHint}>{hint}</span>}
       {trailing}
     </span>
   );
@@ -2030,7 +2039,13 @@ function AttachmentMenu({
         closeMenuOnClick
         onClick={() => selectToolMode(active ? null : instruction)}
       >
-        {menuRow(<item.Icon size={20} />, t(item.label), 'hint' in item ? t(item.hint) : undefined)}
+        {menuRow(
+          <item.Icon size={20} />,
+          t(item.label),
+          'hint' in item ? t(item.hint) : undefined,
+          undefined,
+          item.id,
+        )}
       </Menu.RadioItem>
     );
   };
@@ -2056,9 +2071,9 @@ function AttachmentMenu({
       {menuRow(
         <ResearchIcon size={20} />,
         t({ en: 'Deep research', zh: '深度调研' }),
-        mobile
-          ? t({ en: 'Detailed report', zh: '详细报告' })
-          : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
+        t({ en: 'Get a detailed report', zh: '获取详细报告' }),
+        undefined,
+        'research',
       )}
     </Menu.CheckboxItem>
   );
@@ -2067,7 +2082,7 @@ function AttachmentMenu({
       {menuRow(
         <ProjectsIcon size={20} />,
         t({ en: 'Work in a project', zh: '在项目中工作' }),
-        t({ en: 'Organize chats', zh: '整理对话' }),
+        t({ en: 'Start a chat in a project', zh: '在项目中开始聊天' }),
       )}
     </Menu.Item>
   );
@@ -2178,9 +2193,12 @@ function AttachmentMenu({
             const button = trigger.getBoundingClientRect();
             const field = composer.getBoundingClientRect();
             setMenuOffset({
-              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 6,
+              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
               crossAxis: field.left - button.left,
             });
+            /* Phone reference: the tools surface is exactly as wide as the
+               composer field it grows out of. */
+            setMenuWidth(field.width);
           }
         }}
         middlewares={{
@@ -2196,7 +2214,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? MOBILE_TOOLS_WIDTH : DESKTOP_TOOLS_WIDTH}
+        width={mobile ? menuWidth : DESKTOP_TOOLS_WIDTH}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2205,9 +2223,8 @@ function AttachmentMenu({
         styles={{
           dropdown: mobile
             ? {
-                backgroundColor:
-                  'color-mix(in srgb, var(--sc-phone-menu, var(--sc-float)) 94%, transparent)',
-                borderColor: 'var(--sc-phone-menu-border, var(--sc-line))',
+                backgroundColor: 'var(--sc-phone-menu, var(--sc-float))',
+                borderColor: 'var(--sc-phone-menu-border, transparent)',
                 boxShadow: 'var(--sc-shadow-phone-menu)',
               }
             : {

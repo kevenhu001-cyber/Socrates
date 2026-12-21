@@ -633,11 +633,10 @@ export default function Workspace() {
               <MobileMenuIcon size={24} />
             )}
           </IconButton>
-          {homePage && (
-            <Link to="/" className={styles.mobileWordmark}>
-              <BrandMark size={20} />
-              <span>Socrates</span>
-            </Link>
+          {homePage && account.data && (
+            <div className={styles.mobileModeCenter}>
+              <ChatModeSwitch className={styles.phoneModeSwitch} />
+            </div>
           )}
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
@@ -886,32 +885,10 @@ function Navigation({
       <div className={styles.nav} data-workspace-rail>
         <div className={styles.navScroll}>
           <nav className={styles.phoneDirectory} aria-label={t({ en: 'Sections', zh: '栏目' })}>
-            <div className={styles.phoneBrandRow}>
-              <Link className={styles.brand} to="/" onClick={onNavigate}>
-                <BrandMark size={20} />
-                <span>Socrates</span>
-              </Link>
-              <SdkButton
-                color="secondary"
-                variant="ghost"
-                uniform
-                size="md"
-                className={styles.footerAction}
-                onClick={onNavigate}
-                aria-label={t({ en: 'Close navigation', zh: '关闭导航' })}
-                data-autofocus
-              >
-                <XmarkIcon size={18} />
-              </SdkButton>
-            </div>
             <NavLink to="/" end className={styles.navLink} onClick={onNavigate}>
               <HomeIcon />
               <span>{t({ en: 'Home', zh: '主页' })}</span>
             </NavLink>
-            <div className={styles.phoneModeRow}>
-              <span className={styles.phoneModeLabel}>{modeLabel}</span>
-              <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
-            </div>
             {[tutorNavigation, libraryNavigation].map(({ path, title, Icon }) => (
               <NavLink
                 key={path}
@@ -975,12 +952,6 @@ function Navigation({
             >
               <GearIcon size={20} />
             </ButtonLink>
-            <AccountMenu
-              account={account}
-              close={onNavigate}
-              settingsLinkState={settingsLinkState}
-              mobile
-            />
           </div>
         </div>
       </div>
@@ -2103,6 +2074,17 @@ function RecentLink({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const returnToRow = useRef(false);
   const renameDone = useRef(false);
+  /* Press-and-hold opens the row menu on touch devices, where the overflow
+     button stays hidden to keep the reference's clean rows. */
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const holdFired = useRef(false);
+  const holdStart = useRef<{ x: number; y: number } | null>(null);
+  const cancelHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = undefined;
+    holdStart.current = null;
+  };
+  useEffect(() => cancelHold, []);
   const href = sessionHref(row);
   const baseTitle = row.title || row.topic || t({ en: 'Untitled conversation', zh: '未命名对话' });
   const copyLabel = clipboard.copied
@@ -2230,7 +2212,27 @@ function RecentLink({
     if (action !== 'cancel' && next && next !== (row.title || row.topic || '')) rename.mutate(next);
   };
   return (
-    <div className={styles.recentRow}>
+    <div
+      className={styles.recentRow}
+      onTouchStart={(event) => {
+        if (!mobile || renaming) return;
+        const touch = event.touches[0];
+        holdStart.current = { x: touch.clientX, y: touch.clientY };
+        holdTimer.current = setTimeout(() => {
+          holdFired.current = true;
+          setMenuOpened(true);
+        }, 500);
+      }}
+      onTouchMove={(event) => {
+        const start = holdStart.current;
+        if (!start) return;
+        const touch = event.touches[0];
+        if (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)
+          cancelHold();
+      }}
+      onTouchEnd={cancelHold}
+      onTouchCancel={cancelHold}
+    >
       {renaming ? (
         <form
           className={styles.recentRename}
@@ -2259,7 +2261,15 @@ function RecentLink({
           ref={linkRef}
           to={href}
           prefetch="intent"
-          onClick={close}
+          onClick={(event) => {
+            if (holdFired.current) {
+              holdFired.current = false;
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
+            close();
+          }}
           className={styles.recentLink}
           title={baseTitle}
           onPointerEnter={prefetch}

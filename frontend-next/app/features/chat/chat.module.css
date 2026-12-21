@@ -554,6 +554,15 @@
   width: 20px;
   height: 20px;
 }
+.menuRowHint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-phone-muted, var(--sc-dimmed));
+  font-size: var(--sc-fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .menuRowTitle {
   flex: 1 1 auto;
   min-width: 0;
@@ -882,7 +891,7 @@
 /* Reference parity: once a draft exists, the trailing pair gives priority
    to Send and the microphone leaves the composer. Voice input can still
    start from an empty draft. */
-.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+.composer[data-draft]:not([data-voice]) :is([data-dictation-trigger], [data-voice-shortcut]) {
   display: none;
 }
 
@@ -983,6 +992,27 @@
 .composer[data-voice] .composerOptions {
   width: 100%;
   min-height: 36px;
+}
+
+/* Voice shortcut: the blue waveform disc mirroring the reference composer's
+   trailing voice control. It shares the send button's disc geometry but keeps
+   the action blue at rest instead of the monochrome send ink. */
+.voiceShortcut.voiceShortcut {
+  color: var(--sc-action-text);
+  background: transparent;
+}
+.voiceShortcut.voiceShortcut::before {
+  inset: 4.5px;
+  border-radius: var(--sc-radius-circle);
+  background: var(--sc-action);
+  opacity: 1;
+}
+.voiceShortcut.voiceShortcut:is(:hover, :focus-visible)::before {
+  filter: brightness(1.08);
+}
+.voiceShortcut svg {
+  width: 19px;
+  height: 19px;
 }
 
 /* Borderless transparent pills, matching the shipped composer rail. */
@@ -2667,6 +2697,14 @@
 }
 
 @media (max-width: 47.999em) {
+  .composer {
+    min-height: 84px;
+    padding: 9px 4px 7px;
+    gap: 4px 4px;
+  }
+  .composer :is(.composerIconButton, .dictationButton, .sendButton, .voiceShortcut) {
+    margin-block: -4px;
+  }
   /* Compact paint with the original 44px touch target and matching focus ring. */
   .footer[data-empty]
     .composer
@@ -2809,7 +2847,7 @@
     width: min(calc(100% - 2 * var(--sc-sp-4)), var(--sc-content-width));
   }
   .footer {
-    width: min(calc(100% - 14px), var(--sc-content-width));
+    width: min(calc(100% - 32px), var(--sc-content-width));
   }
   .footer {
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
@@ -2857,7 +2895,7 @@
     transform: none;
   }
   .composerMenu.toolsMenu {
-    max-width: min(calc(100vw - 14px), 14rem);
+    max-width: calc(100vw - 32px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
     --chat-glass-base: var(--sc-phone-menu, var(--sc-float));
     --chat-glass-filter: none;
@@ -2865,8 +2903,8 @@
     border-radius: var(--sc-radius-dialog);
     color: var(--sc-text);
   }
-  /* Phone tools menu: ChatGPT's compact card — 224px wide, 44px rows with
-     14px corners, 36px circular icon wells and 16px labels. */
+  /* Phone tools menu: the signed-in reference surface — as wide as the
+     composer it grows from, 40px rows, bare 24px glyphs, inline hints. */
   .toolsMenu .mobileToolsList,
   .toolsMenu .desktopToolsList {
     display: grid;
@@ -2877,29 +2915,36 @@
   .toolsMenu
     .mobileToolsList
     :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control-touch);
-    padding: var(--sc-sp-1) var(--sc-sp-2-5) var(--sc-sp-1) var(--sc-sp-1);
+    min-height: 40px;
+    padding: var(--sc-sp-1) var(--sc-sp-2-5);
     border-radius: var(--sc-radius-menu-item);
     font-size: var(--sc-fs-base);
     line-height: var(--sc-leading-normal);
     color: var(--sc-text);
   }
   .toolsMenu .mobileToolsList .menuRow {
-    gap: var(--sc-sp-2-5);
+    gap: var(--sc-sp-3);
   }
+  /* Reference rows carry a bare 24px glyph — no filled well. Capability rows
+     keep ChatGPT's tinted tool icons; utility rows stay monochrome. */
   .toolsMenu .mobileToolsList .menuIcon {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    border-radius: var(--sc-radius-circle);
-    background: var(--sc-hover);
-    color: inherit;
+    width: 24px;
+    height: 24px;
+    color: var(--sc-phone-text, var(--sc-text));
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='image'] {
+    color: var(--sc-phone-tint-image);
+  }
+  .toolsMenu .mobileToolsList .menuIcon[data-tint='research'] {
+    color: var(--sc-phone-tint-research);
   }
   .toolsMenu .mobileToolsList .menuIcon svg {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
   }
   .toolsMenu .mobileToolsList .menuRowTitle {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+    font-weight: var(--sc-weight-medium);
   }
   .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus, :hover)) {
     background: var(--sc-phone-selected, var(--sc-hover));
@@ -3116,13 +3161,13 @@
     grid-auto-flow: column;
   }
   .mobileSettingsTrigger {
-    min-width: 112px;
+    min-width: 0;
     max-width: min(12rem, 42vw);
     min-height: var(--sc-control-touch);
     margin-block: -6px;
-    justify-content: flex-start;
+    justify-content: center;
     color: var(--sc-composer-icon);
-    font-size: var(--sc-fs-md);
+    font-size: var(--sc-fs-base);
     font-weight: var(--sc-weight-medium);
   }
   .mobileSettingsTrigger > span {
@@ -3132,10 +3177,38 @@
   .mobileSettingsTrigger .composerModelText {
     min-height: 36px;
     padding-inline: 12px;
+    background: transparent;
+  }
+  .mobileSettingsTrigger .composerModelMode {
+    color: var(--sc-composer-icon);
+    font-weight: var(--sc-weight-medium);
+  }
+  /* Reference rows park the effort chip right of center, balanced against
+     the mic + voice-disc pair trailing the row. */
+  .mobileSettingsTrigger.composerModelTrigger {
+    translate: 40px 0;
+  }
+  /* Reference parity: the phone composer chip reads as the effort level only
+     ("Medium ⌄") — the model name stays in the picker and the aria label. */
+  .mobileSettingsTrigger .composerModelName {
+    display: none;
   }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-selected, var(--sc-phone-control));
     color: inherit;
+  }
+  /* Empty state swaps the disabled send arrow for the blue voice disc. */
+  .composer:not([data-draft]) .sendControl .sendButton:disabled {
+    display: none;
+  }
+  /* The effort chip floats near the middle of the row: the flexible model
+     column centers it between the bare plus and the trailing voice pair. */
+  .composer {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .composerModel {
+    justify-content: center;
+    margin-inline-start: 0;
   }
   .footer[data-empty] {
     padding-block: 0 max(var(--sc-sp-6), env(safe-area-inset-bottom));

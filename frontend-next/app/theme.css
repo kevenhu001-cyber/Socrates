@@ -324,6 +324,12 @@
   --sc-phone-drawer: var(--sc-panel);
   --sc-phone-drawer-base: #fff;
   --sc-phone-drawer-ink: #000;
+  --sc-phone-track: rgb(13 13 13 / 3%);
+  --sc-phone-segment-thumb: #ffffff;
+  /* Capability glyphs in the phone tools sheet are tinted (measured on the
+     signed-in reference); utility rows stay monochrome. */
+  --sc-phone-tint-image: #77c9f7;
+  --sc-phone-tint-research: #4b9af9;
 
   --sc-rail: var(--sc-sidebar);
   --sc-sidebar-line: var(--sc-line);
@@ -535,7 +541,9 @@
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
-  --sc-phone-chat: #000000;
+  /* Signed-in mobile web reference (2026-12-21 captures): the conversation
+     canvas is a lifted #0e0e0e, not pure black. */
+  --sc-phone-chat: #0e0e0e;
   --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #212121;
@@ -545,6 +553,8 @@
   --sc-phone-bubble: var(--sc-bubble);
   --sc-phone-track: #1b1b1b;
   --sc-phone-segment-thumb: #212121;
+  /* Plugins directory tabs ride the canvas as quiet #272727 pills. */
+  --sc-phone-tab-thumb: #272727;
   --sc-phone-selected: #383838;
   --sc-phone-new: #3e66bf;
   --sc-phone-backdrop: #0b0b0b;
@@ -586,6 +596,11 @@
   :root {
     /* ChatGPT's mobile chat header is 61px (measured 2026-12-21). */
     --sc-topbar-height: 61px;
+  }
+  :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
+    /* Signed-in phone captures measure every page canvas — chat, plugins,
+       scheduled tasks — at a lifted #0e0e0e, not the desktop's pure black. */
+    --sc-canvas: #0e0e0e;
   }
 }
 

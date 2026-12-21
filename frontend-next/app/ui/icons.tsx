@@ -241,6 +241,30 @@ export const NotificationIcon = icon(Bell);
 export const NotificationOffIcon = icon(NotificationOffBell);
 export const MemoryIcon = icon(Brain);
 export const CalendarIcon = icon(Calendar);
+/** Outline calendar with a check: the scheduled-tasks empty-state glyph from
+   the signed-in phone reference (the filled library Calendar reads wrong at
+   empty-state sizes). */
+export function CalendarCheckIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <rect x="3.75" y="5.25" width="16.5" height="15" rx="4" />
+      <path d="M8.25 2.75v4M15.75 2.75v4" />
+      <path d="m8.7 12.9 2.3 2.3 4.3-4.7" />
+    </svg>
+  );
+}
 export const CameraIcon = icon(Camera);
 export const ChatIcon = icon(Chat);
 export const CheckCircleIcon = icon(CheckCircle);
