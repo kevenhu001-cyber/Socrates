@@ -989,23 +989,6 @@ function Navigation({
           </Popover>
         )}
         <div className={styles.navHeaderActions}>
-          {!collapsed && (
-            <ActionHint label={searchHint} side="bottom">
-              <SdkButton
-                color="secondary"
-                variant="ghost"
-                uniform
-                size="md"
-                className={styles.chromeButton}
-                onClick={onOpenSearch}
-                aria-label={search}
-                aria-keyshortcuts="Control+K Meta+K"
-                title={searchHint}
-              >
-                <SearchIcon size={18} />
-              </SdkButton>
-            </ActionHint>
-          )}
           <ActionHint label={collapseHint} side="bottom">
             <SdkButton
               color="secondary"
@@ -1028,8 +1011,9 @@ function Navigation({
       <div className={styles.navRows}>
         {rowTip(
           newChatHint,
-          <Link
+          <NavLink
             to="/"
+            end
             onClick={onNavigate}
             className={styles.newChat}
             aria-label={newChat}
@@ -1038,23 +1022,22 @@ function Navigation({
           >
             <NewChatIcon size={20} />
             <span>{newChat}</span>
-          </Link>,
+          </NavLink>,
         )}
-        {collapsed &&
-          rowTip(
-            searchHint,
-            <button
-              type="button"
-              className={styles.navLink}
-              onClick={onOpenSearch}
-              aria-label={search}
-              aria-keyshortcuts="Control+K Meta+K"
-              title={searchHint}
-            >
-              <SearchIcon size={20} />
-              <span>{search}</span>
-            </button>,
-          )}
+        {rowTip(
+          searchHint,
+          <button
+            type="button"
+            className={styles.navLink}
+            onClick={onOpenSearch}
+            aria-label={search}
+            aria-keyshortcuts="Control+K Meta+K"
+            title={searchHint}
+          >
+            <SearchIcon size={20} />
+            <span>{search}</span>
+          </button>,
+        )}
         {homeRoute && collapsed && (
           <Popover
             position="right-start"

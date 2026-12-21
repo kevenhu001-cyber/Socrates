@@ -37,7 +37,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type CSSProperties,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -1383,13 +1382,24 @@ function ConversationComposer({
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
-  /* Multiline morphing: the single-row layout only fits one visual line, so
-     the draft is measured at that narrow width through a hidden mirror.
-     Measuring the live textarea would read the wider stacked width once
-     morphed and the two layouts would oscillate for band-width drafts. */
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
-  const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
+  /* A picked capability lives in the control row. Keep the outgoing chip
+     mounted for one width collapse, mirroring the tutor-mode chip, so the
+     composer's second row does not jump while the token disappears. */
+  const hasDirective = Boolean(directive);
+  const [directiveExiting, setDirectiveExiting] = useState(false);
+  const [prevHasDirective, setPrevHasDirective] = useState(hasDirective);
+  if (hasDirective !== prevHasDirective) {
+    setPrevHasDirective(hasDirective);
+    setDirectiveExiting(!hasDirective && !document.documentElement.dataset.chatMotion);
+  }
+  useEffect(() => {
+    if (!directiveExiting) return undefined;
+    const id = setTimeout(() => setDirectiveExiting(false), motion.base);
+    return () => clearTimeout(id);
+  }, [directiveExiting]);
+  const directiveMounted = hasDirective || directiveExiting;
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>
@@ -1408,89 +1418,18 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const [multiline, setMultiline] = useState(false);
-  const mirrorRef = useRef<HTMLDivElement>(null);
-  const measuredInputWidth = useRef<number | undefined>(undefined);
-  const autosizeFrame = useRef<number | undefined>(undefined);
   const composerLayout = useRef<ComposerLayout | null>(null);
   const composerMorph = useRef<Animation[]>([]);
   const lastStacked = useRef<boolean | null>(null);
-  const contextCount = Number(chipMounted) + selectedConnectors.length;
-  /* The phone composer always keeps its control row beneath the editor;
-     desktop keeps the compact single-row shape until a wrap or chip needs
-     the second row. */
-  const stacked = mobile || (!inlineApp && contextCount > 0) || multiline || Boolean(directive);
-  useLayoutEffect(() => {
-    const rootEl = root.current;
-    const mirror = mirrorRef.current;
-    if (!rootEl || !mirror) return undefined;
-    /* Measure the actual grid controls rather than duplicating their CSS
-       widths. The composer morphs when the draft would wrap in the single-row
-       input track; reading that track after the morph would oscillate. */
-    const controlElements = () =>
-      [...rootEl.children].filter((child): child is HTMLElement => {
-        if (!(child instanceof HTMLElement)) return false;
-        const area = getComputedStyle(child).gridArea;
-        return (
-          area === 'add' ||
-          area === 'options' ||
-          area === 'send' ||
-          (inlineApp && area === 'context')
-        );
-      });
-    const measure = () => {
-      const rootStyle = getComputedStyle(rootEl);
-      const horizontalPadding =
-        parseFloat(rootStyle.paddingLeft) + parseFloat(rootStyle.paddingRight);
-      const gap = parseFloat(rootStyle.columnGap) || 0;
-      const controls = controlElements()
-        .map((element) => element.clientWidth)
-        .reduce((total, width) => total + width, 0);
-      const columns = inlineApp ? 5 : 4;
-      const singleRowInputWidth =
-        rootEl.clientWidth - horizontalPadding - controls - gap * (columns - 1) - 1;
-      mirror.style.width = `${Math.max(64, singleRowInputWidth)}px`;
-      /* A trailing zero-width space keeps a final newline visible to the wrap. */
-      mirror.textContent = draft + '​';
-      const lineHeight = parseFloat(getComputedStyle(mirror).lineHeight) || 26;
-      setMultiline(mirror.scrollHeight > lineHeight * 1.35);
-      /* react-textarea-autosize listens for window resizing, not grid-track
-         resizing. Its first measurement can happen while the input track is
-         still collapsed, which makes even an empty composer balloon to maxRows.
-         Reissue that signal only when the track width actually changes. */
-      const inputWidth = rootEl.querySelector('textarea')?.clientWidth ?? 0;
-      if (inputWidth && inputWidth !== measuredInputWidth.current) {
-        measuredInputWidth.current = inputWidth;
-        if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
-        autosizeFrame.current = requestAnimationFrame(() => {
-          autosizeFrame.current = undefined;
-          window.dispatchEvent(new Event('resize'));
-        });
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(rootEl);
-    for (const element of controlElements()) observer.observe(element);
-    return () => {
-      observer.disconnect();
-      if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
-    };
-  }, [
-    draft,
-    mobile,
-    inlineApp,
-    selectedConnectors,
-    attachmentCount,
-    canQueueFollowUp,
-    directive,
-    contextCount,
-    stacked,
-  ]);
-  /* Animate the composer's height whenever its shape changes (mobile line
-     wraps, context chips, desktop single-row ↔ stacked). The DOM already sits
-     at the target layout; the container's used height interpolates back from
-     the previous height while moved controls FLIP into their new track.
+  const contextCount = Number(chipMounted) + selectedConnectors.length + Number(directiveMounted);
+  /* The composer always keeps the editor above its control row. Chips and
+     wrapping still change its height, but it never collapses into the older
+     single-strip shape. */
+  const stacked = true;
+  /* Animate the composer's height as the draft, attachments and chips change
+     it. The DOM already sits at the target layout; the container's used height
+     interpolates back from the previous height while moved controls FLIP into
+     their new track.
      Re-renders from textarea sizing never cancel a running morph; once it
      settles, any height that changed during the animation catches up. */
   useLayoutEffect(() => {
@@ -1558,18 +1497,21 @@ function ConversationComposer({
       }
     }
   });
-  /* The track width changes in the same commit as the stacked attribute.
-     Tell textarea-autosize synchronously (before paint) so a wrapped draft
-     never paints one frame at the old measurement. */
+  /* textarea-autosize listens to window resizing, not grid-track resizing.
+     Reissue that signal when the sidebar or viewport changes the editor track. */
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
-    if (!textarea) return;
-    const width = textarea.clientWidth;
-    if (width && width !== measuredInputWidth.current) {
-      measuredInputWidth.current = width;
+    if (!textarea) return undefined;
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const next = textarea.clientWidth;
+      if (!next || next === width) return;
+      width = next;
       window.dispatchEvent(new Event('resize'));
-    }
-  }, [stacked]);
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, []);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -1646,26 +1588,6 @@ function ConversationComposer({
     zh: starter ? `清除${directiveLabel}模式` : '清除模式',
   });
   const DirectiveIcon = starter?.Icon;
-  const directivePrefix = useRef<HTMLButtonElement | null>(null);
-  const [directiveIndent, setDirectiveIndent] = useState(0);
-  /* The mode token is metadata rendered as if it were inline text. Measure
-     its real width so the textarea's first-line indent wraps exactly like the
-     reference composition instead of reserving a permanent left column. */
-  useLayoutEffect(() => {
-    const node = directivePrefix.current;
-    if (!directive || !node) {
-      setDirectiveIndent(0);
-      return undefined;
-    }
-    const measure = () => {
-      setDirectiveIndent(Math.ceil(node.getBoundingClientRect().width + 8));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, [directive]);
   const voiceShortcut = Boolean(
     !disabled &&
     !draft.trim() &&
@@ -1708,13 +1630,11 @@ function ConversationComposer({
           data-composer-root
           data-slot="input-group"
           ref={root}
-          data-inline-app={inlineApp || undefined}
           data-stacked={stacked || undefined}
           data-has-context={contextCount > 0 || Boolean(directive) || undefined}
           data-many-contexts={contextCount > 1 || undefined}
           data-editing={(mobile && editing) || undefined}
           data-draft={draft.length > 0 || undefined}
-          style={{ '--directive-indent': `${directiveIndent}px` } as CSSProperties}
           onSubmit={(event) => {
             if (rejectedAttachments) event.preventDefault();
           }}
@@ -1727,7 +1647,6 @@ function ConversationComposer({
               setEditing(false);
           }}
         >
-          <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
           <div
             className={styles.addControl}
@@ -1747,24 +1666,6 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.input} data-composer-part="input">
-            {directive && (
-              <button
-                type="button"
-                ref={directivePrefix}
-                className={styles.directiveInline}
-                data-preset={starter?.id}
-                title={clearDirectiveLabel}
-                aria-label={clearDirectiveLabel}
-                onClick={() => {
-                  setDirective(null);
-                  root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                }}
-              >
-                {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
-                <span>{directiveLabel}</span>
-                <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
-              </button>
-            )}
             <ComposerPrimitive.Input
               {...slash.inputProps}
               data-slot="input-group-control"
@@ -1816,6 +1717,30 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.composerContext} data-composer-part="context">
+            {directiveMounted && (
+              <span
+                className={styles.chipSlot}
+                data-hidden={!directive || undefined}
+                inert={!directive}
+                aria-hidden={!directive || undefined}
+              >
+                <button
+                  type="button"
+                  className={styles.directiveChip}
+                  data-preset={starter?.id}
+                  title={clearDirectiveLabel}
+                  aria-label={clearDirectiveLabel}
+                  onClick={() => {
+                    setDirective(null);
+                    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                  }}
+                >
+                  {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
+                  <span>{directiveLabel}</span>
+                  <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
+                </button>
+              </span>
+            )}
             {chipMounted && (
               <span
                 ref={markModeEntrance}
@@ -2391,6 +2316,7 @@ function AttachmentMenu({
   );
   const canvasItem = (
     <Menu.Item
+      data-tool="canvas"
       leftSection={<FileTextIcon size={20} />}
       onClick={() => onOpenCanvas(toolsTrigger.current)}
     >
@@ -2399,6 +2325,7 @@ function AttachmentMenu({
   );
   const practiceExamItem = (
     <Menu.Item
+      data-tool="exam"
       component={Link}
       to="/exam"
       state={examContext ? { examContext } : undefined}
@@ -2415,7 +2342,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const connectedAppsItem = (
-    <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
+    <Menu.Item data-tool="apps" leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
       {menuText(
         t({ en: 'Connected apps', zh: '已连接的应用' }),
         t({ en: 'Context', zh: '上下文' }),
@@ -2423,7 +2350,7 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const templatesItem = (
-    <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
+    <Menu.Item data-tool="templates" leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
       {menuText(
         t({ en: 'Prompt templates', zh: '提示词模板' }),
         t({ en: 'Reusable', zh: '可复用' }),

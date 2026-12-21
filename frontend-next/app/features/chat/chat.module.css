@@ -360,47 +360,43 @@
   align-self: center;
 }
 
-.input > textarea,
-.input > .directiveInline {
+.input > textarea {
   grid-area: 1 / 1;
 }
 
-/* Capability modes read as inline text metadata, not as a second toolbar
-   pill. The token is transparent and typographic; color carries the same
-   restrained capability language used in the tools menu. */
-.directiveInline {
+/* Capability modes are compact metadata in the control row, not a second
+   toolbar. The token uses the composer's quiet gray language; color stays in
+   the source menu rather than turning the draft surface into a status badge. */
+.directiveChip {
   position: relative;
-  z-index: 1;
-  justify-self: start;
-  align-self: start;
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-1);
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100% - 20px);
+  max-width: 11rem;
   min-width: 0;
-  min-height: 28px;
+  min-height: 32px;
   padding: 0 var(--sc-sp-2);
   overflow: visible;
-  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border: 0;
   border-radius: var(--sc-radius-pill);
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  color: var(--sc-link);
+  background: color-mix(in srgb, var(--sc-composer-bg) 84%, var(--sc-text));
+  color: var(--sc-text);
   font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: 1.625rem;
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.directiveInline:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  border-color: color-mix(in srgb, currentColor 38%, transparent);
+.directiveChip:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sc-composer-bg) 74%, var(--sc-text));
 }
-.directiveInline > span {
+.directiveChip > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -410,59 +406,28 @@
   opacity: 0.72;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .directiveInline::after {
+  .directiveChip {
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-sp-3);
+  }
+  .directiveChip::after {
     content: '';
     position: absolute;
-    inset: -8px -4px;
+    inset: 0;
   }
 }
-.directiveInline svg {
+.directiveChip svg {
   flex: none;
   width: 15px;
   height: 15px;
   color: inherit;
 }
-.directiveInline[data-preset='image'],
-.directiveInline[data-preset='explore'] {
-  color: var(--sc-data-1);
-}
-.directiveInline[data-preset='analyze'] {
-  color: var(--sc-data-2);
-}
-.directiveInline[data-preset='study'] {
-  color: var(--sc-data-4);
-}
-.directiveInline[data-preset='write'] {
-  color: var(--sc-data-6);
-}
-.directiveInline[data-preset='site'] {
-  color: var(--sc-data-3);
-}
-.composer[data-stacked] .directiveInline {
-  margin-inline-start: 8px;
-}
 @media (forced-colors: active) {
-  .directiveInline {
+  .directiveChip {
     color: ButtonText;
+    border: 1px solid ButtonBorder;
+    background: ButtonFace;
   }
-}
-
-/* Hidden measurement twin of the textarea: same font metrics and wrap
-   behavior, width driven from JS, so the single-row layout can tell whether
-   the draft wraps before committing to the stacked shape. */
-.inputMirror {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--sc-fs-base);
-  line-height: 1.625rem;
-  text-indent: var(--directive-indent, 0px);
 }
 
 .input textarea {
@@ -477,7 +442,6 @@
   font-size: var(--sc-fs-base);
   line-height: 1.625rem;
   color: var(--mantine-color-text);
-  text-indent: var(--directive-indent, 0px);
   overflow-wrap: anywhere;
 }
 
@@ -877,6 +841,31 @@
 .toolsMenu .menuRow > svg {
   flex: none;
 }
+/* Capability glyphs use the shared categorical tint order. File/system rows
+   remain neutral; color is reserved for the creation and study verbs. */
+.toolsMenu [data-preset='research'] .menuRow > svg,
+.toolsMenu [data-preset='explore'] .menuRow > svg,
+.toolsMenu [data-preset='image'] .menuRow > svg {
+  color: var(--sc-data-1);
+}
+.toolsMenu [data-preset='analyze'] .menuRow > svg {
+  color: var(--sc-data-2);
+}
+.toolsMenu [data-preset='site'] .menuRow > svg,
+.toolsMenu [data-tool='apps'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-3);
+}
+.toolsMenu [data-preset='study'] .menuRow > svg,
+.toolsMenu [data-tool='canvas'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-4);
+}
+.toolsMenu [data-tool='exam'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-5);
+}
+.toolsMenu [data-preset='write'] .menuRow > svg,
+.toolsMenu [data-tool='templates'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-6);
+}
 .toolsMenu .menuChecked svg {
   width: var(--sc-sp-4);
   height: var(--sc-sp-4);
@@ -895,7 +884,6 @@
 .toolsMenu .menuRowHint {
   font-size: var(--sc-fs-sm);
 }
-.toolsMenu [aria-checked='true'] .menuRow > svg,
 .toolsMenu .menuChecked {
   color: var(--sc-link);
 }
@@ -2126,8 +2114,8 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  --turn-action-size: var(--sc-control);
-  --turn-action-glyph: 18px;
+  --turn-action-size: 28px;
+  --turn-action-glyph: 16px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2149,7 +2137,7 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-ink: var(--sc-text);
+  --turn-action-ink: var(--sc-dimmed);
   position: relative;
   margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
@@ -2374,8 +2362,7 @@
     border-color: var(--composer-edge, var(--sc-composer-line));
     box-shadow: var(--sc-shadow-composer, none);
   }
-  .composer .input textarea,
-  .composer .inputMirror {
+  .composer .input textarea {
     font-size: var(--sc-fs-base);
     color: var(--chat-ink);
   }
@@ -2430,42 +2417,6 @@
   }
   .effortButton:is(:hover, :focus-visible, [aria-expanded='true']) {
     background: var(--sc-desktop-edge, var(--sc-group));
-  }
-
-  .composer[data-inline-app]:not([data-stacked], [data-voice]) {
-    grid-template-areas: 'files files files files files' 'add context input options send';
-    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
-  }
-  .composer[data-inline-app] .contextChip {
-    color: var(--sc-link);
-    font-weight: var(--sc-weight-bold);
-    padding-inline: 0;
-    min-height: 28px;
-    max-width: min(10rem, 24cqi);
-  }
-  .composer[data-inline-app] .contextChip :global(.mantine-Button-section[data-position='left']) {
-    margin-inline-end: 4px;
-  }
-  .composer[data-inline-app] .contextChip img {
-    width: 14px;
-    height: 14px;
-  }
-  .composer[data-inline-app]
-    .contextChip:is(:hover, :focus-visible)
-    :global(.mantine-Button-section[data-position='left']) {
-    display: none;
-  }
-  .composer[data-inline-app]
-    .contextChip:is(:hover, :focus-visible)
-    :global(.mantine-Button-section[data-position='right']) {
-    order: -1;
-    width: 14px;
-    margin: 0 4px 0 0;
-  }
-  .composer[data-inline-app]
-    .contextChip:not(:is(:hover, :focus-visible))
-    :global(.mantine-Button-section[data-position='right']) {
-    display: none;
   }
 
   .composerMenu.toolsMenu {
@@ -3060,9 +3011,6 @@
     min-height: 33px;
     padding-block: 7px 0;
   }
-  .composer .directiveInline {
-    margin-inline-start: 11px;
-  }
   .composer .input textarea,
   .composer:not([data-stacked]) .input textarea,
   .composer[data-stacked] .input textarea {
@@ -3369,12 +3317,22 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid var(--sc-line);
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
+}
+@media (forced-colors: active) {
+  .figureCard,
+  .surfacePanelWidget,
+  .surfaceFramed:not(.surfaceExpanded) {
+    border-color: ButtonBorder;
+  }
+  .surfaceIconAction {
+    color: ButtonText;
+  }
 }
 .figureCard[data-viz-language='mermaid'] {
   border-color: transparent;
@@ -3388,9 +3346,9 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--sc-text);
-  font-size: var(--sc-fs-ui);
-  font-weight: var(--sc-weight-bold);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
 }
 .figureStage {
@@ -3686,15 +3644,16 @@
   margin-bottom: var(--sc-sp-1);
 }
 .surfaceIconAction {
-  flex: 0 0 2rem;
-  height: 2rem;
+  flex: 0 0 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-circle);
-  color: var(--sc-text);
-  background: var(--sc-panel);
+  border: 0;
+  border-radius: var(--sc-radius-row);
+  color: var(--sc-dimmed);
+  background: transparent;
 }
 .surfaceIconAction:is(:hover, :focus-visible) {
+  color: var(--sc-text);
   background: var(--sc-hover);
 }
 /* Neutral secondary actions keep the figure surface. Semantic actions
@@ -3765,7 +3724,7 @@
    the surface itself, while the content panel supplies grouping only. */
 .surfaceFramed:not(.surfaceExpanded) {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line);
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -3775,6 +3734,16 @@
   inset-inline-end: var(--sc-sp-3);
   z-index: 1;
   margin-bottom: 0;
+}
+.surface:not(.surfaceExpanded, .surfaceFramed):has(.figureCard) .surfaceObjectChrome {
+  position: absolute;
+  inset-block-start: var(--sc-sp-2-5);
+  inset-inline-end: var(--sc-sp-2-5);
+  z-index: 1;
+  margin-bottom: 0;
+}
+.surface:not(.surfaceExpanded, .surfaceFramed):has(.surfaceObjectChrome) .figureTitle {
+  padding-inline-end: calc(var(--figure-gutter) + 2rem);
 }
 .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
   padding-inline-end: calc(2rem + var(--sc-sp-3));
@@ -3807,7 +3776,10 @@
   background: var(--sc-canvas);
 }
 .surfaceExpanded .surfaceIconAction {
+  flex-basis: 2rem;
+  height: 2rem;
   margin-inline-end: auto;
+  border-radius: var(--sc-radius-circle);
   color: var(--sc-text);
   background: var(--sc-panel);
   box-shadow: var(--sc-shadow-compact-control);
@@ -4028,7 +4000,7 @@
    interactive results still draw directly on the transcript canvas. */
 .surfacePanelWidget {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line);
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -4060,8 +4032,9 @@
 }
 
 .surfacePanelTitle {
-  font-size: var(--sc-fs-base);
-  font-weight: var(--sc-weight-bold);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
 }

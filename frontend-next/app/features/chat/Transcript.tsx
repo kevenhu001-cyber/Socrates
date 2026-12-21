@@ -1357,6 +1357,13 @@ function MessageActions({
           </TurnActionButton>
         </div>
       )}
+      {canRegenerate && (
+        <ActionBarPrimitive.Reload asChild>
+          <TurnActionButton aria-label={retry}>
+            <ReloadIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </ActionBarPrimitive.Reload>
+      )}
       {reading && (
         <TurnActionButton
           selected={speech.playing}

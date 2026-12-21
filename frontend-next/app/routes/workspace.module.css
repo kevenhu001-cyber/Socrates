@@ -266,7 +266,8 @@ html[data-show-grid='true'] .main {
   transition: color var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']) {
+.navLink:is(:hover, :focus-visible, [aria-current='page'], [data-active], [aria-expanded='true']),
+.newChat[aria-current='page'] {
   color: var(--sc-nav-active-text);
 }
 .navLink:hover > svg,
@@ -274,6 +275,7 @@ html[data-show-grid='true'] .main {
 .navLink:focus-visible > svg,
 .newChat:focus-visible > svg,
 .navLink[aria-current='page'] > svg,
+.newChat[aria-current='page'] > svg,
 .navLink[data-active] > svg,
 .navLink[aria-expanded='true'] > svg {
   color: var(--sc-text);
@@ -874,6 +876,7 @@ html[data-show-grid='true'] .main {
 
 /* A portalled menu moves focus off its row; keep its origin visible. */
 .navLink:is([aria-current='page'], [data-active], [aria-expanded='true']),
+.newChat[aria-current='page'],
 .recentLink[aria-current='page'],
 .accountTrigger[aria-expanded='true'] {
   background-color: var(--sc-nav-active);
@@ -1495,7 +1498,7 @@ html[data-show-grid='true'] .main {
   }
   .rail .navRows :is(.navLink, .newChat),
   .rail .recentLink {
-    font-size: var(--sc-fs-ui);
+    font-size: var(--sc-fs-md);
     min-height: var(--sc-control);
     border-radius: var(--sc-radius-control);
   }
@@ -1517,7 +1520,7 @@ html[data-show-grid='true'] .main {
     margin-block-start: var(--sc-sp-6);
   }
   .rail .sectionLabel {
-    font-size: var(--sc-fs-md);
-    font-weight: var(--sc-weight-regular);
+    font-size: var(--sc-fs-xs);
+    font-weight: var(--sc-weight-medium);
   }
 }
