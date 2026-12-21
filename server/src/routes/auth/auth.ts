@@ -792,10 +792,14 @@ function safeClientNonce(input: unknown): string | null {
   return typeof input === 'string' && /^[a-f0-9]{32,64}$/.test(input) ? input : null;
 }
 
-function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string) {
+function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string, clientNonce?: string | null) {
   if (!mobileRedirectUri) return '/?oauth_error=' + encodeURIComponent(reason);
   const destination = new URL(mobileRedirectUri);
   destination.searchParams.set('error', reason);
+  /* Bind error returns to the same attempt as success returns — the native
+   * client rejects callbacks without the echoed nonce, so omitting it here
+   * would strand the sign-in sheet in its busy state. */
+  if (clientNonce) destination.searchParams.set('nonce', clientNonce);
   return destination.toString();
 }
 
@@ -963,10 +967,10 @@ router.get('/oauth/github/callback', async (req, res, next) => {
     if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
-  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
+  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error), clientNonce));
   if (!code) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code', clientNonce));
     return res.status(400).json({ code: 'BAD_REQUEST', message: 'Missing code' });
   }
 
@@ -974,7 +978,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
   const clientSecret = process.env.GITHUB_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured', clientNonce));
     return res
       .status(501)
       .json({ code: 'NOT_CONFIGURED', message: 'GitHub OAuth is not configured' });
@@ -994,7 +998,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     const accessToken = tokenJson.access_token;
     if (!accessToken) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token', clientNonce));
     }
 
     // 2) Fetch the user's profile
@@ -1008,7 +1012,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       login?: string | null;
     };
     if (typeof ghUser.id !== 'number') {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_profile'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_profile', clientNonce));
     }
     let email = ghUser.email;
     if (!email) {
@@ -1021,7 +1025,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
       email = primary?.email;
     }
     if (!email) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email', clientNonce));
     }
     const normalizedEmail = email.toLowerCase().trim();
     /* GitHub only surfaces verified addresses on this endpoint family —
@@ -1040,10 +1044,10 @@ router.get('/oauth/github/callback', async (req, res, next) => {
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason, clientNonce));
     }
     console.error('[auth] OAuth callback failed:', err);
-    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
+    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed', clientNonce));
   }
 });
 
@@ -1108,10 +1112,10 @@ router.get('/oauth/google/callback', async (req, res, next) => {
     if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
-  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
+  if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error), clientNonce));
   if (!code) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'missing_code', clientNonce));
     return res.status(400).json({ code: 'BAD_REQUEST', message: 'Missing code' });
   }
 
@@ -1119,7 +1123,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
     if (mobileRedirectUri)
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'not_configured', clientNonce));
     return res
       .status(501)
       .json({ code: 'NOT_CONFIGURED', message: 'Google OAuth is not configured' });
@@ -1139,7 +1143,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
     });
     const tokenJson = (await tokenRes.json()) as { access_token?: string };
     if (!tokenJson.access_token) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_access_token', clientNonce));
     }
 
     const infoRes = await fetch(GOOGLE_USERINFO_URL, {
@@ -1152,7 +1156,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
       name?: string;
     };
     if (!info.sub || !info.email) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email'));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'no_email', clientNonce));
     }
 
     return await completeOAuthLogin(
@@ -1169,10 +1173,10 @@ router.get('/oauth/google/callback', async (req, res, next) => {
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
-      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason));
+      return res.redirect(oauthErrorRedirect(mobileRedirectUri, err.reason, clientNonce));
     }
     console.error('[auth] Google OAuth callback failed:', err);
-    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed'));
+    return res.redirect(oauthErrorRedirect(mobileRedirectUri, 'callback_failed', clientNonce));
   }
 });
 
