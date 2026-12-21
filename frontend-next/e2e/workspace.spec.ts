@@ -7855,6 +7855,39 @@ test('learning mistake redo starts a tutor retry with the mistake id', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('learning suggested mistake retry links the mistake when no weak concepts remain', async ({
+  page,
+}) => {
+  const { errors, wasSent, request } = await fixture(page);
+  await seedMediumEffort(page);
+  const item = {
+    id: 'q-open',
+    sessionId: 'calculus',
+    nodeName: 'Derivative',
+    questionContent: 'Does differentiability imply continuity?',
+    correctAnswer: 'Yes.',
+    source: 'quiz',
+    isResolved: false,
+    isFavorite: false,
+    collectedAt: '2026-01-02T08:00:00.000Z',
+  };
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [item], total: 1 } }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+    }),
+  );
+  await page.goto('/learning/mistakes');
+  await page.getByRole('button', { name: 'Review with AI' }).click();
+  await expect.poll(wasSent).toBe(true);
+  const body = request()!;
+  expect(body.mode).toBe('tutor');
+  expect(body.redoMistakeId).toBe(item.id);
+  expect(errors).toEqual([]);
+});
+
 test('learning dashboard filters exercises by selected topic', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   const nodes = [

@@ -418,6 +418,14 @@ export default function LearningPage() {
     );
   };
 
+  const startSuggestedNextStep = () => {
+    if (!featuredWeakName && openMistakes[0]) {
+      redoExercise(openMistakes[0]);
+      return;
+    }
+    startReview();
+  };
+
   const toggleAnswer = (id: string) => {
     setOpenAnswers((current) => {
       const next = new Set(current);
@@ -511,7 +519,11 @@ export default function LearningPage() {
                     <p className={styles.nextStepText}>{nextStepDescription}</p>
                     <div className={styles.learningActions}>
                       {(openMistakes.length > 0 || weakTopics.length > 0) && (
-                        <button type="button" className={styles.primaryAction} onClick={startReview}>
+                        <button
+                          type="button"
+                          className={styles.primaryAction}
+                          onClick={startSuggestedNextStep}
+                        >
                           {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
                         </button>
                       )}
