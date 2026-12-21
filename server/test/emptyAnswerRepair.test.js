@@ -6,9 +6,10 @@
  * A turn can run every step correctly and still stop on an empty message: a
  * model that spends its budget on discovery calls and then writes nothing.
  * Finalisation refuses to persist such a turn, so it used to surface as
- * CHAT_NO_ANSWER. The loop now asks once more with tools withdrawn, and this
- * suite pins that request shape: no `tools` array, a system note asking for
- * prose, and the streamed text landing in the turn state.
+ * CHAT_NO_ANSWER. The loop now asks once more for prose. A never-tooled
+ * turn omits `tools`; once a surface has been offered it stays byte-frozen
+ * for upstream cache reuse and the repair hop enforces the no-calls intent
+ * with `tool_choice: 'none'`.
  */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -215,7 +216,8 @@ test('marker-only synthesis after a native lookup recovers once without rerunnin
     true,
   );
   assert.equal(bodies.length, 4);
-  assert.equal(bodies[3].tools, undefined);
+  assert.equal(bodies[3].tool_choice, 'none');
+  assert.equal(JSON.stringify(bodies[3].tools), JSON.stringify(bodies[0].tools));
   assert.match(String(bodies[3].messages.at(-1).content), /reader-facing answer/);
   assert.deepEqual(emitter.contentCalls, ['Recovered answer.']);
   assert.equal(state.executedToolCalls.length, 1);
