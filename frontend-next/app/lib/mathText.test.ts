@@ -1,5 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
 import { mathText, repairMathEnvironments } from './mathText';
+
+type MdNode = { type: string; value?: string; children?: MdNode[] };
+
+function parseMarkdown(source: string) {
+  return unified()
+    .use(remarkParse)
+    .use(remarkGfm)
+    .use(remarkMath)
+    .parse(mathText(source)) as unknown as MdNode;
+}
+
+function collect(tree: MdNode, type: string): MdNode[] {
+  const found: MdNode[] = [];
+  const visit = (node: MdNode) => {
+    if (node.type === type) found.push(node);
+    for (const child of node.children ?? []) visit(child);
+  };
+  visit(tree);
+  return found;
+}
 
 describe('smart LaTeX normalization', () => {
   it('maps common AMS environments and removes renderer-breaking labels', () => {
@@ -28,6 +52,64 @@ describe('smart LaTeX normalization', () => {
   it('keeps text and prices after an attached display closer out of the equation', () => {
     const source = '$$x = 2\n+ 3$$。Costs $5 and $10. Then \\(y\\).';
     expect(mathText(source)).toBe('$$\nx = 2\n+ 3\n$$\n。Costs \\$5 and \\$10. Then $y$.');
+  });
+
+  it('renders a compact display even when followed immediately by Chinese prose', () => {
+    const sentence = '。因此 $x$ 为正。';
+    for (const streaming of [false, true]) {
+      expect(mathText('$$x = 2$$' + sentence, streaming)).toBe(
+        '$$\nx = 2\n$$\n' + sentence,
+      );
+      expect(mathText('1. $$x = 2$$' + sentence, streaming)).toBe(
+        '1. $$\n   x = 2\n   $$\n   ' + sentence,
+      );
+    }
+  });
+
+  it('keeps CRLF formulas and their trailing prose on the right lines', () => {
+    for (const streaming of [false, true]) {
+      expect(mathText('$$x = 2$$。结论\r\n下一段', streaming)).toBe(
+        '$$\nx = 2\n$$\n。结论\r\n下一段',
+      );
+      expect(mathText('$$x\r\n+ y$$。结论\r\nNext prose', streaming)).toBe(
+        '$$\nx\r\n+ y\n$$\n。结论\r\nNext prose',
+      );
+    }
+  });
+
+  it('keeps a compact formula inline inside a GFM table row', () => {
+    const tree = parseMarkdown('Formula | Meaning\n--- | ---\n$$x^2$$ | Squared\nplain | row');
+    const tables = collect(tree, 'table');
+    expect(tables).toHaveLength(1);
+    expect(tables[0]!.children).toHaveLength(3);
+    expect(collect(tree, 'inlineMath').length).toBeGreaterThan(0);
+    expect(collect(tree, 'math')).toHaveLength(0);
+  });
+
+  it('keeps literal formulas inside fences in list items and code spans', () => {
+    const fenced = parseMarkdown('- ```latex\n  $$x$$。\n  ```\n\n$$y$$。done');
+    const codes = collect(fenced, 'code');
+    expect(codes).toHaveLength(1);
+    expect(codes[0]!.value).toBe('$$x$$。');
+    expect(collect(fenced, 'math')).toHaveLength(1);
+
+    const spanned = parseMarkdown('Use `code\n$$x$$。still code` then\n\n$$y$$。done');
+    const spans = collect(spanned, 'inlineCode');
+    expect(spans).toHaveLength(1);
+    expect(spans[0]!.value).toContain('$$x$$。');
+    expect(collect(spanned, 'math')).toHaveLength(1);
+  });
+
+  it('formats an equation that precedes a multiline code span', () => {
+    const tree = parseMarkdown('$$x^2$$。See `pow\n(x, 2)` end');
+    expect(collect(tree, 'math')).toHaveLength(1);
+    expect(collect(tree, 'inlineCode')[0]!.value).toContain('pow');
+  });
+
+  it('handles spaced thematic breaks without stalling', () => {
+    const divider = Array.from({ length: 28 }, () => '-').join('  ');
+    expect(mathText(divider + '\n\n$$x$$。done')).toContain('$$\nx\n$$');
+    expect(mathText('* * * * * * * * * * * * * * * *')).toBe('* * * * * * * * * * * * * * * *');
   });
 
   it('keeps currency separate from an incoming explicit formula', () => {

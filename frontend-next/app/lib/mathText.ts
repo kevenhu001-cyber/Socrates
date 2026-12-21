@@ -63,6 +63,28 @@ const bareMathEnvironments = new Set([
   'cases',
 ]);
 
+/** Match a fenced-code marker behind optional list/blockquote containers.
+ * Prefixes are scanned once per line so spaced divider rows cannot trigger
+ * regex backtracking. A backtick fence rejects backticks in its info string,
+ * which keeps ```code``` spans out of fence mode. CRLF input leaves a
+ * trailing \r that `.*` cannot reach but `[^\n]` can. */
+function fenceMarker(line: string) {
+  let rest = line;
+  for (;;) {
+    const container = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)])( +)|> ?)/.exec(rest);
+    if (!container) break;
+    const spaces = container[1] ?? '';
+    // Past four spaces a list marker pads with a single space and the rest
+    // is indented code, so only one space belongs to the container.
+    const keep = spaces.length > 4 ? spaces.length - 1 : 0;
+    rest = rest.slice(container[0].length - keep);
+  }
+  const marker = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/.exec(rest);
+  return marker && !(marker[1]![0] === '`' && marker[2]!.includes('`'))
+    ? { fence: marker[1]!, info: marker[2]! }
+    : undefined;
+}
+
 /** Map prose around fenced code without touching the code itself. */
 function outsideCodeFences(source: string, transform: (text: string, tail: boolean) => string) {
   const lines = source.split('\n');
@@ -75,17 +97,17 @@ function outsideCodeFences(source: string, transform: (text: string, tail: boole
     pending = [];
   };
   for (const line of lines) {
-    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const marker = fenceMarker(line);
     if (marker) {
       if (!fence) {
         flush();
-        fence = marker[1]![0]!;
-        fenceLength = marker[1]!.length;
+        fence = marker.fence[0]!;
+        fenceLength = marker.fence.length;
         output.push(line);
       } else if (
-        marker[1]![0] === fence &&
-        marker[1]!.length >= fenceLength &&
-        !marker[2]!.trim()
+        marker.fence[0] === fence &&
+        marker.fence.length >= fenceLength &&
+        !marker.info.trim()
       ) {
         fence = '';
         fenceLength = 0;
@@ -112,47 +134,129 @@ function streamingTail(line: string) {
   return line.replace(/(?<!\\)\\(?:\(|\[)(?:(?!\\[)\]]).)*$/, '⋯');
 }
 
+/** GFM delimiter rows look like `| --- | :-: |`; anything else is prose. */
+function isTableDelimiter(line: string) {
+  if (/^(?: {4}|\t)/.test(line)) return false;
+  const text = line.trim();
+  return text.includes('|') && text.includes('-') && /^[|:\s-]+$/.test(text);
+}
+
+/** True when `col` sits inside a code span: only an odd run of backslashes
+ * escapes the opener. Inside a span backslashes are literal, so closers
+ * count every run. */
+function escapedBacktick(line: string, col: number) {
+  let slashes = 0;
+  for (let index = col - 1; index >= 0 && line[index] === '\\'; index -= 1) slashes += 1;
+  return slashes % 2 === 1;
+}
+
+/** Column ranges covered by multiline backtick code spans, per line. Only
+ * spans that actually close protect anything: an unclosed opener is literal
+ * prose, and spans cannot cross a blank line. */
+function codeSpanRanges(lines: string[]) {
+  const ranges: Array<Array<readonly [number, number]> | undefined> = new Array(lines.length);
+  const mark = (line: number, from: number, to: number) => {
+    (ranges[line] ??= []).push([from, to]);
+  };
+  let open = 0;
+  let startLine = -1;
+  let startCol = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (line.trim() === '') {
+      open = 0;
+      startLine = -1;
+      continue;
+    }
+    // Indented code keeps its backticks literal, but an open span still
+    // counts them: continuation lines are paragraph content.
+    if (open === 0 && /^(?: {4}|\t)/.test(line)) continue;
+    for (const match of line.matchAll(/`+/g)) {
+      const run = match[0];
+      const col = match.index ?? 0;
+      if (open === 0) {
+        if (escapedBacktick(line, col)) continue;
+        open = run.length;
+        startLine = index;
+        startCol = col;
+      } else if (run.length === open) {
+        if (index > startLine) {
+          mark(startLine, startCol, lines[startLine]!.length);
+          for (let middle = startLine + 1; middle < index; middle += 1) {
+            mark(middle, 0, lines[middle]!.length);
+          }
+          mark(index, 0, col + run.length);
+        }
+        open = 0;
+        startLine = -1;
+      }
+    }
+  }
+  return ranges;
+}
+
+function inCodeSpan(ranges: Array<readonly [number, number]> | undefined, col: number) {
+  return ranges?.some(([from, to]) => col >= from && col < to) ?? false;
+}
+
 /** Only wrap genuinely bare AMS environments. Bracket displays have already
  * been normalized; remark-math needs both fences on their own lines. */
 function prepareDisplayBlocks(prose: string, streaming: boolean) {
   const lines = prose.split('\n');
+  const codeRanges = codeSpanRanges(lines);
   const output: string[] = [];
   let display: { start: number; indent: string } | undefined;
+  let table = false;
   for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]!;
+    let line = lines[index]!;
+    const spanStart = inCodeSpan(codeRanges[index], 0);
+    // GFM rows keep compact math inline: a display fence would end the table.
+    let tableRow = false;
+    if (!display) {
+      if (spanStart || /^(?: {4}|\t)/.test(line)) {
+        table = false;
+      } else {
+        const hasPipe = line.includes('|');
+        tableRow = table ? hasPipe : hasPipe && isTableDelimiter(lines[index + 1] ?? '');
+        table = tableRow;
+      }
+    }
+    // Preserve list indentation added by normalizeMathDelimiters. The marker
+    // allows only 1-4 spaces so deeper indents stay literal code, and the
+    // negated class keeps a CRLF carriage return inside the match.
+    const opening =
+      !display && !tableRow &&
+      /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})?)\$\$(?!\$)([^\n]*)$/.exec(line);
+    // A `$$` opener inside a code span is literal text; one before the span
+    // still gets its display formatting.
+    const openingInSpan =
+      !!opening && inCodeSpan(codeRanges[index], opening[1]!.length);
+    if (opening && !openingInSpan) {
+      const prefix = opening[1]!;
+      const indent = ' '.repeat(prefix.length);
+      display = { start: output.length, indent };
+      output.push(prefix + '$$');
+      line = opening[2]!.trim() ? indent + opening[2] : '';
+    }
     if (display) {
-      // A model may emit "x = 1$$" or "$$。Next…". Without a separate
-      // closer, the rest of the answer becomes part of the equation.
+      // Compact and multiline displays share the same closer. Move any
+      // trailing sentence out of the math node, without dropping its text.
       const end = line.search(/(?<!\\)\$\$(?!\$)/);
       if (end === -1) {
-        output.push(line);
+        if (line || !opening) output.push(line);
         continue;
       }
       const body = line.slice(0, end);
       const after = line.slice(end + 2).trimStart();
       if (body.trim()) output.push(body);
       output.push(display.indent + '$$');
-      if (after) output.push(display.indent + after);
+      if (after.trim()) output.push(display.indent + after);
       display = undefined;
       continue;
     }
-    // Preserve list indentation added by normalizeMathDelimiters.
-    const start = /^( {0,3}(?:(?:[-+*]|\d{1,9}[.)]) +)?)\$\$(?!\$)([^\n]*)$/.exec(line);
-    if (start) {
-      const prefix = start[1]!;
-      const indent = ' '.repeat(prefix.length);
-      const body = start[2]!;
-      if (!body.includes('$$')) {
-        display = { start: output.length, indent };
-        output.push(prefix + '$$');
-        if (body.trim()) output.push(indent + body);
-        continue;
-      }
-      const single = /^([^$]+)\$\$\s*$/.exec(body);
-      if (single) {
-        output.push(prefix + '$$', indent + single[1], indent + '$$');
-        continue;
-      }
+    if (spanStart) {
+      output.push(line);
+      continue;
     }
     // Until a matching \] arrives, the delimiter normalizer leaves \[
     // untouched. Hide only the unfinished display, never the previous text.
