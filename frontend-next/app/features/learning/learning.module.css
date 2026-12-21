@@ -41,11 +41,6 @@
   }
 }
 
-.filterChip:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-
 .filterCount {
   color: var(--sc-dimmed);
   font-variant-numeric: tabular-nums;
@@ -117,11 +112,6 @@
   cursor: pointer;
 }
 
-.ratingDot:has(input:focus-visible) {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-
 @media (hover: hover) {
   .ratingDot:hover::before {
     box-shadow: inset 0 0 0 1.5px var(--sc-dimmed);
@@ -173,11 +163,6 @@
   }
 }
 
-.groupHeader:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
-
 .groupHeader svg {
   flex: none;
   color: var(--sc-dimmed);
@@ -227,11 +212,6 @@
 
 .disclosureSummary[aria-expanded='true'] svg {
   transform: rotate(180deg);
-}
-
-.disclosureSummary:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
 }
 
 /* ---- Slim diagnosis row ---- */

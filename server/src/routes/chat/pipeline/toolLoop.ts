@@ -34,9 +34,11 @@ import { prepareToolBatch } from './prepareToolBatch.js';
 import { planToolHop } from './toolHopPlan.js';
 import { dispatchToolCalls } from '../../../services/tools/toolScheduler.js';
 import {
+  appendEphemeralTailNote,
   appendNativeToolContract,
   appendToolRoutingHints,
   prependCodeInterpreterPrompt,
+  renderTurnBudgetNote,
 } from '../prepare/prompts.js';
 import { SseEmitter } from './sseEmitter.js';
 import { createToolRunner } from './toolRunner.js';
@@ -295,7 +297,21 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
     const turnCompatibility: TurnCompatibility = new Set();
     let citationSealed = false;
     let citationRetryText = '';
-
+    /* The tool surface the model was actually offered — names, definitions
+       and the static budget facts — refreshed on every tools-on hop and
+       reused verbatim on tools-off (synthesis/continuation) hops. The system
+       prompt and the `tools` array are both part of the upstream cacheable
+       prefix: if either one changes when the final synthesis hop withdraws
+       tools, the longest conversation state of the turn is reprocessed at
+       full price. Freezing keeps every hop byte-identical; hop-level intent
+       ("no more calls, write the answer") travels in the ephemeral tail
+       note and the continuation user-notes instead, and compliant upstreams
+       enforce it through tool_choice 'none'. */
+    let offeredSurface: {
+      names: string[];
+      defs: typeof toolCtx.toolDefs;
+      limits: Record<string, unknown> | null;
+    } | null = null;
     for (
       let iter = 0;
       iter <= toolPolicy.maxIterations + MAX_LENGTH_CONTINUES + MAX_EMPTY_ANSWER_REPAIRS &&
@@ -312,6 +328,14 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       const proseOnly = continuingAnswer;
       const citationSealedHop = citationSealed && !proseOnly;
       continuingAnswer = false;
+      if (toolsAllowed && activeToolDefs.length > 0) {
+        offeredSurface = { names: activeToolNames, defs: activeToolDefs, limits };
+      }
+      /* Appendix inputs come from the frozen surface, not this hop's active
+         set: identical bytes on tools-on and tools-off hops alike. On a
+         never-tooled turn the surface is null and the empty-registry variant
+         renders exactly as before. */
+      const surfaceNames = offeredSurface?.names ?? activeToolNames;
       const previousCitationText = citationRetryText;
       const filterCitationPrefix = previousCitationText
         ? citationRetryPrefix(previousCitationText)
@@ -321,8 +345,7 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       // counter update must not invalidate the large visualization/code prefix.
       let requestMessages = await appendToolRoutingHints(
         workingMessages,
-        activeToolNames,
-        req.body?.clientTimeZone,
+        surfaceNames,
         toolCtx.chartTemplate,
         toolCtx.acAnalysis,
         toolCtx.sliderFunction,
@@ -332,15 +355,28 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
        * list. In particular, the final tools-disabled hop must not tell
        * the model that code_interpreter is callable. The helper inserts
        * the appendix before FINAL_OUTPUT_CONSTRAINTS and is idempotent. */
-      if (toolsAllowed && activeToolNames.includes('code_interpreter')) {
+      if (surfaceNames.includes('code_interpreter')) {
         requestMessages = await prependCodeInterpreterPrompt(requestMessages);
       }
-      requestMessages = appendNativeToolContract(requestMessages, activeToolNames, {
-        limits,
+      requestMessages = appendNativeToolContract(requestMessages, surfaceNames, {
+        limits: limits ?? offeredSurface?.limits ?? null,
         disabledTools: toolPolicy.disabledTools(),
         examples: toolExamples,
         droppedCalls: lastDroppedCalls,
       });
+      /* The mutable half of the turn contract — live counters, withdrawals,
+         dropped-call notices — rides ephemerally on the last tool message so
+         the system prompt stays byte-stable across hops and upstream prompt
+         caching keeps its hit for the whole conversation. */
+      const turnBudgetNote = renderTurnBudgetNote({
+        limits,
+        disabledTools: toolPolicy.disabledTools(),
+        droppedCalls: lastDroppedCalls,
+        finalAnswer: !toolsAllowed && !proseOnly && offeredSurface !== null,
+      });
+      if (turnBudgetNote) {
+        requestMessages = appendEphemeralTailNote(requestMessages, turnBudgetNote);
+      }
       let iterFinishReason: string | null = null;
       const toolCallsThisTurn: ToolCall[] = [];
       /* Content and reasoning emitted during THIS hop only. When the hop
@@ -380,7 +416,10 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
         'llm.stream',
         {
           'llm.model': provider.model,
-          'llm.tools_offered': toolsAllowed ? activeToolDefs.length : 0,
+          'llm.tools_offered':
+            toolsAllowed && activeToolDefs.length > 0
+              ? activeToolDefs.length
+              : (offeredSurface?.defs.length ?? 0),
           'socrates.tool_iteration': iter,
         },
         async () =>
@@ -416,7 +455,20 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
                         ? { type: 'function', function: { name: TOOL_NAMES.webSearch } }
                         : 'auto',
                   }
-                : {}),
+                : offeredSurface
+                  ? {
+                      /* A synthesis/continuation hop used to drop the tools
+                         array outright — which invalidated the upstream cache
+                         for the longest conversation state of the turn. The
+                         frozen array plus tool_choice 'none' keeps the prefix
+                         byte-identical while compliant upstreams still enforce
+                         the no-calls hop; a gateway that 400s the explicit
+                         choice falls back through the compatibility chain, and
+                         execution stays server-gated regardless. */
+                      tools: offeredSurface.defs,
+                      tool_choice: 'none',
+                    }
+                  : {}),
             } as Parameters<typeof streamChatCompletion>[0],
             // onChunk
             (chunk: string) => {
@@ -546,18 +598,21 @@ export async function runToolLoop(input: ToolLoopInput): Promise<'failed' | void
       if (boundedToolCalls.length === 0) {
         // Never manufacture calls from text. Mixed responses with a native
         // call take the ordinary dispatch path and must not be replayed.
-        if (markup.detected) {
-          if (markupRepairHop >= 0 || proseOnly || toolCallsThisTurn.length) break;
+        if (markup.detected && markupRepairHop < 0 && !proseOnly && !toolCallsThisTurn.length) {
           const prompt = await getToolProtocolRecoveryPrompt();
-          if (!prompt?.trim()) break;
-          markupRepairHop = iter + 1;
-          continuingAnswer = !toolsAllowed;
-          if (iterContent.trim())
-            workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
-          workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
-          continue;
+          if (prompt?.trim()) {
+            markupRepairHop = iter + 1;
+            continuingAnswer = !toolsAllowed;
+            if (iterContent.trim())
+              workingMessages = workingMessages.concat({ role: 'assistant', content: iterContent });
+            workingMessages = workingMessages.concat({ role: 'user', content: prompt.trim() });
+            continue;
+          }
         }
+        // Stripped markup isn't a truncation to continue. A marker-only
+        // synthesis hop can still use the existing bounded prose recovery.
         if (
+          !markup.detected &&
           iterFinishReason === 'length' &&
           iterContent.trim() &&
           lengthContinues < MAX_LENGTH_CONTINUES &&

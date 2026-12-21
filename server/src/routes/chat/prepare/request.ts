@@ -13,7 +13,10 @@ import { ApiError } from '../../../lib/errors.js';
 import { getActiveApiKey, getSelectedApiKey } from '../../../services/core/apiKey.js';
 import { validateThinkingMode } from '../../../services/core/llmProtocol.js';
 import { DEFAULT_MAX_TOKENS } from '../../../services/core/llm/types.js';
-import { estimateContextMessageTokens } from '../../../services/core/usageTracker.js';
+import {
+  checkBeagleMonthlyLimit,
+  estimateContextMessageTokens,
+} from '../../../services/core/usageTracker.js';
 import { resolveContextBudget } from '../../../lib/modelCapabilities.js';
 import { isMultimodalProvider } from '../../../lib/multimodal.js';
 import { getBeagleSystemPrompt, getTeacherModePrompt } from '../../../lib/prompts.js';
@@ -37,7 +40,6 @@ import {
 } from './context.js';
 import { addAttachedText, resolveAttachedText } from './attachments.js';
 import { enforceServerSystemBoundary } from './clientSystem.js';
-import { checkBeagleMonthlyLimit } from './rates.js';
 import {
   ChatPayloadSchema,
   containsImageUrlParts,
@@ -209,6 +211,7 @@ export async function prepareChatRequest(
     teacherPrompt,
     assistantPrompt,
     recall: [ragBlock?.prompt, memoryBlock?.prompt, tutorMap, redoMistakeBlock],
+    clientTimeZone: parsed.clientTimeZone,
     learningTurn:
       [learningTurn, buildReplyLanguageTurn(parsed.replyLanguage)].filter(Boolean).join('\n\n') ||
       null,

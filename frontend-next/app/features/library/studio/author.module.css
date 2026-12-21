@@ -90,9 +90,6 @@
   font-size: var(--sc-fs-ui);
   tab-size: 2;
 }
-.source:focus-visible {
-  outline-offset: -2px;
-}
 .preview {
   background: var(--sc-panel);
   border-inline-start: 1px solid var(--sc-line-soft);
@@ -174,9 +171,6 @@
   min-height: 100%;
   margin-block: 0;
   border: 0;
-}
-.plateDocument:focus-visible {
-  outline-offset: -2px;
 }
 .plateLink {
   text-decoration: underline;

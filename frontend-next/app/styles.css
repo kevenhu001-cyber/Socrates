@@ -118,43 +118,23 @@ mark[data-find-mark][data-find-active='1'] {
 /* The UA tap flash paints the tapped element's whole border box — a plain
    rectangle that ignores border-radius and, when the listener sits on an
    ancestor, an area larger than the control itself. Suppress it globally
-   (inherited from <html>): the :active styles and the focus ring below
-   already give confined press feedback. */
+   (inherited from <html>): the :active styles already give confined press
+   feedback. */
 html {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Inset double ring: it hugs the control's own box, so no ancestor's
-   overflow can clip it and focus never changes the control's size. */
+/* Reference focus: controls do not draw a box or ring in normal appearance.
+   Hover/active fills and the text caret carry feedback; forced colors below
+   restores an OS outline for keyboard users. */
 :focus-visible {
-  outline: 2px solid transparent;
-  outline-offset: 0;
-  box-shadow:
-    inset 0 0 0 2px var(--sc-focus),
-    inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
+  outline: none;
+  box-shadow: none;
 }
 
-/* The apps-sdk Button paints its focus ring on ::after as a rectangular
-   outline — it cannot follow the control's radius and lands outside the
-   painted surface on ghost/subtle variants (where the translucent fill lets
-   the edge show through). Re-draw the same inset ring on the pseudo-element;
-   it inherits the control's radius, so a pill button gets a pill ring and a
-   uniform icon button a circle. */
+/* The apps-sdk Button paints its focus ring on ::after; keep that
+   pseudo-element quiet in normal appearance too. */
 :is(button, a, [role='link'])[data-color][data-variant]:focus-visible::after {
-  outline: 0;
-  box-shadow:
-    inset 0 0 0 2px var(--sc-focus),
-    inset 0 0 0 3px color-mix(in srgb, var(--sc-focus) 30%, transparent);
-}
-
-/* Text-entry controls are exempt: the ring reads as a gray halo around the
-   field, and the caret already shows where input focus lives. Checkboxes,
-   radios, ranges and file pickers keep the ring — they have no caret. */
-:where(
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
-  textarea,
-  [contenteditable]
-):focus-visible {
   outline: 0;
   box-shadow: none;
 }
@@ -189,7 +169,9 @@ samp {
 
 @media (forced-colors: active) {
   :focus-visible {
-    outline-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
   }
   /* mantine-focus-never suppresses every outline, and box-shadow is
      invisible in forced colors — restore a real outline for the ring. */

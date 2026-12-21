@@ -9,7 +9,8 @@ import {
 } from '../src/services/tools/toolCorrectionMessage.js';
 import { DOCUMENT_TOOL, executeDocument } from '../src/services/core/planning.js';
 import { INTELLIGENT_UI_TOOL, validateIntelligentUi } from '../src/services/intelligentUi.js';
-import { WEB_SEARCH_TOOL } from '../src/services/webSearch.ts';
+import { WEB_SEARCH_TOOL, WEB_SEARCH_CITATION_GUIDANCE } from '../src/services/webSearch.ts';
+import { CITE_SOURCES_TOOL } from '../src/services/turnRuntimeTools.js';
 import { WEB_FETCH_TOOL } from '../src/services/util/fetchBatch.js';
 import { repairToolArguments } from '../src/services/tools/toolCallSafety.js';
 
@@ -33,14 +34,23 @@ test('the canonical render_intelligent_ui example is a minimal text node', () =>
   assert.equal(result.ok, true, result.ok ? '' : result.error);
 });
 
-test('web search asks for natural prose and separately displayed sources instead of raw citation markers', () => {
-  const description = WEB_SEARCH_TOOL.function.description;
+test('the citation contract is owned once by cite_sources, not duplicated across tools', () => {
   /* Contract after e6331030 (structured citations): the model writes prose and
    * calls cite_sources; it must not emit numeric markers itself, and the UI
-   * renders inline citations plus a Sources list. */
-  assert.match(description, /Do not invent source IDs or write numerical reference markers/);
-  assert.match(description, /Sources list/i);
+   * renders inline citations plus a Sources list. That workflow is the
+   * authoritative content of the cite_sources description — always attached
+   * when web_search is — so repeating it in the search description would be
+   * a second copy paid on every hop whether or not anything is searched. */
+  const cite = CITE_SOURCES_TOOL.function.description;
+  assert.match(cite, /Do not write numerical citation markers yourself/);
+  assert.match(cite, /Sources list/);
+  const description = WEB_SEARCH_TOOL.function.description;
+  assert.doesNotMatch(description, /numerical reference markers/);
   assert.doesNotMatch(description, /cite material claims inline/i);
+  /* The search-result footer keeps only the data-adjacent anti-patterns and
+     the Markdown fallback the cite_sources contract does not cover. */
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /never invent IDs or write numerical reference markers/);
+  assert.match(WEB_SEARCH_CITATION_GUIDANCE, /Link results without a Source ID as Markdown/);
 });
 
 test('canonical examples satisfy their own schemas without repair', () => {

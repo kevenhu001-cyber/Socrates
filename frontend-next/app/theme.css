@@ -233,17 +233,13 @@
   --sc-float: var(--color-surface-elevated);
   --sc-dialog: var(--color-surface-elevated);
   --sc-composer-bg: var(--color-surface);
-  /* The one action accent (send disc, switch, edit submit). Deepened from the
-     legacy #3a83f7 so white labels clear AA (4.7:1); one blue serves every
-     filled action and selection in both modes. */
-  --sc-action: #2f6fdd;
-  --sc-action-hover: color-mix(in srgb, #2f6fdd 88%, white);
+  /* Blue highlights selected modes and branded actions. */
+  --sc-action: #3e66bf;
+  --sc-action-hover: color-mix(in srgb, #3e66bf 88%, white);
   --sc-action-text: #ffffff;
-  --switch-track-color-checked: var(--sc-action);
-  --sc-composer-action: var(--sc-action);
-  --sc-on-composer-action: var(--sc-action-text);
+  /* OpenAI's switch keeps the bright blue-400 track in both themes. */
+  --switch-track-color-checked: var(--blue-400);
   --sc-composer-line: var(--color-border);
-  --sc-composer-focus: var(--color-border-strong);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);
@@ -259,8 +255,8 @@
      soft well sinks below the raised canvas there. */
   --sc-skeleton-base: var(--sc-soft);
   --sc-skeleton-hi: var(--sc-panel);
-  /* Neutral inset-ring ink (legacy --ring in both modes), not a blue cue. */
-  --sc-focus: #7d7d7d;
+  /* OpenAI's focus border (#3a83f7) in both themes. */
+  --sc-focus: #3a83f7;
   --sc-link: var(--color-text-info);
   --sc-brand-fill: var(--color-background-primary-solid);
   --sc-on-action: var(--color-text-primary-solid);
@@ -352,8 +348,10 @@
   --sc-phone-card: var(--sc-soft);
   --sc-phone-well: var(--gray-0);
   --sc-code: #f3f3f3;
-  --sc-avatar: #0f7f6b;
-  --sc-avatar-text: #ffffff;
+  /* Neutral SDK soft-secondary avatar: monochrome like the rest of the
+     OpenAI surface ladder, no decorative hue. */
+  --sc-avatar: var(--gray-100);
+  --sc-avatar-text: var(--gray-1000);
   /* Success ink for a confirmed outcome: the SDK green steps, not the Mantine
      teal the older badges carry. Measured 4.6:1 on the light canvas.
      Consumers: library/studio deck status; new confirmations use this role. */
@@ -384,8 +382,6 @@
   --shadow-400: 0 18px 48px rgb(0 0 0 / 12%);
   --sc-shadow-composer:
     0 0 0 1px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%), 0 4px 80px 8px rgb(0 0 0 / 2.4%);
-  --sc-shadow-composer-focus:
-    0 0 0 1px rgb(0 0 0 / 7%), 0 4px 14px rgb(0 0 0 / 6%), 0 4px 80px 8px rgb(0 0 0 / 3%);
 }
 
 :root[data-mantine-color-scheme='dark'] {
@@ -399,11 +395,10 @@
   --sc-code-title: #f4d784;
   --sc-code-variable: var(--sc-code-keyword);
   --sc-shadow-phone-composer: 0 2px 8px rgb(0 0 0 / 8%);
-  --sc-shadow-phone-composer-focus: 0 3px 10px rgb(0 0 0 / 12%);
   --sc-code: #0a0a0a;
   --sc-group: #212121;
-  --sc-avatar: #1fc7a8;
-  --sc-avatar-text: #000000;
+  --sc-avatar: var(--gray-300);
+  --sc-avatar-text: var(--gray-1000);
   /* Dark tertiary ink already measures 6:1 on the canvas; only the green
      needs its own step (7.5:1 on the raised panel). */
   --sc-text-success: var(--green-300);
@@ -423,18 +418,17 @@
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
   --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
-  --sc-shadow-composer-focus: 0 4px 18px rgb(0 0 0 / 26%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
      rows borrow the content plane and sweep toward the overlay plane. */
   --sc-skeleton-base: var(--sc-panel);
   --sc-skeleton-hi: var(--sc-float);
 }
 
-/* The default dark stage is pinned to the measured reference values —
-   deeper than the shared surface ladder so the sheet, wells and drawer read
-   as distinct planes. */
+/* The default dark stage is pinned to the measured reference values: the
+   OpenAI #0d0d0d canvas, #212121 composer/menu, #303030 controls and
+   popover, #383838 selected row, and the #0d2736 user bubble. */
 :root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #191919;
+  --sc-canvas: #0d0d0d;
   --sc-sidebar: #171717;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
@@ -444,59 +438,50 @@
   --sc-segment-selected: color-mix(in srgb, var(--gray-500) 60%, var(--gray-550));
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
-  --sc-desktop-track: #141414;
-  --sc-desktop-ink: #d9d9d9;
+  --sc-desktop-track: #1b1b1b;
+  --sc-desktop-ink: #ededed;
   --sc-desktop-subtle: var(--gray-700);
-  --sc-dark-inset-surface: #1c1c1c;
-  --sc-phone-input-focus: #3c3c3c;
-  /* Measured against the dark phone reference: pure-black conversation
-     canvas, #1b1b1b composer, #131313 segmented track with a #1b1b1b thumb,
-     and the reference blue send disc (#3e66bf keeps white AA). */
+  --sc-dark-inset-surface: #212121;
+  /* Dark phone reference: #0d0d0d conversation canvas, #212121 composer,
+     #1b1b1b segmented track with a #212121 thumb, #383838 selected row,
+     #303030 floating controls, #cdcdcd muted chrome labels, #afafaf input
+     placeholder, #0d2736 user bubble and the #3e66bf action disc. */
   --sc-phone-send: #3e66bf;
-  --sc-phone-mode-muted: #c1c1c1;
-  --sc-phone-chat: #000000;
-  --sc-phone-editor: #1b1b1b;
+  --sc-phone-mode-muted: #cdcdcd;
+  --sc-phone-chat: #0d0d0d;
+  --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #212121;
-  --sc-phone-text: #ececec;
-  --sc-phone-muted: #b4b4b4;
-  --sc-phone-dimmed: #b0b0b0;
-  --sc-phone-bubble: color-mix(in srgb, var(--sc-phone-send) 35%, var(--sc-phone-chat));
-  --sc-phone-track: #131313;
-  --sc-phone-segment-thumb: #1b1b1b;
-  --sc-phone-selected: #303030;
-  --sc-phone-new: #4270de;
+  --sc-phone-text: #ededed;
+  --sc-phone-muted: #afafaf;
+  --sc-phone-dimmed: #afafaf;
+  --sc-phone-bubble: #0d2736;
+  --sc-phone-track: #1b1b1b;
+  --sc-phone-segment-thumb: #212121;
+  --sc-phone-selected: #383838;
+  --sc-phone-new: #3e66bf;
   --sc-phone-backdrop: #0b0b0b;
   /* The sheet sits one step above the pure-black stage behind it; depth comes
      from the raised cards and control wells. */
   --sc-phone-sheet: var(--sc-canvas);
   --sc-phone-control: #303030;
+  --sc-pill: var(--sc-phone-control);
   --sc-phone-card: #212121;
   --sc-phone-drawer: #212121;
   --sc-phone-drawer-base: #212121;
   --sc-phone-drawer-ink: #fff;
-  /* The composer fill lifts one step above the card plane, like the
-     reference's #303030 field on the black stage. */
+  /* The composer fill lifts above the #0d0d0d canvas on any desktop page. */
   --sc-composer-bg: var(--sc-float);
 }
 
-/* Desktop's pinned black stage is a default theme, not an override of a
+/* Desktop's pinned dark stage is a default theme, not an override of a
    reader-chosen canvas. Custom canvases continue through --sc-canvas,
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: #000;
-  --sc-desktop-field: #1c1c1c;
+  --sc-desktop-chat: #0d0d0d;
+  --sc-desktop-field: #212121;
   --sc-desktop-menu: #212121;
-  --sc-desktop-edge: #343434;
-}
-
-/* The inset ring must remain distinct from the selected neutral fill.
-   Keep inverse and primary actions on their original focus color. */
-:root[data-mantine-color-scheme='dark'] :where([role='radiogroup'][data-size]) {
-  --sc-focus: var(--gray-800);
-}
-:root[data-mantine-color-scheme='dark'] :where(nav, [data-workspace-rail]) {
-  --sc-focus: color-mix(in srgb, var(--gray-600) 75%, var(--gray-650));
+  --sc-desktop-edge: #383838;
 }
 
 @media (max-width: 47.999em) {

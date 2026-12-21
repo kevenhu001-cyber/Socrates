@@ -80,11 +80,6 @@
   background: var(--sc-active);
   color: var(--sc-text);
 }
-.tab:has(:focus-visible),
-.templates button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .layout {
   margin-inline-start: auto;
   gap: 3px;

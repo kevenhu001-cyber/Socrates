@@ -3,6 +3,7 @@ import { getActiveApiKey } from '../../services/core/apiKey.js';
 import { streamChatCompletion } from '../../services/core/llm/stream.js';
 import { callChatCompletion } from '../../services/core/llm/complete.js';
 import {
+  checkBeagleMonthlyLimit,
   estimateContextMessageTokens,
   estimateMessageTokens,
   estimateTokens,
@@ -60,6 +61,16 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
         code: 'NO_BUILT_IN_PROVIDER',
         message: 'Built-in LLM provider is not configured on this server',
       });
+    }
+
+    /* Same provider, same policy: /api/chat refuses built-in turns once the
+       per-tier monthly quota is spent, and this proxy draws from the same
+       operator-funded budget. The check used to be missing here, which let
+       an authenticated caller keep burning built-in tokens through this
+       endpoint after the main route had already cut them off. */
+    const limitError = await checkBeagleMonthlyLimit(req.userId ?? null, req.user?.tier);
+    if (limitError) {
+      return res.status(429).json({ code: 'MONTHLY_LIMIT', message: limitError.message });
     }
 
     /* `model` is intentionally not read — see  below. */
@@ -124,6 +135,7 @@ router.post('/v1/chat/completions', requireAuth, chatLimiter, async (req, res, n
       teacherPrompt,
       assistantPrompt,
       recall: [memoryBlock?.prompt],
+      clientTimeZone: req.body?.clientTimeZone,
     });
     const systemPrompt = insertProviderIdentity(prompt.systemPrompt, identity);
     let conversation = prompt.conversation;

@@ -61,7 +61,15 @@ import {
   ResearchIcon,
   type UiIcon,
 } from '../../ui/icons';
-import { sourceCardsOf, type SourceCardView } from '@socrates/core/toolCardModel';
+import {
+  formatDurationMs,
+  hostOf,
+  sourceCardsOf,
+  sumDurations,
+  toolTargetOf,
+  toolVerbOf,
+  type SourceCardView,
+} from '@socrates/core/toolCardModel';
 import { hasScaffoldMarkup } from '@socrates/core/learn';
 import type { JsonValue } from '@socrates/contracts';
 import { useCopyFeedback } from '../../lib/clipboard';
@@ -89,6 +97,8 @@ import type { PreviewConversationFile } from './conversationFiles';
 import { MessageFiles, TranscriptFilesProvider, TurnFilesProvider } from './ExecutionArtifacts';
 import { AnswerOutline } from './AnswerOutline';
 import { FindInConversation } from './FindInConversation';
+import { visualizationRendererKind } from './viz/rendererKind';
+import { ToolRunTrace, type ToolRunView } from './ToolRunTrace';
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from '../../ui/ai/Trace';
 import { Marker, MarkerContent, MarkerIcon } from '../../ui/ai/Marker';
 import activityStyles from './turnActivity.module.css';
@@ -534,6 +544,48 @@ function glyphForTool(toolName: string, web: boolean, visualTool: boolean): { Gl
   return { Glyph: WrenchIcon };
 }
 
+/** Tools whose result already occupies the answer surface keep only their
+ *  rendered card; adding a process card beside it would describe the same work
+ *  twice. Connector contracts and internal lookups never earn a card. */
+const TOOL_RUN_CARD_EXCLUDED = new Set([
+  'get_connector_spec',
+  'get_ui_contract',
+  'search_connectors',
+  'read_tool_result',
+  'render_intelligent_ui',
+  'patch_intelligent_ui',
+  'render_visualization',
+  'image_search',
+  'create_document',
+  'create_site',
+  'start_deep_research',
+  'update_knowledge_map',
+]);
+
+function isCodeTool(name: string) {
+  return /code_interpreter|bash|terminal|shell|execute/.test(name);
+}
+
+function pastVerbForTool(name: string, t: Translate) {
+  const key = toolVerbOf(name).key;
+  if (key === 'tool.verb.search') return t({ en: 'Searched the web', zh: '已搜索网页' });
+  if (key === 'tool.verb.fetch') return t({ en: 'Read a web page', zh: '已阅读网页' });
+  if (key === 'tool.verb.code') return t({ en: 'Ran code', zh: '已运行代码' });
+  if (key === 'tool.verb.command') return t({ en: 'Ran a command', zh: '已运行命令' });
+  if (key === 'tool.verb.memory') return t({ en: 'Saved memory', zh: '已保存记忆' });
+  if (key === 'tool.verb.document') return t({ en: 'Drafted a document', zh: '已起草文档' });
+  if (key === 'tool.verb.read') return t({ en: 'Read a file', zh: '已读取文件' });
+  if (key === 'tool.verb.image') return t({ en: 'Viewed an image', zh: '已查看图片' });
+  if (key === 'tool.verb.write') return t({ en: 'Created a file', zh: '已创建文件' });
+  if (key === 'tool.verb.edit') return t({ en: 'Edited a file', zh: '已编辑文件' });
+  if (key === 'tool.verb.visual') return t({ en: 'Created a visual', zh: '已创建可视化' });
+  if (key === 'tool.verb.cite') return t({ en: 'Checked references', zh: '已核对引用' });
+  if (key === 'tool.verb.site') return t({ en: 'Created a site', zh: '已创建站点' });
+  if (key === 'tool.verb.schedule') return t({ en: 'Scheduled a task', zh: '已安排任务' });
+  if (key === 'tool.verb.connector') return t({ en: 'Used a connected app', zh: '已使用连接应用' });
+  return t({ en: 'Used a tool', zh: '已使用工具' });
+}
+
 function toolState(
   result: unknown,
   isError: boolean | undefined,
@@ -636,6 +688,17 @@ function LiveActivity() {
     } else if (nodeTypes.includes('chart')) {
       title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
     }
+  } else if (name === 'render_visualization') {
+    const renderer = visualizationRendererKind(input?.template);
+    if (renderer === 'echarts' || renderer === 'plotly') {
+      title = t({ en: 'Drawing the chart', zh: '正在绘制图表' });
+    } else if (renderer === 'mermaid' || input?.template === 'svg_illustration') {
+      title = t({ en: 'Drawing the diagram', zh: '正在绘制示意图' });
+    } else if (input?.template === 'interactive_simulation') {
+      title = t({ en: 'Preparing simulation', zh: '正在准备模拟实验' });
+    } else if (renderer === 'three') {
+      title = t({ en: 'Building the 3D scene', zh: '正在构建三维场景' });
+    }
   } else if (name === 'code_interpreter') {
     const progress = inputOf(records?.find((record) => toolId(record) === tool?.toolCallId));
     if (progress?.phase === 'queued')
@@ -666,36 +729,50 @@ function LiveActivity() {
         zh: `已找到 ${sites.size} 个网站`,
       });
   }
+  const line = (
+    <TraceLine status="running" className={activityStyles.runHeader}>
+      <TraceIcon className={activityStyles.runIcon}>
+        {!tool ? (
+          <BulbIcon size={16} className={styles.toolGlyphRunning} />
+        ) : mark ? (
+          <img
+            className={styles.toolMark}
+            data-mono={toolMarkIsMono(name) || undefined}
+            src={mark}
+            alt=""
+            width={16}
+            height={16}
+          />
+        ) : (
+          <Glyph size={16} className={styles.toolGlyphRunning} />
+        )}
+      </TraceIcon>
+      <TraceTitle key={title} className={activityStyles.runTitle}>
+        {title}
+      </TraceTitle>
+      {target && (
+        <>
+          <span className={activityStyles.runDot} aria-hidden>
+            ·
+          </span>
+          <TraceDescription className={`${activityStyles.target} ${activityStyles.runDetail}`}>
+            {target}
+          </TraceDescription>
+        </>
+      )}
+    </TraceLine>
+  );
+  // Running work uses the same quiet inline line as its settled form, so
+  // completion never introduces a separate surface above the answer.
   return (
     <Trace
-      className={activityStyles.entry}
+      className={`${activityStyles.entry} ${activityStyles.runTrace}`}
       data-status="running"
       data-activity-id="current"
       role="status"
       aria-atomic="true"
     >
-      <TraceLine status="running">
-        <TraceIcon>
-          {!tool ? (
-            <BulbIcon size={16} className={styles.toolGlyphRunning} />
-          ) : mark ? (
-            <img
-              className={styles.toolMark}
-              data-mono={toolMarkIsMono(name) || undefined}
-              src={mark}
-              alt=""
-              width={16}
-              height={16}
-            />
-          ) : (
-            <Glyph size={16} className={styles.toolGlyphRunning} />
-          )}
-        </TraceIcon>
-        <TraceTitle key={title} className={activityStyles.title}>
-          {title}
-        </TraceTitle>
-        {target && <TraceDescription className={activityStyles.target}>{target}</TraceDescription>}
-      </TraceLine>
+      {line}
     </Trace>
   );
 }
@@ -1280,6 +1357,13 @@ function MessageActions({
           </TurnActionButton>
         </div>
       )}
+      {canRegenerate && (
+        <ActionBarPrimitive.Reload asChild>
+          <TurnActionButton aria-label={retry}>
+            <ReloadIcon size={16} data-no-autosize />
+          </TurnActionButton>
+        </ActionBarPrimitive.Reload>
+      )}
       {reading && (
         <TurnActionButton
           selected={speech.playing}
@@ -1536,6 +1620,143 @@ function useOrderedResponsePages() {
   }, [content, id, metadata?.custom, status, steps, records]);
 }
 
+/** Completed tool work settles into one quiet line in the answer's own column.
+ *  The line keeps the public verb and timing; raw arguments, diagnostics and
+ *  output stay local to the renderer. A turn with any unfinished step keeps the
+ *  execution notice instead of claiming a clean run. */
+function useSettledToolRun(): ToolRunView | null {
+  const t = useLanguage();
+  const readOnly = useContext(TranscriptReadOnlyContext);
+  const { content, id, status } = useAuiState((state) => state.message);
+  const steps = useContext(ToolTraceContext);
+  const records = useContext(MessageToolRecordsContext).get(id) ?? emptyToolRecords;
+  const surfaces = useContext(SurfaceIndexContext);
+  const previews = useContext(StreamingSurfaceContext);
+  return useMemo(() => {
+    if (readOnly || status?.type !== 'complete') return null;
+    const recordsById = new Map(records.map((record) => [toolId(record), inputOf(record)]));
+    const calls: Array<{
+      id: string;
+      name: string;
+      web: ReturnType<typeof webActivityKind>;
+      sites: Set<string>;
+      pageCount: number;
+      target: string;
+      durationMs: number | undefined;
+    }> = [];
+    for (const part of content) {
+      if (part.type !== 'tool-call') continue;
+      const name = part.toolName;
+      if (TOOL_RUN_CARD_EXCLUDED.has(name)) continue;
+      const key = stepKey(id, part.toolCallId);
+      const state = displayedToolState(
+        name,
+        part.args,
+        part.result,
+        part.isError,
+        steps.get(key),
+        status,
+        surfaces.has(key) && !previews.has(key),
+      );
+      if (state !== 'done') return null;
+      const record = recordsById.get(part.toolCallId);
+      const input = inputOf(part.args) ?? record;
+      const web = webActivityKind(name);
+      const sites = new Set<string>();
+      let pageCount = 0;
+      if (web === 'search') {
+        for (const page of searchSources(part.result)) if (page.host) sites.add(page.host);
+      } else if (web === 'read') {
+        const urls = Array.isArray(input?.urls) ? input.urls : [input?.url];
+        for (const url of urls) {
+          if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) continue;
+          const host = hostOf(url);
+          if (host) sites.add(host);
+          pageCount += 1;
+        }
+        pageCount = Math.max(pageCount, 1);
+      }
+      // A successful search with no valid pages is already explained by the
+      // empty-result notice; a card claiming a search would be misleading.
+      if (web === 'search' && !sites.size) continue;
+      // Inputs exposed in the card are limited to the public intent: a search
+      // query, a page host or the name of a file the reader already attached.
+      // Code, connector and command payloads never leave the tool.
+      const target =
+        web || name === 'read_attachment' || name === 'Read' || name === 'read_file'
+          ? toolTargetOf(name, input)
+          : '';
+      const durationMs = typeof record?.durationMs === 'number' ? record.durationMs : undefined;
+      calls.push({ id: part.toolCallId, name, web, sites, pageCount, target, durationMs });
+    }
+    if (!calls.length) return null;
+    const siteCount = new Set(calls.flatMap((call) => [...call.sites])).size;
+    const allWeb = calls.every((call) => call.web);
+    let title: string;
+    if (allWeb) {
+      const searches = calls.some((call) => call.web === 'search');
+      const reads = calls.some((call) => call.web === 'read');
+      if (searches) {
+        title = reads
+          ? t({ en: 'Researched the web', zh: '已检索并阅读网页' })
+          : t({ en: 'Searched the web', zh: '已搜索网页' });
+      } else {
+        const pages = calls.reduce((total, call) => total + call.pageCount, 0);
+        title =
+          pages <= 1
+            ? t({ en: 'Read a web page', zh: '已阅读网页' })
+            : t({ en: `Read ${pages} pages`, zh: `已阅读 ${pages} 个网页` });
+      }
+    } else if (calls.every((call) => isCodeTool(call.name))) {
+      title = t({ en: 'Ran code', zh: '已运行代码' });
+    } else if (calls.length === 1) {
+      title = pastVerbForTool(calls[0].name, t);
+    } else {
+      title = t({ en: `Used ${calls.length} tools`, zh: `使用了 ${calls.length} 个工具` });
+    }
+    const detailParts: string[] = [];
+    if (siteCount) {
+      detailParts.push(
+        t({
+          en: `${siteCount} ${siteCount === 1 ? 'site' : 'sites'}`,
+          zh: `${siteCount} 个网站`,
+        }),
+      );
+    } else if (calls.length > 1) {
+      detailParts.push(t({ en: `${calls.length} steps`, zh: `${calls.length} 个步骤` }));
+    }
+    const duration = formatDurationMs(sumDurations(calls.map((call) => call.durationMs)));
+    if (duration) detailParts.push(duration);
+    return {
+      title,
+      detail: detailParts.join(' · '),
+      steps: calls.map((call) => {
+        const meta: string[] = [];
+        if (call.web === 'search' && call.sites.size) {
+          meta.push(
+            t({
+              en: `${call.sites.size} ${call.sites.size === 1 ? 'site' : 'sites'}`,
+              zh: `${call.sites.size} 个网站`,
+            }),
+          );
+        }
+        const stepDuration = formatDurationMs(call.durationMs);
+        if (stepDuration) meta.push(stepDuration);
+        return {
+          id: call.id,
+          Icon: glyphForTool(call.name, Boolean(call.web), false).Glyph,
+          title:
+            call.web === 'read' && call.pageCount > 1
+              ? t({ en: `Read ${call.pageCount} pages`, zh: `已阅读 ${call.pageCount} 个网页` })
+              : pastVerbForTool(call.name, t),
+          target: call.target,
+          meta: meta.join(' · '),
+        };
+      }),
+    };
+  }, [content, id, previews, readOnly, records, status, steps, surfaces, t]);
+}
+
 // Keep execution metadata local to this answer. Only an incomplete-work notice
 // and retry action stay public; step names, arguments, diagnostics and raw
 // output are never listed in the transcript.
@@ -1630,7 +1851,7 @@ function ExecutionHistory() {
           <ActionBarPrimitive.Reload asChild>
             <Button
               color="secondary"
-              variant="soft"
+              variant="outline"
               pill
               size="sm"
               className={activityStyles.noticeRetry}
@@ -1647,6 +1868,7 @@ function ExecutionHistory() {
 function AssistantParts() {
   const { content, status } = useAuiState((state) => state.message);
   const running = status?.type === 'running';
+  const settledRun = useSettledToolRun();
   const partsRoot = useRef<HTMLDivElement>(null);
   const outlineCandidate =
     !running && content.some((part) => part.type === 'text' && /^ {0,3}#{1,3}\s/m.test(part.text));
@@ -1654,8 +1876,9 @@ function AssistantParts() {
     <>
       {outlineCandidate && <AnswerOutline parts={partsRoot} />}
       <div ref={partsRoot} className={activityStyles.parts}>
-        <MessagePrimitive.Parts components={parts} />
+        {settledRun && <ToolRunTrace run={settledRun} />}
         {running && <LiveActivity />}
+        <MessagePrimitive.Parts components={parts} />
         <ExecutionHistory />
       </div>
     </>

@@ -27,11 +27,7 @@ export default function SurfaceSlider({
   const tick = (entry: number) => formatSliderValue(entry, step);
   return (
     <Box className={styles.surfaceControl} data-continuous={marks?.length === 0 || undefined}>
-      <Group
-        justify={marks?.length === 0 ? 'flex-start' : 'space-between'}
-        gap={8}
-        align="baseline"
-      >
+      <Group justify="space-between" gap={8} align="baseline">
         <Text className={styles.surfaceControlLabel}>
           <RichText inline text={label} />
         </Text>

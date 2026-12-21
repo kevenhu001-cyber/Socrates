@@ -589,6 +589,7 @@ export default function Workspace() {
     <AppShell
       ref={shellRef}
       className={styles.shell}
+      inert={(mobile && drawerOpened) || undefined}
       withBorder={false}
       disabled={settingsPage}
       data-reference-chrome={homePage || pluginsPage || tasksPage || undefined}
@@ -621,8 +622,10 @@ export default function Workspace() {
             aria-expanded={drawerOpened}
             aria-haspopup="dialog"
           >
-            {homePage || activeThread ? (
+            {homePage ? (
               <PanelIcon size={20} />
+            ) : activeThread ? (
+              <MobileMenuIcon size={22} />
             ) : pluginsPage || tasksPage ? (
               <SidebarIcon size={20} />
             ) : (
@@ -986,23 +989,6 @@ function Navigation({
           </Popover>
         )}
         <div className={styles.navHeaderActions}>
-          {!collapsed && (
-            <ActionHint label={searchHint} side="bottom">
-              <SdkButton
-                color="secondary"
-                variant="ghost"
-                uniform
-                size="md"
-                className={styles.chromeButton}
-                onClick={onOpenSearch}
-                aria-label={search}
-                aria-keyshortcuts="Control+K Meta+K"
-                title={searchHint}
-              >
-                <SearchIcon size={18} />
-              </SdkButton>
-            </ActionHint>
-          )}
           <ActionHint label={collapseHint} side="bottom">
             <SdkButton
               color="secondary"
@@ -1025,34 +1011,33 @@ function Navigation({
       <div className={styles.navRows}>
         {rowTip(
           newChatHint,
-          <Link
+          <NavLink
             to="/"
+            end
             onClick={onNavigate}
             className={styles.newChat}
-            aria-current={location.pathname === '/' ? 'page' : undefined}
             aria-label={newChat}
             aria-keyshortcuts="Control+Shift+O Meta+Shift+O"
             title={newChatHint}
           >
             <NewChatIcon size={20} />
             <span>{newChat}</span>
-          </Link>,
+          </NavLink>,
         )}
-        {collapsed &&
-          rowTip(
-            searchHint,
-            <button
-              type="button"
-              className={styles.navLink}
-              onClick={onOpenSearch}
-              aria-label={search}
-              aria-keyshortcuts="Control+K Meta+K"
-              title={searchHint}
-            >
-              <SearchIcon size={20} />
-              <span>{search}</span>
-            </button>,
-          )}
+        {rowTip(
+          searchHint,
+          <button
+            type="button"
+            className={styles.navLink}
+            onClick={onOpenSearch}
+            aria-label={search}
+            aria-keyshortcuts="Control+K Meta+K"
+            title={searchHint}
+          >
+            <SearchIcon size={20} />
+            <span>{search}</span>
+          </button>,
+        )}
         {homeRoute && collapsed && (
           <Popover
             position="right-start"

@@ -30,9 +30,6 @@
   --segmented-control-gutter: 0px;
   --segmented-control-thumb-background: var(--sc-segment-selected, var(--sc-panel));
 }
-.homeMode [role='radio']:focus-visible {
-  outline-offset: -2px;
-}
 /* The selected segment keeps full ink; only the resting label is dimmed. */
 .homeMode :is([role='radio'][data-state='off']) {
   color: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 74%, transparent);
@@ -83,10 +80,6 @@
 .threadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--sc-hover);
 }
-.threadTitleButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .threadTitleText {
   min-width: 0;
   overflow: hidden;
@@ -133,10 +126,6 @@
 .mobileThreadTitleButton:is(:hover, :focus-visible, [aria-expanded='true']) {
   background: color-mix(in srgb, var(--sc-text) 8%, transparent);
 }
-.mobileThreadTitleButton:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .mobileThreadTitleText {
   min-width: 0;
   overflow: hidden;
@@ -161,6 +150,10 @@
   align-items: center;
   gap: 2px;
   margin-inline-start: auto;
+  padding-inline: 2px;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-pill);
+  box-shadow: var(--sc-pill-shadow);
 }
 @media (max-width: 23em) {
   .mobileThreadTitleButton {
@@ -175,7 +168,7 @@
   }
 }
 .mobileThreadTrail button {
-  color: var(--sc-dimmed);
+  color: var(--sc-phone-text, var(--sc-dimmed));
 }
 
 .threadTitle {
@@ -208,6 +201,7 @@
 }
 
 .viewport:not([data-empty]) {
+  container: chat-scroll / inline-size;
   margin-block-start: calc(-1 * var(--chat-overlap));
   padding-block-start: var(--chat-overlap);
   scroll-padding-block-start: calc(var(--chat-overlap) + 1rem);
@@ -366,47 +360,43 @@
   align-self: center;
 }
 
-.input > textarea,
-.input > .directiveInline {
+.input > textarea {
   grid-area: 1 / 1;
 }
 
-/* Capability modes read as inline text metadata, not as a second toolbar
-   pill. The token is transparent and typographic; color carries the same
-   restrained capability language used in the tools menu. */
-.directiveInline {
+/* Capability modes are compact metadata in the control row, not a second
+   toolbar. The token uses the composer's quiet gray language; color stays in
+   the source menu rather than turning the draft surface into a status badge. */
+.directiveChip {
   position: relative;
-  z-index: 1;
-  justify-self: start;
-  align-self: start;
   display: inline-flex;
   align-items: center;
   gap: var(--sc-sp-1);
   box-sizing: border-box;
   width: max-content;
-  max-width: calc(100% - 20px);
+  max-width: 11rem;
   min-width: 0;
-  min-height: 28px;
+  min-height: 32px;
   padding: 0 var(--sc-sp-2);
   overflow: visible;
-  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  border: 0;
   border-radius: var(--sc-radius-pill);
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  color: var(--sc-link);
+  background: color-mix(in srgb, var(--sc-composer-bg) 84%, var(--sc-text));
+  color: var(--sc-text);
   font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: 1.625rem;
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
+  line-height: var(--sc-leading-snug);
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
-.directiveInline:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  border-color: color-mix(in srgb, currentColor 38%, transparent);
+.directiveChip:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--sc-composer-bg) 74%, var(--sc-text));
 }
-.directiveInline > span {
+.directiveChip > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -416,63 +406,28 @@
   opacity: 0.72;
 }
 @media (max-width: 47.999em), (pointer: coarse) {
-  .directiveInline::after {
+  .directiveChip {
+    min-height: var(--sc-control-touch);
+    padding-inline: var(--sc-sp-3);
+  }
+  .directiveChip::after {
     content: '';
     position: absolute;
-    inset: -8px -4px;
+    inset: 0;
   }
 }
-.directiveInline svg {
+.directiveChip svg {
   flex: none;
   width: 15px;
   height: 15px;
   color: inherit;
 }
-.directiveInline[data-preset='image'],
-.directiveInline[data-preset='explore'] {
-  color: var(--sc-data-1);
-}
-.directiveInline[data-preset='analyze'] {
-  color: var(--sc-data-2);
-}
-.directiveInline[data-preset='study'] {
-  color: var(--sc-data-4);
-}
-.directiveInline[data-preset='write'] {
-  color: var(--sc-data-6);
-}
-.directiveInline[data-preset='site'] {
-  color: var(--sc-data-3);
-}
-.directiveInline:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
-.composer[data-stacked] .directiveInline {
-  margin-inline-start: 8px;
-}
 @media (forced-colors: active) {
-  .directiveInline {
+  .directiveChip {
     color: ButtonText;
+    border: 1px solid ButtonBorder;
+    background: ButtonFace;
   }
-}
-
-/* Hidden measurement twin of the textarea: same font metrics and wrap
-   behavior, width driven from JS, so the single-row layout can tell whether
-   the draft wraps before committing to the stacked shape. */
-.inputMirror {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  height: 0;
-  overflow: hidden;
-  visibility: hidden;
-  pointer-events: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--sc-fs-base);
-  line-height: 1.625rem;
-  text-indent: var(--directive-indent, 0px);
 }
 
 .input textarea {
@@ -487,7 +442,6 @@
   font-size: var(--sc-fs-base);
   line-height: 1.625rem;
   color: var(--mantine-color-text);
-  text-indent: var(--directive-indent, 0px);
   overflow-wrap: anywhere;
 }
 
@@ -511,13 +465,9 @@
 :global([data-mantine-color-scheme='dark']) .composer {
   --composer-edge: transparent;
 }
-.composer:has(textarea:focus) {
-  box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
-}
-.composer:has(textarea:focus-visible) {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -1px;
-}
+/* Text entry shows focus through the caret, like every other input in the
+   app: the composer keeps its resting border and shadow while the reader
+   types. Forced colors below restore an explicit focus outline. */
 @media (forced-colors: active) {
   .composer {
     border-color: ButtonBorder;
@@ -791,6 +741,7 @@
 @media (max-width: 47.999em), (pointer: coarse) {
   .modelSettingsPanel:is(.modelSettingsPanel) {
     --picker-row: var(--sc-control-touch);
+    font-size: var(--sc-fs-base);
   }
   .modelSearch input[type='search'] {
     font-size: var(--sc-fs-base);
@@ -890,6 +841,31 @@
 .toolsMenu .menuRow > svg {
   flex: none;
 }
+/* Capability glyphs use the shared categorical tint order. File/system rows
+   remain neutral; color is reserved for the creation and study verbs. */
+.toolsMenu [data-preset='research'] .menuRow > svg,
+.toolsMenu [data-preset='explore'] .menuRow > svg,
+.toolsMenu [data-preset='image'] .menuRow > svg {
+  color: var(--sc-data-1);
+}
+.toolsMenu [data-preset='analyze'] .menuRow > svg {
+  color: var(--sc-data-2);
+}
+.toolsMenu [data-preset='site'] .menuRow > svg,
+.toolsMenu [data-tool='apps'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-3);
+}
+.toolsMenu [data-preset='study'] .menuRow > svg,
+.toolsMenu [data-tool='canvas'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-4);
+}
+.toolsMenu [data-tool='exam'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-5);
+}
+.toolsMenu [data-preset='write'] .menuRow > svg,
+.toolsMenu [data-tool='templates'] :global(.mantine-Menu-itemSection) svg {
+  color: var(--sc-data-6);
+}
 .toolsMenu .menuChecked svg {
   width: var(--sc-sp-4);
   height: var(--sc-sp-4);
@@ -908,23 +884,7 @@
 .toolsMenu .menuRowHint {
   font-size: var(--sc-fs-sm);
 }
-.toolsMenu [data-preset='image'] .menuRow > svg,
-.toolsMenu [data-preset='explore'] .menuRow > svg {
-  color: var(--sc-data-1);
-}
-.toolsMenu [data-preset='analyze'] .menuRow > svg {
-  color: var(--sc-data-2);
-}
-.toolsMenu [data-preset='study'] .menuRow > svg {
-  color: var(--sc-data-4);
-}
-.toolsMenu [data-preset='write'] .menuRow > svg {
-  color: var(--sc-data-6);
-}
-.toolsMenu [data-preset='site'] .menuRow > svg {
-  color: var(--sc-data-3);
-}
-.menuAccentGlyph {
+.toolsMenu .menuChecked {
   color: var(--sc-link);
 }
 .shareVisibility :global(.mantine-RadioGroup-label) {
@@ -1069,8 +1029,6 @@
   border-color: transparent;
 }
 .composeArea:has(.composer[data-voice]) .starter,
-.composeArea:has(.composer[data-voice]) .homeActions,
-.composeArea:has(.composer[data-voice]) .mobileSuggestions,
 .composer[data-voice] > :not(.composerOptions),
 .composer[data-voice] .composerOptions > :not(.voiceBar) {
   display: none;
@@ -1208,7 +1166,7 @@
   white-space: nowrap;
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
-  border-radius: var(--sc-radius-panel);
+  border-radius: var(--sc-radius-dialog);
   box-shadow: var(--sc-shadow-picker);
 }
 .modelSettingsPanel .modelChoices {
@@ -1253,10 +1211,6 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-primary-solid: var(--sc-action);
-  --color-background-primary-solid-hover: var(--sc-action-hover);
-  --color-background-primary-solid-active: var(--sc-action-hover);
-  --color-text-primary-solid: var(--sc-action-text);
   --color-background-disabled: var(--sc-active);
   --color-text-disabled: var(--sc-placeholder);
 }
@@ -1265,16 +1219,6 @@
   height: 36px;
 }
 
-.sendControl .sendButton[data-generating] {
-  --color-background-primary-solid: var(--color-text);
-  --color-background-primary-solid-hover: color-mix(
-    in srgb,
-    var(--color-text),
-    var(--color-surface) 15%
-  );
-  --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
-  --color-text-primary-solid: var(--color-surface);
-}
 .configureModel {
   display: block;
   text-align: center;
@@ -1352,10 +1296,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.attachmentThumb:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 1px;
 }
 .attachmentOverlay {
   position: absolute;
@@ -1517,7 +1457,7 @@
   background: var(--sc-bubble, var(--sc-soft));
   color: var(--sc-bubble-text, inherit);
   font-size: var(--sc-fs-body);
-  line-height: var(--sc-leading-prose);
+  line-height: var(--sc-leading-normal);
   white-space: pre-wrap;
 }
 
@@ -1539,8 +1479,6 @@
   display: none;
 }
 
-/* Voice-mode entry: a blue circle where the send arrow would sit. Desktop
-   keeps the send control; the phone swaps them per draft state below. */
 .assistantMessage {
   line-height: var(--sc-leading-prose);
 }
@@ -1819,10 +1757,6 @@
   font-size: 0.875em;
   overflow-wrap: anywhere;
 }
-.markdown .tableScroll:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 .markdown table {
   width: 100%;
   border-collapse: collapse;
@@ -1914,9 +1848,6 @@
   line-height: 1.625;
 }
 
-.edit:has(.editInput:focus-visible) {
-  box-shadow: inset 0 0 0 1px var(--sc-line-soft);
-}
 .edit button {
   min-height: 36px;
   padding-inline: 13px;
@@ -2081,10 +2012,6 @@
   flex: none;
   color: var(--sc-faint);
 }
-.sourceLink:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
 .sourceLink {
   display: flex;
   align-items: center;
@@ -2187,8 +2114,8 @@
 
 /* Reserve an action row while generating so its arrival does not shift the scrollport. */
 .bottom {
-  --turn-action-size: var(--sc-control);
-  --turn-action-glyph: 18px;
+  --turn-action-size: 28px;
+  --turn-action-glyph: 16px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -2210,7 +2137,7 @@
 }
 /* Keep glyphs quiet and aligned to the prose edge, not a toolbar panel. */
 .message[data-author='assistant'] .bottom {
-  --turn-action-ink: color-mix(in srgb, var(--sc-dimmed) 87%, var(--sc-canvas));
+  --turn-action-ink: var(--sc-dimmed);
   position: relative;
   margin-inline-start: calc((var(--turn-action-glyph) - var(--turn-action-size)) / 2);
   min-block-size: calc(var(--turn-action-size) + 8px);
@@ -2303,10 +2230,6 @@
 .bottom .responseSourcesTrigger:is(:hover, [aria-expanded='true']) {
   color: var(--sc-text);
   background: var(--sc-hover);
-}
-.bottom .responseSourcesTrigger:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -1px;
 }
 .versionGroup {
   display: inline-flex;
@@ -2403,12 +2326,6 @@
     width: 21px;
     height: 21px;
   }
-  .composer .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-action);
-    --color-background-primary-solid-hover: var(--sc-action-hover);
-    --color-background-primary-solid-active: var(--sc-action-hover);
-    --color-text-primary-solid: var(--sc-action-text);
-  }
   .assistantMessage .markdown:has(+ [data-activity-id]) {
     margin-block-end: var(--sc-sp-3);
   }
@@ -2445,11 +2362,7 @@
     border-color: var(--composer-edge, var(--sc-composer-line));
     box-shadow: var(--sc-shadow-composer, none);
   }
-  .thread .composer:has(textarea:focus) {
-    box-shadow: var(--sc-shadow-composer-focus, var(--sc-shadow-composer, none));
-  }
-  .composer .input textarea,
-  .composer .inputMirror {
+  .composer .input textarea {
     font-size: var(--sc-fs-base);
     color: var(--chat-ink);
   }
@@ -2506,42 +2419,6 @@
     background: var(--sc-desktop-edge, var(--sc-group));
   }
 
-  .composer[data-inline-app]:not([data-stacked], [data-voice]) {
-    grid-template-areas: 'files files files files files' 'add context input options send';
-    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
-  }
-  .composer[data-inline-app] .contextChip {
-    color: var(--sc-link);
-    font-weight: var(--sc-weight-bold);
-    padding-inline: 0;
-    min-height: 28px;
-    max-width: min(10rem, 24cqi);
-  }
-  .composer[data-inline-app] .contextChip :global(.mantine-Button-section[data-position='left']) {
-    margin-inline-end: 4px;
-  }
-  .composer[data-inline-app] .contextChip img {
-    width: 14px;
-    height: 14px;
-  }
-  .composer[data-inline-app]
-    .contextChip:is(:hover, :focus-visible)
-    :global(.mantine-Button-section[data-position='left']) {
-    display: none;
-  }
-  .composer[data-inline-app]
-    .contextChip:is(:hover, :focus-visible)
-    :global(.mantine-Button-section[data-position='right']) {
-    order: -1;
-    width: 14px;
-    margin: 0 4px 0 0;
-  }
-  .composer[data-inline-app]
-    .contextChip:not(:is(:hover, :focus-visible))
-    :global(.mantine-Button-section[data-position='right']) {
-    display: none;
-  }
-
   .composerMenu.toolsMenu {
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
@@ -2575,14 +2452,10 @@
   .toolsMenu .menuRowTitle {
     font-weight: var(--sc-weight-regular);
   }
-  .toolsMenu .menuRowHint {
-    color: var(--sc-faint);
-    font-size: inherit;
-  }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     inline-size: var(--sc-sp-4);
     margin-inline-end: var(--sc-sp-2);
-    color: var(--sc-dimmed);
+    color: inherit;
   }
   .toolsMenu svg {
     width: var(--sc-sp-4);
@@ -2592,7 +2465,7 @@
     justify-self: center;
   }
   .toolsMenu .menuKbd {
-    margin-inline-start: auto;
+    display: none;
   }
   .toolsMenu .toolsGroup,
   .toolsMenu .toolsGrid {
@@ -2601,18 +2474,15 @@
   .toolsMenu .toolsGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .toolsMenu .toolsGroup :global(.mantine-Menu-label),
-  .toolsMenu :global(.mantine-Menu-divider) {
+  .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
     display: none;
   }
-  .toolsMenu:not(
-      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):hover)
-    ):not(
-      :has(:where([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']):focus)
-    )
-    .toolsGroup:first-of-type
-    .toolsGrid
-    [role='menuitem']:first-child {
+  /* The compact desktop menu keeps only the outcome label; descriptions
+     moved into the row itself would force a second line at this width. */
+  .toolsMenu .menuRowHint {
+    display: none;
+  }
+  .toolsMenu [aria-checked='true']:not([data-hovered], :focus-visible) {
     background: var(--sc-hover);
   }
 }
@@ -2665,7 +2535,7 @@
   .footer[data-empty]
     .composer
     :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
-    inset: calc((var(--sc-control-touch) - var(--sc-control-small)) / 2);
+    inset: 4px;
   }
 }
 
@@ -2696,10 +2566,20 @@
 .scrollToBottom {
   position: absolute;
   inset-block-start: -0.375rem;
-  inset-inline-end: var(--sc-sp-2);
+  inset-inline-end: 50%;
+  translate: 50% 0;
   transform: translateY(-100%);
   background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-float);
+  box-shadow: var(--sc-shadow-compact-control);
+}
+
+/* A 48rem transcript with room for the jump button in the outer gutter. */
+@container chat-scroll (min-width: 56rem) {
+  .scrollToBottom {
+    inset-inline-end: auto;
+    inset-inline-start: calc(100% + var(--sc-sp-3));
+    translate: none;
+  }
 }
 
 .scrollToBottom:disabled {
@@ -2729,6 +2609,39 @@
   }
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-3), env(safe-area-inset-bottom));
+  }
+  /* The reference's generating bar is one 48px pill: add, draft, dictation
+     and the stop disc — no stacked editor or effort label while streaming. */
+  .thread .footer:not([data-empty]) .composer.composer:has(.sendButton[data-generating]) {
+    grid-template-areas:
+      'files files files files files'
+      'add context input options send';
+    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
+    align-items: center;
+    min-height: 48px;
+    padding: 2px;
+    border: 0;
+    row-gap: 0;
+    border-radius: var(--sc-radius-pill);
+  }
+  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input {
+    min-height: 0;
+    padding-top: 0;
+    align-self: center;
+  }
+  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input textarea {
+    padding-inline: 6px;
+  }
+  /* The reference centres the empty follow-up label in the bar: the input
+     sits between a 44px add control and 88px trailing controls, so the
+     leading inset adds that 44px difference back. */
+  .thread
+    .footer:not([data-empty])
+    .composer:has(.sendButton[data-generating])
+    .input
+    textarea:placeholder-shown {
+    padding-inline: calc(var(--sc-control-touch) + var(--sc-sp-0-5)) var(--sc-sp-0-5);
+    text-align: center;
   }
   .footer:not([data-empty]) .composer {
     border-color: transparent;
@@ -2761,7 +2674,7 @@
     inset-block-start: calc(100% + var(--sc-sp-1));
     z-index: 2;
     padding: var(--sc-sp-1);
-    background: var(--sc-phone-control);
+    background: var(--sc-pill);
     box-shadow: var(--sc-shadow-float);
     border-radius: var(--sc-radius-pill);
     flex-wrap: nowrap;
@@ -2780,9 +2693,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .thread {
     --sc-phone-editor-edge: transparent;
-    --sc-composer-focus: var(--sc-phone-input-focus);
-    --sc-composer-action: var(--sc-phone-send);
-    --sc-on-composer-action: var(--sc-action-text);
     --sc-text: var(--sc-phone-text);
     --sc-bubble: var(--sc-phone-bubble);
   }
@@ -2809,14 +2719,12 @@
     width: 44px;
     height: 44px;
     border-radius: var(--sc-radius-circle);
-    background: color-mix(in srgb, var(--sc-phone-control) 80%, transparent);
+    background: var(--sc-pill);
     color: var(--sc-text);
   }
   .thread :is(.figureCard, .surfacePanelWidget),
   .thread .surfaceFramed:not(.surfaceExpanded) {
-    background: var(--sc-phone-card);
     border-radius: var(--sc-radius-menu);
-    border-color: transparent;
   }
   .viewport {
     scrollbar-gutter: auto;
@@ -2829,7 +2737,7 @@
   }
   .home {
     flex: 1 0 auto;
-    padding-block: min(var(--sc-sp-4), 2dvh) 60px;
+    padding-block: min(var(--sc-sp-4), 2dvh) var(--sc-sp-12);
   }
   .homeGreeting {
     --greeting-size: var(--sc-fs-2xl);
@@ -2847,9 +2755,19 @@
     margin: 4px auto;
     flex: 0 1 min(48vw, 13.25rem);
     min-width: 0;
-    height: var(--sc-control-touch);
+    /* Reference pill is 40px tall; the option pseudo-element keeps the
+       44px touch target without growing the visible control. */
+    height: calc(var(--sc-control-touch) - var(--sc-sp-1));
     padding: 0;
     white-space: nowrap;
+  }
+  .homeMode.homeMode [role='radio'] {
+    position: relative;
+  }
+  .homeMode.homeMode [role='radio']::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--sc-sp-0-5)) 0;
   }
   .homeMode.homeMode [role='radio'] {
     flex: 1;
@@ -2878,7 +2796,8 @@
   }
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 32px);
-    max-height: min(var(--tool-menu-available, 60dvh), 26.125rem);
+    max-height: min(var(--tool-menu-available, 60dvh), 27rem);
+    padding: var(--sc-sp-2);
     border-radius: var(--sc-radius-dialog);
     --chat-glass-base: var(--sc-phone-menu, var(--sc-panel));
     --chat-glass-filter: none;
@@ -2890,29 +2809,53 @@
     font-size: var(--sc-fs-md);
     border-radius: var(--sc-radius-pill);
   }
-  .toolsGrid :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: 52px;
-    padding-inline: 10px;
-    border-radius: var(--sc-radius-panel);
+  /* Phone tools menu: one flat list like the reference — 22px icons, pill
+     rows with title and inline hint on one line. */
+  .toolsMenu .mobileToolsList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
   }
-  .toolsGrid .menuText {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
+  .toolsMenu
+    .mobileToolsList
+    :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
+    min-height: var(--sc-control-touch);
+    padding: var(--sc-sp-1) var(--sc-sp-2);
+    border-radius: var(--sc-radius-pill);
+    font-size: var(--sc-fs-base);
+    line-height: var(--sc-leading-snug);
+    color: var(--sc-text);
   }
-  .toolsGrid .menuRowTitle {
-    display: -webkit-box;
-    max-inline-size: 100%;
-    overflow: hidden;
-    white-space: normal;
-    line-height: 1.25;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .toolsMenu .mobileToolsList .menuRow {
+    gap: var(--sc-sp-3);
   }
-  .toolsGrid .menuRowHint {
-    max-inline-size: 100%;
-    font-size: var(--sc-fs-xs);
-    line-height: 1.25;
+  .toolsMenu .mobileToolsList .menuText {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--sc-sp-3-5);
+  }
+  .toolsMenu .mobileToolsList .menuRowTitle {
+    flex: none;
+    max-inline-size: 62%;
+    font-weight: var(--sc-weight-regular);
+  }
+  .toolsMenu .mobileToolsList .menuRowHint {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+    max-inline-size: none;
+    font-size: var(--sc-fs-base);
+    line-height: inherit;
+    color: var(--sc-phone-muted, var(--sc-dimmed));
+  }
+  .toolsMenu .mobileToolsList :global(.mantine-Menu-itemSection[data-position='left']) {
+    inline-size: 22px;
+    margin-inline-end: var(--sc-sp-3);
+  }
+  .toolsMenu .mobileToolsList svg {
+    width: 22px;
+    height: 22px;
   }
   .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
     padding: 6px 10px 2px;
@@ -3023,7 +2966,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
-    --sc-shadow-composer-focus: var(--sc-shadow-phone-composer-focus);
   }
   .composer {
     --composer-edge: transparent;
@@ -3055,12 +2997,12 @@
   .footer[data-empty] .composer .input {
     padding-block: var(--sc-sp-2) var(--sc-sp-1);
   }
-  /* Reference empty composer: one editor line over the control row, 85px
-     tall at 390px, with the text baseline aligned to the reference padding. */
+  /* Reference empty composer: one editor line over the control row, 89px
+     tall at 390px, with the text inset and baseline aligned to the reference. */
   .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
       :has(.attachmentList:not(:empty))
     ) {
-    row-gap: 0;
+    row-gap: var(--sc-sp-0-5);
   }
   .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
       :has(.attachmentList:not(:empty))
@@ -3069,13 +3011,10 @@
     min-height: 33px;
     padding-block: 7px 0;
   }
-  .composer .directiveInline {
-    margin-inline-start: 14px;
-  }
   .composer .input textarea,
   .composer:not([data-stacked]) .input textarea,
   .composer[data-stacked] .input textarea {
-    padding: 0 14px;
+    padding: 0 11px;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -3089,6 +3028,7 @@
   }
   .addControl button,
   .sendControl .sendButton,
+  .composerOptions .sendButton,
   .dictationButton {
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
@@ -3178,6 +3118,24 @@
     width: 23px;
     height: 23px;
   }
+  /* The shared 18px empty-composer rule is for the 36px desktop control;
+     the phone reference keeps 22px glyphs inside the 44px targets. */
+  .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
+    width: 22px;
+    height: 22px;
+  }
+  .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
+    width: 20px;
+    height: 20px;
+  }
+  .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
+    width: 23px;
+    height: 23px;
+  }
+  .composer .sendButton[data-voice-shortcut] svg {
+    width: 25px;
+    height: 25px;
+  }
 
   .addControl,
   .sendControl {
@@ -3185,21 +3143,6 @@
   }
   .addControl {
     grid-auto-flow: column;
-  }
-  .sendControl .sendButton,
-  .sendControl .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-composer-action);
-    --color-background-primary-solid-hover: color-mix(
-      in srgb,
-      var(--sc-composer-action),
-      var(--sc-on-composer-action) 12%
-    );
-    --color-background-primary-solid-active: var(--color-background-primary-solid-hover);
-    --color-text-primary-solid: var(--sc-on-composer-action);
-  }
-  .sendControl .sendButton[data-generating] {
-    --color-background-primary-solid: var(--sc-phone-new);
-    --color-text-primary-solid: var(--sc-action-text);
   }
   .mobileSettingsTrigger {
     min-width: 60px;
@@ -3224,7 +3167,7 @@
     opacity: 0.85;
   }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
-    background: var(--sc-phone-control);
+    background: var(--sc-phone-selected, var(--sc-phone-control));
     color: inherit;
   }
   .footer[data-empty] {
@@ -3374,12 +3317,22 @@
   container: figure / inline-size;
   min-width: 0;
   margin-block: 0;
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
 .figureCard[data-figure-kind='document'] {
   margin-block: 1em;
+}
+@media (forced-colors: active) {
+  .figureCard,
+  .surfacePanelWidget,
+  .surfaceFramed:not(.surfaceExpanded) {
+    border-color: ButtonBorder;
+  }
+  .surfaceIconAction {
+    color: ButtonText;
+  }
 }
 .figureCard[data-viz-language='mermaid'] {
   border-color: transparent;
@@ -3428,7 +3381,8 @@
   background: transparent;
 }
 :is(.surfacePanelWidget, .surfaceFramed:not(.surfaceExpanded))
-  .figureCard:not(.liveSessionPinned .figureCard) .figureCaption {
+  .figureCard:not(.liveSessionPinned .figureCard)
+  .figureCaption {
   margin-inline: 0;
 }
 
@@ -3446,19 +3400,19 @@
   min-block-size: var(--sc-control-small);
   min-inline-size: var(--sc-control-small);
   padding-inline: var(--sc-sp-2-5);
-  border: 0;
+  border: 1px solid var(--sc-line);
   border-radius: var(--sc-radius-pill);
-  background: transparent;
-  color: var(--sc-dimmed);
+  background: var(--sc-panel);
+  color: var(--sc-text);
   font: inherit;
-  font-size: var(--sc-fs-xs);
+  font-size: var(--sc-fs-sm);
   cursor: pointer;
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .vizTab:hover {
-  color: var(--sc-text);
+  background: var(--sc-hover);
 }
 .vizBody {
   position: relative;
@@ -3501,7 +3455,7 @@
   width: 0.375rem;
   height: 0.375rem;
   border-radius: var(--sc-radius-circle);
-  background: currentColor;
+  background: var(--sc-chart-primary);
 }
 .vizFail {
   flex-wrap: wrap;
@@ -3548,9 +3502,6 @@
 @media (max-width: 47.999em) {
   .vizDiagram .mermaidHost {
     padding-inline: 0;
-  }
-  .figureTitle {
-    font-size: var(--sc-fs-ui);
   }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -3693,15 +3644,40 @@
   margin-bottom: var(--sc-sp-1);
 }
 .surfaceIconAction {
-  flex: 0 0 2rem;
-  height: 2rem;
+  flex: 0 0 28px;
+  height: 28px;
   padding: 0;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-circle);
+  border: 0;
+  border-radius: var(--sc-radius-row);
   color: var(--sc-dimmed);
+  background: transparent;
 }
-.surfaceIconAction:hover {
+.surfaceIconAction:is(:hover, :focus-visible) {
   color: var(--sc-text);
+  background: var(--sc-hover);
+}
+/* Neutral secondary actions keep the figure surface. Semantic actions
+   and disabled controls retain the colors supplied by their renderer. */
+:is(.surface, .figureCard)
+  :global(.mantine-Button-root[data-variant='light']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [data-tone]
+  ) {
+  background: var(--sc-panel);
+  border-color: var(--sc-line);
+  color: var(--sc-text);
+}
+:is(.surface, .figureCard)
+  :global(.mantine-Button-root[data-variant='light']):not(
+    :disabled,
+    [data-disabled],
+    [data-loading],
+    [data-tone]
+  ):is(:hover, :active) {
+  background: var(--sc-hover);
+  border-color: var(--sc-line-strong);
 }
 .surfaceReset {
   min-block-size: var(--sc-control-small);
@@ -3718,6 +3694,7 @@
     flex-basis: var(--sc-control-touch);
     height: var(--sc-control-touch);
     border-color: transparent;
+    background: transparent;
   }
   .surfaceIconAction::before {
     position: absolute;
@@ -3747,7 +3724,7 @@
    the surface itself, while the content panel supplies grouping only. */
 .surfaceFramed:not(.surfaceExpanded) {
   padding: var(--sc-figure-gutter);
-  border: 1px solid var(--sc-line-soft);
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-figure);
   background: var(--sc-panel);
 }
@@ -3757,6 +3734,16 @@
   inset-inline-end: var(--sc-sp-3);
   z-index: 1;
   margin-bottom: 0;
+}
+.surface:not(.surfaceExpanded, .surfaceFramed):has(.figureCard) .surfaceObjectChrome {
+  position: absolute;
+  inset-block-start: var(--sc-sp-2-5);
+  inset-inline-end: var(--sc-sp-2-5);
+  z-index: 1;
+  margin-bottom: 0;
+}
+.surface:not(.surfaceExpanded, .surfaceFramed):has(.surfaceObjectChrome) .figureTitle {
+  padding-inline-end: calc(var(--figure-gutter) + 2rem);
 }
 .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfacePanelHead {
   padding-inline-end: calc(2rem + var(--sc-sp-3));
@@ -3789,10 +3776,13 @@
   background: var(--sc-canvas);
 }
 .surfaceExpanded .surfaceIconAction {
+  flex-basis: 2rem;
+  height: 2rem;
   margin-inline-end: auto;
+  border-radius: var(--sc-radius-circle);
   color: var(--sc-text);
   background: var(--sc-panel);
-  box-shadow: var(--sc-shadow-menu-compact);
+  box-shadow: var(--sc-shadow-compact-control);
 }
 .surfaceExpanded .surfaceBody {
   display: flex;
@@ -4042,8 +4032,9 @@
 }
 
 .surfacePanelTitle {
-  font-size: var(--sc-fs-base);
-  font-weight: var(--sc-weight-bold);
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
+  font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-snug);
   overflow-wrap: anywhere;
 }
@@ -4273,6 +4264,20 @@
   font-size: var(--sc-fs-3xl);
 }
 
+.surfaceMetricUnit {
+  color: var(--sc-dimmed);
+  font-size: 0.62em;
+  font-weight: var(--sc-weight-medium);
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 47.999em) {
+  .surfaceMetricRow[data-demonstration] .surfaceMetricValue {
+    font-size: var(--sc-fs-xl);
+  }
+}
+
 .surfaceProgress {
   width: 100%;
 }
@@ -4306,12 +4311,31 @@
   white-space: nowrap;
 }
 
-.surfaceTable td[data-numeric='true'] {
+.surfaceTable :is(th, td)[data-numeric='true'] {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
-.surfaceTable tr:last-child :is(th, td) {
+.surfaceTable th > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1);
+  min-block-size: var(--sc-control-small);
+  color: inherit;
+}
+.surfaceTable th > button svg {
+  flex: none;
+  color: var(--sc-dimmed);
+}
+.surfaceTable th[aria-sort] > button svg {
+  color: var(--sc-link);
+}
+@media (hover: hover) {
+  .surfaceTable tbody tr:hover {
+    background: var(--sc-hover);
+  }
+}
+.surfaceTable tbody tr:last-child td {
   border-block-end: 0;
 }
 
@@ -4466,14 +4490,14 @@
 
 .surfaceControlLabel {
   min-inline-size: 0;
-  color: var(--sc-dimmed);
+  color: var(--sc-text);
   font-size: var(--sc-fs-ui);
   overflow-wrap: anywhere;
 }
 
 .surfaceControlValue {
   min-inline-size: 0;
-  color: var(--mantine-color-text);
+  color: var(--sc-chart-primary);
   font-size: var(--sc-fs-lg);
   font-weight: var(--sc-weight-medium);
   font-variant-numeric: tabular-nums;
@@ -4501,6 +4525,15 @@
   box-shadow: var(--sc-shadow-compact-control);
 }
 
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .surfaceControl :global(.mantine-Slider-thumb) {
+    transition: scale var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .surfaceControl :global(.mantine-Slider-thumb):is(:active, [data-dragging]) {
+    scale: 1.15;
+  }
+}
+
 .surfaceControl[data-continuous] {
   padding: 0;
 }
@@ -4516,15 +4549,13 @@
   padding-inline: var(--sc-sp-3);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-track) {
-  height: var(--sc-sp-6);
-  background: transparent;
+  height: var(--sc-sp-1-5);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-track)::before {
-  inset-inline: calc(-1 * var(--sc-sp-3));
-  background: var(--sc-soft);
+  background: var(--sc-line-strong);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-bar) {
-  background: transparent;
+  background: var(--sc-chart-primary);
 }
 .surfaceControl[data-continuous] :global(.mantine-Slider-thumb) {
   background: var(--sc-paper);
@@ -4710,17 +4741,56 @@
   gap: var(--sc-sp-4);
 }
 
+/* Arc UI Tabs, adapted to Socrates theme roles. See surface/arc/LICENSE. */
 .surfaceTabList {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-sp-1);
-  width: max-content;
+  position: relative;
+  isolation: isolate;
+  width: fit-content;
   max-width: 100%;
-  padding: 0;
+  min-width: 0;
   border-radius: var(--sc-radius-pill);
-  background: transparent;
+}
+.tabViewport {
   overflow-x: auto;
   scrollbar-width: none;
+  border-radius: inherit;
+}
+.tabStrip {
+  display: flex;
+  isolation: isolate;
+  width: max-content;
+  gap: var(--sc-sp-1);
+}
+.tabScrollButton {
+  position: absolute;
+  inset-block: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-small);
+  border: 0;
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-panel);
+  color: var(--sc-text);
+  cursor: pointer;
+}
+.tabScrollButton:disabled {
+  visibility: hidden;
+}
+.tabScrollLeft {
+  left: 0;
+}
+.tabScrollRight {
+  right: 0;
+}
+.tabSelection {
+  position: absolute;
+  inset: 0;
+  background: var(--sc-brand-fill);
+  border-radius: inherit;
+}
+.tabLabel {
+  position: relative;
 }
 
 .surfaceFramed:not(.surfaceExpanded):has(.surfaceObjectChrome) .surfaceTabList {
@@ -4729,6 +4799,7 @@
 }
 
 .surfaceTab {
+  position: relative;
   flex: none;
   min-height: 36px;
   padding: 0 var(--sc-sp-3-5);
@@ -4746,12 +4817,13 @@
 }
 
 .surfaceTab:hover {
-  color: var(--mantine-color-text);
+  color: var(--sc-text);
+  background: var(--sc-hover);
 }
 
 .surfaceTab[aria-selected='true'] {
-  background: var(--sc-soft);
-  color: var(--mantine-color-text);
+  background: transparent;
+  color: var(--sc-on-action);
 }
 
 .surfaceTabPanel {
@@ -5215,7 +5287,6 @@
     animation: rich-content-in var(--sc-motion-standard) var(--sc-ease-out);
   }
 }
-
 
 .surfaceLearnSteps {
   display: grid;
@@ -5827,8 +5898,7 @@
   padding-block-end: var(--sc-sp-4);
   border-radius: 0 0 var(--sc-radius-figure) var(--sc-radius-figure);
 }
-.simulationViewSlot[data-view='controls']
-  + .simulationViewSlot[data-view='plot']:not([hidden]) {
+.simulationViewSlot[data-view='controls'] + .simulationViewSlot[data-view='plot']:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   border-block-start: 1px solid var(--sc-line-soft);
@@ -6202,6 +6272,10 @@
   overflow: hidden;
   min-width: 0;
 }
+.canvasTrack[inert] {
+  visibility: hidden;
+  transition: visibility var(--sc-motion-drawer);
+}
 .canvasPanel {
   height: 100%;
   display: flex;
@@ -6395,129 +6469,6 @@
   }
 }
 
-/* Quick actions sit beneath the empty composer without changing the optical
-   centering of the greeting and composer above them. */
-.homeActions {
-  position: absolute;
-  inset-block-start: calc(100% + var(--sc-sp-6));
-  inset-inline: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sc-sp-1);
-  padding-inline: var(--sc-sp-3);
-}
-.homeAction {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sc-sp-2-5);
-  min-height: var(--sc-control-touch);
-  padding: var(--sc-sp-1) var(--sc-sp-2-5);
-  border: 0;
-  border-radius: var(--sc-radius-control);
-  background: transparent;
-  color: var(--sc-dimmed);
-  font: inherit;
-  font-size: var(--sc-fs-base);
-  line-height: var(--sc-leading-snug);
-  font-weight: var(--sc-weight-regular);
-  text-align: start;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.homeAction > svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  color: currentColor;
-}
-.homeActionCustomizer {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: var(--sc-sp-3);
-  inline-size: var(--sc-control-touch);
-  justify-content: center;
-  padding-inline: 0;
-}
-.homeActionCustomizer span {
-  display: none;
-}
-.homeAction:is(:hover, :focus-visible) {
-  color: var(--sc-text);
-  background: var(--sc-hover);
-}
-/* Phone starter chips sit above the composer so first-run hints are visible
-   without taking over the empty canvas. */
-.mobileSuggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin: 0 0 10px;
-}
-.mobileSuggestionsHead {
-  display: flex;
-  align-items: center;
-  padding-inline: 6px;
-  color: var(--sc-dimmed);
-  font-size: var(--sc-fs-xs);
-  font-weight: var(--sc-weight-medium);
-}
-.mobileSuggestionsRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 2px 2px 4px;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: none;
-}
-.mobileActionChip {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: var(--sc-control-touch);
-  padding: 0 14px;
-  border: 1px solid var(--sc-line);
-  border-radius: var(--sc-radius-pill);
-  background: var(--sc-composer-bg, var(--sc-panel));
-  color: var(--sc-text);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out);
-}
-.mobileActionChip > svg {
-  flex: none;
-  color: var(--sc-link);
-}
-.mobileActionChip:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-  border-color: var(--sc-line-strong, var(--sc-composer-line));
-}
-.mobileSuggestionsDismiss {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--sc-control-touch);
-  height: var(--sc-control-touch);
-  border: 0;
-  border-radius: var(--sc-radius-circle);
-  background: transparent;
-  color: var(--sc-dimmed);
-  cursor: pointer;
-}
-.mobileSuggestionsDismiss:is(:hover, :focus-visible) {
-  background: var(--sc-hover);
-  color: var(--sc-text);
-}
 @media (max-width: 47.999em) {
   .starter {
     flex-wrap: wrap;
@@ -6531,29 +6482,4 @@
   .starterHint {
     display: none;
   }
-}
-.homeActionMenu {
-  padding: 4px;
-}
-
-.deviceTools {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:var(--sc-sp-1);
-}
-.toolsMenu .deviceTools [role='menuitem'] {
-  flex-direction: column;
-  gap: var(--sc-sp-1);
-  padding: var(--sc-sp-2);
-  border-radius: var(--sc-radius-menu);
-  text-align:center;
-}
-.toolsMenu .deviceTools [role='menuitem'] {
-  min-height: 48px;
-  padding: 6px 4px;
-  gap: 2px;
-  font-size: var(--sc-fs-sm);
-}
-.toolsMenu .deviceTools :global(.mantine-Menu-itemSection[data-position='left']) {
-  margin:0;
 }

@@ -7,8 +7,12 @@ import { logger } from '../lib/logger.js';
 import { searchTinyfish, type TinyfishSearchResult } from './searchEngines/tinyfish.js';
 export { WebSearchUnavailableError } from './searchEngines/tinyfish.js';
 
+/* cite_sources' own description is the authoritative citation contract and
+   ships whenever the tool is available (always). This footer repeats only the
+   anti-patterns the numbered results themselves invite, plus the Markdown
+   fallback the cite_sources contract does not cover. */
 export const WEB_SEARCH_CITATION_GUIDANCE =
-  'Write factual claims in natural prose, then call cite_sources with exact quotes and the Source IDs returned by the tools. Do not invent source IDs or write numerical reference markers. The UI renders inline citations and a Sources list; do not append a separate bibliography, source list, or repeated raw URLs for results that have Source IDs. If a result has no Source ID, use a Markdown link to its URL.';
+  'Cite with cite_sources using the Source IDs above — never invent IDs or write numerical reference markers yourself. Link results without a Source ID as Markdown; do not append a separate bibliography.';
 
 export const WEB_SEARCH_TOOL = {
   type: 'function',
@@ -34,8 +38,7 @@ export const WEB_SEARCH_TOOL = {
       '- Bad:  "what is the latest version of python and when was it released"\n' +
       '- Good: "Python latest version release date"\n\n' +
       '## Output format\n' +
-      'Results are numbered [1], [2], … and sorted by relevance to the query. The order is a heuristic, not ground truth — judge each result by its title, URL, and snippet before deciding what to open with web_fetch. ' +
-      WEB_SEARCH_CITATION_GUIDANCE +
+      'Results are numbered [1], [2], … and sorted by relevance to the query. The order is a heuristic, not ground truth — judge each result by its title, URL, and snippet before deciding what to open with web_fetch. Results carry Source IDs for cite_sources.' +
       '\n\n' +
       '## Caching\n' +
       'Identical queries within the same session are cached for 5 minutes. Re-running the same query does NOT refresh pages and will not surface fresher results — wait 5 minutes or change the query wording if you need a refresh.',
@@ -45,7 +48,7 @@ export const WEB_SEARCH_TOOL = {
         query: {
           type: 'string',
           description:
-            'The search query (specific and concise). Bad: "what is the latest version of python and when was it released". Good: "Python latest version release date".',
+            'The search query (specific and concise).',
           minLength: 1,
           maxLength: 200,
         },

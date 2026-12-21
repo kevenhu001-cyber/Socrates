@@ -214,7 +214,7 @@ test('turn context preserves multimodal content and complete assistant/tool grou
   assert.equal(out[2], input[2]);
 });
 
-test('tool iteration counters do not invalidate the system prefix', async () => {
+test('per-hop mutable state never enters the byte-stable system prompt', async () => {
   const base = appendFinalOutputConstraints([{ role: 'system', content: 'frozen session prefix' }]);
   const stable = await appendToolRoutingHints(base, ['render_intelligent_ui', 'web_search']);
   const first = appendNativeToolContract(stable, ['render_intelligent_ui', 'web_search'], {
@@ -222,20 +222,24 @@ test('tool iteration counters do not invalidate the system prefix', async () => 
   });
   const second = appendNativeToolContract(stable, ['render_intelligent_ui', 'web_search'], {
     limits: { maxIterations: 8, iterationsUsed: 2 },
+    disabledTools: [{ name: 'web_fetch', reason: 'execution_failed' }],
+    droppedCalls: 1,
   });
-  const marker = '[Server policy: native-tool-contract]';
-  const prefix = (m) => m[0].content.split(marker)[0];
-  assert.equal(prefix(first), prefix(second));
-  assert.match(prefix(first), /Unified visual tool/);
-  assert.match(prefix(first), /at or below \d+ points/);
+  /* Iteration counters, withdrawals and dropped-call notices all change
+     per hop. None of them may enter the system prompt: the first differing
+     byte there would move the upstream cache divergence point ahead of the
+     entire conversation. They travel in the ephemeral tail note instead. */
+  assert.equal(first[0].content, second[0].content);
+  assert.match(first[0].content, /Unified visual tool/);
+  assert.match(first[0].content, /up to 8 tool rounds/);
+  assert.doesNotMatch(first[0].content, /rounds remaining|calls remaining/);
+  assert.doesNotMatch(first[0].content, /Withdrawn/);
+  assert.doesNotMatch(first[0].content, /discarded/);
   assert.doesNotMatch(
-    prefix(await appendToolRoutingHints(base, ['web_search'])),
+    (await appendToolRoutingHints(base, ['web_search']))[0].content,
     /Unified visual tool/,
   );
-  assert.notEqual(first[0].content, second[0].content);
-  assert.match(first[0].content, /Tool rounds remaining including this round: 8/);
-  assert.match(second[0].content, /Tool rounds remaining including this round: 7/);
-  assert.equal(base[0].content.includes(marker), false);
+  assert.equal(base[0].content.includes('[Server policy: native-tool-contract]'), false);
 });
 
 /* ── P_provider-identity-not-session-state ──────────────────────────────
@@ -308,4 +312,54 @@ test('ownership failures are never degraded away', async () => {
     () => resolve('other', 'session', async () => 'must not be served'),
     /Session not found/,
   );
+});
+
+test('composeChatTurnPrompt keeps the system prompt byte-stable across turns and parks the clock at the user tail', async () => {
+  const { composeChatTurnPrompt } = await import('../src/routes/chat/prepare/prompts.ts');
+  const storedPrompt = 'Frozen snapshot system prompt';
+  const buildMessages = (question) => [
+    { role: 'user', content: 'Earlier question' },
+    { role: 'assistant', content: 'Earlier answer' },
+    { role: 'user', content: question },
+  ];
+  const options = {
+    teacherPrompt: null,
+    assistantPrompt: null,
+    recall: [],
+    clientTimeZone: 'Asia/Shanghai',
+  };
+  const turnOne = composeChatTurnPrompt(
+    storedPrompt,
+    splitPromptContext(buildMessages('What time zone am I in?'), 'chat'),
+    options,
+  );
+  // A follow-up turn some time later re-runs the same composition path.
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  const turnTwo = composeChatTurnPrompt(
+    storedPrompt,
+    splitPromptContext(buildMessages('And what day is it?'), 'chat'),
+    options,
+  );
+
+  /* The cross-turn cache contract: nothing in the system prompt may vary
+     with the wall clock, or every byte after it — the whole conversation —
+     is reprocessed at full price on each new turn. */
+  assert.equal(turnTwo.systemPrompt, turnOne.systemPrompt);
+  assert.doesNotMatch(turnOne.systemPrompt, /current instant is/);
+
+  /* The live clock rides the tail of the current user message instead,
+     frozen for the turn, in both turns — and it is the only copy. */
+  for (const turn of [turnOne, turnTwo]) {
+    const lastUser = [...turn.conversation].reverse().find((m) => m.role === 'user');
+    assert.match(lastUser.content, /\[Server turn context\]\nThe current instant is /);
+    assert.match(lastUser.content, /The device time zone is Asia\/Shanghai\./);
+    const allText = turn.conversation
+      .filter((m) => typeof m.content === 'string')
+      .map((m) => m.content)
+      .join('\n');
+    assert.equal((allText.match(/The current instant is/g) || []).length, 1);
+    /* History stays clean: earlier messages never carry the ephemeral note. */
+    const firstUser = turn.conversation.find((m) => m.role === 'user');
+    assert.doesNotMatch(firstUser.content, /Server turn context/);
+  }
 });

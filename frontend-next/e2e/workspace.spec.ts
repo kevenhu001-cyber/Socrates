@@ -1276,7 +1276,7 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
     const composer = page.getByRole('textbox', { name: 'Ask anything' });
     await expect(composer).toBeVisible();
     await expect(page.locator('[data-empty]').first()).toHaveCSS('background-image', 'none');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
     /* The sessions list is still held: the recents block draws three quiet
        pill bars after the loading delay. */
@@ -2134,7 +2134,12 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.getByRole('button', { name: 'Close sources' }).click();
   await expect(mdn).toBeHidden();
 
+  /* Reload at the desktop width: switching the same message from the phone
+     drawer to the anchored popover otherwise leaves the closing drawer mounted
+     while the new surface animates in. */
   await page.setViewportSize({ width: 1280, height: 844 });
+  await page.reload();
+  await expect(sources).toBeVisible();
   await sources.click();
   const sourceTitleBox = await mdn.getByText('MDN', { exact: true }).boundingBox();
   const sourceHostBox = await mdn.getByText('developer.mozilla.org', { exact: true }).boundingBox();
@@ -2211,15 +2216,121 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.screenshot({ path: testInfo.outputPath('activity-zh.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 568 });
   const options = page.getByRole('button', { name: '对话选项' });
-  const compose = page.locator('[data-thread-actions] > button').first();
+  const share = page.getByRole('button', { name: '分享此对话' });
   await expect
     .poll(
       async () =>
-        (await options.boundingBox())!.x -
-        (await compose.evaluate((el) => el.getBoundingClientRect().right)),
+        (await share.boundingBox())!.x -
+        (await options.evaluate((el) => el.getBoundingClientRect().right)),
     )
     .toBeGreaterThanOrEqual(0);
   await page.screenshot({ path: testInfo.outputPath('chat-320.png'), animations: 'disabled' });
+  expect(errors).toEqual([]);
+});
+
+test('completed tool work settles into one quiet inline trace', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { errors } = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
+  await page.route(`**/api/v2/sessions/${richId}?*`, (route) =>
+    route.fulfill({
+      json: {
+        id: richId,
+        title: 'Release review',
+        messages: [
+          { id: 'tool-card-user', role: 'user', rawText: 'Check the release notes.' },
+          {
+            id: 'tool-card-answer',
+            role: 'assistant',
+            rawText: 'The release adds a clearer source audit and faster search summaries.',
+            toolCalls: [
+              {
+                id: 'tool-card-search',
+                name: 'web_search',
+                status: 'completed',
+                durationMs: 1200,
+                input: { query: 'release notes' },
+                results: [
+                  { url: 'https://a.test/notes', title: 'A notes' },
+                  { url: 'https://b.test/notes', title: 'B notes' },
+                  { url: 'https://c.test/notes', title: 'C notes' },
+                ],
+              },
+              {
+                id: 'tool-card-fetch',
+                name: 'web_fetch',
+                status: 'completed',
+                durationMs: 800,
+                input: { url: 'https://docs.example.com/notes' },
+                output: 'Saved page text',
+              },
+              {
+                id: 'tool-card-code',
+                name: 'code_interpreter',
+                status: 'completed',
+                durationMs: 500,
+                input: { command: 'print(1)' },
+                output: '1',
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/chat/${richId}`);
+  const answer = page.locator('[data-author="assistant"]').last();
+  const trace = answer.locator('[data-tool-run-trace]');
+  await expect(trace).toBeVisible();
+  await expect(trace).toHaveCSS('border-top-width', '0px');
+  await expect(trace).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const trigger = trace.getByRole('button');
+  await expect(trigger).toHaveCSS('border-top-width', '0px');
+  await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  expect((await trace.boundingBox())!.height).toBeLessThan(40);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await expect(trace.getByText('Used 3 tools', { exact: true })).toBeVisible();
+  await expect(trace.getByText('4 sites · 2.5s', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Searched the web', { exact: true })).toBeHidden();
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveAttribute('data-mantine-color-scheme', colorScheme);
+    await page.screenshot({
+      path: testInfo.outputPath(`tool-trace-${colorScheme}.png`),
+      animations: 'disabled',
+    });
+  }
+
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(trace.getByText('Searched the web', { exact: true })).toBeVisible();
+  await expect(trace.getByText('release notes', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Read a web page', { exact: true })).toBeVisible();
+  await expect(trace.getByText('docs.example.com', { exact: true })).toBeVisible();
+  await expect(trace.getByText('Ran code', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-expanded.png'),
+    animations: 'disabled',
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-phone.png'),
+    animations: 'disabled',
+  });
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'socrates-web-preferences',
+      JSON.stringify({ state: { language: 'zh' }, version: 0 }),
+    ),
+  );
+  await page.reload();
+  await expect(page.getByText('使用了 3 个工具', { exact: true })).toBeVisible();
+  await expect(page.getByText('4 个网站 · 2.5s', { exact: true })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('tool-trace-phone-zh.png'),
+    animations: 'disabled',
+  });
   expect(errors).toEqual([]);
 });
 
@@ -2549,24 +2660,29 @@ test('chat glass and settled actions stay aligned through quick changes', async 
   const speechAction = bottom.getByRole('button', { name: 'Read aloud' });
   await expect(moreAction).toBeVisible();
   await bottom.scrollIntoViewIfNeeded();
+  await expect(bottom).toBeVisible();
   const before = await bottom.boundingBox();
   const moreX = (await moreAction.boundingBox())!.x;
   const speechX = (await speechAction.count()) ? (await speechAction.boundingBox())!.x : null;
   const up = bottom.getByRole('button', { name: 'Good response' });
   const down = bottom.getByRole('button', { name: 'Poor response' });
-  await up.click();
+  /* Activate directly: locator.click() performs its own reveal scroll behind
+     the sticky composer, which would move the row before this measurement. */
+  await up.evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Remove positive feedback' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await down.click();
+  await down.evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Remove negative feedback' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   expect((await moreAction.boundingBox())!.x).toBe(moreX);
-  await bottom.getByRole('button', { name: 'Remove negative feedback' }).click();
+  await bottom
+    .getByRole('button', { name: 'Remove negative feedback' })
+    .evaluate((element) => (element as HTMLElement).click());
   await expect(bottom.getByRole('button', { name: 'Poor response' })).toHaveAttribute(
     'aria-pressed',
     'false',
@@ -2848,9 +2964,9 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
       ).toBeVisible();
       const thread = page.locator('[data-chat-viewport]').locator('..');
       if (colorScheme === 'dark') {
-        await expect(thread).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await expect(thread).toHaveCSS('background-color', 'rgb(13, 13, 13)');
       } else {
-        await expect(thread).not.toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await expect(thread).not.toHaveCSS('background-color', 'rgb(13, 13, 13)');
       }
       await page.screenshot({
         path: testInfo.outputPath(`home-${width}-${colorScheme}.png`),
@@ -2860,7 +2976,7 @@ test('chat canvas and Chinese greeting adapt to phone and desktop', async ({ pag
   }
 });
 
-test('desktop tools align with the field and settings previews change the theme', async ({
+test('desktop tools use a compact menu anchored to the field and settings previews change the theme', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -2874,7 +2990,10 @@ test('desktop tools align with the field and settings previews change the theme'
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
   const menuBox = await menu.boundingBox();
-  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
+  /* The compact popover keeps the reference's menu width instead of stretching
+     under the full composer. */
+  expect(Math.abs(menuBox!.width - 240)).toBeLessThanOrEqual(2);
+  expect(menuBox!.width).toBeLessThan(fieldBox!.width);
   expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
   expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height - 1);
   const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
@@ -2959,7 +3078,7 @@ test('desktop tools align with the field and settings previews change the theme'
   expect(errors).toEqual([]);
 });
 
-test('home quick actions start a real mode and the sidebar lists projects', async ({
+test('home keeps the composer plane quiet and the sidebar lists projects', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -2970,24 +3089,50 @@ test('home quick actions start a real mode and the sidebar lists projects', asyn
   await expect(composer).toBeVisible();
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects', { exact: true })).toBeVisible();
-  const actions = page.getByRole('group', { name: 'Quick actions' });
-  for (const name of ['Study outline', 'Deep research', 'Write', 'Create image']) {
-    await expect(actions.getByRole('button', { name, exact: true })).toBeVisible();
-  }
-  await actions.getByRole('button', { name: 'Create image', exact: true }).click();
-  await expect(actions).toHaveCount(0);
+  /* Capability capsules stay out of the composer plane; modes remain reachable
+     from the tools menu. */
+  await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Create image', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tools and attachments' }).click();
+  const menu = page.getByRole('menu', { name: 'Tools and attachments' });
+  await menu.getByText('Create image', { exact: true }).click();
   await expect(composer).toBeFocused();
   await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
   ).toBeVisible();
   await page.screenshot({
-    path: testInfo.outputPath('home-quick-action.png'),
+    path: testInfo.outputPath('home-quiet-composer.png'),
     animations: 'disabled',
   });
   await page.getByRole('button', { name: 'Clear image mode', exact: true }).click();
-  await expect(actions.getByRole('button', { name: 'Write', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Clear image mode', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('composer focus leaves the resting border and shadow untouched', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fixture(page);
+  await page.goto('/');
+  const composer = page.locator('[data-composer-root]');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  const resting = await composer.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.outlineStyle, style.outlineWidth, style.boxShadow, style.borderColor];
+  });
+  await input.focus();
+  await expect(input).toBeFocused();
+  expect(
+    await composer.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [style.outlineStyle, style.outlineWidth, style.boxShadow, style.borderColor];
+    }),
+  ).toEqual(resting);
 });
 
 test('desktop model picker opens below the composer', async ({ page }, testInfo) => {
@@ -3141,8 +3286,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The dark phone editor matches the measured #1b1b1b composer fill.
-  expect(emptyEditorTone).toEqual([27, 27, 27, 255]);
+  // The dark phone editor matches the reference #212121 composer fill.
+  expect(emptyEditorTone).toEqual([33, 33, 33, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -3150,13 +3295,13 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer keeps the single dictation trigger and a disabled
-     send control; it never offers a second dictation disc in the send slot. */
+  /* The empty composer shows the reference's blue voice disc in the send
+     slot; typing swaps it for the send arrow. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
-  const emptySend = page.getByRole('button', { name: 'Send message' });
-  await expect(emptySend).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(1);
-  for (const control of [tools, voice]) {
+  const voiceDisc = page.getByRole('button', { name: 'Record voice message' });
+  await expect(voiceDisc).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
+  for (const control of [tools, voice, voiceDisc]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -3794,6 +3939,13 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
     { id: 'overview-copy', type: 'text', parent: 'views', tab: 'overview', text: 'Overview copy' },
     { id: 'details-copy', type: 'text', parent: 'views', tab: 'details', text: 'Details copy' },
     {
+      id: 'draft-field',
+      type: 'openui',
+      parent: 'views',
+      tab: 'overview',
+      source: 'root = Col([Input($note, "Observation"), Text($note)])\n$note = "12"',
+    },
+    {
       id: 'details-switch',
       type: 'toggle',
       parent: 'root',
@@ -3881,13 +4033,26 @@ test('intelligent surfaces render tabs entity gallery visibility and tool refere
   );
   await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeVisible();
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toHaveCount(0);
+  const draft = surfaceRow.getByRole('textbox', { name: 'Observation' });
+  await draft.fill('42');
   await surfaceRow.getByRole('tab', { name: 'Overview' }).press('ArrowRight');
   await expect(surfaceRow.getByRole('tab', { name: 'Details' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
   await expect(surfaceRow.getByText('Details copy', { exact: true })).toBeVisible();
-  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toHaveCount(0);
+  await expect(surfaceRow.getByText('Overview copy', { exact: true })).toBeHidden();
+  await expect(draft).toHaveCount(0);
+  await surfaceRow.getByRole('tab', { name: 'Details' }).press('Home');
+  await expect(surfaceRow.getByRole('tab', { name: 'Overview' })).toBeFocused();
+  await expect(draft).toHaveValue('42');
+  const expand = surfaceRow.getByRole('button', { name: 'Expand interactive result' });
+  await expand.click();
+  await expect(draft).toHaveValue('42');
+  await page.keyboard.press('Escape');
+  await expect(expand).toBeFocused();
+  await expect(draft).toHaveValue('42');
+  await surfaceRow.getByRole('tab', { name: 'Details' }).click();
 
   await expect(surfaceRow.getByText('Hidden copy', { exact: true })).toHaveCount(0);
   const detailsSwitch = surfaceRow.getByRole('switch', { name: 'Show extra fact' });
@@ -4934,6 +5099,7 @@ test('inline diffraction keeps linked controls and legacy figures in the answer'
   await expect(surface.getByText('五种波长的平均相对光强', { exact: true })).toBeVisible();
   await whiteTab.press('ArrowLeft');
   await expect(monoTab).toHaveAttribute('aria-selected', 'true');
+  await expect(slider).toHaveAttribute('aria-valuenow', '2.1');
   await expect(surface.getByText('衍射光强分布（单色光）', { exact: true })).toBeVisible();
 
   for (const { width, height, colorScheme, shot } of [
@@ -6406,7 +6572,7 @@ test('shared appearance and chat controls follow the reference across desktop an
       .getByRole('region', { name: 'Today' })
       .getByRole('link', { name: 'Understanding derivatives' }),
   ).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveText('def');
   await expect(page.locator('pre .hljs-keyword').first()).toHaveCSS('color', 'rgb(197, 163, 255)');
   await expect(page.locator('table')).toBeVisible();
@@ -6465,9 +6631,9 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect(page).toHaveURL(`/chat/${richId}`);
   await accountMenu.click();
   await page.getByRole('menuitem', { name: 'Use dark theme' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
   await page.reload();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(25, 25, 25)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
 
   await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByRole('heading', { name: 'Example' })).toBeVisible();
@@ -6480,7 +6646,7 @@ test('shared appearance and chat controls follow the reference across desktop an
     .poll(async () => {
       const bounds = await menu.boundingBox();
       return Boolean(
-        bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 419,
+        bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 432,
       );
     })
     .toBe(true);
@@ -7798,5 +7964,34 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   await expect(page.getByText('已选 1 项')).toHaveCount(0);
   await page.getByText('全部', { exact: true }).click();
   await expect(page.getByLabel('选择 notes.pdf')).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test('phone generating composer collapses to the compact reference bar', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  let finishResponse = () => {};
+  const holdResponse = new Promise<void>((resolve) => {
+    finishResponse = resolve;
+  });
+  const { errors } = await fixture(page, holdResponse);
+  await seedMediumEffort(page);
+  await page.goto('/');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await input.fill('Explain derivatives.');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
+  const composer = page.locator('[data-composer-root]');
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(48);
+  await expect(composer).toHaveCSS('border-radius', '999px');
+  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath('mobile-generating.png'),
+    animations: 'disabled',
+  });
+  finishResponse();
   expect(errors).toEqual([]);
 });

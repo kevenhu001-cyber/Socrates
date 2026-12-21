@@ -88,12 +88,16 @@ function applyEffortOption(
   setReasoning(id === 'auto' ? 'auto' : id === 'balanced' ? 'medium' : 'high');
 }
 
+/* Elevated surface like the reference picker (#303030 in dark, white in
+   light), with the dialog radius rather than a compact menu box. */
 const pickerStyles = {
   dropdown: {
-    backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))',
+    backgroundColor: 'var(--sc-float)',
     borderColor: 'var(--sc-line-soft)',
+    borderRadius: 'var(--sc-radius-dialog)',
   },
 };
+const MOBILE_PICKER_WIDTH = 260;
 
 function modelName(item: Model) {
   const name = item.label.trim();
@@ -195,7 +199,6 @@ function ModelChoices({
               onClick={() => onSelect(item.id)}
             >
               <span className={styles.modelIdentity} title={detail ? name + ' · ' + detail : name}>
-                <ProviderMark providerId={item.providerId} size={18} />
                 <span className={styles.menuColumn}>
                   <span className={styles.menuColumnTitle}>{name}</span>
                   {showDetail && <span className={styles.menuColumnSub}>{detail}</span>}
@@ -456,8 +459,11 @@ function ModelPicker({
         : undefined;
       if (button && field)
         setOffset({
-          mainAxis: (above ? button.top - field.top : field.bottom - button.bottom) + 4,
-          crossAxis: mobile ? field.right - button.right : 0,
+          mainAxis:
+            (above ? button.top - field.top : field.bottom - button.bottom) + (mobile ? 2 : 4),
+          // Phone pickers sit above the composer, inset 22px from its left
+          // edge, matching the reference instead of hugging the trigger.
+          crossAxis: mobile ? field.left + 22 + MOBILE_PICKER_WIDTH - button.right : 0,
         });
     }
     setOpened(next);
@@ -532,7 +538,7 @@ function ModelPicker({
       onChange={toggle}
       onDismiss={() => toggle(false)}
       position={above ? 'top-end' : 'bottom-end'}
-      width={mobile ? 264 : 280}
+      width={mobile ? MOBILE_PICKER_WIDTH : 280}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus

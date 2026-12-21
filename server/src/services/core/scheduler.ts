@@ -34,6 +34,7 @@ import {
   appendFinalOutputConstraints,
   injectUserContext,
 } from '../../lib/chatPolicy.js';
+import { getScheduledTaskPrompt } from '../../lib/prompts.js';
 
 const POLL_INTERVAL_MS = parseInt(process.env.SCHEDULER_POLL_MS || '60000', 10);
 const MAX_TASKS_PER_POLL = 10;
@@ -41,12 +42,10 @@ const MAX_TASKS_PER_POLL = 10;
 type ScheduledTaskRow = typeof scheduledTasks.$inferSelect;
 
 /* Scheduled turns put their mode prompt below SERVER_SYSTEM_POLICY and
- * above client text, matching the documented priority chain. */
+ * above client text, matching the documented priority chain. The prompt
+ * text itself lives in prompts/scheduled-task.md — server-injected prompt
+ * text never lives inside a service. */
 const SCHEDULED_MODE_MARKER = '[Server policy: scheduled-mode]';
-const SCHEDULED_SYSTEM_PROMPT =
-  'You are Socrates, an AI learning assistant, running a scheduled background task for the user. ' +
-  'Complete the task described in the user message directly and concisely, without asking follow-up ' +
-  'questions — nobody is present to answer them. Respond in the same language as the task.';
 
 /**
  * Compute the next run time for a recurring task.
@@ -119,10 +118,14 @@ async function executeTask(
    * would silently land as the only instruction. The local variable
    * is named `chatMessages` to avoid shadowing the `messages`
    * drizzle table imported above (which db.insert expects). */
+  const modePrompt = (
+    (await getScheduledTaskPrompt()) ||
+    'Complete the scheduled task in the user message directly and concisely; nobody is present to answer follow-up questions.'
+  ).trim();
   let chatMessages: Parameters<typeof injectUserContext>[0] = [
     {
       role: 'system',
-      content: `${SERVER_SYSTEM_POLICY}\n\n${SCHEDULED_MODE_MARKER}\n${SCHEDULED_SYSTEM_PROMPT}`,
+      content: `${SERVER_SYSTEM_POLICY}\n\n${SCHEDULED_MODE_MARKER}\n${modePrompt}`,
     },
     { role: 'user', content: promptText },
   ];

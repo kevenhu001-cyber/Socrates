@@ -197,6 +197,31 @@ test('repeated or truncated DSML stops after one repair and cannot enable tools'
   assert.equal(state.executedToolCalls.length, 0);
 });
 
+test('marker-only synthesis after a native lookup recovers once without rerunning the tool', async () => {
+  const call = {
+    index: 0,
+    id: 'native-lookup',
+    type: 'function',
+    function: {
+      name: 'get_ui_contract',
+      arguments: JSON.stringify({ kind: 'visualization', template: 'svg_illustration' }),
+    },
+  };
+  const native =
+    frame({ choices: [{ delta: { tool_calls: [call] }, finish_reason: 'tool_calls' }] }) +
+    'data: [DONE]\n\n';
+  const { bodies, emitter, state } = await runTurn(
+    [stopFrame(leaked), native, stopFrame(leaked), stopFrame('Recovered answer.')],
+    true,
+  );
+  assert.equal(bodies.length, 4);
+  assert.equal(bodies[3].tools, undefined);
+  assert.match(String(bodies[3].messages.at(-1).content), /reader-facing answer/);
+  assert.deepEqual(emitter.contentCalls, ['Recovered answer.']);
+  assert.equal(state.executedToolCalls.length, 1);
+  assert.equal(state.executedToolCalls[0].id, 'native-lookup');
+});
+
 test('Markdown examples, SVG source and comparisons remain ordinary content', async () => {
   const text = 'x < y, <svg></svg>\n```xml\n' + leaked + '\n```\n`' + leaked + '` <';
   const { bodies, state } = await runTurn([stopFrame(text)]);
@@ -262,7 +287,10 @@ test('a progress sentence before discovery cannot mask an empty final hop', asyn
     true,
   );
   assert.equal(bodies.length, 3);
-  assert.equal(bodies[2].tools, undefined);
+  /* The recovery hop keeps the frozen tool surface byte-identical (upstream
+     cache) and enforces its no-calls intent through tool_choice 'none'. */
+  assert.equal(bodies[2].tool_choice, 'none');
+  assert.equal(JSON.stringify(bodies[2].tools), JSON.stringify(bodies[0].tools));
   assert.equal(state.executedToolCalls.length, 1);
   assert.match(state.fullText, /Here is the result/);
 });

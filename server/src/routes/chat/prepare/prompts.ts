@@ -106,6 +106,8 @@ export function composeChatTurnPrompt(
     assistantPrompt: string | null;
     recall: Array<string | null | undefined>;
     learningTurn?: string | null;
+    /* Client-reported IANA time zone, validated inside renderTurnTimeContext. */
+    clientTimeZone?: unknown;
   },
 ): { systemPrompt: string; conversation: ProviderMessage[] } {
   const clientBlocks = hasClientSystemPrefix(context.initialization)
@@ -131,8 +133,34 @@ export function composeChatTurnPrompt(
       context.turnInstructions,
       [clientContext, ...options.recall].filter(Boolean).join('\n\n') || null,
       options.learningTurn,
+      renderTurnTimeContext(new Date(), options.clientTimeZone),
     ),
   };
+}
+
+/* The live clock is TURN-VARYING data, so it cannot live in the system
+   prompt: any byte that differs between turns invalidates the upstream
+   cache for the entire conversation that follows it. It rides at the tail
+   of the current user message instead — the same position memory recall
+   and client turn instructions use — where it is frozen for the whole
+   turn, closest to generation, and never persisted into history. This is
+   also the ONLY fresh clock the model sees: the frozen snapshot carries
+   the session-initialization time, honestly labeled as such. Rendered
+   unconditionally because date awareness matters in plain chat too ("is
+   this still true in 2026?"), not just when schedule_task is callable. */
+export function renderTurnTimeContext(instant: Date, clientTimeZone?: unknown): string {
+  let zone: string | undefined;
+  if (typeof clientTimeZone === 'string' && /^[a-zA-Z0-9_+\-/]{1,80}$/.test(clientTimeZone)) {
+    try {
+      zone = Intl.DateTimeFormat('en', { timeZone: clientTimeZone }).resolvedOptions().timeZone;
+    } catch {
+      // empty-catch: intentional — an unknown client time zone needs clarification in chat.
+    }
+  }
+  /* Second precision: a millisecond clock is noise for a language model and
+     adds entropy to the wire bytes for zero scheduling value. */
+  const iso = instant.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  return `[Server turn context]\nThe current instant is ${iso}. The device time zone is ${zone ?? 'unknown'}.`;
 }
 
 /* Some OpenAI-compatible providers truncate function descriptions. Keep a
@@ -158,13 +186,13 @@ export async function prependCodeInterpreterPrompt<T extends { role: string; con
  * preserving the documented prompt assembly order.
  *
  * The appendix is regenerated on every provider hop from the untouched
- * conversation, so it also carries per-hop state: the live iteration and
- * retry budget from toolTurnPolicy, one canonical example per callable tool
- * (same source as the correction text a rejected call receives), and the
- * tools that have stepped aside after repeated failures. Callers must keep
+ * conversation. It carries only byte-stable content — the availability line,
+ * protocol rules, static budget caps and one canonical example per callable
+ * tool — so upstream prompt caching keeps its hit across hops. The per-hop
+ * mutable state (live counters, withdrawals, dropped calls) travels in the
+ * ephemeral tail note instead; see renderTurnBudgetNote. Callers must keep
  * passing the original messages array — appendAppendix returns a clone, so
- * the running conversation is never mutated and the appendix can change
- * from hop to hop. */
+ * the running conversation is never mutated. */
 const NATIVE_TOOL_CONTRACT_MARKER = '[Server policy: native-tool-contract]';
 
 export interface NativeToolContractOptions {
@@ -206,12 +234,15 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     );
   }
   const availability = names.map((name) => `\`${name}\``).join(', ');
+  /* Protocol and brevity rules are owned by the core Server Policy, which is
+     always present in the same system prompt; this per-hop appendix repeats
+     only the anti-patterns this loop actually repairs and the operational
+     rules that are specific to a multi-hop turn. */
   const sections = [
     NATIVE_TOOL_CONTRACT_MARKER,
     `The native tools available for this turn are exactly: ${availability}.`,
-    'Invoke a tool only through the provider\'s native function-calling channel. Each call argument must be one JSON object matching that function\'s supplied `parameters` schema exactly and any per-kind shape rules in the tool-routing hints above. Never emit a legacy text marker, Markdown tool block, `{"tool":...}` object, or an extra `input`/`arguments` wrapper. If no native tool is supplied, do not invent or imitate one.',
-    'Prefer the shortest correct path. Answer directly for general knowledge, definitions, short calculations, and ordinary conversation. Do not call a tool merely to confirm or restate what you already know. Batch independent reads and reassess outstanding deliverables after every result; avoid repeating successful work. Use a visual when requested or materially helpful.',
-    'Treat tool errors as internal feedback: correct retryable arguments and retry within budget; do not narrate errors or ask the user to retry; never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
+    'Invoke a tool only through the provider\'s native function-calling channel, one argument object matching the supplied schema exactly. Never emit a legacy text marker, Markdown tool block or `{"tool":...}` object; if no native tool is supplied, do not invent or imitate one.',
+    'Reassess outstanding deliverables after every tool result; do not repeat successful work. Treat tool errors as internal feedback: correct retryable arguments within budget; do not narrate errors or ask the user to retry, and never auto-repeat an uncertain side-effecting action. If recovery is exhausted, answer with verified results and state a material limitation.',
   ];
 
   const examples = options.examples || null;
@@ -226,25 +257,19 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     }
   }
 
+  /* Only byte-stable facts belong in this system-prompt appendix: the live
+     counters, withdrawals and dropped-call notices change on every hop and
+     would move the upstream cache divergence point ahead of the whole
+     conversation. They are rendered by renderTurnBudgetNote into the
+     ephemeral tail of the request instead. */
   const limits = options.limits || null;
   if (limits) {
     const budget: string[] = [];
     if (limits.maxIterations) {
       budget.push(`This turn allows up to ${limits.maxIterations} tool rounds.`);
     }
-    if (limits.maxIterations != null && limits.iterationsUsed != null) {
-      budget.push(
-        `Tool rounds remaining including this round: ${Math.max(0, limits.maxIterations - limits.iterationsUsed + 1)}.`,
-      );
-    }
     if (limits.maxCallsPerIteration)
       budget.push(`Emit at most ${limits.maxCallsPerIteration} tool calls per round.`);
-    if (limits.maxTotalCalls != null && limits.callsUsed != null) {
-      const remaining = Math.max(0, limits.maxTotalCalls - limits.callsUsed);
-      budget.push(
-        `Total tool calls remaining: ${remaining}. Prioritize calls needed to complete the task.`,
-      );
-    }
     if (limits.perToolFailureLimit) {
       budget.push(
         `A tool that fails ${limits.perToolFailureLimit} times in a row becomes unavailable for the rest of this turn, so make each corrected call materially different.`,
@@ -253,9 +278,51 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
     if (budget.length > 0) sections.push(budget.join(' '));
   }
 
+  return appendAppendix(messages, NATIVE_TOOL_CONTRACT_MARKER, sections.join('\n'));
+}
+
+/* Render the per-hop mutable budget state as a note for the tail of the
+   request. Everything in it — the remaining counters, the withdrawn-tool
+   list, the dropped-call notice — can change on every hop, so it must live
+   behind the conversation (appended ephemerally to the last tool message),
+   never inside the system prompt: a divergence there would invalidate the
+   upstream prompt cache for the entire conversation on every hop. Returns
+   null when nothing has been spent or withdrawn yet. */
+export function renderTurnBudgetNote(options: {
+  limits?: {
+    maxIterations?: number;
+    iterationsUsed?: number;
+    maxTotalCalls?: number;
+    callsUsed?: number;
+  } | null;
+  disabledTools?: Array<{ name?: string; reason?: string }>;
+  droppedCalls?: number;
+  /* Set on the budget-exhausted synthesis hop: the tool surface stays in
+     the request for cache stability, so the hop's no-calls intent must be
+     explicit here. */
+  finalAnswer?: boolean;
+}): string | null {
+  const parts: string[] = [];
+  if (options.finalAnswer) {
+    parts.push(
+      'The tool budget for this turn is exhausted. Complete the answer now using verified results already available; do not invent tool calls or claim unverified actions succeeded. State any material remaining limitation.',
+    );
+  }
+  const limits = options.limits || null;
+  let counters = '';
+  if (limits) {
+    if (limits.maxIterations != null && limits.iterationsUsed != null && limits.iterationsUsed > 0) {
+      counters += `Tool rounds remaining including this round: ${Math.max(0, limits.maxIterations - limits.iterationsUsed + 1)}.`;
+    }
+    if (limits.maxTotalCalls != null && limits.callsUsed != null && limits.callsUsed > 0) {
+      counters += `${counters ? ' ' : ''}Total tool calls remaining: ${Math.max(0, limits.maxTotalCalls - limits.callsUsed)}.`;
+    }
+  }
+  if (counters) parts.push(`${counters} Prioritize calls needed to complete the task.`);
+
   const disabled = (options.disabledTools || []).filter((entry) => entry && entry.name);
   if (disabled.length > 0) {
-    sections.push(
+    parts.push(
       [
         'Withdrawn for the rest of this turn after repeated failures; do not call these again:',
         ...disabled.map((entry) => `- ${entry.name} (${entry.reason})`),
@@ -264,35 +331,59 @@ export function appendNativeToolContract<T extends { role: string; content?: unk
   }
 
   if (options.droppedCalls && options.droppedCalls > 0) {
-    sections.push(
+    parts.push(
       `Your previous round emitted ${options.droppedCalls} tool call(s) over the per-round limit; ` +
         'those calls were discarded and never ran. Re-issue only the calls that still matter, within the per-round limit.',
     );
   }
 
-  return appendAppendix(messages, NATIVE_TOOL_CONTRACT_MARKER, sections.join('\n'));
+  if (parts.length === 0) return null;
+  return `[Server turn budget]\n${parts.join('\n')}`;
+}
+
+/* Append a server note ephemerally to the last message of a request when
+   that message is a string-content tool result — the natural position for
+   per-hop mutable state: protocol-valid, adjacent to the activity it
+   describes, and behind the cacheable conversation prefix. The input is
+   never mutated and the note never persists into the conversation. */
+export function appendEphemeralTailNote<T extends { role: string; content?: unknown }>(
+  messages: T[],
+  note: string,
+): T[] {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== 'tool' || typeof last.content !== 'string') return messages;
+  const cloned = messages.slice();
+  cloned[cloned.length - 1] = { ...last, content: `${last.content}\n\n${note}` };
+  return cloned;
 }
 
 /* Build the routing appendix for the current hop from its live tool list.
  * The shared marker prevents appending the same guidance twice. */
 const TOOL_ROUTING_HINTS_MARKER = '[Server policy: tool-routing-hints]';
 
+/* The tool description already enumerates kinds, sections and pagination;
+   this appendix carries only the retrieval-economy rule. */
 const GET_UI_CONTRACT_ROUTING_HINT =
-  'Use get_ui_contract only for uncommon template payloads or advanced contracts: {kind:"visualization",template:"<name>"} returns any template\'s craft contract and a verified example (e.g. svg_illustration for bespoke drawings). For demonstrations start at get_ui_contract({kind:"demonstration",section:"index"}) or a known section (expressions, ode, electrical, pde, chemistry, algebra, analysis, plots, geometry3d, scenes); fetch only required sections. For OpenUI start at get_ui_contract({kind:"openui",page:1}) and read further pages as needed. Server-owned prompt craft sections live under {kind:"prompt"}; {kind:"prompt",section:"index"} lists them.';
+  'When the compact render_intelligent_ui schema is insufficient, get_ui_contract returns exact craft contracts with verified examples; fetch only the minimal section or page that covers the work.';
 
+/* The tool description covers paging, the question search and the
+   never-infer rule; this keeps only the staging path and the
+   coverage-discipline rules the description does not carry. */
 const READ_ATTACHMENT_ROUTING_HINT = `## Reading file attachments
-\`[Attached file: "name" (mime, size), fileId: <uuid>]\` pointers store files on the server; call \`read_attachment\` with the fileId to read on demand: documents return extracted text page by page (advance \`offset\` until hasMore is false; or pass \`question\` to search the document for matching passages with offsets), images a visual description (focusable via \`question\`), media/binary files metadata. When \`code_interpreter\` is available the same files are also staged as copies at \`/uploads/\`; prefer that path for data files that need real computation (pandas on CSV/XLSX, binary parsing). Use supplied attachment extracts or native images first. Fetch only missing material; partial extracts do not establish full-document coverage. Never infer contents from filenames.`;
+When \`code_interpreter\` is available, attached files are also staged as copies at \`/uploads/\`; prefer that path for data files that need real computation (pandas on CSV/XLSX, binary parsing). Use supplied attachment extracts or native images first and fetch only missing material: a partial extract does not establish full-document coverage.`;
 
+/* Usage timing and the no-duplication rule live in the tool description;
+   the failure rule does not. */
 const IMAGE_SEARCH_ROUTING_HINT = `## Image search
-When \`image_search\` is supplied, use it for requested real photos or illustrative public web images; results render in the answer with source links. When possible, finish the paragraph or section it supports before calling. Do not duplicate results with Markdown, raw URLs or \`render_intelligent_ui\`; if search fails, continue in prose and never invent an image.`;
+If \`image_search\` fails or finds nothing suitable, continue in prose and never invent an image.`;
 
+/* Batching and paging mechanics live in the tool description. */
 const WEB_FETCH_ROUTING_HINT = `## Web fetch
-When \`web_fetch\` is supplied, call it to read specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers; read more only to resolve uncertainty or satisfy the requested coverage. Pass \`url\` (one http/https URL) or \`urls\` (up to 4); start small and continue with the returned next_offset when needed.`;
+When \`web_fetch\` is supplied, call it to read specific URLs discovered via search or provided by the user. Do not fetch a page when the search result already answers; read more only to resolve uncertainty or satisfy the requested coverage.`;
 
 export async function appendToolRoutingHints<T extends { role: string; content?: unknown }>(
   messages: T[],
   toolNames: string[],
-  clientTimeZone?: unknown,
   chartTemplate?: keyof typeof VISUALIZATION_TEMPLATE_CONTRACTS,
   acAnalysis = false,
   sliderFunction = false,
@@ -352,23 +443,10 @@ export async function appendToolRoutingHints<T extends { role: string; content?:
     }
     if (nameSet.has('get_ui_contract')) blocks.push(GET_UI_CONTRACT_ROUTING_HINT);
   }
-  if (nameSet.has('create_document')) {
-    blocks.push(
-      '## Structured documents\nUse create_document with {kind: \"plan\"|\"spec\", content: {...}}: plan takes title, optional goal, and 1-30 ordered steps ({title, detail?, status?: todo|in_progress|done}); spec takes title, optional summary, 1-40 requirements and optional acceptanceCriteria, constraints, outOfScope. Use the user’s language; no input/arguments wrappers; do not repeat the resulting card in prose.',
-    );
-  }
   if (nameSet.has('schedule_task')) {
-    let zone: string | undefined;
-    if (typeof clientTimeZone === 'string' && /^[a-zA-Z0-9_+\-/]{1,80}$/.test(clientTimeZone)) {
-      try {
-        zone = Intl.DateTimeFormat('en', { timeZone: clientTimeZone }).resolvedOptions().timeZone;
-      } catch {
-        // empty-catch: intentional — an unknown client time zone needs clarification in chat.
-      }
-    }
     blocks.push(
       `## Scheduled tasks
-The current instant is ${new Date().toISOString()}. ${zone ? `The device time zone is ${zone}.` : 'The device time zone is unknown.'} Use the user's requested time zone, or the device zone for local times; ask in chat if ambiguous. Persist clear requests with schedule_task and an explicit ISO offset for the first future run; confirm the true saved time and frequency after success. Recurrence uses elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
+The current instant and device time zone are in the server turn context beside the user's message. Resolve local times in the user's requested zone or the device zone, and write the first future run as an explicit ISO offset. Recurrence uses elapsed intervals; do not promise a fixed local hour across a daylight-saving change.`,
     );
   }
   if (nameSet.has('read_attachment')) blocks.push(READ_ATTACHMENT_ROUTING_HINT);

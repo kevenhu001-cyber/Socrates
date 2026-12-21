@@ -37,7 +37,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type CSSProperties,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -128,7 +127,6 @@ import {
   SearchIcon,
   SendIcon,
   ShareIcon,
-  SlidersIcon,
   StackIcon,
   StopIcon,
   TextIcon,
@@ -603,6 +601,7 @@ function ConversationBody({
   const [workspaceOpen, workspace] = useDisclosure(false);
   const workspaceTrigger = useRef<HTMLButtonElement | null>(null);
   const [canvasOpened, canvasDisclosure] = useDisclosure(false);
+  const canvasOrigin = useRef<HTMLElement | null>(null);
   const [previewFile, setPreviewFile] = useState<ConversationFile | null>(null);
   const [previewExpanded, setPreviewExpanded] = useState(false);
   const previewOrigin = useRef<HTMLElement | null>(null);
@@ -650,7 +649,8 @@ function ConversationBody({
   const [canvasSaved, setCanvasSaved] = useState(false);
   const canvasKey =
     !incognito && userId && draftKey ? `socrates-next-canvas:${userId}:${draftKey}` : null;
-  const openCanvas = () => {
+  const openCanvas = (origin?: HTMLElement | null) => {
+    canvasOrigin.current = origin ?? workspaceTrigger.current;
     setPreviewFile(null);
     setPreviewExpanded(false);
     if (canvasKey) {
@@ -663,6 +663,15 @@ function ConversationBody({
     setCanvasSaved(false);
     workspace.close();
     canvasDisclosure.open();
+  };
+  const closeCanvas = () => {
+    canvasDisclosure.close();
+    const target = canvasOrigin.current;
+    canvasOrigin.current = null;
+    if (target)
+      window.requestAnimationFrame(() => {
+        if (target.isConnected) target.focus({ preventScroll: true });
+      });
   };
   const changeCanvas = (value: string) => {
     setCanvasText(value);
@@ -901,7 +910,7 @@ function ConversationBody({
         ) : (
           <CanvasPanel
             opened={canvasOpened}
-            onClose={canvasDisclosure.close}
+            onClose={closeCanvas}
             text={canvasText}
             onChange={changeCanvas}
             saved={canvasSaved}
@@ -997,7 +1006,7 @@ function CanvasPanel({
     );
   }
   return (
-    <div className={styles.canvasTrack} inert={!opened}>
+    <div className={styles.canvasTrack} inert={!opened} aria-hidden={!opened || undefined}>
       <aside className={styles.canvasPanel} aria-label={t({ en: 'Canvas', zh: '画布' })}>
         <header className={styles.canvasHeader}>
           <Text size="sm" fw={600}>
@@ -1257,7 +1266,7 @@ function ConversationComposer({
   draftKey?: string;
   userId?: string;
   onWorkspace: () => void;
-  onOpenCanvas: () => void;
+  onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const t = useLanguage();
   const aui = useAui();
@@ -1373,13 +1382,24 @@ function ConversationComposer({
   /* Slash menu: a lone `/token` at the start of the draft offers prompt
      templates. Picking one replaces the draft with the template body. */
   const draft = useAuiState((state) => state.composer.text);
-  /* Multiline morphing: the single-row layout only fits one visual line, so
-     the draft is measured at that narrow width through a hidden mirror.
-     Measuring the live textarea would read the wider stacked width once
-     morphed and the two layouts would oscillate for band-width drafts. */
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
-  const inlineApp = !mobile && mode === 'chat' && !directive && selectedConnectors.length === 1;
+  /* A picked capability lives in the control row. Keep the outgoing chip
+     mounted for one width collapse, mirroring the tutor-mode chip, so the
+     composer's second row does not jump while the token disappears. */
+  const hasDirective = Boolean(directive);
+  const [directiveExiting, setDirectiveExiting] = useState(false);
+  const [prevHasDirective, setPrevHasDirective] = useState(hasDirective);
+  if (hasDirective !== prevHasDirective) {
+    setPrevHasDirective(hasDirective);
+    setDirectiveExiting(!hasDirective && !document.documentElement.dataset.chatMotion);
+  }
+  useEffect(() => {
+    if (!directiveExiting) return undefined;
+    const id = setTimeout(() => setDirectiveExiting(false), motion.base);
+    return () => clearTimeout(id);
+  }, [directiveExiting]);
+  const directiveMounted = hasDirective || directiveExiting;
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>
@@ -1398,89 +1418,18 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const [multiline, setMultiline] = useState(false);
-  const mirrorRef = useRef<HTMLDivElement>(null);
-  const measuredInputWidth = useRef<number | undefined>(undefined);
-  const autosizeFrame = useRef<number | undefined>(undefined);
   const composerLayout = useRef<ComposerLayout | null>(null);
   const composerMorph = useRef<Animation[]>([]);
   const lastStacked = useRef<boolean | null>(null);
-  const contextCount = Number(chipMounted) + selectedConnectors.length;
-  /* The phone composer always keeps its control row beneath the editor;
-     desktop keeps the compact single-row shape until a wrap or chip needs
-     the second row. */
-  const stacked = mobile || (!inlineApp && contextCount > 0) || multiline || Boolean(directive);
-  useLayoutEffect(() => {
-    const rootEl = root.current;
-    const mirror = mirrorRef.current;
-    if (!rootEl || !mirror) return undefined;
-    /* Measure the actual grid controls rather than duplicating their CSS
-       widths. The composer morphs when the draft would wrap in the single-row
-       input track; reading that track after the morph would oscillate. */
-    const controlElements = () =>
-      [...rootEl.children].filter((child): child is HTMLElement => {
-        if (!(child instanceof HTMLElement)) return false;
-        const area = getComputedStyle(child).gridArea;
-        return (
-          area === 'add' ||
-          area === 'options' ||
-          area === 'send' ||
-          (inlineApp && area === 'context')
-        );
-      });
-    const measure = () => {
-      const rootStyle = getComputedStyle(rootEl);
-      const horizontalPadding =
-        parseFloat(rootStyle.paddingLeft) + parseFloat(rootStyle.paddingRight);
-      const gap = parseFloat(rootStyle.columnGap) || 0;
-      const controls = controlElements()
-        .map((element) => element.clientWidth)
-        .reduce((total, width) => total + width, 0);
-      const columns = inlineApp ? 5 : 4;
-      const singleRowInputWidth =
-        rootEl.clientWidth - horizontalPadding - controls - gap * (columns - 1) - 1;
-      mirror.style.width = `${Math.max(64, singleRowInputWidth)}px`;
-      /* A trailing zero-width space keeps a final newline visible to the wrap. */
-      mirror.textContent = draft + '​';
-      const lineHeight = parseFloat(getComputedStyle(mirror).lineHeight) || 26;
-      setMultiline(mirror.scrollHeight > lineHeight * 1.35);
-      /* react-textarea-autosize listens for window resizing, not grid-track
-         resizing. Its first measurement can happen while the input track is
-         still collapsed, which makes even an empty composer balloon to maxRows.
-         Reissue that signal only when the track width actually changes. */
-      const inputWidth = rootEl.querySelector('textarea')?.clientWidth ?? 0;
-      if (inputWidth && inputWidth !== measuredInputWidth.current) {
-        measuredInputWidth.current = inputWidth;
-        if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
-        autosizeFrame.current = requestAnimationFrame(() => {
-          autosizeFrame.current = undefined;
-          window.dispatchEvent(new Event('resize'));
-        });
-      }
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(rootEl);
-    for (const element of controlElements()) observer.observe(element);
-    return () => {
-      observer.disconnect();
-      if (autosizeFrame.current) cancelAnimationFrame(autosizeFrame.current);
-    };
-  }, [
-    draft,
-    mobile,
-    inlineApp,
-    selectedConnectors,
-    attachmentCount,
-    canQueueFollowUp,
-    directive,
-    contextCount,
-    stacked,
-  ]);
-  /* Animate the composer's height whenever its shape changes (mobile line
-     wraps, context chips, desktop single-row ↔ stacked). The DOM already sits
-     at the target layout; the container's used height interpolates back from
-     the previous height while moved controls FLIP into their new track.
+  const contextCount = Number(chipMounted) + selectedConnectors.length + Number(directiveMounted);
+  /* The composer always keeps the editor above its control row. Chips and
+     wrapping still change its height, but it never collapses into the older
+     single-strip shape. */
+  const stacked = true;
+  /* Animate the composer's height as the draft, attachments and chips change
+     it. The DOM already sits at the target layout; the container's used height
+     interpolates back from the previous height while moved controls FLIP into
+     their new track.
      Re-renders from textarea sizing never cancel a running morph; once it
      settles, any height that changed during the animation catches up. */
   useLayoutEffect(() => {
@@ -1548,18 +1497,21 @@ function ConversationComposer({
       }
     }
   });
-  /* The track width changes in the same commit as the stacked attribute.
-     Tell textarea-autosize synchronously (before paint) so a wrapped draft
-     never paints one frame at the old measurement. */
+  /* textarea-autosize listens to window resizing, not grid-track resizing.
+     Reissue that signal when the sidebar or viewport changes the editor track. */
   useLayoutEffect(() => {
     const textarea = root.current?.querySelector('textarea');
-    if (!textarea) return;
-    const width = textarea.clientWidth;
-    if (width && width !== measuredInputWidth.current) {
-      measuredInputWidth.current = width;
+    if (!textarea) return undefined;
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const next = textarea.clientWidth;
+      if (!next || next === width) return;
+      width = next;
       window.dispatchEvent(new Event('resize'));
-    }
-  }, [stacked]);
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, []);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -1584,52 +1536,6 @@ function ConversationComposer({
     onManage: templatesDisclosure.open,
   });
   const starter = presetForDirective(directive);
-  const showHomeActions =
-    !followUp && !directive && !conversation.running && !disabled && !incognito;
-  const [homeSuggestionsHidden, setHomeSuggestionsHidden] = useState(false);
-  const [quickActionIds, setQuickActionIds] =
-    useState<readonly QuickActionId[]>(DEFAULT_HOME_ACTIONS);
-  useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(HOME_ACTIONS_STORAGE_KEY);
-      if (!stored) return;
-      const parsed: unknown = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return;
-      const valid = parsed.filter(
-        (id): id is QuickActionId =>
-          typeof id === 'string' && QUICK_ACTIONS.some((entry) => entry.id === id),
-      );
-      if (valid.length) setQuickActionIds(valid);
-    } catch {
-      /* empty-catch: intentional — quick-action preferences are best-effort */
-    }
-  }, []);
-  const toggleQuickAction = (id: QuickActionId) => {
-    const next = quickActionIds.includes(id)
-      ? quickActionIds.length > 1
-        ? quickActionIds.filter((entry) => entry !== id)
-        : quickActionIds
-      : [...quickActionIds, id];
-    setQuickActionIds(next);
-    try {
-      window.localStorage.setItem(HOME_ACTIONS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* empty-catch: intentional — quick-action preferences are best-effort */
-    }
-  };
-  const selectedQuickActions = QUICK_ACTIONS.filter(({ id }) => quickActionIds.includes(id));
-  const chooseQuickAction = (preset: (typeof QUICK_ACTIONS)[number]['preset']) => {
-    const item = MODE_PRESETS.find((entry) => entry.id === preset);
-    if (!item) return;
-    setDirective(t(item.instruction));
-    requestAnimationFrame(() =>
-      root.current?.querySelector('textarea')?.focus({ preventScroll: true }),
-    );
-  };
-  const chooseTutorSuggestion = (prompt: { en: string; zh: string }) => {
-    setComposerText(root.current, t(prompt));
-    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-  };
   const placeholder = incognito
     ? t({ en: 'Incognito chat — not saved', zh: '隐秘聊天，不会被保存' })
     : t({ en: 'Ask Socrates', zh: '询问 Socrates' });
@@ -1682,28 +1588,7 @@ function ConversationComposer({
     zh: starter ? `清除${directiveLabel}模式` : '清除模式',
   });
   const DirectiveIcon = starter?.Icon;
-  const directivePrefix = useRef<HTMLButtonElement | null>(null);
-  const [directiveIndent, setDirectiveIndent] = useState(0);
-  /* The mode token is metadata rendered as if it were inline text. Measure
-     its real width so the textarea's first-line indent wraps exactly like the
-     reference composition instead of reserving a permanent left column. */
-  useLayoutEffect(() => {
-    const node = directivePrefix.current;
-    if (!directive || !node) {
-      setDirectiveIndent(0);
-      return undefined;
-    }
-    const measure = () => {
-      setDirectiveIndent(Math.ceil(node.getBoundingClientRect().width + 8));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, [directive]);
   const voiceShortcut = Boolean(
-    !mobile &&
     !disabled &&
     !draft.trim() &&
     !attachmentCount &&
@@ -1721,66 +1606,6 @@ function ConversationComposer({
           scope={`${userId}:${draftKey}`}
           addLibraryFile={addLibraryFile}
         />
-      )}
-      {showHomeActions && mobile && !homeSuggestionsHidden && (
-        <div
-          className={styles.mobileSuggestions}
-          role="group"
-          aria-label={
-            mode === 'tutor'
-              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
-              : t({ en: 'Quick actions', zh: '快捷操作' })
-          }
-        >
-          <div className={styles.mobileSuggestionsHead}>
-            <span className={styles.mobileSuggestionsTitle}>
-              {mode === 'tutor'
-                ? t({ en: 'Try asking', zh: '试试这样问' })
-                : t({ en: 'Start with', zh: '从这些开始' })}
-            </span>
-          </div>
-          <div className={styles.mobileSuggestionsRow}>
-            {mode === 'tutor'
-              ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={styles.mobileActionChip}
-                    onClick={() => chooseTutorSuggestion(prompt)}
-                  >
-                    <Icon size={16} aria-hidden />
-                    <span>{t(prompt)}</span>
-                  </button>
-                ))
-              : selectedQuickActions.map(({ preset, label, Icon }) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={styles.mobileActionChip}
-                    onClick={() => chooseQuickAction(preset)}
-                  >
-                    <Icon size={16} aria-hidden />
-                    <span>{t(label)}</span>
-                  </button>
-                ))}
-            {mode === 'chat' && (
-              <QuickActionCustomizer
-                selected={quickActionIds}
-                onToggle={toggleQuickAction}
-                mobile
-              />
-            )}
-            <button
-              type="button"
-              className={styles.mobileSuggestionsDismiss}
-              aria-label={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
-              title={t({ en: 'Hide suggestions', zh: '隐藏建议' })}
-              onClick={() => setHomeSuggestionsHidden(true)}
-            >
-              <XmarkIcon size={16} aria-hidden />
-            </button>
-          </div>
-        </div>
       )}
       {starter && !draft && !followUp && !conversation.running && !attachmentCount && !disabled && (
         <button
@@ -1805,13 +1630,11 @@ function ConversationComposer({
           data-composer-root
           data-slot="input-group"
           ref={root}
-          data-inline-app={inlineApp || undefined}
           data-stacked={stacked || undefined}
           data-has-context={contextCount > 0 || Boolean(directive) || undefined}
           data-many-contexts={contextCount > 1 || undefined}
           data-editing={(mobile && editing) || undefined}
           data-draft={draft.length > 0 || undefined}
-          style={{ '--directive-indent': `${directiveIndent}px` } as CSSProperties}
           onSubmit={(event) => {
             if (rejectedAttachments) event.preventDefault();
           }}
@@ -1824,7 +1647,6 @@ function ConversationComposer({
               setEditing(false);
           }}
         >
-          <div aria-hidden ref={mirrorRef} className={styles.inputMirror} />
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
           <div
             className={styles.addControl}
@@ -1844,24 +1666,6 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.input} data-composer-part="input">
-            {directive && (
-              <button
-                type="button"
-                ref={directivePrefix}
-                className={styles.directiveInline}
-                data-preset={starter?.id}
-                title={clearDirectiveLabel}
-                aria-label={clearDirectiveLabel}
-                onClick={() => {
-                  setDirective(null);
-                  root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                }}
-              >
-                {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
-                <span>{directiveLabel}</span>
-                <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
-              </button>
-            )}
             <ComposerPrimitive.Input
               {...slash.inputProps}
               data-slot="input-group-control"
@@ -1913,6 +1717,30 @@ function ConversationComposer({
             />
           </div>
           <div className={styles.composerContext} data-composer-part="context">
+            {directiveMounted && (
+              <span
+                className={styles.chipSlot}
+                data-hidden={!directive || undefined}
+                inert={!directive}
+                aria-hidden={!directive || undefined}
+              >
+                <button
+                  type="button"
+                  className={styles.directiveChip}
+                  data-preset={starter?.id}
+                  title={clearDirectiveLabel}
+                  aria-label={clearDirectiveLabel}
+                  onClick={() => {
+                    setDirective(null);
+                    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                  }}
+                >
+                  {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
+                  <span>{directiveLabel}</span>
+                  <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
+                </button>
+              </span>
+            )}
             {chipMounted && (
               <span
                 ref={markModeEntrance}
@@ -1943,10 +1771,14 @@ function ConversationComposer({
             ))}
           </div>
           <div className={styles.composerOptions} data-composer-part="options">
-            <ComposerModelControls
-              mobile={Boolean(mobile)}
-              docked={Boolean(followUp || conversation.running)}
-            />
+            {/* The reference's generating bar is a compact pill: stop control,
+                dictation and draft only — no model/effort label. */}
+            {!(mobile && conversation.running) && (
+              <ComposerModelControls
+                mobile={Boolean(mobile)}
+                docked={Boolean(followUp || conversation.running)}
+              />
+            )}
             <DictationButton
               composer={root}
               showVoiceShortcut={voiceShortcut}
@@ -2030,44 +1862,6 @@ function ConversationComposer({
           </div>
         </ComposerPrimitive.Root>
       </ComposerPrimitive.AttachmentDropzone>
-      {showHomeActions && !mobile && (
-        <div
-          className={styles.homeActions}
-          role="group"
-          aria-label={
-            mode === 'tutor'
-              ? t({ en: 'Tutor suggestions', zh: '辅导建议' })
-              : t({ en: 'Quick actions', zh: '快捷操作' })
-          }
-        >
-          {mode === 'tutor'
-            ? TUTOR_SUGGESTIONS.map(({ id, Icon, prompt }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={styles.homeAction}
-                  onClick={() => chooseTutorSuggestion(prompt)}
-                >
-                  <Icon size={19} aria-hidden />
-                  <span>{t(prompt)}</span>
-                </button>
-              ))
-            : selectedQuickActions.map(({ preset, label, Icon }) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={styles.homeAction}
-                  onClick={() => chooseQuickAction(preset)}
-                >
-                  <Icon size={19} aria-hidden />
-                  <span>{t(label)}</span>
-                </button>
-              ))}
-          {mode === 'chat' && (
-            <QuickActionCustomizer selected={quickActionIds} onToggle={toggleQuickAction} />
-          )}
-        </div>
-      )}
       <ComposerConnectors
         opened={connectorsOpened}
         onClose={connectorsDisclosure.close}
@@ -2334,127 +2128,6 @@ const MODE_PRESETS = [
   },
 ] as const;
 
-/* Quick actions reuse the exact mode names shown in the tools menu so a
-   capability has one canonical noun everywhere. */
-const QUICK_ACTIONS = [
-  {
-    id: 'image',
-    preset: 'image',
-    label: { en: 'Create image', zh: '生成图像' },
-    Icon: ImageIcon,
-  },
-  {
-    id: 'write',
-    preset: 'write',
-    label: { en: 'Write', zh: '写作' },
-    Icon: PencilIcon,
-  },
-  {
-    id: 'research',
-    preset: 'research',
-    label: { en: 'Deep research', zh: '深度调研' },
-    Icon: ResearchIcon,
-  },
-  {
-    id: 'study',
-    preset: 'study',
-    label: { en: 'Study outline', zh: '学习提纲' },
-    Icon: NotebookIcon,
-  },
-  {
-    id: 'site',
-    preset: 'site',
-    label: { en: 'Create site', zh: '创建站点' },
-    Icon: CodeIcon,
-  },
-  {
-    id: 'explore',
-    preset: 'explore',
-    label: { en: 'Explore', zh: '探索' },
-    Icon: DiagramIcon,
-  },
-  {
-    id: 'analyze',
-    preset: 'analyze',
-    label: { en: 'Analyze', zh: '分析' },
-    Icon: ListIcon,
-  },
-] as const;
-
-type QuickActionId = (typeof QUICK_ACTIONS)[number]['id'];
-const DEFAULT_HOME_ACTIONS: readonly QuickActionId[] = ['image', 'write', 'research', 'study'];
-const HOME_ACTIONS_STORAGE_KEY = 'socrates-home-quick-actions';
-
-const TUTOR_SUGGESTIONS = [
-  {
-    id: 'plan',
-    Icon: NotebookIcon,
-    prompt: { en: 'Help me plan what to study this week', zh: '帮我制定这周的学习计划' },
-  },
-  {
-    id: 'quiz',
-    Icon: BulbIcon,
-    prompt: {
-      en: 'Quiz me with a few questions to check my understanding',
-      zh: '出几道题检验我的理解',
-    },
-  },
-  {
-    id: 'recall',
-    Icon: MemoryIcon,
-    prompt: {
-      en: 'Review a mistake with me and help me find the gap',
-      zh: '从一道错题开始，帮我找出知识漏洞',
-    },
-  },
-] as const;
-
-function QuickActionCustomizer({
-  selected,
-  onToggle,
-  mobile = false,
-}: Readonly<{
-  selected: readonly QuickActionId[];
-  onToggle: (id: QuickActionId) => void;
-  mobile?: boolean;
-}>) {
-  const t = useLanguage();
-  const label = t({ en: 'Customize quick actions', zh: '自定义快捷操作' });
-  return (
-    <Menu width={236} withinPortal>
-      <Menu.Target>
-        <button
-          type="button"
-          className={
-            mobile ? styles.mobileActionChip : `${styles.homeAction} ${styles.homeActionCustomizer}`
-          }
-          aria-label={label}
-          title={label}
-        >
-          <SlidersIcon size={mobile ? 16 : 19} aria-hidden />
-          <span>{t({ en: 'Customize', zh: '自定义' })}</span>
-        </button>
-      </Menu.Target>
-      <Menu.Dropdown className={styles.homeActionMenu}>
-        <Menu.Label>{label}</Menu.Label>
-        {QUICK_ACTIONS.map(({ id, label: itemLabel, Icon }) => (
-          <Menu.CheckboxItem
-            key={id}
-            checked={selected.includes(id)}
-            closeMenuOnClick={false}
-            onChange={() => onToggle(id)}
-          >
-            <span className={styles.menuRow}>
-              <Icon size={16} aria-hidden />
-              <span>{t(itemLabel)}</span>
-            </span>
-          </Menu.CheckboxItem>
-        ))}
-      </Menu.Dropdown>
-    </Menu>
-  );
-}
-
 /* Directives are stored in whichever language was active when picked, so a
    preset matches when either locale's instruction is the stored directive. */
 function presetForDirective(directive: string | null) {
@@ -2486,7 +2159,7 @@ function AttachmentMenu({
   onOpenTemplates: () => void;
   onOpenConnectors: () => void;
   onWorkspace: () => void;
-  onOpenCanvas: () => void;
+  onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
   const directive = useChatOptions((state) => state.directive);
   const setDirective = useChatOptions((state) => state.setDirective);
@@ -2570,11 +2243,19 @@ function AttachmentMenu({
       )}
     </span>
   );
+  const activePreset = presetForDirective(directive);
+  function selectToolMode(next: string | null) {
+    setDirective(next);
+    // Keep the phone keyboard closed and restore the invoking desktop editor.
+    if (mobile) return;
+    const composer = toolsTrigger.current?.closest('[data-composer-root]');
+    requestAnimationFrame(() => composer?.querySelector('textarea')?.focus());
+  }
   /* Use Mantine's actual radio role. Clicking the active mode again clears it. */
   const preset = (id: (typeof MODE_PRESETS)[number]['id']) => {
     const item = MODE_PRESETS.find((entry) => entry.id === id)!;
     const instruction = t(item.instruction);
-    const active = presetForDirective(directive) === item;
+    const active = activePreset === item;
     return (
       <Menu.RadioItem
         key={item.id}
@@ -2582,16 +2263,7 @@ function AttachmentMenu({
         value={item.id}
         checked={active}
         closeMenuOnClick
-        onClick={() => {
-          setDirective(active ? null : instruction);
-          if (!mobile)
-            requestAnimationFrame(() =>
-              toolsTrigger.current
-                ?.closest('[data-composer-root]')
-                ?.querySelector('textarea')
-                ?.focus(),
-            );
-        }}
+        onClick={() => selectToolMode(active ? null : instruction)}
       >
         <span className={styles.menuRow}>
           <item.Icon size={20} />
@@ -2606,9 +2278,82 @@ function AttachmentMenu({
         mobile
           ? t({ en: 'Add from library', zh: '从资料空间添加' })
           : t({ en: 'Add library files', zh: '添加资料空间文件' }),
-        mobile
-          ? t({ en: 'Search files', zh: '搜索文件' })
-          : t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' }),
+        t({ en: 'Browse and search your files', zh: '浏览并搜索你的文件' }),
+      )}
+    </Menu.Item>
+  );
+  const researchItem = (
+    <Menu.CheckboxItem
+      checked={research}
+      closeMenuOnClick
+      disabled={incognito}
+      data-preset="research"
+      onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
+    >
+      <span className={styles.menuRow}>
+        <ResearchIcon size={20} />
+        {menuText(
+          t({ en: 'Deep research', zh: '深度调研' }),
+          mobile
+            ? t({ en: 'Detailed report', zh: '详细报告' })
+            : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
+        )}
+      </span>
+    </Menu.CheckboxItem>
+  );
+  const workProjectItem = (
+    <Menu.Item
+      component={Link}
+      to="/projects"
+      leftSection={<ProjectsIcon size={20} />}
+      disabled={incognito}
+    >
+      {menuText(
+        t({ en: 'Work in a project', zh: '在项目中工作' }),
+        t({ en: 'Organize chats', zh: '整理对话' }),
+      )}
+    </Menu.Item>
+  );
+  const canvasItem = (
+    <Menu.Item
+      data-tool="canvas"
+      leftSection={<FileTextIcon size={20} />}
+      onClick={() => onOpenCanvas(toolsTrigger.current)}
+    >
+      {menuText(t({ en: 'Canvas', zh: '草稿画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
+    </Menu.Item>
+  );
+  const practiceExamItem = (
+    <Menu.Item
+      data-tool="exam"
+      component={Link}
+      to="/exam"
+      state={examContext ? { examContext } : undefined}
+      leftSection={<ExamsIcon size={20} />}
+    >
+      {menuText(
+        t({ en: 'Practice exam', zh: '练习考试' }),
+        examContext?.source === 'draft'
+          ? t({ en: 'From draft', zh: '用草稿出题' })
+          : examContext?.source === 'reply'
+            ? t({ en: 'Latest reply', zh: '围绕回答' })
+            : t({ en: 'Scored quiz', zh: '评分练习' }),
+      )}
+    </Menu.Item>
+  );
+  const connectedAppsItem = (
+    <Menu.Item data-tool="apps" leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
+      {menuText(
+        t({ en: 'Connected apps', zh: '已连接的应用' }),
+        t({ en: 'Context', zh: '上下文' }),
+      )}
+    </Menu.Item>
+  );
+  const templatesItem = (
+    <Menu.Item data-tool="templates" leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
+      {menuText(
+        t({ en: 'Prompt templates', zh: '提示词模板' }),
+        t({ en: 'Reusable', zh: '可复用' }),
       )}
     </Menu.Item>
   );
@@ -2620,6 +2365,7 @@ function AttachmentMenu({
         ref={images}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         accept="image/*"
         multiple
         onChange={(event) => void addImages(event)}
@@ -2629,6 +2375,7 @@ function AttachmentMenu({
         ref={camera}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         accept="image/*"
         capture="environment"
         onChange={(event) => void addImages(event)}
@@ -2638,6 +2385,7 @@ function AttachmentMenu({
         ref={files}
         className={styles.fileInput}
         tabIndex={-1}
+        aria-hidden="true"
         multiple
         onChange={(event) => void addImages(event)}
       />
@@ -2672,14 +2420,7 @@ function AttachmentMenu({
           shift: { padding: 16 },
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
-            apply: ({ availableHeight, availableWidth, elements }) => {
-              const width = toolsTrigger.current
-                ?.closest('[data-composer-root]')
-                ?.getBoundingClientRect().width;
-              if (width) {
-                const fitted = mobile ? width : Math.min(width, Math.max(0, availableWidth));
-                elements.floating.style.width = `${fitted}px`;
-              }
+            apply: ({ availableHeight, elements }) => {
               elements.floating.style.setProperty(
                 '--tool-menu-available',
                 `${Math.max(0, availableHeight)}px`,
@@ -2687,7 +2428,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width="min(calc(100vw - 2rem), var(--sc-content-width))"
+        width={mobile ? 'min(calc(100vw - 2rem), 24rem)' : 240}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2727,167 +2468,121 @@ function AttachmentMenu({
           data-overflow={menuOverflow || undefined}
           onScroll={syncMenuOverflow}
         >
-          <div className={styles.toolsGroup} role="group" aria-label={t({ en: 'Add', zh: '添加' })}>
-            <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
-            {mobile ? (
-              <>
-                <div
-                  className={styles.deviceTools}
-                  role="group"
-                  aria-label={t({ en: 'Add from device', zh: '从设备添加' })}
-                >
-                  <Menu.Item
-                    leftSection={<PhotosIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => images.current?.click()}
-                  >
-                    {t({ en: 'Photos', zh: '照片' })}
-                  </Menu.Item>
+          {mobile ? (
+            /* Phone tools menu: one flat list like the reference — 24px
+               icons, title with inline hint, pill rows, no section labels. */
+            <div
+              className={styles.mobileToolsList}
+              role="group"
+              aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
+            >
+              <Menu.Item
+                leftSection={<PhotosIcon size={20} />}
+                disabled={incognito}
+                onClick={() => images.current?.click()}
+              >
+                {t({ en: 'Photos', zh: '照片' })}
+              </Menu.Item>
+              <Menu.Item
+                leftSection={<PaperclipIcon size={20} />}
+                disabled={incognito}
+                onClick={openFilePicker}
+              >
+                {t({ en: 'Files', zh: '文件' })}
+              </Menu.Item>
+              {libraryItem}
+              {preset('image')}
+              {workProjectItem}
+              {researchItem}
+              <Menu.Item
+                leftSection={<CameraIcon size={20} />}
+                disabled={incognito}
+                onClick={() => camera.current?.click()}
+              >
+                {t({ en: 'Camera', zh: '相机' })}
+              </Menu.Item>
+              {canvasItem}
+              {preset('write')}
+              {preset('site')}
+              {preset('study')}
+              {preset('analyze')}
+              {preset('explore')}
+              {practiceExamItem}
+              <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
+                {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
+              </Menu.Item>
+              {connectedAppsItem}
+              {templatesItem}
+            </div>
+          ) : (
+            <>
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Add', zh: '添加' })}
+              >
+                <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
                   <Menu.Item
                     leftSection={<PaperclipIcon size={20} />}
                     disabled={incognito}
                     onClick={openFilePicker}
                   >
-                    {t({ en: 'Files', zh: '文件' })}
+                    <span className={styles.menuRow}>
+                      {menuText(
+                        t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                        t({ en: 'Upload from your computer', zh: '从计算机上传' }),
+                      )}
+                      <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+                    </span>
                   </Menu.Item>
-                  <Menu.Item
-                    leftSection={<CameraIcon size={20} />}
-                    disabled={incognito}
-                    onClick={() => camera.current?.click()}
-                  >
-                    {t({ en: 'Camera', zh: '相机' })}
-                  </Menu.Item>
+                  {libraryItem}
                 </div>
-                {libraryItem}
-              </>
-            ) : (
-              <div className={styles.toolsGrid}>
-                <Menu.Item
-                  leftSection={<PaperclipIcon size={20} />}
-                  disabled={incognito}
-                  onClick={openFilePicker}
-                >
-                  <span className={styles.menuRow}>
-                    {menuText(
-                      t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                      t({ en: 'Upload from your computer', zh: '从计算机上传' }),
-                    )}
-                    <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-                  </span>
-                </Menu.Item>
-                {libraryItem}
               </div>
-            )}
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Create', zh: '创建' })}
-          >
-            <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              {preset('image')}
-              {preset('write')}
-              {preset('site')}
-              <Menu.Item leftSection={<FileTextIcon size={20} />} onClick={onOpenCanvas}>
-                {menuText(
-                  t({ en: 'Canvas', zh: '草稿画布' }),
-                  t({ en: 'Scratchpad', zh: '草稿纸' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
-          >
-            <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              {preset('study')}
-              <Menu.CheckboxItem
-                checked={research}
-                closeMenuOnClick
-                disabled={incognito}
-                onChange={(checked) => {
-                  setDirective(checked ? t(RESEARCH_MODE) : null);
-                  if (checked)
-                    window.requestAnimationFrame(() =>
-                      document
-                        .querySelector<HTMLTextAreaElement>('[data-composer-root] textarea')
-                        ?.focus(),
-                    );
-                }}
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Create', zh: '创建' })}
               >
-                <span className={styles.menuRow}>
-                  <ResearchIcon size={20} className={styles.menuAccentGlyph} />
-                  {menuText(
-                    t({ en: 'Deep research', zh: '深度调研' }),
-                    mobile
-                      ? t({ en: 'Detailed report', zh: '详细报告' })
-                      : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
-                  )}
-                </span>
-              </Menu.CheckboxItem>
-              {preset('analyze')}
-              {preset('explore')}
-              <Menu.Item
-                component={Link}
-                to="/exam"
-                state={examContext ? { examContext } : undefined}
-                leftSection={<ExamsIcon size={20} />}
+                <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {preset('image')}
+                  {preset('write')}
+                  {preset('site')}
+                  {canvasItem}
+                </div>
+              </div>
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
               >
-                {menuText(
-                  t({ en: 'Practice exam', zh: '练习考试' }),
-                  examContext?.source === 'draft'
-                    ? t({ en: 'From draft', zh: '用草稿出题' })
-                    : examContext?.source === 'reply'
-                      ? t({ en: 'Latest reply', zh: '围绕回答' })
-                      : t({ en: 'Scored quiz', zh: '评分练习' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
-          <Menu.Divider />
-          <div
-            className={styles.toolsGroup}
-            role="group"
-            aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
-          >
-            <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
-            <div className={styles.toolsGrid}>
-              <Menu.Item
-                component={Link}
-                to="/projects"
-                leftSection={<ProjectsIcon size={20} />}
-                disabled={incognito}
+                <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {preset('study')}
+                  {researchItem}
+                  {preset('analyze')}
+                  {preset('explore')}
+                  {practiceExamItem}
+                </div>
+              </div>
+              <Menu.Divider />
+              <div
+                className={styles.toolsGroup}
+                role="group"
+                aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
               >
-                {menuText(
-                  t({ en: 'Work in a project', zh: '在项目中工作' }),
-                  t({ en: 'Organize chats', zh: '整理对话' }),
-                )}
-              </Menu.Item>
-              {mobile && (
-                <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
-                  {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
-                </Menu.Item>
-              )}
-              <Menu.Item leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-                {menuText(
-                  t({ en: 'Connected apps', zh: '已连接的应用' }),
-                  t({ en: 'Context', zh: '上下文' }),
-                )}
-              </Menu.Item>
-              <Menu.Item leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-                {menuText(
-                  t({ en: 'Prompt templates', zh: '提示词模板' }),
-                  t({ en: 'Reusable', zh: '可复用' }),
-                )}
-              </Menu.Item>
-            </div>
-          </div>
+                <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
+                <div className={styles.toolsGrid}>
+                  {workProjectItem}
+                  {connectedAppsItem}
+                  {templatesItem}
+                </div>
+              </div>
+            </>
+          )}
         </Menu.Dropdown>
       </Menu>
       <AttachmentLibraryPicker

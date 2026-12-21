@@ -164,6 +164,29 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   editor/menu surface. Use `--sc-sidebar-hover` and `--sc-sidebar-fill` for
   workspace and settings navigation in this palette; leave other palettes on
   their surface-specific fallbacks. Verify focus against the selected fill.
+- OpenAI/ChatGPT reference alignment (2026-12-20): the standard palette follows the
+  measured OpenAI surfaces and controls. The dark canvas is `#0d0d0d`, the composer
+  and menus are `#212121`, pickers/dialogs use the elevated `#303030` surface, and the
+  selected/hover row is `#383838`; phone chrome uses the `#1b1b1b` segment track with a
+  `#212121` thumb, `#cdcdcd` muted labels and `#afafaf` placeholders. The composer
+  action disc and filled action accents use the reference blue `#3e66bf` (white text
+  clears AA at 5.4:1); the switch keeps OpenAI `blue-400`; controls show no focus
+  box/ring in normal appearance (hover/active fills and the caret carry feedback;
+  forced colors restores the OS outline, and `--sc-focus` remains for find highlights
+  and editing surfaces); avatars use the neutral soft SDK surface; the dark phone
+  user bubble is `#0d2736`. Filled SDK primary buttons remain monochrome.
+- Mobile composition (same pass): home shows only the greeting and composer (no
+  suggestion chips); the empty composer is 89px tall with a 16px text inset, 22px
+  glyphs and the blue voice disc beside the microphone; conversation chrome is a
+  filled round menu trigger on the left and a matching trailing control pill; a
+  generating turn collapses the phone composer to the reference's 48px pill with a
+  centred follow-up label, dictation and the blue stop disc (no effort label), kept
+  aligned to the transcript edges so answer text never peeks beside the field; the
+  phone tools menu is one flat single-column list of 44px pill rows
+  rows (16px title/hint, 14px gap, 8px panel padding) with inline hints and no group
+  labels or dividers; the phone model picker is 260px wide, 22px inset from the
+  composer's left edge, with 16px rows and the elevated surface; the phone mode
+  segment is 40px tall with a 44px touch target.
 - Historical occurrences and remaining review items are recorded in
   [the production UI debt ledger](docs/architecture/debt.md#生产前端-ui-设计债务frontend-next).
   Reduce the baseline only after a real implementation change; never simply
@@ -172,9 +195,15 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 ### Components, activity and figures
 
 - Use one borderless status line during execution, with a 16px role icon, short
-  action and optional target. Clear it after execution, including on replay.
-  Keep results at their own prose boundaries and the Outline above the answer.
-  Group evidence in a bounded Sources popover in the settled action row.
+  action and optional target. When the turn settles, that work remains as one
+  quiet inline trace at the top of the answer: a borderless, fill-free line
+  with the outcome verb, count and total duration, whose disclosure opens a
+  thin inline step list. The trace is part of the reading column, never a card
+  or a second surface. Never expose raw arguments, diagnostics or output in it.
+  A turn with unfinished steps keeps the visible execution notice instead of a
+  clean trace. Keep results at their own prose boundaries and the Outline above
+  the answer. Group evidence in a bounded Sources popover in the settled action
+  row.
 - Keep static illustrations inline. Fit labels to the displayed size, use theme-aware
   ink and typeset math. Omit zoom controls and standalone expand actions.
 - Standalone charts, simulations, illustrations and fenced HTML/SVG/plot
@@ -270,7 +299,8 @@ actions with real state transitions. Do not replace a complete tool workflow wit
 ### Keep the conversation readable
 
 - While work runs, show the latest meaningful activity and a reachable stop control. Keep raw inputs
-  and diagnostic details out of the transcript.
+  and diagnostic details out of the transcript; the settled inline trace carries only public verbs,
+  counts and timing.
 - Once a quick answer arrives, let inline citations and one compact Sources entry carry the links.
   Do not repeat the same source list in a success card. Keep partial results and recovery visible
   when an interruption or error changes what the user can trust.

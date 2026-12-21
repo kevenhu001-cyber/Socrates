@@ -405,7 +405,8 @@ function functionChartOption(
       right: 14,
       top: normalized.series.length > 1 ? 58 : 32,
       bottom: 42,
-      containLabel: true,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'axisLabel',
     },
     /* Same axis layout as the scatter card: names sit centred along their
        axis, because at the default end position the y name collided with the
@@ -617,7 +618,14 @@ function heatmapChartOption(
         escapeTooltip(params.value[2]),
       ...tooltipBase,
     },
-    grid: { left: 10, right: 10, top: 10, bottom: 64, containLabel: true },
+    grid: {
+      left: 10,
+      right: 10,
+      top: 10,
+      bottom: 64,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'axisLabel',
+    },
     xAxis: {
       type: 'category',
       data: xCategories,
@@ -760,7 +768,8 @@ function scatterChartOption(
       right: 14,
       top: (scatterSeries.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: 42,
-      containLabel: true,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'axisLabel',
     },
     /* Axis names sit centred along their axis. At the default end position
        the x name ran past the 22px right margin and the y name above the
@@ -855,7 +864,8 @@ function cartesianChartOption(
       right: 12,
       top: (seriesInput.length > 1 ? 28 : 0) + (payload.yLabel ? 32 : 12),
       bottom: payload.xLabel ? 30 : 10,
-      containLabel: true,
+      outerBoundsMode: 'same',
+      outerBoundsContain: 'axisLabel',
     },
     xAxis: x
       ? {

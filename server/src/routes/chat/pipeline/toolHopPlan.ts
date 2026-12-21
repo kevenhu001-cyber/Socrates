@@ -38,11 +38,15 @@ export function planToolHop(
   const roundCallLimit = toolsAllowed
     ? Math.max(0, Math.min(budget.maxCallsPerIteration, budget.maxTotalCalls - budget.callsUsed))
     : 0;
+  /* The prompt budget must carry the static configured caps, not the
+     shrinking per-round remainder: roundCallLimit drops as calls are spent
+     and would make the system-prompt appendix differ on every hop, breaking
+     upstream prompt caching. The execution cap uses roundCallLimit directly. */
   return {
     toolsAllowed,
     definitions,
     names,
     roundCallLimit,
-    limits: toolsAllowed ? { ...budget, maxCallsPerIteration: roundCallLimit } : null,
+    limits: toolsAllowed ? { ...budget } : null,
   };
 }

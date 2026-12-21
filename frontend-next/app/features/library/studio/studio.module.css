@@ -151,11 +151,6 @@
   font-weight: var(--sc-weight-bold);
   text-overflow: ellipsis;
 }
-.deckTitle:focus-within,
-.deckBack:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: 2px;
-}
 .deckTitle:hover {
   background: var(--sc-hover);
 }

@@ -44,11 +44,6 @@
   background: var(--sc-hover);
 }
 
-.queueTrigger:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
-}
-
 .queueChevron {
   transition: transform var(--sc-motion-fast) var(--sc-ease-out);
 }
@@ -119,11 +114,6 @@
   [data-slot='attachment']:not([data-removable])
   [data-slot='attachment-body'] {
   padding-inline-end: 11px;
-}
-
-.previewAttachmentGroup [data-slot='attachment'] button:focus-visible {
-  outline: 2px solid var(--sc-focus);
-  outline-offset: -2px;
 }
 
 @media (pointer: coarse) {

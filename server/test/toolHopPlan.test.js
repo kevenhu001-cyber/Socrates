@@ -28,8 +28,11 @@ test('tool plan uses only real enabled schema and the remaining call budget', ()
   ctx.toolPolicy.registerCall('a_read', 'first');
   ctx.toolPolicy.registerCall('a_read', 'second');
   const second = planToolHop(ctx, 1, false);
+  /* The execution cap shrinks as calls are spent; the prompt budget keeps
+     the static configured cap so the system-prompt appendix stays
+     byte-stable across hops. */
   assert.equal(second.roundCallLimit, 1);
-  assert.equal(second.limits.maxCallsPerIteration, 1);
+  assert.equal(second.limits.maxCallsPerIteration, 2);
   assert.deepEqual(planToolHop(ctx, 2, false).names, []);
 });
 
