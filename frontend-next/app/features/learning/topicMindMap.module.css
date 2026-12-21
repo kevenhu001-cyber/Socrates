@@ -494,7 +494,10 @@
     opacity: 1;
   }
 
-  .branch[aria-current='true'],
+  .branch[aria-current='true'] {
+    border-color: Highlight;
+  }
+
   .branch:focus-visible,
   .relationButton:focus-visible,
   .detailLink:focus-visible {

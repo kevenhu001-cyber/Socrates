@@ -7788,6 +7788,16 @@ test('learning dashboard shows focus topics, a mind map and exercises', async ({
   await exercises.getByRole('button', { name: 'Hide answer' }).click();
   await expect(exercises.getByText('Reference answer')).toHaveCount(0);
 
+  await page.emulateMedia({ forcedColors: 'active' });
+  const topicFilter = exercises.getByRole('button', { name: /This topic/ });
+  const allFilter = exercises.getByRole('button', { name: /All ·/ });
+  await expect(topicFilter).toHaveCSS('outline-style', 'none');
+  await expect(topicFilter).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await allFilter.focus();
+  await expect(allFilter).toHaveCSS('outline-style', 'solid');
+  await expect(allFilter).toHaveCSS('outline-width', '2px');
+  await page.emulateMedia({ forcedColors: null });
+
   const review = page.getByRole('button', { name: 'Review with AI' });
   await expect(review).toBeVisible();
   await review.click();

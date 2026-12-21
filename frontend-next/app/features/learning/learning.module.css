@@ -886,8 +886,15 @@
 }
 
 @media (forced-colors: active) {
-  .topicCard[data-active],
-  .filterButton[aria-pressed='true'],
+  .topicCard[data-active] {
+    border-color: Highlight;
+  }
+
+  .filterButton[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
   .primaryAction:focus-visible,
   .quietAction:focus-visible,
   .topicCard:focus-visible,
