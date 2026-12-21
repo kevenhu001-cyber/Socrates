@@ -1332,7 +1332,8 @@ test('chat loaders stay centered and sidebar controls keep compact rounded state
         rowBackground: row.backgroundColor,
       };
     });
-    expect(linkStyle.radius).toBe('10px');
+    /* Sidebar geometry scales from the 1440px reference width: 15/2000 is 10.8px. */
+    expect(linkStyle.radius).toBe('10.8px');
     expect(linkStyle.background).not.toBe('rgba(0, 0, 0, 0)');
     expect(linkStyle.rowBackground).toBe('rgba(0, 0, 0, 0)');
 
@@ -6733,8 +6734,16 @@ test('shared appearance and chat controls follow the reference across desktop an
   await expect
     .poll(async () => {
       const bounds = await menu.boundingBox();
+      const composerBounds = await page.locator('[data-composer-root]').boundingBox();
+      const viewportWidth = page.viewportSize()?.width ?? 0;
       return Boolean(
-        bounds && bounds.x >= 12 && bounds.x + bounds.width <= 381 && bounds.height <= 432,
+        bounds &&
+          composerBounds &&
+          bounds.x >= 0 &&
+          bounds.x + bounds.width <= viewportWidth &&
+          Math.abs(bounds.x - composerBounds.x) < 1 &&
+          Math.abs(bounds.width - composerBounds.width) < 1 &&
+          bounds.height <= 432,
       );
     })
     .toBe(true);
@@ -8134,11 +8143,7 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
   await page.goto('/learning');
   await expect(page.locator('main [data-composer-root]')).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
-  const openActions = async () => {
-    await page.getByRole('button', { name: 'More AI learning actions' }).click();
-  };
-  await openActions();
-  await page.getByRole('menuitem', { name: 'Blind spots · 1' }).click();
+  await page.getByRole('button', { name: /Blind spots/ }).click();
   await expect.poll(wasSent).toBe(true);
   await expect(page).toHaveURL(`/chat/${newId}`);
   expect(request()?.mode).toBe('tutor');
@@ -8149,16 +8154,14 @@ test('learning AI action buttons start direct tutor prompts', async ({ page }, t
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.goto('/learning');
-  await openActions();
-  await page.getByRole('menuitem', { name: 'Feynman challenge' }).click();
+  await page.getByRole('button', { name: 'Feynman challenge' }).click();
   await expect
     .poll(() => request()?.messages.at(-1)?.content ?? '')
     .toMatch(/Feynman challenge/i);
   expect(request()?.mode).toBe('tutor');
 
   await page.goto('/learning');
-  await openActions();
-  await page.getByRole('menuitem', { name: 'New AI exercises' }).click();
+  await page.getByRole('button', { name: 'New AI exercises' }).click();
   await expect
     .poll(() => request()?.messages.at(-1)?.content ?? '')
     .toMatch(/Generate a few progressive exercises/i);
