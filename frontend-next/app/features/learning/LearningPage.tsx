@@ -12,7 +12,8 @@ import {
   AlertIcon,
   BulbIcon,
   ChatIcon,
-    ChevronDownIcon,
+  ChevronDownIcon,
+  DiagramIcon,
   EllipsisIcon,
   LearningIcon,
   MemoryIcon,
@@ -254,6 +255,28 @@ export default function LearningPage() {
 
   const loading = account.isPending || mistakes.isPending || knowledge.isPending;
   const loadError = mistakes.error || knowledge.error;
+  const hasLearningActivity = topics.length > 0 || mistakeItems.length > 0;
+  const featuredWeak = weakTopics[0] ?? null;
+  const featuredWeakName = featuredWeak?.nodeName?.trim() || null;
+  const nextStepDescription = featuredWeakName
+    ? t({
+        en: `Start with “${featuredWeakName}” — it is your least secure concept right now. AI will ask one question at a time and update your map as you answer.`,
+        zh: `建议先从「${featuredWeakName}」开始——它是你当前最需要巩固的知识点。AI 会一次只问一个问题，并根据回答更新你的知识网络。`,
+      })
+    : openMistakes.length > 0
+      ? t({
+          en: 'Retry one open mistake with AI. You answer first; the explanation comes only after your attempt.',
+          zh: '建议先和 AI 重做一道待复习错题。你先作答，讲解只会在尝试之后出现。',
+        })
+      : hasLearningActivity
+        ? t({
+            en: 'Your reviewed concepts are stable. Use a Feynman challenge to test whether you can explain them simply.',
+            zh: '你已复习的内容比较稳定。可以用费曼挑战检验自己能否把它们简单讲清楚。',
+          })
+        : t({
+            en: 'Learn with Socrates once, and AI will turn the conversation into topics, a concept map and exercises here.',
+            zh: '先和 Socrates 学习一次，AI 会把对话整理成这里的主题、思维导图和习题。',
+          });
   const summaryText =
     topics.length === 0 && mistakeItems.length === 0
       ? t({ en: 'No learning records yet', zh: '还没有学习记录' })
@@ -445,42 +468,6 @@ export default function LearningPage() {
               <h1 className={styles.title}>{t({ en: 'Learning', zh: '学习中心' })}</h1>
               <p className={styles.subtitle}>{summaryText}</p>
             </div>
-            <div className={styles.headerActions}>
-              {(openMistakes.length > 0 || weakTopics.length > 0) && (
-                <button type="button" className={styles.primaryAction} onClick={startReview}>
-                  {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
-                </button>
-              )}
-              <Menu position="bottom-end" width={220} withinPortal>
-                <Menu.Target>
-                  <IconButton
-                    compact
-                    className={styles.moreButton}
-                    aria-label={t({
-                      en: 'More AI learning actions',
-                      zh: '更多 AI 学习方式',
-                    })}
-                  >
-                    <EllipsisIcon size={18} />
-                  </IconButton>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<BulbIcon size={16} />} onClick={startFeynman}>
-                    {t({ en: 'Feynman challenge', zh: '费曼挑战' })}
-                  </Menu.Item>
-                  <Menu.Item leftSection={<ResearchIcon size={16} />} onClick={startBlindSpots}>
-                    {t({ en: 'Blind spots', zh: '盲区诊断' })}
-                    {blindSpots.length > 0 ? ` · ${blindSpots.length}` : ''}
-                  </Menu.Item>
-                  <Menu.Item leftSection={<MemoryIcon size={16} />} onClick={startRecall}>
-                    {t({ en: 'Active recall', zh: '主动回忆' })}
-                  </Menu.Item>
-                  <Menu.Item leftSection={<LearningIcon size={16} />} onClick={startNewExercises}>
-                    {t({ en: 'New AI exercises', zh: 'AI 出新题' })}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
-            </div>
           </header>
 
           {loadError && (
@@ -512,19 +499,95 @@ export default function LearningPage() {
             />
           ) : (
             <>
+              {hasLearningActivity && (
+                <section
+                  className={styles.overview}
+                  aria-label={t({ en: 'Learning overview', zh: '学习概览' })}
+                >
+                  <div className={styles.nextStep}>
+                    <h2 className={styles.overviewTitle}>
+                      {t({ en: 'Suggested next step', zh: '建议的下一步' })}
+                    </h2>
+                    <p className={styles.nextStepText}>{nextStepDescription}</p>
+                    <div className={styles.learningActions}>
+                      {(openMistakes.length > 0 || weakTopics.length > 0) && (
+                        <button type="button" className={styles.primaryAction} onClick={startReview}>
+                          {t({ en: 'Review with AI', zh: '让 AI 带我复习' })}
+                        </button>
+                      )}
+                      <button type="button" className={styles.quietAction} onClick={startFeynman}>
+                        <BulbIcon size={16} />
+                        {t({ en: 'Feynman challenge', zh: '费曼挑战' })}
+                      </button>
+                      <button type="button" className={styles.quietAction} onClick={startBlindSpots}>
+                        <ResearchIcon size={16} />
+                        {t({ en: 'Blind spots', zh: '盲区诊断' })}
+                        {blindSpots.length > 0 && (
+                          <span className={styles.actionCount}>{blindSpots.length}</span>
+                        )}
+                      </button>
+                      <button type="button" className={styles.quietAction} onClick={startRecall}>
+                        <MemoryIcon size={16} />
+                        {t({ en: 'Active recall', zh: '主动回忆' })}
+                      </button>
+                      <button type="button" className={styles.quietAction} onClick={startNewExercises}>
+                        <LearningIcon size={16} />
+                        {t({ en: 'New AI exercises', zh: 'AI 出新题' })}
+                      </button>
+                    </div>
+                  </div>
+                  <div className={styles.metrics} aria-label={t({ en: 'Learning metrics', zh: '学习指标' })}>
+                    <div className={styles.metric}>
+                      <span className={styles.metricValue}>{conceptSummary.percent}%</span>
+                      <span className={styles.metricLabel}>
+                        {t({ en: 'Concept mastery', zh: '概念掌握度' })}
+                      </span>
+                      <span className={styles.metricTrack} aria-hidden="true">
+                        <span style={{ width: `${conceptSummary.percent}%` }} />
+                      </span>
+                    </div>
+                    <div className={styles.metric}>
+                      <span className={styles.metricValue}>{openMistakes.length}</span>
+                      <span className={styles.metricLabel}>
+                        {t({ en: 'Exercises to review', zh: '待复习习题' })}
+                      </span>
+                    </div>
+                    <div className={styles.metric}>
+                      <span className={styles.metricValue}>{topics.length}</span>
+                      <span className={styles.metricLabel}>
+                        {t({ en: 'Focus topics', zh: '关注主题' })}
+                      </span>
+                    </div>
+                  </div>
+                </section>
+              )}
+
               <section
                 className={styles.topicSection}
                 aria-label={t({ en: 'Focus topics', zh: '关注的主题' })}
               >
+                <div className={styles.sectionHead}>
+                  <h2 className={styles.sectionTitle}>
+                    {t({ en: 'Focus topics', zh: '关注的主题' })}
+                    {topics.length > 0 && <span className={styles.count}>{topics.length}</span>}
+                  </h2>
+                  <p className={styles.sectionDescription}>
+                    {t({
+                      en: 'AI groups what you study into topics and keeps the weakest ones close.',
+                      zh: 'AI 会把你的学习内容整理成主题，并把最需要巩固的部分放在前面。',
+                    })}
+                  </p>
+                </div>
                 {topics.length > 0 ? (
-                  <div className={styles.topicTabs}>
+                  <div className={styles.topicGrid}>
                     {topics.map((topic) => {
                       const active = topic.id === selectedTopic?.id;
                       return (
                         <button
                           key={topic.id}
                           type="button"
-                          className={styles.topicTab}
+                          className={styles.topicCard}
+                          data-active={active || undefined}
                           aria-pressed={active}
                           title={topic.title}
                           onClick={() => {
@@ -532,10 +595,21 @@ export default function LearningPage() {
                             setShowAllExercises(false);
                           }}
                         >
-                          <span className={styles.topicTabName}>
-                            <RichText inline text={topic.title} />
+                          <span className={styles.topicCardTop}>
+                            <span className={styles.topicCardTitle}>
+                              <RichText inline text={topic.title} />
+                            </span>
+                            <span className={styles.topicCardPercent}>{topic.masteryPercent}%</span>
                           </span>
-                          <span className={styles.topicTabMeta}>{topic.masteryPercent}%</span>
+                          <span className={styles.topicMasteryTrack} aria-hidden="true">
+                            <span style={{ width: `${topic.masteryPercent}%` }} />
+                          </span>
+                          <span className={styles.topicCardMeta}>
+                            {t({
+                              en: `${topic.total} concepts · ${topic.openExercises} to review`,
+                              zh: `${topic.total} 个知识点 · ${topic.openExercises} 道待复习`,
+                            })}
+                          </span>
                         </button>
                       );
                     })}
@@ -563,6 +637,18 @@ export default function LearningPage() {
                 className={styles.mapSection}
                 aria-label={t({ en: 'Topic mind map', zh: '主题思维导图' })}
               >
+                <div className={styles.sectionHead}>
+                  <h2 className={styles.sectionTitle}>
+                    <DiagramIcon size={18} />
+                    {t({ en: 'Topic mind map', zh: '主题思维导图' })}
+                  </h2>
+                  <p className={styles.sectionDescription}>
+                    {t({
+                      en: 'Select a concept to inspect its definition, evidence and relationships.',
+                      zh: '选择一个知识点，查看它的定义、学习依据和概念关联。',
+                    })}
+                  </p>
+                </div>
                 {selectedTopic && selectedTopic.nodes.length > 0 ? (
                   <TopicMindMap
                     key={selectedTopic.id}
