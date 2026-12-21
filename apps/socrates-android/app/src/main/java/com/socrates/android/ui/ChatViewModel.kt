@@ -186,6 +186,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         browserState = null
         pendingMfaToken = null
         oauthInFlight = false
+        markOAuthPending(false)
         if (pending != null) viewModelScope.launch(Dispatchers.IO) { BrowserLogin.clear(getApplication(), pending) }
         _state.update { it.copy(sheetError = null, sheetMessage = null, authMfaRequired = false) }
     }
@@ -271,15 +272,32 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun verifyMfa(code: String) {
         val token = pendingMfaToken
-        if (token.isNullOrBlank() || !code.trim().matches(Regex("[0-9]{6}"))) {
-            _state.update { it.copy(sheetError = "请输入身份验证器中的 6 位验证码。") }
+        if (token.isNullOrBlank() || !AuthValidation.validMfaCode(code)) {
+            _state.update { it.copy(sheetError = "请输入身份验证器的 6 位验证码，或一次性恢复码。") }
             return
         }
         beginAuthAttempt {
-            val user = withContext(Dispatchers.IO) { api.verifyMfa(token, code.trim()) }
+            val user = withContext(Dispatchers.IO) { api.verifyMfa(token, code.trim().uppercase()) }
             pendingMfaToken = null
             authenticated(user)
         }
+    }
+
+    /* A custom-scheme callback is only meaningful while this app actually
+     * started a provider flow. The pending marker is persisted so a process
+     * death inside the browser does not strand the user, and expires so a
+     * never-finished attempt cannot hold the door open indefinitely. */
+    private fun markOAuthPending(pending: Boolean) {
+        preferences.edit().apply {
+            if (pending) putLong("oauthPendingSince", System.currentTimeMillis())
+            else remove("oauthPendingSince")
+        }.apply()
+    }
+    private fun oauthAttemptPending(): Boolean {
+        val since = preferences.getLong("oauthPendingSince", 0L)
+        val valid = since > 0L && System.currentTimeMillis() - since < 10 * 60 * 1000L
+        if (since > 0L && !valid) preferences.edit().remove("oauthPendingSince").apply()
+        return valid
     }
 
     fun startMobileOAuth(provider: String, launchTab: (Intent) -> Unit) {
@@ -294,6 +312,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 oauthInFlight = true
+                markOAuthPending(true)
                 launchTab(tab)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -308,6 +327,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         // success clears this flag before the sheet closes.
         if (oauthInFlight) {
             oauthInFlight = false
+            markOAuthPending(false)
             _state.update { it.copy(authBusy = false, sheetError = "第三方登录未完成。请重新选择登录方式。") }
         } else if (browserState != null) _state.update {
             it.copy(authBusy = false, sheetError = "登录未完成。请重新发起登录。")
@@ -316,6 +336,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun finishMobileOAuth(uri: Uri?) {
         if (!MobileOAuthLogin.isCallback(uri) || _state.value.loggedIn) return
+        // Never consume an exchange token the app did not ask for: an external
+        // caller could otherwise sign the victim into an attacker-controlled account.
+        if (!oauthInFlight && !oauthAttemptPending()) return
+        markOAuthPending(false)
         val providerError = MobileOAuthLogin.error(uri)
         val token = MobileOAuthLogin.exchangeToken(uri)
         if (providerError != null || token == null) {

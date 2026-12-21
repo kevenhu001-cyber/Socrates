@@ -41,7 +41,8 @@ class LoginLayoutContractTest {
         assertTrue(app.contains("vm.startMobileOAuth(provider)"))
         assertTrue(viewModel.contains("api.login(email.trim(), password)"))
         assertTrue(viewModel.contains("api.loginWithCode(email.trim(), code.trim().uppercase())"))
-        assertTrue(viewModel.contains("api.verifyMfa(token, code.trim())"))
+        assertTrue(viewModel.contains("api.verifyMfa(token, code.trim().uppercase())"))
+        assertTrue(viewModel.contains("AuthValidation.validMfaCode(code)"))
     }
 
     @Test fun loginCannotReadBrowserCookiesOrRenderAuthInAnEmbeddedPage() {
@@ -76,6 +77,8 @@ class LoginLayoutContractTest {
         assertTrue(manifest.contains("android:host=\"auth\""))
         assertTrue(manifest.contains("android:path=\"/callback\""))
         assertTrue(viewModel.contains("api.exchangeMobileOAuth(token)"))
+        assertTrue("OAuth callback must be bound to a pending attempt", viewModel.contains("if (!oauthInFlight && !oauthAttemptPending()) return"))
+        assertTrue(viewModel.contains("markOAuthPending(true)"))
         assertTrue(api.contains("\"/auth/mobile/oauth/exchange\""))
         assertTrue(api.contains("return currentUser()"))
     }
