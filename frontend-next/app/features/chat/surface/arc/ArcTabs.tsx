@@ -40,9 +40,6 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
   const shell = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const leftScrollButton = useRef<HTMLButtonElement>(null);
-  const rightScrollButton = useRef<HTMLButtonElement>(null);
-  const retainedScrollFocus = useRef<number | null>(null);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
   const [selection, setSelection] = useState({ left: 0, width: 0, ready: false });
   const measureSelection = useCallback(() => {
@@ -69,26 +66,6 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
       left: scroll.scrollLeft > 1,
       right: scroll.scrollLeft < max - 1,
     };
-    /* A scroll edge disables its own button; move that activation focus
-       somewhere useful instead of dropping it back to the page. */
-    const source =
-      retainedScrollFocus.current === null
-        ? null
-        : retainedScrollFocus.current > 0
-          ? rightScrollButton.current
-          : leftScrollButton.current;
-    if (source && document.activeElement !== source) retainedScrollFocus.current = null;
-    if (
-      source &&
-      retainedScrollFocus.current !== null &&
-      !(retainedScrollFocus.current > 0 ? next.right : next.left)
-    ) {
-      const fallback =
-        retainedScrollFocus.current > 0 ? leftScrollButton.current : rightScrollButton.current;
-      retainedScrollFocus.current = null;
-      if (fallback && !fallback.disabled) fallback.focus();
-      else list.current?.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.focus();
-    }
     setEdges((previous) =>
       previous.overflow === next.overflow &&
       previous.left === next.left &&
@@ -136,10 +113,14 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
   useLayoutEffect(() => {
     reveal(list.current?.querySelector<HTMLElement>('[role="tab"][data-state="active"]') ?? null);
   }, [active, reveal]);
-  const scrollTabs = (direction: number, source: HTMLButtonElement) => {
-    retainedScrollFocus.current = document.activeElement === source ? direction : null;
-    viewport.current?.scrollBy({
-      left: direction * (viewport.current?.clientWidth ?? 0) * 0.75,
+  const scrollTabs = (direction: number) => {
+    const scroll = viewport.current;
+    if (!scroll) return;
+    const max = Math.max(0, scroll.scrollWidth - scroll.clientWidth);
+    if ((direction < 0 && scroll.scrollLeft <= 1) || (direction > 0 && scroll.scrollLeft >= max - 1))
+      return;
+    scroll.scrollBy({
+      left: direction * scroll.clientWidth * 0.75,
       behavior: reduced ? 'instant' : 'smooth',
     });
   };
@@ -151,9 +132,8 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
             type="button"
             className={`${styles.tabScrollButton} ${styles.tabScrollLeft}`}
             aria-label={t({ en: 'Scroll tabs left', zh: '向左滚动标签' })}
-            ref={leftScrollButton}
-            disabled={!edges.left}
-            onClick={(event) => scrollTabs(-1, event.currentTarget)}
+            aria-disabled={!edges.left}
+            onClick={() => scrollTabs(-1)}
           >
             <NavArrowLeft size={17} aria-hidden="true" />
           </button>
@@ -191,9 +171,8 @@ export function ArcTabs({ active, label, tabs, onChange, children }: Props) {
             type="button"
             className={`${styles.tabScrollButton} ${styles.tabScrollRight}`}
             aria-label={t({ en: 'Scroll tabs right', zh: '向右滚动标签' })}
-            ref={rightScrollButton}
-            disabled={!edges.right}
-            onClick={(event) => scrollTabs(1, event.currentTarget)}
+            aria-disabled={!edges.right}
+            onClick={() => scrollTabs(1)}
           >
             <NavArrowRight size={17} aria-hidden="true" />
           </button>

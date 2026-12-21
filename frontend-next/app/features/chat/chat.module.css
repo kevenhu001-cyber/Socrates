@@ -4775,8 +4775,11 @@
   color: var(--sc-text);
   cursor: pointer;
 }
-.tabScrollButton:disabled {
+.tabScrollButton[aria-disabled='true'] {
   visibility: hidden;
+}
+.tabScrollButton[aria-disabled='true']:focus-visible {
+  visibility: visible;
 }
 .tabScrollLeft {
   left: 0;
