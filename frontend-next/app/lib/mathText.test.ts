@@ -100,6 +100,18 @@ describe('smart LaTeX normalization', () => {
     expect(collect(spanned, 'math')).toHaveLength(1);
   });
 
+  it('formats an equation that precedes a multiline code span', () => {
+    const tree = parseMarkdown('$$x^2$$。See `pow\n(x, 2)` end');
+    expect(collect(tree, 'math')).toHaveLength(1);
+    expect(collect(tree, 'inlineCode')[0]!.value).toContain('pow');
+  });
+
+  it('handles spaced thematic breaks without stalling', () => {
+    const divider = Array.from({ length: 28 }, () => '-').join('  ');
+    expect(mathText(divider + '\n\n$$x$$。done')).toContain('$$\nx\n$$');
+    expect(mathText('* * * * * * * * * * * * * * * *')).toBe('* * * * * * * * * * * * * * * *');
+  });
+
   it('keeps currency separate from an incoming explicit formula', () => {
     const before = '预算 \\$5 与 $10；';
     const formula = 'f_0=\\omega_0/(2\\pi)';
