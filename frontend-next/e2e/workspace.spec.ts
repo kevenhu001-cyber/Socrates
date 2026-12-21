@@ -2946,9 +2946,12 @@ test('mode transitions preserve drafts and restore composer geometry', async ({ 
       .poll(() => form.evaluate((element) => element.getAnimations({ subtree: true }).length))
       .toBe(0);
     const initial = await form.boundingBox();
-    if (width > 768) await page.getByRole('button', { name: 'Conversation mode' }).click();
     for (const name of ['Tutor', 'Chat']) {
-      const option = page.getByRole('radio', { name, exact: true });
+      if (width > 768) await page.getByRole('button', { name: 'More', exact: true }).click();
+      const option = page.getByRole(width > 768 ? 'menuitemradio' : 'radio', {
+        name,
+        exact: true,
+      });
       await option.click();
       await expect(option).toBeChecked();
       if (name === 'Tutor') {
@@ -3035,12 +3038,16 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   await expect(menu).toBeVisible();
   const fieldBox = await field.boundingBox();
   const menuBox = await menu.boundingBox();
-  /* The compact popover keeps the reference's menu width instead of stretching
-     under the full composer. */
-  expect(Math.abs(menuBox!.width - 240)).toBeLessThanOrEqual(2);
-  expect(menuBox!.width).toBeLessThan(fieldBox!.width);
+  /* The reference menu matches the composer edge to edge and stays a compact
+     viewport with no visible outline. */
+  expect(Math.abs(menuBox!.width - fieldBox!.width)).toBeLessThanOrEqual(2);
   expect(Math.abs(menuBox!.x - fieldBox!.x)).toBeLessThanOrEqual(2);
-  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height - 1);
+  expect(menuBox!.y).toBeGreaterThanOrEqual(fieldBox!.y + fieldBox!.height);
+  expect(Math.round(menuBox!.height)).toBe(330);
+  await expect(menu).toHaveCSS('background-color', 'rgb(42, 42, 42)');
+  await expect(menu).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  await expect(field).toHaveCSS('border-top-width', '0px');
+  expect(Math.round((await page.locator('nav').first().boundingBox())!.width)).toBe(266);
   const upload = page.getByRole('menuitem', { name: /Add photos and files/ });
   const library = page.getByRole('menuitem', { name: /Add library files/ });
   await expect(upload).toBeVisible();
@@ -3062,6 +3069,7 @@ test('desktop tools use a compact menu anchored to the field and settings previe
   await expect(dockedMenu).toBeVisible();
   const dockedFieldBox = await dockedField.boundingBox();
   const dockedMenuBox = await dockedMenu.boundingBox();
+  expect(Math.abs(dockedMenuBox!.width - dockedFieldBox!.width)).toBeLessThanOrEqual(2);
   expect(dockedMenuBox!.y + dockedMenuBox!.height).toBeLessThanOrEqual(dockedFieldBox!.y + 1);
   await page.screenshot({
     path: testInfo.outputPath('desktop-tools-conversation.png'),
@@ -3133,10 +3141,17 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
   const shell = page.locator('[data-composer-root]');
-  await expect.poll(async () => (await shell.boundingBox())?.height ?? 0).toBe(96);
+  await expect
+    .poll(async () => Math.round((await shell.boundingBox())?.height ?? 0))
+    .toBe(45);
+  /* The desktop home composer is one quiet pill: the editor and the tools
+     trigger sit on the same line, with the model picker in the top bar. */
+  expect(Math.round((await shell.boundingBox())?.width ?? 0)).toBe(662);
   const inputBox = await composer.boundingBox();
   const toolsBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
-  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
+  expect(
+    Math.abs(inputBox!.y + inputBox!.height / 2 - (toolsBox!.y + toolsBox!.height / 2)),
+  ).toBeLessThan(2);
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects', { exact: true })).toBeVisible();
   /* Capability capsules stay out of the composer plane; modes remain reachable
@@ -3191,7 +3206,7 @@ test('composer focus leaves the resting border and shadow untouched', async ({ p
   ).toEqual(resting);
 });
 
-test('desktop model picker opens below the composer', async ({ page }, testInfo) => {
+test('desktop model picker opens below the top-bar trigger', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('mantine-color-scheme-value', 'auto'));
   await page.setViewportSize({ width: 1440, height: 900 });
   const { errors } = await fixture(page);
@@ -3206,8 +3221,10 @@ test('desktop model picker opens below the composer', async ({ page }, testInfo)
       .filter({ has: page.getByRole('group', { name: 'Reasoning effort' }) });
     await expect(panel).toHaveCSS('opacity', '1');
     await expect(panel).toBeInViewport();
-    const composer = await page.locator('[data-composer-root]').boundingBox();
-    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(composer!.y + composer!.height);
+    const triggerBox = await trigger.boundingBox();
+    expect((await panel.boundingBox())!.y).toBeGreaterThanOrEqual(
+      triggerBox!.y + triggerBox!.height,
+    );
     await page.screenshot({
       path: testInfo.outputPath(`desktop-${colorScheme}.png`),
       animations: 'disabled',

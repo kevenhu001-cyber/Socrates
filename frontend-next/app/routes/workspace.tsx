@@ -44,7 +44,7 @@ import {
 import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
-  ChatModeSwitch,
+  changeMode,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -600,7 +600,7 @@ export default function Workspace() {
       transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{
-        width: collapsed ? 52 : 'clamp(248px, 20vw, 304px)',
+        width: collapsed ? 52 : 'var(--sc-rail-width)',
         breakpoint: 'sm',
         collapsed: { mobile: true },
       }}
@@ -745,11 +745,8 @@ function Navigation({
     : t({ en: 'Collapse sidebar', zh: '收起侧边栏' });
   const collapseHint = `${collapseLabel} (${platformShortcut('Ctrl+\\')})`;
   const historyLabel = t({ en: 'Recent and projects', zh: '最近对话与项目' });
-  const tutorMode = useChatOptions((state) => state.mode === 'tutor');
-  const homeRoute = location.pathname === '/';
-  const modeLabel = tutorMode
-    ? t({ en: 'Tutor', zh: '辅导' })
-    : t({ en: 'Conversation mode', zh: '对话模式' });
+  const mode = useChatOptions((state) => state.mode);
+  const modeLabel = t({ en: 'Conversation mode', zh: '对话模式' });
   const openHistory = () => {
     window.clearTimeout(historyCloseTimer.current);
     setHistoryOpen(true);
@@ -826,6 +823,21 @@ function Navigation({
               {t(title)}
             </Menu.Item>
           ))}
+          <Menu.Divider />
+          <Menu.Label>{modeLabel}</Menu.Label>
+          <Menu.RadioGroup
+            value={mode}
+            onChange={(next) => {
+              if (next === 'chat' || next === 'tutor') changeMode(next);
+            }}
+          >
+            <Menu.RadioItem value="chat" closeMenuOnClick>
+              {t({ en: 'Chat', zh: '聊天' })}
+            </Menu.RadioItem>
+            <Menu.RadioItem value="tutor" closeMenuOnClick>
+              {t({ en: 'Tutor', zh: '辅导' })}
+            </Menu.RadioItem>
+          </Menu.RadioGroup>
           <Menu.Divider />
           <Menu.Item
             component={Link}
@@ -968,26 +980,6 @@ function Navigation({
           <BrandMark size={20} />
           <span>Socrates</span>
         </Link>
-        {homeRoute && !collapsed && (
-          <Popover
-            position="bottom-start"
-            offset={6}
-            width={264}
-            withinPortal
-            trapFocus
-            returnFocus
-            closeOnEscape
-          >
-            <Popover.Target>
-              <IconButton className={styles.modeTrigger} aria-label={modeLabel} title={modeLabel}>
-                <ChevronDownIcon size={16} />
-              </IconButton>
-            </Popover.Target>
-            <Popover.Dropdown className={styles.modePopover}>
-              <ChatModeSwitch className={styles.modeSwitch} />
-            </Popover.Dropdown>
-          </Popover>
-        )}
         <div className={styles.navHeaderActions}>
           <ActionHint label={collapseHint} side="bottom">
             <SdkButton
@@ -1006,6 +998,23 @@ function Navigation({
               <SidebarIcon size={20} />
             </SdkButton>
           </ActionHint>
+          {!collapsed && (
+            <ActionHint label={searchHint} side="bottom">
+              <SdkButton
+                color="secondary"
+                variant="ghost"
+                uniform
+                size="md"
+                className={styles.chromeButton}
+                onClick={onOpenSearch}
+                aria-label={search}
+                aria-keyshortcuts="Control+K Meta+K"
+                title={searchHint}
+              >
+                <SearchIcon size={20} />
+              </SdkButton>
+            </ActionHint>
+          )}
         </div>
       </div>
       <div className={styles.navRows}>
@@ -1024,46 +1033,21 @@ function Navigation({
             <span>{newChat}</span>
           </NavLink>,
         )}
-        {rowTip(
-          searchHint,
-          <button
-            type="button"
-            className={styles.navLink}
-            onClick={onOpenSearch}
-            aria-label={search}
-            aria-keyshortcuts="Control+K Meta+K"
-            title={searchHint}
-          >
-            <SearchIcon size={20} />
-            <span>{search}</span>
-          </button>,
-        )}
-        {homeRoute && collapsed && (
-          <Popover
-            position="right-start"
-            offset={8}
-            width={264}
-            withinPortal
-            trapFocus
-            returnFocus
-            closeOnEscape
-          >
-            <Popover.Target>
-              <button
-                type="button"
-                className={styles.navLink}
-                aria-label={modeLabel}
-                title={modeLabel}
-              >
-                <ChatIcon size={20} />
-                <span>{modeLabel}</span>
-              </button>
-            </Popover.Target>
-            <Popover.Dropdown className={styles.modePopover}>
-              <ChatModeSwitch className={styles.modeSwitch} />
-            </Popover.Dropdown>
-          </Popover>
-        )}
+        {collapsed &&
+          rowTip(
+            searchHint,
+            <button
+              type="button"
+              className={styles.navLink}
+              onClick={onOpenSearch}
+              aria-label={search}
+              aria-keyshortcuts="Control+K Meta+K"
+              title={searchHint}
+            >
+              <SearchIcon size={20} />
+              <span>{search}</span>
+            </button>,
+          )}
         {directoryRows}
         {collapsed &&
           rowTip(
@@ -1740,13 +1724,18 @@ function RecentLoading() {
 function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => void }>) {
   const t = useLanguage();
   const projects = useQuery(sidebarProjects(user));
+  /* Project rows carry their three most recent chats, like a folder with a
+     short preview. The recent list shares this query cache, so nesting adds
+     no request of its own. */
+  const sessions = useInfiniteQuery({ ...recentSessions(user), enabled: Boolean(user) });
+  const rows = sessions.data?.pages.flatMap((page) => page.sessions) ?? [];
   const [byName, setByName] = useState(false);
   const label = t(projectNavigation.title);
   const items = projects.data?.projects ?? [];
   const ordered = byName ? [...items].sort((a, b) => a.name.localeCompare(b.name)) : items;
   return (
     <nav className={styles.recents} aria-label={label}>
-      <div className={styles.drawerHeading}>
+      <div className={`${styles.drawerHeading} ${styles.sectionHead}`}>
         <NavLink className={styles.sectionLabel} to="/projects" prefetch="intent" onClick={close}>
           {label}
         </NavLink>
@@ -1808,20 +1797,52 @@ function SidebarProjects({ user, close }: Readonly<{ user: string; close: () => 
       {!projects.isPending && !projects.isError && !ordered.length && (
         <p className={styles.sidebarEmpty}>{t({ en: 'No projects', zh: '没有项目' })}</p>
       )}
-      {ordered.map((project) => (
-        <NavLink
-          key={project.id}
-          className={styles.recentLink}
-          to={`/projects/${encodeURIComponent(project.id)}`}
-          prefetch="intent"
-          onClick={close}
-        >
-          <ProjectsIcon size={16} />
-          <span title={project.name} className={styles.recentTitle}>
-            {project.name}
-          </span>
-        </NavLink>
-      ))}
+      {ordered.map((project) => {
+        const chats = rows.filter((row) => row.projectId === project.id).slice(0, 3);
+        return (
+          <div key={project.id} className={styles.projectGroup}>
+            <NavLink
+              className={styles.recentLink}
+              to={`/projects/${encodeURIComponent(project.id)}`}
+              prefetch="intent"
+              onClick={close}
+            >
+              <ProjectsIcon size={16} />
+              <span title={project.name} className={styles.recentTitle}>
+                {project.name}
+              </span>
+            </NavLink>
+            {chats.length > 0 ? (
+              <div className={styles.projectChats}>
+                {chats.map((row) => (
+                  <NavLink
+                    key={row.id}
+                    className={styles.projectChat}
+                    to={sessionHref(row)}
+                    prefetch="intent"
+                    onClick={close}
+                  >
+                    <span
+                      className={styles.recentTitle}
+                      title={row.title || row.topic || undefined}
+                    >
+                      {row.title ||
+                        row.topic ||
+                        t({ en: 'Untitled conversation', zh: '未命名对话' })}
+                    </span>
+                  </NavLink>
+                ))}
+              </div>
+            ) : (
+              sessions.isSuccess && (
+                <p className={styles.projectEmpty}>
+                  {t({ en: 'No chats yet', zh: '暂无聊天' })}
+                </p>
+              )
+            )}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -1847,11 +1868,6 @@ function RecentConversations({
   };
   const [query, setQuery] = useState('');
   const needle = query.trim().toLocaleLowerCase();
-  const visible = rows.filter(
-    (row) =>
-      (!tagFilter || row.tags?.includes(tagFilter)) &&
-      (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)),
-  );
   const [organization, organize] = useLocalStorage<Organization>({
     key: 'socrates-sidebar-organization-v1',
     defaultValue: 'list',
@@ -1859,10 +1875,16 @@ function RecentConversations({
     deserialize: (value) => (value === 'projects' ? 'projects' : 'list'),
   });
   const byProject = organization === 'projects';
-  const projects = useQuery({
-    ...sidebarProjects(user),
-    enabled: Boolean(user) && byProject && rows.some((row) => row.projectId),
-  });
+  const projects = useQuery({ ...sidebarProjects(user), enabled: Boolean(user) });
+  /* Project chats live under their folder in the default list, so they do
+     not repeat in Recent. Grouped view still filters by project as before. */
+  const projectIds = new Set((projects.data?.projects ?? []).map((project) => project.id));
+  const visible = rows.filter(
+    (row) =>
+      (byProject || !row.projectId || !projectIds.has(row.projectId)) &&
+      (!tagFilter || row.tags?.includes(tagFilter)) &&
+      (!needle || (row.title || row.topic || '').toLocaleLowerCase().includes(needle)),
+  );
   const names = new Map(
     (projects.data?.projects ?? []).map((project) => [project.id, project.name]),
   );
@@ -1895,12 +1917,16 @@ function RecentConversations({
   const moreLoaded = flatList && visible.length > recentLimit;
   return (
     <nav className={styles.recents} aria-label={label}>
-      <Group justify="space-between" gap="xs" className={mobile ? styles.drawerHeading : undefined}>
+      <Group
+        justify="space-between"
+        gap="xs"
+        className={`${styles.drawerHeading} ${styles.sectionHead}`}
+      >
         <p className={styles.sectionLabel}>
           {mobile || byProject ? label : t({ en: 'Recent', zh: '最近' })}
         </p>
         {user && !mobile && (
-          <Group gap={mobile ? 0 : 2}>
+          <Group gap={mobile ? 0 : 2} className={styles.sectionActions}>
             {!mobile && (
               <ActionHint label={filterLabel}>
                 <SdkButton

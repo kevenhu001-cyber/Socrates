@@ -248,6 +248,13 @@
   --sc-composer-send-active: color-mix(in srgb, #4d81ef 82%, black);
   --sc-composer-token: var(--sc-action);
   --sc-composer-icon: var(--sc-text);
+  /* Quiet circular well under the home composer's leading tool button. */
+  /* Desktop home send disc follows the reference's neutral disc; phone and
+     docked composers keep the saturated --sc-composer-send blue. */
+  --sc-composer-disc: var(--sc-text);
+  --sc-composer-disc-hover: color-mix(in srgb, var(--sc-text) 82%, white);
+  --sc-composer-disc-active: color-mix(in srgb, var(--sc-text) 75%, white);
+  --sc-composer-disc-ink: var(--sc-panel);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);
@@ -433,8 +440,8 @@
 }
 
 /* The default dark stage is pinned to the measured reference values: the
-   OpenAI #0d0d0d canvas, #212121 composer/menu, #303030 controls and
-   popover, #383838 selected row, and the #0d2736 user bubble. */
+   OpenAI #0d0d0d canvas, #323232 composer, #2a2a2a tools menu, #383838
+   selected row and the #0d2736 user bubble. */
 :root[data-mantine-color-scheme='dark'] {
   --sc-canvas: #0d0d0d;
   --sc-sidebar: #171717;
@@ -489,10 +496,24 @@
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
   --sc-desktop-chat: #0d0d0d;
-  --sc-desktop-field: #303030;
-  --sc-composer-edge: #4f4f4f;
-  --sc-desktop-menu: #212121;
+  --sc-desktop-field: #323232;
+  /* Wide tools menu: fill alone lifts it off the canvas, no outline. */
+  --sc-desktop-menu: #2a2a2a;
   --sc-desktop-edge: #383838;
+  --sc-composer-disc: #d9d9d9;
+  --sc-composer-disc-hover: #ededed;
+  --sc-composer-disc-active: #c9c9c9;
+  --sc-composer-disc-ink: #303030;
+}
+
+@media (min-width: 48em) {
+  :root {
+    /* Desktop chrome tracks the 2000px reference: rail 369, chat column and
+       composer 920 with a 63px field, scaled linearly between 1440 and 2000. */
+    --sc-ref-w: max(1440px, min(100vw, 2000px));
+    --sc-rail-width: calc(var(--sc-ref-w) * 369 / 2000);
+    --sc-chat-width: calc(var(--sc-ref-w) * 920 / 2000);
+  }
 }
 
 @media (max-width: 47.999em) {

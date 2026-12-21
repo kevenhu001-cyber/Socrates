@@ -165,11 +165,14 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   workspace and settings navigation in this palette; leave other palettes on
   their surface-specific fallbacks. Verify focus against the selected fill.
 - OpenAI/ChatGPT reference alignment (2026-12-20): the standard palette follows the
-  measured OpenAI surfaces and controls. The dark canvas is `#0d0d0d`, the composer
-  is the elevated `#303030` surface with a `#4f4f4f` edge, menus are `#212121`, and the
-  selected/hover row is `#383838`; phone chrome uses the `#1b1b1b` segment track with a
-  `#212121` thumb, `#cdcdcd` muted labels and `#afafaf` placeholders. The composer
-  send disc uses the saturated reference blue `#4d81ef`; other filled action accents
+  measured OpenAI surfaces and controls. The dark canvas is `#0d0d0d`, the desktop
+  composer is the elevated, borderless `#323232` fill, the wide desktop tools menu is a
+  borderless `#2a2a2a` surface, and the selected/hover row is `#383838`; phone menus
+  keep `#212121`, and phone chrome uses the `#1b1b1b` segment track with a
+  `#212121` thumb, `#cdcdcd` muted labels and `#afafaf` placeholders. The docked
+  and phone composer send discs use the saturated reference blue `#4d81ef`; the
+  desktop home composer follows the reference's neutral disc (`#d9d9d9` with a
+  `#303030` arrow in dark, ink disc in light); other filled action accents
   keep the deeper `#3e66bf` (white text clears AA at 5.4:1). The switch keeps OpenAI
   `blue-400`; controls show no focus
   box/ring in normal appearance (hover/active fills and the caret carry feedback;
@@ -243,23 +246,46 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   menus on the floating surface without an outline; preserve its boundary in
   forced colors. Composer tools and settings keep their own established layouts.
 - In the dialogue shell, use the canvas for chat and the panel tone for the
-  Workbench and file dock. Reserve the soft tone and control radius (10px)
-  for the Workbench search field; only the composer has the 22px radius.
+  Workbench and file dock. The Workbench home uses a soft, pill-shaped search
+  field (`--sc-radius-composer`) on the panel tone, with "Open" destinations as
+  a 2×2 grid of quiet tiles and a header ellipsis menu for directory pages.
   Keep panel dividers and editable field edges, not idle button outlines.
-  The composer is always a two-row shell: a `base` (16px) editor line over a
-  quieter `ui` (15px) model/effort text control and 32px visual controls
-  (44px touch targets). Its measurement mirror matches the editor exactly;
-  transcript prose keeps the larger `body` reading scale. Project scope and
-  capability directives sit inline at the start of the editor in
-  `--sc-composer-token`, with the draft continuing after them. The send disc
-  uses the saturated `--sc-composer-send` role in both themes.
-  Put Workbench search just below its toolbar. Shortcuts use a single
-  horizontal icon-and-label row at 36px desktop or 44px touch.
+  The desktop chrome tracks the 2000px reference through `--sc-ref-w`
+  (`max(1440px, min(100vw, 2000px))`) and scales linearly between 1440 and
+  2000: the rail is 369px at 2000 (266px at 1440), the chat column and home
+  composer are 920px (662px), and the composer is 63px tall (45px) with a
+  21px editor (15px at 1440) and a pill radius. Its model/effort trigger sits
+  at the start of the top bar. Both round ends hold 42px circular action
+  targets (`30px` at 1440) centered on the cap axis with a bare plus glyph at
+  rest and a neutral send disc (the reference's `#d9d9d9` dark disc with a
+  dark arrow; an ink disc in light). The docked conversation composer keeps
+  the two-row shell: a `base` (16px) editor line over a quieter `ui` (15px)
+  model/effort text control and 32px visual controls (44px touch targets),
+  keeping the blue `--sc-composer-send` disc. Its measurement mirror matches
+  the editor exactly; transcript prose keeps the larger `body` reading scale.
+  Project scope and capability directives sit inline at the start of the
+  editor in `--sc-composer-token`, with the draft continuing after them. The
+  composer is borderless in both themes: its fill and resting shadow carry the
+  edge. The desktop composer tools menu mirrors the reference: exactly as wide
+  as the composer, capped at `calc(--sc-ref-w * 458 / 2000)` (330px at 1440,
+  458px at 2000) with a thin scrollbar and bottom fade, 22px radius, 10/11px
+  panel padding and 40px rows on a 2.5px gap (11px radius). Each flat row
+  carries a 24px role glyph, a 19px title, a 17.5px inline hint in a dimmed
+  ink and the upload shortcut pill; selected tools keep a `#383838` fill and
+  a checkmark.
+- Icon-only controls use circular touch targets (`--sc-radius-circle`): the
+  shared `IconButton` behind header actions, tab close, the Workbench ellipsis
+  and composer ends are all round at rest, hover and active. The desktop
+  sidebar rows are 43px at 2000 (31px at 1440) with 21.7px labels, 24px
+  glyphs and a 15px row radius, and its account row scales the same way.
 - Directory search is soft-filled on desktop and phone; the settings rail search
   keeps its quieter 5% fill. Compact fields and search use
-  `--sc-radius-control` (10px); only the composer uses
-  `--sc-radius-composer` (22px). The desktop sidebar is fluid
-  `clamp(248px, 20vw, 304px)` with a 52px collapsed rail.
+  `--sc-radius-control` (10px); the composer uses `--sc-radius-composer` (22px),
+  the desktop home pill uses `--sc-radius-pill`, and the Workbench home search
+  borrows the composer radius. The desktop sidebar is `--sc-rail-width`
+  (266px at 1440 to 369px at 2000) with a 52px collapsed rail; the Workbench
+  panel scales from 440px to 611px with a 70px search pill and 123px 2×2
+  cards at 2000.
 
 ### Visual baseline reference
 
@@ -269,8 +295,8 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 | Text | `text` primary, `dimmed` secondary, `faint` tertiary (AA on canvas and bubble), `text-success`/`text-danger` one-line outcomes |
 | Type | `2xs` 11 · `xs` 12 · `sm` 13 · `md` 14 · `ui` 15 · `base` 16 · `body` 17 prose · `lg` 18 · `xl` 20 · `2xl` 24 · `3xl` 26 |
 | Weights | regular 400 default/body, medium 500 labels/controls, bold 600 titles and headings, strong 700 display values only |
-| Icons | 16 single-line actions/tool rows, 18 header controls, 20 two-line/rail rows and source favicons, 24 empty-state glyphs |
-| Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 22` · `pill`; inputs and search use `control`; only the composer uses `composer` |
+| Icons | 16 single-line actions, 24 desktop rail/tool-menu/workbench glyphs (17px at 1440), 20 two-line rows and source favicons, 24 empty-state glyphs; icon-only buttons use circular touch targets |
+| Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 22` · `pill`; inputs and directory search use `control`; the docked composer uses `composer`, the desktop home composer uses `pill`, and the Workbench home search borrows `composer` |
 | Spacing | rem `--sc-sp-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
 | Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
 | Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |

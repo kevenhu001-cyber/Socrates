@@ -43,8 +43,7 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-desktop header groups model, reasoning and speed under one trigger, with Chat/Tutor in the center
-for new chats. On phones the composer exposes the compact reasoning-effort label while the attachment
+desktop home bar starts with one trigger for model, reasoning and speed; the docked conversation composer keeps its compact model/effort label, while Chat/Tutor lives in the sidebar More menu. On phones the composer exposes the compact reasoning-effort label while the attachment
 menu carries capture, project, plugin and template entries.
 Incognito is available in the upper-right corner. The model picker appears when editing. The three-section
 dock opens chat, learning and a menu of directories. Search lives in the navigation drawer.
@@ -71,9 +70,7 @@ Socrates branding, fonts, and provider marks.
 
 Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
 [December mobile web captures](../docs/ref/chatgpt-parity-mobile-web-2026-12-06.md) as separate
-baselines. Desktop uses a fluid 248–304px sidebar (288px at 1440) and a 52px collapsed rail, a centered greeting and a compact
-composer that opens a second row for explicit line breaks and active context. The same editor
-docks under the transcript after the first message without remounting during generation. Mobile keeps the editor above a control row (about 85px empty at 390px, growing with
+baselines. Desktop chrome tracks the 2000px reference (`--sc-ref-w`, scaling linearly between 1440 and 2000): the sidebar is 369px at 2000 / 266px at 1440 (52px collapsed rail), the chat column and borderless single-row home composer are 920px / 662px with a 63px / 45px pill height, a bare plus trigger and a neutral white send disc in dark, and the model/effort picker sits in the top bar. The matching-width flat tools menu is 458px / 330px tall with a faded bottom edge, 24px role icons and 40px rows; the Workbench panel scales 611px / 440px. When the first message is sent, the same editor docks under the transcript as a two-row shell without remounting during generation. Mobile keeps the editor above a control row (96px empty at 390px, growing with
 wrapped lines), with 16px composer gutters, 16px transcript gutters, and 44px targets
 for attachment, dictation and send; the empty draft keeps the microphone as its single dictation control beside a disabled send arrow. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
 not for replaying history or animating each streaming token. Newly streamed prose blocks fade in
@@ -96,9 +93,11 @@ measurements of ChatGPT's internal implementation.
 Interface glyphs come from `app/ui/icons.tsx`: prefer Apps SDK UI paths and share them
 between the shell, composer, settings and directories. The SVG is decorative; put the
 localized name on the control. Use 16px for single-line menu items and message action
-glyphs, 20px for two-line rich menu rows and sidebar/rail rows, 18px for header controls,
-and 24px for empty-state glyphs. `IconButton` uses 32/36px targets on desktop
-and 44px on mobile or coarse pointers, independent of the glyph. Keep provider and connector
+glyphs, 24px for desktop sidebar rows, composer tool-menu rows and Workbench
+card/search icons (scaled with the desktop reference), 20px for rich menu rows,
+and 24px for empty-state glyphs. `IconButton` uses circular 50% touch targets at
+32/36px on desktop and 44px on mobile or coarse pointers, independent of the
+glyph. Keep provider and connector
 brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
 scale on both axes and scope SVG references such as arrow markers to the figure.
 
@@ -111,7 +110,7 @@ Mobile settings use grouped rows with a visible disclosure indicator; the deskto
 retains its compact navigation. Preserve the route and return keyboard focus to the row
 when coming back from a settings detail page.
 
-The conversation and composer share a 48rem reading measure. Keep the mobile composer above the
+The conversation and composer share the desktop reference measure (920px at 2000, 662px at 1440). Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface. One live status line
 tracks the current action and clears when it finishes. The outline stays above the answer.
 Figures and other results retain their original paragraph positions. Successful search and

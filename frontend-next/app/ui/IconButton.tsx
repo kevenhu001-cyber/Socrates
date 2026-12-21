@@ -13,7 +13,7 @@ export function IconButton({ compact, className, title, ...props }: IconButtonPr
   const control = (
     <ActionIcon
       variant="subtle"
-      radius="var(--sc-radius-row)"
+      radius="var(--sc-radius-circle)"
       size="var(--sc-icon-target)"
       className={className ? `${styles.root} ${className}` : styles.root}
       data-compact={compact || undefined}

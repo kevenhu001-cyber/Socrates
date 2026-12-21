@@ -192,25 +192,6 @@ html[data-show-grid='true'] .main {
   object-fit: contain;
 }
 
-.modeTrigger {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  color: var(--sc-sidebar-muted);
-}
-.modeTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
-  color: var(--sc-nav-text);
-  background: var(--sc-nav-hover);
-}
-
-.modePopover {
-  padding: var(--sc-sp-2);
-  border-radius: var(--sc-radius-menu);
-}
-.modePopover .modeSwitch {
-  width: 100%;
-}
-
 .navRows {
   display: grid;
   gap: 1px;
@@ -254,6 +235,13 @@ html[data-show-grid='true'] .main {
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
     color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+
+/* The primary command stays filled at rest like the reference sidebar;
+   hover and the current route step the same neutral fill up one level. */
+.newChat {
+  background: var(--sc-nav-hover);
+  font-weight: var(--sc-weight-medium);
 }
 
 .navLink > svg,
@@ -458,7 +446,7 @@ html[data-show-grid='true'] .main {
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 36px;
+  height: var(--sc-control-small);
   margin: 0;
   padding-inline: 10px;
   border: 0;
@@ -469,6 +457,72 @@ html[data-show-grid='true'] .main {
   line-height: 1.25rem;
   font-weight: var(--sc-weight-medium);
   cursor: default;
+}
+
+/* Section-level utilities stay out of the reading column until the heading
+   is hovered or focused, like the reference's quiet folder header. */
+@media (hover: hover) and (pointer: fine) {
+  .rail .sectionHead > .drawerAction,
+  .rail .sectionHead .sectionActions {
+    opacity: 0;
+    transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+  }
+  .rail .sectionHead:is(:hover, :focus-within) > .drawerAction,
+  .rail .sectionHead:is(:hover, :focus-within) .sectionActions,
+  .rail .sectionHead > .drawerAction[aria-expanded='true'],
+  .rail .sectionHead .sectionActions:has([aria-expanded='true']) {
+    opacity: 1;
+  }
+}
+
+/* Project folders open onto their three most recent chats, indented under
+   the folder row so nesting reads as structure rather than another card. */
+.projectGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.projectChats {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin-block: 1px var(--sc-sp-1);
+}
+
+.projectChat {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--sc-control-small);
+  padding-inline: 36px 10px;
+  border-radius: var(--sc-radius-row);
+  color: var(--sc-sidebar-muted);
+  text-decoration: none;
+  font-size: var(--sc-fs-md);
+  line-height: 1.25rem;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out, ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out, ease-out);
+}
+
+.projectChat:is(:hover, :focus-visible):not([aria-current='page']) {
+  background: var(--sc-nav-hover);
+  color: var(--sc-nav-active-text);
+}
+
+.projectChat[aria-current='page'] {
+  background: var(--sc-nav-active);
+  color: var(--sc-nav-active-text);
+}
+
+.projectEmpty {
+  margin: 0;
+  padding: 5px 10px 9px 36px;
+  color: var(--sc-sidebar-muted);
+  font-size: var(--sc-fs-md);
+  line-height: 1.25rem;
 }
 
 .recentRow {
@@ -852,12 +906,16 @@ html[data-show-grid='true'] .main {
 
 @media (hover: hover) and (pointer: fine) {
   .navLink:hover,
-  .newChat:hover,
   .recentLink:hover,
+  .projectChat:hover:not([aria-current='page']),
   .rail .recentRow:hover .recentLink:not([aria-current]),
   .accountTrigger:hover,
   .paletteResult:hover {
     background-color: var(--sc-nav-hover);
+  }
+
+  .newChat:hover {
+    background-color: var(--sc-nav-active);
   }
 
   .recentAction {
@@ -900,10 +958,13 @@ html[data-show-grid='true'] .main {
    transparent border stays inside the hit area while padding-box clips the
    highlight. The collapsed rail keeps its 36px circles. */
 @media (max-width: 47.999em), (pointer: coarse) {
-  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink) {
+  .rail .nav:not([data-collapsed]) :is(.navLink, .newChat, .recentLink, .projectChat) {
     position: relative;
     min-height: var(--sc-control-touch);
     border-block-width: 4px;
+  }
+  .projectChat {
+    padding-inline-start: 44px;
   }
   /* The 4px transparent border fattens the hit area past the painted row;
      the ring stays glued to the painted padding-box with the row's own
@@ -1339,7 +1400,9 @@ html[data-show-grid='true'] .main {
   .navLink,
   .newChat,
   .recentLink,
+  .projectChat,
   .recentAction,
+  .sectionActions,
   .accountTrigger,
   .accountChevron {
     transition: none;
@@ -1459,7 +1522,7 @@ html[data-show-grid='true'] .main {
   .shell:has(.main [data-studio-kind='slides']):has(
       .rail [data-workspace-rail]:not([data-collapsed])
     ) {
-    --app-shell-navbar-width: clamp(15rem, 20.2vw, 26rem);
+    --app-shell-navbar-width: var(--sc-rail-width);
     --app-shell-navbar-offset: var(--app-shell-navbar-width);
   }
 }
@@ -1474,53 +1537,125 @@ html[data-show-grid='true'] .main {
   .rail {
     --sc-nav-hover: var(--sc-sidebar-hover, color-mix(in srgb, var(--sc-text) 6%, transparent));
     --sc-nav-active: var(--sc-sidebar-fill, color-mix(in srgb, var(--sc-text) 6%, transparent));
-    background: var(--sc-desktop-chat, var(--sc-canvas));
+    /* Reference rail geometry (369px wide at 2000px): 43px rows, 21.7px
+       labels and 18px glyphs, all shrinking together with --sc-ref-w. */
+    --sc-side-row: calc(var(--sc-ref-w) * 43 / 2000);
+    --sc-side-gap: calc(var(--sc-ref-w) * 2 / 2000);
+    --sc-side-edge: calc(var(--sc-ref-w) * 7 / 2000);
+    --sc-side-edge-end: calc(var(--sc-ref-w) * 25 / 2000);
+    --sc-side-pad: calc(var(--sc-ref-w) * 14 / 2000);
+    --sc-side-icon: calc(var(--sc-ref-w) * 24 / 2000);
+    --sc-side-font: calc(var(--sc-ref-w) * 21.7 / 2000);
+    --sc-side-radius: calc(var(--sc-ref-w) * 15 / 2000);
+    background: var(--sc-sidebar);
   }
   :global([data-mantine-color-scheme='dark']) .rail {
     --sc-nav-active: color-mix(in srgb, var(--sc-text) 10%, transparent);
+  }
+  .rail .nav {
+    --sc-rail-edge: var(--sc-side-edge);
   }
   .rail .nav:not([data-collapsed]) {
     --sc-nav-text: var(--sc-text);
   }
   .rail .brand {
-    font-size: var(--sc-fs-xl);
+    font-size: calc(var(--sc-ref-w) * 30 / 2000);
     letter-spacing: -0.035em;
   }
   .rail .navHeader {
-    height: 52px;
+    height: calc(var(--sc-ref-w) * 78 / 2000);
+    padding-inline: calc(var(--sc-ref-w) * 22 / 2000) calc(var(--sc-ref-w) * 10 / 2000);
   }
   .rail .navHeaderActions {
-    gap: 6px;
+    gap: calc(var(--sc-ref-w) * 8 / 2000);
   }
   .rail .navHeaderActions svg {
-    width: 20px;
-    height: 20px;
-  }
-  .rail .navRows :is(.navLink, .newChat),
-  .rail .recentLink {
-    font-size: var(--sc-fs-md);
-    min-height: var(--sc-control);
-    border-radius: var(--sc-radius-control);
-  }
-  .rail .recentLink {
-    color: var(--sc-nav-text);
+    width: calc(var(--sc-ref-w) * 26 / 2000);
+    height: calc(var(--sc-ref-w) * 26 / 2000);
   }
   .rail .navRows {
-    padding-block-start: 8px;
+    padding: 0 var(--sc-side-edge-end) 0 var(--sc-side-edge);
+    gap: var(--sc-side-gap);
+  }
+  .rail .nav:not([data-collapsed]) .navRows :is(.navLink, .newChat) {
+    gap: calc(var(--sc-ref-w) * 8 / 2000);
+    height: var(--sc-side-row);
+    min-height: var(--sc-side-row);
+    padding-inline: var(--sc-side-pad);
+    border-radius: var(--sc-side-radius);
+    font-size: var(--sc-side-font);
+    line-height: 1.3;
+  }
+  .rail .recentLink {
+    min-height: var(--sc-side-row);
+    padding-inline-start: var(--sc-side-pad);
+    border-radius: var(--sc-side-radius);
+    color: var(--sc-nav-text);
+    font-size: var(--sc-side-font);
+  }
+  .rail .recentLink > svg {
+    width: calc(var(--sc-ref-w) * 24 / 2000);
+    height: calc(var(--sc-ref-w) * 24 / 2000);
+  }
+  .rail .projectChat {
+    min-height: var(--sc-side-row);
+    padding-inline: calc(var(--sc-ref-w) * 53 / 2000) var(--sc-side-pad);
+    border-radius: var(--sc-side-radius);
+    color: var(--sc-nav-text);
+    font-size: var(--sc-side-font);
+  }
+  .rail .projectEmpty {
+    padding: calc(var(--sc-ref-w) * 8 / 2000) var(--sc-side-pad)
+      calc(var(--sc-ref-w) * 14 / 2000) calc(var(--sc-ref-w) * 53 / 2000);
+    font-size: var(--sc-side-font);
   }
   .rail .navRows svg {
-    width: 18px;
-    height: 18px;
+    width: var(--sc-side-icon);
+    height: var(--sc-side-icon);
     color: inherit;
   }
   .rail .navScroll {
-    padding-block-start: var(--sc-sp-6);
+    padding: calc(var(--sc-ref-w) * 25 / 2000) var(--sc-side-edge-end)
+      calc(var(--sc-ref-w) * 9 / 2000) var(--sc-side-edge);
   }
   .rail .navScroll > .recents + .recents {
-    margin-block-start: var(--sc-sp-6);
+    margin-block-start: calc(var(--sc-ref-w) * 40 / 2000);
+  }
+  .rail .recents,
+  .rail .projectChats,
+  .rail .projectGroup {
+    gap: var(--sc-side-gap);
+  }
+  .rail .drawerHeading {
+    min-height: calc(var(--sc-ref-w) * 42 / 2000);
+  }
+  .rail .drawerHeading .sectionLabel {
+    padding-inline: var(--sc-side-pad);
   }
   .rail .sectionLabel {
-    font-size: var(--sc-fs-xs);
+    height: auto;
+    font-size: calc(var(--sc-ref-w) * 19.5 / 2000);
     font-weight: var(--sc-weight-medium);
+  }
+  .rail .navFooter {
+    min-height: calc(var(--sc-ref-w) * 86 / 2000);
+    padding: calc(var(--sc-ref-w) * 9 / 2000) calc(var(--sc-ref-w) * 10 / 2000);
+  }
+  .rail .accountTrigger {
+    min-height: calc(var(--sc-ref-w) * 62 / 2000);
+    padding-inline: calc(var(--sc-ref-w) * 8 / 2000) calc(var(--sc-ref-w) * 6 / 2000);
+    gap: calc(var(--sc-ref-w) * 7 / 2000);
+    font-size: calc(var(--sc-ref-w) * 20 / 2000);
+  }
+  .rail .accountTrigger :global(.mantine-Avatar-root) {
+    width: calc(var(--sc-ref-w) * 30 / 2000);
+    height: calc(var(--sc-ref-w) * 30 / 2000);
+    min-width: calc(var(--sc-ref-w) * 30 / 2000);
+    min-height: calc(var(--sc-ref-w) * 30 / 2000);
+    font-size: calc(var(--sc-ref-w) * 14 / 2000);
+  }
+  .rail .accountChevron {
+    width: calc(var(--sc-ref-w) * 15 / 2000);
+    height: calc(var(--sc-ref-w) * 15 / 2000);
   }
 }

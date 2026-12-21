@@ -47,10 +47,58 @@
   );
 }
 
+.threadStart {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .threadActions {
   grid-column: 3;
   min-width: 0;
   justify-self: end;
+}
+
+/* Home top-bar model trigger: quiet text that opens the shared model/effort
+   picker, so the greeting composer carries only the editor and its actions. */
+.headerModelTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-1-5);
+  min-width: 0;
+  max-width: min(22rem, 42vw);
+  min-height: var(--sc-control);
+  padding-inline: var(--sc-sp-2-5);
+  border: 0;
+  border-radius: var(--sc-radius-control);
+  background: transparent;
+  color: var(--chat-ink, var(--sc-text));
+  font: inherit;
+  font-size: var(--sc-fs-base);
+  line-height: var(--sc-leading-snug);
+  cursor: pointer;
+  transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.headerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--sc-hover);
+}
+
+.headerModelTrigger > svg {
+  flex: none;
+  color: var(--sc-dimmed);
+  transition: transform var(--sc-motion-fast) var(--sc-ease-out);
+}
+
+.headerModelTrigger[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.headerModelEffort {
+  flex: none;
+  color: var(--sc-dimmed);
+  font-size: var(--sc-fs-md);
 }
 
 .threadHeader .threadTitle {
@@ -227,7 +275,7 @@
 .transcript,
 .footer {
   box-sizing: border-box;
-  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-content-width));
+  width: min(calc(100% - 2 * var(--sc-view-gutter)), var(--sc-chat-width, var(--sc-content-width)));
   margin-inline: auto;
 }
 
@@ -307,13 +355,14 @@
   width: 100%;
   min-height: 96px;
   padding: 15px 4px 9px;
-  border: 1px solid var(--composer-edge, var(--sc-composer-line));
+  /* Borderless like the reference: the fill alone separates the composer,
+     while the transparent 1px edge keeps its measured 58px geometry. */
+  border: 1px solid transparent;
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
   box-shadow: var(--sc-shadow-composer, none);
   transition:
     background-color var(--sc-motion-fast) var(--sc-ease-out),
-    border-color var(--sc-motion-fast) var(--sc-ease-out),
     box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
@@ -521,28 +570,12 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 6px;
+  padding: var(--sc-sp-2);
+  border-radius: var(--sc-radius-dialog);
   --chat-glass-base: var(--sc-composer-bg);
 }
 .toolsMenu[data-overflow] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
-}
-.toolsMenu .toolsGroup {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-.toolsMenu .toolsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  min-width: 0;
-}
-.toolsMenu .toolsGroup :global(.mantine-Menu-label) {
-  padding: 4px 10px 1px;
-}
-.toolsMenu :global(.mantine-Menu-divider) {
-  margin-block: 5px;
 }
 .composerMenu[data-position^='top'] {
   --tool-menu-nudge: 4px;
@@ -2329,9 +2362,6 @@
   :global([data-mantine-color-scheme='dark']) .thread {
     --sc-composer-bg: var(--sc-desktop-field);
   }
-  :global([data-mantine-color-scheme='dark']) .thread .composer {
-    --composer-edge: var(--sc-composer-edge, var(--sc-composer-line));
-  }
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
     background: var(--sc-desktop-chat, var(--sc-canvas));
@@ -2375,21 +2405,98 @@
     height: 20px;
   }
 
-  /* Keep the invitation and empty composer together as one group. */
+  /* Keep the invitation and empty composer together as one group, matching
+     the reference rhythm: 30px apart and lifted clear of the bottom edge. */
   .viewport[data-empty] {
-    gap: var(--sc-sp-8);
-    padding-block: var(--sc-sp-3) calc(8rem + env(safe-area-inset-bottom));
+    gap: calc(var(--sc-ref-w) * 30 / 2000);
+    padding-block: var(--sc-sp-3)
+      calc(var(--sc-ref-w) * 203 / 2000 + env(safe-area-inset-bottom));
   }
   .homeGreeting {
-    --greeting-size: var(--sc-fs-3xl);
+    --greeting-size: calc(var(--sc-ref-w) * 40 / 2000);
   }
   .homeTitle {
     color: var(--sc-text);
   }
   .composer {
     border-radius: var(--sc-radius-composer);
-    border-color: var(--composer-edge, var(--sc-composer-line));
+    border-color: transparent;
     box-shadow: var(--sc-shadow-composer, none);
+  }
+  /* Desktop home: one borderless pill mirroring the reference — 920x63 at
+     2000, 662x45 at 1440, with 42px circular touch targets centered in both
+     round ends and a bare plus glyph on the left. The model/effort picker
+     lives in the top bar; the docked conversation composer keeps its second
+     control row below. */
+  .composer.composerCompact {
+    --composer-height: calc(var(--sc-ref-w) * 63 / 2000);
+    --composer-pad: calc(var(--sc-ref-w) * 10.5 / 2000);
+    --composer-action: calc(var(--sc-ref-w) * 42 / 2000);
+    --composer-gap: calc(var(--sc-ref-w) * 9 / 2000);
+    --composer-font: calc(var(--sc-ref-w) * 21 / 2000);
+    grid-template-areas: 'add input context options send';
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 0 var(--composer-gap);
+    min-height: var(--composer-height);
+    padding: var(--composer-pad);
+    border: 0;
+    border-radius: var(--sc-radius-pill);
+  }
+  .composer.composerCompact:has([data-align='block-start']) {
+    grid-template-areas:
+      'files files files files files'
+      'add input context options send';
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  }
+  .composer.composerCompact .input {
+    align-self: center;
+    min-height: 0;
+    padding-inline: 0;
+  }
+  .composer.composerCompact .input textarea {
+    min-height: 0;
+    font-size: var(--composer-font);
+    line-height: 1.4;
+  }
+  .composer.composerCompact .composerModel {
+    display: none;
+  }
+  .composer.composerCompact :is(.addControl, .sendControl, .composerOptions, .composerContext) {
+    align-self: center;
+    min-height: 0;
+  }
+  .composer.composerCompact .composerOptions {
+    gap: 0;
+  }
+  .composer.composerCompact .composerContext:empty {
+    display: none;
+  }
+  .composer.composerCompact :is(.composerIconButton, .dictationButton, .sendButton) {
+    --button-size: var(--composer-action);
+    width: var(--composer-action);
+    height: var(--composer-action);
+    min-width: var(--composer-action);
+  }
+  .composer.composerCompact .sendButton {
+    --color-background-primary-solid: var(--sc-composer-disc);
+    --color-background-primary-solid-hover: var(--sc-composer-disc-hover);
+    --color-background-primary-solid-active: var(--sc-composer-disc-active);
+    --color-text-primary-solid: var(--sc-composer-disc-ink);
+    --color-background-disabled: var(--sc-composer-disc);
+    --color-text-disabled: var(--sc-composer-disc-ink);
+  }
+  .composer.composerCompact .composerIconButton svg {
+    width: calc(var(--sc-ref-w) * 24 / 2000);
+    height: calc(var(--sc-ref-w) * 24 / 2000);
+  }
+  .composer.composerCompact .dictationButton svg {
+    width: calc(var(--sc-ref-w) * 23 / 2000);
+    height: calc(var(--sc-ref-w) * 23 / 2000);
+  }
+  .composer.composerCompact .sendButton svg {
+    width: calc(var(--sc-ref-w) * 22 / 2000);
+    height: calc(var(--sc-ref-w) * 22 / 2000);
   }
   .composer .input textarea {
     font-size: var(--sc-fs-base);
@@ -2443,15 +2550,18 @@
   .composerMenu.toolsMenu {
     --chat-glass-base: var(--sc-desktop-menu, var(--sc-panel));
     --chat-glass-strength: 100%;
-    --sc-composer-line: var(--sc-desktop-edge, var(--sc-line));
+    /* Reference menu: composer-width, a compact viewport scrolling behind
+       the bottom fade with no outline. */
+    --tools-hint: color-mix(in srgb, var(--sc-desktop-ink, var(--sc-text)) 50%, var(--sc-desktop-menu, var(--sc-panel)));
     max-height: min(
-      var(--tool-menu-available, 72dvh),
-      calc(10 * var(--sc-control) + var(--sc-sp-4) + 2px)
+      var(--tool-menu-available, calc(var(--sc-ref-w) * 458 / 2000)),
+      calc(var(--sc-ref-w) * 458 / 2000)
     );
-    border: 1px solid var(--sc-desktop-edge, var(--sc-line));
-    border-radius: var(--sc-radius-dialog);
+    border: 1px solid transparent;
+    border-radius: calc(var(--sc-ref-w) * 22 / 2000);
     box-shadow: var(--sc-shadow-menu-compact);
-    padding: var(--sc-sp-2);
+    padding: calc(var(--sc-ref-w) * 10 / 2000) calc(var(--sc-ref-w) * 11 / 2000);
+    scrollbar-color: color-mix(in srgb, var(--sc-text) 24%, transparent) transparent;
   }
   .composerMenu.toolsMenu > [data-autofocus] {
     position: absolute;
@@ -2459,52 +2569,65 @@
     block-size: 0;
     overflow: hidden;
   }
+  .composerMenu .desktopToolsList {
+    display: grid;
+    gap: calc(var(--sc-ref-w) * 2.5 / 2000);
+    min-width: 0;
+  }
   .toolsMenu :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']) {
-    min-height: var(--sc-control);
-    padding: var(--sc-sp-1) var(--sc-sp-2-5);
-    border-radius: var(--sc-radius-panel);
+    min-height: calc(var(--sc-ref-w) * 40 / 2000);
+    padding: calc(var(--sc-ref-w) * 6.5 / 2000) calc(var(--sc-ref-w) * 13 / 2000);
+    border-radius: calc(var(--sc-ref-w) * 11 / 2000);
     color: var(--sc-desktop-ink, var(--sc-text));
-    font-size: var(--sc-fs-ui);
-    line-height: var(--sc-leading-normal);
+    font-size: calc(var(--sc-ref-w) * 19 / 2000);
+    line-height: var(--sc-leading-snug);
+    transition: background-color var(--sc-motion-fast) var(--sc-ease-out);
   }
-  .toolsMenu :global(.mantine-Menu-item:is([data-hovered], :focus-visible)) {
-    background: var(--sc-active);
-  }
-  .toolsMenu .menuRowTitle {
-    font-weight: var(--sc-weight-regular);
+  .toolsMenu :global(.mantine-Menu-item:is(:hover, :focus-visible, [data-hovered])) {
+    background: var(--sc-desktop-edge, var(--sc-active));
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
-    inline-size: var(--sc-sp-4);
-    margin-inline-end: var(--sc-sp-2);
+    inline-size: calc(var(--sc-ref-w) * 24 / 2000);
+    margin-inline-end: calc(var(--sc-ref-w) * 6 / 2000);
     color: inherit;
   }
   .toolsMenu svg {
-    width: var(--sc-sp-4);
-    height: var(--sc-sp-4);
+    width: calc(var(--sc-ref-w) * 24 / 2000);
+    height: calc(var(--sc-ref-w) * 24 / 2000);
   }
-  .toolsMenu .menuRow > svg {
-    justify-self: center;
+  .toolsMenu .menuRow {
+    gap: calc(var(--sc-ref-w) * 13 / 2000);
+  }
+  .toolsMenu .menuText {
+    flex-direction: row;
+    align-items: baseline;
+    gap: calc(var(--sc-ref-w) * 8 / 2000);
+    overflow: hidden;
+  }
+  .toolsMenu .menuRowTitle {
+    flex: 0 1 auto;
+    max-inline-size: none;
+    font-weight: var(--sc-weight-regular);
+  }
+  .toolsMenu .menuRowHint {
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+    color: var(--tools-hint);
+    font-size: max(12px, calc(var(--sc-ref-w) * 17.5 / 2000));
   }
   .toolsMenu .menuKbd {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    padding: calc(var(--sc-ref-w) * 2 / 2000) calc(var(--sc-ref-w) * 9 / 2000);
+    border-color: var(--sc-desktop-edge, var(--sc-line));
+    border-radius: calc(var(--sc-ref-w) * 6.5 / 2000);
+    background: transparent;
+    color: var(--tools-hint);
+    font-size: max(12px, calc(var(--sc-ref-w) * 15.5 / 2000));
   }
-  .toolsMenu .toolsGroup,
-  .toolsMenu .toolsGrid {
-    gap: 0;
-  }
-  .toolsMenu .toolsGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
-    display: none;
-  }
-  /* The compact desktop menu keeps only the outcome label; descriptions
-     moved into the row itself would force a second line at this width. */
-  .toolsMenu .menuRowHint {
-    display: none;
-  }
-  .toolsMenu [aria-checked='true']:not([data-hovered], :focus-visible) {
-    background: var(--sc-hover);
+  .toolsMenu [aria-checked='true']:not(:hover, :focus-visible, [data-hovered]) {
+    background: var(--sc-desktop-edge, var(--sc-active));
   }
 }
 @media (pointer: coarse) {
@@ -2681,7 +2804,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-phone-editor);
-    --composer-edge: var(--sc-composer-edge, var(--sc-phone-editor-edge));
   }
   .thread {
     --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
@@ -2782,8 +2904,6 @@
   .composerMenu.toolsMenu {
     max-width: calc(100vw - 14px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
-    padding: var(--sc-sp-2);
-    border-radius: var(--sc-radius-dialog);
     --chat-glass-base: var(--sc-phone-menu, var(--sc-panel));
     --chat-glass-filter: none;
     color: var(--sc-text);
@@ -2841,9 +2961,6 @@
   .toolsMenu .mobileToolsList svg {
     width: 22px;
     height: 22px;
-  }
-  .toolsMenu .toolsGroup :global(.mantine-Menu-label) {
-    padding: 6px 10px 2px;
   }
   .toolsMenu :global(.mantine-Menu-itemSection[data-position='left']) {
     margin-inline-end: var(--sc-sp-2-5);
@@ -6215,7 +6332,7 @@
   min-height: 0;
 }
 .chatFrame[data-canvas='workspace'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(24rem, 44%));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(calc(var(--sc-ref-w, 1440px) * 611 / 2000), 40%));
 }
 .chatFrame[data-canvas='draft'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 48%));

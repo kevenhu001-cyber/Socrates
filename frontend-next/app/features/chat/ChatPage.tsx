@@ -75,6 +75,7 @@ import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
 import {
   ChatModeSwitch,
   ComposerModelControls,
+  HeaderModelControls,
   ModelLookupNotice,
   useChatOptions,
   useModels,
@@ -411,6 +412,11 @@ function ThreadHeader({
   }
   return (
     <header className={styles.threadHeader} data-chat-header>
+      {!session && (
+        <div className={styles.threadStart}>
+          <HeaderModelControls />
+        </div>
+      )}
       {!session && (
         <Group gap={6} wrap="nowrap" className={styles.threadActions}>
           <IconButton
@@ -1577,7 +1583,7 @@ function ConversationComposer({
       )}
       <ComposerPrimitive.AttachmentDropzone asChild disabled={incognito}>
         <ComposerPrimitive.Root
-          className={styles.composer}
+          className={`${styles.composer} ${!followUp && !mobile ? styles.composerCompact : ''}`}
           data-composer-root
           data-slot="input-group"
           ref={root}
@@ -2118,6 +2124,7 @@ function AttachmentMenu({
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [menuWidth, setMenuWidth] = useState(662);
   const [menuOverflow, setMenuOverflow] = useState(false);
   const [menuOffset, setMenuOffset] = useState({ mainAxis: 4, crossAxis: -9 });
   const syncMenuOverflow = useCallback(() => {
@@ -2354,9 +2361,14 @@ function AttachmentMenu({
             const button = trigger.getBoundingClientRect();
             const field = composer.getBoundingClientRect();
             setMenuOffset({
-              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 4,
+              mainAxis:
+                (openBelow ? field.bottom - button.bottom : button.top - field.top) +
+                (mobile ? 4 : (field.width * 6.5) / 920),
               crossAxis: field.left - button.left,
             });
+            /* The wide single-column surface mirrors the composer edge to
+               edge, like the reference menu beneath its field. */
+            setMenuWidth(field.width);
           }
         }}
         middlewares={{
@@ -2372,7 +2384,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 14px), 24rem)' : 240}
+        width={mobile ? 'min(calc(100vw - 14px), 24rem)' : menuWidth}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2387,7 +2399,7 @@ function AttachmentMenu({
               }
             : {
                 backgroundColor: 'var(--sc-desktop-menu, var(--sc-panel))',
-                borderColor: 'var(--sc-composer-line)',
+                borderColor: 'transparent',
               },
         }}
       >
@@ -2459,73 +2471,46 @@ function AttachmentMenu({
               {templatesItem}
             </div>
           ) : (
-            <>
-              <div
-                className={styles.toolsGroup}
-                role="group"
-                aria-label={t({ en: 'Add', zh: '添加' })}
+            /* Desktop tools menu: one wide, flat column with title, inline
+               hint and the upload shortcut, like the reference composer menu. */
+            <div
+              className={styles.desktopToolsList}
+              role="group"
+              aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
+            >
+              <Menu.Item
+                leftSection={<PaperclipIcon size={20} />}
+                disabled={incognito}
+                onClick={openFilePicker}
               >
-                <Menu.Label>{t({ en: 'Add', zh: '添加' })}</Menu.Label>
-                <div className={styles.toolsGrid}>
-                  <Menu.Item
-                    leftSection={<PaperclipIcon size={20} />}
-                    disabled={incognito}
-                    onClick={openFilePicker}
-                  >
-                    <span className={styles.menuRow}>
-                      {menuText(
-                        t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                        t({ en: 'Upload from your computer', zh: '从计算机上传' }),
-                      )}
-                      <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-                    </span>
-                  </Menu.Item>
-                  {libraryItem}
-                </div>
-              </div>
-              <Menu.Divider />
-              <div
-                className={styles.toolsGroup}
-                role="group"
-                aria-label={t({ en: 'Create', zh: '创建' })}
-              >
-                <Menu.Label>{t({ en: 'Create', zh: '创建' })}</Menu.Label>
-                <div className={styles.toolsGrid}>
-                  {preset('image')}
-                  {preset('write')}
-                  {preset('site')}
-                  {canvasItem}
-                </div>
-              </div>
-              <Menu.Divider />
-              <div
-                className={styles.toolsGroup}
-                role="group"
-                aria-label={t({ en: 'Learn and research', zh: '学习与调研' })}
-              >
-                <Menu.Label>{t({ en: 'Learn and research', zh: '学习与调研' })}</Menu.Label>
-                <div className={styles.toolsGrid}>
-                  {preset('study')}
-                  {researchItem}
-                  {preset('analyze')}
-                  {preset('explore')}
-                  {practiceExamItem}
-                </div>
-              </div>
-              <Menu.Divider />
-              <div
-                className={styles.toolsGroup}
-                role="group"
-                aria-label={t({ en: 'Projects and apps', zh: '项目与应用' })}
-              >
-                <Menu.Label>{t({ en: 'Projects and apps', zh: '项目与应用' })}</Menu.Label>
-                <div className={styles.toolsGrid}>
-                  {workProjectItem}
-                  {connectedAppsItem}
-                  {templatesItem}
-                </div>
-              </div>
-            </>
+                <span className={styles.menuRow}>
+                  {menuText(
+                    t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                    t({ en: 'Upload from your computer', zh: '从计算机上传' }),
+                  )}
+                  <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
+                </span>
+              </Menu.Item>
+              {libraryItem}
+              {preset('image')}
+              {workProjectItem}
+              {researchItem}
+              {canvasItem}
+              {preset('write')}
+              {preset('site')}
+              {preset('study')}
+              {preset('analyze')}
+              {preset('explore')}
+              {practiceExamItem}
+              {connectedAppsItem}
+              {templatesItem}
+              <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
+                {menuText(
+                  t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }),
+                  t({ en: 'Open the workspace', zh: '打开工作区' }),
+                )}
+              </Menu.Item>
+            </div>
           )}
         </Menu.Dropdown>
       </Menu>

@@ -40,24 +40,31 @@
   height: var(--sc-sp-4);
 }
 .panel > .bar {
-  min-height: var(--sc-control-touch);
+  min-height: calc(var(--sc-control) + var(--sc-sp-3));
   border-bottom: 1px solid var(--sc-line-soft);
-  padding: 6px 8px;
+  padding: var(--sc-sp-1-5) var(--sc-sp-3) var(--sc-sp-1-5) var(--sc-sp-2-5);
 }
 .tabs {
+  flex: 0 1 auto;
+  gap: var(--sc-sp-1);
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 .space {
   flex: 1;
 }
 .tab {
-  flex: 1 0 94px;
-  max-width: 210px;
+  flex: 1 1 0;
+  max-width: 15rem;
   min-width: 0;
+  min-height: calc(var(--sc-control) - var(--sc-sp-0-5));
+  gap: var(--sc-sp-0-5);
   border-radius: var(--sc-radius-control);
-  padding-left: 12px;
+  padding-inline: var(--sc-sp-2-5) var(--sc-sp-1);
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .tab > button:first-child {
   border: 0;
@@ -67,6 +74,13 @@
   text-align: start;
   cursor: pointer;
 }
+.tab > button:last-child {
+  opacity: 0;
+  transition: opacity var(--sc-motion-fast) var(--sc-ease-out);
+}
+.tab:is(:hover, :focus-within, [data-active]) > button:last-child {
+  opacity: 1;
+}
 .tabSelect span,
 .caption {
   overflow: hidden;
@@ -74,19 +88,18 @@
   text-overflow: ellipsis;
 }
 .tabs:has(.tab:only-child) {
-  flex: 1 1 210px;
-}
-.tabs .tab {
-  flex-grow: 1;
+  flex: 0 1 15rem;
 }
 .tabSelect {
   display: flex;
   align-items: center;
   flex: 1;
-  gap: 6px;
+  gap: var(--sc-sp-2);
   min-width: 0;
   min-height: var(--sc-control-small);
-  padding-block: var(--sc-sp-1);
+  padding-block: 0;
+  font-size: var(--sc-fs-sm);
+  font-weight: var(--sc-weight-medium);
 }
 .tabSelect svg {
   flex: none;
@@ -113,8 +126,11 @@
   min-width: 0;
 }
 .home {
-  max-width: 380px;
+  width: 100%;
+  max-width: 34rem;
   margin-inline: auto;
+  gap: var(--sc-sp-6);
+  padding-block-start: clamp(var(--sc-sp-10), 15vh, calc(var(--sc-sp-12) * 2.25));
 }
 .search {
   display: flex;
@@ -126,9 +142,27 @@
   border-radius: var(--sc-radius-control);
   background: var(--sc-soft);
   color: var(--sc-dimmed);
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    border-color var(--sc-motion-fast) var(--sc-ease-out);
 }
 .search:focus-within {
   border-color: var(--sc-focus);
+}
+/* Home search is the workbench's one rounded entry point: a soft, pill-shaped
+   field on the panel tone, with the open actions collected beneath it. */
+.home .search {
+  min-height: var(--sc-control-touch);
+  padding-inline: var(--sc-sp-4);
+  border-radius: var(--sc-radius-composer);
+  background: color-mix(in srgb, var(--sc-text) 7%, var(--sc-panel));
+}
+.home .search:focus-within {
+  border-color: var(--sc-focus);
+  background: color-mix(in srgb, var(--sc-text) 8%, var(--sc-panel));
+}
+.home .search input {
+  font-size: var(--sc-fs-base);
 }
 .search > svg {
   flex: none;
@@ -176,7 +210,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--sc-sp-1);
+  gap: var(--sc-sp-2);
   min-width: 0;
 }
 .sectionHead {
@@ -186,17 +220,82 @@
   flex-wrap: wrap;
   gap: var(--sc-sp-1) var(--sc-sp-2);
   min-width: 0;
+  min-height: var(--sc-control-small);
+  padding-inline: var(--sc-sp-1);
 }
 .heading {
   display: flex;
   align-items: center;
   min-height: var(--sc-control-small);
   margin: 0;
-  padding-inline: var(--sc-sp-2-5);
+  padding-inline: 0;
   color: var(--sc-dimmed);
   font-size: var(--sc-fs-md);
   font-weight: var(--sc-weight-medium);
   line-height: var(--sc-leading-normal);
+}
+.sectionMore {
+  flex: none;
+  color: var(--sc-dimmed);
+  border-radius: var(--sc-radius-circle);
+}
+/* Open actions form a quiet 2×2 board on the panel: one soft tile per
+   destination, icon above the label, no hairline or nested card chrome. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sc-sp-3);
+  min-width: 0;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sc-sp-4);
+  min-width: 0;
+  min-height: 7rem;
+  padding: var(--sc-sp-4);
+  border: 0;
+  border-radius: var(--sc-radius-menu);
+  background: color-mix(in srgb, var(--sc-text) 5%, var(--sc-panel));
+  color: var(--sc-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-fast) var(--sc-ease-out),
+    transform var(--sc-motion-fast) var(--sc-ease-out),
+    box-shadow var(--sc-motion-fast) var(--sc-ease-out);
+}
+.card:hover {
+  background: color-mix(in srgb, var(--sc-text) 9%, var(--sc-panel));
+  box-shadow: var(--sc-shadow-compact-control);
+  transform: translateY(-1px);
+}
+.card:active {
+  background: color-mix(in srgb, var(--sc-text) 11%, var(--sc-panel));
+  transform: translateY(0);
+}
+.cardIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.cardLabel {
+  min-width: 0;
+  font-size: var(--sc-fs-ui);
+  font-weight: var(--sc-weight-regular);
+  line-height: var(--sc-leading-snug);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 260px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    min-height: 5.25rem;
+  }
 }
 .manage {
   display: inline-flex;
@@ -227,10 +326,10 @@
   gap: var(--sc-sp-2-5);
   width: 100%;
   min-width: 0;
-  min-height: var(--sc-control);
+  min-height: calc(var(--sc-control) + var(--sc-sp-1));
   padding: 0 var(--sc-sp-2-5);
   border: 0;
-  border-radius: var(--sc-radius-row);
+  border-radius: var(--sc-radius-control);
   background: transparent;
   color: var(--sc-text);
   font: inherit;
@@ -352,6 +451,16 @@
       border-color var(--sc-motion-fast) var(--sc-ease-out);
   }
 }
+@media (hover: none), (pointer: coarse) {
+  .tab > button:last-child {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .card {
+    transform: none;
+  }
+}
 
 .live {
   max-width: 1000px;
@@ -388,4 +497,87 @@
   background: var(--sc-data-1);
   box-shadow: 0 0 0 6px var(--sc-tone-info-soft);
   pointer-events: none;
+}
+
+/* Desktop workbench proportions follow the 2000px reference: a 611px
+   panel, 70px search pill and 123px 2x2 cards, scaled with --sc-ref-w. */
+@media (min-width: 48em) {
+  .panel > .bar {
+    min-height: calc(var(--sc-ref-w) * 70 / 2000);
+    padding: calc(var(--sc-ref-w) * 17 / 2000);
+  }
+  .panel .tab {
+    min-height: calc(var(--sc-ref-w) * 36 / 2000);
+    padding-inline: calc(var(--sc-ref-w) * 13 / 2000) calc(var(--sc-ref-w) * 6.5 / 2000);
+    border-radius: calc(var(--sc-ref-w) * 11 / 2000);
+  }
+  .panel .tabSelect {
+    min-height: calc(var(--sc-ref-w) * 28 / 2000);
+    gap: calc(var(--sc-ref-w) * 9 / 2000);
+    font-size: calc(var(--sc-ref-w) * 19.5 / 2000);
+  }
+  .panel .tabSelect svg {
+    width: calc(var(--sc-ref-w) * 24 / 2000);
+    height: calc(var(--sc-ref-w) * 24 / 2000);
+  }
+  .panel .body {
+    padding: calc(var(--sc-ref-w) * 29 / 2000);
+  }
+  .panel .home {
+    max-width: none;
+    gap: calc(var(--sc-ref-w) * 48 / 2000);
+    padding-block-start: calc(var(--sc-ref-w) * 264 / 2000);
+  }
+  .panel .home .search {
+    min-height: calc(var(--sc-ref-w) * 70 / 2000);
+    padding-inline: calc(var(--sc-ref-w) * 22 / 2000);
+    border-radius: calc(var(--sc-ref-w) * 35 / 2000);
+    gap: calc(var(--sc-ref-w) * 13 / 2000);
+  }
+  .panel .home .search input {
+    font-size: calc(var(--sc-ref-w) * 19.5 / 2000);
+  }
+  .panel .search > svg {
+    width: calc(var(--sc-ref-w) * 26 / 2000);
+    height: calc(var(--sc-ref-w) * 26 / 2000);
+  }
+  .panel .section {
+    gap: calc(var(--sc-ref-w) * 15 / 2000);
+  }
+  .panel .sectionHead {
+    min-height: calc(var(--sc-ref-w) * 41 / 2000);
+    padding-inline: calc(var(--sc-ref-w) * 9 / 2000);
+  }
+  .panel .heading {
+    min-height: calc(var(--sc-ref-w) * 41 / 2000);
+    font-size: calc(var(--sc-ref-w) * 18.5 / 2000);
+  }
+  .panel .sectionMore {
+    --sc-icon-target: calc(var(--sc-ref-w) * 37 / 2000);
+    width: calc(var(--sc-ref-w) * 37 / 2000);
+    height: calc(var(--sc-ref-w) * 37 / 2000);
+    min-width: calc(var(--sc-ref-w) * 37 / 2000);
+    min-height: calc(var(--sc-ref-w) * 37 / 2000);
+    border-radius: var(--sc-radius-circle);
+  }
+  .panel .sectionMore svg {
+    width: calc(var(--sc-ref-w) * 22 / 2000);
+    height: calc(var(--sc-ref-w) * 22 / 2000);
+  }
+  .panel .cards {
+    gap: calc(var(--sc-ref-w) * 13 / 2000);
+  }
+  .panel .card {
+    min-height: calc(var(--sc-ref-w) * 123 / 2000);
+    padding: calc(var(--sc-ref-w) * 25 / 2000);
+    gap: calc(var(--sc-ref-w) * 13 / 2000);
+    border-radius: calc(var(--sc-ref-w) * 20 / 2000);
+  }
+  .panel .cardIcon svg {
+    width: calc(var(--sc-ref-w) * 26 / 2000);
+    height: calc(var(--sc-ref-w) * 26 / 2000);
+  }
+  .panel .cardLabel {
+    font-size: calc(var(--sc-ref-w) * 18.5 / 2000);
+  }
 }

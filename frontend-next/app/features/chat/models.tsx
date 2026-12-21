@@ -368,7 +368,7 @@ export function useModels() {
 // Capture the final layout in one commit, including the rail outside the chat tree.
 let modeTransition: ViewTransition | undefined;
 
-function changeMode(next: 'chat' | 'tutor') {
+export function changeMode(next: 'chat' | 'tutor') {
   const root = document.documentElement;
   modeTransition?.skipTransition();
   const apply = () => useChatOptions.getState().setMode(next);
@@ -422,7 +422,7 @@ function ModelPicker({
   mobile = false,
   docked = false,
 }: {
-  entry: 'composer' | 'exam';
+  entry: 'composer' | 'exam' | 'header';
   mobile?: boolean;
   docked?: boolean;
 }) {
@@ -434,8 +434,10 @@ function ModelPicker({
   const speed = useChatOptions((state) => state.speed);
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const composer = entry === 'composer';
+  const withEffort = entry !== 'exam';
   const above = mobile || (composer && docked);
-  const initialView: PickerView = composer && (mobile || !docked) ? 'effort' : 'model';
+  const initialView: PickerView =
+    entry === 'header' || (composer && (mobile || !docked)) ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -519,7 +521,7 @@ function ModelPicker({
     options[next]?.focus();
   }
 
-  const triggerLabel = composer
+  const triggerLabel = withEffort
     ? `${modelLabel}: ${modelTitle} · ${effortLabel}: ${effort}`
     : `${modelLabel}: ${modelTitle}`;
   const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
@@ -534,8 +536,8 @@ function ModelPicker({
       opened={opened}
       onChange={toggle}
       onDismiss={() => toggle(false)}
-      position={above ? 'top-end' : 'bottom-end'}
-      width={mobile ? MOBILE_PICKER_WIDTH : 280}
+      position={above ? 'top-end' : entry === 'header' ? 'bottom-start' : 'bottom-end'}
+      width={mobile ? MOBILE_PICKER_WIDTH : entry === 'header' ? 304 : 280}
       offset={offset}
       floatingStrategy="fixed"
       trapFocus
@@ -559,6 +561,17 @@ function ModelPicker({
               <span className={styles.composerModelName}>{modelTitle}</span>
               <span className={styles.composerModelMode}>{effort}</span>
             </span>
+          </UnstyledButton>
+        ) : entry === 'header' ? (
+          <UnstyledButton
+            {...triggerProps}
+            type="button"
+            className={styles.headerModelTrigger}
+            title={triggerTitle}
+          >
+            <span className={styles.composerModelName}>{modelTitle}</span>
+            <span className={styles.headerModelEffort}>{effort}</span>
+            <ChevronDownIcon size={14} aria-hidden />
           </UnstyledButton>
         ) : (
           <Button
@@ -599,7 +612,7 @@ function ModelPicker({
                 closeToTrigger();
               }}
             />
-            {composer && (
+            {withEffort && (
               <UnstyledButton
                 type="button"
                 className={`${styles.modelManageRow} ${styles.pickerModelRow}`}
@@ -692,6 +705,12 @@ export function ComposerModelControls({
   docked?: boolean;
 }) {
   return <ModelPicker entry="composer" mobile={mobile} docked={docked} />;
+}
+
+/* Desktop home puts the model and effort picker at the start of the top bar,
+   leaving the greeting composer a single clean input row. */
+export function HeaderModelControls() {
+  return <ModelPicker entry="header" />;
 }
 
 export function ProfileAvatar({ name, size = 'sm' }: { name: string; size?: number | 'sm' }) {

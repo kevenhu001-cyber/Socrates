@@ -1,4 +1,4 @@
-import { Button, Drawer, Text } from '@mantine/core';
+import { Button, Drawer, Menu, Text } from '@mantine/core';
 import { ButtonLink } from '@openai/apps-sdk-ui/components/Button';
 import { useDebouncedValue, useMediaQuery } from '@mantine/hooks';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
+  EllipsisIcon,
   ExpandIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -406,23 +407,68 @@ function Directory({
         <section className={styles.section}>
           <div className={styles.sectionHead}>
             <h2 className={styles.heading}>{t({ en: 'Open', zh: '打开' })}</h2>
+            <Menu position="bottom-end" width={216} withinPortal>
+              <Menu.Target>
+                <IconButton
+                  compact
+                  className={styles.sectionMore}
+                  aria-label={t({ en: 'Page options', zh: '页面选项' })}
+                >
+                  <EllipsisIcon size={18} />
+                </IconButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  component={Link}
+                  to="/library"
+                  leftSection={<LibraryIcon size={16} />}
+                >
+                  {t({ en: 'Open the library page', zh: '打开资料空间页面' })}
+                </Menu.Item>
+                <Menu.Item
+                  component={Link}
+                  to="/plugins"
+                  leftSection={<PluginsIcon size={16} />}
+                >
+                  {t({ en: 'Manage plugins', zh: '管理插件' })}
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
           </div>
-          <div className={styles.list}>
-            <button className={styles.action} onClick={() => go({ kind: 'files' })}>
-              <LibraryIcon size={16} />
-              <span>{t({ en: 'Library', zh: '资料空间' })}</span>
+          <div className={styles.cards}>
+            <button
+              type="button"
+              className={styles.card}
+              onClick={() => go({ kind: 'files' })}
+            >
+              <span className={styles.cardIcon} aria-hidden>
+                <LibraryIcon size={20} />
+              </span>
+              <span className={styles.cardLabel}>
+                {t({ en: 'Library', zh: '资料空间' })}
+              </span>
             </button>
-            <button className={styles.action} onClick={canvas}>
-              <FileTextIcon size={16} />
-              <span>{t({ en: 'Canvas', zh: '画布' })}</span>
+            <button type="button" className={styles.card} onClick={canvas}>
+              <span className={styles.cardIcon} aria-hidden>
+                <FileTextIcon size={20} />
+              </span>
+              <span className={styles.cardLabel}>{t({ en: 'Canvas', zh: '画布' })}</span>
             </button>
-            <button className={styles.action} onClick={() => go({ kind: 'plugins' })}>
-              <PluginsIcon size={16} />
-              <span>{t({ en: 'Plugins', zh: '插件' })}</span>
+            <button
+              type="button"
+              className={styles.card}
+              onClick={() => go({ kind: 'plugins' })}
+            >
+              <span className={styles.cardIcon} aria-hidden>
+                <PluginsIcon size={20} />
+              </span>
+              <span className={styles.cardLabel}>{t({ en: 'Plugins', zh: '插件' })}</span>
             </button>
-            <button className={styles.action} onClick={() => browse('')}>
-              <GlobeIcon size={16} />
-              <span>{t({ en: 'Browser', zh: '浏览器' })}</span>
+            <button type="button" className={styles.card} onClick={() => browse('')}>
+              <span className={styles.cardIcon} aria-hidden>
+                <GlobeIcon size={20} />
+              </span>
+              <span className={styles.cardLabel}>{t({ en: 'Browser', zh: '浏览器' })}</span>
             </button>
           </div>
         </section>
