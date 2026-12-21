@@ -38,6 +38,7 @@ import {
   useState,
   type ChangeEvent,
   type CSSProperties,
+  type ReactNode,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -72,14 +73,7 @@ import {
   type StoredAttachment,
 } from './messages';
 import { AttachmentLibraryPicker } from './AttachmentLibraryPicker';
-import {
-  ChatModeSwitch,
-  ComposerModelControls,
-  HeaderModelControls,
-  ModelLookupNotice,
-  useChatOptions,
-  useModels,
-} from './models';
+import { ComposerModelControls, ModelLookupNotice, useChatOptions, useModels } from './models';
 import { ScrollToBottom, Transcript } from './Transcript';
 import { ComposerAttachmentList } from './ComposerAttachmentList';
 import { DraftAttachmentRecovery } from './DraftAttachmentRecovery';
@@ -329,7 +323,6 @@ function ThreadHeader({
     if (!modeLocked)
       return createPortal(
         <>
-          <ChatModeSwitch className={styles.homeMode} />
           <IconButton
             aria-label={incognitoLabel}
             title={incognitoLabel}
@@ -410,12 +403,7 @@ function ThreadHeader({
   return (
     <header className={styles.threadHeader} data-chat-header>
       {!session && (
-        <div className={styles.threadStart}>
-          <HeaderModelControls />
-        </div>
-      )}
-      {!session && (
-        <Group gap={6} wrap="nowrap" className={styles.threadActions}>
+        <Group gap={4} wrap="nowrap" className={styles.threadActions}>
           <IconButton
             aria-label={incognitoLabel}
             title={incognitoLabel}
@@ -1909,6 +1897,9 @@ function presetForDirective(directive: string | null) {
   );
 }
 
+const DESKTOP_TOOLS_WIDTH = 260;
+const MOBILE_TOOLS_WIDTH = 224;
+
 const toolsTransition = {
   in: { opacity: 1, transform: 'none' },
   out: { opacity: 0, transform: 'translateY(var(--tool-menu-nudge, -4px))' },
@@ -1947,9 +1938,8 @@ function AttachmentMenu({
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [menuWidth, setMenuWidth] = useState(662);
   const [menuOverflow, setMenuOverflow] = useState(false);
-  const [menuOffset, setMenuOffset] = useState({ mainAxis: 4, crossAxis: -9 });
+  const [menuOffset, setMenuOffset] = useState({ mainAxis: 6, crossAxis: 0 });
   const syncMenuOverflow = useCallback(() => {
     const node = dropdownRef.current;
     if (!node) return;
@@ -2007,14 +1997,15 @@ function AttachmentMenu({
   );
   const uploadShortcut =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? '⌘U' : 'Ctrl+U';
-  const menuText = (label: string, hint?: string) => (
-    <span className={styles.menuText}>
-      <span className={styles.menuRowTitle}>{label}</span>
-      {hint && (
-        <span className={styles.menuRowHint} aria-hidden>
-          {hint}
-        </span>
-      )}
+  const menuRow = (icon: ReactNode, label: string, hint?: string, trailing?: ReactNode) => (
+    <span className={styles.menuRow}>
+      <span className={styles.menuIcon} aria-hidden="true">
+        {icon}
+      </span>
+      <span className={styles.menuRowTitle} title={hint}>
+        {label}
+      </span>
+      {trailing}
     </span>
   );
   const activePreset = presetForDirective(directive);
@@ -2039,16 +2030,14 @@ function AttachmentMenu({
         closeMenuOnClick
         onClick={() => selectToolMode(active ? null : instruction)}
       >
-        <span className={styles.menuRow}>
-          <item.Icon size={20} />
-          {menuText(t(item.label), 'hint' in item ? t(item.hint) : undefined)}
-        </span>
+        {menuRow(<item.Icon size={20} />, t(item.label), 'hint' in item ? t(item.hint) : undefined)}
       </Menu.RadioItem>
     );
   };
   const libraryItem = (
-    <Menu.Item onClick={show} leftSection={<StackIcon size={20} />} disabled={incognito}>
-      {menuText(
+    <Menu.Item onClick={show} disabled={incognito}>
+      {menuRow(
+        <StackIcon size={20} />,
         mobile
           ? t({ en: 'Add from library', zh: '从资料空间添加' })
           : t({ en: 'Add library files', zh: '添加资料空间文件' }),
@@ -2064,37 +2053,31 @@ function AttachmentMenu({
       data-preset="research"
       onChange={(checked) => selectToolMode(checked ? t(RESEARCH_MODE) : null)}
     >
-      <span className={styles.menuRow}>
-        <ResearchIcon size={20} />
-        {menuText(
-          t({ en: 'Deep research', zh: '深度调研' }),
-          mobile
-            ? t({ en: 'Detailed report', zh: '详细报告' })
-            : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
-        )}
-      </span>
+      {menuRow(
+        <ResearchIcon size={20} />,
+        t({ en: 'Deep research', zh: '深度调研' }),
+        mobile
+          ? t({ en: 'Detailed report', zh: '详细报告' })
+          : t({ en: 'Get a detailed report', zh: '获取详细报告' }),
+      )}
     </Menu.CheckboxItem>
   );
   const workProjectItem = (
-    <Menu.Item
-      component={Link}
-      to="/projects"
-      leftSection={<ProjectsIcon size={20} />}
-      disabled={incognito}
-    >
-      {menuText(
+    <Menu.Item component={Link} to="/projects" disabled={incognito}>
+      {menuRow(
+        <ProjectsIcon size={20} />,
         t({ en: 'Work in a project', zh: '在项目中工作' }),
         t({ en: 'Organize chats', zh: '整理对话' }),
       )}
     </Menu.Item>
   );
   const canvasItem = (
-    <Menu.Item
-      data-tool="canvas"
-      leftSection={<FileTextIcon size={20} />}
-      onClick={() => onOpenCanvas(toolsTrigger.current)}
-    >
-      {menuText(t({ en: 'Canvas', zh: '草稿画布' }), t({ en: 'Scratchpad', zh: '草稿纸' }))}
+    <Menu.Item data-tool="canvas" onClick={() => onOpenCanvas(toolsTrigger.current)}>
+      {menuRow(
+        <FileTextIcon size={20} />,
+        t({ en: 'Canvas', zh: '草稿画布' }),
+        t({ en: 'Scratchpad', zh: '草稿纸' }),
+      )}
     </Menu.Item>
   );
   const practiceExamItem = (
@@ -2103,9 +2086,9 @@ function AttachmentMenu({
       component={Link}
       to="/exam"
       state={examContext ? { examContext } : undefined}
-      leftSection={<ExamsIcon size={20} />}
     >
-      {menuText(
+      {menuRow(
+        <ExamsIcon size={20} />,
         t({ en: 'Practice exam', zh: '练习考试' }),
         examContext?.source === 'draft'
           ? t({ en: 'From draft', zh: '用草稿出题' })
@@ -2116,18 +2099,29 @@ function AttachmentMenu({
     </Menu.Item>
   );
   const connectedAppsItem = (
-    <Menu.Item data-tool="apps" leftSection={<PluginsIcon size={20} />} onClick={onOpenConnectors}>
-      {menuText(
+    <Menu.Item data-tool="apps" onClick={onOpenConnectors}>
+      {menuRow(
+        <PluginsIcon size={20} />,
         t({ en: 'Connected apps', zh: '已连接的应用' }),
         t({ en: 'Context', zh: '上下文' }),
       )}
     </Menu.Item>
   );
   const templatesItem = (
-    <Menu.Item data-tool="templates" leftSection={<TextIcon size={20} />} onClick={onOpenTemplates}>
-      {menuText(
+    <Menu.Item data-tool="templates" onClick={onOpenTemplates}>
+      {menuRow(
+        <TextIcon size={20} />,
         t({ en: 'Prompt templates', zh: '提示词模板' }),
         t({ en: 'Reusable', zh: '可复用' }),
+      )}
+    </Menu.Item>
+  );
+  const workspaceItem = (
+    <Menu.Item onClick={onWorkspace}>
+      {menuRow(
+        <MoreAppsIcon size={20} />,
+        t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }),
+        mobile ? undefined : t({ en: 'Open the workspace', zh: '打开工作区' }),
       )}
     </Menu.Item>
   );
@@ -2170,7 +2164,7 @@ function AttachmentMenu({
         checkIcon={<CheckIcon size={16} aria-hidden />}
         opened={toolsOpen}
         onChange={setToolsOpen}
-        offset={{ ...menuOffset, crossAxis: mobile ? -4 : menuOffset.crossAxis }}
+        offset={menuOffset}
         transitionProps={{
           transition: toolsTransition,
           duration: reduceMotion ? 0 : motion.overlay,
@@ -2184,14 +2178,9 @@ function AttachmentMenu({
             const button = trigger.getBoundingClientRect();
             const field = composer.getBoundingClientRect();
             setMenuOffset({
-              mainAxis:
-                (openBelow ? field.bottom - button.bottom : button.top - field.top) +
-                (mobile ? 4 : (field.width * 6.5) / 920),
+              mainAxis: (openBelow ? field.bottom - button.bottom : button.top - field.top) + 6,
               crossAxis: field.left - button.left,
             });
-            /* The wide single-column surface mirrors the composer edge to
-               edge, like the reference menu beneath its field. */
-            setMenuWidth(field.width);
           }
         }}
         middlewares={{
@@ -2207,7 +2196,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 14px), 24rem)' : menuWidth}
+        width={mobile ? MOBILE_TOOLS_WIDTH : DESKTOP_TOOLS_WIDTH}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,
@@ -2216,13 +2205,15 @@ function AttachmentMenu({
         styles={{
           dropdown: mobile
             ? {
-                backgroundColor: 'var(--sc-phone-menu, var(--sc-float))',
-                borderColor: 'var(--sc-phone-editor-edge, var(--sc-line))',
-                boxShadow: '0 3px 12px rgb(0 0 0 / 12%)',
+                backgroundColor:
+                  'color-mix(in srgb, var(--sc-phone-menu, var(--sc-float)) 94%, transparent)',
+                borderColor: 'var(--sc-phone-menu-border, var(--sc-line))',
+                boxShadow: 'var(--sc-shadow-phone-menu)',
               }
             : {
-                backgroundColor: 'var(--sc-desktop-menu, var(--sc-panel))',
+                backgroundColor: 'var(--sc-desktop-menu, var(--sc-float))',
                 borderColor: 'transparent',
+                boxShadow: 'var(--sc-shadow-menu-card)',
               },
         }}
       >
@@ -2248,37 +2239,25 @@ function AttachmentMenu({
           onScroll={syncMenuOverflow}
         >
           {mobile ? (
-            /* Phone tools menu: one flat list like the reference — 24px
-               icons, title with inline hint, pill rows, no section labels. */
+            /* Phone tools menu: one compact card like ChatGPT — 44px rows,
+               36px circular icon wells and 16px labels. */
             <div
               className={styles.mobileToolsList}
               role="group"
               aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
             >
-              <Menu.Item
-                leftSection={<PhotosIcon size={20} />}
-                disabled={incognito}
-                onClick={() => images.current?.click()}
-              >
-                {t({ en: 'Photos', zh: '照片' })}
+              <Menu.Item disabled={incognito} onClick={() => images.current?.click()}>
+                {menuRow(<PhotosIcon size={20} />, t({ en: 'Photos', zh: '照片' }))}
               </Menu.Item>
-              <Menu.Item
-                leftSection={<PaperclipIcon size={20} />}
-                disabled={incognito}
-                onClick={openFilePicker}
-              >
-                {t({ en: 'Files', zh: '文件' })}
+              <Menu.Item disabled={incognito} onClick={openFilePicker}>
+                {menuRow(<PaperclipIcon size={20} />, t({ en: 'Files', zh: '文件' }))}
               </Menu.Item>
               {libraryItem}
               {preset('image')}
               {workProjectItem}
               {researchItem}
-              <Menu.Item
-                leftSection={<CameraIcon size={20} />}
-                disabled={incognito}
-                onClick={() => camera.current?.click()}
-              >
-                {t({ en: 'Camera', zh: '相机' })}
+              <Menu.Item disabled={incognito} onClick={() => camera.current?.click()}>
+                {menuRow(<CameraIcon size={20} />, t({ en: 'Camera', zh: '相机' }))}
               </Menu.Item>
               {canvasItem}
               {preset('write')}
@@ -2287,32 +2266,25 @@ function AttachmentMenu({
               {preset('analyze')}
               {preset('explore')}
               {practiceExamItem}
-              <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
-                {t({ en: 'Files, web and plugins', zh: '文件、网页与插件' })}
-              </Menu.Item>
+              {workspaceItem}
               {connectedAppsItem}
               {templatesItem}
             </div>
           ) : (
-            /* Desktop tools menu: one wide, flat column with title, inline
-               hint and the upload shortcut, like the reference composer menu. */
+            /* Desktop tools menu: ChatGPT's compact card — a single column of
+               44px rows with 20px monochrome icons and no inline hints. */
             <div
               className={styles.desktopToolsList}
               role="group"
               aria-label={t({ en: 'Tools and attachments', zh: '工具与附件' })}
             >
-              <Menu.Item
-                leftSection={<PaperclipIcon size={20} />}
-                disabled={incognito}
-                onClick={openFilePicker}
-              >
-                <span className={styles.menuRow}>
-                  {menuText(
-                    t({ en: 'Add photos and files', zh: '添加照片和文件' }),
-                    t({ en: 'Upload from your computer', zh: '从计算机上传' }),
-                  )}
-                  <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>
-                </span>
+              <Menu.Item disabled={incognito} onClick={openFilePicker}>
+                {menuRow(
+                  <PaperclipIcon size={20} />,
+                  t({ en: 'Add photos and files', zh: '添加照片和文件' }),
+                  t({ en: 'Upload from your computer', zh: '从计算机上传' }),
+                  <kbd className={styles.menuKbd}>{uploadShortcut}</kbd>,
+                )}
               </Menu.Item>
               {libraryItem}
               {preset('image')}
@@ -2327,12 +2299,7 @@ function AttachmentMenu({
               {practiceExamItem}
               {connectedAppsItem}
               {templatesItem}
-              <Menu.Item leftSection={<MoreAppsIcon size={20} />} onClick={onWorkspace}>
-                {menuText(
-                  t({ en: 'Files, web and plugins', zh: '文件、网页与插件' }),
-                  t({ en: 'Open the workspace', zh: '打开工作区' }),
-                )}
-              </Menu.Item>
+              {workspaceItem}
             </div>
           )}
         </Menu.Dropdown>

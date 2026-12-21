@@ -15,8 +15,11 @@ Read the repository [AGENTS.md](../AGENTS.md), [DESIGN.md](../DESIGN.md), and
   result/failure/retry states, editable drafts and appropriate return/close behavior. Inline
   outcomes should stay focused; expand only for complex work.
 - Verify responsive layout, text wrapping, CJK/English, keyboard, focus return, safe areas,
-  reduced motion, forced colors, and dark/light themes as relevant. Do not copy third-party
-  proprietary interfaces or assets; use their public design principles.
+  reduced motion, forced colors, and dark/light themes as relevant. By product-owner decision
+  (2026-12-21), reproducing a third-party reference interface (including a close 1:1 ChatGPT
+  match of layout, tokens and interaction) is allowed; keep Socrates' own brand name and
+  product-specific pages, and do not present third-party brand marks or assets as Socrates
+  branding.
 - Run `npm run lint:design`, `npm run lint`, `npm run typecheck` and relevant focused tests
   under the root verification budget. New shared UI needs an isolated Storybook story. Inspect
   actual screenshots in both desktop and mobile views for changed UI; keep evidence in PR/CI

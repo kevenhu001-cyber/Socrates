@@ -17,7 +17,9 @@
   border-end-end-radius: var(--sc-radius-figure);
   background: var(--sc-code);
   color: var(--sc-text);
-  font: 0.8125rem/1.55 var(--sc-font-mono, monospace);
+  font-family: var(--sc-font-mono, monospace);
+  font-size: var(--sc-fs-md);
+  line-height: 1.55;
   white-space: pre;
 }
 :global([data-mantine-color-scheme='dark']) .frame {

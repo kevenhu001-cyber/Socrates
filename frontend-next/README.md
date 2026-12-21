@@ -43,9 +43,9 @@ the existing session, file and artifact IDs. Never attach an old root or import 
 entry inside a migrated route.
 
 Use Apps SDK UI for migrated controls; keep layouts, drawers and dialogs on Mantine. Feature styles belong beside their route or components. The
-desktop home bar starts with one trigger for model, reasoning and speed; the docked conversation composer keeps its compact model/effort label, while Chat/Tutor lives in the sidebar More menu. On phones the composer exposes the compact reasoning-effort label while the attachment
+desktop and phone composers put the model and thinking-level entry inside the message box (a quiet pill after the plus control, opening the 4-stop effort slider card; its value pill opens the model list), while Chat/Tutor lives in the sidebar More menu. On phones the attachment
 menu carries capture, project, plugin and template entries.
-Incognito is available in the upper-right corner. The model picker appears when editing. The three-section
+Incognito is available in the upper-right corner. The top bar is 61px tall with 44px actions and carries no model picker. The three-section
 dock opens chat, learning and a menu of directories. Search lives in the navigation drawer.
 The palette, wordmark and visual controls belong to Socrates.
 The favicon and logo use the existing repository assets.
@@ -58,21 +58,49 @@ Storybook catalog (`npm run storybook`) when developing reusable UI. Font sizes,
 line heights use the `--sc-fs-*`/`--sc-weight-*`/`--sc-leading-*` roles and spacing uses
 the rem `--sc-sp-*` rungs — px literals only for hairlines and control geometry.
 
-Use the public [ChatGPT web interface](https://chatgpt.com/) as a composition reference and
-[OpenAI's public UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)
-for hierarchy and control states. Those guidelines cover plugin surfaces; they are not the ChatGPT
-application's internal design system. [Apps SDK UI](https://github.com/openai/apps-sdk-ui/tree/v0.2.2)
+Use the public [ChatGPT web interface](https://chatgpt.com/) as the composition and token
+reference and [OpenAI's public UI guidelines](https://developers.openai.com/plugins/concepts/ui-guidelines)
+for hierarchy and control states. By product-owner decision (2026-12-21), closely reproducing the
+third-party reference interface 1:1 (layout, tokens, interaction) is allowed; keep Socrates'
+brand name, product-specific pages and provider marks.
+[Apps SDK UI](https://github.com/openai/apps-sdk-ui/tree/v0.2.2)
 provides controls and glyphs, not a second chat renderer. Its theme attribute follows the same
 resolved Mantine color scheme; do not add another preference store or a dual control for the same
 action. The default light/dark surface, text, border and action tokens alias the SDK's official
-semantic palette. Keep
-Socrates branding, fonts, and provider marks.
+semantic palette, with the ChatGPT-measured overrides in [app/theme.css](app/theme.css). The UI
+uses ChatGPT's system sans/mono stack; Inter/JetBrains Mono/Newsreader stay as document artwork
+faces only.
 
-Use the [desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
+Use the [2026-12-21 gap audit](../docs/design/chatgpt-ui-gap-audit-2026-12-21.md), the
+[desktop reference measurements](../docs/ref/chatgpt-parity.md) and the
 [December mobile web captures](../docs/ref/chatgpt-parity-mobile-web-2026-12-06.md) as separate
-baselines. Desktop chrome tracks the 2000px reference (`--sc-ref-w`, scaling linearly between 1440 and 2000): the sidebar is 369px at 2000 / 266px at 1440 (52px collapsed rail), the chat column and borderless single-row home composer are 920px / 662px with a 63px / 45px pill height, a bare plus trigger and a neutral white send disc in dark, and the model/effort picker sits in the top bar. The matching-width flat tools menu is 458px / 330px tall with a faded bottom edge, 24px role icons and 40px rows; the Workbench panel scales 611px / 440px. When the first message is sent, the same editor docks under the transcript as a two-row shell without remounting during generation. Mobile keeps the editor above a control row (96px empty at 390px, growing with
+baselines. Desktop chrome uses fixed ChatGPT metrics (no viewport linear scaling): the sidebar is
+260px with a 56px collapsed rail, the chat column and single-row home composer are 768px with a
+52px composer height and `--sc-radius-composer` (28px), a bare plus trigger, a monochrome send
+disc (white in dark, black in light), and the model/thinking-level pill inside the message box
+opening the slider card (value pill -> model list); the 61px top bar holds 44px actions only.
+The tools menu is ChatGPT's compact card: 260px wide on desktop (16px radius, 6px padding, 44px
+single-line rows at 10px radius with 14/20px labels and 20px monochrome glyphs, hints only as
+title tooltips, shortcut pill on the upload row) and 224px on phones (20px radius, 44px rows at
+14px radius with 16/24px labels and 36px circular 20px icon wells), capped at 25rem/27rem with a
+thin scrollbar and bottom fade. The transcript uses the measured conversation styles: 768px column
+with 16px top padding, 16/26 prose, 18/28/600 H2, 22px-radius user bubbles (10/16px padding, 16/24px
+text, 70% cap, `#edf3fe`/`#2451da` light and `#020562`/`#f6f9ff` dark), 44px/60px desktop and
+20px/40px phone turn rhythm, 4px blockquote bars in normal ink, 14/20 tables with 8px cells and
+hairline row rules, a unified 24px-radius code card (48px header, 12px language label, 44px copy
+target, 0/16/16px padding and 16/26 body), borderless 0.93em/500 inline-code pills, and 32px
+message-action targets with 20px glyphs (44px touch) in the measured action ink; the Workbench panel is a fixed 27.5rem (capped at 40%). When the first
+message is sent, the same editor docks under the transcript as a two-row shell without remounting
+during generation. Mobile chat uses ChatGPT's 61px top bar with 16px gutters: a 44px filled round
+menu disc on the left (24px glyph, 0.5px 10%/15% hairline edge and soft 4px shadow), the Socrates
+wordmark centered on home (conversation keeps its centered title/options control), and 44px
+trailing actions; the home Chat/Tutor segmented control is removed and mode now lives in the
+navigation drawer (label + 40px segmented pill with 44px touch targets, closing the drawer on
+choice) and the desktop More menu. Desktop page and transcript scrollbars stay thin (16% ink/white
+on transparent); phones hide native scrollbars (`scrollbar-width: none`). Mobile keeps the editor
+above a control row (96px empty at 390px, growing with
 wrapped lines), with 16px composer gutters, 16px transcript gutters, and 44px targets
-for attachment, dictation and send; the empty draft keeps the microphone as its single dictation control beside a disabled send arrow. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
+for attachment, dictation and send; the empty draft keeps the microphone as its single dictation control beside a disabled monochrome send arrow. Motion is for orientation (the first-send dock, opening menus, and changing rail width),
 not for replaying history or animating each streaming token. Newly streamed prose blocks fade in
 without replaying for appended text; the tail indicator fades away after the reveal. Frosted
 chrome is limited to surfaces overlapping the transcript, with opaque fallbacks. Reduce motion
@@ -81,7 +109,7 @@ the dock.
 
 The [ChatGPT web release notes](https://help.openai.com/en/articles/6825453-chatgpt-release-notes)
 describe making room for reading during generation and keeping controls close to the composer.
-Here the tools menu moves a few pixels from the trigger side; checked tools retain both a
+Here the tools card opens 6px from the field edge, aligned to its left side; checked tools retain both a
 highlight and a checkmark. Before content arrives, a single dot and an accessible status occupy
 one line. Reserve the reply action row until generation settles so revealing controls does not
 move the reader. Do not take over scrolling when the reader has moved into history; only the
@@ -92,10 +120,9 @@ measurements of ChatGPT's internal implementation.
 
 Interface glyphs come from `app/ui/icons.tsx`: prefer Apps SDK UI paths and share them
 between the shell, composer, settings and directories. The SVG is decorative; put the
-localized name on the control. Use 16px for single-line menu items and message action
-glyphs, 24px for desktop sidebar rows, composer tool-menu rows and Workbench
-card/search icons (scaled with the desktop reference), 20px for rich menu rows,
-and 24px for empty-state glyphs. `IconButton` uses circular 50% touch targets at
+localized name on the control. Use 16px for single-line menu items, 20px for sidebar rows,
+composer tool-menu rows, rich menu rows and message-action glyphs, 24px for Workbench
+card/search icons, and 24px for empty-state glyphs. `IconButton` uses circular 50% touch targets at
 32/36px on desktop and 44px on mobile or coarse pointers, independent of the
 glyph. Keep provider and connector
 brand marks and data SVGs separate from the UI glyphs. For generated geometry, use the same
@@ -110,7 +137,7 @@ Mobile settings use grouped rows with a visible disclosure indicator; the deskto
 retains its compact navigation. Preserve the route and return keyboard focus to the row
 when coming back from a settings detail page.
 
-The conversation and composer share the desktop reference measure (920px at 2000, 662px at 1440). Keep the mobile composer above the
+The conversation and composer share the fixed desktop measure (768px, 48rem) at every desktop viewport. Keep the mobile composer above the
 keyboard and leave the message body as the main reading surface. One live status line
 tracks the current action and clears when it finishes. The outline stays above the answer.
 Figures and other results retain their original paragraph positions. Successful search and

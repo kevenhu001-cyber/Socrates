@@ -45,6 +45,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } fr
 import { accountQuery, useAccount, type Account } from '../features/auth/session';
 import {
   changeMode,
+  ChatModeSwitch,
   normalizeRetiredDirective,
   ProfileAvatar,
   useChatOptions,
@@ -600,7 +601,7 @@ export default function Workspace() {
       transitionTimingFunction="var(--sc-ease-panel)"
       header={{ height: { base: 'var(--sc-topbar-height, 56px)', sm: 0 }, offset: false }}
       navbar={{
-        width: collapsed ? 52 : 'var(--sc-rail-width)',
+        width: collapsed ? 'var(--sc-rail-collapsed)' : 'var(--sc-rail-width)',
         breakpoint: 'sm',
         collapsed: { mobile: true },
       }}
@@ -623,15 +624,21 @@ export default function Workspace() {
             aria-haspopup="dialog"
           >
             {homePage ? (
-              <PanelIcon size={20} />
+              <PanelIcon size={24} />
             ) : activeThread ? (
-              <MobileMenuIcon size={22} />
+              <MobileMenuIcon size={24} />
             ) : pluginsPage || tasksPage ? (
               <SidebarIcon size={20} />
             ) : (
               <MobileMenuIcon size={24} />
             )}
           </IconButton>
+          {homePage && (
+            <Link to="/" className={styles.mobileWordmark}>
+              <BrandMark size={20} />
+              <span>Socrates</span>
+            </Link>
+          )}
           <MobileHeaderContent
             showSlot={activeThread || pluginsPage || Boolean(account.data && homePage)}
             account={account.data}
@@ -901,6 +908,10 @@ function Navigation({
               <HomeIcon />
               <span>{t({ en: 'Home', zh: '主页' })}</span>
             </NavLink>
+            <div className={styles.phoneModeRow}>
+              <span className={styles.phoneModeLabel}>{modeLabel}</span>
+              <ChatModeSwitch className={styles.phoneModeSwitch} onSelect={onNavigate} />
+            </div>
             {[tutorNavigation, libraryNavigation].map(({ path, title, Icon }) => (
               <NavLink
                 key={path}

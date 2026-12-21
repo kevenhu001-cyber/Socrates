@@ -1,7 +1,8 @@
 /* Socrates surface roles for the application and Mantine's portaled controls. */
-/* Inter handles Latin. Conversation text is dynamic, so Chinese uses the
-   platform's full CJK face first; the bundled GB2312-coverage Noto subset is
-   the fallback for systems without one. */
+/* The web UI follows ChatGPT's system sans/mono stack below; Chinese falls
+   back to the platform CJK faces and the bundled GB2312-coverage Noto subset.
+   Inter, JetBrains Mono and Newsreader stay loaded as document/slide artwork
+   fonts for the library studio, not as the application UI face. */
 @font-face {
   font-family: 'Inter';
   src: url('../../assets/font/inter-variable.woff2') format('woff2');
@@ -44,21 +45,25 @@
   --sc-font-cjk:
     'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC',
     SimHei;
+  /* Measured ChatGPT web stack (2026-12-21): system sans with the platform
+     CJK faces kept ahead of the generic sans fallback. */
   --sc-font-ui:
-    'Inter', var(--sc-font-cjk), ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica,
-    Arial, sans-serif;
+    -apple-system-body, ui-sans-serif, -apple-system, system-ui, 'Segoe UI', Helvetica, Arial,
+    var(--sc-font-cjk), 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
   --sc-font-mono:
-    'JetBrains Mono', var(--sc-font-cjk), ui-monospace, SFMono-Regular, Menlo, Consolas,
+    ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, var(--sc-font-cjk),
     'Liberation Mono', monospace;
   --sc-font-display: var(--sc-font-ui);
-  /* Type ladder: UI font-size rungs; --sc-fs-body is transcript prose. */
+  /* Type ladder: UI font-size rungs; --sc-fs-body is reading prose (16px,
+     matching ChatGPT's --text-base). --sc-fs-composer is the 17px editor text. */
   --sc-fs-2xs: 0.6875rem; /* 11px */
   --sc-fs-xs: 0.75rem; /* 12 */
   --sc-fs-sm: 0.8125rem; /* 13 */
   --sc-fs-md: 0.875rem; /* 14 */
   --sc-fs-ui: 0.9375rem; /* 15 */
   --sc-fs-base: 1rem; /* 16 */
-  --sc-fs-body: 1.0625rem; /* 17, transcript prose */
+  --sc-fs-body: 1rem; /* 16, transcript prose */
+  --sc-fs-composer: 1.0625rem; /* 17, composer editor */
   --sc-fs-lg: 1.125rem; /* 18 */
   --sc-fs-xl: 1.25rem; /* 20 */
   --sc-fs-2xl: 1.5rem; /* 24 */
@@ -67,7 +72,11 @@
   --sc-leading-tight: 1.25;
   --sc-leading-snug: 1.4;
   --sc-leading-normal: 1.5;
-  --sc-leading-prose: 1.65;
+  --sc-leading-prose: 1.625;
+  /* Measured fixed line boxes for transcript markdown: 18px H2 at 28px and
+     14px table rows at 20px (ChatGPT live probe, 2026-12-21). */
+  --sc-leading-heading: 28px;
+  --sc-leading-table: 20px;
   /* Weight roles: regular text, medium emphasis, bold labels, strong display. */
   --sc-weight-regular: 400;
   --sc-weight-medium: 500;
@@ -89,13 +98,15 @@
   --sc-sp-12: 3rem;
 
   --sc-content-width: 48rem;
+  --sc-workbench-width: 27.5rem;
   --sc-view-gutter: clamp(1rem, 3.2vw, 1.5rem);
   --sc-figure-gutter: clamp(0.75rem, 2.4vw, 1.125rem);
   --sc-page-bottom: max(3rem, env(safe-area-inset-bottom));
-  --sc-topbar-height: 48px;
+  --sc-topbar-height: 61px;
   --sc-control-small: 32px;
   --sc-control: 36px;
   --sc-control-touch: 44px;
+  --sc-rail-collapsed: 56px;
   --sc-radius-compact: 6px;
   --sc-radius-circle: 50%;
   --sc-radius-row: 8px;
@@ -103,10 +114,21 @@
   --sc-radius-panel: 12px;
   --sc-radius-menu: 16px;
   --sc-radius-dialog: 20px;
-  --sc-radius-composer: 22px;
+  --sc-radius-composer: 28px;
   --sc-radius-figure: 20px;
-  --sc-radius-bubble: 20px;
+  /* ChatGPT's measured conversation user bubble is 22px with 10/16 padding;
+     the inline code pill uses a 0.25em corner and code fences 24px corners. */
+  --sc-radius-bubble: 22px;
+  --sc-radius-code-block: 24px;
+  --sc-radius-inline-code: 0.25em;
   --sc-radius-pill: 999px;
+  /* Phone menu rows use ChatGPT's 14px corner (desktop compact rows use the
+     10px --sc-radius-control). Consumer: chat.module.css mobile tools list. */
+  --sc-radius-menu-item: 14px;
+  /* The thinking-effort slider thumb stays white in both schemes, matching
+     ChatGPT's blue/gray track with a light floating thumb. Consumer:
+     chat.module.css effortThumb. */
+  --sc-slider-thumb: #ffffff;
   /* Motion baseline. Five duration tiers carry every one-shot transition;
      named roles below alias a tier so a consumer states its intent, not a
      number. `lib/theme.ts` mirrors the tiers for Mantine and JS timers.
@@ -199,6 +221,10 @@
   --sc-media-download: rgb(0 0 0 / 55%);
   --sc-media-download-hover: rgb(0 0 0 / 75%);
   --sc-shadow-menu-compact: 0 8px 24px rgb(0 0 0 / 14%);
+  /* ChatGPT compact tools card (measured 2026-12-21): light ring/ambient
+     pair, dark inset highlight with deeper cast shadow. */
+  --sc-shadow-menu-card: 0 8px 12px rgb(0 0 0 / 8%), 0 0 1px rgb(0 0 0 / 62%);
+  --sc-shadow-phone-menu: 0 8px 32px rgb(0 0 0 / 12%);
   --sc-shadow-picker: 0 10px 26px rgb(0 0 0 / 18%);
   --sc-shadow-compact-control: 0 1px 4px rgb(0 0 0 / 18%);
   /* Fullscreen presenter stage in the slide editor: a fixed media surface that
@@ -226,7 +252,10 @@
    owns mode selection and mirrors it to the SDK's data-theme attribute. */
 :root[data-mantine-color-scheme] {
   --sc-canvas: var(--gray-25);
-  --sc-sidebar: var(--color-surface-secondary);
+  /* ChatGPT keeps the sidebar on the same surface as the canvas and separates
+     it with a 1px edge (light 10% ink, dark 15% white); scheme blocks set the
+     measured sidebar-line and composer-border values. */
+  --sc-sidebar: var(--sc-canvas);
   --sc-soft: var(--color-surface-tertiary);
   --sc-group: var(--sc-soft);
   --sc-panel: var(--color-surface);
@@ -240,21 +269,16 @@
   /* OpenAI's switch keeps the bright blue-400 track in both themes. */
   --switch-track-color-checked: var(--blue-400);
   --sc-composer-line: var(--color-border);
-  /* Composer-specific action and inline context roles: the saturated send
-     disc stays blue in both schemes, while context text needs a lighter ink
-     on the dark editor. */
-  --sc-composer-send: #4d81ef;
-  --sc-composer-send-hover: color-mix(in srgb, #4d81ef 88%, white);
-  --sc-composer-send-active: color-mix(in srgb, #4d81ef 82%, black);
+  /* Composer surface and action roles measured from ChatGPT (2026-12-21).
+     Send is monochrome in both schemes (scheme blocks define the ink pair);
+     blue stays on focus, links and real voice controls. */
+  --sc-composer-border: var(--sc-line);
+  --sc-composer-send: var(--sc-text);
+  --sc-composer-send-hover: var(--sc-text);
+  --sc-composer-send-active: var(--sc-text);
+  --sc-composer-send-ink: var(--sc-panel);
   --sc-composer-token: var(--sc-action);
   --sc-composer-icon: var(--sc-text);
-  /* Quiet circular well under the home composer's leading tool button. */
-  /* Desktop home send disc follows the reference's neutral disc; phone and
-     docked composers keep the saturated --sc-composer-send blue. */
-  --sc-composer-disc: var(--sc-text);
-  --sc-composer-disc-hover: color-mix(in srgb, var(--sc-text) 82%, white);
-  --sc-composer-disc-active: color-mix(in srgb, var(--sc-text) 75%, white);
-  --sc-composer-disc-ink: var(--sc-panel);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);
@@ -279,6 +303,10 @@
   --sc-accent: var(--sc-action);
   --sc-shadow-float: var(--shadow-200);
   --sc-shadow-dialog: var(--shadow-400);
+  /* ChatGPT's phone header menu disc: 44px round control lifting 4px over
+     the canvas with a tight 5% shadow in both schemes. Consumer:
+     workspace.module.css mobile header chrome. */
+  --sc-shadow-chrome-disc: 0 4px 16px rgb(0 0 0 / 5%);
   --sc-mask: rgb(0 0 0 / 44%);
 
   /* Phone chrome roles (47.999em and under): the dark stage behind the
@@ -298,8 +326,7 @@
   --sc-phone-drawer-ink: #000;
 
   --sc-rail: var(--sc-sidebar);
-  /* The rail separates by tone; its edge is a whisper of the hairline. */
-  --sc-sidebar-line: color-mix(in srgb, var(--sc-line) 30%, transparent);
+  --sc-sidebar-line: var(--sc-line);
   --sc-sidebar-muted: var(--sc-dimmed);
   --sc-nav-text: var(--sc-text);
   --sc-nav-hover: var(--sc-hover);
@@ -347,7 +374,28 @@
 }
 
 :root[data-mantine-color-scheme='light'] {
-  --sc-bubble: #f3f3f3;
+  /* Measured ChatGPT web light tokens (2026-12-21): #edf3fe user bubble with
+     #2451da ink, 10% ink edges, white composer with its layered shadow,
+     monochrome black send disc and #8f8f8f placeholder. Conversation prose
+     and markdown surfaces below come from the live chat transcript probe. */
+  --sc-bubble: #edf3fe;
+  --sc-bubble-text: #2451da;
+  --sc-sidebar-line: rgb(0 0 0 / 10%);
+  --sc-code-surface: #f3f3f3;
+  --sc-code-border: rgb(0 0 0 / 5%);
+  --sc-code-header-ink: #5d5d5d;
+  --sc-inline-code-bg: rgb(238 238 238 / 82%);
+  --sc-quote-bar: rgb(13 13 13 / 10%);
+  --sc-table-rule: rgb(13 13 13 / 5%);
+  --sc-message-action-ink: #8f8f8f;
+  --sc-phone-menu-border: rgb(0 0 0 / 10%);
+  --sc-composer-border: rgb(0 0 0 / 10%);
+  --sc-composer-send: #000000;
+  --sc-composer-send-hover: #262626;
+  --sc-composer-send-active: #3d3d3d;
+  --sc-composer-send-ink: #ffffff;
+  --sc-placeholder: var(--gray-400);
+  --sc-phone-editor-edge: rgb(0 0 0 / 10%);
   --sc-chart-primary: #1874cc;
   --sc-chart-line: rgb(0 0 0 / 12%);
   --sc-chart-grid: rgb(0 0 0 / 5%);
@@ -400,7 +448,27 @@
 }
 
 :root[data-mantine-color-scheme='dark'] {
-  --sc-bubble: #303030;
+  /* Measured ChatGPT web dark tokens (2026-12-21): #020562 user bubble with
+     #f6f9ff ink, 15% white edges, #212121 composer with an inset highlight,
+     monochrome white send disc and #cdcdcd placeholder. Conversation prose
+     and markdown surfaces below come from the live chat transcript probe. */
+  --sc-bubble: #020562;
+  --sc-bubble-text: #f6f9ff;
+  --sc-sidebar-line: rgb(255 255 255 / 15%);
+  --sc-code-surface: #303030;
+  --sc-code-border: rgb(255 255 255 / 5%);
+  --sc-code-header-ink: #cdcdcd;
+  --sc-inline-code-bg: rgb(42 42 42 / 82%);
+  --sc-quote-bar: rgb(255 255 255 / 12%);
+  --sc-table-rule: rgb(255 255 255 / 6%);
+  --sc-message-action-ink: #afafaf;
+  --sc-phone-menu-border: rgb(255 255 255 / 15%);
+  --sc-composer-border: rgb(255 255 255 / 15%);
+  --sc-composer-send: #ffffff;
+  --sc-composer-send-hover: #e5e5e5;
+  --sc-composer-send-active: #d4d4d4;
+  --sc-composer-send-ink: #000000;
+  --sc-placeholder: var(--gray-800);
   --sc-chart-primary: #60b5ff;
   --sc-chart-line: rgb(255 255 255 / 16%);
   --sc-chart-grid: rgb(255 255 255 / 7%);
@@ -432,19 +500,21 @@
   --sc-tone-pink: var(--pink-300);
   --shadow-200: 0 12px 32px -4px rgb(0 0 0 / 48%), 0 4px 12px -2px rgb(0 0 0 / 24%);
   --shadow-400: 0 24px 64px -8px rgb(0 0 0 / 60%), 0 8px 24px -4px rgb(0 0 0 / 28%);
-  --sc-shadow-composer: 0 2px 10px rgb(0 0 0 / 18%);
+  --sc-shadow-composer: inset 0 0 1px rgb(255 255 255 / 20%);
+  --sc-shadow-menu-card:
+    0 8px 16px rgb(0 0 0 / 32%), inset 0 0 1px rgb(255 255 255 / 20%), 0 0 1px rgb(0 0 0 / 62%);
   /* The soft step (#131313) sinks below the raised #191919 canvas, so skeleton
      rows borrow the content plane and sweep toward the overlay plane. */
   --sc-skeleton-base: var(--sc-panel);
   --sc-skeleton-hi: var(--sc-float);
 }
 
-/* The default dark stage is pinned to the measured reference values: the
-   OpenAI #0d0d0d canvas, #323232 composer, #2a2a2a tools menu, #383838
-   selected row and the #0d2736 user bubble. */
+/* The default dark stage is pinned to ChatGPT's measured 2026-12-21 values:
+   #000 canvas and sidebar, #212121 composer, #303030 tools menu, #383838
+   selected row and the neutral 85% user bubble. */
 :root[data-mantine-color-scheme='dark'] {
-  --sc-canvas: #0d0d0d;
-  --sc-sidebar: #171717;
+  --sc-canvas: #000000;
+  --sc-sidebar: #000000;
   /* Keep row highlights quieter than a selected switch. White alpha adapts
      to both the black drawer and the raised desktop/settings rails. */
   --sc-sidebar-hover: var(--alpha-08);
@@ -454,25 +524,25 @@
   --segmented-control-thumb-background: var(--sc-segment-selected);
   --sc-edit-surface: #303030;
   --sc-desktop-track: #1b1b1b;
-  --sc-desktop-ink: #ededed;
+  --sc-desktop-ink: #ffffff;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone reference: #0d0d0d conversation canvas, #303030 composer,
+  /* Dark phone reference: #000 conversation canvas, #212121 composer,
      #1b1b1b segmented track with a #212121 thumb, #383838 selected row,
      #303030 floating controls, #cdcdcd muted chrome labels, #afafaf input
-     placeholder, #0d2736 user bubble and the #4d81ef composer disc. */
-  --sc-phone-send: var(--sc-composer-send);
+     placeholder and the neutral user bubble. */
+  --sc-phone-send: var(--sc-action);
   --sc-composer-token: #b6c8f6;
   --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
-  --sc-phone-chat: #0d0d0d;
-  --sc-phone-editor: #303030;
+  --sc-phone-chat: #000000;
+  --sc-phone-editor: #212121;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #212121;
   --sc-phone-text: #ededed;
   --sc-phone-muted: #afafaf;
   --sc-phone-dimmed: #afafaf;
-  --sc-phone-bubble: #0d2736;
+  --sc-phone-bubble: var(--sc-bubble);
   --sc-phone-track: #1b1b1b;
   --sc-phone-segment-thumb: #212121;
   --sc-phone-selected: #383838;
@@ -487,38 +557,35 @@
   --sc-phone-drawer: #212121;
   --sc-phone-drawer-base: #212121;
   --sc-phone-drawer-ink: #fff;
-  /* The composer fill lifts above the #0d0d0d canvas on any desktop page. */
-  --sc-composer-bg: var(--sc-float);
+  /* The composer fill sits one step above the pure-black canvas. */
+  --sc-composer-bg: var(--sc-panel);
 }
 
 /* Desktop's pinned dark stage is a default theme, not an override of a
    reader-chosen canvas. Custom canvases continue through --sc-canvas,
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
-  --sc-desktop-chat: #0d0d0d;
-  --sc-desktop-field: #323232;
+  --sc-desktop-chat: #000000;
+  --sc-desktop-field: #212121;
   /* Wide tools menu: fill alone lifts it off the canvas, no outline. */
-  --sc-desktop-menu: #2a2a2a;
+  --sc-desktop-menu: #303030;
   --sc-desktop-edge: #383838;
-  --sc-composer-disc: #d9d9d9;
-  --sc-composer-disc-hover: #ededed;
-  --sc-composer-disc-active: #c9c9c9;
-  --sc-composer-disc-ink: #303030;
 }
 
 @media (min-width: 48em) {
   :root {
-    /* Desktop chrome tracks the 2000px reference: rail 369, chat column and
-       composer 920 with a 63px field, scaled linearly between 1440 and 2000. */
-    --sc-ref-w: max(1440px, min(100vw, 2000px));
-    --sc-rail-width: calc(var(--sc-ref-w) * 369 / 2000);
-    --sc-chat-width: calc(var(--sc-ref-w) * 920 / 2000);
+    /* Fixed ChatGPT desktop geometry (measured 2026-12-21): rail 260px (56px
+       collapsed), chat column and composer 768px (48rem). Large viewports do
+       not scale these values. */
+    --sc-rail-width: 260px;
+    --sc-chat-width: 48rem;
   }
 }
 
 @media (max-width: 47.999em) {
   :root {
-    --sc-topbar-height: 56px;
+    /* ChatGPT's mobile chat header is 61px (measured 2026-12-21). */
+    --sc-topbar-height: 61px;
   }
 }
 
