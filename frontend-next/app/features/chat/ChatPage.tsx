@@ -159,13 +159,22 @@ export default function ChatPage() {
   const navigate = useNavigate();
   const routeState = location.state as {
     composePrompt?: unknown;
+    incognitoComposePrompt?: unknown;
     composeSend?: unknown;
     adoptedFrom?: unknown;
     newDraft?: boolean;
     redoMistakeId?: unknown;
   } | null;
-  const initialPrompt =
+  /* Toggling incognito re-keys the conversation: both directions reset to a
+     fresh ephemeral (or fresh standard) draft, never carrying content across. */
+  const incognito = useIncognito((state) => state.on);
+  const standardPrompt =
     typeof routeState?.composePrompt === 'string' ? routeState.composePrompt : undefined;
+  const incognitoPrompt =
+    typeof routeState?.incognitoComposePrompt === 'string'
+      ? routeState.incognitoComposePrompt
+      : undefined;
+  const initialPrompt = incognito && incognitoPrompt ? incognitoPrompt : standardPrompt;
   const initialAutoSend = routeState?.composeSend === true;
   const redoMistakeId =
     typeof routeState?.redoMistakeId === 'string' ? routeState.redoMistakeId : undefined;
@@ -173,9 +182,6 @@ export default function ChatPage() {
     typeof routeState?.adoptedFrom === 'string' ? routeState.adoptedFrom : undefined;
   const account = useAccount();
   const t = useLanguage();
-  /* Toggling incognito re-keys the conversation: both directions reset to a
-     fresh ephemeral (or fresh standard) draft, never carrying content across. */
-  const incognito = useIncognito((state) => state.on);
   const [draftGen, setDraftGen] = useState(0);
   const draftRoute = routeState?.newDraft ? location.key : location.pathname;
   const [prevPath, setPrevPath] = useState(draftRoute);

@@ -7888,6 +7888,45 @@ test('learning suggested mistake retry links the mistake when no weak concepts r
   expect(errors).toEqual([]);
 });
 
+test('incognito learning mistake retry embeds the selected exercise', async ({ page }) => {
+  const { errors, wasSent, request } = await fixture(page, undefined, null);
+  await seedMediumEffort(page);
+  const item = {
+    id: 'q-private',
+    sessionId: 'calculus',
+    nodeName: 'Derivative',
+    questionContent: 'Does differentiability imply continuity?',
+    correctAnswer: 'Yes.',
+    source: 'quiz',
+    isResolved: false,
+    isFavorite: false,
+    collectedAt: '2026-01-02T08:00:00.000Z',
+  };
+  await page.route('**/api/mistakes**', (route) =>
+    route.fulfill({ json: { items: [item], total: 1 } }),
+  );
+  await page.route('**/api/knowledge-boundary**', (route) =>
+    route.fulfill({
+      json: { items: [], summary: { total: 0, fuzzy: 0, internalized: 0, blank: 0 } },
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Incognito chat' }).click();
+  await page.getByRole('link', { name: 'Learning', exact: true }).click();
+  await page.getByRole('button', { name: 'Review with AI' }).click();
+  await expect.poll(wasSent).toBe(true);
+  const body = request()!;
+  expect(body.mode).toBe('tutor');
+  expect(body.ephemeral).toBe(true);
+  expect(body.sessionId).toBeUndefined();
+  expect(body.redoMistakeId).toBeUndefined();
+  const prompt = body.messages.at(-1)?.content ?? '';
+  expect(prompt).toContain(item.questionContent);
+  expect(prompt).not.toContain(item.correctAnswer);
+  expect(errors).toEqual([]);
+});
+
 test('learning dashboard filters exercises by selected topic', async ({ page }, testInfo) => {
   const { errors } = await fixture(page);
   const nodes = [

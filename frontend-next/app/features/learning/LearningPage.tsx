@@ -285,12 +285,16 @@ export default function LearningPage() {
           zh: `${topics.length} 个主题 · 已掌握 ${conceptSummary.mastered}/${conceptSummary.total} 个知识点 · ${openMistakes.length} 道待复习`,
         });
 
-  const startAi = (prompt: string, extra?: { redoMistakeId?: string }) => {
+  const startAi = (
+    prompt: string,
+    extra?: { redoMistakeId?: string; incognitoPrompt?: string },
+  ) => {
     setMode('tutor');
     void navigate('/', {
       state: {
         composePrompt: prompt,
         composeSend: true,
+        ...(extra?.incognitoPrompt ? { incognitoComposePrompt: extra.incognitoPrompt } : {}),
         ...(extra?.redoMistakeId ? { redoMistakeId: extra.redoMistakeId } : {}),
       },
     });
@@ -414,7 +418,13 @@ export default function LearningPage() {
         en: 'Let me retry a previous mistake. Show the problem and wait for my answer — do not reveal the answer or solution steps before I try.',
         zh: '请带我重做一道之前的错题。先让我自己尝试，不要提前透露答案或解题步骤。',
       }),
-      { redoMistakeId: item.id },
+      {
+        redoMistakeId: item.id,
+        incognitoPrompt: t({
+          en: `Let me retry this previous mistake:\n\n${item.questionContent}\n\nWait for my answer — do not reveal the answer or solution steps before I try.`,
+          zh: `请带我重做这道之前的错题：\n\n${item.questionContent}\n\n先让我自己尝试，不要提前透露答案或解题步骤。`,
+        }),
+      },
     );
   };
 
