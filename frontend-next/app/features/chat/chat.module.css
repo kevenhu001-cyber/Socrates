@@ -4756,6 +4756,7 @@
   border-radius: inherit;
 }
 .tabStrip {
+  position: relative;
   display: flex;
   isolation: isolate;
   width: max-content;
@@ -4785,9 +4786,16 @@
 }
 .tabSelection {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 0;
   background: var(--sc-brand-fill);
-  border-radius: inherit;
+  border-radius: var(--sc-radius-pill);
+  pointer-events: none;
+  transition:
+    transform var(--sc-duration-large) var(--sc-ease-out),
+    width var(--sc-duration-large) var(--sc-ease-out),
+    opacity var(--sc-motion-fast) var(--sc-ease-out);
 }
 .tabLabel {
   position: relative;
@@ -4800,6 +4808,7 @@
 
 .surfaceTab {
   position: relative;
+  z-index: 1;
   flex: none;
   min-height: 36px;
   padding: 0 var(--sc-sp-3-5);
@@ -4819,6 +4828,12 @@
 .surfaceTab:hover {
   color: var(--sc-text);
   background: var(--sc-hover);
+}
+
+.surfaceTab:focus-visible,
+.tabScrollButton:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--sc-focus);
 }
 
 .surfaceTab[aria-selected='true'] {
