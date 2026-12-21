@@ -299,14 +299,14 @@
 .composer {
   display: grid;
   grid-template-areas:
-    'files files files files'
-    'add input options send';
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+    'input input input input input'
+    'add model context options send';
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 0 8px;
+  gap: 12px 4px;
   width: 100%;
-  min-height: 52px;
-  padding: 7px 8px;
+  min-height: 96px;
+  padding: 15px 4px 9px;
   border: 1px solid var(--composer-edge, var(--sc-composer-line));
   border-radius: var(--sc-radius-composer);
   background: var(--sc-composer-bg, var(--sc-panel));
@@ -317,16 +317,15 @@
     box-shadow var(--sc-motion-fast) var(--sc-ease-out);
 }
 
-.composer[data-morphing] {
-  overflow: hidden;
+.composer:has([data-align='block-start']) {
+  grid-template-areas:
+    'files files files files files'
+    'input input input input input'
+    'add model context options send';
 }
 
-.composer[data-stacked] {
-  grid-template-areas:
-    'files files files files'
-    'input input input input'
-    'add context options send';
-  row-gap: 3px;
+.composer[data-morphing] {
+  overflow: hidden;
 }
 
 .composer[data-dragging] {
@@ -357,76 +356,98 @@
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-width: 0;
-  align-self: center;
+  min-height: 26px;
+  padding-inline: 12px;
+  align-self: start;
+  overflow: hidden;
 }
 
 .input > textarea {
   grid-area: 1 / 1;
 }
 
-/* Capability modes are compact metadata in the control row, not a second
-   toolbar. The token uses the composer's quiet gray language; color stays in
-   the source menu rather than turning the draft surface into a status badge. */
-.directiveChip {
-  position: relative;
-  display: inline-flex;
+/* Project scope and capability modes are inline metadata at the start of the
+   draft. The textarea's first-line indent is measured from this strip so the
+   draft continues after it like ordinary text. */
+.inlineContext {
+  grid-area: 1 / 1;
+  z-index: 1;
+  align-self: start;
+  justify-self: start;
+  display: flex;
   align-items: center;
-  gap: var(--sc-sp-1);
+  gap: var(--sc-sp-2);
   box-sizing: border-box;
   width: max-content;
-  max-width: 11rem;
+  max-width: min(80%, 24rem);
   min-width: 0;
-  min-height: 32px;
-  padding: 0 var(--sc-sp-2);
-  overflow: visible;
-  border: 0;
-  border-radius: var(--sc-radius-pill);
-  background: color-mix(in srgb, var(--sc-composer-bg) 84%, var(--sc-text));
-  color: var(--sc-text);
-  font: inherit;
-  font-size: var(--sc-fs-md);
-  font-weight: var(--sc-weight-medium);
-  line-height: var(--sc-leading-snug);
+  min-height: 26px;
+  color: var(--sc-composer-token);
+  font-size: var(--sc-fs-base);
+  letter-spacing: 0.02em;
+  line-height: 1.625rem;
   white-space: nowrap;
-  cursor: pointer;
-  transition:
-    background-color var(--sc-motion-fast) var(--sc-ease-out),
-    color var(--sc-motion-fast) var(--sc-ease-out);
+  pointer-events: none;
 }
-.directiveChip:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--sc-composer-bg) 74%, var(--sc-text));
-}
-.directiveChip > span {
+.projectPrefix {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-sp-0-5);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.directiveClear {
+.projectPrefix svg {
   flex: none;
-  opacity: 0.72;
+  width: 20px;
+  height: 20px;
 }
-@media (max-width: 47.999em), (pointer: coarse) {
-  .directiveChip {
-    min-height: var(--sc-control-touch);
-    padding-inline: var(--sc-sp-3);
-  }
-  .directiveChip::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
+.projectPrefix > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.directiveChip svg {
-  flex: none;
-  width: 15px;
-  height: 15px;
-  color: inherit;
+.directivePrefix {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--sc-radius-compact);
+  background: transparent;
+  color: var(--sc-composer-token);
+  font: inherit;
+  font-size: var(--sc-fs-base);
+  font-weight: var(--sc-weight-regular);
+  line-height: 1.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.directivePrefix::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+.directivePrefix:focus-visible {
+  outline: 2px solid var(--sc-focus);
+  outline-offset: -2px;
 }
 @media (forced-colors: active) {
-  .directiveChip {
+  .directivePrefix {
+    color: LinkText;
+  }
+  .directivePrefix:focus-visible {
+    outline-color: LinkText;
+  }
+  .projectPrefix {
     color: ButtonText;
-    border: 1px solid ButtonBorder;
-    background: ButtonFace;
+  }
+  .composerModelTrigger:focus-visible .composerModelText {
+    outline: 1px solid ButtonText;
   }
 }
 
@@ -443,15 +464,7 @@
   line-height: 1.625rem;
   color: var(--mantine-color-text);
   overflow-wrap: anywhere;
-}
-
-.composer:not([data-stacked]) .input textarea {
-  overflow-x: hidden;
-  white-space: pre;
-}
-
-.composer[data-stacked] .input textarea {
-  padding-inline: 8px;
+  text-indent: var(--composer-directive-indent, 0px);
   white-space: pre-wrap;
 }
 
@@ -461,9 +474,6 @@
 .input textarea:focus-visible {
   outline: none;
   box-shadow: none;
-}
-:global([data-mantine-color-scheme='dark']) .composer {
-  --composer-edge: transparent;
 }
 /* Text entry shows focus through the caret, like every other input in the
    app: the composer keeps its resting border and shadow while the reader
@@ -482,7 +492,7 @@
 .sendControl {
   display: grid;
   place-items: center;
-  min-height: 36px;
+  min-height: 32px;
 }
 
 .addControl {
@@ -491,18 +501,11 @@
 .sendControl {
   grid-area: send;
 }
-.composer:has([data-voice-shortcut]) .sendControl:empty {
-  display: none;
-}
-.composer:has([data-voice-shortcut]) .composerOptions {
-  grid-column: 3 / -1;
-}
-
-/* Reference icon ink: the trailing controls are #8f8f8f, not body text. */
+/* Reference icon ink: the trailing controls use the composer foreground, not the dimmed rung. */
 .composerIconButton,
 .dictationButton {
   --button-ring-color: var(--sc-focus);
-  --color-text-secondary-ghost: var(--sc-text);
+  --color-text-secondary-ghost: var(--sc-composer-icon);
   --color-background-secondary-ghost-hover: var(--sc-hover);
   --color-background-secondary-ghost-active: var(--sc-active);
 }
@@ -511,7 +514,7 @@
 }
 
 .composerMenu {
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100vw - 14px);
   /* floating-ui's size middleware measures the room left between the trigger
      and the viewport edge; the fallback covers the first pre-measure frame. */
   max-height: min(var(--tool-menu-available, 76dvh), 40rem);
@@ -931,6 +934,15 @@
   }
 }
 
+.composerModel {
+  grid-area: model;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  margin-inline-start: var(--sc-sp-1);
+}
+
 .composerOptions {
   grid-area: options;
   display: flex;
@@ -938,18 +950,29 @@
   justify-content: flex-end;
   align-self: center;
   min-width: 0;
-  min-height: 36px;
+  min-height: 32px;
   gap: 4px;
-  overflow: hidden;
+  overflow: visible;
+}
+
+/* Reference parity: once a draft exists, the trailing pair gives priority
+   to Send and the microphone leaves the composer. Voice input can still
+   start from an empty draft. */
+.composer[data-draft]:not([data-voice]) [data-dictation-trigger] {
+  display: none;
 }
 
 .composerContext {
   grid-area: context;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
+  align-self: center;
   min-width: 0;
+  min-height: 32px;
   gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .composerContext:empty {
   display: none;
@@ -1131,39 +1154,45 @@
   background: color-mix(in srgb, var(--sc-composer-bg) 92%, var(--sc-text));
 }
 
-/* Keep the effort value visible; only highlight an engaged trigger. */
-.mobileSettingsTrigger {
+/* The composer model trigger is plain text: white model name, muted effort,
+   and no chrome or chevron until hover/focus exposes the control. */
+.composerModelTrigger {
   display: flex;
   align-items: center;
+  justify-content: center;
   min-width: 0;
-  min-height: var(--sc-control-touch);
-  border-radius: var(--sc-radius-pill);
-  color: var(--sc-desktop-subtle, var(--sc-dimmed));
-  font-size: var(--sc-fs-md);
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border-radius: var(--sc-radius-row);
+  color: var(--sc-composer-icon);
+  font-size: var(--sc-fs-ui);
+  font-weight: var(--sc-weight-regular);
+  line-height: 1.625rem;
   white-space: nowrap;
 }
-.mobileSettingsTrigger > span {
-  display: flex;
-  align-items: center;
+.composerModelText {
+  display: inline-flex;
+  align-items: baseline;
   gap: var(--sc-sp-1-5);
-  min-height: var(--sc-control);
-  padding-inline: var(--sc-sp-2);
+  min-width: 0;
+  padding-inline: 2px;
   border-radius: inherit;
 }
-.mobileSettingsTrigger:is(:hover, [aria-expanded='true']) > span {
-  color: var(--sc-desktop-ink, var(--sc-text));
-}
-@media (max-width: 23em) {
-  .mobileSettingsTrigger > span {
-    gap: var(--sc-sp-1);
-    padding-inline: var(--sc-sp-1);
-  }
-}
-.mobileSettingsValue {
+.composerModelName {
   min-width: 0;
   overflow: hidden;
+  color: var(--sc-composer-icon);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.composerModelMode {
+  flex: none;
+  color: var(--sc-phone-muted, var(--sc-dimmed));
+  font-weight: var(--sc-weight-regular);
+}
+.composerModelTrigger:is(:hover, :focus-visible, [aria-expanded='true']) .composerModelText {
+  background: var(--sc-hover);
 }
 .modelSettingsPanel:is(.modelSettingsPanel) {
   border-radius: var(--sc-radius-dialog);
@@ -1211,12 +1240,16 @@
 
 .sendButton {
   --button-ring-color: var(--sc-focus);
-  --color-background-disabled: var(--sc-active);
-  --color-text-disabled: var(--sc-placeholder);
+  --color-background-primary-solid: var(--sc-composer-send);
+  --color-background-primary-solid-hover: var(--sc-composer-send-hover);
+  --color-background-primary-solid-active: var(--sc-composer-send-active);
+  --color-text-primary-solid: var(--sc-action-text);
+  --color-background-disabled: var(--sc-composer-send);
+  --color-text-disabled: var(--sc-action-text);
 }
 .sendControl .sendButton {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
 
 .configureModel {
@@ -2297,7 +2330,7 @@
     --sc-composer-bg: var(--sc-desktop-field);
   }
   :global([data-mantine-color-scheme='dark']) .thread .composer {
-    --composer-edge: var(--sc-desktop-edge);
+    --composer-edge: var(--sc-composer-edge, var(--sc-composer-line));
   }
   .thread {
     --chat-ink: var(--sc-desktop-ink, var(--sc-text));
@@ -2311,18 +2344,17 @@
     min-height: 52px;
     padding-inline: var(--sc-sp-4);
   }
-  .footer:not([data-empty]) .composer {
-    padding: var(--sc-sp-2);
-    min-height: 54px;
-    border-radius: var(--sc-radius-composer);
-    column-gap: var(--sc-sp-2);
-  }
   .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
+    --button-size: var(--sc-control-small);
+    width: var(--sc-control-small);
+    height: var(--sc-control-small);
+    min-width: var(--sc-control-small);
   }
-  .footer:not([data-empty]) .composer :is(.composerIconButton, .dictationButton) svg {
+  .footer:not([data-empty]) .composer .composerIconButton svg {
+    width: 22px;
+    height: 22px;
+  }
+  .footer:not([data-empty]) .composer .dictationButton svg {
     width: 21px;
     height: 21px;
   }
@@ -2355,9 +2387,6 @@
     color: var(--sc-text);
   }
   .composer {
-    min-height: 52px;
-    padding: 8px;
-    column-gap: 6px;
     border-radius: var(--sc-radius-composer);
     border-color: var(--composer-edge, var(--sc-composer-line));
     box-shadow: var(--sc-shadow-composer, none);
@@ -2371,22 +2400,29 @@
   }
   .addControl,
   .sendControl,
-  .composerOptions {
-    min-height: var(--sc-control);
+  .composerOptions,
+  .composerModel,
+  .composerContext {
+    min-height: var(--sc-control-small);
   }
   .composer :is(.composerIconButton, .dictationButton, .sendButton) {
-    width: var(--sc-control);
-    height: var(--sc-control);
-    min-width: var(--sc-control);
+    --button-size: var(--sc-control-small);
+    width: var(--sc-control-small);
+    height: var(--sc-control-small);
+    min-width: var(--sc-control-small);
   }
   .composer :is(.composerIconButton, .dictationButton) {
     --color-text-secondary-ghost: var(--chat-ink);
     --color-background-primary-solid: var(--sc-desktop-ink, var(--sc-action));
     --color-text-primary-solid: var(--sc-desktop-chat, var(--sc-action-text));
   }
-  .composer :is(.composerIconButton, .dictationButton, .sendButton) svg {
-    width: 19px;
-    height: 19px;
+  .composer .composerIconButton svg {
+    width: 22px;
+    height: 22px;
+  }
+  .composer .dictationButton svg {
+    width: 21px;
+    height: 21px;
   }
   .composer .sendButton:not([data-generating]) svg {
     width: 20px;
@@ -2395,28 +2431,13 @@
   .composerIconButton[aria-expanded='true'] svg {
     transform: none;
   }
-  .composerOptions {
-    gap: 8px;
-  }
   .effortButton {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 34px;
-    min-width: 31px;
-    padding-inline: 9px;
-    border-radius: var(--sc-radius-pill);
+    height: 32px;
+    min-width: 0;
     background: transparent;
-    color: var(--sc-desktop-subtle, var(--sc-dimmed));
-    font-size: var(--sc-fs-ui);
-    font-weight: var(--sc-weight-regular);
-    white-space: nowrap;
     transition:
       background-color var(--sc-motion-fast) var(--sc-ease-out),
       color var(--sc-motion-fast) var(--sc-ease-out);
-  }
-  .effortButton:is(:hover, :focus-visible, [aria-expanded='true']) {
-    background: var(--sc-desktop-edge, var(--sc-group));
   }
 
   .composerMenu.toolsMenu {
@@ -2498,12 +2519,6 @@
   padding-block: 0;
 }
 
-@media (max-width: 47.999em) and (forced-colors: none) {
-  :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
-    --sc-composer-bg: var(--sc-group);
-  }
-}
-
 @media (forced-colors: none) {
   :global([data-mantine-color-scheme='dark']) .footer[data-empty] .composer:not([data-voice]) {
     --sc-shadow-composer: none;
@@ -2519,12 +2534,17 @@
   }
 }
 
-.footer[data-empty]
-  .composer
-  :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])
-  svg {
-  width: 18px;
-  height: 18px;
+.footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
+  width: 22px;
+  height: 22px;
+}
+.footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
+  width: 21px;
+  height: 21px;
+}
+.footer[data-empty] .composer .sendButton:not([data-generating]) svg {
+  width: 20px;
+  height: 20px;
 }
 
 @media (max-width: 47.999em) {
@@ -2535,7 +2555,7 @@
   .footer[data-empty]
     .composer
     :is(.composerIconButton, .dictationButton, .sendButton):not([data-generating])::after {
-    inset: 4px;
+    inset: 6px;
   }
 }
 
@@ -2610,42 +2630,6 @@
   .thread .footer:not([data-empty]) {
     padding-block-end: max(var(--sc-sp-3), env(safe-area-inset-bottom));
   }
-  /* The reference's generating bar is one 48px pill: add, draft, dictation
-     and the stop disc — no stacked editor or effort label while streaming. */
-  .thread .footer:not([data-empty]) .composer.composer:has(.sendButton[data-generating]) {
-    grid-template-areas:
-      'files files files files files'
-      'add context input options send';
-    grid-template-columns: auto fit-content(25%) minmax(0, 1fr) auto auto;
-    align-items: center;
-    min-height: 48px;
-    padding: 2px;
-    border: 0;
-    row-gap: 0;
-    border-radius: var(--sc-radius-pill);
-  }
-  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input {
-    min-height: 0;
-    padding-top: 0;
-    align-self: center;
-  }
-  .thread .footer:not([data-empty]) .composer:has(.sendButton[data-generating]) .input textarea {
-    padding-inline: 6px;
-  }
-  /* The reference centres the empty follow-up label in the bar: the input
-     sits between a 44px add control and 88px trailing controls, so the
-     leading inset adds that 44px difference back. */
-  .thread
-    .footer:not([data-empty])
-    .composer:has(.sendButton[data-generating])
-    .input
-    textarea:placeholder-shown {
-    padding-inline: calc(var(--sc-control-touch) + var(--sc-sp-0-5)) var(--sc-sp-0-5);
-    text-align: center;
-  }
-  .footer:not([data-empty]) .composer {
-    border-color: transparent;
-  }
   .footer:not([data-empty]) .composer .input textarea {
     font-size: var(--sc-fs-base);
   }
@@ -2692,13 +2676,12 @@
     display: none;
   }
   :global([data-mantine-color-scheme='dark']) .thread {
-    --sc-phone-editor-edge: transparent;
     --sc-text: var(--sc-phone-text);
     --sc-bubble: var(--sc-phone-bubble);
   }
   :global([data-mantine-color-scheme='dark']) .thread .footer .composer:not([data-voice]) {
     --sc-composer-bg: var(--sc-phone-editor);
-    --composer-edge: transparent;
+    --composer-edge: var(--sc-composer-edge, var(--sc-phone-editor-edge));
   }
   .thread {
     --chat-overlap: calc(var(--sc-topbar-height) + env(safe-area-inset-top));
@@ -2706,9 +2689,11 @@
     --sc-composer-bg: var(--sc-phone-editor, var(--sc-float));
     --sc-placeholder: var(--sc-phone-muted, var(--sc-dimmed));
   }
-  .transcript,
-  .footer {
+  .transcript {
     width: min(calc(100% - 2 * var(--sc-sp-4)), var(--sc-content-width));
+  }
+  .footer {
+    width: min(calc(100% - 14px), var(--sc-content-width));
   }
   .footer {
     padding-block-end: max(var(--sc-sp-4), env(safe-area-inset-bottom));
@@ -2795,7 +2780,7 @@
     transform: none;
   }
   .composerMenu.toolsMenu {
-    max-width: calc(100vw - 32px);
+    max-width: calc(100vw - 14px);
     max-height: min(var(--tool-menu-available, 60dvh), 27rem);
     padding: var(--sc-sp-2);
     border-radius: var(--sc-radius-dialog);
@@ -2886,7 +2871,6 @@
   }
   :global([data-mantine-color-scheme='dark']) .footer:not([data-empty]) {
     --sc-composer-bg: var(--sc-phone-editor);
-    --sc-phone-editor-edge: transparent;
   }
   .userMessage {
     font-size: var(--sc-fs-base);
@@ -2951,27 +2935,13 @@
   .waiting {
     min-height: var(--sc-control-touch);
   }
-  /* The phone composer is always stacked: editor above, control row below.
-     Applying the stacked grid in CSS (not only through data-stacked) keeps
-     the first paint identical while responsive state hydrates. */
-  .composer {
-    grid-template-areas:
-      'files files files files'
-      'input input input input'
-      'add context options send';
-    gap: 0;
-    row-gap: 3px;
-    padding: 3px;
-    border-radius: var(--sc-radius-composer);
-  }
+  /* The phone composer keeps the reference's 96px two-row shell; only the
+     shadow joins the phone chrome here. */
   :global([data-mantine-color-scheme='dark']) .composer {
     --sc-shadow-composer: var(--sc-shadow-phone-composer);
   }
-  .composer {
-    --composer-edge: transparent;
-  }
   .composer:has(.attachmentList:not(:empty)) {
-    row-gap: 3px;
+    row-gap: var(--sc-sp-2);
   }
   .attachmentList {
     padding: 8px 8px 3px;
@@ -2984,37 +2954,13 @@
     inset-inline-end: -8px;
     clip-path: circle(50%);
   }
-  .input {
-    display: grid;
-    align-items: center;
-    align-self: center;
-  }
   .composer .input {
     align-self: start;
-    min-height: 35px;
-    padding-top: 4px;
+    min-height: 26px;
+    padding-block: 0;
   }
-  .footer[data-empty] .composer .input {
-    padding-block: var(--sc-sp-2) var(--sc-sp-1);
-  }
-  /* Reference empty composer: one editor line over the control row, 89px
-     tall at 390px, with the text inset and baseline aligned to the reference. */
-  .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
-      :has(.attachmentList:not(:empty))
-    ) {
-    row-gap: var(--sc-sp-0-5);
-  }
-  .composer:not([data-draft]):not([data-has-context]):not([data-voice]):not(
-      :has(.attachmentList:not(:empty))
-    )
-    .input {
-    min-height: 33px;
-    padding-block: 7px 0;
-  }
-  .composer .input textarea,
-  .composer:not([data-stacked]) .input textarea,
-  .composer[data-stacked] .input textarea {
-    padding: 0 11px;
+  .composer .input textarea {
+    padding: 0;
     max-height: clamp(34px, calc(var(--sc-chat-screen, 100dvh) * 0.4), 216px);
     overflow-x: hidden;
     overflow-y: auto;
@@ -3023,15 +2969,20 @@
   }
   .addControl,
   .sendControl,
-  .composerOptions {
-    min-height: var(--sc-control-touch);
+  .composerOptions,
+  .composerModel,
+  .composerContext {
+    min-height: 32px;
   }
   .addControl button,
   .sendControl .sendButton,
   .composerOptions .sendButton,
   .dictationButton {
+    --button-size: var(--sc-control-touch);
     width: var(--sc-control-touch);
     height: var(--sc-control-touch);
+    min-width: var(--sc-control-touch);
+    margin-block: -6px;
     flex-shrink: 0;
   }
   .composerChip {
@@ -3056,22 +3007,19 @@
     .contextChip :global(.mantine-Button-section[data-position='right']) {
       margin-inline-start: var(--sc-sp-1);
     }
-    .composer[data-has-context] .mobileSettingsTrigger > span {
-      padding-inline: var(--sc-sp-1);
-    }
   }
   /* Chips absorb overflow through their own ellipsis and horizontal scroll;
-     wrapping or a dedicated row would grow the composer mid-control. */
+     their 44px touch rows collapse to the same 32px visual rung. */
   .composerContext {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    padding-inline-start: var(--sc-sp-1);
   }
   /* Keep every chip at natural width: overflow belongs to the strip's
      scroll, not to squished siblings clipped to a sliver. */
   .composerContext > * {
     flex: none;
+    margin-block: -6px;
   }
   .composerOptions {
     align-self: end;
@@ -3084,13 +3032,13 @@
      Inset them inside the 44px hit area instead of shrinking the button. */
   :is(.composerIconButton, .dictationButton, .sendButton)::before,
   :is(.composerIconButton, .dictationButton, .sendButton)::after {
-    inset: 4px;
+    inset: 6px;
     pointer-events: none;
   }
   .composer .composerIconButton,
   .composer .dictationButton {
     --button-icon-size: 24px;
-    color: var(--sc-text);
+    color: var(--sc-composer-icon);
   }
   /* Reference parity: the attachment glyph is bare at rest; the SDK's ghost
      well appears only on hover, focus or press. */
@@ -3103,40 +3051,33 @@
     transform: none;
     background: var(--sc-hover);
   }
-  /* Composer glyphs use one optical scale rather than one mechanical SVG
-     size: the plus, microphone and send arrow have different intrinsic
-     bounds, so each large glyph is sized to the same visual weight. */
+  /* Composer glyphs use the reference's optical ink extents inside the 44px
+     touch targets: an 18px plus, a 17×21px microphone and a 13×15px arrow;
+     their SVG canvases are larger because the paths do not fill the viewBox. */
   .composer .composerIconButton svg {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
   }
   .composer .dictationButton svg {
+    width: 23px;
+    height: 23px;
+  }
+  .composer .sendButton svg {
     width: 21px;
     height: 21px;
   }
-  .composer .sendButton svg {
-    width: 23px;
-    height: 23px;
-  }
-  /* The shared 18px empty-composer rule is for the 36px desktop control;
-     the phone reference keeps 22px glyphs inside the 44px targets. */
   .footer[data-empty] .composer .composerIconButton:not([data-generating]) svg {
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
   }
   .footer[data-empty] .composer .dictationButton:not([data-generating]) svg {
-    width: 20px;
-    height: 20px;
-  }
-  .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
     width: 23px;
     height: 23px;
   }
-  .composer .sendButton[data-voice-shortcut] svg {
-    width: 25px;
-    height: 25px;
+  .footer[data-empty] .composer .sendButton:not([data-generating]) svg {
+    width: 21px;
+    height: 21px;
   }
-
   .addControl,
   .sendControl {
     align-self: end;
@@ -3146,25 +3087,17 @@
   }
   .mobileSettingsTrigger {
     min-width: 60px;
-    max-width: min(10rem, 38vw);
-    justify-content: center;
-    color: var(--sc-phone-muted, var(--sc-dimmed));
-    font-size: var(--sc-fs-base);
-    font-weight: var(--sc-weight-medium);
+    max-width: min(12rem, 42vw);
+    min-height: var(--sc-control-touch);
+    margin-block: -6px;
+    justify-content: flex-start;
+    color: var(--sc-composer-icon);
+    font-size: var(--sc-fs-ui);
+    font-weight: var(--sc-weight-regular);
   }
   .mobileSettingsTrigger > span {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    min-height: 36px;
     min-width: 0;
-    padding-inline: 12px;
     color: inherit;
-  }
-  .mobileSettingsTrigger > span > svg {
-    flex: none;
-    opacity: 0.85;
   }
   .mobileSettingsTrigger:is(:focus-visible, [aria-expanded='true']) > span {
     background: var(--sc-phone-selected, var(--sc-phone-control));

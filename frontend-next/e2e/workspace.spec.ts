@@ -304,10 +304,8 @@ async function chooseMediumEffort(page: Page) {
   await page.keyboard.press('Escape');
 }
 
-/* The follow-up composer keeps only attachments, dictation and send; the
-   effort picker lives on the new-chat composer and the model picker in the
-   thread header. Seed the persisted choice instead of driving a control the
-   thread deliberately omits. */
+/* Seed the persisted effort choice for conversation tests that should not
+   spend their setup steps driving the combined composer model/effort picker. */
 async function seedMediumEffort(page: Page) {
   await page.addInitScript(() => {
     try {
@@ -1569,7 +1567,7 @@ test('keyboard Stop returns to the draft without moving the reader', async ({ pa
   expect(errors).toEqual([]);
 });
 
-test('empty mobile composer starts compact and grows with the draft, then shrinks after clearing', async ({
+test('empty mobile composer keeps two rows and grows only after the first line wraps', async ({
   page,
 }) => {
   await fixture(page);
@@ -1579,17 +1577,65 @@ test('empty mobile composer starts compact and grows with the draft, then shrink
   const composer = page.locator('[data-composer-root]');
   await expect(input).toBeVisible();
   const height = async () => (await composer.boundingBox())!.height;
-  await expect.poll(height).toBeLessThan(100);
-  await expect(composer).toHaveAttribute('data-stacked', 'true');
+  await expect.poll(height).toBe(96);
+  const tools = page.getByRole('button', { name: 'Tools and attachments' });
+  const inputBox = await input.boundingBox();
+  const toolsBox = await tools.boundingBox();
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
   const empty = await height();
   await input.fill('第一行');
-  await expect.poll(height).toBeGreaterThan(empty);
-  await expect.poll(height).toBeLessThan(105);
-  const single = await height();
+  await expect.poll(height).toBe(empty);
   await input.fill('第一行\n第二行\n第三行');
-  await expect.poll(height).toBeGreaterThan(single);
+  await expect.poll(height).toBeGreaterThan(empty);
   await input.fill('');
   await expect.poll(height).toBe(empty);
+});
+
+test('project scope sits inline in the composer input and indents the draft', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/api/v2/projects*', (route) =>
+    route.fulfill({
+      json: {
+        projects: [
+          {
+            id: 'local-project-design',
+            name: 'Product Design',
+            color: '#e575a8',
+            memoryMode: 'default',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?project=local-project-design');
+  const composer = page.locator('[data-composer-root]');
+  const input = page.getByRole('textbox', { name: 'Ask anything' });
+  await expect(page.getByText('Product Design', { exact: true })).toBeVisible();
+  await expect(input).toHaveAttribute('placeholder', '');
+  await expect
+    .poll(async () => input.evaluate((element) => getComputedStyle(element).textIndent))
+    .not.toBe('0px');
+  const iconColor = await page.getByText('Product Design', { exact: true }).evaluate((element) => {
+    const icon = element.parentElement?.querySelector('svg');
+    return icon ? getComputedStyle(icon).color : null;
+  });
+  expect(iconColor).toBe('rgb(229, 117, 168)');
+  await input.fill('做一个产品设计案例研究');
+  await expect(input).toHaveValue('做一个产品设计案例研究');
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(96);
+  await input.fill(Array.from({ length: 12 }, (_, index) => `第 ${index + 1} 行`).join('\n'));
+  await input.evaluate((element) => {
+    element.scrollTop = 52;
+  });
+  await expect
+    .poll(async () =>
+      input.evaluate(
+        (element) => (element.previousElementSibling as HTMLElement | null)?.style.transform,
+      ),
+    )
+    .toBe('translateY(-52px)');
 });
 
 test('mobile attachment does not stretch the user bubble or collapse the composer', async ({
@@ -1646,7 +1692,6 @@ test('mobile attachment does not stretch the user bubble or collapse the compose
   // keeps its editor row above the control row.
   await expect(input).toBeInViewport();
   await expect(tools).toBeInViewport();
-  await expect(page.locator('[data-composer-root]')).toHaveAttribute('data-stacked', 'true');
   const inputBox = await input.boundingBox();
   const toolsBox = await tools.boundingBox();
   expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
@@ -2164,7 +2209,7 @@ test('web activity shows only useful pages after a mixed read', async ({ page },
   await page.getByRole('button', { name: 'Conversation options' }).click();
   await expect(page.getByRole('menuitem', { name: 'Share this conversation' })).toBeVisible();
   await page.keyboard.press('Escape');
-  const settings = page.getByRole('button', { name: 'Reasoning effort: Auto' });
+  const settings = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await settings.click();
   await expect(page.getByRole('group', { name: 'Reasoning effort' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -3087,6 +3132,11 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await page.goto('/');
   const composer = page.getByRole('textbox', { name: 'Ask anything' });
   await expect(composer).toBeVisible();
+  const shell = page.locator('[data-composer-root]');
+  await expect.poll(async () => (await shell.boundingBox())?.height ?? 0).toBe(96);
+  const inputBox = await composer.boundingBox();
+  const toolsBox = await page.getByRole('button', { name: 'Tools and attachments' }).boundingBox();
+  expect(inputBox!.y + inputBox!.height).toBeLessThanOrEqual(toolsBox!.y);
   await expect(page.getByRole('link', { name: 'Projects', exact: true })).toBeVisible();
   await expect(page.getByText('No projects', { exact: true })).toBeVisible();
   /* Capability capsules stay out of the composer plane; modes remain reachable
@@ -3100,6 +3150,9 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await menu.getByText('Create image', { exact: true }).click();
   await expect(composer).toBeFocused();
   await expect(page.getByRole('button', { name: 'Clear image mode', exact: true })).toBeVisible();
+  await expect
+    .poll(async () => composer.evaluate((element) => getComputedStyle(element).textIndent))
+    .not.toBe('0px');
   await expect(
     page.getByRole('button', { name: /Paint a watercolor of a seaside lighthouse at sunrise/ }),
   ).toBeVisible();
@@ -3111,6 +3164,9 @@ test('home keeps the composer plane quiet and the sidebar lists projects', async
   await expect(
     page.getByRole('button', { name: 'Clear image mode', exact: true }),
   ).toHaveCount(0);
+  await expect
+    .poll(async () => composer.evaluate((element) => getComputedStyle(element).textIndent))
+    .toBe('0px');
   await expect(page.getByRole('group', { name: 'Quick actions' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -3182,7 +3238,7 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.reload();
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
-  const trigger = page.getByRole('button', { name: 'Reasoning effort: Auto' });
+  const trigger = page.getByRole('button', { name: /Reasoning effort: Auto/ });
   await trigger.click();
   await page.getByRole('button', { name: 'Fast', exact: true }).press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Balanced', exact: true })).toBeFocused();
@@ -3190,20 +3246,20 @@ test('mobile reasoning and model picker uses the configured models', async ({ pa
   const effortGroup = page.getByRole('group', { name: 'Reasoning effort' });
   await expect(effortGroup).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Fast response' })).toHaveCount(0);
-  await page.getByRole('button', { name: /Model selection.*Beagle/ }).click();
+  await page.getByRole('button', { name: 'Model selection: Beagle', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Beagle', pressed: true })).toBeVisible();
   const study = page.getByRole('button', { name: /Study model/ });
   await expect(study).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('mobile-models.png'), animations: 'disabled' });
   await study.click();
   await expect(effortGroup).toBeHidden();
-  const mediumTrigger = page.getByRole('button', { name: 'Reasoning effort: Balanced' });
+  const mediumTrigger = page.getByRole('button', { name: /Reasoning effort: Balanced/ });
   await expect(mediumTrigger).toBeFocused();
   /* Reopen under reduced motion: no transition, but the popover must still
      return focus to the collapsed trigger. */
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await mediumTrigger.click();
-  await page.getByRole('button', { name: /Model selection.*Study model/ }).click();
+  await page.getByRole('button', { name: 'Model selection: Study model', exact: true }).click();
   await expect(page.getByRole('button', { name: /Study model/, pressed: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(mediumTrigger).toBeFocused();
@@ -3286,8 +3342,8 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
     sample.fillRect(0, 0, 1, 1);
     return Array.from(sample.getImageData(0, 0, 1, 1).data);
   });
-  // The dark phone editor matches the reference #212121 composer fill.
-  expect(emptyEditorTone).toEqual([33, 33, 33, 255]);
+  // The dark phone editor matches the reference #303030 composer fill.
+  expect(emptyEditorTone).toEqual([48, 48, 48, 255]);
   const composer = await page.locator('[data-composer-root]').boundingBox();
   expect(composer?.y).toBeGreaterThan(620);
   expect(composer?.height).toBeGreaterThan(0);
@@ -3295,13 +3351,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   const voice = page.getByRole('button', { name: 'Dictate' });
   await expect(voice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Voice input' })).toHaveCount(0);
-  /* The empty composer shows the reference's blue voice disc in the send
-     slot; typing swaps it for the send arrow. */
+  /* The empty composer shows the reference's bare microphone and a blue
+     disabled send disc; typing hides the microphone and enables the arrow. */
   await expect(page.getByRole('button', { name: 'Start dictation' })).toHaveCount(0);
-  const voiceDisc = page.getByRole('button', { name: 'Record voice message' });
-  await expect(voiceDisc).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send message' })).toHaveCount(0);
-  for (const control of [tools, voice, voiceDisc]) {
+  await expect(page.getByRole('button', { name: 'Record voice message' })).toHaveCount(0);
+  const send = page.getByRole('button', { name: 'Send message' });
+  await expect(send).toBeVisible();
+  await expect(send).toBeDisabled();
+  for (const control of [tools, voice, send]) {
     expectTouchTarget(await control.boundingBox());
   }
   await page.screenshot({ path: testInfo.outputPath('mobile-home.png'), animations: 'disabled' });
@@ -3311,12 +3368,14 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await expect(input).toBeFocused();
   await expect(voice).toBeVisible();
   await input.fill('Hello');
-  await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send message' })).toBeEnabled();
+  await expect(voice).toBeHidden();
   await input.clear();
+  await expect(voice).toBeVisible();
   await expect
     .poll(async () => (await page.locator('[data-composer-root]').boundingBox())?.height ?? 0)
     .toBe(composer!.height);
-  await expect(page.getByRole('button', { name: 'Reasoning effort: Auto' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Reasoning effort: Auto/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 520 });
   await page.screenshot({
     path: testInfo.outputPath('mobile-home-editing.png'),
@@ -3397,7 +3456,7 @@ test('mobile dark mode keeps composer in view and opens the attachment and navig
   await page.goto('/');
   await expect(page.getByRole('textbox', { name: 'Ask anything' })).toBeVisible();
   const narrowComposer = await page.locator('[data-composer-root]').boundingBox();
-  expect(narrowComposer?.x).toBe(16);
+  expect(narrowComposer?.x).toBe(7);
   expect(narrowComposer?.height).toBe(composer!.height);
   await page.getByRole('textbox', { name: 'Ask anything' }).focus();
   for (const name of ['Tools and attachments', 'Dictate']) {
@@ -7322,6 +7381,9 @@ test('voice strip separates cancel, draft transcription and send', async ({ page
   await input.fill('draft');
   await input.selectText();
   await expect(form.getByRole('button', { name: 'Bold' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeHidden();
+  await input.clear();
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible();
   const record = async () => {
     await page.getByRole('button', { name: 'Dictate', exact: true }).click();
     await expect(input).toBeHidden();
@@ -7343,16 +7405,18 @@ test('voice strip separates cancel, draft transcription and send', async ({ page
   };
   await record();
   await form.getByRole('button', { name: 'Cancel voice input' }).click();
-  await expect(input).toHaveValue('draft');
+  await expect(input).toHaveValue('');
   expect(uploads).toBe(0);
   await record();
   await form.getByRole('button', { name: 'Stop and transcribe' }).click();
-  await expect(input).toHaveValue('draft spoken');
+  await expect(input).toHaveValue('spoken');
   expect(chat.wasSent()).toBe(false);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeHidden();
+  await input.clear();
   await record();
   await form.getByRole('button', { name: 'Transcribe and send' }).click();
-  await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('draft spoken spoken');
+  await expect.poll(() => chat.request()?.messages.at(-1)?.content).toBe('spoken');
   expect(uploads).toBe(2);
   expect(chat.errors).toEqual([]);
 });
@@ -7388,11 +7452,13 @@ test('browser speech service refusal does not lock out microphone retry', async 
   const input = page.getByRole('textbox', { name: 'Ask anything' });
   await input.fill('draft');
   const dictate = page.getByRole('button', { name: 'Dictate', exact: true });
+  await expect(dictate).toBeHidden();
+  await input.clear();
   await dictate.click();
   await expect(page.getByText(/Speech recognition is unavailable/)).toBeVisible();
-  await expect(input).toHaveValue('draft');
+  await expect(input).toHaveValue('');
   await dictate.click();
-  await expect(input).toHaveValue('draft spoken');
+  await expect(input).toHaveValue('spoken');
   expect(chat.wasSent()).toBe(false);
   expect(chat.errors).toEqual([]);
 });
@@ -7967,7 +8033,7 @@ test('review surfaces keep selections scoped and locate actual settings', async 
   expect(errors).toEqual([]);
 });
 
-test('phone generating composer collapses to the compact reference bar', async ({
+test('phone generating composer keeps the two-row reference shell', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -7984,9 +8050,9 @@ test('phone generating composer collapses to the compact reference bar', async (
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByRole('button', { name: 'Stop generating' })).toBeVisible();
   const composer = page.locator('[data-composer-root]');
-  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(48);
-  await expect(composer).toHaveCSS('border-radius', '999px');
-  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toHaveCount(0);
+  await expect.poll(async () => (await composer.boundingBox())?.height ?? 0).toBe(96);
+  await expect(composer).toHaveCSS('border-radius', '22px');
+  await expect(page.getByRole('button', { name: /Reasoning effort:/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Follow up' })).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('mobile-generating.png'),

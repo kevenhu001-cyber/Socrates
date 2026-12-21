@@ -167,6 +167,34 @@ export function WorkspaceIcon({ size = 20, ...props }: IconProps) {
     </svg>
   );
 }
+export function ProjectScopeIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <g transform="translate(0.8 0)">
+        <path d="M6.7 6h2.3M15 6h2.3" fill="none" opacity="0.45" />
+        <path d="M10.2 8.6c-3 .1-3.2.6-2.5 3.7" fill="none" opacity="0.45" />
+        <path d="M13.8 8.6c3 .1 3.2.6 2.5 3.7" fill="none" opacity="0.45" />
+        <circle cx="4.6" cy="6" r="2.1" stroke="none" />
+        <circle cx="19.4" cy="6" r="2.1" stroke="none" />
+        <rect x="9.1" y="3.4" width="5.8" height="5.8" rx="1.8" stroke="none" />
+        <rect x="4.2" y="11.7" width="5.6" height="5.9" rx="1.8" stroke="none" />
+        <rect x="14.2" y="11.7" width="5.6" height="5.9" rx="1.8" stroke="none" />
+      </g>
+    </svg>
+  );
+}
 export const NewChatIcon = icon(ComposeEditSquare);
 export const SidebarCollapseIcon = icon(SidebarCollapseLeft);
 export const SearchIcon = icon(Search);
@@ -267,6 +295,38 @@ export const SignInIcon = icon(EnterLogin);
 export const SignOutIcon = icon(Logout);
 export const MailIcon = icon(Mail);
 export const MicIcon = icon(MicLgDictate);
+export function ComposerMicIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      focusable="false"
+      {...props}
+    >
+      <g transform="translate(0 15.777) scale(1 1.064) translate(0 -15.777)">
+        <path
+          d="M14.8866 5.88932C14.8866 4.29397 13.5939 3.00024 11.9986 3C10.4031 3 9.10929 4.29384 9.10929 5.88932V10.8893C9.10953 12.4846 10.4033 13.7773 11.9986 13.7773C13.5938 13.7771 14.8865 12.4845 14.8866 10.8893V5.88932ZM16.8866 10.8893C16.8865 13.5891 14.6983 15.7771 11.9986 15.7773C9.29871 15.7773 7.10953 13.5892 7.10929 10.8893V5.88932C7.10929 3.18927 9.29856 1 11.9986 1C14.6985 1.00023 16.8866 3.18941 16.8866 5.88932V10.8893Z"
+          fill="currentColor"
+        />
+      </g>
+      <path
+        d="M4 12.6c.8 3.2 3.8 5.2 8 5.2s7.2-2 8-5.2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 17.8v4"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 export const MinusIcon = icon(Minus);
 export const MoonIcon = icon(Moon);
 export const DiagramIcon = icon(Nodes);

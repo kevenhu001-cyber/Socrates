@@ -14,11 +14,11 @@ account, session, file and connector data.
 | --- | --- | --- |
 | Header | 56px high, safe area added independently | `polish/mobile-shell.css` |
 | Home | 16px side gutters, centered greeting at 40.5% of content height | `polish/mobile-shell.css` |
-| Composer | two rows, 36px controls, 28px corners, 24px bottom clearance | `parity/composer-unified.css` |
+| Composer | two rows, 32px visual controls inside 44px touch targets, 22px corners, 7px side gutters, 24px bottom clearance | `frontend-next/app/features/chat/chat.module.css` |
 | Drawer | 254px, 40px navigation/history rows, bottom account block | `polish/mobile-sidebar.css` |
 | Directories | 36px search, 40px tabs/app icons, 60px file rows | `polish/mobile-directories.css` |
 | Popovers | viewport-clamped portal, 40px rows, 20px corners | `menu/AnchoredMenu.tsx`, `components/sidebar.css` |
-| Colors | ladder L1 page #0a0a0a, composer #292929, controls #2e2e2e, menus #292929 | `themes.css` |
+| Colors | dark page #0d0d0d, composer #303030 with #4f4f4f edge, menus #212121, send disc #4d81ef | `frontend-next/app/theme.css` |
 | Text | locally bundled Inter and MiSans (MiSans replaced Noto Sans SC in 824b0864) | `foundations/fonts.css`, `themes.css` |
 
 `themes.css` remains imported exactly once and last. Repeated phone geometry
@@ -27,19 +27,21 @@ of `!important`. Historical global landing geometry is now desktop-scoped.
 `check-mobile-css.mjs` prevents new phone shell and directory geometry outside
 their owners. Existing composer and desktop surface guards remain in force.
 
-The Colors row was re-valued on 2026-10-25: the neutral ladder now comes from
-the Geist scale (ADR 0023), so the pinned tones moved with it — the page is
-`#0a0a0a` rather than `#080808`, and the composer and menus sit on the Geist
-elevated step `#292929` rather than `#181818`. The *relationship* the row
-records is unchanged: the composer and the menus are one rung above the phone
-canvas, and the controls sit one step above that. Phone geometry was not
-touched.
+The Colors row was re-valued again for the composer reference: the phone
+conversation canvas is `#0d0d0d`, the composer is the measured `#303030` with
+a `#4f4f4f` hairline, and menus keep their separate `#212121` floating
+surface. The *relationship* the row records is unchanged: the composer reads
+as an elevated field over the phone canvas, while saturated color stays on
+the send disc. Phone geometry otherwise follows the two-row measurements
+above.
 
-Home and conversation share one composer DOM node. Its empty primary action
-invokes existing browser speech input, a draft switches to Send, and streaming
-switches to Stop. Default reasoning settings remain accessible through the
-mobile title menu; non-default levels retain a composer chip. This uses browser
-dictation and does not add a realtime voice API.
+Home and conversation share one composer DOM node. The empty state shows a
+bare dictation control beside the blue disabled send disc; a draft hides the
+microphone and enables Send, and streaming switches that disc to Stop. The
+plain-text model/effort control stays in the lower row, including while a
+reply is generating. Project scope and capability directives are inline
+lavender text at the start of the editor rather than separate chips. This
+uses browser dictation and does not add a realtime voice API.
 
 Reference account names, history titles, files and installed apps belong only
 to test fixtures. Production renders actual service data. Android system font

@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -92,6 +93,7 @@ import { ConnectorIcon, ComposerConnectors } from './ComposerConnectors';
 import { learningModes, useConversation, type QueuedPrompt } from './useConversation';
 import { useIncognito } from './incognito';
 import { conversationQuery } from './sessionQueries';
+import { fetchProjects } from '../projects/api';
 import { ShareConversationContext, type MessageActionHandlers } from './sessionContext';
 import {
   CopyIcon,
@@ -127,6 +129,7 @@ import {
   SearchIcon,
   SendIcon,
   ShareIcon,
+  ProjectScopeIcon,
   StackIcon,
   StopIcon,
   TextIcon,
@@ -863,6 +866,7 @@ function ConversationBody({
                     conversation={conversation}
                     draftKey={draftKey}
                     userId={userId}
+                    projectId={projectId}
                     initialPrompt={pendingInitialPrompt?.text}
                     initialAutoSend={pendingInitialPrompt?.autoSend}
                     onInitialPromptConsumed={consumeInitialPrompt}
@@ -1218,29 +1222,8 @@ function QueueBanner({
   );
 }
 
-type ComposerRect = { x: number; y: number; width: number; height: number };
-type ComposerLayout = {
-  stacked: boolean;
-  composer: ComposerRect;
-  parts: Partial<Record<(typeof COMPOSER_PARTS)[number], ComposerRect>>;
-};
-const COMPOSER_PARTS = ['add', 'input', 'context', 'options', 'send'] as const;
-function rectOf(element: Element | null): ComposerRect | null {
-  if (!element) return null;
-  const rect = element.getBoundingClientRect();
-  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
-}
-function readComposerLayout(rootEl: HTMLElement): ComposerLayout {
-  const parts: ComposerLayout['parts'] = {};
-  for (const part of COMPOSER_PARTS) {
-    const rect = rectOf(rootEl.querySelector(`[data-composer-part="${part}"]`));
-    if (rect) parts[part] = rect;
-  }
-  return {
-    stacked: rootEl.hasAttribute('data-stacked'),
-    composer: rectOf(rootEl) ?? { x: 0, y: 0, width: 0, height: 0 },
-    parts,
-  };
+function composerHeight(rootEl: HTMLElement) {
+  return rootEl.getBoundingClientRect().height;
 }
 
 function ConversationComposer({
@@ -1253,6 +1236,7 @@ function ConversationComposer({
   onInitialPromptConsumed,
   draftKey,
   userId,
+  projectId,
   onOpenCanvas,
   onWorkspace,
 }: Readonly<{
@@ -1265,6 +1249,7 @@ function ConversationComposer({
   onInitialPromptConsumed?: () => void;
   draftKey?: string;
   userId?: string;
+  projectId?: string;
   onWorkspace: () => void;
   onOpenCanvas: (origin?: HTMLElement | null) => void;
 }>) {
@@ -1279,9 +1264,8 @@ function ConversationComposer({
     toggleConnector,
   } = conversation;
   const tutor = mode === 'tutor';
-  /* The chip collapses over one transition before unmounting; the composer
-     layout (stacked rows, context count) must keep counting it until then,
-     or the control row jumps while the chip is still shrinking. */
+  /* The chip collapses over one transition before unmounting; its slot must
+     stay mounted until then, or the control row jumps while it is shrinking. */
   const [chipExiting, setChipExiting] = useState(false);
   /* Adjust during render (not in an effect) so the slot never unmounts for a
      frame: the same element receives data-hidden and its collapse transition
@@ -1384,22 +1368,18 @@ function ConversationComposer({
   const draft = useAuiState((state) => state.composer.text);
   const mobile = useMediaQuery('(max-width: 47.999em)');
   const directive = useChatOptions((state) => state.directive);
-  /* A picked capability lives in the control row. Keep the outgoing chip
-     mounted for one width collapse, mirroring the tutor-mode chip, so the
-     composer's second row does not jump while the token disappears. */
-  const hasDirective = Boolean(directive);
-  const [directiveExiting, setDirectiveExiting] = useState(false);
-  const [prevHasDirective, setPrevHasDirective] = useState(hasDirective);
-  if (hasDirective !== prevHasDirective) {
-    setPrevHasDirective(hasDirective);
-    setDirectiveExiting(!hasDirective && !document.documentElement.dataset.chatMotion);
-  }
-  useEffect(() => {
-    if (!directiveExiting) return undefined;
-    const id = setTimeout(() => setDirectiveExiting(false), motion.base);
-    return () => clearTimeout(id);
-  }, [directiveExiting]);
-  const directiveMounted = hasDirective || directiveExiting;
+  const projects = useQuery({
+    queryKey: ['projects'],
+    queryFn: fetchProjects,
+    enabled: Boolean(projectId),
+  });
+  const project = projectId
+    ? projects.data?.projects.find((item) => item.id === projectId)
+    : undefined;
+  const projectColor =
+    project?.color && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(project.color)
+    ? project.color
+    : undefined;
   const attachmentCount = useAuiState((state) => state.composer.attachments.length);
   const preparingSend = useAuiState((state) => Boolean(state.composer.submission));
   const rejectedAttachments = useAuiState((state) =>
@@ -1418,84 +1398,41 @@ function ConversationComposer({
     aui.composer.send();
     root.current?.querySelector('textarea')?.focus({ preventScroll: true });
   };
-  const composerLayout = useRef<ComposerLayout | null>(null);
+  const composerLayout = useRef<number | null>(null);
   const composerMorph = useRef<Animation[]>([]);
-  const lastStacked = useRef<boolean | null>(null);
-  const contextCount = Number(chipMounted) + selectedConnectors.length + Number(directiveMounted);
-  /* The composer always keeps the editor above its control row. Chips and
-     wrapping still change its height, but it never collapses into the older
-     single-strip shape. */
-  const stacked = true;
   /* Animate the composer's height as the draft, attachments and chips change
      it. The DOM already sits at the target layout; the container's used height
-     interpolates back from the previous height while moved controls FLIP into
-     their new track.
-     Re-renders from textarea sizing never cancel a running morph; once it
-     settles, any height that changed during the animation catches up. */
+     interpolates back from the previous height. Re-renders from textarea
+     sizing never cancel a running morph; once it settles, any height that
+     changed during the animation catches up. */
   useLayoutEffect(() => {
     const rootEl = root.current;
     if (!rootEl) return;
-    const previousStacked = lastStacked.current;
-    lastStacked.current = stacked;
-    const shapeChanged = previousStacked !== null && previousStacked !== stacked;
-    const running = composerMorph.current.some((animation) => animation.playState === 'running');
-    if (running && !shapeChanged) return;
-    if (running) {
-      for (const animation of composerMorph.current) animation.cancel();
-      composerMorph.current = [];
-      delete rootEl.dataset.morphing;
-    }
-    const next = readComposerLayout(rootEl);
+    if (composerMorph.current.some((animation) => animation.playState === 'running')) return;
+    const next = composerHeight(rootEl);
     const previous = composerLayout.current;
     composerLayout.current = next;
-    if (!previous || shouldReduceMotion()) return;
-    const heightChanged = Math.abs(previous.composer.height - next.composer.height) > 0.5;
-    const stackedChanged = previous.stacked !== next.stacked || shapeChanged;
-    if (!heightChanged && !stackedChanged) return;
-    const easing = 'cubic-bezier(0.2, 0.72, 0.3, 1)';
+    if (previous === null || shouldReduceMotion()) return;
+    if (Math.abs(previous - next) <= 0.5) return;
     const startHeight = (from: number, to: number) => {
       rootEl.dataset.morphing = 'true';
       const animation = rootEl.animate([{ height: `${from}px` }, { height: `${to}px` }], {
         duration: motion.base,
-        easing,
+        easing: 'cubic-bezier(0.2, 0.72, 0.3, 1)',
       });
       composerMorph.current.push(animation);
       const settle = () => {
         composerMorph.current = composerMorph.current.filter((item) => item !== animation);
-        if (composerMorph.current.some((item) => item.playState === 'running')) return;
-        composerMorph.current = [];
+        if (composerMorph.current.length) return;
         delete rootEl.dataset.morphing;
         if (shouldReduceMotion()) return;
-        const latest = readComposerLayout(rootEl);
+        const latest = composerHeight(rootEl);
         composerLayout.current = latest;
-        if (Math.abs(latest.composer.height - to) > 0.5) startHeight(to, latest.composer.height);
+        if (Math.abs(latest - to) > 0.5) startHeight(to, latest);
       };
       animation.finished.then(settle, () => {});
     };
-    if (heightChanged) startHeight(previous.composer.height, next.composer.height);
-    if (stackedChanged) {
-      for (const part of COMPOSER_PARTS) {
-        const before = previous.parts[part];
-        const after = next.parts[part];
-        if (!before || !after) continue;
-        const dx = before.x - after.x;
-        const dy = before.y - after.y;
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-        const node = rootEl.querySelector<HTMLElement>(`[data-composer-part="${part}"]`);
-        if (!node) continue;
-        const transform = node.animate(
-          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-          { duration: motion.base, easing },
-        );
-        composerMorph.current.push(transform);
-        const clearMorph = () => {
-          if (!composerMorph.current.some((item) => item.playState === 'running')) {
-            delete rootEl.dataset.morphing;
-          }
-        };
-        transform.finished.then(clearMorph, clearMorph);
-      }
-    }
+    startHeight(previous, next);
   });
   /* textarea-autosize listens to window resizing, not grid-track resizing.
      Reissue that signal when the sidebar or viewport changes the editor track. */
@@ -1513,12 +1450,8 @@ function ConversationComposer({
     return () => observer.disconnect();
   }, []);
   const slashQuery = /^\/([^\s/]*)$/.exec(draft)?.[1] ?? null;
-  const [editing, setEditing] = useState(false);
   useEffect(() => {
-    if (mobile && conversation.running) {
-      root.current?.querySelector('textarea')?.blur();
-      setEditing(false);
-    }
+    if (mobile && conversation.running) root.current?.querySelector('textarea')?.blur();
   }, [mobile, conversation.running]);
   const setDirective = useChatOptions((state) => state.setDirective);
   const [templatesOpened, templatesDisclosure] = useDisclosure(false);
@@ -1587,15 +1520,33 @@ function ConversationComposer({
       : 'Clear mode',
     zh: starter ? `清除${directiveLabel}模式` : '清除模式',
   });
-  const DirectiveIcon = starter?.Icon;
-  const voiceShortcut = Boolean(
-    !disabled &&
-    !draft.trim() &&
-    !attachmentCount &&
-    !rejectedAttachments &&
-    !conversation.running &&
-    !preparingSend,
-  );
+  const inlineContext = useRef<HTMLDivElement | null>(null);
+  const [directiveIndent, setDirectiveIndent] = useState(0);
+  useLayoutEffect(() => {
+    if (!directive && !project) {
+      setDirectiveIndent(0);
+      return undefined;
+    }
+    const node = inlineContext.current;
+    if (!node) return undefined;
+    const measure = () => {
+      setDirectiveIndent(Math.ceil(node.getBoundingClientRect().width + 6));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [directive, directiveLabel, project]);
+  /* Inline context belongs to the first visual line, so it scrolls with the
+     textarea instead of floating over whichever line reaches the top. Direct
+     style writes keep the high-frequency scroll path out of React state. */
+  const syncInlineContextScroll = useCallback((textarea: HTMLTextAreaElement) => {
+    inlineContext.current?.style.setProperty('transform', `translateY(${-textarea.scrollTop}px)`);
+  }, []);
+  useLayoutEffect(() => {
+    const textarea = root.current?.querySelector('textarea');
+    if (textarea) syncInlineContextScroll(textarea);
+  }, [draft, directive, project, syncInlineContextScroll]);
 
   return (
     <div className={styles.composeArea}>
@@ -1630,27 +1581,14 @@ function ConversationComposer({
           data-composer-root
           data-slot="input-group"
           ref={root}
-          data-stacked={stacked || undefined}
-          data-has-context={contextCount > 0 || Boolean(directive) || undefined}
-          data-many-contexts={contextCount > 1 || undefined}
-          data-editing={(mobile && editing) || undefined}
           data-draft={draft.length > 0 || undefined}
           onSubmit={(event) => {
             if (rejectedAttachments) event.preventDefault();
-          }}
-          onBlur={(event) => {
-            const next = event.relatedTarget as Node | null;
-            if (
-              !event.currentTarget.contains(next) &&
-              !(next instanceof Element && next.closest('[data-composer-popup]'))
-            )
-              setEditing(false);
           }}
         >
           <ComposerAttachmentList uploads={conversation.uploads} queueing={conversation.running} />
           <div
             className={styles.addControl}
-            data-composer-part="add"
             data-slot="input-group-addon"
             data-align="inline-start"
           >
@@ -1665,18 +1603,52 @@ function ConversationComposer({
               onWorkspace={onWorkspace}
             />
           </div>
-          <div className={styles.input} data-composer-part="input">
+          <div
+            className={styles.input}
+            style={
+              {
+                '--composer-directive-indent': `${directiveIndent}px`,
+              } as CSSProperties
+            }
+          >
+            {(directive || project) && (
+              <div className={styles.inlineContext} ref={inlineContext}>
+                {project && (
+                  <span className={styles.projectPrefix}>
+                    <ProjectScopeIcon
+                      size={20}
+                      aria-hidden
+                      style={projectColor ? { color: projectColor } : undefined}
+                    />
+                    <span>{project.name}</span>
+                  </span>
+                )}
+                {directive && (
+                  <button
+                    type="button"
+                    className={styles.directivePrefix}
+                    title={clearDirectiveLabel}
+                    aria-label={clearDirectiveLabel}
+                    onClick={() => {
+                      setDirective(null);
+                      root.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                    }}
+                  >
+                    {directiveLabel}
+                  </button>
+                )}
+              </div>
+            )}
             <ComposerPrimitive.Input
               {...slash.inputProps}
               data-slot="input-group-control"
               minRows={1}
               maxRows={draft ? 8 : 1}
-              placeholder={composerPlaceholder}
+              placeholder={project && !draft ? '' : composerPlaceholder}
               aria-label={inputLabel}
               submitMode={mobile ? 'ctrlEnter' : 'enter'}
               cancelOnEscape={!slash.menu}
-              onFocus={() => setEditing(true)}
-
+              onScroll={(event) => syncInlineContextScroll(event.currentTarget)}
               onKeyDown={(event) => {
                 slash.inputProps.onKeyDown(event);
                 if (
@@ -1716,31 +1688,13 @@ function ConversationComposer({
               }}
             />
           </div>
-          <div className={styles.composerContext} data-composer-part="context">
-            {directiveMounted && (
-              <span
-                className={styles.chipSlot}
-                data-hidden={!directive || undefined}
-                inert={!directive}
-                aria-hidden={!directive || undefined}
-              >
-                <button
-                  type="button"
-                  className={styles.directiveChip}
-                  data-preset={starter?.id}
-                  title={clearDirectiveLabel}
-                  aria-label={clearDirectiveLabel}
-                  onClick={() => {
-                    setDirective(null);
-                    root.current?.querySelector('textarea')?.focus({ preventScroll: true });
-                  }}
-                >
-                  {DirectiveIcon && <DirectiveIcon size={15} aria-hidden />}
-                  <span>{directiveLabel}</span>
-                  <XmarkIcon className={styles.directiveClear} size={12} aria-hidden />
-                </button>
-              </span>
-            )}
+          <div className={styles.composerModel}>
+            <ComposerModelControls
+              mobile={Boolean(mobile)}
+              docked={Boolean(followUp || conversation.running)}
+            />
+          </div>
+          <div className={styles.composerContext}>
             {chipMounted && (
               <span
                 ref={markModeEntrance}
@@ -1770,18 +1724,9 @@ function ConversationComposer({
               </Button>
             ))}
           </div>
-          <div className={styles.composerOptions} data-composer-part="options">
-            {/* The reference's generating bar is a compact pill: stop control,
-                dictation and draft only — no model/effort label. */}
-            {!(mobile && conversation.running) && (
-              <ComposerModelControls
-                mobile={Boolean(mobile)}
-                docked={Boolean(followUp || conversation.running)}
-              />
-            )}
+          <div className={styles.composerOptions}>
             <DictationButton
               composer={root}
-              showVoiceShortcut={voiceShortcut}
               onSend={
                 disabled || sendBlocked || rejectedAttachments || preparingSend
                   ? undefined
@@ -1795,7 +1740,6 @@ function ConversationComposer({
           </div>
           <div
             className={`${styles.sendControl} ${composerUi.sendActions}`}
-            data-composer-part="send"
             data-slot="input-group-addon"
             data-align="inline-end"
           >
@@ -1845,7 +1789,7 @@ function ConversationComposer({
                     <SendIcon size={20} data-no-autosize />
                   </SdkButton>
                 </ComposerPrimitive.Send>
-              ) : voiceShortcut ? null : (
+              ) : (
                 <SdkButton
                   color="primary"
                   size="lg"
@@ -2417,7 +2361,7 @@ function AttachmentMenu({
         }}
         middlewares={{
           flip: false,
-          shift: { padding: 16 },
+          shift: { padding: mobile ? 7 : 16 },
           size: {
             padding: mobile ? { top: 52, bottom: 12 } : 12,
             apply: ({ availableHeight, elements }) => {
@@ -2428,7 +2372,7 @@ function AttachmentMenu({
             },
           },
         }}
-        width={mobile ? 'min(calc(100vw - 2rem), 24rem)' : 240}
+        width={mobile ? 'min(calc(100vw - 14px), 24rem)' : 240}
         classNames={{
           dropdown: `${styles.composerMenu} ${styles.toolsMenu}`,
           itemIndicator: styles.menuChecked,

@@ -103,7 +103,7 @@
   --sc-radius-panel: 12px;
   --sc-radius-menu: 16px;
   --sc-radius-dialog: 20px;
-  --sc-radius-composer: 28px;
+  --sc-radius-composer: 22px;
   --sc-radius-figure: 20px;
   --sc-radius-bubble: 20px;
   --sc-radius-pill: 999px;
@@ -240,6 +240,14 @@
   /* OpenAI's switch keeps the bright blue-400 track in both themes. */
   --switch-track-color-checked: var(--blue-400);
   --sc-composer-line: var(--color-border);
+  /* Composer-specific action and inline context roles: the saturated send
+     disc stays blue in both schemes, while context text needs a lighter ink
+     on the dark editor. */
+  --sc-composer-send: #4d81ef;
+  --sc-composer-send-hover: color-mix(in srgb, #4d81ef 88%, white);
+  --sc-composer-send-active: color-mix(in srgb, #4d81ef 82%, black);
+  --sc-composer-token: var(--sc-action);
+  --sc-composer-icon: var(--sc-text);
   --sc-code: var(--color-surface-secondary);
   --sc-text: var(--color-text);
   --sc-dimmed: var(--color-text-secondary);
@@ -442,14 +450,16 @@
   --sc-desktop-ink: #ededed;
   --sc-desktop-subtle: var(--gray-700);
   --sc-dark-inset-surface: #212121;
-  /* Dark phone reference: #0d0d0d conversation canvas, #212121 composer,
+  /* Dark phone reference: #0d0d0d conversation canvas, #303030 composer,
      #1b1b1b segmented track with a #212121 thumb, #383838 selected row,
      #303030 floating controls, #cdcdcd muted chrome labels, #afafaf input
-     placeholder, #0d2736 user bubble and the #3e66bf action disc. */
-  --sc-phone-send: #3e66bf;
+     placeholder, #0d2736 user bubble and the #4d81ef composer disc. */
+  --sc-phone-send: var(--sc-composer-send);
+  --sc-composer-token: #b6c8f6;
+  --sc-composer-icon: #ffffff;
   --sc-phone-mode-muted: #cdcdcd;
   --sc-phone-chat: #0d0d0d;
-  --sc-phone-editor: #212121;
+  --sc-phone-editor: #303030;
   --sc-phone-editor-edge: transparent;
   --sc-phone-menu: #212121;
   --sc-phone-text: #ededed;
@@ -479,7 +489,8 @@
    --sc-panel and --sc-composer-bg instead. */
 :root[data-mantine-color-scheme='dark']:not([data-custom-canvas='true']) {
   --sc-desktop-chat: #0d0d0d;
-  --sc-desktop-field: #212121;
+  --sc-desktop-field: #303030;
+  --sc-composer-edge: #4f4f4f;
   --sc-desktop-menu: #212121;
   --sc-desktop-edge: #383838;
 }

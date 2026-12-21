@@ -166,24 +166,24 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   their surface-specific fallbacks. Verify focus against the selected fill.
 - OpenAI/ChatGPT reference alignment (2026-12-20): the standard palette follows the
   measured OpenAI surfaces and controls. The dark canvas is `#0d0d0d`, the composer
-  and menus are `#212121`, pickers/dialogs use the elevated `#303030` surface, and the
+  is the elevated `#303030` surface with a `#4f4f4f` edge, menus are `#212121`, and the
   selected/hover row is `#383838`; phone chrome uses the `#1b1b1b` segment track with a
   `#212121` thumb, `#cdcdcd` muted labels and `#afafaf` placeholders. The composer
-  action disc and filled action accents use the reference blue `#3e66bf` (white text
-  clears AA at 5.4:1); the switch keeps OpenAI `blue-400`; controls show no focus
+  send disc uses the saturated reference blue `#4d81ef`; other filled action accents
+  keep the deeper `#3e66bf` (white text clears AA at 5.4:1). The switch keeps OpenAI
+  `blue-400`; controls show no focus
   box/ring in normal appearance (hover/active fills and the caret carry feedback;
   forced colors restores the OS outline, and `--sc-focus` remains for find highlights
   and editing surfaces); avatars use the neutral soft SDK surface; the dark phone
   user bubble is `#0d2736`. Filled SDK primary buttons remain monochrome.
 - Mobile composition (same pass): home shows only the greeting and composer (no
-  suggestion chips); the empty composer is 89px tall with a 16px text inset, 22px
-  glyphs and the blue voice disc beside the microphone; conversation chrome is a
-  filled round menu trigger on the left and a matching trailing control pill; a
-  generating turn collapses the phone composer to the reference's 48px pill with a
-  centred follow-up label, dictation and the blue stop disc (no effort label), kept
-  aligned to the transcript edges so answer text never peeks beside the field; the
+  suggestion chips); the composer is a 96px-minimum two-row shell with a 16px text
+  inset, 22px-radius outline, large optical glyphs and a microphone beside the blue
+  send disc. Once a draft exists, the microphone yields to Send; voice input remains
+  available from the empty draft. Conversation chrome is a
+  filled round menu trigger on the left and a matching trailing control pill; the
   phone tools menu is one flat single-column list of 44px pill rows
-  rows (16px title/hint, 14px gap, 8px panel padding) with inline hints and no group
+  (16px title/hint, 14px gap, 8px panel padding) with inline hints and no group
   labels or dividers; the phone model picker is 260px wide, 22px inset from the
   composer's left edge, with 16px rows and the elevated surface; the phone mode
   segment is 40px tall with a 44px touch target.
@@ -244,16 +244,21 @@ because the status vhost publishes the HTML but not its own brand image. Provide
   forced colors. Composer tools and settings keep their own established layouts.
 - In the dialogue shell, use the canvas for chat and the panel tone for the
   Workbench and file dock. Reserve the soft tone and control radius (10px)
-  for the Workbench search field; only the composer has the 28px radius.
+  for the Workbench search field; only the composer has the 22px radius.
   Keep panel dividers and editable field edges, not idle button outlines.
-  Composer text, its measurement mirror, and Workbench content use the
-  same reading scale; secondary labels stay dimmed, not smaller controls.
+  The composer is always a two-row shell: a `base` (16px) editor line over a
+  quieter `ui` (15px) model/effort text control and 32px visual controls
+  (44px touch targets). Its measurement mirror matches the editor exactly;
+  transcript prose keeps the larger `body` reading scale. Project scope and
+  capability directives sit inline at the start of the editor in
+  `--sc-composer-token`, with the draft continuing after them. The send disc
+  uses the saturated `--sc-composer-send` role in both themes.
   Put Workbench search just below its toolbar. Shortcuts use a single
   horizontal icon-and-label row at 36px desktop or 44px touch.
 - Directory search is soft-filled on desktop and phone; the settings rail search
   keeps its quieter 5% fill. Compact fields and search use
   `--sc-radius-control` (10px); only the composer uses
-  `--sc-radius-composer` (28px). The desktop sidebar is fluid
+  `--sc-radius-composer` (22px). The desktop sidebar is fluid
   `clamp(248px, 20vw, 304px)` with a 52px collapsed rail.
 
 ### Visual baseline reference
@@ -265,7 +270,7 @@ because the status vhost publishes the HTML but not its own brand image. Provide
 | Type | `2xs` 11 · `xs` 12 · `sm` 13 · `md` 14 · `ui` 15 · `base` 16 · `body` 17 prose · `lg` 18 · `xl` 20 · `2xl` 24 · `3xl` 26 |
 | Weights | regular 400 default/body, medium 500 labels/controls, bold 600 titles and headings, strong 700 display values only |
 | Icons | 16 single-line actions/tool rows, 18 header controls, 20 two-line/rail rows and source favicons, 24 empty-state glyphs |
-| Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 28` · `pill`; inputs and search use `control`; only the composer uses `composer` |
+| Geometry | controls 32/36 desktop and 44 mobile/coarse; radii `compact 6` · `row 8` · `control 10` · `panel 12` · `menu 16` · `figure/dialog/bubble 20` · `composer 22` · `pill`; inputs and search use `control`; only the composer uses `composer` |
 | Spacing | rem `--sc-sp-*` rungs for gaps, padding and margin; px only for hairlines and control geometry |
 | Motion | tiers micro 100 · fast 150 · base 200 · large 250 · slow 350; hover/press use fast/micro, content and overlays base, drawers/sliders large, docked composer slow; no `transition: all`; reduced motion and forced colors zero every tier |
 | Figures | complex documents share one quiet `FigureCard` frame; Mermaid/flow diagrams read directly on canvas; pending row with busy dot, ready content enters with `--sc-motion-standard`, failures tint trailing status only; expanded/parked states preserve title, caption and actions |

@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useLanguage, usePreferences } from '../../lib/language';
-import { ArrowUpIcon, CheckIcon, MicIcon, StopIcon, WaveformIcon, XmarkIcon } from '../../ui/icons';
+import { ArrowUpIcon, CheckIcon, ComposerMicIcon, StopIcon, XmarkIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { useAccount } from '../auth/session';
 import { apiResponse } from '../../lib/api';
@@ -744,11 +744,9 @@ function VoiceWaveform({
 export function DictationButton({
   composer,
   onSend,
-  showVoiceShortcut = false,
 }: Readonly<{
   onSend?: (text: string) => void;
   composer: RefObject<HTMLFormElement | null>;
-  showVoiceShortcut?: boolean;
 }>) {
   const t = useLanguage();
   const language = usePreferences((state) => state.language);
@@ -953,23 +951,8 @@ export function DictationButton({
           title={label}
           onClick={() => void start()}
         >
-          <MicIcon />
+          <ComposerMicIcon />
         </Button>
-        {showVoiceShortcut && (
-          <Button
-            type="button"
-            color="primary"
-            size="lg"
-            uniform
-            pill
-            className={styles.sendButton}
-            data-voice-shortcut
-            aria-label={t({ en: 'Record voice message', zh: '录制语音消息' })}
-            onClick={() => void start()}
-          >
-            <WaveformIcon size={20} data-no-autosize />
-          </Button>
-        )}
       </>
     );
   }

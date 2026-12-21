@@ -435,7 +435,6 @@ function ModelPicker({
   const setSpeed = useChatOptions((state) => state.setSpeed);
   const composer = entry === 'composer';
   const above = mobile || (composer && docked);
-  const modelFirst = Boolean(composer && !mobile && docked);
   const initialView: PickerView = composer && (mobile || !docked) ? 'effort' : 'model';
   const [view, setView] = useState<PickerView>(initialView);
   const [opened, setOpened] = useState(false);
@@ -521,9 +520,7 @@ function ModelPicker({
   }
 
   const triggerLabel = composer
-    ? modelFirst
-      ? `${modelLabel}: ${modelTitle}`
-      : `${effortLabel}: ${effort}`
+    ? `${modelLabel}: ${modelTitle} · ${effortLabel}: ${effort}`
     : `${modelLabel}: ${modelTitle}`;
   const triggerTitle = `${modelTitle} · ${effortLabel}: ${effort}`;
   const triggerProps = {
@@ -555,19 +552,13 @@ function ModelPicker({
           <UnstyledButton
             {...triggerProps}
             type="button"
-            className={mobile ? styles.mobileSettingsTrigger : styles.effortButton}
+            className={`${mobile ? styles.mobileSettingsTrigger : styles.effortButton} ${styles.composerModelTrigger}`}
             title={triggerTitle}
           >
-            {mobile ? (
-              <span>
-                <span className={styles.mobileSettingsValue}>
-                  {t({ en: 'Effort', zh: '强度' })} · {effort}
-                </span>
-                <ChevronDownIcon size={14} aria-hidden />
-              </span>
-            ) : (
-              <span className={styles.effortButtonText}>{effort}</span>
-            )}
+            <span className={styles.composerModelText}>
+              <span className={styles.composerModelName}>{modelTitle}</span>
+              <span className={styles.composerModelMode}>{effort}</span>
+            </span>
           </UnstyledButton>
         ) : (
           <Button
