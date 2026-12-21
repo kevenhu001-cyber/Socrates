@@ -11,6 +11,7 @@ class AuthValidationTest {
     @Test fun passwordBoundsMatchServer() {
         assertFalse(AuthValidation.validPassword("a".repeat(7)))
         assertTrue(AuthValidation.validPassword("a".repeat(8)))
+        assertFalse(AuthValidation.validPassword(" ".repeat(12)))
         assertTrue(AuthValidation.validPassword("a".repeat(64)))
         assertFalse(AuthValidation.validPassword("a".repeat(65)))
     }
