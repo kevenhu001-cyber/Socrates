@@ -231,3 +231,46 @@ describe('mobile bearer route guard', () => {
     }
   });
 });
+
+describe('mobile OAuth start nonce binding', () => {
+  function decodeStatePayload(state) {
+    const encoded = state.slice(0, state.lastIndexOf('.'));
+    return JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+  }
+
+  async function startMobileOAuth(query) {
+    process.env.GITHUB_CLIENT_ID = 'test-client-id';
+    process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'test-only-not-a-production-secret-0000000000000000';
+    const app = express();
+    app.use(authRouter);
+    const server = await listen(app);
+    try {
+      return await httpRequest(
+        server.url + '/oauth/github/mobile/start?redirect_uri=' + encodeURIComponent('socrates://auth/callback') + query,
+        { redirect: 'manual' },
+      );
+    } finally {
+      await server.close();
+    }
+  }
+
+  test('echoes a valid client nonce inside the signed provider state', async () => {
+    const nonce = 'a'.repeat(64);
+    const response = await startMobileOAuth('&nonce=' + nonce);
+    assert.equal(response.status, 302);
+    const location = new URL(response.headers.get('location'));
+    const payload = decodeStatePayload(location.searchParams.get('state'));
+    assert.equal(payload.clientNonce, nonce);
+    assert.equal(payload.mobileRedirectUri, 'socrates://auth/callback');
+  });
+
+  test('drops malformed or missing nonces rather than failing the sign-in', async () => {
+    for (const query of ['', '&nonce=not-hex', '&nonce=' + 'a'.repeat(16)]) {
+      const response = await startMobileOAuth(query);
+      assert.equal(response.status, 302);
+      const location = new URL(response.headers.get('location'));
+      const payload = decodeStatePayload(location.searchParams.get('state'));
+      assert.equal(payload.clientNonce, null);
+    }
+  });
+});

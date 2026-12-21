@@ -38,7 +38,7 @@ function signOAuthState(payload: unknown) {
   const sig = createHmac('sha256', sessionSecret()).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
-type OAuthState = { returnTo?: string; nonce?: string; mobileRedirectUri?: string };
+type OAuthState = { returnTo?: string; nonce?: string; mobileRedirectUri?: string; clientNonce?: string };
 function verifyOAuthState(state: unknown): OAuthState | null {
   if (typeof state !== 'string') return null;
   const dot = state.lastIndexOf('.');
@@ -786,6 +786,12 @@ function safeMobileRedirectUri(input: unknown): string | null {
   return input === MOBILE_OAUTH_REDIRECT_URI ? MOBILE_OAUTH_REDIRECT_URI : null;
 }
 
+/* Client-generated attempt nonce: hex, bounded length. Garbage input is
+ * simply not bound rather than failing the whole sign-in for old clients. */
+function safeClientNonce(input: unknown): string | null {
+  return typeof input === 'string' && /^[a-f0-9]{32,64}$/.test(input) ? input : null;
+}
+
 function oauthErrorRedirect(mobileRedirectUri: string | null, reason: string) {
   if (!mobileRedirectUri) return '/?oauth_error=' + encodeURIComponent(reason);
   const destination = new URL(mobileRedirectUri);
@@ -890,7 +896,7 @@ async function completeOAuthLogin(
   req: Request,
   res: Response,
   identity: OAuthIdentity,
-  opts: { mobileRedirectUri: string | null; returnTo: string },
+  opts: { mobileRedirectUri: string | null; returnTo: string; clientNonce?: string | null },
 ) {
   const { user } = await resolveOAuthUser(identity);
 
@@ -898,6 +904,10 @@ async function completeOAuthLogin(
     const exchange = await authService.createMobileOAuthExchangeToken(user.id);
     const destination = new URL(opts.mobileRedirectUri);
     destination.searchParams.set('exchangeToken', exchange.token);
+    /* Echo the client-generated nonce so the native client can bind this
+     * callback to the exact attempt it started — without it any external
+     * caller could hand the app an attacker-controlled exchange token. */
+    if (opts.clientNonce) destination.searchParams.set('nonce', opts.clientNonce);
     return res.redirect(destination.toString());
   }
 
@@ -931,7 +941,7 @@ router.get('/oauth/github/mobile/start', (req, res) => {
       .json({ code: 'BAD_REQUEST', message: 'GitHub mobile OAuth is not configured' });
   }
   const cbUrl = process.env.GITHUB_CALLBACK_URL || '';
-  const state = signOAuthState({ mobileRedirectUri: redirectUri });
+  const state = signOAuthState({ mobileRedirectUri: redirectUri, clientNonce: safeClientNonce(req.query.nonce) });
   const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(cbUrl)}&state=${state}&scope=user:email`;
   return res.redirect(url);
 });
@@ -945,10 +955,12 @@ router.get('/oauth/github/callback', async (req, res, next) => {
   const { code, state, error } = req.query;
   let returnTo = '/';
   let mobileRedirectUri: string | null = null;
+  let clientNonce: string | null = null;
   if (state) {
     const parsed = verifyOAuthState(state);
     if (parsed && parsed.returnTo) returnTo = safeReturnTo(parsed.returnTo);
     if (parsed) mobileRedirectUri = safeMobileRedirectUri(parsed.mobileRedirectUri);
+    if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
   if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
@@ -1024,7 +1036,7 @@ router.get('/oauth/github/callback', async (req, res, next) => {
         displayName: ghUser.name || ghUser.login || null,
         emailVerified: true,
       },
-      { mobileRedirectUri, returnTo },
+      { mobileRedirectUri, returnTo, clientNonce },
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
@@ -1080,7 +1092,7 @@ router.get('/oauth/google/mobile/start', (req, res) => {
       .status(400)
       .json({ code: 'BAD_REQUEST', message: 'Google mobile OAuth is not configured' });
   }
-  const state = signOAuthState({ mobileRedirectUri: redirectUri });
+  const state = signOAuthState({ mobileRedirectUri: redirectUri, clientNonce: safeClientNonce(req.query.nonce) });
   return res.redirect(googleAuthorizeUrl(state));
 });
 
@@ -1088,10 +1100,12 @@ router.get('/oauth/google/callback', async (req, res, next) => {
   const { code, state, error } = req.query;
   let returnTo = '/';
   let mobileRedirectUri: string | null = null;
+  let clientNonce: string | null = null;
   if (state) {
     const parsed = verifyOAuthState(state);
     if (parsed && parsed.returnTo) returnTo = safeReturnTo(parsed.returnTo);
     if (parsed) mobileRedirectUri = safeMobileRedirectUri(parsed.mobileRedirectUri);
+    if (parsed) clientNonce = safeClientNonce(parsed.clientNonce);
   }
 
   if (error) return res.redirect(oauthErrorRedirect(mobileRedirectUri, String(error)));
@@ -1151,7 +1165,7 @@ router.get('/oauth/google/callback', async (req, res, next) => {
         displayName: info.name ?? null,
         emailVerified: info.email_verified === true,
       },
-      { mobileRedirectUri, returnTo },
+      { mobileRedirectUri, returnTo, clientNonce },
     );
   } catch (err) {
     if (err instanceof OAuthFlowError) {
