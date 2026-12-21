@@ -71,6 +71,32 @@ class NativeLoginUiTest {
         compose.runOnIdle { assertEquals(listOf("person@example.com" to "ABCD2345"), submissions) }
     }
 
+    @Test fun registerModeSubmitsCredentialsAndHidesOAuth() {
+        var registeredEmail = ""
+        var registeredPassword = ""
+        compose.setContent {
+            SocratesTheme {
+                AuthFlowSheet(onDismiss = {}, onRegister = { email, password ->
+                    registeredEmail = email; registeredPassword = password
+                })
+            }
+        }
+
+        compose.onNodeWithTag("native-login-github").assertExists()
+        compose.onNodeWithTag("native-login-toggle-register").performClick()
+        compose.onNodeWithText("验证邮件会发到你的邮箱", substring = true).assertExists()
+        compose.onNodeWithTag("native-login-github").assertDoesNotExist()
+        loginField("native-login-email").performTextInput("new@example.com")
+        loginField("native-login-password").performTextInput("a-strong-password")
+        compose.onNodeWithTag("native-login-primary").performClick()
+        compose.runOnIdle {
+            assertEquals("new@example.com", registeredEmail)
+            assertEquals("a-strong-password", registeredPassword)
+        }
+        compose.onNodeWithTag("native-login-toggle-register").performClick()
+        compose.onNodeWithTag("native-login-github").assertExists()
+    }
+
     @Test fun oauthButtonsInvokeTheirOwnProvidersOnlyWhenTapped() {
         val providers = mutableListOf<String>()
         compose.setContent {

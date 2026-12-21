@@ -260,6 +260,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun register(email: String, password: String) {
+        if (!AuthValidation.validEmail(email) || !AuthValidation.validPassword(password)) {
+            _state.update { it.copy(sheetError = "请输入有效邮箱和 8–64 位密码。") }
+            return
+        }
+        beginAuthAttempt {
+            withContext(Dispatchers.IO) { api.register(email.trim(), password) }
+            _state.update {
+                it.copy(
+                    authBusy = false,
+                    sheetError = null,
+                    sheetMessage = "如果该邮箱可以注册，验证邮件已发送。请先到邮箱完成验证，再回来登录。",
+                )
+            }
+        }
+    }
+
     fun loginWithEmailCode(email: String, code: String) {
         if (!AuthValidation.validEmail(email) || !AuthValidation.validCode(code)) {
             _state.update { it.copy(sheetError = "请输入有效邮箱和 8 位验证码。") }

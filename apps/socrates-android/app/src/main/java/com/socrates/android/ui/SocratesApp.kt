@@ -535,6 +535,7 @@ fun SocratesApp(vm: ChatViewModel = viewModel()) {
             onCodeLogin = vm::loginWithEmailCode,
             onMfaVerify = vm::verifyMfa,
             onOAuth = { provider -> vm.startMobileOAuth(provider) { tab.launch(it) } },
+        onRegister = vm::register,
             onReset = vm::clearLoginAttempt,
             busy = ui.authBusy,
             error = ui.sheetError,

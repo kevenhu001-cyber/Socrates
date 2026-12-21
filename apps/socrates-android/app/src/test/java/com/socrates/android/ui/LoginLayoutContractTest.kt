@@ -25,6 +25,7 @@ class LoginLayoutContractTest {
         val login = source("LoginScreen.kt")
         val app = source("SocratesApp.kt")
         val viewModel = source("ChatViewModel.kt")
+        val api = dataSource("ApiClient.kt")
         listOf(
             "native-login-surface",
             "native-login-email",
@@ -42,6 +43,10 @@ class LoginLayoutContractTest {
         assertTrue(viewModel.contains("api.login(email.trim(), password)"))
         assertTrue(viewModel.contains("api.loginWithCode(email.trim(), code.trim().uppercase())"))
         assertTrue(viewModel.contains("api.verifyMfa(token, code.trim().uppercase())"))
+        assertTrue(api.contains("\"/auth/mobile/send-code\""))
+        assertTrue(api.contains("\"/auth/mobile/register\""))
+        assertTrue(viewModel.contains("api.register(email.trim(), password)"))
+        assertTrue(login.contains("native-login-toggle-register"))
         assertTrue(viewModel.contains("AuthValidation.validMfaCode(code)"))
     }
 

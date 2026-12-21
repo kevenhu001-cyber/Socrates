@@ -48,6 +48,7 @@ fun AuthFlowSheet(
     onCodeLogin: (email: String, code: String) -> Unit = { _, _ -> },
     onMfaVerify: (code: String) -> Unit = {},
     onOAuth: (provider: String) -> Unit = {},
+    onRegister: (email: String, password: String) -> Unit = { _, _ -> },
     onReset: () -> Unit = {},
     busy: Boolean = false,
     error: String? = null,
@@ -74,6 +75,7 @@ fun AuthFlowSheet(
                 onCodeLogin = onCodeLogin,
                 onMfaVerify = onMfaVerify,
                 onOAuth = onOAuth,
+                onRegister = onRegister,
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
         }
@@ -100,6 +102,7 @@ private fun NativeLoginSurface(
     onCodeLogin: (String, String) -> Unit,
     onMfaVerify: (String) -> Unit,
     onOAuth: (String) -> Unit,
+    onRegister: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
@@ -108,6 +111,7 @@ private fun NativeLoginSurface(
     var emailCode by remember { mutableStateOf("") }
     var mfaCode by remember { mutableStateOf("") }
     var codeMode by rememberSaveable { mutableStateOf(false) }
+    var registerMode by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
 
     val cleanEmail = email.trim()
@@ -115,6 +119,7 @@ private fun NativeLoginSurface(
     val cleanMfa = mfaCode.trim()
     val primaryEnabled = !busy && when {
         mfaRequired -> AuthValidation.validMfaCode(cleanMfa)
+        registerMode -> AuthValidation.validEmail(cleanEmail) && AuthValidation.validPassword(password)
         codeMode -> AuthValidation.validEmail(cleanEmail)
         else -> AuthValidation.validEmail(cleanEmail) && password.isNotBlank()
     }
@@ -122,6 +127,7 @@ private fun NativeLoginSurface(
         focus.clearFocus()
         when {
             mfaRequired -> onMfaVerify(cleanMfa)
+            registerMode -> onRegister(cleanEmail, password)
             codeMode -> if (AuthValidation.validCode(cleanEmailCode)) onCodeLogin(cleanEmail, cleanEmailCode) else onSendCode(cleanEmail)
             else -> onPasswordLogin(cleanEmail, password)
         }
@@ -138,7 +144,7 @@ private fun NativeLoginSurface(
         BrandMark(Modifier.size(44.dp).testTag("auth-brand"), animated = busy)
         Spacer(Modifier.height(18.dp))
         Text(
-            if (mfaRequired) "两步验证" else "登录 Socrates",
+            if (mfaRequired) "两步验证" else if (registerMode) "创建账户" else "登录 Socrates",
             Modifier.semantics { heading() },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.SemiBold,
@@ -147,7 +153,9 @@ private fun NativeLoginSurface(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            if (mfaRequired) "输入身份验证器验证码或一次性恢复码。" else "使用邮箱或第三方账号继续。",
+            if (mfaRequired) "输入身份验证器验证码或一次性恢复码。"
+            else if (registerMode) "验证邮件会发到你的邮箱，完成验证后即可登录。"
+            else "使用邮箱或第三方账号继续。",
             Modifier.widthIn(max = 420.dp).fillMaxWidth(),
             style = MaterialTheme.typography.bodyLarge,
             color = SocratesDesign.Muted,
@@ -157,12 +165,14 @@ private fun NativeLoginSurface(
 
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
             if (!mfaRequired) {
-                AuthMethodSelector(
-                    codeMode = codeMode,
-                    enabled = !busy,
-                    onSelect = { codeMode = it },
-                )
-                Spacer(Modifier.height(18.dp))
+                if (!registerMode) {
+                    AuthMethodSelector(
+                        codeMode = codeMode,
+                        enabled = !busy,
+                        onSelect = { codeMode = it },
+                    )
+                    Spacer(Modifier.height(18.dp))
+                }
                 SocratesField(
                     value = email,
                     onValueChange = { email = it },
@@ -175,7 +185,7 @@ private fun NativeLoginSurface(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 )
                 Spacer(Modifier.height(14.dp))
-                if (!codeMode) {
+                if (!codeMode || registerMode) {
                     SocratesField(
                         value = password,
                         onValueChange = { password = it },
@@ -202,7 +212,7 @@ private fun NativeLoginSurface(
                             }
                         },
                     )
-                } else {
+                } else if (!registerMode) {
                     SocratesField(
                         value = emailCode,
                         onValueChange = { emailCode = it.filter(Char::isLetterOrDigit).take(8) },
@@ -254,8 +264,9 @@ private fun NativeLoginSurface(
                 }
                 Text(
                     when {
-                        busy -> "正在登录"
+                        busy -> if (registerMode) "正在创建" else "正在登录"
                         mfaRequired -> "验证并登录"
+                        registerMode -> "创建账户"
                         codeMode && AuthValidation.validCode(cleanEmailCode) -> "验证并登录"
                         codeMode -> "发送验证码"
                         else -> "登录"
@@ -266,7 +277,27 @@ private fun NativeLoginSurface(
             }
 
             if (!mfaRequired) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(14.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (registerMode) "已有账户？返回登录" else "没有账户？创建账户",
+                        Modifier.clip(CircleShape)
+                            .clickable(enabled = !busy, role = Role.Button) {
+                                registerMode = !registerMode
+                                password = ""
+                                emailCode = ""
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                            .testTag("native-login-toggle-register"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SocratesDesign.Ink,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            if (!mfaRequired && !registerMode) {
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).height(1.dp).background(SocratesDesign.LineSubtle))
                     Text("或", Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = SocratesDesign.Muted)

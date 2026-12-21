@@ -245,6 +245,28 @@ class ApiIntegrationTest {
 
 
     @Test
+    fun nativeSendCodeAndRegisterHitTheMobileEndpointsWithoutCredentials() {
+        server.enqueue(jsonResponse("""{"ok":true}"""))
+        server.enqueue(jsonResponse("""{"ok":true}"""))
+
+        client.sendLoginCode("person@example.com")
+        client.register("new@example.com", "a-strong-password")
+
+        val sendCode = server.takeRequest()
+        assertEquals("/api/v2/auth/mobile/send-code", sendCode.path)
+        assertEquals("POST", sendCode.method)
+        assertEquals(null, sendCode.getHeader("Authorization"))
+        assertEquals("person@example.com", JSONObject(sendCode.body.readUtf8()).getString("email"))
+        val register = server.takeRequest()
+        assertEquals("/api/v2/auth/mobile/register", register.path)
+        assertEquals("POST", register.method)
+        assertEquals(null, register.getHeader("Authorization"))
+        val body = JSONObject(register.body.readUtf8())
+        assertEquals("new@example.com", body.getString("email"))
+        assertEquals("a-strong-password", body.getString("password"))
+    }
+
+    @Test
     fun mobileOAuthExchangePersistsPairThenLoadsProfile() {
         val token = "mo." + "a".repeat(64)
         server.enqueue(jsonResponse(tokenPair("access-oauth", "refresh-oauth")))

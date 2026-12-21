@@ -272,7 +272,11 @@ class ApiClient(context: Context, initialBaseUrl: String = DEFAULT_BASE_URL, pri
         }
         return currentUser()
     }
-    fun sendLoginCode(email: String): JSONObject = jsonRequest("POST", "/auth/send-code", JSONObject().put("email", email), authenticated = false)
+    fun sendLoginCode(email: String): JSONObject = jsonRequest("POST", "/auth/mobile/send-code", JSONObject().put("email", email), authenticated = false)
+    /** Start email registration. The server response shape is constant whether
+     * the address is new or taken; the account exists only after email verification. */
+    fun register(email: String, password: String): JSONObject =
+        jsonRequest("POST", "/auth/mobile/register", JSONObject().put("email", email).put("password", password), authenticated = false)
     fun currentUser(): JSONObject = jsonRequest("GET", "/auth/me").optJSONObject("user") ?: JSONObject()
     fun logout() {
         val captured = synchronized(this) {

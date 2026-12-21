@@ -46,7 +46,7 @@
 
 第三方登录地址始终是生产站点，不随 API 设置更换。浏览器自己的 Cookie 与原生 bearer/refresh 凭据保持独立，原生代码不能读取或复制浏览器 Cookie。GitHub/Google mobile OAuth 由服务端校验 exact `socrates://auth/callback` 并签发一次性 exchange token；原生只接受 exact scheme/host/path 与 `mo.<64 hex>` 格式，再调用 `/auth/mobile/oauth/exchange`。旧版浏览器 PKCE 交接代码仍保留以兼容已经在飞行中的旧安装，但新登录页不再发起该流程。
 
-使用现有接口：`/auth/mobile/login`、`/auth/mobile/login-with-code`、`/auth/mobile/mfa/verify`、`/auth/mobile/oauth/exchange`、`/auth/send-code`、`/auth/register`、`/auth/resend-verification`、`/auth/forgot-password`、`/auth/reset-password`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。登录验证码为 8 位、限定字母数字混淆字符集，10 分钟过期。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
+使用现有接口：`/auth/mobile/login`、`/auth/mobile/login-with-code`、`/auth/mobile/mfa/verify`、`/auth/mobile/oauth/exchange`、`/auth/mobile/send-code`、`/auth/mobile/register`、`/auth/resend-verification`、`/auth/forgot-password`、`/auth/reset-password`、`/auth/mobile/refresh`、`/auth/mobile/logout`、`/auth/me`、`/sessions`、`/chat/stream?sessionId=…`、`/files/extract` 及账号真实资源 CRUD/分享/消息反馈/记忆/服务商接口。登录验证码为 8 位、限定字母数字混淆字符集，10 分钟过期。HTTP 仅允许 Debug 版本连接 `localhost`、`127.0.0.1`、`::1` 或 Android 模拟器宿主 `10.0.2.2`；Release 禁止明文。API 密钥仍由后端管理，APK 内不包含模型服务密钥或帐号密码。
 
 ## 构建与测试
 
